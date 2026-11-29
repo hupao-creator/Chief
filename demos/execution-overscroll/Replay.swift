@@ -1,7 +1,44 @@
 import AppKit
 import ScreenCaptureKit
 
-private struct ReplayError: Error, CustomStringConvertible { let description: String }
+struct ReplayError: Error, CustomStringConvertible { let description: String }
+
+@MainActor func postWheel(in window: NSWindow, at point: CGPoint, dy: Int, phase: NSEvent.Phase,
+                          momentum: Int64 = 0, dx: Int = 0) async throws {
+    guard let cg = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+        eventNumber: 0, clickCount: 0, pressure: 0)?.cgEvent else { throw ReplayError(description: "Missing event") }
+    cg.type = .scrollWheel
+    cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+    cg.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(dy))
+    cg.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(dx))
+    let cgPhase: CGScrollPhase? = switch phase {
+    case .began: .began
+    case .changed: .changed
+    case .ended: .ended
+    case .cancelled: .cancelled
+    default: nil
+    }
+    cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(cgPhase?.rawValue ?? 0))
+    cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+    guard let event = NSEvent(cgEvent: cg), event.window === window, event.phase == phase,
+          event.scrollingDeltaY == CGFloat(dy), event.momentumPhase.isEmpty == (momentum == 0)
+    else { throw ReplayError(description: "Unexpected AppKit wheel packet for \(phase.rawValue), dy \(dy), momentum \(momentum)") }
+    NSApp.postEvent(event, atStart: false)
+    try await Task.sleep(for: .milliseconds(22))
+}
+
+@MainActor func captureWindow(_ window: NSWindow, to url: URL) async throws {
+    guard let target = try await SCShareableContent.currentProcess.windows.first(where: {
+        $0.windowID == CGWindowID(window.windowNumber)
+    }) else { throw ReplayError(description: "Demo window unavailable for capture") }
+    let config = SCStreamConfiguration()
+    config.width = Int(window.frame.width * 2); config.height = Int(window.frame.height * 2)
+    config.ignoreShadowsSingleWindow = true; config.showsCursor = false
+    let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: target),
+                                                          configuration: config)
+    try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+}
 
 @MainActor func replay(in window: ReaderWindow) async {
     let output = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("evidence")
@@ -28,28 +65,7 @@ private struct ReplayError: Error, CustomStringConvertible { let description: St
     }
     func wheel(_ dy: Int, _ phase: NSEvent.Phase, momentum: Int64 = 0, dx: Int = 0) async throws {
         let point = CGPoint(x: window.contentLayoutRect.midX, y: window.contentLayoutRect.midY)
-        guard let cg = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 0, pressure: 0)?.cgEvent else { throw ReplayError(description: "Missing event") }
-        cg.type = .scrollWheel
-        cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-        cg.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(dy))
-        cg.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(dx))
-        let cgPhase: CGScrollPhase? = switch phase {
-        case .began: .began
-        case .changed: .changed
-        case .ended: .ended
-        case .cancelled: .cancelled
-        default: nil
-        }
-        cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(cgPhase?.rawValue ?? 0))
-        cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
-        guard let event = NSEvent(cgEvent: cg) else { throw ReplayError(description: "Missing AppKit event") }
-        guard event.window === window, event.phase == phase,
-              event.scrollingDeltaY == CGFloat(dy), event.momentumPhase.isEmpty == (momentum == 0)
-        else { throw ReplayError(description: "AppKit decoded window \(event.windowNumber)/\(window.windowNumber), phase \(event.phase.rawValue)/\(phase.rawValue), delta \(event.scrollingDeltaY)/\(dy), momentum \(event.momentumPhase.rawValue)/\(momentum), point \(event.locationInWindow)/\(point)") }
-        NSApp.postEvent(event, atStart: false)
-        try await pause(22)
+        try await postWheel(in: window, at: point, dy: dy, phase: phase, momentum: momentum, dx: dx)
     }
     func moveToEdge(_ index: Int, top: Bool, release: Bool = true) async throws {
         let clip = try viewport(index).contentView
@@ -67,16 +83,7 @@ private struct ReplayError: Error, CustomStringConvertible { let description: St
         if release { try await wheel(0, .ended) }
     }
     func shot(_ name: String) async throws {
-        guard let target = try await SCShareableContent.currentProcess.windows.first(where: {
-            $0.windowID == CGWindowID(window.windowNumber)
-        }) else { throw ReplayError(description: "Demo window unavailable for capture") }
-        let config = SCStreamConfiguration()
-        config.width = Int(window.frame.width * 2); config.height = Int(window.frame.height * 2)
-        config.ignoreShadowsSingleWindow = true; config.showsCursor = false
-        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: target),
-                                                              configuration: config)
-        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
-            .write(to: output.appendingPathComponent(name + ".png"))
+        try await captureWindow(window, to: output.appendingPathComponent(name + ".png"))
     }
     func drag(_ dy: Int, release: NSEvent.Phase = .ended) async throws {
         try await wheel(0, .began)

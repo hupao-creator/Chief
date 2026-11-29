@@ -2,21 +2,25 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
+public enum NativeReportExecutionDirection: Equatable {
+    case previous, next
+}
+
 /// Only the execution viewport turns. A submitted page can land before its
 /// receipt, while the accepted reader still owns content and input readiness.
 public struct NativeReportExecutionScroll<Content: View>: NSViewRepresentable {
     private let visit: UUID
-    private let continuing: Bool
+    private let direction: NativeReportExecutionDirection?
     private let active: Bool
     private let onReady: () -> Void
     private let connection: NativeReportSidecardPresentation.Connection?
     private let content: Content
     @Environment(\.scenePhase) private var scenePhase
 
-    public init(visit: UUID, continuing: Bool, active: Bool, connection: NativeReportSidecardPresentation.Connection? = nil,
+    public init(visit: UUID, direction: NativeReportExecutionDirection?, active: Bool, connection: NativeReportSidecardPresentation.Connection? = nil,
                 onReady: @escaping () -> Void,
                 @ViewBuilder content: () -> Content) {
-        self.visit = visit; self.continuing = continuing; self.active = active
+        self.visit = visit; self.direction = direction; self.active = active
         self.connection = connection; self.onReady = onReady; self.content = content()
     }
 
@@ -24,7 +28,7 @@ public struct NativeReportExecutionScroll<Content: View>: NSViewRepresentable {
     public func updateNSView(_ nsView: NSView, context: Context) {
         guard let view = nsView as? ReportExecutionScrollView else { return }
         view.update(content: AnyView(content), environment: context.environment, visit: visit,
-            continuing: continuing, animated: active && scenePhase == .active,
+            direction: direction, animated: active && scenePhase == .active,
             connection: connection,
             onReady: onReady)
     }
@@ -41,6 +45,7 @@ public struct NativeReportExecutionScroll<Content: View>: NSViewRepresentable {
     private var current = ReportExecutionScrollSeat()
     private var outgoing: ReportExecutionScrollSeat?
     private var visit: UUID?
+    private var direction: NativeReportExecutionDirection?
     private var animated = false
     private var resized = false
     private var travelling = false
@@ -57,18 +62,19 @@ public struct NativeReportExecutionScroll<Content: View>: NSViewRepresentable {
     required init?(coder: NSCoder) { nil }
 
     func update(content: AnyView, environment: EnvironmentValues, visit: UUID,
-                continuing: Bool, animated: Bool, connection: NativeReportSidecardPresentation.Connection?, onReady: @escaping () -> Void) {
+                direction: NativeReportExecutionDirection?, animated: Bool, connection: NativeReportSidecardPresentation.Connection?, onReady: @escaping () -> Void) {
         if self.visit != visit {
             discardOutgoing()
             resized = false
-            if self.visit != nil, continuing {
+            if self.visit != nil, direction != nil {
                 outgoing = current
                 outgoing?.setActive(false)
             } else { current.removeFromSuperview() }
             current = ReportExecutionScrollSeat()
-            current.fades = !continuing
+            current.fades = direction == nil
             addSubview(current)
             self.visit = visit
+            self.direction = direction
         }
         self.animated = animated && !resized; self.onReady = onReady
         current.update(content: content, environment: environment, connection: connection, active: outgoing == nil) { [weak self, weak current] in
@@ -128,8 +134,9 @@ public struct NativeReportExecutionScroll<Content: View>: NSViewRepresentable {
                     finish()
                 }
             }
-            translate(outgoing, from: 0, to: -bounds.height)
-            translate(current, from: bounds.height, to: 0)
+            let travel = direction == .previous ? -bounds.height : bounds.height
+            translate(outgoing, from: 0, to: -travel)
+            translate(current, from: travel, to: 0)
             CATransaction.commit()
         }
     }

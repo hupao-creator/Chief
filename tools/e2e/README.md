@@ -892,11 +892,15 @@ mark bounds alongside the frames. The mounted navigation scenario alone does
 not measure this geometry.
 
 Run the [execution edge navigation replay](../../demos/execution-overscroll/README.md)
-to exercise the mounted Agent reader in an isolated window. It delivers phased
-scroll events to the app, captures the top strip over Close, and checks the stationary
-scroll offset during the armed top pull, visible neighbor, release threshold,
+to exercise the mounted Agent and Super Thread readers in an isolated window.
+It delivers phased scroll events and checks the visible neighbor, release threshold,
 cancellation, momentum, short pages, endpoints and destination heading.
-Physical trackpad feel requires a hands-on check.
+The Agent scenario captures the top strip over Close and checks that the
+document stays at its scroll offset while the top pull is armed.
+The Super Thread scenario opens the first related card, skips a deleted source,
+crosses two Agent Threads from a short page, and checks the retained Report
+document and Back to related executions. Physical trackpad feel requires a
+hands-on check.
 
 For the [composer geometry contract](../../design/composer.md#geometry-and-surfaces),
 record the isolated window during each selection. Check intermediate frames at

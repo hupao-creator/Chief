@@ -29,7 +29,11 @@ private struct Preview: View {
         window.center()
         if CommandLine.arguments.contains("--replay") {
             window.orderBack(nil)
-            Task { await replay(in: window); NSApp.terminate(nil) }
+            Task {
+                await replay(in: window)
+                await replayRelatedExecutions(in: window)
+                NSApp.terminate(nil)
+            }
         } else {
             window.makeKeyAndOrderFront(nil); NSApp.activate()
         }

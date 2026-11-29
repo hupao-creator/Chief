@@ -160,6 +160,7 @@ public struct ThreadConversation: View {
     @State private var navigationToken: UUID?
     @State private var initializedThread: JSONText?
     @Environment(\.nativeReadingInteractionActive) private var readerActive
+    @Environment(\.reportExecutionEdgePager) private var reportEdgePager
     @State private var contentStatus = NativeReadingContentStatus()
     @State private var hasMountedCurrentDocument = false
 
@@ -401,17 +402,15 @@ public struct ThreadConversation: View {
         .overlay {
             if canPageExecutions {
                 ZStack {
-                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull) }
-                    if let pull = edgePager.pull {
-                        Color.clear.nativeReadingObservation("edgePreview", role: "history.edgePreview",
-                            value: .object(["row": .string(pull.target.id), "armed": .bool(pull.armed), "distance": .number(pull.distance)]))
-                    }
+                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull, topLeadingClearance: 54) }
+                    ExecutionEdgeObservation(pull: edgePager.pull)
                 }
-                    .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { id in
-                        selectRow(id)
-                        if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
-                    })
-                    .allowsHitTesting(false)
+                .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { pull in
+                    let id = pull.target.id
+                    selectRow(id)
+                    if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
+                })
+                .allowsHitTesting(false)
             }
         }
         .nativeReadingExitCommand(perform: readingPage ? { closeHistory() } : nil)
@@ -428,7 +427,7 @@ public struct ThreadConversation: View {
         func target(_ index: Int) -> ExecutionEdgeTarget? {
             guard runs.indices.contains(index) else { return nil }
             let row = runs[index]
-            return ExecutionEdgeTarget(id: row.id, title: row.id == current ? documentTitle(for: row) : row.executionTitle,
+            return ExecutionEdgeTarget(thread: threadId, id: row.id, title: row.id == current ? documentTitle(for: row) : row.executionTitle,
                 emoji: row.id == current ? (icon ?? "📝") : historyEmoji(row.id))
         }
         return ExecutionEdgeRoute(thread: threadId, source: source, older: target(index - 1), newer: target(index + 1))
@@ -456,7 +455,12 @@ public struct ThreadConversation: View {
                     HarnessMessageTimeline(timelineKey: threadId, edgeHeadingVisit: edgeHeadingVisit,
                         documentKey: agentDetail && !executionCard ? currentRow?.id : nil, rows: documentRows,
                         toolbar: AnyView(documentHeader().background {
-                            if canPageExecutions { ExecutionScrollMarker(reader: edgePager, id: documentRow?.id) }
+                            if canPageExecutions {
+                                ExecutionScrollMarker(reader: edgePager, thread: threadId, id: documentRow?.id)
+                            } else if let reportEdgePager, relatedExecution {
+                                ExecutionScrollMarker(reader: reportEdgePager, thread: threadId, id: documentRow?.execution?.id)
+                                    .nativeReadingActive(!readingPage && !pageMotion.active)
+                            }
                         }), emptyState: effectiveEmptyState,
                         contentTopInset: executionCard || agentDetail ? 12 : nil,
                         suspended: readingPage, followOutput: true,
@@ -750,12 +754,18 @@ private struct ThreadHistoryDocument: View {
     @State private var manualWork: Bool?
     private var work: Bool { running || (manualWork ?? (pinnedExecution && active)) }
     @Environment(\.nativeReadingInteractionActive) private var readingActive
+    @Environment(\.reportExecutionEdgePager) private var reportEdgePager
+    @Environment(\.threadRelatedExecution) private var relatedExecution
     @FocusState private var headingFocused: Bool
     var body: some View {
         HarnessMessageTimeline(timelineKey: page?.id ?? threadId,
             rows: page.map { [ThreadTimelineRow(id: $0.id, createdAt: $0.createdAt, node: rowContent ?? $0.node)] } ?? [],
             toolbar: AnyView(header.background {
-                if let edgePager { ExecutionScrollMarker(reader: edgePager, id: page?.id) }
+                if let edgePager {
+                    ExecutionScrollMarker(reader: edgePager, thread: threadId, id: page?.id)
+                } else if let reportEdgePager, relatedExecution {
+                    ExecutionScrollMarker(reader: reportEdgePager, thread: threadId, id: page?.execution?.id)
+                }
             }), emptyState: AnyView(Text(localize("链接指向的执行不可用。")).nativeReadingContentReady()),
             contentTopInset: agentDetail ? 12 : nil,
             followOutput: pinnedExecution || (running && readingTarget?.follow == true), allowsJumpToLatest: allowsJumpToLatest,

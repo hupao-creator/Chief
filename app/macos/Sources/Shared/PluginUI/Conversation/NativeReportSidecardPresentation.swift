@@ -64,6 +64,7 @@ public final class NativeReportSidecardPresentation {
     // The submitted page and its accepted reader share one native scroll seat.
     // The previous execution still owns its draft until the new input is admitted.
     public private(set) var pageVisit = UUID()
+    public private(set) var edgeDirection: NativeReportExecutionDirection?
     public var composerExecution: ApplicationExecutionRef? { connection?.source ?? inputExecution }
 
     public func beginConnection(request: UUID, from source: ApplicationExecutionRef, harness: String, text: String) {
@@ -80,7 +81,7 @@ public final class NativeReportSidecardPresentation {
         self.connection = nil
         selectedExecution = connection.source
         executionVisit = UUID(); pageVisit = executionVisit
-        continuedExecution = false
+        continuedExecution = false; edgeDirection = nil
     }
 
     public enum Card { case relatedExecutions, browser }
@@ -107,11 +108,13 @@ public final class NativeReportSidecardPresentation {
 
     public init() {}
 
-    public func selectExecution(_ reference: ApplicationExecutionRef?, position: HarnessReadingTarget.Position = .start) {
+    public func selectExecution(_ reference: ApplicationExecutionRef?, position: HarnessReadingTarget.Position = .start,
+                                edgeDirection: NativeReportExecutionDirection? = nil) {
         guard !retainingForReturn else { return }
         connection = nil
         selectionID = UUID(); executionVisit = UUID(); pageVisit = executionVisit
         selectedExecution = reference; inputExecution = nil; inputReady = false; displayedExecutionID = nil; entryPosition = position
+        self.edgeDirection = edgeDirection
         continuedExecution = false; executionReady = false
     }
 

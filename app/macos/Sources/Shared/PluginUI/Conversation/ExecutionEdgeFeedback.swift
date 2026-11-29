@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ExecutionEdgeFeedback: View {
     let pull: ExecutionEdgePull?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var topLeadingClearance: CGFloat = 0
     @Environment(\.locale) private var locale
     private let height: CGFloat = 84
 
@@ -48,7 +48,7 @@ struct ExecutionEdgeFeedback: View {
                     .fixedSize()
                 }
                 .frame(maxWidth: NativeGeometry.readingWidth)
-                .padding(.leading, pull.older ? max(margin, 54) : margin)
+                .padding(.leading, pull.older ? max(margin, topLeadingClearance) : margin)
                 .padding(.trailing, margin)
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
@@ -59,8 +59,19 @@ struct ExecutionEdgeFeedback: View {
             }
         }
         .clipped()
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: pull == nil)
+        .animation(.easeOut(duration: 0.16), value: pull == nil)
         .allowsHitTesting(false)
+    }
+}
+
+struct ExecutionEdgeObservation: View {
+    let pull: ExecutionEdgePull?
+
+    var body: some View {
+        if let pull {
+            Color.clear.nativeReadingObservation("edgePreview", role: "history.edgePreview",
+                value: .object(["row": .string(pull.target.id), "armed": .bool(pull.armed), "distance": .number(pull.distance)]))
+        }
     }
 }
 
@@ -90,7 +101,7 @@ private struct ExecutionPanelChrome: ViewModifier {
                     .accessibilityHidden(covered)
                     .padding(NativeReadingPanelCloseButton.edgeInset)
             }
-            .overlay { ExecutionEdgeFeedback(pull: panel.reader?.pull) }
+            .overlay { ExecutionEdgeFeedback(pull: panel.reader?.pull, topLeadingClearance: 54) }
     }
 }
 

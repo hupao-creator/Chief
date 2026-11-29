@@ -24,6 +24,19 @@ python3 demos/execution-overscroll/build.py --replay
 
 [ThreadConversation](../../app/macos/Sources/Shared/PluginUI/Conversation/ThreadConversation.swift) 从执行索引选择当前页和相邻历史页，并根据两条记录在目录中的先后决定垂直翻页方向。[HarnessMessageTimeline](../../app/macos/Sources/Shared/PluginUI/Conversation/ThreadTimeline.swift) 按创建时间升序渲染，使用 [NativeScrollView](../../app/macos/Sources/Shared/PluginUI/Design/NativeScrollView.swift) 管理滚动。预览把五条示例交给产品的 ThreadConversation、ThreadDetailTurn 和 NativeMarkdownView。手势识别、目标标题与切换均由产品阅读组件提供。此目录只提供内存数据、独立窗口和回放驱动。
 
+## Super Thread 关联执行回放
+
+[关联列表契约](../../design/reading.md#report-and-execution-sidecards) 的回放挂载产品的
+`NativeReportDetail` 和 `NativeReferencedExecutionReader`。列表包含三个可打开的
+来源 Thread 和一个已删除的来源。第一张卡引用旧执行，点击必须打开该 Thread 的最新执行。
+从长页继续拖过底部，跳过已删除的来源，抵达中间短页。短页分别从顶部和底部切到邻居，
+松手后检查新页标题处的原生滚动位置。回放同时检查 144 点阈值、反向撤回、取消事件、
+松手后的惯性、首尾边界、左侧文档的挂载身份以及 Back 返回列表后重新打开卡片。
+
+每次运行把场景记录写入 `report-replay.json`，把提交和工作树状态写入 `launch.json`。
+回放使用内存关系、执行数据和左侧文档，覆盖挂载的原生阅读组件与定向 AppKit 事件。
+实体触控板手感、真实 Runtime 数据变化和 WebKit 内容另需验证。
+
 ## 图形会话实测
 
 macOS 27.2.1（26B131）、Apple Silicon、Xcode 26.5，窗口内容区 838 × 585 pt。下方证据来自本目录的构建与窗口回放命令。回放经应用事件队列投递输入，从挂载的滚动容器读取落点，并从阅读组件读取提示状态。示例使用内存记录，不连接 Runtime。

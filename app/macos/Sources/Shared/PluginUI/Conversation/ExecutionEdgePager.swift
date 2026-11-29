@@ -1,8 +1,10 @@
 import AppKit
 import SwiftUI
 import ChiefCore
+import ChiefPluginAPI
 
 struct ExecutionEdgeTarget: Equatable {
+    let thread: JSONText
     let id: JSONText
     let title: String
     let emoji: String
@@ -17,6 +19,7 @@ struct ExecutionEdgeRoute: Equatable {
 
 struct ExecutionScrollMarker: NSViewRepresentable {
     let reader: ExecutionEdgePager
+    let thread: JSONText
     let id: JSONText?
     @Environment(\.nativeReadingInteractionActive) private var active
 
@@ -25,12 +28,19 @@ struct ExecutionScrollMarker: NSViewRepresentable {
         reader.markers.add(marker)
         return marker
     }
-    func updateNSView(_ view: Marker, context: Context) { view.id = id; view.active = active }
+    func updateNSView(_ view: Marker, context: Context) {
+        view.thread = thread; view.id = id; view.active = active
+    }
     final class Marker: NSView {
+        var thread: JSONText?
         var id: JSONText?
         var active = false
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var reportExecutionEdgePager: ExecutionEdgePager? = nil
 }
 
 struct ExecutionEdgePull {
@@ -83,7 +93,7 @@ struct ExecutionEdgePull {
     // Observe the reading timeline's own wheel stream. AppKit retains ordinary
     // scrolling and rubber-banding, including the event that reaches the edge.
     func handle(_ event: NSEvent, in window: NSWindow, route: ExecutionEdgeRoute?,
-                select: (JSONText) -> Void) -> Bool {
+                select: (ExecutionEdgePull) -> Void) -> Bool {
         let phase = event.phase
         if phase.contains(.cancelled) { cancel(); return false }
         // A release can share a packet with the beginning of momentum. Commit
@@ -91,7 +101,7 @@ struct ExecutionEdgePull {
         if phase.contains(.ended) {
             if let source, source.active, source.window === window, contactRoute == route, let pull, pull.armed {
                 discardMomentum = true
-                select(pull.target.id)
+                select(pull)
             }
             cancel()
             return discardMomentum && !event.momentumPhase.isEmpty
@@ -112,7 +122,8 @@ struct ExecutionEdgePull {
             let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
             guard let scroll = (hit as? NSScrollView) ?? hit?.enclosingScrollView else { return false }
             source = markers.allObjects.first {
-                $0.active && $0.id == route.source && $0.window === window && $0.enclosingScrollView === scroll
+                $0.active && $0.thread == route.thread && $0.id == route.source
+                    && $0.window === window && $0.enclosingScrollView === scroll
             }
             contactRoute = route
         }
@@ -163,7 +174,7 @@ struct ExecutionEdgePull {
 struct ExecutionEdgeInput: NSViewRepresentable {
     let pager: ExecutionEdgePager
     let route: ExecutionEdgeRoute?
-    let select: (JSONText) -> Void
+    let select: (ExecutionEdgePull) -> Void
 
     func makeNSView(context: Context) -> Attachment { Attachment() }
     func updateNSView(_ view: Attachment, context: Context) {
@@ -178,7 +189,7 @@ struct ExecutionEdgeInput: NSViewRepresentable {
     final class Attachment: NSView {
         weak var pager: ExecutionEdgePager?
         var route: ExecutionEdgeRoute?
-        var select: ((JSONText) -> Void)?
+        var select: ((ExecutionEdgePull) -> Void)?
         private var monitor: Any?
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -204,5 +215,45 @@ struct ExecutionEdgeInput: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
             interrupt()
         }
+    }
+}
+
+/// Keeps one wheel monitor at the Report viewport across execution visits.
+public struct NativeReportExecutionEdges: ViewModifier {
+    let source: ApplicationExecutionRef?
+    let previous: ApplicationExecutionPresentation?
+    let next: ApplicationExecutionPresentation?
+    let select: (ApplicationExecutionRef, NativeReportExecutionDirection) -> Void
+    @State private var pager = ExecutionEdgePager()
+
+    public init(source: ApplicationExecutionRef?, previous: ApplicationExecutionPresentation?, next: ApplicationExecutionPresentation?,
+                select: @escaping (ApplicationExecutionRef, NativeReportExecutionDirection) -> Void) {
+        self.source = source; self.previous = previous; self.next = next; self.select = select
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .environment(\.reportExecutionEdgePager, pager)
+            .overlay {
+                ZStack {
+                    ExecutionEdgeFeedback(pull: pager.pull, topLeadingClearance: 48)
+                    ExecutionEdgeObservation(pull: pager.pull)
+                }
+                .background(ExecutionEdgeInput(pager: pager, route: route) { pull in
+                    if let target = pull.older ? previous : next {
+                        select(target.reference, pull.older ? .previous : .next)
+                    }
+                })
+                .allowsHitTesting(false)
+            }
+    }
+
+    private var route: ExecutionEdgeRoute? {
+        guard let source, previous != nil || next != nil else { return nil }
+        func target(_ presentation: ApplicationExecutionPresentation?) -> ExecutionEdgeTarget? {
+            presentation.map { .init(thread: $0.reference.thread.threadID, id: $0.reference.executionID,
+                title: $0.title.string, emoji: $0.emoji ?? "📝") }
+        }
+        return .init(thread: source.thread.threadID, source: source.executionID, older: target(previous), newer: target(next))
     }
 }

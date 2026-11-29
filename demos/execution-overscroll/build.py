@@ -29,12 +29,16 @@ with lease(), native_lease():
         if args.replay:
             evidence = Path(tempfile.mkdtemp(prefix="replay-", dir=out))
             print(f"Window evidence: {evidence}", flush=True)
+            stage.manifest["sourceRevision"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            stage.manifest["sourceDirty"] = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True))
+            stage.manifest["productionBuildReused"] = args.skip_build
             status = stage.run(["--replay"], launch_services=False, timeout=90)
             stage.export(evidence)
-            failure = stage.workspace / "evidence/failure.txt"
-            if failure.exists():
-                raise RuntimeError(failure.read_text())
-            if status or not (stage.workspace / "evidence/replay.json").is_file():
+            for name in ("failure.txt", "report-failure.txt"):
+                failure = stage.workspace / "evidence" / name
+                if failure.exists():
+                    raise RuntimeError(failure.read_text())
+            if status or not all((stage.workspace / "evidence" / name).is_file() for name in ("replay.json", "report-replay.json")):
                 raise RuntimeError(f"Replay did not finish. See {evidence}/stdout.log")
         # Keep a running preview intact when delivering another iteration.
         fingerprint = hashlib.sha256(stage.executable.read_bytes()).hexdigest()[:12]

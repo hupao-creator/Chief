@@ -93,7 +93,9 @@ and a progress ring. A checkmark and haptic cue mark the release threshold.
 Release opens one run through contents navigation and starts
 at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
 and momentum alone preserve the selection. Short pages support either available
-direction. Single-execution Sidecards and Report citations keep their own routes.
+direction. Report uses the same gesture within its selected related execution,
+with neighbors from the [related list](#report-and-execution-sidecards).
+Single-execution Sidecards keep their own scrolling.
 [Gesture and material](../app/macos/Sources/Shared/PluginUI/README.md#execution-edge-navigation)
 
 Direct historical/result requests select their destination before the page stack
@@ -168,6 +170,16 @@ Hidden controls/accessibility cannot act. Streaming/retry does not replay the
 entrance; unavailable/error content admits as readable content.
 The referenced execution timeline adds 20pt of top padding inside its scrolling
 document. The floating Back control stays anchored to the sidecard viewport.
+
+In a related reader, a pull past the top previews the previous openable source
+conversation in card order. A pull past the bottom previews the next. The
+displayed run's Thread locates the source card, including after an in-thread
+contents selection or a follow-up. Both click and release open the destination
+Thread's latest execution through `report.relations`. A changed destination
+or list order that makes the preview stale leaves the current reader in place.
+On release, the right-hand viewport turns in the selected direction and lands
+at the new execution heading. The Report document and its viewport stay mounted,
+and Back returns to the same related list.
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for

@@ -167,7 +167,9 @@ The catalog indexes Super Thread ownership by ordinary Thread, across its runs.
 A unique owner opens the Report panel with the cited run beside the document.
 Both Talk routes start at the heading of the exact run. The Report’s own
 related-list entry opens the current execution. Both side-panel entries retain
-the conversation TOC. The sidebar arrow returns to the related list. Closing the reader returns to Overview.
+the conversation TOC and the linked Thread's place in the related list for
+[edge navigation](../../../../../design/reading.md#report-and-execution-sidecards).
+The sidebar arrow returns to the related list. Closing the reader returns to Overview.
 
 Retained current/result/history documents may mount the same row simultaneously.
 The Harness host gives each content-resource acquisition its own subscription
