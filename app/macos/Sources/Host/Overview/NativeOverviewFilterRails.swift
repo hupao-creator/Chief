@@ -83,7 +83,6 @@ private struct OverviewRailButton: View {
     let selected: Bool
     let capsule: (CGFloat) -> OverviewRailCapsule
     @State private var hovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let expanded = selected || hovered
@@ -93,7 +92,7 @@ private struct OverviewRailButton: View {
             .onHover { hovered = $0 }
             .padding(.horizontal, -OverviewTagMetrics.railHoverInset)
             .onDisappear { hovered = false }
-            .animation(reduceMotion ? nil : NativeMokuCapsuleLayout.overviewExpansionAnimation, value: expanded)
+            .animation(NativeMokuCapsuleLayout.overviewExpansionAnimation, value: expanded)
     }
 }
 

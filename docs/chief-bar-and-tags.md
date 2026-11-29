@@ -16,7 +16,7 @@ Press and hold the bar for half a second. In Overview, you can also press inside
 
 Chief glances to the right while it connects. The first time, allow Chief to use your microphone when macOS asks. When the blue orb separates from the bar, you can speak. You can keep speaking while audio plays on your Mac. On supported devices, Chief reduces the sound picked up from your speakers. The call continues until you end it.
 
-As you speak, the white ring brightens and the blue cloud moves with your voice. Incoming audio also moves the cloud. With Reduce Motion on, the cloud brightens in place.
+As you speak, the white ring brightens and the blue cloud moves with your voice. Incoming audio also moves the cloud.
 
 Click the orb to mute your microphone. Its blue color fades while you’re muted. Click again to speak, or right-click the orb to end the call. **Control-click** also ends it. **⇧⌘V** starts Voice Mode from the bar, cancels a pending connection or ends an active call.
 

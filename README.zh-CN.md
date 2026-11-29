@@ -44,6 +44,10 @@ Chief 用**最多五个标签**归类每个项目中的对话。从 *Bug fixes�
 - **采用 Liquid Glass 设计。** 在任务概览与单个对话之间切换时，半透明控件让工作内容始终可见。
 - **保留你的 CLI 配置。** Chief 逐个会话连接 Agent，**无需改写用户或项目设置**，也无需安装全局钩子或插件。
 
+## 已知限制
+
+- **暂不支持「减少动态效果」。** Chief 目前不响应 macOS 的「减少动态效果」（Reduce Motion / `prefers-reduced-motion`）辅助功能设置。开启该设置后，加载、切换和运行状态等界面仍会播放原有动效。
+
 ## 许可证
 
 Chief 采用 [Apache License 2.0](LICENSE) 许可协议。

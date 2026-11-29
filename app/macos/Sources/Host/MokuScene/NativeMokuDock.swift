@@ -77,7 +77,6 @@ public struct NativeMokuDock: View {
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeMokuHorizontalTravel) private var travelHost
@@ -206,7 +205,6 @@ public struct NativeMokuDock: View {
     // The native replay supplies a sampling clock only for admitted reading input.
     var readingInputAnimation: Animation?
     private var surfaceAnimation: Animation? {
-        if reduceMotion { return nil }
         guard state.readingPanelVisible else { return NativeMokuCapsuleLayout.overviewExpansionAnimation }
         if state.inputOpen && !rowExpanded { return .easeOut(duration: NativeReadingPageTiming.duration) }
         if let readingInputAnimation, state.inputOpen, state.inputInteractionReady { return readingInputAnimation }
@@ -288,7 +286,7 @@ public struct NativeMokuDock: View {
                 // layout. Otherwise its leaves adopt the final scene coordinates
                 // while the glass is still moving.
                 .geometryGroup()
-                .transition(.opacity.animation(reduceMotion ? nil : .easeInOut(duration: 0.22)))
+                .transition(.opacity.animation(.easeInOut(duration: 0.22)))
         }
     }
     private var ordinaryOverviewDock: Bool {
@@ -427,7 +425,7 @@ public struct NativeMokuDock: View {
             let requestedFrame = state.readingPanelVisible && threadID != nil && !state.settingsOpen
                 && executionPlacement?.threadID == threadID
                 ? executionPlacement?.frame : nil
-            let immediate = scenePhase != .active || reduceMotion
+            let immediate = scenePhase != .active
             let readingSeat = state.readingPanelVisible || returningHarness
             let holdingColumn = !expanded && (!shellIsCompact || returningHarness) && !immediate
                 && inputColumn?.viewport == geometry.size && executionPlacement?.dragging != true
@@ -513,12 +511,6 @@ public struct NativeMokuDock: View {
                     // Text and catalog revisions only move the shell when
                     // they actually change its fitted geometry.
                     .animation(surfaceAnimation, value: placement)
-                    .transaction { transaction in
-                        if reduceMotion {
-                            transaction.animation = nil
-                            transaction.disablesAnimations = true
-                        }
-                    }
                     // Keep the small reading-seat descent out of SwiftUI layout
                     // animation too: reader preparation must not stall its frames.
                     .geometryGroup()
@@ -812,7 +804,7 @@ public struct NativeMokuDock: View {
             .geometryGroup()
             // A dispatch row is already expanded when Compose replaces it.
             // Its width cannot drive the usual compact-to-editor ink reveal.
-            .animation(reduceMotion ? nil : .mokuInk) {
+            .animation(.mokuInk) {
                 $0.modifier(NativeMokuHandoffInk(progress: displayedMessage?.dispatch == nil ? 1 : 0))
             }
             .modifier(ComposerInk(expansion: capsuleFraction, autofocusGeneration: autofocusGeneration) { generation in
@@ -854,7 +846,7 @@ public struct NativeMokuDock: View {
                     // Resolve the menu's target height once. The shell animates;
                     // the editor and its persistent face share the bottom edge.
                     .transaction { $0.animation = nil }
-                    .transition(.asymmetric(insertion: .opacity.animation(reduceMotion ? nil : .mokuInk), removal: .identity))
+                    .transition(.asymmetric(insertion: .opacity.animation(.mokuInk), removal: .identity))
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -903,7 +895,7 @@ public struct NativeMokuDock: View {
                         insertion: .opacity,
                         removal: .modifier(active: NativeMokuHandoffInk(progress: 0),
                                            identity: NativeMokuHandoffInk(progress: 1))
-                            .animation(reduceMotion ? nil : .mokuInk)))
+                            .animation(.mokuInk)))
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -915,7 +907,7 @@ public struct NativeMokuDock: View {
             NativeMokuDockIdentity(state: state, harness: threadHarness,
                 showsHarness: showsHarness, holdsMark: holdsMark,
                 entranceReady: state.inputAdmissionReady, generation: generation,
-                animation: state.windowVisible && !reduceMotion
+                animation: state.windowVisible
                     ? NativeReadingPageTiming.openingAnimation : nil,
                 onSettled: { state.completeInputIdentity(generation: generation) }) {
                 face(characterInput)
@@ -934,7 +926,7 @@ public struct NativeMokuDock: View {
             HStackLayout(spacing: 4) {
                 let visible = stopControlPresent && stopVisible
                 RoundedRectangle(cornerRadius: 1).fill(.foreground).frame(width: 10, height: 10)
-                    .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(visible ? 1 : 0) }
+                    .animation(.mokuInk) { $0.opacity(visible ? 1 : 0) }
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
                     .geometryGroup()
@@ -984,7 +976,7 @@ public struct NativeMokuDock: View {
                 .allowsHitTesting(false)
         }
         .contentShape(RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius)).onHover(perform: updateHover)
-        .animation(reduceMotion ? nil : .mokuInk) {
+        .animation(.mokuInk) {
             $0.shadow(color: .black.opacity(0.13), radius: hovered ? 17 : 13, y: 6)
         }
         .nativeCanvasNavigationRegion()

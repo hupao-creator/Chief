@@ -102,7 +102,9 @@ import ChiefPluginAPI
             case "--landing":
                 guard presentation.moku.landing, labels.contains("Type a message…") else { throw CocoaError(.coderInvalidValue) }
             case "--reduced":
-                guard try artworkSample("first", in: directory).pixels == artworkSample("settled", in: directory).pixels else {
+                // The setting no longer pauses the mark. The two captures must
+                // differ as the toss keeps playing.
+                guard try artworkSample("first", in: directory).pixels != artworkSample("settled", in: directory).pixels else {
                     throw CocoaError(.coderInvalidValue)
                 }
             default: throw CocoaError(.coderInvalidValue)
@@ -211,16 +213,18 @@ private func artworkSample(_ name: String, in directory: URL) throws -> (pixels:
 
 private func verifyCaptures(in directory: URL) throws {
     func sample(_ name: String) throws -> (pixels: Data, width: Int) { try artworkSample(name, in: directory) }
-    let still = try sample("reduced")
+    let reduced = try sample("reduced")
     let idle = try sample("overview")
-    guard (376...388).contains(idle.width), abs(still.width - idle.width) <= 4,
-          try sample("reduced-later").pixels == still.pixels,
+    // Reduce Motion keeps the toss running, so the two captures a second apart
+    // must not match. Comparing them also catches a frozen loading mark.
+    guard (376...388).contains(idle.width), abs(reduced.width - idle.width) <= 4,
+          try sample("reduced-later").pixels != reduced.pixels,
           try sample("loading").width >= 376,
           try sample("light").pixels != sample("resumed").pixels else {
         throw NSError(domain: "LoadingReplay", code: 1, userInfo: [NSLocalizedDescriptionKey:
-            "Skillet size or motion check failed (loading \(still.width) px, Overview \(idle.width) px)"])
+            "Skillet size or motion check failed (loading \(reduced.width) px, Overview \(idle.width) px)"])
     }
-    try Data("Loading \(still.width) px, Overview \(idle.width) px at 2×\n".utf8)
+    try Data("Loading \(reduced.width) px, Overview \(idle.width) px at 2×\n".utf8)
         .write(to: directory.appending(path: "result.txt"))
 }
 

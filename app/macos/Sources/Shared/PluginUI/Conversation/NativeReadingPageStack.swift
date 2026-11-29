@@ -80,7 +80,6 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeReadingEntranceReady) private var parentEntranceReady
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress = 0.0
     @State private var historyTravel: HistoryPageTravel?
     @State private var panelTransition: NativeReadingPanelTransition?
@@ -192,7 +191,6 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             motion.replacementDirection = value
             bindActions()
         }
-        .onChange(of: reduceMotion) { bindActions() }
         .onChange(of: enabled) { _, value in
             bindActions()
             if !value { settle() }
@@ -311,7 +309,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             // The workspace refreshed the source after this action was bound.
             // Sample it now, while the returned projection still owns this visit.
             let missingSource = panel && panelSource != nil && panelSource?() == nil
-            if !animatesTravel || (missingSource && reduceMotion) {
+            if !animatesTravel {
                 progress = 0
                 motion.phase = .idle
                 onClose()

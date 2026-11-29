@@ -340,9 +340,9 @@ mounted All statuses button's frame in `filter-geometry.json`. It compares the
 left status icon and top tag label with
 their original positions in the same window recording and writes offsets in
 points and relative contrast for every encoded frame to `filter-frames.csv`.
-At rest, both landmarks must be within 1pt of their reference. Normal travel
-requires intermediate positions in each direction, and Reduce Motion keeps the
-landmarks in place whenever their ink is visible.
+At rest, both landmarks must be within 1pt of their reference. Travel
+requires intermediate positions in each direction with either system Reduce
+Motion setting.
 The [Overview contract](../../app/macos/Sources/Host/Overview/README.md#tags-and-filter-transitions)
 defines the motion and input handoff.
 
@@ -351,8 +351,10 @@ defines the motion and input handoff.
 Build the private runtime and native modules with `tools/e2e/build.py --go ./scripts/go.sh --with-app`.
 Run the Report workspace with its deterministic peer and the current-process window recorder.
 The replay selects the related execution, presses the mounted Report close button and reopens
-the same Report during its return. A separate process sets Reduce Motion in the workspace
-environment. Both windows keep the system setting and the user's Chief profile untouched.
+the same Report during its return. Both visits record that interrupted Close followed by a
+second Close, so the same checks apply with either motion setting. A separate process sets
+Reduce Motion in the workspace environment. Both windows keep the system setting and the
+user's Chief profile untouched.
 
 ```sh
 python3 demos/moku-panel-transition/workspace/report_followup.py --identity /private/tmp/report-identity
@@ -382,7 +384,7 @@ timestamp interval. The JSON distinguishes observed and bracketed intermediate
 heights. The fully expanded bar must hold the logo at full height.
 Corresponding legs must agree within 85ms. The return must flip within the stationary compact bar after contraction. Reopening
 during that turn must show the partially revealed eyes narrowing back toward the logo.
-The reduced-motion visit checks endpoint widths and a full logo in either direction.
+The Reduce Motion visit applies the same flip and seam measurements.
 
 The [window recordings and frame evidence](evidence/bar-motion/README.md) include the baseline and the two measured directions.
 
@@ -464,8 +466,8 @@ The replay checks the native draft, responder and foreground owner. The
 action ink against the settled Stop and Send seats, measures reversal and
 compares status ink with the settled labels. Run it with the capture directory
 and a JSON output path. Add `--reduced-motion` to record the same events with
-the local SwiftUI accessibility setting enabled. The checker then requires
-direct glyph and label changes. These fixture operations do not call a Harness.
+the local SwiftUI accessibility setting enabled. Both settings must keep the
+intermediate action and status ink. These fixture operations do not call a Harness.
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
 
@@ -620,7 +622,7 @@ Live service latency is outside their scope.
 
 The live steer scenario holds the HTTP handler and reads pixels from a mounted
 Codex turn. It compares the settled row across receipt and content updates.
-The receipt-first case takes the initial sample with Reduce Motion enabled.
+Both motion settings play the same transition before that settled sample.
 The replay covers both receipt/content orders, identical consecutive inputs,
 first-run and sidecard ownership, direct
 rejection, explicit retry, switching Threads with the same execution ID and

@@ -22,8 +22,7 @@ The window shows a manual steer in the running execution as soon as the composer
 captures it. Each local steer reserves its final row height and enters from
 18pt below with the 420ms reading replacement curve. The capture time belongs
 to the command, so subsequent steers can enter independently and transcript
-refreshes retain each row's progress. Reduce Motion shows the settled row
-immediately. The entrance leaves scrolling to the reader's existing follow or
+refreshes retain each row's progress. The entrance leaves scrolling to the reader's existing follow or
 manual position. When the result anchor moves to a new tail row, the preceding
 reply stays mounted at its measured height. [Send identity and ownership](composer.md#send-identity-and-ownership)
 
@@ -100,8 +99,7 @@ and turns its Harness mark back to the eyes. Agent panel return prepares the
 canvas immediately and travels while the Dock folds. A Report returning to a card waits for its mounted Harness mark to finish the turn.
 If the source has left the refreshed Overview, Close skips the Dock and canvas
 geometry waits. Without a visible destination, the settled panel and any Report
-sidecards fade together in place over 160ms as Overview returns. Reduce Motion
-reveals Overview immediately. Route/generation
+sidecards fade together in place over 160ms as Overview returns. Route/generation
 identity fences all preparation and completion callbacks.
 
 The reading parent uses the window's existing material, without capturing the

@@ -75,7 +75,7 @@ struct CardSizePreview: View {
                     .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
             }
         }
-        .transformEnvironment(\._accessibilityReduceMotion) { if still { $0 = true } }
+        .environment(\.threadCardCloudAnimationsEnabled, !still)
     }
 
     private var card: some View {

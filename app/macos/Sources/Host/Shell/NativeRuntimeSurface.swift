@@ -52,14 +52,13 @@ struct RuntimeSkilletAdmission: ViewModifier {
     @State private var previous: RuntimeSurfacePhase?
     @State private var loadingSince = CACurrentMediaTime()
     @State private var entrance: StartupSkilletEntrance?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         // Seed the very first destination layout; its nested host may draw
         // before onChange records this edge for the remaining frames.
         let arriving = previous == .loading && phase == .workspace
         let candidate = arriving ? StartupSkilletEntrance(loadingSince: loadingSince) : entrance
-        let active = candidate != nil && phase == .workspace && !reduceMotion && eligible()
+        let active = candidate != nil && phase == .workspace && eligible()
         content.environment(\.startupLoadingSince, loadingSince)
             .environment(\.startupSkilletEntrance, active ? candidate : nil)
             .onChange(of: phase, initial: true) { _, phase in

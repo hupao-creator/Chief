@@ -402,10 +402,11 @@ Run the [same-window native replay](../../demos/chief-logo-loading/README.md#原
 Compare the painted width from bowl to handle with the sleeping skillet on the
 Running empty state. Both should span about 191 pt at full size. Inspect two
 consecutive 2.8-second cycles for a dip, staggered release, catch and continuous
-return through the resting pose. Compare the two Reduce Motion captures for a
-stationary pan and icons. Switch motion on again and check the icons lift.
-Admitting the fixture catalog should replace the mark with the Running empty
-state in the same window. Keep the revision, window frames and recording.
+return through the resting pose. Take two Reduce Motion captures about a second
+apart and check that the pan and icons move between them. The same toss must
+play with Reduce Motion off. Admitting the fixture catalog should replace the
+mark with the Running empty state in the same window. Keep the revision, window
+frames and recording.
 
 For a complete launch, delay the background service of a disposable returning
 profile. Release it while the mark is moving and check that the ready workspace
@@ -700,7 +701,8 @@ that the report and execution stay open, and check the exact inputs and
 execution ID through Runtime. Repeat with a settled reply taller than the
 viewport. Scroll partway up before sending and compare the timeline's offset
 and following state before and after each steer. Repeat with Reduce Motion
-enabled to check the immediate final placement. Record the build, capture settings, input method
+enabled to check the same single rise and fade before the settled placement.
+Record the build, capture settings, input method
 and which cases were exercised. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Recorded window and observations](../../demos/moku-panel-transition/evidence/live-steer/README.md)
 
 ### Super Thread reading regression

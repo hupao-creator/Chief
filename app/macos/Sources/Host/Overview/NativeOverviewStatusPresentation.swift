@@ -31,7 +31,6 @@ public struct NativeOverviewStatusEmptyState: View {
     private let recentInsets: EdgeInsets
     private let recentInteractive: Bool
     static let markHeight: CGFloat = 182
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.startupSkilletEntrance) private var entrance
     private let palette = NativePalette.overview
     private let scale: CGFloat = 1.25
@@ -78,10 +77,10 @@ public struct NativeOverviewStatusEmptyState: View {
     }
 
     private func mark(in size: CGSize) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-            let progress = reduceMotion ? 1 : entrance?.progress ?? 1
+        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+            let progress = entrance?.progress ?? 1
             let sleep = smoothStep((progress - 0.45) / 0.50)
-            let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            let phase = context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: 3.6) * 2 * .pi / 3.6
             VStack(spacing: 8) {
                 skillet(phase: phase, sleep: sleep, progress: progress, viewport: size)
@@ -119,7 +118,7 @@ public struct NativeOverviewStatusEmptyState: View {
                     let unit = geometry.size.width / 196
                     ForEach(0..<3) { index in
                         let step = CGFloat(index)
-                        let drift = reduceMotion ? 0 : sin(phase - step * 0.7)
+                        let drift = sin(phase - step * 0.7)
                         Text(verbatim: "z")
                             .font(.system(size: (11 + 2 * step) * unit, weight: .bold, design: .rounded))
                             .foregroundStyle(palette.ink.swiftUI)

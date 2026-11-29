@@ -43,7 +43,6 @@ public struct NativeOverviewWorkspaceView: View {
     public var readingMotion: NativeReadingPageMotion?
     public var landing: Bool
     @Environment(\.nativeCanvasInputRegions) private var sharedInputRegions
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var localInputRegions = NativeCanvasInputRegions()
     @State private var callbackStore: NativeOverviewWorkspaceCallbackStore
     private var inputRegions: NativeCanvasInputRegions { sharedInputRegions ?? localInputRegions }
@@ -177,8 +176,7 @@ public struct NativeOverviewWorkspaceView: View {
     }
 
     private func chromePresentation(edge: Edge) -> some ViewModifier {
-        OverviewChromePresentation(edge: edge, interactive: chromeVisible, travel: readingMotion?.parentTravel,
-                                   reduceMotion: reduceMotion)
+        OverviewChromePresentation(edge: edge, interactive: chromeVisible, travel: readingMotion?.parentTravel)
     }
 
     public static func viewport(in size: CGSize, hasFilters: Bool, hasDock: Bool) -> NativeOverviewViewport {
@@ -206,12 +204,11 @@ private struct OverviewChromePresentation: ViewModifier {
     let edge: Edge
     let interactive: Bool
     let travel: NativeReadingPageMotion.ParentTravel?
-    let reduceMotion: Bool
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: travel == nil || reduceMotion)) { _ in
+        TimelineView(.animation(paused: travel == nil)) { _ in
             let position = travel?.visibility(at: CACurrentMediaTime()) ?? (interactive ? 1 : 0)
-            let offset = reduceMotion ? 0 : 16 * (position - 1)
+            let offset = 16 * (position - 1)
             content.geometryGroup()
                 .offset(x: edge == .leading ? offset : 0, y: edge == .top ? offset : 0)
                 // The reading stack already fades its entire parent during travel.

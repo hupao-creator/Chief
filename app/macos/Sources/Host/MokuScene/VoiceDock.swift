@@ -37,7 +37,6 @@ struct VoiceDock: ViewModifier {
     let pressArea: VoiceBarPress.Area?
     let conversation: Bool
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Namespace private var glass
     @State private var mounted = false
@@ -122,11 +121,6 @@ struct VoiceDock: ViewModifier {
     }
 
     private func present(_ active: Bool) async {
-        if reduceMotion {
-            mounted = active
-            separated = active
-            return
-        }
         guard active || mounted else { return }
         if active && !mounted {
             mounted = true
@@ -147,7 +141,6 @@ struct VoiceDock: ViewModifier {
 struct VoiceGlance: ViewModifier {
     let preparing: Bool
     let inTask: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -160,7 +153,7 @@ struct VoiceGlance: ViewModifier {
             .scaleEffect(x: 1, y: preparing ? 0.90 : 1)
             .rotationEffect(.degrees(preparing ? -10 : 0))
             .offset(x: preparing ? 4 : 0)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: preparing)
+            .animation(.easeInOut(duration: 0.13), value: preparing)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

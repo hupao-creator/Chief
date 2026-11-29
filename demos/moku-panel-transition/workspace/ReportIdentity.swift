@@ -20,7 +20,9 @@ extension ReportFollowup {
             }
             try await Task.sleep(for: .milliseconds(650))
         }
-        for reverse in (scenario == "identity" ? [false, true] : [false]) {
+        // Both motion settings play the same return. Record the straight Close
+        // and the interrupted reopen in each so the checker measures both.
+        for reverse in [false, true] {
             host.open(report)
             try await wait("Missing Report list") { host.reportSidecards.active == .relatedExecutions }
             try await Task.sleep(for: .milliseconds(450))

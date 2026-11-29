@@ -115,7 +115,6 @@ struct NativeMokuComposerInput: View {
     var onEditorSeatChange: ((CGFloat) -> Void)?
     var onEscape: (() -> Void)?
     let onSend: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Namespace private var composerSpace
@@ -280,8 +279,8 @@ struct NativeMokuComposerInput: View {
                 .background(Color.primary.opacity(0.18), in: Circle())
                 // A chip can disappear in the same update. Only the ink fades;
                 // the glyph must move with the bottom-anchored editor row.
-                .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(send ? (enabled ? 1 : 0.3) : 0) }
-            stopMark.animation(reduceMotion ? nil : .mokuInk) { $0.opacity(stop ? 1 : 0) }
+                .animation(.mokuInk) { $0.opacity(send ? (enabled ? 1 : 0.3) : 0) }
+            stopMark.animation(.mokuInk) { $0.opacity(stop ? 1 : 0) }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -317,9 +316,9 @@ struct NativeMokuComposerInput: View {
         } label: {
             ZStack {
                 Image(systemName: "plus").font(.system(size: 14, weight: .medium))
-                    .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(annotating ? 0 : 1) }
+                    .animation(.mokuInk) { $0.opacity(annotating ? 0 : 1) }
                 NativeIcon(name: "X", size: 16)
-                    .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(annotating ? 1 : 0) }
+                    .animation(.mokuInk) { $0.opacity(annotating ? 1 : 0) }
             }.frame(width: 28, height: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

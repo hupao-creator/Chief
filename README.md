@@ -44,6 +44,10 @@ Read **one report** across related conversations. When you want to see how an ag
 - **Designed around Liquid Glass.** Translucent controls keep your work in view as you move between the task overview and individual conversations.
 - **Your CLI setup stays yours.** Chief connects to your agents one session at a time, **without rewriting your user or project settings** or installing global hooks or plugins.
 
+## Known limitations
+
+- **Reduce Motion is not supported.** Chief does not currently respond to the macOS Reduce Motion accessibility setting or `prefers-reduced-motion`. Loading, transition, and running-state animations keep playing when that setting is on.
+
 ## License
 
 Chief is licensed under the [Apache License 2.0](LICENSE).

@@ -20,7 +20,6 @@ struct RunningThreadBadge: NSViewRepresentable {
     @Environment(\.threadCardAnimationVisibility) private var visibility
     @Environment(\.threadCardCloudAnimationsEnabled) private var enabled
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeNSView(context: Context) -> RunningThreadBadgeSurface {
         let surface = RunningThreadBadgeSurface(frame: .zero)
@@ -36,7 +35,7 @@ struct RunningThreadBadge: NSViewRepresentable {
         view.update(face: (transparentFace ? Color.clear : ceramic).resolve(in: env).cgColor,
             unlit: ceramic.mix(with: NativePalette.overview.ink.swiftUI, by: 0.18).resolve(in: env).cgColor,
             lit: env.threadCardProviderColor.resolve(in: env).cgColor,
-            animates: !reduceMotion && enabled && scenePhase != .background && (visibility?.isVisible ?? true))
+            animates: enabled && scenePhase != .background && (visibility?.isVisible ?? true))
     }
 }
 

@@ -32,7 +32,7 @@ The [Bar press target](VoiceBarPress.swift) recognizes a half-second hold. A sho
 
 In Overview's standalone expanded composer, hold the primary button for half a second and release within the native text view, with or without a draft. The empty placeholder advertises this path while a call can start. [Native editor tracking](../../Shared/PluginUI/README.md#cards-composer-and-forms) owns click, drag and composition arbitration. A recognized hold starts Voice Mode and leaves the draft and selection in place. The voice path receives no draft or reading Thread.
 
-While connecting, Chief glances toward the right cap. The [joined glass surfaces](VoiceDock.swift) share a material container and a horizontal center. Only a ready call mounts the orb, with an expanded editor reserving space at the right of its viewport as needed. The travel host and the outside-click monitor include the orb's swept hit region. Clicking the orb toggles the input, secondary click ends the call, and the workspace reports connection failures through its operation notice. The [cloud disk](VoiceOrb.swift) uses a white inner ring with a dark outline for the microphone level. The ring sits above the cloud mask and maps quiet input to more of its opacity range. Cloud-band amplitude follows the stronger of the visible microphone level and the playback level. When muted, only playback drives the cloud. The orb reads both levels in its own body. With Reduce Motion enabled, the orb settles directly, the ring keeps a fixed width and the stationary cloud brightens with the stronger signal. Reduce Transparency uses an opaque surface.
+While connecting, Chief glances toward the right cap. The [joined glass surfaces](VoiceDock.swift) share a material container and a horizontal center. Only a ready call mounts the orb, with an expanded editor reserving space at the right of its viewport as needed. The travel host and the outside-click monitor include the orb's swept hit region. Clicking the orb toggles the input, secondary click ends the call, and the workspace reports connection failures through its operation notice. The [cloud disk](VoiceOrb.swift) uses a white inner ring with a dark outline for the microphone level. The ring sits above the cloud mask and maps quiet input to more of its opacity range. Cloud-band amplitude follows the stronger of the visible microphone level and the playback level. When muted, only playback drives the cloud. The orb reads both levels in its own body. Reduce Transparency uses an opaque surface.
 
 The [mounted interaction replay](../../../../../demos/global-voice-mode/README.md) drives these production surfaces with fixture audio. The [live replay](../../../../../tools/e2e/README.md#global-voice) identifies the account, destination and audio boundaries it exercises.
 
@@ -57,7 +57,7 @@ owners and their verification entries. Each replay exercises a subset.
 | Settings command, close, reopen, short viewport | Shell and face travel to the page header, glass yields to the system background and page ink fades. Settings owns the save gate. | [Settings](../Settings/README.md) |
 | Permission or questionnaire, step, choice, other answer, submit | The panel fades at its own seat. Selection tint, borders, pressed and enabled states use local feedback. Answer text updates at native input speed. Submit remains disabled for pointer and accessibility users until the questionnaire is valid. | [Mounted intervention controls](../../../../../demos/moku-panel-transition/remaining/README.md) |
 | Collection, covered/absent route, return during withdrawal | Collection owns its page fade. The scene retains the native Dock through route opacity retirement and revokes interaction at withdrawal. A return redirects that opacity. | [Collection](../Overview/README.md) · [Route reversal](../../../../../demos/moku-panel-transition/remaining/README.md) |
-| Reduce Motion, Reduce Transparency, hidden/inactive window | Reduced motion settles local ink, shell layout and Settings directly. Reduced transparency selects the opaque capsule. Hidden/inactive windows suspend character and travel work. | [Reduced-motion routes](../../../../../demos/moku-panel-transition/remaining/README.md) |
+| Reduce Transparency, hidden/inactive window | Reduced transparency selects the opaque capsule. Hidden/inactive windows suspend character and travel work. | [Mounted Dock routes](../../../../../demos/moku-panel-transition/remaining/README.md) |
 
 The resident Dock editor plays Apple keyboard clicks for printable keys and the
 delete sound for Backspace and forward Delete. Each delivered key-down,
@@ -136,7 +136,7 @@ shell sizing and composer expansion remain owned by SwiftUI.
 Rapid replacement retains the current mark during travel. The same Harness
 reuses a settled or in-flight flip. Reopening during a return waits for the
 Harness mark to settle before the editor expands, even with the same draft.
-Reduce Motion, an inactive scene or a hidden window settles the mark immediately,
+An inactive scene or a hidden window settles the mark immediately,
 while reading/content readiness still gates input. See the
 [entrance contract](../../../../../design/reading.md).
 
@@ -222,8 +222,7 @@ sidecard expanded, it folds and lifts on the workspace midline. The interpolated
 through the fold and turn even when a Super Thread withdraws its execution marker. The compact Dock returns horizontally at
 the reading height and lifts at the workspace center. If the same Agent reader
 reopens during its fold, its input expands again under the selected execution.
-An already compact, stationary bar can start its return flip immediately. Reduce Motion settles the
-returning mark, fold and travel immediately. Resize preserves the native editor and the
+An already compact, stationary bar can start its return flip immediately. Resize preserves the native editor and the
 shell fits the viewport.
 The [Agent entrance replay](../../../../../demos/moku-panel-transition/README.md#agent-entrance-replay)
 checks the settled text origin, focus and return. The
@@ -324,7 +323,7 @@ The resident eyes stay on the bottom row as they move between the centered capsu
 
 Blue user messages appear on the right and neutral Chief Talk messages on the left. Message text is 15 points. Within an exchange, adjacent balloons have 7 points between their bounds for one speaker and 14 points when the speaker changes. Only the last balloon in a run has a tail. A centered local day and time heads each page, each calendar day and each exchange after a gap of at least 15 minutes. The heading uses 12-point light text on a small opaque dark capsule for consistent contrast over both glass and the Reduce Transparency fallback. A new date heading within a page has 20 points of space above it. The message list scrolls vertically. Each balloon exposes its date and time to accessibility and on hover. The visual reference is [Messages on iOS 27](https://support.apple.com/guide/iphone/send-and-reply-to-messages-iph82fb73ba3/27/ios/27).
 
-On the newest page, a live running Chief execution shows a small incoming balloon with three gently rising dots below the messages. Reduce Motion keeps the dots still. The indicator leaves the layout when the execution stops running or the Runtime becomes unavailable. It belongs to the scroll document and uses the same end-following and reading-position rules as the message rows. It has its own accessibility label and no message ID, date or history entry.
+On the newest page, a live running Chief execution shows a small incoming balloon with three gently rising dots below the messages. The indicator leaves the layout when the execution stops running or the Runtime becomes unavailable. It belongs to the scroll document and uses the same end-following and reading-position rules as the message rows. It has its own accessibility label and no message ID, date or history entry.
 
 Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Return, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. Escape or an outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
 

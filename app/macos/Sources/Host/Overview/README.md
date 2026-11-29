@@ -46,7 +46,7 @@ share their metadata and flat 44pt emoji badge across individual cards,
 carousel pages and member cards. Carousel navigation retains native Liquid Glass.
 Running Agent Threads show a diagonal sweep of harness-colored perforations
 behind the stationary emoji. The same crest catches the neighboring card rim
-within 88pt of the corner. Reduce Motion holds both highlights still. Idle badges
+within 88pt of the corner. Idle badges
 have a neutral fill and completed badges have a green completion fill and
 terminal symbol. Their accessible labels follow the projected execution status.
 The isolated `--benchmark-agent-emoji-badge liquid-glass` scenario can compare only
@@ -268,8 +268,7 @@ The [Running, Unread and Completed empty states](NativeOverviewStatusPresentatio
 [sleeping Chief skillet](../../Shared/PluginUI/Resources/ChiefOverviewIdle.png)
 with its bowl on the title and viewport centerline and its handle extending fully
 to the right. They display the illustration at up to 195 × 85 pt directly on the
-canvas above the localized status title. The skillet gently bobs while three lowercase z’s drift above it. Reduce Motion
-holds both still. Each title is exposed to accessibility and the empty
+canvas above the localized status title. The skillet gently bobs while three lowercase z’s drift above it. Each title is exposed to accessibility and the empty
 presentation passes input through to Overview.
 
 On direct admission from full-window loading, the empty status view takes the
@@ -278,7 +277,7 @@ measured title layout. Throughout the 800 ms entrance the same opaque bowl and
 handle travel together. The rim hides the landing agents as the sleeping faces
 rise behind it. The filters and Dock fade in during travel. The title and z’s
 appear with the sleeping faces and the skillet joins its idle bob.
-Reduce Motion presents the static destination immediately. Cards, landing,
+Cards, landing,
 onboarding, restored readers, Settings and errors use their own presentations.
 Later filter changes do not replay startup. The [native window replay](../../../../../demos/chief-logo-loading/README.md#原生加载标记)
 mounts the workspace with isolated catalogs.
@@ -345,7 +344,6 @@ their resting positions together, traveling 16pt inward from the left and top
 over the duration of the panel return.
 They regain input and accessibility when Overview owns the route. Reopening the
 reader during return withdraws both groups from their current positions.
-Reduce Motion keeps them at their resting coordinates during the backdrop fade.
 [Native Report return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
 
 Selecting a chip reconciles against the admitted catalog and projects the selected
@@ -453,7 +451,7 @@ can expand to the window midpoint so localized status names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
-Unselected buttons expand on hover and collapse on exit. Both transitions use the Chief Bar’s 420ms smooth Overview capsule animation with zero extra bounce. Reduce Motion applies the width change immediately.
+Unselected buttons expand on hover and collapse on exit. Both transitions use the Chief Bar’s 420ms smooth Overview capsule animation with zero extra bounce.
 
 Project directories and Inbox tags use native regular interactive Liquid Glass
 and system primary foreground in the top row. Each top capsule receives its
@@ -510,7 +508,7 @@ A transparent 28.6pt disk sits behind the folder icon or Inbox tag emoji in
 the top bar. A 39.6pt disk sits behind the semantic tag’s emoji on the left. Core
 Animation sweeps the Overview accent across fixed perforations in the same
 pattern as the running Agent badge. The icon and emoji stay still, including
-while a tag title is expanded. Reduce Motion holds a single lit diagonal.
+while a tag title is expanded.
 Hiding the workspace, scrolling the chip out of view, hiding or occluding the
 window, or detaching the view stops the sweep.
 
