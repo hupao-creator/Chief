@@ -67,6 +67,7 @@ public struct NativeComposerTextInput: View {
     private let onSubmit: () -> Void
     private let onEscape: (() -> Void)?
     private let onFiles: (([NativeComposerFile]) async -> Void)?
+    private let fileDropEnabled: Bool
     private let preparePaste: (() -> NativeComposerPastePreparation?)?
     private let onFocusChange: ((Bool) -> Void)?
     private let onEditorStateChange: ((NativeComposerEditorState) -> Void)?
@@ -83,6 +84,7 @@ public struct NativeComposerTextInput: View {
     @Environment(\.locale) private var locale
     @Environment(\.isEnabled) private var environmentEnabled
     private var unavailable: Bool { disabled || readOnly || !environmentEnabled }
+    private var canDropFiles: Bool { !unavailable && fileDropEnabled && onFiles != nil }
 
     public init(value: Binding<String>, draft: NativeComposerDraft? = nil, placeholder: String, placeholderIcon: AnyView? = nil,
                 placeholderLineLimit: Int? = nil,
@@ -95,7 +97,7 @@ public struct NativeComposerTextInput: View {
                 insets: NativeComposerInsets = NativeComposerInsets(top: 15, left: 16, bottom: 8, right: 16),
                 onSubmit: @escaping () -> Void, onEscape: (() -> Void)? = nil,
                 onFiles: (([NativeComposerFile]) async -> Void)? = nil,
-                preparePaste: (() -> NativeComposerPastePreparation?)? = nil, onFocusChange: ((Bool) -> Void)? = nil,
+                fileDropEnabled: Bool = true, preparePaste: (() -> NativeComposerPastePreparation?)? = nil, onFocusChange: ((Bool) -> Void)? = nil,
                 selectionRequest: NativeComposerSelectionRequest? = nil,
                 initialSelection: NSRange? = nil, preservesSelection: Bool = false,
                 onEditorStateChange: ((NativeComposerEditorState) -> Void)? = nil,
@@ -111,6 +113,7 @@ public struct NativeComposerTextInput: View {
         self.focusRequestKey = focusRequestKey; self.focusContext = focusContext
         self.suppressInitialFocus = suppressInitialFocus
         self.onFocusRequestAcquired = onFocusRequestAcquired
+        self.fileDropEnabled = fileDropEnabled
         self.minHeight = minHeight; self.maxHeight = max(minHeight, maxHeight)
         self.fontSize = fontSize; self.lineHeight = lineHeight; self.insets = insets
         self.selectionRequest = selectionRequest
@@ -127,7 +130,7 @@ public struct NativeComposerTextInput: View {
 
     public var body: some View {
         let placeholderCapHeight = CTFontGetCapHeight(nativeFont)
-        NativeComposerEditor(value: $value, draft: draft, selection: $selection, focused: $focused,
+        let editor = NativeComposerEditor(value: $value, draft: draft, selection: $selection, focused: $focused,
             pasteOwnerID: pasteOwnerID,
             focusRequest: focusRequestKey > 0 || automaticFocus && !suppressInitialFocus
                 ? .init(key: focusRequestKey, context: focusContext) : nil,
@@ -136,8 +139,10 @@ public struct NativeComposerTextInput: View {
             fontSize: fontSize, spacing: spacing, showsScroller: measuredHeight > maxHeight,
             onState: onEditorStateChange, onKeyDown: onKeyDown, onSubmit: { if !pasting { onSubmit() } }, onEscape: onEscape,
             onTypingKey: onTypingKey, submitOnReturn: submitOnReturn, emphasizedInsertionPoint: emphasizedInsertionPoint,
-            onPaste: nativePaste, textInsets: emphasizedInsertionPoint ? editorInsets : EdgeInsets(),
+            onPaste: nativePaste,
+            onDroppedFiles: nativeDrop, textInsets: emphasizedInsertionPoint ? editorInsets : EdgeInsets(),
             onEditorHold: onEditorHold)
+        editor
             // Split the trailing line spacing around the glyphs to center a single line.
             // Keep glow space inside the native viewport so the scroll clip
             // does not cut it at the first/last line or the leading insertion.
@@ -190,17 +195,20 @@ public struct NativeComposerTextInput: View {
                 paste(providers)
             }
             .onChange(of: focused) { _, value in onFocusChange?(value) }
-            .dropDestination(for: URL.self) { urls, _ in
-                guard !unavailable, let onFiles else { return false }
-                let files = urls.filter(\.isFileURL).map(NativeComposerFile.init(url:))
-                guard !files.isEmpty else { return false }
-                Task { await onFiles(files) }; return true
-            }
+            .nativeComposerFileDrop(enabled: canDropFiles) { acceptDroppedFiles($0) }
             .accessibilityLabel(placeholder)
     }
     private var editorInsets: EdgeInsets {
         EdgeInsets(top: insets.top + spacing / 2, leading: insets.left,
                    bottom: max(0, insets.bottom - spacing / 2), trailing: insets.right)
+    }
+    private var nativeDrop: (([URL]) -> Void)? {
+        guard canDropFiles else { return nil }
+        return acceptDroppedFiles
+    }
+    private func acceptDroppedFiles(_ urls: [URL]) {
+        guard canDropFiles, let onFiles else { return }
+        Task.immediate { await onFiles(urls.map(NativeComposerFile.init(url:))) }
     }
     private var nativePaste: (([NSItemProvider], NSRange) -> Void)? {
         guard onFiles != nil else { return nil }

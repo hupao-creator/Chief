@@ -35,8 +35,7 @@ import UniformTypeIdentifiers
         var result = Content()
         var text: [String] = []
         for provider in providers {
-            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
-               let data = await data(provider, type: .fileURL), let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL {
+            if let url = await fileURL(provider) {
                 result.files.append(.init(url: url))
                 continue
             }
@@ -61,6 +60,12 @@ import UniformTypeIdentifiers
     private static func validTIFF(_ bytes: Data) -> Bool {
         guard let source = CGImageSourceCreateWithData(bytes as CFData, nil) else { return false }
         return CGImageSourceGetCount(source) > 0 && (CGImageSourceGetType(source) as String?) == UTType.tiff.identifier
+    }
+    static func fileURL(_ provider: NSItemProvider) async -> URL? {
+        guard provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+              let bytes = await data(provider, type: .fileURL),
+              let url = URL(dataRepresentation: bytes, relativeTo: nil), url.isFileURL else { return nil }
+        return url
     }
     private static func data(_ provider: NSItemProvider, type: UTType) async -> Data? {
         await withCheckedContinuation { continuation in

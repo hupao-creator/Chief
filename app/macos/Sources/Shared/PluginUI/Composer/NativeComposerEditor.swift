@@ -31,6 +31,7 @@ struct NativeComposerEditor: NSViewRepresentable {
     var submitOnReturn = false
     var emphasizedInsertionPoint = false
     var onPaste: (([NSItemProvider], NSRange) -> Void)? = nil
+    var onDroppedFiles: (([URL]) -> Void)?
     var textInsets = EdgeInsets()
     var onEditorHold: (() -> Void)? = nil
 
@@ -71,6 +72,7 @@ struct NativeComposerEditor: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         coordinator.updateEditorHold(enabled: false)
+        coordinator.editor?.dropFiles = nil
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
@@ -148,6 +150,7 @@ struct NativeComposerEditor: NSViewRepresentable {
         editor.composerTextInsets = textInsets
         editor.pasteOwnerID = pasteOwnerID
         editor.pasteAttachments = unavailable ? nil : onPaste
+        editor.dropFiles = unavailable ? nil : onDroppedFiles
         editor.emphasizedInsertionPoint = emphasizedInsertionPoint
         coordinator.updateEditorHold(enabled: active && onEditorHold != nil)
         scroll.hasVerticalScroller = showsScroller
@@ -233,6 +236,7 @@ struct NativeComposerEditor: NSViewRepresentable {
             updateEditorHold(enabled: false)
             lastState = nil
             editor?.pasteOwnerID = nil; editor?.pasteAttachments = nil
+            editor?.dropFiles = nil
             applyDraft(draft)
         }
 
@@ -357,6 +361,7 @@ struct NativeComposerEditor: NSViewRepresentable {
     var handleKey: ((NSEvent) -> Bool)?
     var onTypingKey: ((NativeComposerTypingKey) -> Void)?
     var pasteAttachments: (([NSItemProvider], NSRange) -> Void)?
+    var dropFiles: (([URL]) -> Void)?
     var composerTextInsets = EdgeInsets() {
         didSet {
             guard composerTextInsets != oldValue else { return }
@@ -406,6 +411,32 @@ struct NativeComposerEditor: NSViewRepresentable {
         if !hasMarkedText(), !providers.isEmpty, let pasteAttachments {
             pasteAttachments(providers, selectedRange())
         } else { super.paste(sender) }
+    }
+    // AppKit delivers file drops over its text area directly to NSTextView.
+    // Route them to the same import as the SwiftUI padding, before AppKit
+    // can insert a file path into the draft as text.
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        isFileDrag(sender) ? fileDragOperation(sender) : super.draggingEntered(sender)
+    }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        isFileDrag(sender) ? fileDragOperation(sender) : super.draggingUpdated(sender)
+    }
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        isFileDrag(sender) ? fileDragOperation(sender) == .copy : super.prepareForDragOperation(sender)
+    }
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard isFileDrag(sender) else { return super.performDragOperation(sender) }
+        guard let dropFiles, fileDragOperation(sender) == .copy,
+              let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                  options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { return false }
+        dropFiles(urls)
+        return true
+    }
+    private func isFileDrag(_ sender: any NSDraggingInfo) -> Bool {
+        sender.draggingPasteboard.types?.contains(.fileURL) == true
+    }
+    private func fileDragOperation(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        isEditable && dropFiles != nil && sender.draggingSourceOperationMask.contains(.copy) ? .copy : []
     }
     override func keyDown(with event: NSEvent) {
         if !hasMarkedText(), handleKey?(event) == true { return }

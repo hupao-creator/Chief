@@ -510,6 +510,38 @@ The isolated callback captures the payload without starting a Runtime.
 The [Chief file picker procedure](../../tools/e2e/README.md#chief-file-picker)
 covers system interaction with the picker UI.
 
+### File drags
+
+Build the preview and run the following under the shared desktop verification
+lease in a graphical macOS session with system pointer permission.
+
+```sh
+replay_app="$(cat .build/moku-panel-evidence/app-path.txt)"
+"$replay_app/Contents/MacOS/MokuPanelPreview" --replay-chief-input --verify-file-drops
+```
+
+If the preview builder reports a missing production link list, build Chief
+with `xcrun swift build --package-path app/macos --build-system native --product Chief`
+and run `python3 demos/moku-panel-transition/build.py --skip-build`.
+
+This mode opens an isolated preview window and drives a real AppKit dragging
+session with temporary files and a folder in Finder's file-URL format. It
+checks the operation reported by the system when dropping beside the capsule,
+onto the folded capsule, into the open editor, and onto the capsule with an
+existing draft. It checks focus and staged items, and requires drops to be
+rejected under Settings, in the reader, and when Chief input is disabled. Add
+`--manual-file-drops` to use the preview's **Drag file** source with a real pointer
+and run the same assertions without synthetic pointer permission. The console
+prints each destination in order. Check the visible attachment and folder chips while the editor is open.
+
+For a Finder check on a candidate build, use an isolated profile and disposable
+files. Record the cursor and capsule while hovering over empty space beside the
+folded bar and over the bar itself. Include frames after release that show the
+unchanged folded bar for the former and the attachment chip and focused editor
+for the latter. Check the open input, a folded draft with an existing attachment,
+and the covered and unavailable states in the same session. Record the candidate
+revision and macOS version alongside the frames.
+
 ### Typing audio output
 
 With interface sounds enabled and a nonzero effects volume, add

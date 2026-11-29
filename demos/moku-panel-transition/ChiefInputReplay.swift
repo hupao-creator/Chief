@@ -11,6 +11,10 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
 }
 
 @MainActor func replayChiefInput() async throws {
+    if CommandLine.arguments.contains("--verify-file-drops") {
+        try await replayChiefFileDrops()
+        return
+    }
     let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
     if CommandLine.arguments.contains("--expect-unavailable-sounds") {
         let resources = URL(fileURLWithPath: "/System/iOSSupport/System/Library/PrivateFrameworks/UIKitCore.framework/Resources")

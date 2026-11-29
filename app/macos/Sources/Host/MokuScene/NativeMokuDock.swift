@@ -77,10 +77,12 @@ public struct NativeMokuDock: View {
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
+    @Environment(\.isEnabled) private var enabled
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeMokuHorizontalTravel) private var travelHost
     @Environment(\.chiefVoiceDock) private var voice
+    @State private var fileDragOverBar = false
     @State private var hovered = false
     @State private var hoverTask: Task<Void, Never>?
     @FocusState private var stopFocused: Bool
@@ -189,6 +191,13 @@ public struct NativeMokuDock: View {
     private var rowControlAvailable: Bool {
         state.inputInteractionReady && state.dockRouteVisible && state.windowVisible && !state.dockCovered && !navigationDisabled
             && interaction == nil && !state.inputOpen && !state.inputLeaving
+    }
+
+    private var foldedFileDropAvailable: Bool {
+        enabled && ordinaryOverviewDock && rowControlAvailable && shellIsCompact && !state.disabled
+            && !disabled && !awaitingContinuation && !state.dockInteractionVisible
+            && state.ownsComposer(draft) && !draft.submitting && !draft.importing
+            && !draft.clearing && !draft.isDisposed
     }
 
     private var displayedMessage: NativeMokuTalkMessage? { visibleTalk }
@@ -789,7 +798,7 @@ public struct NativeMokuDock: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { capsuleHeight = max(58, $0) }
                         .animation(nil) { $0.opacity(composerVisible || retiringOverviewInk ? 1 : 0) }
                         .allowsHitTesting(composerVisible)
-                        .disabled(!state.inputOpen || state.settingsOpen || !state.inputInteractionReady)
+                        .disabled(!state.inputOpen || state.dockCovered || !state.inputInteractionReady)
                         .accessibilityHidden(!composerVisible)
                         // A route can replace the draft or unmount the entire row
                         // before it receives the hidden state. An implicit removal
@@ -862,6 +871,18 @@ public struct NativeMokuDock: View {
                 .padding(.leading, displayedMessage == nil ? 0 : max(0, faceCenter.x - 23))
                 .accessibilityLabel(localize("打开 Chief 输入框", "Open Chief input"))
                 .accessibilityIdentifier("moku-open-input")
+                .nativeComposerFileDrop(enabled: foldedFileDropAvailable, isTargeted: $fileDragOverBar) { urls in
+                    guard foldedFileDropAvailable else { return }
+                    state.toggleInput(focusOnOpening: true)
+                    guard state.inputOpen else { return }
+                    Task.immediate { await draft.importDeviceItems(urls) }
+                }
+                .overlay {
+                    if foldedFileDropAvailable && fileDragOverBar {
+                        Capsule().strokeBorder(.white.opacity(0.75), lineWidth: 2)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
             }
         }
         .overlay(alignment: .top) {

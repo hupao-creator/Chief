@@ -232,7 +232,7 @@ struct NativeMokuComposerInput: View {
             insets: .init(top: compact ? 6 : (landing ? 26 : 19), left: 6,
                          bottom: compact ? 6 : (landing ? 26 : 19), right: 6),
             onSubmit: { if !actionsUnavailable && draft.canSubmit && (sidecardComposer?.ready ?? true) { onSend() } }, onEscape: onEscape,
-            onFiles: importFiles, preparePaste: preparePaste,
+            onFiles: importFiles, fileDropEnabled: !actionsUnavailable && !draft.importing, preparePaste: preparePaste,
             selectionRequest: selectionRequest, initialSelection: initialSelection, preservesSelection: true, onEditorStateChange: { state in
                 updateComposition(state.composing)
                 onEditorStateChange?(state)
