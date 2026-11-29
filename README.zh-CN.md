@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/hupao-creator/Chief/stargazers"><img alt="GitHub 星标数" src="https://img.shields.io/github/stars/hupao-creator/Chief?style=flat&amp;label=stars&amp;color=blue"></a>
-  <a href="https://github.com/hupao-creator/Chief/releases"><img alt="最新发布版本（含预发行版）" src="https://img.shields.io/github/v/release/hupao-creator/Chief?include_prereleases&amp;label=release&amp;color=orange"></a>
+  <a href="https://github.com/hupao-creator/Chief/releases"><img alt="最新发布版本（含预发行版）" src="https://img.shields.io/github/v/release/hupao-creator/Chief?include_prereleases&amp;sort=semver&amp;label=release&amp;color=orange"></a>
   <a href="https://github.com/hupao-creator/Chief/actions/workflows/ci.yml?query=branch%3Amain"><img alt="main 分支的 CI 状态" src="https://github.com/hupao-creator/Chief/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/hupao-creator/Chief/releases?q=draft%3Afalse"><img alt="下载最新的 macOS 磁盘映像" src="https://img.shields.io/badge/download-macOS%20DMG-blue"></a>
 </p>
