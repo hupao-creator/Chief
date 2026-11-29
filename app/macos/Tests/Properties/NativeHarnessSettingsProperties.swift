@@ -25,6 +25,7 @@ private struct SettingsTrace: Codable {
         let choice: String
         let model: String?
         var automatic: Bool? = nil
+        var expectedLabel: String? = nil
     }
     let seed: UInt64
     let start: Start
@@ -178,6 +179,12 @@ extension SettingsTrace {
                 try await visit.perform(field, "select", .text(edit.choice))
             }
             try await visit.wait("selected " + field) { visit.control(field)?["value"] == .text(edit.choice) }
+            if let label = edit.expectedLabel {
+                let options = visit.control(field)?["options"]?.arrayValue ?? []
+                guard options.contains(where: { $0["id"] == .text(edit.choice) && $0["label"] == .text(label) }) else {
+                    throw PropertyFailure("selected \(field) expected option label \(label)")
+                }
+            }
             guard visit.errors.isEmpty, visit.model.operationError == nil, !visit.controls.contains(where: { $0["invalid"] == .bool(true) }) else {
                 throw PropertyFailure("legal choice reported an error: \(visit.errors)")
             }

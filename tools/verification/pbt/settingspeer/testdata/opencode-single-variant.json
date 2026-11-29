@@ -5,6 +5,6 @@
   "late": false,
   "edits": [
     {"agent": "opencode", "choice": "high"},
-    {"agent": "opencode", "model": "base", "choice": "default", "automatic": true}
+    {"agent": "opencode", "model": "base", "choice": "default", "automatic": true, "expectedLabel": "Default configuration"}
   ]
 }

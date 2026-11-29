@@ -220,7 +220,7 @@ private struct OpenCodeProfileFields: View {
     }
     private func variantOptions(current: JSONValue?, model: JSONValue?) -> [NativeSettingsOption] {
         var result: [NativeSettingsOption] = [.init(id: "", label: t(executionSnapshot ? "请选择" : "OpenCode 原生默认"), disabled: executionSnapshot)]
-        if executionSnapshot { result.append(.init(id: "default", label: t("基础模型变体"))) }
+        if executionSnapshot { result.append(.init(id: "default", label: t("默认配置"))) }
         let variants = model?["variants"]?.arrayValue ?? []
         if let variant = current?.ocString, !variant.codeUnits.isEmpty, !(executionSnapshot && variant == "default"),
            !variants.contains(where: { $0.ocText("id") == variant }) {
