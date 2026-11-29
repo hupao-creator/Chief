@@ -582,7 +582,8 @@ On a disposable desktop, change its picture during the session. Check that
 Overview keeps the original until the next entry. With two distinct desktop
 pictures, repeat entry on each display and move the full-screen Space between
 them. The other display must never show the captured picture. Also test a
-desktop for which macOS supplies no readable still. Sample unobstructed canvas
+desktop for which macOS supplies no readable still, and a picture in the user’s
+protected Desktop folder. Entering full screen must leave folder access unrequested. Sample unobstructed canvas
 near the edges in sRGB against `#E9E7DF` (light) or `#20211F` (dark).
 Record the revision, artifact, display setup, input, sample locations and
 observed routes. Retain image evidence only from shareable test desktops.

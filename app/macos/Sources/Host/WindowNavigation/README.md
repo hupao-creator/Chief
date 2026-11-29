@@ -39,7 +39,11 @@ conversation and startup use their own presentation over the solid base.
 On `willEnterFullScreen`, the attached window supplies its screen to
 `NSWorkspace.desktopImageURL(for:)` and `desktopImageOptions(for:)` before macOS
 switches Spaces. A serial background decoder accepts a regular file on a local
-volume up to 64 MiB and disables cloud file materialization during the read.
+internal volume up to 64 MiB and disables cloud file materialization during the
+read. Eligible locations include ordinary home folders such as Pictures, system
+wallpaper assets, Shared and temporary files. Desktop, Documents, Downloads,
+the user Library and media libraries use the fallback because file readability
+metadata does not establish consent to open them.
 Raster sources up to 100 megapixels are eligible. ImageIO prepares one
 oriented still, bounded by the display’s longer pixel dimension and 4096 pixels.
 The window draws the image at full opacity using the reported scaling, clipping

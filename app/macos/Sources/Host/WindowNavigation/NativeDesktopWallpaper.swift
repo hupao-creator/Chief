@@ -64,9 +64,14 @@ private actor WallpaperDecoder {
               setiopolicy_np(policy, IOPOL_SCOPE_THREAD, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0 else { return nil }
         defer { _ = setiopolicy_np(policy, IOPOL_SCOPE_THREAD, previous) }
 
-        guard let attributes = try? url.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey]),
-              attributes.isRegularFile == true, attributes.volumeIsLocal == true else { return nil }
-        let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)
+        guard Self.canReadWithoutConsent(url), let resolved = realpath(url.path, nil) else { return nil }
+        defer { free(resolved) }
+        let fileURL = URL(fileURLWithFileSystemRepresentation: resolved, isDirectory: false, relativeTo: nil)
+        guard Self.canReadWithoutConsent(fileURL),
+              let attributes = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey, .volumeIsInternalKey]),
+              attributes.isRegularFile == true, attributes.volumeIsLocal == true,
+              attributes.volumeIsInternal == true else { return nil }
+        let fd = open(resolved, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW_ANY)
         guard fd >= 0 else { return nil }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var info = stat()
@@ -95,6 +100,24 @@ private actor WallpaperDecoder {
               ] as CFDictionary), CGImageSourceGetStatusAtIndex(source, index) == .statusComplete else { return nil }
         let rotated = (5...8).contains(properties[kCGImagePropertyOrientation] as? Int ?? 1)
         return Pixels(thumbnail: thumbnail, sourceSize: CGSize(width: rotated ? height : width, height: rotated ? width : height))
+    }
+
+    // Readability metadata also succeeds for TCC-protected files. Opening one can
+    // prompt for folder access and block the decoder across full-screen sessions.
+    private static func canReadWithoutConsent(_ file: URL) -> Bool {
+        let path = file.standardizedFileURL.path.lowercased()
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path.lowercased() + "/"
+        guard path.hasPrefix(home) else {
+            return ["/system/library/", "/library/desktop pictures/", "/library/wallpaper/",
+                    "/library/application support/com.apple.idleassetsd/", "/users/shared/",
+                    FileManager.default.temporaryDirectory.standardizedFileURL.path.lowercased() + "/",
+                    "/tmp/"].contains(where: path.hasPrefix)
+        }
+        let parts = path.dropFirst(home.count).split(separator: "/")
+        guard let folder = parts.first,
+              !["desktop", "documents", "downloads", "library", ".trash"].contains(folder),
+              !parts.contains(where: { $0.hasSuffix(".photoslibrary") || $0.hasSuffix(".musiclibrary") }) else { return false }
+        return true
     }
 }
 
