@@ -276,7 +276,10 @@ History clearing stops participants, restores sessions that require cleanup, dra
 
 Factory reset uses the zero-argument `history:prepare-reset` write to perform
 the same native owner recovery, cancellation, drain and background-work
-recheck. A successful preparation keeps the generation fenced until shutdown.
+recheck. Once the generation is fenced, a late snapshot for the same execution
+cannot overwrite its durable terminal outcome or turn a duplicate settlement
+into a shutdown failure. Native close errors and outstanding background work
+still block reset. A successful preparation keeps the generation fenced until shutdown.
 Workspace cleanup and the history replacement transaction belong only to
 `history:clear`. The [profile owner](../../platform/profile/README.md#factory-reset)
 commits the native confirmation after the daemon drains receipts and closes storage.

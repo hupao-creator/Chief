@@ -372,10 +372,9 @@ func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancel
 					h.mu.Lock()
 					closing := h.closed
 					h.mu.Unlock()
-					// Close can race a host settlement with a late native one.
-					// Drop the entire late snapshot; preserve the canonical
-					// terminal and keep rejecting changes from live owners.
-					if closing {
+					// Generation cancellation can start native shutdown before
+					// close reaches this handle. Keep the first durable outcome.
+					if closing || r.operational() != nil {
 						return errClosingTerminal
 					}
 					return errors.New("terminal execution cannot change")

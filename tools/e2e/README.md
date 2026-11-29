@@ -595,6 +595,8 @@ on macOS with a graphical session. The [replay](FactoryResetReplay.swift) mounts
 the production workspace and routes AppKit mouse events through its own window.
 It checks early release, dragging outside, a single confirmation during a
 continued hold, cancellation with saved settings intact, and explicit erasure.
+At confirmation, Chief has a running task in the production Claude adapter.
+A scripted stdio peer holds the turn open. Its process must exit during reset.
 A fresh process must mount onboarding, restore default Runtime settings and
 replace the old Chief conversation. The runner uses temporary app and agent
 homes, a legacy SQLite profile and a real detached Git worktree. It checks a
