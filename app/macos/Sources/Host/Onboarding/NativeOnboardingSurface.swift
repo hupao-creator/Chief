@@ -117,7 +117,9 @@ struct NativeOnboardingSurface: View {
                         .disabled(state.settings.probing || !state.workspace.runtimeAvailable)
                 } else {
                     Button { Task { await state.advance() } } label: {
-                        HStack(spacing: 15) {
+                        // Optical balance: the arrow glyph ships with its own transparent
+                        // side bearing, so match the visible ink rather than the layout box.
+                        HStack(spacing: 8) {
                             if state.busy { ProgressView().controlSize(.small) }
                             Text(panelStep == .report ? locale.text("开始使用 Chief", "Start using Chief") : locale.text("继续", "Continue"))
                             Image(systemName: "arrow.right")

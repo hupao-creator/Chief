@@ -753,6 +753,15 @@ keeps its current key and activation state. Focus changes reported by AppKit
 are observations. Moving focus elsewhere leaves it there until a new request
 or native interaction.
 
+Icon-bearing buttons are balanced against their visible ink rather than equal
+layout padding. A glyph view box includes transparent side bearing, so matching
+the layout box inserts more air beside the icon than beside the text. The
+composer attachment chip already applies this rule: 8pt leading against a 4pt
+trailing inset, because the 22pt close target leaves its 10pt glyph 6pt of
+internal air. The onboarding primary action keeps its label-to-arrow gap at 8pt
+for the same reason: the arrow's bearing supplies the remaining visual space and
+the label and arrow read as one unit.
+
 Shared Harness card components keep task identity, usage, plan and extension layout consistent.
 The identity title uses one measured line in every state, including while
 running and before the first reply. Long titles truncate at the tail; the full
