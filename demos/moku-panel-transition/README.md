@@ -351,8 +351,10 @@ defines the motion and input handoff.
 Build the private runtime and native modules with `tools/e2e/build.py --go ./scripts/go.sh --with-app`.
 Run the Report workspace with its deterministic peer and the current-process window recorder.
 The replay selects the related execution, presses the mounted Report close button and reopens
-the same Report during its return. A separate process sets Reduce Motion in the workspace
-environment. Both windows keep the system setting and the user's Chief profile untouched.
+the same Report during its return. Both visits record that interrupted Close followed by a
+second Close, so the same checks apply with either motion setting. A separate process sets
+Reduce Motion in the workspace environment. Both windows keep the system setting and the
+user's Chief profile untouched.
 
 ```sh
 python3 demos/moku-panel-transition/workspace/report_followup.py --identity /private/tmp/report-identity
