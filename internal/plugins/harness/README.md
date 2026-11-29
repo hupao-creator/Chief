@@ -6,7 +6,7 @@
 各 Harness 把它用作当前执行的用户消息行或时间线条目标识，原生请求与 checkpoint 仍使用各自的 ID。
 没有该标识的输入沿用 Harness 自己的标识。[输入归属](../../../design/composer.md#send-identity-and-ownership)
 
-受管 Thread 的发送请求通过 `ContextEntries` 附带执行目录、提交、HEAD 引用与已识别的 Git 操作。各适配器使用同一 Thread 的执行目录和原生权限设置。[工作区准入](../../services/workspaces/README.md#continuing-a-task)
+受管 Thread 的发送请求通过 `ContextEntries` 告知 Agent 已在准备好的 worktree 中。各适配器使用同一 Thread 的执行目录和原生权限设置。[工作区准入](../../services/workspaces/README.md#continuing-a-task)
 
 ## 1. 选定 ID 和参照实现
 

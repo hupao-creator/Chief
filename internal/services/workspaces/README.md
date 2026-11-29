@@ -14,9 +14,9 @@ when deriving directory labels or recovering an existing execution workspace.
 An ordinary send or native session reopen validates the owning Thread, repository,
 private staging directory, checkout registration, metadata backlinks and filesystem
 identities. HEAD can become attached after initial admission. Inspection reads the
-current commit, symbolic ref and known Git operation markers without changing the
-checkout, index, refs or pending operation. Each send includes the execution cwd
-and this observation in the Harness context. It is a snapshot at admission.
+current commit and symbolic ref without changing the checkout, index, refs or
+pending operation. The Harness receives the execution cwd and a note that the
+Agent is already working in the prepared worktree.
 Creation and removal retain their detached-HEAD checks.
 
 Codex workspace-write turns can receive additional writable paths for the private
@@ -24,7 +24,7 @@ Git directory, object store and packed-refs lock path. The manager grants these
 only at a verified detached HEAD with no packed-refs lock.
 An attached checkout uses the configured native permission policy for that turn.
 Runtime revalidates workspace observations across settings reads and checks the
-same HEAD and Git state across admission. [Codex](../../plugins/harness/codex/README.md)
+same commit and HEAD ref across admission. [Codex](../../plugins/harness/codex/README.md)
 
 ## Worktree names
 

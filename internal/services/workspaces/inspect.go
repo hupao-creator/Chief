@@ -21,7 +21,6 @@ const legacyStagingSuffix = "-mokusei-worktrees"
 
 type checkoutState struct {
 	HeadRef    string // Empty for detached HEAD. Full ref names are Git data.
-	Operation  string
 	RefsLocked bool
 }
 
@@ -347,19 +346,6 @@ func inspectCheckout(ctx context.Context, baseCwd string, worktree model.Worktre
 			return s, errors.New("cannot identify managed checkout HEAD")
 		}
 		s.HeadRef = headRef
-	}
-	for _, marker := range []struct{ path, operation string }{
-		{"rebase-merge", "rebase"}, {"rebase-apply", "rebase or am"}, {"MERGE_HEAD", "merge"},
-		{"CHERRY_PICK_HEAD", "cherry-pick"}, {"REVERT_HEAD", "revert"}, {"sequencer", "sequencer"}, {"BISECT_START", "bisect"},
-	} {
-		present, err := exists(filepath.Join(s.GitDirectory, marker.path))
-		if err != nil {
-			return s, err
-		}
-		if present {
-			s.Operation = marker.operation
-			break
-		}
 	}
 	for _, item := range []struct {
 		path     string

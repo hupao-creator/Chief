@@ -19,7 +19,7 @@ const ThreadCreationCwdMaxCharacters = 4096
 const ThreadCreationWorktreeNameMaxCharacters = 64
 
 const managedWorktreePromptGuidance = "With worktree:true, Chief creates the managed worktree and starts the Agent in workspace.worktreeCwd. " +
-	"In the task prompt, tell the Agent it is already in that worktree and must keep HEAD detached throughout the task."
+	"In the task prompt, tell the Agent it is already in that worktree."
 
 type TargetDescription struct {
 	HarnessID    string

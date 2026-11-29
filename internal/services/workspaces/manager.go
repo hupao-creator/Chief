@@ -43,7 +43,7 @@ type Preparation struct {
 }
 type Validation struct {
 	Kind, Cwd, HeadOID, RepositoryIdentity string
-	HeadRef, Operation                     string
+	HeadRef                                string
 }
 type AuthorizationRequest struct {
 	OwnerThreadID, BaseCwd                                   string
@@ -101,7 +101,7 @@ func (m *Manager) usable() error {
 	return nil
 }
 func validation(s snapshot) Validation {
-	return Validation{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef, Operation: s.Operation}
+	return Validation{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef}
 }
 func requestFor(t model.ThreadRecord) AuthorizationRequest {
 	return AuthorizationRequest{OwnerThreadID: t.ID, BaseCwd: t.Cwd, Worktree: *t.Worktree}

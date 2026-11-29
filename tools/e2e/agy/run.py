@@ -333,8 +333,8 @@ supports_websockets = false
     check(second["status"] == "completed" and second.get("summary", "").strip() == "RECALL: " + peer.marker,
           f"follow-up did not return the exact recall reply (status={second['status']}, error={second.get('error')})")
     if managed:
-        check("refs/heads/pr423-replay-fix" in "\n".join(gateway.recall_prompt),
-              "native follow-up did not carry the current branch")
+        check("You are already working in the Git worktree Chief prepared for this task." in "\n".join(gateway.recall_prompt),
+              "native follow-up did not identify the prepared worktree")
     service("stop")
     saved = seed_legacy_roles(profile)
     service("start")
