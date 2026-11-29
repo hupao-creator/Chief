@@ -30,6 +30,21 @@ gutter measurement, with a persistent knob whenever scrolling is possible.
 | Sources/Plugins/Applications | Report and Tag native contributions |
 | [Sources/Plugins/Sidecards](Sources/Plugins/Sidecards/README.md) | Conversation and browser |
 
+## Local file links
+
+The Agent, Execution and related-execution Markdown readers share the
+[workspace link service](Sources/Host/Shell/NativeWorkspaceServices.swift).
+Applicable web and HTML links can be claimed by the Browser sidecard before
+system handoff. The [local file handler](Sources/Host/Shell/NativeLocalFileLink.swift)
+checks access, preserves file URL queries and fragments for the system open,
+and awaits the default app handoff without Launch Services error dialogs.
+System HTML opens still require an admitted local HTML document. Missing paths,
+denied access and unsupported filesystem objects have separate notices.
+
+After a failed app handoff the host rechecks the path and asks Finder to select
+the original item. Finder can then preview supported files with Quick Look.
+A Finder reveal locates the item. [Native replay](../../tools/e2e/README.md#local-file-links)
+
 ## Read-only demo workspace
 
 `make pack ARGS='--channel demo'` builds the signed native `app/macos/dist/Chief Demo.app`.
@@ -39,7 +54,7 @@ factory-reset recovery or exit cleanup. All other workspace flags are inert on t
 Help → Open Demo Workspace requests a new instance of the same app bundle with this argument.
 The demo uses the production window style, dimensions, traffic lights and full-content surface.
 The Overview leaves the space between cards transparent so the window material can sample the desktop.
-The shared window surface supplies the opaque backdrop in native full screen.
+In native full screen, Demo Overview uses the [window’s still wallpaper or solid fallback](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
 Exit Demo is in the application menu (Command-Q). Closing the window also terminates that instance.
 The demo owns its directory, per-directory tag and reader selection in memory and disables window restoration.
 

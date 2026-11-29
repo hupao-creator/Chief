@@ -303,6 +303,24 @@ it; historical/pre-change Codex last-call usage is not relabeled or reconstructe
 Counts survive persisted history/fork projections when the cumulative data is
 present. An explicitly reported zero remains zero.
 
+## Execution edge navigation
+
+The [edge pager](Conversation/ExecutionEdgePager.swift) observes precise,
+phased wheel input beginning on the active Agent conversation timeline. The
+first event reaching an edge still scrolls the document. Further direct travel
+reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
+an opaque surface under Reduce Transparency. The main panel paints the full-width strip over its
+document and Close button. Claimed outward deltas advance the progress ring
+while the document stays at its edge. Arming changes the arrow to a checkmark
+and requests alignment haptics on supported hardware. The primary axis locks for the
+contact. After 144 points of accumulated outward travel the strip offers
+release to open. Reversing to 112 points or less disarms it. A change of
+source or available neighbors cancels the contact. The same history selection
+as the contents index owns loading, input and page travel. A committed edge
+visit to the retained current page also requests its heading. The index,
+nested scroll views, single-execution Sidecards and Report citation readers
+keep their own scrolling. [Mounted native replay](../../../../../demos/execution-overscroll/README.md)
+
 ## Scrollbars
 
 [NativeScrollView](Design/NativeScrollView.swift) is the opt-in SwiftUI viewport;

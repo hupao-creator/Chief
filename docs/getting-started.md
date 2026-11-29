@@ -22,7 +22,7 @@ Double-click **Chief Demo.app** in Finder. If you're using the regular Chief app
 
 All conversations, file changes and running statuses are samples. Browsing works locally without an agent connection. When you’re finished, press **Command-Q** or close the window to exit the demo. Opening it again starts at **Checkout**.
 
-For a screenshot with the translucent background, keep Chief in a regular window. Colors from the desktop show through the space between cards. Full screen uses a solid background. Press **Shift-Command-4**, press **Space**, then click the window to capture it.
+For a screenshot with the translucent background, keep Chief in a regular window. Colors from the desktop show through the space between cards. In full screen, the space between cards can show your wallpaper. Check the background before sharing a screenshot. Press **Shift-Command-4**, press **Space**, then click the window to capture it.
 
 ## Connect an agent
 

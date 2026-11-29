@@ -31,11 +31,30 @@ Reduce Transparency explicitly replaces glass with an opaque system window
 background, without changing system preferences or button behavior.
 
 The workspace window uses an ultra-thin material that samples the desktop.
-In native full screen, an opaque content backdrop covers the workspace through
-the safe areas. It uses sRGB `#E9E7DF` in light appearance and the Overview
-charcoal `#20211F` in dark appearance. The titlebar, cards, panels and plugins
-retain their own surfaces. The workspace follows the attached AppKit window’s
-full-screen state and removes the content backdrop on exit.
+In native full screen, the window fills the safe areas with sRGB `#E9E7DF` in light
+appearance or `#20211F` in dark appearance. The workspace and demo request a
+wallpaper over this base while browsing Overview. Readers, Settings, the Chief
+conversation and startup use their own presentation over the solid base.
+
+On `willEnterFullScreen`, the attached window supplies its screen to
+`NSWorkspace.desktopImageURL(for:)` and `desktopImageOptions(for:)` before macOS
+switches Spaces. A serial background decoder accepts a regular file on a local
+internal volume up to 64 MiB and disables cloud file materialization during the
+read. The supplied URL determines the source location, including custom folders on
+local internal volumes. The window screens both the supplied and resolved path.
+It conservatively skips the user’s Desktop, Documents, Downloads, Library,
+Trash and Photos or Music libraries because file readability metadata does
+not establish consent to open protected content.
+Raster sources up to 100 megapixels are eligible. ImageIO prepares one
+oriented still, bounded by the display’s longer pixel dimension and 4096 pixels.
+The window draws the image at full opacity using the reported scaling, clipping
+and fill options. Cards and controls supply their own foreground materials.
+A dynamic image can supply a still.
+
+Only the source display can show the captured image. A missing or different
+screen, unavailable file, unsupported media or decode failure leaves the solid
+base visible. Page changes reuse the in-memory image. Exit and detachment
+release it and cancel pending work. The next entry reads the desktop again.
 See the [native full-screen replay](../../../../../tools/e2e/README.md#workspace-full-screen-backdrop).
 
 Current Report panels keep those controls visible while the HTML document

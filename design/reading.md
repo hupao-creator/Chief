@@ -85,6 +85,17 @@ body through its Harness renderer. For inline content, copies of a row share
 its first materialized view within that projection. A new projection owns a
 fresh body even when the execution ID stays the same.
 
+In an Agent main reader, a direct vertical trackpad pull past a document edge
+previews the adjacent readable execution in contents order. Older runs enter
+from the top and newer runs from the bottom. The full-width glass strip covers
+the current page, including Close at the top. It shows the target title, emoji
+and a progress ring. A checkmark and haptic cue mark the release threshold.
+Release opens one run through contents navigation and starts
+at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
+and momentum alone preserve the selection. Short pages support either available
+direction. Single-execution Sidecards and Report citations keep their own routes.
+[Gesture and material](../app/macos/Sources/Shared/PluginUI/README.md#execution-edge-navigation)
+
 Direct historical/result requests select their destination before the page stack
 mounts. A never-visited current page need not acquire and construct its body
 behind the historical page. Once visited, current/history scroll ownership stays

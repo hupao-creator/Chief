@@ -1,0 +1,242 @@
+[
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "arrived at heading",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 524,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "ordinary scroll to bottom",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "momentum alone",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "96-point release stays on page",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "system cancel after threshold",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "reverse and release",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 60,
+    "row" : 3,
+    "scenario" : "title partially visible after 60 points",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : true,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 144,
+    "row" : 3,
+    "scenario" : "release to open at 144 points",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 4,
+    "scenario" : "arrived at heading",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : true,
+    "bottom" : 515,
+    "offset" : 515,
+    "pull" : 144,
+    "row" : 4,
+    "scenario" : "continued the same gesture beyond the bottom",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 5,
+    "scenario" : "arrived at heading",
+    "title" : "交付门店复核清单",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : 47,
+    "pull" : 0,
+    "row" : 5,
+    "scenario" : "outward pull at endpoint",
+    "title" : "交付门店复核清单",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 5,
+    "scenario" : "released endpoint",
+    "title" : "交付门店复核清单",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 4,
+    "scenario" : "arrived at heading",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "arrived at heading",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 2,
+    "scenario" : "arrived at heading",
+    "title" : "追踪两分钱的对账差额",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 1,
+    "scenario" : "arrived at heading",
+    "title" : "确认收据导出的范围",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : -13,
+    "pull" : 0,
+    "row" : 1,
+    "scenario" : "outward pull at endpoint",
+    "title" : "确认收据导出的范围",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 1,
+    "scenario" : "released endpoint",
+    "title" : "确认收据导出的范围",
+    "top" : -0
+  },
+  {
+    "armed" : true,
+    "bottom" : -0,
+    "offset" : 0,
+    "pull" : 154,
+    "row" : 1,
+    "scenario" : "short first page, continuous pull with sideways drift",
+    "title" : "确认收据导出的范围",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 2,
+    "scenario" : "arrived at heading",
+    "title" : "追踪两分钱的对账差额",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 2,
+    "scenario" : "scrollable execution",
+    "title" : "追踪两分钱的对账差额",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "scrollable execution",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 515,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 4,
+    "scenario" : "scrollable execution",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  }
+]
