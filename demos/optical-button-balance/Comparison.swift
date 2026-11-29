@@ -24,13 +24,11 @@ struct Comparison: View {
                 }
             }
 
-            section("Overview filter chips · production metrics", note: "The folder glyph's bearing is ~1.2pt, so the current equal insets already read as 17.6pt leading vs 16.9pt trailing. The emoji glyph adds slightly more. Only the leading inset changes here.") {
+            section("Overview filter chips · production metrics", note: "Static capsule substitute: Liquid Glass does not composite offscreen. Production glyph, badge and metrics; equal insets already read 17.6 / 16.9pt, so only the leading inset is compared.") {
                 stage {
-                    GlassEffectContainer(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            chipRow(emoji: nil, title: "Inbox")
-                            chipRow(emoji: "📈", title: "股票行情")
-                        }
+                    VStack(alignment: .leading, spacing: 16) {
+                        chipRow(emoji: nil, title: "Inbox")
+                        chipRow(emoji: "📈", title: "股票行情")
                     }
                 }
             }
@@ -116,6 +114,10 @@ struct Comparison: View {
         }
     }
 
+    /// The production filter chip is a Liquid Glass capsule drawn by
+    /// `OverviewTagButtonStyle`; Liquid Glass does not composite into an
+    /// offscreen still, so the capsule uses the same static substitute as the
+    /// reference row while type, glyph, badge and metrics stay production.
     private func chip(variant: ChipVariant, emoji: String?, title: String) -> some View {
         HStack(spacing: OverviewTagMetrics.chipContentSpacing) {
             OverviewTagPrefix(emoji: emoji)
@@ -124,7 +126,8 @@ struct Comparison: View {
         .padding(.leading, OverviewTagMetrics.chipLabelInset + variant.delta)
         .padding(.trailing, OverviewTagMetrics.chipLabelInset)
         .frame(height: OverviewTagMetrics.chipHeight)
-        .buttonStyle(OverviewTagButtonStyle(glass: .regular, selected: false, emoji: emoji))
+        .background(palette.surface.swiftUI, in: Capsule())
+        .overlay(Capsule().stroke(palette.line.swiftUI, lineWidth: 1))
         .overlay(alignment: .topTrailing) { OverviewTagUnreadBadge(count: 12) }
         .fixedSize()
     }

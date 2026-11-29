@@ -19,7 +19,10 @@ on the arrow side against about 17pt on the text side; 16/13 brings both to
 about 16pt. The second row keeps the Overview filter chips at production
 metrics: their folder glyph carries about 1.2pt of bearing, so the equal insets
 already read as 17.6pt leading against 16.9pt trailing and a 0.7pt trim is not
-visible. The third row compares the onboarding primary action's label-to-arrow
+visible. The production chip is a Liquid Glass capsule, which does not composite
+into an offscreen still, so the captured row uses a static capsule substitute
+while the type, glyph, unread badge and metrics stay production. The third row
+compares the onboarding primary action's label-to-arrow
 gap: 15pt detaches the arrow from the label, while 8pt makes the label and arrow
 read as one unit.
 
