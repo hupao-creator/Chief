@@ -196,7 +196,10 @@ notice; query failures remain retryable by clicking again. Closing, covering or
 replacing the sidecard invalidates pending navigation. Unknown timing is
 explicit; absent eligible agent text leaves the excerpt empty. Reduced Transparency
 uses opaque reading surfaces. Details use a floating Liquid Glass back button;
-the list begins directly with its items. The Report prepares and retains the
+the list begins directly with its items. Trackpad edge pulls visit readable runs
+within the selected Thread, then follow openable sources in card order at its ends. See the
+[related-reader navigation contract](../../design/reading.md#report-and-execution-sidecards).
+The Report prepares and retains the
 current Markdown excerpts while its related sidecard is open, including during
 execution detail. The list shows a loading indicator if those excerpts are still
 preparing and fades in once on its first reveal in a Report visit. Folded and

@@ -1,0 +1,43 @@
+[
+  {
+    "bottom" : 632.5,
+    "execution" : "receipt-56",
+    "offset" : 0,
+    "scenario" : "heading and retained report",
+    "thread" : "export",
+    "top" : -0
+  },
+  {
+    "scenario" : "bottom dwell rejects arrival, inertia and an early fresh contact"
+  },
+  {
+    "scenario" : "top dwell rejects arrival, inertia and an early fresh contact"
+  },
+  {
+    "scenario" : "rapid outward pull at the top opens the previous run in this Thread"
+  },
+  {
+    "bottom" : -0,
+    "execution" : "receipt-0",
+    "offset" : 0,
+    "scenario" : "heading and retained report",
+    "thread" : "export",
+    "top" : -0
+  },
+  {
+    "scenario" : "armed at 144",
+    "source" : "receipt-0",
+    "target" : "receipt-56"
+  },
+  {
+    "bottom" : 669.5,
+    "execution" : "receipt-56",
+    "offset" : 0,
+    "scenario" : "heading and retained report",
+    "thread" : "export",
+    "top" : -0
+  },
+  {
+    "scenario" : "both edges follow the linked Thread’s execution history"
+  }
+]

@@ -3,14 +3,14 @@ import SwiftUI
 import ChiefPluginUI
 
 private struct Preview: View {
-    let reader: Reader
+    @ObservedObject var reader: Reader
     var body: some View {
         ThreadConversation(threadId: "receipts", title: Execution.history.last!.title, icon: "🧾",
             rows: Execution.history.map { $0.row(reader: reader) }, readingTarget: reader.request)
             .nativeThreadReadingViewport()
             .nativeThreadExecutionPanel(label: "关闭 Thread") { NSApp.keyWindow?.close() }
             .environment(\.nativeThreadUsesLoadingSkeleton, false)
-            .environment(\.locale, Locale(identifier: "zh-Hans"))
+            .environment(\.locale, reader.locale)
             .environment(\.nativeReadingInteractions, reader.controls)
             .environment(\.nativeReadingInteractionVisit, reader.visit)
     }
@@ -29,7 +29,12 @@ private struct Preview: View {
         window.center()
         if CommandLine.arguments.contains("--replay") {
             window.orderBack(nil)
-            Task { await replay(in: window); NSApp.terminate(nil) }
+            Task {
+                await replay(in: window)
+                await replayRelatedExecutions(in: window, singleSource: true)
+                await replayRelatedExecutions(in: window)
+                NSApp.terminate(nil)
+            }
         } else {
             window.makeKeyAndOrderFront(nil); NSApp.activate()
         }

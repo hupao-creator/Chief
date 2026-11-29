@@ -81,9 +81,21 @@ private struct NativeReportHTML: View {
 }
 
 struct NativeReportDetail: View {
+    private struct Opening {
+        struct Edge {
+            let source: ApplicationExecutionRef
+            let destination: ApplicationExecutionRef
+            let direction: NativeReportExecutionDirection
+        }
+        let id = UUID()
+        let selection: UUID
+        let reference: ApplicationExecutionRef
+        let edge: Edge?
+    }
+
     let props: ApplicationThreadProps<NativeReportView>
     @State private var references: [ApplicationExecutionPresentation] = []
-    @State private var openingReference: ApplicationExecutionRef?
+    @State private var opening: Opening?
     @State private var relations: NativeReportRelations?
     @State private var relationsRefresh = 0
     @State private var relationsLoading = false
@@ -127,13 +139,15 @@ struct NativeReportDetail: View {
                     if let selected {
                         let visit = sidecards.executionVisit
                         let connection = sidecards.connection
+                        let direction = connection != nil || sidecards.continuedExecution ? .next : sidecards.edgeDirection
                         let awaitingReceipt = connection.map { $0.destination == nil } ?? false
-                        NativeReportExecutionScroll(visit: sidecards.pageVisit, continuing: connection != nil || sidecards.continuedExecution,
+                        NativeReportExecutionScroll(visit: sidecards.pageVisit, direction: direction,
                             active: expanded && !suppressed && returning == nil,
                             connection: awaitingReceipt || !sidecards.executionReady ? connection : nil,
                             onReady: { sidecards.admitExecution(visit: visit) }) {
                             if !awaitingReceipt { execution(selected).id(selected) }
                         }
+                            .modifier(executionEdges)
                             .overlay(alignment: .topLeading) {
                                 Button { if !sidecards.retainingForReturn { sidecards.selectExecution(nil) } } label: {
                                     Image(systemName: "chevron.left")
@@ -223,7 +237,10 @@ struct NativeReportDetail: View {
             if !sidecards.admitted { sidecards.updateDocument(nil) }
         }
         .onChange(of: props.entry.view.relatedExecutions) { _, _ in subscribeReferences(); refresh() }
-        .onChange(of: props.entry.revision) { _, _ in refresh() }
+        .onChange(of: props.entry.revision) { _, _ in
+            if opening?.edge != nil { opening = nil }
+            refresh()
+        }
         .task(id: relationsRefresh) {
             // The long-lived subscription only invalidates State. Read from
             // this render's props, never the report captured at subscription.
@@ -238,38 +255,48 @@ struct NativeReportDetail: View {
                 let result = try await props.context.domain.query(NativeReportContracts.relations,
                     input: props.entry.ref.threadID, lifetime: props.context.lifetime)
                 try Task.checkCancellation()
-                guard result.reportID == props.entry.ref.threadID, result.revision == props.entry.revision,
-                      result.items.map(\.reference) == props.entry.view.relatedExecutions else { return }
+                guard matchesReport(result) else { return }
                 relations = result; relationsFailure = nil
             } catch is CancellationError {} catch {
                 guard !Task.isCancelled else { return }
                 relations = nil; relationsFailure = error.localizedDescription
             }
         }
-        .task(id: openingReference) {
-            guard let reference = openingReference else { return }
-            let selectionID = sidecards.selectionID
-            defer { openingReference = nil }
-            guard expanded, !suppressed, !sidecards.retainingForReturn else { return }
+        .task(id: opening?.id) {
+            guard let request = opening else { return }
+            defer { if opening?.id == request.id { opening = nil } }
+            guard expanded, !suppressed, !sidecards.retainingForReturn, sidecards.selectionID == request.selection else { return }
             do {
-                // Resolve at click time, independently of the report's evidence
+                // Resolve at click or release, independently of the report's evidence
                 // reference and the possibly older list snapshot.
                 let result = try await props.context.domain.query(NativeReportContracts.relations,
                     input: props.entry.ref.threadID, lifetime: props.context.lifetime)
                 try Task.checkCancellation()
                 guard expanded, !suppressed, !sidecards.retainingForReturn,
-                      sidecards.selectionID == selectionID else { return }
+                      sidecards.selectionID == request.selection, opening?.id == request.id else { return }
+                let matches = matchesReport(result)
+                if matches { relations = result; relationsFailure = nil }
+                if let edge = request.edge {
+                    guard matches, executionEdgeSource == edge.source else { return }
+                    let neighbors = executionNeighbors(of: edge.source, in: result)
+                    let target = edge.direction == .previous ? neighbors.previous : neighbors.next
+                    // If a refresh changed what the strip offered, leave this
+                    // visit in place. A new pull can offer the updated neighbor.
+                    guard target?.reference == request.reference, target?.openingExecution == edge.destination else { return }
+                    sidecards.selectExecution(edge.destination, position: .executionStart, edgeDirection: edge.direction)
+                    return
+                }
                 guard result.reportID == props.entry.ref.threadID,
-                      let relation = result.items.first(where: { $0.reference == reference }),
-                      let current = relation.current else {
+                      let destination = result.items.first(where: { $0.reference == request.reference })?.openingExecution else {
                     failure = applicationText(locale, "此 Thread 暂无可用执行。", "No execution is available for this Thread.")
                     return
                 }
-                sidecards.selectExecution(.init(thread: reference.thread, executionID: current.id))
+                sidecards.selectExecution(destination)
             } catch is CancellationError {} catch {
                 guard !Task.isCancelled, expanded, !suppressed,
-                      !sidecards.retainingForReturn, sidecards.selectionID == selectionID else { return }
-                failure = error.localizedDescription
+                      !sidecards.retainingForReturn, sidecards.selectionID == request.selection, opening?.id == request.id else { return }
+                if request.edge == nil { failure = error.localizedDescription }
+                else { DevDiagnostics.failure("report.edge_open", error) }
             }
         }
         .preference(key: NativeReadingAuxiliaryToolbarKey.self, value: AnyView(
@@ -287,11 +314,54 @@ struct NativeReportDetail: View {
         .preference(key: NativeReadingAuxiliaryBackKey.self, value: auxiliaryBack)
     }
 
+    private func matchesReport(_ result: NativeReportRelations) -> Bool {
+        result.reportID == props.entry.ref.threadID && result.revision == props.entry.revision
+            && result.items.map(\.reference) == props.entry.view.relatedExecutions
+    }
+
+    private var executionEdgeSource: ApplicationExecutionRef? {
+        guard expanded, !suppressed, returning == nil, !sidecards.retainingForReturn,
+              sidecards.executionReady, sidecards.inputReady, sidecards.connection == nil else { return nil }
+        return sidecards.inputExecution
+    }
+
+    private func executionNeighbors(of source: ApplicationExecutionRef, in relations: NativeReportRelations)
+        -> (previous: NativeReportRelation?, next: NativeReportRelation?) {
+        let listed = Set(references.filter { !$0.missing }.map(\.reference))
+        let openable = relations.items.filter { listed.contains($0.reference) && $0.openingExecution != nil }
+        guard let index = openable.firstIndex(where: { $0.reference.thread == source.thread }) else { return (nil, nil) }
+        return (index > 0 ? openable[index - 1] : nil, openable.dropFirst(index + 1).first)
+    }
+
+    private var executionEdges: NativeReportExecutionEdges {
+        guard opening == nil, let source = executionEdgeSource else {
+            return .init(source: nil, previous: nil, next: nil) { _, _ in }
+        }
+        let neighbors = relations.flatMap { $0.revision == props.entry.revision ? executionNeighbors(of: source, in: $0) : nil }
+            ?? (previous: nil, next: nil)
+        let targets = [neighbors.previous?.openingExecution, neighbors.next?.openingExecution].compactMap { $0 }
+        let presentations = (try? props.context.capabilities.require(ApplicationCapabilities.executionReferencesUI)
+            .read(targets)) ?? []
+        func presentation(for relation: NativeReportRelation?) -> ApplicationExecutionPresentation? {
+            presentations.first { $0.reference == relation?.openingExecution && !$0.missing }
+        }
+        return .init(source: source, previous: presentation(for: neighbors.previous), next: presentation(for: neighbors.next)) { destination, direction in
+            guard opening == nil, executionEdgeSource == source else { return }
+            if destination.thread == source.thread {
+                sidecards.selectExecution(destination, position: .executionStart, edgeDirection: direction)
+                return
+            }
+            guard let target = direction == .previous ? neighbors.previous : neighbors.next else { return }
+            opening = Opening(selection: sidecards.selectionID, reference: target.reference,
+                edge: .init(source: source, destination: destination, direction: direction))
+        }
+    }
+
     private func referencesContent(visible: Bool) -> some View {
         NativeScrollView {
             GlassEffectContainer(spacing: 8) {
                 VStack(alignment: .leading, spacing: 14) {
-                    if openingReference != nil { ProgressView().controlSize(.small) }
+                    if opening != nil { ProgressView().controlSize(.small) }
                     if let failure { Text(failure).foregroundStyle(.red) }
                     if let relationsFailure { Text(relationsFailure).foregroundStyle(.red) }
                     if references.isEmpty {
@@ -307,9 +377,9 @@ struct NativeReportDetail: View {
                             visible: visible) {
                             guard !sidecards.retainingForReturn else { return }
                             failure = nil
-                            openingReference = item.reference
+                            opening = Opening(selection: sidecards.selectionID, reference: item.reference, edge: nil)
                         }
-                        .disabled(openingReference != nil)
+                        .disabled(opening != nil)
                     }
                 }.padding(16)
             }

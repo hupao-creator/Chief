@@ -10,7 +10,7 @@ struct Execution {
     var id: JSONText { JSONText("receipt-\(minute)") }
     var time: Double { 1_795_914_000_000 + Double(minute) * 60_000 }
 
-    @MainActor func row(reader: Reader) -> ThreadConversationRow {
+    @MainActor func row(reader: Reader, rowID: JSONText? = nil) -> ThreadConversationRow {
         let completed = time + 42_000
         let turn = ThreadDetailTurn(id: id,
             author: .object(["model": .text("GPT-6"), "effort": .text("high")]),
@@ -18,7 +18,7 @@ struct Execution {
                          node: AnyView(NativeMarkdownView(text: reply, openExternal: { _ in })),
                          finalReply: true)],
             createdAt: time, updatedAt: completed, status: "已完成", completedAt: completed, active: false)
-        return ThreadConversationRow(id: id, createdAt: time,
+        return ThreadConversationRow(id: rowID ?? id, createdAt: time,
             execution: .init(id: id, title: title, prompt: "", answer: reply, completedAt: completed),
             node: AnyView(turn.background(ScrollMarker(reader: reader, id: id))))
     }
@@ -88,7 +88,7 @@ struct Execution {
 
         普通购买、整单优惠和部分退款三份样本均已逐列比对。重复导出两次的行序和金额完全一致。交接给门店的文件保留了原列名，可以直接导入现有账本。
         """),
-        Execution(minute: 56, title: "回放跨日退款与重复导出", reply: """
+        Execution(minute: 56, title: "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异", reply: """
         用两个连续营业日跑完了交接回放。周五销售、周六退款的同一笔订单在两天账本里各出现一次，退款保留了指向原销售行的编号。
 
         ### 周五关店
@@ -116,6 +116,12 @@ struct Execution {
         ### 留给周末值班的记录
 
         两天的日结单、退款收据和导出文件已经按营业日放在同一份交接记录里。值班人员可以从任意一行回到原始单据，检查这笔钱在哪一天进入账本。
+
+        | 营业日 | 原始单据 | 明细 |
+        | --- | --- | --- |
+        | 周五 | R-1048 | 门店销售 |
+        | 周六 | R-1048 | 部分退款 |
+        | 周六 | R-1050 | 门店销售 |
         """),
         Execution(minute: 64, title: "交付门店复核清单", reply: """
         财务已经收到周五和周六的两份样本。每天关店时先核对支付方式小计，再抽查一笔折扣和一笔退款即可。

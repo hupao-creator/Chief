@@ -160,6 +160,7 @@ public struct ThreadConversation: View {
     @State private var navigationToken: UUID?
     @State private var initializedThread: JSONText?
     @Environment(\.nativeReadingInteractionActive) private var readerActive
+    @Environment(\.reportExecutionEdgePager) private var reportEdgePager
     @State private var contentStatus = NativeReadingContentStatus()
     @State private var hasMountedCurrentDocument = false
 
@@ -401,17 +402,15 @@ public struct ThreadConversation: View {
         .overlay {
             if canPageExecutions {
                 ZStack {
-                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull) }
-                    if let pull = edgePager.pull {
-                        Color.clear.nativeReadingObservation("edgePreview", role: "history.edgePreview",
-                            value: .object(["row": .string(pull.target.id), "armed": .bool(pull.armed), "distance": .number(pull.distance)]))
-                    }
+                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull, topLeadingClearance: 54) }
+                    ExecutionEdgeObservation(pull: edgePager.pull)
                 }
-                    .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { id in
-                        selectRow(id)
-                        if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
-                    })
-                    .allowsHitTesting(false)
+                .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { pull in
+                    let id = pull.target.id
+                    selectRow(id)
+                    if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
+                })
+                .allowsHitTesting(false)
             }
         }
         .nativeReadingExitCommand(perform: readingPage ? { closeHistory() } : nil)
@@ -421,17 +420,19 @@ public struct ThreadConversation: View {
     }
 
     private var edgeRoute: ExecutionEdgeRoute? {
-        guard readerActive, !pageMotion.active, let source = selectedRowID else { return nil }
+        guard readerActive, !pageMotion.active, let selectedRow, let execution = selectedRow.execution else { return nil }
         let runs = tocRows.filter { $0.execution?.readable == true }
-        guard let index = runs.firstIndex(where: { $0.id == source }) else { return nil }
+        guard let index = runs.firstIndex(where: { $0.id == selectedRow.id }) else { return nil }
         let current = latestExcluded ? nil : currentRow?.id
         func target(_ index: Int) -> ExecutionEdgeTarget? {
-            guard runs.indices.contains(index) else { return nil }
+            guard runs.indices.contains(index), let execution = runs[index].execution else { return nil }
             let row = runs[index]
-            return ExecutionEdgeTarget(id: row.id, title: row.id == current ? documentTitle(for: row) : row.executionTitle,
+            return ExecutionEdgeTarget(thread: threadId, id: relatedExecution ? execution.id : row.id, title: row.id == current ? documentTitle(for: row) : row.executionTitle,
                 emoji: row.id == current ? (icon ?? "📝") : historyEmoji(row.id))
         }
-        return ExecutionEdgeRoute(thread: threadId, source: source, older: target(index - 1), newer: target(index + 1))
+        // Contents selects a Harness row; the Report opens an exact execution reference.
+        let sourceID = relatedExecution ? execution.id : selectedRow.id
+        return ExecutionEdgeRoute(thread: threadId, source: sourceID, older: target(index - 1), newer: target(index + 1))
     }
 
     @ViewBuilder private func historySidebar(availableWidth: CGFloat, margin: CGFloat) -> some View {
@@ -456,7 +457,12 @@ public struct ThreadConversation: View {
                     HarnessMessageTimeline(timelineKey: threadId, edgeHeadingVisit: edgeHeadingVisit,
                         documentKey: agentDetail && !executionCard ? currentRow?.id : nil, rows: documentRows,
                         toolbar: AnyView(documentHeader().background {
-                            if canPageExecutions { ExecutionScrollMarker(reader: edgePager, id: documentRow?.id) }
+                            if canPageExecutions {
+                                ExecutionScrollMarker(reader: edgePager, thread: threadId, id: documentRow?.id)
+                            } else if let reportEdgePager, relatedExecution {
+                                ExecutionScrollMarker(reader: reportEdgePager, thread: threadId, id: documentRow?.execution?.id, localRoute: edgeRoute)
+                                    .nativeReadingActive(!readingPage && !pageMotion.active)
+                            }
                         }), emptyState: effectiveEmptyState,
                         contentTopInset: executionCard || agentDetail ? 12 : nil,
                         suspended: readingPage, followOutput: true,
@@ -575,7 +581,8 @@ public struct ThreadConversation: View {
             row.execution?.id == contentHandoff?.executionID ? contentHandoff?.ready : nil))
     }
     private func historyPage() -> some View {
-        ThreadHistoryDocument(edgePager: canPageExecutions ? edgePager : nil, threadId: threadId, page: selectedPage, rowContent: selectedPage.map(content),
+        ThreadHistoryDocument(edgePager: canPageExecutions ? edgePager : nil, relatedRoute: relatedExecution ? edgeRoute : nil,
+                              threadId: threadId, page: selectedPage, rowContent: selectedPage.map(content),
                               active: pinnedExecutionVisit ? isActive(selectedPage?.execution) : effectiveRunningID != nil && selectedPage?.execution?.id == effectiveRunningID,
                               running: running && effectiveRunningID != nil && selectedPage?.execution?.id == effectiveRunningID,
                               allowsJumpToLatest: allowsJumpToLatest && selectedPage?.execution?.id == activeExecutionId,
@@ -727,6 +734,7 @@ public struct ThreadDetailEmptyState: View {
 
 private struct ThreadHistoryDocument: View {
     let edgePager: ExecutionEdgePager?
+    let relatedRoute: ExecutionEdgeRoute?
     let threadId: JSONText
     let page: ThreadConversationRow?
     let rowContent: AnyView?
@@ -750,12 +758,18 @@ private struct ThreadHistoryDocument: View {
     @State private var manualWork: Bool?
     private var work: Bool { running || (manualWork ?? (pinnedExecution && active)) }
     @Environment(\.nativeReadingInteractionActive) private var readingActive
+    @Environment(\.reportExecutionEdgePager) private var reportEdgePager
+    @Environment(\.threadRelatedExecution) private var relatedExecution
     @FocusState private var headingFocused: Bool
     var body: some View {
         HarnessMessageTimeline(timelineKey: page?.id ?? threadId,
             rows: page.map { [ThreadTimelineRow(id: $0.id, createdAt: $0.createdAt, node: rowContent ?? $0.node)] } ?? [],
             toolbar: AnyView(header.background {
-                if let edgePager { ExecutionScrollMarker(reader: edgePager, id: page?.id) }
+                if let edgePager {
+                    ExecutionScrollMarker(reader: edgePager, thread: threadId, id: page?.id)
+                } else if let reportEdgePager, relatedExecution {
+                    ExecutionScrollMarker(reader: reportEdgePager, thread: threadId, id: page?.execution?.id, localRoute: relatedRoute)
+                }
             }), emptyState: AnyView(Text(localize("链接指向的执行不可用。")).nativeReadingContentReady()),
             contentTopInset: agentDetail ? 12 : nil,
             followOutput: pinnedExecution || (running && readingTarget?.follow == true), allowsJumpToLatest: allowsJumpToLatest,
@@ -776,13 +790,11 @@ private struct ThreadHistoryDocument: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             if !hidesHeading {
-                if let page { Text(historyEmoji(page.id)).font(.system(size: 44)).accessibilityHidden(true) }
-                Text(historyTitle)
-                    .font(NativeTypography.inter(size: 40, weight: 650)).tracking(-0.8)
-                    .lineLimit(2).truncationMode(.tail)
+                if let page { NativeThreadHeading.emojiText(historyEmoji(page.id)).accessibilityHidden(true) }
+                NativeThreadHeading.titleText(historyTitle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help(historyTitle)
-                    .foregroundStyle(NativePalette.thread.inkStrong.swiftUI).accessibilityAddTraits(.isHeader)
+                    .accessibilityAddTraits(.isHeader)
                     .focusable().focusEffectDisabled().focused($headingFocused)
             }
             if page != nil {

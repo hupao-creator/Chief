@@ -2,9 +2,9 @@ import SwiftUI
 
 struct ExecutionEdgeFeedback: View {
     let pull: ExecutionEdgePull?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var topLeadingClearance: CGFloat = 0
     @Environment(\.locale) private var locale
-    private let height: CGFloat = 84
+    private let height: CGFloat = 109.2
 
     var body: some View {
         GeometryReader { bounds in
@@ -16,19 +16,16 @@ struct ExecutionEdgeFeedback: View {
                 let edge: Edge = pull.older ? .top : .bottom
                 let margin: CGFloat = bounds.size.width <= 540 ? 18 : 32
                 HStack(spacing: 12) {
-                    Text(execution.emoji).font(.system(size: 27)).accessibilityHidden(true)
-                    Text(execution.title)
-                        .font(NativeTypography.inter(size: 19, weight: 620))
-                        .foregroundStyle(NativePalette.thread.inkStrong.swiftUI)
-                        .lineLimit(2)
-                    Spacer(minLength: 8)
+                    NativeThreadHeading.emojiText(execution.emoji).accessibilityHidden(true)
+                    NativeThreadHeading.titleText(execution.title)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 9) {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(NativePluginLocalization.localize(pull.older ? "上一条" : "下一条", locale: locale))
-                                .font(.system(size: 11))
+                                .font(.system(size: 16))
                                 .foregroundStyle(NativePalette.thread.muted.swiftUI)
                             Text(NativePluginLocalization.localize(pull.armed ? "松手打开" : (pull.older ? "继续下拉" : "继续上拉"), locale: locale))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: 20, weight: .semibold))
                         }
                         ZStack {
                             Circle().stroke(.secondary.opacity(0.24), lineWidth: 2)
@@ -37,18 +34,18 @@ struct ExecutionEdgeFeedback: View {
                                 .rotationEffect(.degrees(-90))
                             Circle().fill().opacity(pull.armed ? 1 : 0)
                             Image(systemName: pull.armed ? "checkmark" : (pull.older ? "arrow.down" : "arrow.up"))
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 16, weight: .bold))
                                 .foregroundStyle(pull.armed ? NativePalette.thread.canvas.swiftUI : NativePalette.thread.inkStrong.swiftUI)
                         }
                         .foregroundStyle(NativePalette.thread.accent.swiftUI)
-                        .frame(width: 26, height: 26)
+                        .frame(width: 32, height: 32)
                         .accessibilityHidden(true)
                     }
                     .foregroundStyle(pull.armed ? NativePalette.thread.accent.swiftUI : NativePalette.thread.inkStrong.swiftUI)
                     .fixedSize()
                 }
                 .frame(maxWidth: NativeGeometry.readingWidth)
-                .padding(.leading, pull.older ? max(margin, 54) : margin)
+                .padding(.leading, pull.older ? max(margin, topLeadingClearance) : margin)
                 .padding(.trailing, margin)
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
@@ -59,8 +56,19 @@ struct ExecutionEdgeFeedback: View {
             }
         }
         .clipped()
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: pull == nil)
+        .animation(.easeOut(duration: 0.16), value: pull == nil)
         .allowsHitTesting(false)
+    }
+}
+
+struct ExecutionEdgeObservation: View {
+    let pull: ExecutionEdgePull?
+
+    var body: some View {
+        if let pull {
+            Color.clear.nativeReadingObservation("edgePreview", role: "history.edgePreview",
+                value: .object(["row": .string(pull.target.id), "armed": .bool(pull.armed), "distance": .number(pull.distance)]))
+        }
     }
 }
 
@@ -90,7 +98,7 @@ private struct ExecutionPanelChrome: ViewModifier {
                     .accessibilityHidden(covered)
                     .padding(NativeReadingPanelCloseButton.edgeInset)
             }
-            .overlay { ExecutionEdgeFeedback(pull: panel.reader?.pull) }
+            .overlay { ExecutionEdgeFeedback(pull: panel.reader?.pull, topLeadingClearance: 54) }
     }
 }
 

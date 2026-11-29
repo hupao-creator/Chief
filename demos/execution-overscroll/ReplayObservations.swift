@@ -22,7 +22,8 @@ struct ScrollMarker: NSViewRepresentable {
 }
 
 /// Records mounted viewport and preview observations for the window replay.
-@MainActor final class Reader {
+@MainActor final class Reader: ObservableObject {
+    @Published var locale = Locale(identifier: "zh-Hans")
     let markers = NSHashTable<ScrollMarker.Marker>.weakObjects()
     let controls = NativeReadingInteractions()
     let visit = UUID()

@@ -306,20 +306,37 @@ present. An explicitly reported zero remains zero.
 ## Execution edge navigation
 
 The [edge pager](Conversation/ExecutionEdgePager.swift) observes precise,
-phased wheel input beginning on the active Agent conversation timeline. The
-first event reaching an edge still scrolls the document. Further direct travel
-reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
-an opaque surface under Reduce Transparency. The main panel paints the full-width strip over its
-document and Close button. Claimed outward deltas advance the progress ring
-while the document stays at its edge. Arming changes the arrow to a checkmark
+phased wheel input beginning on the active Agent or Report execution timeline. After
+250 ms at rest, a fresh outward pull can reveal the preview immediately. A fresh
+contact beginning at either edge, including during elastic rebound, can qualify
+earlier. Within 160 ms of gesture start it must deliver at least three outward,
+vertically dominant samples totaling at least 36 points after vertical axis lock.
+Until confirmation the scroll view handles these samples and the strip stays
+hidden. At confirmation the document returns to its edge and the full measured
+distance appears on the ring. Arrival, momentum and waiting alone never reveal it. Both edges can qualify on a short
+page. Leaving the edge, changing the reading target or closing the reader resets
+eligibility. Direct outward travel on an eligible contact reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
+an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
+tall at full extension. It shares the Thread heading’s fixed 44-point emoji
+and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
+a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
+paints the strip over the document and Close button.
+Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
 contact. After 144 points of accumulated outward travel the strip offers
 release to open. Reversing to 112 points or less disarms it. A change of
-source or available neighbors cancels the contact. The same history selection
-as the contents index owns loading, input and page travel. A committed edge
-visit to the retained current page also requests its heading. The index,
-nested scroll views, single-execution Sidecards and Report citation readers
-keep their own scrolling. [Mounted native replay](../../../../../demos/execution-overscroll/README.md)
+source or available neighbors cancels the contact. The monitor survives a page
+replacement to consume the committed gesture's trailing momentum. In Agent
+detail the same history selection as the contents index owns loading, input
+and page travel. A committed edge visit to the retained current page also
+requests its heading. Report first takes adjacent readable executions from the mounted Thread. Its
+[related list](../../../../../design/reading.md#report-and-execution-sidecards) supplies
+the next card in a direction only at that end of the Thread. Both destinations
+open at a pinned execution heading. Vertical pulls starting over a
+horizontal-only viewport, such as a Markdown table, use the enclosing timeline’s
+edge and accumulated distance. Horizontal contacts stay with the viewport. The
+contents index, nested vertical viewports and single-execution Sidecards keep their own scrolling.
+[Mounted native replay](../../../../../demos/execution-overscroll/README.md)
 
 ## Scrollbars
 
@@ -1658,7 +1675,9 @@ Streaming, refresh,
 and read-error recovery do not repeat it; selection identity owns a fresh visit.
 
 `NativeReportExecutionScroll` wraps the related-execution capability with that
-admission gate. Manual reference selection retains the fade. A finished or historical
+admission gate. Manual reference selection retains the fade. A trackpad edge
+selection turns to the admitted page above or below, following related list order.
+A finished or historical
 send gives the submitted page one scroll seat. Its heading and inline
 connection label can enter from below immediately while the outgoing viewport
 moves up. Both viewports retain their layout size. The received execution

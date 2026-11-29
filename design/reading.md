@@ -85,15 +85,19 @@ body through its Harness renderer. For inline content, copies of a row share
 its first materialized view within that projection. A new projection owns a
 fresh body even when the execution ID stays the same.
 
-In an Agent main reader, a direct vertical trackpad pull past a document edge
+In an Agent main reader, a fresh vertical trackpad pull starting at either edge
 previews the adjacent readable execution in contents order. Older runs enter
-from the top and newer runs from the bottom. The full-width glass strip covers
+from the top and newer runs from the bottom. A gentle pull can start after
+250 ms at rest. A brisk outward pull can start during rebound, with the preview
+hidden until the new contact establishes its direction and travel. The full-width glass strip covers
 the current page, including Close at the top. It shows the target title, emoji
 and a progress ring. A checkmark and haptic cue mark the release threshold.
 Release opens one run through contents navigation and starts
 at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
 and momentum alone preserve the selection. Short pages support either available
-direction. Single-execution Sidecards and Report citations keep their own routes.
+direction. Report uses the same gesture within its selected related execution,
+and can continue into the [related list](#report-and-execution-sidecards) at either end of a Thread.
+Single-execution Sidecards keep their own scrolling.
 [Gesture and material](../app/macos/Sources/Shared/PluginUI/README.md#execution-edge-navigation)
 
 Direct historical/result requests select their destination before the page stack
@@ -168,6 +172,16 @@ Hidden controls/accessibility cannot act. Streaming/retry does not replay the
 entrance; unavailable/error content admits as readable content.
 The referenced execution timeline adds 20pt of top padding inside its scrolling
 document. The floating Back control stays anchored to the sidecard viewport.
+
+In a related reader, the same gentle or brisk pull at the top or bottom previews the previous or
+next readable execution in the displayed Thread’s contents. This works even
+when the Report links only one Thread. At either end of that history, the
+same pull can open the latest execution of the adjacent openable source in
+related-card order. The displayed Thread locates its card after a contents
+selection or a follow-up. Cross-Thread releases recheck the destination
+through `report.relations`. A stale preview leaves the current reader in place.
+On release, the right-hand viewport turns and lands at the destination heading.
+The Report document stays mounted and Back returns to the related list.
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
