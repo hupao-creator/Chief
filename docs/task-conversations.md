@@ -12,6 +12,12 @@ When you open a Codex task, Chief’s eyes flip to the Codex logo at the left of
 
 When a conversation opens with an **Execution** sidecard on the right, the input bar glides beneath it and opens there. Click **×** at the top left of the conversation or click the blank margin to return to Overview. The bar shrinks beneath the sidecard, moves left at the same height, then rises into place at the center of Overview.
 
+## Open a linked file
+
+Click a local file link in the conversation or the **Execution** sidecard. Chief asks macOS to open it in the default app. If macOS can’t open it, Chief selects the item in Finder. With the file selected, press Space to see whether Quick Look can preview it, or Control-click and choose **Open With** to try another app.
+
+If Chief says it can’t find the file, check whether it moved or get an updated link. If it reports a permission problem, check your access to the file and try again. [Open a web page or local HTML file](sidecards.md#open-a-web-page-or-local-html-file)
+
 ## Respond to a request or stop a run
 
 If the agent asks a question or requests permission, respond to the prompt. The choices depend on the agent and its request.

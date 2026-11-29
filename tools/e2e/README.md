@@ -159,6 +159,28 @@ A nonactivating panel mounts the ordinary Agent workspace with an isolated conte
 
 The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. These frames check whether the sweep appears at the right time. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
 
+### Local file links
+
+Build the current macOS app and run
+`python3 tools/e2e/local-file-links/run.py --output /tmp/chief-file-links-evidence`
+in a graphical macOS session with the pinned dependencies cached. The replay
+uses synthetic Codex frames and mounts the production Execution and Agent
+readers. It activates the mounted TextKit link handler. Refusing the system
+handoff in the fixture isolates the fallback without changing macOS file
+associations. The replay observes the handoff path, Finder activation, and the
+absence of the workspace error on that path.
+Pass `--native-workbook` to also open the synthetic workbook in the default
+spreadsheet app. This requires a working macOS association for `.xlsx`.
+
+The replay checks an Excel workbook, CSV, an unassociated extension, a folder,
+absent and unreadable paths, a named pipe and an HTML link and symlink. It
+verifies literal Chinese and spaces, URI escapes, and the HTML query and
+fragment. A separate `qlmanage` step checks that macOS Quick Look generates
+content for both sheets in the synthetic workbook. The evidence directory
+records the checkout revision, launch information, results and generated
+workbook preview. Finder's selected row and full workspace navigation require
+separate observation. [Local file handoff contract](../../app/macos/README.md#local-file-links)
+
 ### Follow-up image attachments
 
 Use an isolated app and Runtime profile on a graphical Mac. Keep an ordinary

@@ -30,6 +30,21 @@ gutter measurement, with a persistent knob whenever scrolling is possible.
 | Sources/Plugins/Applications | Report and Tag native contributions |
 | [Sources/Plugins/Sidecards](Sources/Plugins/Sidecards/README.md) | Conversation and browser |
 
+## Local file links
+
+The Agent, Execution and related-execution Markdown readers share the
+[workspace link service](Sources/Host/Shell/NativeWorkspaceServices.swift).
+Applicable web and HTML links can be claimed by the Browser sidecard before
+system handoff. The [local file handler](Sources/Host/Shell/NativeLocalFileLink.swift)
+checks access, preserves file URL queries and fragments for the system open,
+and awaits the default app handoff without Launch Services error dialogs.
+System HTML opens still require an admitted local HTML document. Missing paths,
+denied access and unsupported filesystem objects have separate notices.
+
+After a failed app handoff the host rechecks the path and asks Finder to select
+the original item. Finder can then preview supported files with Quick Look.
+A Finder reveal locates the item. [Native replay](../../tools/e2e/README.md#local-file-links)
+
 ## Read-only demo workspace
 
 `make pack ARGS='--channel demo'` builds the signed native `app/macos/dist/Chief Demo.app`.
