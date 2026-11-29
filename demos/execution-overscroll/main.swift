@@ -7,7 +7,8 @@ private struct Preview: View {
     var body: some View {
         ThreadConversation(threadId: "receipts", title: Execution.history.last!.title, icon: "🧾",
             rows: Execution.history.map { $0.row(reader: reader) }, readingTarget: reader.request)
-            .nativeReadingPanelViewport(topInset: 16, clearsCloseHorizontally: false)
+            .nativeThreadReadingViewport()
+            .nativeThreadExecutionPanel(label: "关闭 Thread") { NSApp.keyWindow?.close() }
             .environment(\.nativeThreadUsesLoadingSkeleton, false)
             .environment(\.locale, Locale(identifier: "zh-Hans"))
             .environment(\.nativeReadingInteractions, reader.controls)

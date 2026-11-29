@@ -152,6 +152,7 @@ public struct ThreadConversation: View {
     @State private var acceptedAnchor: JSONText?
     @State private var locatedRequest: JSONText?
     @State private var navigationRevision = 0
+    @Environment(\.executionEdgePanel) private var edgePanel
     @State private var edgePager = ExecutionEdgePager()
     @State private var edgeHeadingVisit: UUID?
     @State private var pageMotion = NativeReadingPageMotion()
@@ -399,7 +400,13 @@ public struct ThreadConversation: View {
         }
         .overlay {
             if canPageExecutions {
-                ExecutionEdgeFeedback(pager: edgePager)
+                ZStack {
+                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull) }
+                    if let pull = edgePager.pull {
+                        Color.clear.nativeReadingObservation("edgePreview", role: "history.edgePreview",
+                            value: .object(["row": .string(pull.target.id), "armed": .bool(pull.armed), "distance": .number(pull.distance)]))
+                    }
+                }
                     .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { id in
                         selectRow(id)
                         if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }

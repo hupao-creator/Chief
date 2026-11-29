@@ -44,7 +44,16 @@ struct ExecutionEdgePull {
 
 @MainActor @Observable final class ExecutionEdgePager {
     let markers = NSHashTable<ExecutionScrollMarker.Marker>.weakObjects()
-    private(set) var pull: ExecutionEdgePull?
+    @ObservationIgnored weak var panel: ExecutionEdgePanel?
+    private(set) var pull: ExecutionEdgePull? {
+        didSet {
+            if pull != nil {
+                if panel?.reader !== self { panel?.reader = self }
+            } else if panel?.reader === self {
+                panel?.reader = nil
+            }
+        }
+    }
     @ObservationIgnored private weak var source: ExecutionScrollMarker.Marker?
     @ObservationIgnored private var contactRoute: ExecutionEdgeRoute?
     @ObservationIgnored private var discardMomentum = false
@@ -123,11 +132,15 @@ struct ExecutionEdgePull {
         let distance = min(ExecutionEdgePull.threshold + 12, (pull?.distance ?? 0) + (older ? dy : -dy))
         if distance > 0 {
             let armed = distance >= ExecutionEdgePull.threshold || (pull?.armed == true && distance > ExecutionEdgePull.disarmDistance)
+            if armed && pull?.armed != true {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
             pull = ExecutionEdgePull(target: target, older: older, distance: distance, armed: armed)
         } else {
             pull = nil
         }
-        return false
+        // Suppress elastic travel underneath the moving glass once this gesture owns the edge.
+        return true
     }
 
     private static func atEdge(_ clip: NSClipView, older: Bool) -> Bool {
@@ -156,6 +169,7 @@ struct ExecutionEdgeInput: NSViewRepresentable {
     func updateNSView(_ view: Attachment, context: Context) {
         if view.route != route { pager.cancel() }
         view.route = route
+        pager.panel = context.environment.executionEdgePanel
         view.pager = pager
         view.select = select
     }
