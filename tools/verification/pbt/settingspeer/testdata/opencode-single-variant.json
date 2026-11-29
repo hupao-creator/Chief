@@ -1,0 +1,10 @@
+{
+  "seed": 20261129,
+  "start": "fresh",
+  "discovery": ["codex", "claude", "pi", "opencode"],
+  "late": false,
+  "edits": [
+    {"agent": "opencode", "choice": "high"},
+    {"agent": "opencode", "model": "base", "choice": "default", "automatic": true}
+  ]
+}

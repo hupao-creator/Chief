@@ -129,10 +129,15 @@ The mounted settings property requires a macOS graphical session and the pinned
 Go toolchain. It builds the settings peer in a temporary directory and creates
 a new profile per trace and shrink attempt. Its [JSON corpus](settingspeer/testdata)
 supports individual replay.
+The OpenCode single-variant replay switches from a model with a selected named
+variant to one with only the base variant. It observes the mounted field,
+saves without selecting a variant, and checks the persisted and reopened value
+against the [OpenCode settings contract](../../../internal/plugins/harness/opencode/README.md).
 
 ```sh
 python3 tools/verification/pbt/run.py --property PBT-HARNESS-SETTINGS --seed 20261125 --cases 24
 python3 tools/verification/pbt/run.py --property PBT-HARNESS-SETTINGS --replay tools/verification/pbt/settingspeer/testdata/alpha-reasoning.json
+python3 tools/verification/pbt/run.py --property PBT-HARNESS-SETTINGS --replay tools/verification/pbt/settingspeer/testdata/opencode-single-variant.json
 ```
 
 Rapid replays package `testdata/rapid` corpus before generated cases; ignored or

@@ -1170,6 +1170,11 @@ growth retries that location until it is reachable or the user scrolls.
 
 ## Model and reasoning selection
 
+`NativeSettingsOption.singleChoiceDefault` resolves a replacement when exactly
+one option is enabled and differs from the selection. Disabled placeholders
+and unavailable options do not participate. Enabled sentinel choices count as
+choices. The owning form applies the result to the same draft it submits.
+
 All Harness settings editors keep Provider, model and thinking/variant controls
 in their primary layout. `NativeHarnessSettingsFields` puts permission mode,
 Codex service tier and the default-configuration toggle under one initially

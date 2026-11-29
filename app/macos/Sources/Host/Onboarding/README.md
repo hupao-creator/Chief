@@ -90,6 +90,8 @@ row's vertical padding. **Advanced options** starts collapsed, and
 conditional fields only occupy space while visible.
 In Simplified Chinese, the independent OpenCode form labels the variant picker
 “思考强度”.
+When the selected model offers only **Base model variant**, the independent
+OpenCode editor records that choice in the draft for confirmation.
 See the [form spacing replay](../../../../../tools/e2e/README.md#onboarding-agent-configuration-form-spacing).
 
 Tag and Super Thread share Settings' Agent off, Use Chief and Configure separately

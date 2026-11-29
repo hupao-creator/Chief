@@ -30,6 +30,8 @@ Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up S
 
 Choose **OpenCode** to see its providers, models and variants. If **Loading Agent configuration…** appears, wait for the options to open, then make your selections. If your saved model is marked **Unavailable in catalog**, check the provider in OpenCode or choose another listed model.
 
+When **Base model variant** is the only available variant for the model you choose, Chief selects it automatically.
+
 [Find tags and Super Threads](reports-tags-and-changes.md)
 
 ## Reset Chief and start setup again
