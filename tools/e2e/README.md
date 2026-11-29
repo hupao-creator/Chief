@@ -15,6 +15,8 @@ visual-performance measurements.
 
 ## Antigravity task dispatch
 
+Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)
+
 Run on macOS with Python 3.11 or later and both native executables (`codex`, `agy`) available to Chief. The replay uses a disposable Chief profile, separate native homes and two loopback model peers. The installed AGY supplies the actual ACP session, tool permission and command execution. It uses a temporary Gemini API key accepted by the local peer.
 
 ```sh

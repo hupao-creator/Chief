@@ -24,6 +24,8 @@ are removed, and restoring a report does not restore its sources.
 
 [threads.go](threads.go) owns thread identity, execution admission and serialized session access. Harness session data remains opaque; each Harness validates it and produces its public observation and renderer projection. Accepted work belongs to the service and survives client disconnection.
 
+An ordinary follow-up goes to the original Harness with its configured tools and permissions. Each managed send uses the verified execution directory and tells the Agent it is already in the prepared worktree. [Workspace admission](../../services/workspaces/README.md#continuing-a-task)
+
 [Explicit worktree removal](worktree.go) requires an idle ordinary Thread.
 The command lease, native admission and cancellation gates fence foreground,
 background and pending input during retirement. The base cwd continues to own

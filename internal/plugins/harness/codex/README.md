@@ -63,6 +63,8 @@ the write returning, so a response-wait cancellation does not kill the session.
 Prepared launch resources are disposed even when cancellation prevents process
 startup, so isolated configuration does not outlive a rejected launch.
 
+Each managed workspace-write turn carries its current sandbox policy, including configured paths and any additional paths granted by Chief. An empty additional grant uses the native policy for the next turn even when the app-server session is reused. [Workspace admission](../../../services/workspaces/README.md#continuing-a-task)
+
 Thread Read uses a separate ephemeral native fork when source history is
 available. The fork uses the source history home with exclusive tool configuration, no injected tools, read-only sandboxing and approvals disabled. It does not request a managed worktree write grant. Missing history or a failed fork read uses a snapshot fallback in an
 isolated read-only session and temporary workspace. A read that completes without text or supplies no nonblank answer text for 30 seconds after turn acknowledgement or the last answer text fails that attempt. Reasoning and tool traffic do not extend the interval. A failed fork can retry once against the saved snapshot. If only a snapshot is available, one fresh snapshot attempt can retry a silent or empty answer. The snapshot prompt includes the trailing 192 KiB of the serialized source state, so long histories can omit earlier details. Both attempts share the Runtime read deadline and retire their native owners before returning or retrying. Moku records one tool operation.

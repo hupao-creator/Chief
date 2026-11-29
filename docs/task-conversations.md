@@ -28,6 +28,8 @@ To stop the current run, click **Stop this thread**. The button shares the **Sen
 
 When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. Click **Send** or press Return to send your follow-up. Use Shift+Return for a new line. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
 
+When the agent has switched branches in its task folder, send your next instruction here as usual. The same agent continues in that folder with your selected permissions. Chief keeps your edits and any Git operation in progress.
+
 Click **+** to attach files or point the agent to a folder on your Mac. Command-click to select several items together. Their names or image previews appear above your draft. Supported attachments vary by agent. If the agent rejects an attachment, remove it and try a supported type or describe it in text. You can return to finish an unsent draft after opening a different conversation.
 
 When a follow-up appears in the conversation, click **Show full text** to see its attachments. Available images appear as thumbnails. Click a thumbnail to view the original in Quick Look, where you can open it in an app. Other files and images that Chief can't read appear by filename. Click **Collapse text** to return to the compact message.

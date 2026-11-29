@@ -167,12 +167,9 @@ func (n *NativeSession) prepare(ctx context.Context, o NativeOptions) (string, e
 			return "", errors.New("Codex approve-for-me 自动审批不可用")
 		}
 	}
-	if o.Settings["approvalsReviewer"] != nil && o.Settings["sandbox"] == "workspace-write" {
-		config["sandbox_workspace_write"] = Map{"writable_roots": []any{}, "network_access": false, "exclude_tmpdir_env_var": false, "exclude_slash_tmp": false}
-	}
-	if len(o.WritableRoots) > 0 {
-		config["sandbox_workspace_write"] = Map{"writable_roots": o.WritableRoots, "network_access": false, "exclude_tmpdir_env_var": false, "exclude_slash_tmp": false}
-		o.Instructions += "\n\nThis Codex turn runs in a Chief-managed detached linked worktree. Standard git add and git commit are available in the current worktree. Keep HEAD detached, do not create or switch branches, and do not operate on the base checkout, another worktree, or shared refs. Return the commit SHA; integration into the base branch is owned by the caller."
+	if o.WritableRoots != nil || (o.Settings["approvalsReviewer"] != nil && o.Settings["sandbox"] == "workspace-write") {
+		policy := obj(turnSettings(o.Settings, o.WritableRoots)["sandboxPolicy"])
+		config["sandbox_workspace_write"] = Map{"writable_roots": policy["writableRoots"], "network_access": policy["networkAccess"], "exclude_tmpdir_env_var": policy["excludeTmpdirEnvVar"], "exclude_slash_tmp": policy["excludeSlashTmp"]}
 	}
 	base := present(o.Settings, "model", "serviceTier", "approvalsReviewer", "personality")
 	base["cwd"] = o.Cwd
@@ -974,7 +971,13 @@ func turnSettings(s Map, roots []string) Map {
 	if p := obj(s["sandboxPolicy"]); len(p) > 0 {
 		p = clone(p)
 		if p["type"] == "workspaceWrite" && len(roots) > 0 {
-			p["writableRoots"] = roots
+			// Keep the native policy selected for this Thread and add only
+			// the extra paths authorized for this checkout at this turn.
+			configured, _ := csSlice(p["writableRoots"])
+			for _, root := range roots {
+				configured = append(configured, root)
+			}
+			p["writableRoots"] = configured
 		}
 		r["sandboxPolicy"] = p
 	} else {
@@ -983,7 +986,10 @@ func turnSettings(s Map, roots []string) Map {
 			r["sandboxPolicy"] = Map{"type": "readOnly", "networkAccess": false}
 		case "danger-full-access":
 			r["sandboxPolicy"] = Map{"type": "dangerFullAccess"}
-		case "workspace-write":
+		case "", "workspace-write":
+			if s["sandbox"] == nil && roots == nil {
+				break
+			}
 			r["sandboxPolicy"] = Map{"type": "workspaceWrite", "writableRoots": append([]string{}, roots...), "networkAccess": false, "excludeTmpdirEnvVar": false, "excludeSlashTmp": false}
 		}
 	}

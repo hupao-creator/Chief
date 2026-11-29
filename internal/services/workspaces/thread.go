@@ -120,6 +120,9 @@ func (m *Manager) Observe(ctx context.Context, t model.ThreadRecord, expected *O
 		if err != nil {
 			return nil, err
 		}
+		if previous.Managed != nil && previous.Managed.HeadRef != v.HeadRef {
+			return nil, errors.New("managed checkout Git state changed during observation")
+		}
 		managed = &v
 		cwd = v.Cwd
 		if cwd != t.Worktree.Cwd {

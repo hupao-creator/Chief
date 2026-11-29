@@ -932,6 +932,9 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 		if _, err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
 			return SendResult{}, err
 		}
+		if t.Worktree != nil {
+			entries = append(entries, plugin.ContextEntry{ID: "managed-worktree", Content: "You are already working in the Git worktree Chief prepared for this task."})
+		}
 	} else if _, err := validateCwd(effectiveCwd(t)); err != nil {
 		return SendResult{}, err
 	}
