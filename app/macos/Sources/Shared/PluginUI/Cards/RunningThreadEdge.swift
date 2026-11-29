@@ -48,7 +48,6 @@ private struct RunningEdgeBand: NSViewRepresentable {
     let tint: Color
     @Environment(\.threadCardAnimationVisibility) private var visibility
     @Environment(\.threadCardCloudAnimationsEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var scale
 
@@ -56,7 +55,7 @@ private struct RunningEdgeBand: NSViewRepresentable {
     func updateNSView(_ view: RunningEdgeSurface, context: Context) {
         view.configure(.init(card: card, badge: badge, reach: reach, scale: scale),
             color: tint.resolve(in: context.environment).cgColor,
-            active: enabled && !reduceMotion && scenePhase != .background && (visibility?.isVisible ?? true))
+            active: enabled && scenePhase != .background && (visibility?.isVisible ?? true))
     }
 }
 

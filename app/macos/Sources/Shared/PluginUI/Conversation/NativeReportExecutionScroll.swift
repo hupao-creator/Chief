@@ -24,7 +24,7 @@ public struct NativeReportExecutionScroll<Content: View>: NSViewRepresentable {
     public func updateNSView(_ nsView: NSView, context: Context) {
         guard let view = nsView as? ReportExecutionScrollView else { return }
         view.update(content: AnyView(content), environment: context.environment, visit: visit,
-            continuing: continuing, animated: active && scenePhase == .active && !context.environment.accessibilityReduceMotion,
+            continuing: continuing, animated: active && scenePhase == .active,
             connection: connection,
             onReady: onReady)
     }

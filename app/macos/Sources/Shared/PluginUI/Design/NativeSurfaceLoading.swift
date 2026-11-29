@@ -30,15 +30,13 @@ public struct NativeSurfaceLoading: View {
 }
 
 struct NativeLoadingMark: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var startedAt: TimeInterval?
     @State private var mountedAt = CACurrentMediaTime()
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { _ in
+        TimelineView(.animation) { _ in
             let elapsed = CACurrentMediaTime() - (startedAt ?? mountedAt)
-            NativeTossedSkillet(elapsed: reduceMotion ? nil : elapsed, sleep: startedAt == nil ? nil : 0)
+            NativeTossedSkillet(elapsed: elapsed, sleep: startedAt == nil ? nil : 0)
         }
         .aspectRatio(250.0 / 152.0, contentMode: .fit)
         .frame(maxWidth: 250, maxHeight: 152)

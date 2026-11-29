@@ -8,16 +8,7 @@ extension Animation {
 
 extension View {
     func mokuInk<Value: Equatable>(value: Value) -> some View {
-        modifier(MokuInkAnimation(value: value))
-    }
-}
-
-private struct MokuInkAnimation<Value: Equatable>: ViewModifier {
-    let value: Value
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.animation(reduceMotion ? nil : .mokuInk, value: value)
+        animation(.mokuInk, value: value)
     }
 }
 

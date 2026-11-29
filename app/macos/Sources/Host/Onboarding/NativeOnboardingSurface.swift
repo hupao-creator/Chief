@@ -7,7 +7,6 @@ struct NativeOnboardingSurface: View {
     @Bindable var state: NativeOnboardingState
     let scene: NativeMokuSceneState
     let applicationSections: [NativeApplicationSettingsSection]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var mapMotion = NativeMokuSettingsAnimationState()
@@ -213,7 +212,7 @@ struct NativeOnboardingSurface: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityValue(locale.text("已就绪", "Ready"))
                             .accessibilityIdentifier("onboarding-ready-" + harness.descriptor.id.string)
-                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 18)))
+                            .transition(.opacity.combined(with: .offset(y: 18)))
                     }
                 }.frame(height: 190)
             }
@@ -246,7 +245,7 @@ struct NativeOnboardingSurface: View {
                 Text(locale.text("安装并登录后，重新检测。", "Install and sign in, then check again."))
                     .font(.system(size: 12)).foregroundStyle(secondary)
             }
-        }.animation(reduceMotion ? nil : motion, value: ready.map(\.descriptor.id))
+        }.animation(motion, value: ready.map(\.descriptor.id))
     }
 
     private func configurationForStep(_ step: NativeOnboardingStep) -> some View {

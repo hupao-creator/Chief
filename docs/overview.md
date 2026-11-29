@@ -18,7 +18,7 @@ A colored button marks your selection. A tag takes its tint from its emoji, whet
 
 When you switch to another folder at the top, Chief restores the last tag or **Running** choice you made there. If your saved choice is unavailable or you haven't made one, Chief opens the first visible semantic tag, or the whole folder if there are none. Click the current folder at the top to see all its work.
 
-Look for tiny dots sweeping diagonally behind a folder icon or tag emoji to find a task that’s running or waiting for your response. Choose that folder or Inbox tag, then click ⏳ on the left to see its running tasks. With **Reduce Motion** turned on in macOS, the dots stay still.
+Look for tiny dots sweeping diagonally behind a folder icon or tag emoji to find a task that’s running or waiting for your response. Choose that folder or Inbox tag, then click ⏳ on the left to see its running tasks.
 
 If **Running** shows **No running conversations**, look for **Recently completed** below the sleeping skillet. It shows up to three Agent Threads in the current folder or tag. With standard transparency and contrast settings, the panel uses glass without added color. Move the pointer over a row to highlight it, then click to reopen the conversation. The time beside the title shows when the task finished.
 
@@ -26,7 +26,7 @@ If **Running** shows **No running conversations**, look for **Recently completed
 
 Choose a folder or tag in the top row, then click 🔖 **Unread** next to **Running** on the left. You’ll see the conversations counted by that top button’s red number. Each unread Super Thread has its own card. Click it to open the report directly. A folder includes all its tags and tasks still waiting for a tag. Click another top button to see its unread conversations. If there are no folders or tags in the top row, **Unread** shows all bookmarked conversations.
 
-Open a card and wait for the result or document to appear. Close the reader to return to **Unread**. It fades in place, or closes immediately with Reduce Motion on. The card you just read is gone. A new completed result or document revision brings it back. If you’ve read everything in the current view, Overview shows **No unread conversations** and keeps **Unread** selected. **Recently read** shows up to three Agent Threads you read in the current folder or tag. With standard transparency and contrast settings, it uses glass without added color. Move the pointer over a row to highlight it, then click to reopen the conversation. The time beside the title shows when you last read it. Click **Running** when you want to see active work.
+Open a card and wait for the result or document to appear. Close the reader to return to **Unread**. It fades in place. The card you just read is gone. A new completed result or document revision brings it back. If you’ve read everything in the current view, Overview shows **No unread conversations** and keeps **Unread** selected. **Recently read** shows up to three Agent Threads you read in the current folder or tag. With standard transparency and contrast settings, it uses glass without added color. Move the pointer over a row to highlight it, then click to reopen the conversation. The time beside the title shows when you last read it. Click **Running** when you want to see active work.
 
 A red number on a folder counts conversations with an unread completed result or Super Thread document among its cards. A red number on a tag counts unread conversations in that tag. Open a card with a red bookmark to read the result or document. Its count drops in every folder or tag that includes it, and disappears when you’ve read them all.
 
@@ -66,7 +66,7 @@ A completed task card shows how long ago its latest run finished. It shows **now
 
 When the main part of a task card spans two rows, you can see up to two recent message previews and, for agents that show tool activity on cards, up to five recent tool calls. A single-row main area shows one message preview when available. Open the conversation for the full context.
 
-While a task is running, look for tiny dots sweeping from upper left to lower right behind its emoji. A soft highlight in the same harness color catches the card edge nearest the badge as the dots pass. With **Reduce Motion** turned on in macOS, both the dots and the edge light stay still. When the task completes, a check mark appears on the badge.
+While a task is running, look for tiny dots sweeping from upper left to lower right behind its emoji. A soft highlight in the same harness color catches the card edge nearest the badge as the dots pass. When the task completes, a check mark appears on the badge.
 
 A red bookmark on the upper-left edge of the emoji badge means there’s a completed result or Super Thread document you haven’t viewed. Open the card and let the result or document appear in the foreground. When you return to Overview, the bookmark is gone. Chief remembers this after you quit. A newly completed run or a new version of the document brings the bookmark back.
 

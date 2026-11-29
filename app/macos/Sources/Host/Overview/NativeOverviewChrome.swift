@@ -58,7 +58,6 @@ public struct NativeOverviewChrome: View {
     public var onRestart: (() -> Void)?
     public var interactions: NativeOverviewChromeInteractions?
     public var strings: NativeOverviewChromeStrings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tagGlass
     @Namespace private var actionGlass
     @State private var presentedFilters: [NativeOverviewFilter]
@@ -115,7 +114,7 @@ public struct NativeOverviewChrome: View {
         }
         .frame(height: stackedFilterTop + OverviewTagMetrics.chipHeight)
         .onDisappear { interactions?.removeChrome(owner: interactionOwner) }
-        .onChange(of: filters) { _, updated in presentFilters(updated, animated: hasPresentedFilters && !reduceMotion) }
+        .onChange(of: filters) { _, updated in presentFilters(updated, animated: hasPresentedFilters) }
         .onAppear {
             interactions?.installChrome(owner: interactionOwner)
             presentFilters(filters, animated: false)
@@ -205,7 +204,7 @@ public struct NativeOverviewChrome: View {
             || (!selectedTag.isEmpty && filter.matches(selectedTag, kind: selectedKind, scope: selectedScope))
     }
 
-    private var tagEntryAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.22, extraBounce: 0) }
+    private var tagEntryAnimation: Animation? { .smooth(duration: 0.22, extraBounce: 0) }
 
     private func filterButtons(maximumWidth: CGFloat) -> some View {
         OverviewHorizontalScroll(interactions: interactions, owner: interactionOwner, ids: presentedFilters.map(\.id),
@@ -257,7 +256,7 @@ public struct NativeOverviewChrome: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             // The scroll viewport is sized from this measurement in a later
             // update; carry the resize animation across that layout boundary.
-            withAnimation(measuredTagsWidth == 0 || reduceMotion ? nil : .easeInOut(duration: 0.28)) {
+            withAnimation(measuredTagsWidth == 0 ? nil : .easeInOut(duration: 0.28)) {
                 measuredTagsWidth = width
             }
         }

@@ -17,8 +17,9 @@ name. [Overview filters](../app/macos/Sources/Host/Overview/README.md#tags-and-f
 Application-owned animations use their authored curves and completion gates.
 Visibility, focus, occlusion, offscreen state, explicit pause, drag/resize and
 performance gates govern when motion runs. Reduce Transparency and Increase
-Contrast govern appearance. Keyboard navigation and accessibility semantics
-follow the active controls.
+Contrast govern appearance. Chief does not respond to the system Reduce Motion
+setting; authored animations always run. Keyboard navigation and accessibility
+semantics follow the active controls.
 
 The [PluginUI guide](../app/macos/Sources/Shared/PluginUI/README.md#motion-and-materials)
 owns decorative rendering and reading carriers. Native panel/ink travel uses
@@ -30,7 +31,7 @@ Running Agent Thread cards carry a single upper-left to lower-right sweep across
 the emoji badge and the adjacent card edge. The edge light fades within 88pt
 of the upper-right corner, or above the badge on a wide identity-plus-extension
 layout. Core Animation moves the harness accent across the fixed rim and
-perforations. Reduce Motion holds the badge and edge on the same lit diagonal. Visibility and detachment retire the animations.
+perforations. Visibility and detachment retire the animations.
 The foreground emoji and the card body keep their positions. Active Overview
 folders and tags use the same sweep in the Overview accent behind their icon
 or emoji. [Tag activity](../app/macos/Sources/Host/Overview/README.md#tag-activity).

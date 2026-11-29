@@ -7,7 +7,6 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
     private let dock: Dock
     private let settings: Settings
     private let closeSettings: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var dockMounted: Bool
     @State private var visibilityGeneration = 0
@@ -56,7 +55,7 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
                 if visible { dockMounted = true }
                 visibilityGeneration &+= 1
                 let generation = visibilityGeneration
-                let motion: Animation? = reduceMotion || scenePhase != .active ? nil : .mokuInk
+                let motion: Animation? = scenePhase != .active ? nil : .mokuInk
                 withAnimation(motion, completionCriteria: .removed) {
                     inkVisible = visible
                 } completion: {

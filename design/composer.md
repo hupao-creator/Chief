@@ -67,7 +67,6 @@ mounted for the 420ms return and keeps its selection for reopening.
 Returning to Overview hides the Agent composer as soon as the reading panel
 blocks input. The eyes flip to the Harness logo on entry and the logo flips
 back to the eyes on return. Both turns use the 420ms reading opening curve.
-Reduce Motion settles either direction immediately.
 The shell contracts around the bottom center of its reading column with the Harness logo upright.
 Agent panel travel overlaps the fold. The turn runs in the stationary compact
 shell. Once the eyes settle, the bar glides horizontally at the reading height until

@@ -202,17 +202,10 @@ private struct ConversationBubble: View {
 
 private struct ConversationTypingBubble: View {
     let chinese: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if reduceMotion {
-                dots(time: 0)
-            } else {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { clock in
-                    dots(time: clock.date.timeIntervalSinceReferenceDate)
-                }
-            }
+        TimelineView(.animation(minimumInterval: 1 / 30)) { clock in
+            dots(time: clock.date.timeIntervalSinceReferenceDate)
         }
         .frame(width: 49, height: 28)
         .padding(.bottom, ConversationBalloon.tailHeight)
