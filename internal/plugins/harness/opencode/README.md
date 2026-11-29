@@ -135,6 +135,11 @@ Credential material is excluded from durable session/UI state.
 
 OpenCode publishes provider, model, thinking and native variant choices to the
 [dispatch configuration module](../../../services/dispatchconfig/README.md).
+An editable macOS execution profile with only the base model variant available
+records the explicit `default` variant in its draft. The base variant remains
+selectable alongside named variants. A model change retains a compatible variant
+and requires a choice when several options remain and the prior variant cannot
+be used.
 
 Catalog identity treats a missing global OpenCode configuration directory and an
 empty one as equivalent. Native startup can create that directory on the first
