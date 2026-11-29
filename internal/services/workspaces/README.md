@@ -9,6 +9,23 @@ paths. They pass the same private staging, Git registration and persisted
 ownership checks for access and removal. Both staging suffixes are recognized
 when deriving directory labels or recovering an existing execution workspace.
 
+## Continuing a task
+
+An ordinary send or native session reopen validates the owning Thread, repository,
+private staging directory, checkout registration, metadata backlinks and filesystem
+identities. HEAD can become attached after initial admission. Inspection reads the
+current commit, symbolic ref and known Git operation markers without changing the
+checkout, index, refs or pending operation. Each send includes the execution cwd
+and this observation in the Harness context. It is a snapshot at admission.
+Creation and removal retain their detached-HEAD checks.
+
+Codex workspace-write turns can receive additional writable paths for the private
+Git directory, object store and packed-refs lock path. The manager grants these
+only at a verified detached HEAD with no packed-refs lock.
+An attached checkout uses the configured native permission policy for that turn.
+Runtime revalidates workspace observations across settings reads and checks the
+same HEAD and Git state across admission. [Codex](../../plugins/harness/codex/README.md)
+
 ## Worktree names
 
 An optional nonblank `worktreeName` requires `worktree: true`. Input longer than 64 runes is rejected. Names are normalized with NFKC/NFC; Unicode letters and digits remain, other characters become `-`, and leading/trailing `.` and `-` are trimmed. The sanitized component is capped at 48 runes before collision suffixes. An empty effective label uses generated naming.

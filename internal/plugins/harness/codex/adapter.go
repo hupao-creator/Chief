@@ -365,7 +365,9 @@ func (h *Handle) options(ctx context.Context) (NativeOptions, error) {
 		o.ToolMode = i.Tools.Mode
 		o.Tools = i.Tools.Bindings
 	}
-	if record.Worktree != nil && (settings["sandbox"] == nil || settings["sandbox"] == "workspace-write" || obj(settings["sandboxPolicy"])["type"] == "workspaceWrite") {
+	policy := obj(settings["sandboxPolicy"])
+	workspaceWrite := policy["type"] == "workspaceWrite" || (len(policy) == 0 && first(str(settings["sandbox"]), "workspace-write") == "workspace-write")
+	if record.Worktree != nil && workspaceWrite {
 		if h.context.ManagedWorkspaceWrite == nil {
 			return o, errors.New("Codex managed workspace-write 缺少 Core capability")
 		}

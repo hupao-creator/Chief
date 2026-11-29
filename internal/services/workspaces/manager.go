@@ -41,7 +41,10 @@ type Preparation struct {
 	WorktreeNameAdjusted bool
 	WorktreeNameNotice   string
 }
-type Validation struct{ Kind, Cwd, HeadOID, RepositoryIdentity string }
+type Validation struct {
+	Kind, Cwd, HeadOID, RepositoryIdentity string
+	HeadRef, Operation                     string
+}
 type AuthorizationRequest struct {
 	OwnerThreadID, BaseCwd                                   string
 	Worktree                                                 model.Worktree
@@ -98,7 +101,7 @@ func (m *Manager) usable() error {
 	return nil
 }
 func validation(s snapshot) Validation {
-	return Validation{"managed-linked-worktree", s.ExecutionCwd, s.HeadOID, s.RepositoryIdentity}
+	return Validation{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef, Operation: s.Operation}
 }
 func requestFor(t model.ThreadRecord) AuthorizationRequest {
 	return AuthorizationRequest{OwnerThreadID: t.ID, BaseCwd: t.Cwd, Worktree: *t.Worktree}
@@ -313,6 +316,7 @@ func proofMatches(s snapshot, p ownershipProof) error {
 	// A selected subdirectory can be recreated between executions, as in the
 	// original authority contract. Its identity is still fenced within one call.
 	a, b := s, p.Snapshot
+	a.checkoutState, b.checkoutState = checkoutState{}, checkoutState{}
 	a.HeadOID = ""
 	b.HeadOID = ""
 	a.ExecutionCwdIdentity = directoryIdentity{}
@@ -368,14 +372,17 @@ func (m *Manager) inspectOwned(ctx context.Context, r AuthorizationRequest, poli
 		}
 		expected = proofHead
 	}
-	first, err := inspect(ctx, r.BaseCwd, r.Worktree, expected, nil)
+	first, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, expected, nil)
 	if err != nil {
 		return empty, zero, err
+	}
+	if p.InitialGrantPending && first.HeadRef != "" {
+		return empty, zero, errors.New("new managed checkout changed before initial admission")
 	}
 	if err = proofMatches(first, p); err != nil {
 		return empty, zero, err
 	}
-	verified, err := inspect(ctx, r.BaseCwd, r.Worktree, first.HeadOID, &first)
+	verified, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, first.HeadOID, &first)
 	if err != nil {
 		return empty, zero, err
 	}
@@ -443,7 +450,13 @@ func (m *Manager) AuthorizeWrite(ctx context.Context, r AuthorizationRequest) (p
 	if err = m.advance(ctx, r, s, p); err != nil {
 		return plugin.ManagedWorkspaceGrant{}, err
 	}
-	return plugin.ManagedWorkspaceGrant{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, WritableRoots: []string{s.GitDirectory, s.ObjectDirectory, s.PackedRefsLock}}, nil
+	// The engine can use an attached checkout with its configured permissions.
+	// Chief's additional Git metadata grant belongs to detached HEAD.
+	grant := plugin.ManagedWorkspaceGrant{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, WritableRoots: []string{}}
+	if s.HeadRef == "" && !s.RefsLocked {
+		grant.WritableRoots = []string{s.GitDirectory, s.ObjectDirectory, s.PackedRefsLock}
+	}
+	return grant, nil
 }
 func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapshot, previous ownershipProof) error {
 	nextProof := previous
@@ -458,7 +471,7 @@ func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapsho
 		}
 		m.proofs = next
 	}
-	final, err := inspect(ctx, r.BaseCwd, r.Worktree, s.HeadOID, &s)
+	final, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, s.HeadOID, &s)
 	if err == nil {
 		err = proofMatches(final, nextProof)
 	}

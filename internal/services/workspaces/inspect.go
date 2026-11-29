@@ -19,7 +19,14 @@ type repository struct{ Root, CommonDirectory, StagingRoot string }
 const stagingSuffix = "-chief-worktrees"
 const legacyStagingSuffix = "-mokusei-worktrees"
 
+type checkoutState struct {
+	HeadRef    string // Empty for detached HEAD. Full ref names are Git data.
+	Operation  string
+	RefsLocked bool
+}
+
 type snapshot struct {
+	checkoutState           `json:"-"`        // Live Git state never establishes persisted ownership.
 	Root                    string            `json:"root"`
 	ExecutionCwd            string            `json:"executionCwd"`
 	BaseRoot                string            `json:"baseRoot"`
@@ -215,7 +222,23 @@ func headDirectoryPath(ctx context.Context, root, subdir string) error {
 	}
 	return nil
 }
+
+// Creation rollback and removal operate only on a detached checkout.
 func inspect(ctx context.Context, baseCwd string, worktree model.Worktree, expectedHead string, expected *snapshot) (snapshot, error) {
+	s, err := inspectCheckout(ctx, baseCwd, worktree, expectedHead, nil)
+	if err == nil && s.HeadRef != "" {
+		err = fmt.Errorf("checkout at %s uses %q; retained with its branch attached", s.Root, s.HeadRef)
+	}
+	if err == nil && s.RefsLocked {
+		err = errors.New("packed-refs.lock exists; checkout retained")
+	}
+	if err == nil && expected != nil && !sameSnapshot(s, *expected) {
+		err = errors.New("managed worktree identity changed during inspection")
+	}
+	return s, err
+}
+
+func inspectCheckout(ctx context.Context, baseCwd string, worktree model.Worktree, expectedHead string, expected *snapshot) (snapshot, error) {
 	var s snapshot
 	if err := ctx.Err(); err != nil {
 		return s, err
@@ -258,8 +281,12 @@ func inspect(ctx context.Context, baseCwd string, worktree model.Worktree, expec
 	if s.Identity, err = directoryID(s.Root); err != nil {
 		return s, err
 	}
-	if s.HeadOID, err = detachedHEAD(ctx, s.Root, expectedHead); err != nil {
+	s.HeadOID, err = runGit(ctx, s.Root, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
 		return s, err
+	}
+	if expectedHead != "" && s.HeadOID != expectedHead {
+		return s, fmt.Errorf("worktree HEAD changed (expected %s, actual %s)", expectedHead, s.HeadOID)
 	}
 	if err = assertRegistered(ctx, base.Root, s.Root); err != nil {
 		return s, err
@@ -307,12 +334,32 @@ func inspect(ctx context.Context, baseCwd string, worktree model.Worktree, expec
 		return s, err
 	}
 	s.PackedRefsLock = filepath.Join(s.CommonDirectory, "packed-refs.lock")
-	present, err := exists(s.PackedRefsLock)
+	s.RefsLocked, err = exists(s.PackedRefsLock)
 	if err != nil {
 		return s, err
 	}
-	if present {
-		return s, errors.New("packed-refs.lock exists; managed write grant refused")
+	headRef, err := runGit(ctx, s.Root, "rev-parse", "--symbolic-full-name", "HEAD")
+	if err != nil {
+		return s, err
+	}
+	if headRef != "HEAD" {
+		if !strings.HasPrefix(headRef, "refs/") {
+			return s, errors.New("cannot identify managed checkout HEAD")
+		}
+		s.HeadRef = headRef
+	}
+	for _, marker := range []struct{ path, operation string }{
+		{"rebase-merge", "rebase"}, {"rebase-apply", "rebase or am"}, {"MERGE_HEAD", "merge"},
+		{"CHERRY_PICK_HEAD", "cherry-pick"}, {"REVERT_HEAD", "revert"}, {"sequencer", "sequencer"}, {"BISECT_START", "bisect"},
+	} {
+		present, err := exists(filepath.Join(s.GitDirectory, marker.path))
+		if err != nil {
+			return s, err
+		}
+		if present {
+			s.Operation = marker.operation
+			break
+		}
 	}
 	for _, item := range []struct {
 		path     string

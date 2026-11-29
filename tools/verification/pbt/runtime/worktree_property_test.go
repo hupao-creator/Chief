@@ -125,6 +125,55 @@ func TestRemoveWorktreeProperties(t *testing.T) {
 		refuse(args, "active work")
 		check(r.InterruptThread(ctx, id))
 
+		// Ordinary follow-ups use the proven checkout. Extra Git write roots
+		// and cleanup have independent authority, even at exactly the same OID.
+		git(cwd, "checkout", "-B", "pr423-replay-fix", mainHead)
+		write(filepath.Join(cwd, "tracked"), "preserve my edits\n")
+		write(filepath.Join(cwd, "untracked"), "pending work\n")
+		attached, err := r.SendThread(ctx, id, input)
+		check(err)
+		if !attached.StartedNewExecution {
+			t.Fatal("follow-up did not start work in the original Thread")
+		}
+		check(r.InterruptThread(ctx, id))
+		grant, err := manager.Grant(ctx, child.Record)
+		check(err)
+		if len(grant.WritableRoots) != 0 || grant.Cwd != cwd {
+			t.Fatal("attached HEAD received extra Git write authority", grant)
+		}
+		refuse(args, "branch attached")
+		for name, want := range map[string]string{"tracked": "preserve my edits\n", "untracked": "pending work\n"} {
+			data, err := os.ReadFile(filepath.Join(cwd, name))
+			check(err)
+			if string(data) != want {
+				t.Fatal("lost working data", name)
+			}
+		}
+		if git(cwd, "symbolic-ref", "HEAD") != "refs/heads/pr423-replay-fix" || git(cwd, "rev-parse", "HEAD") != mainHead {
+			t.Fatal("follow-up changed the working branch")
+		}
+		git(cwd, "checkout", "--detach", "HEAD")
+		check(os.Remove(filepath.Join(cwd, "untracked")))
+		git(cwd, "restore", "tracked")
+		marker := rapid.SampledFrom([]string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"}).Draw(t, "operation")
+		write(filepath.Join(admin, marker), mainHead+"\n")
+		status, err := manager.AdmitThread(ctx, child.Record)
+		check(err)
+		if status.Operation == "" || status.HeadRef != "" {
+			t.Fatal("lost the current Git operation", status)
+		}
+		data, err := os.ReadFile(filepath.Join(admin, marker))
+		check(err)
+		if string(data) != mainHead+"\n" {
+			t.Fatal("admission changed operation state")
+		}
+		check(os.Remove(filepath.Join(admin, marker)))
+		grant, err = manager.Grant(ctx, child.Record)
+		check(err)
+		if len(grant.WritableRoots) != 3 {
+			t.Fatal("detached checkout lost its Git write grant")
+		}
+
 		_, releaseClaim, err := r.ClaimThreadInput(ctx, id)
 		check(err)
 		refuse(args, "active work")
@@ -377,7 +426,7 @@ func TestRemoveWorktreeProperties(t *testing.T) {
 		}
 		after, err := r.Thread(id)
 		check(err)
-		if after.Cwd != base || after.Worktree == nil || after.Worktree.Cwd != "" || after.Worktree.RemovedCwd != cwd || after.Observation.LatestExecution.ExecutionID != child.Execution.ExecutionID {
+		if after.Cwd != base || after.Worktree == nil || after.Worktree.Cwd != "" || after.Worktree.RemovedCwd != cwd || after.Observation.LatestExecution.ExecutionID != attached.ExecutionID {
 			t.Fatal("lost Thread workspace or execution history")
 		}
 		if _, err = r.SendThread(ctx, id, input); err == nil {

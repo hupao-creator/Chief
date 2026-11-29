@@ -14,6 +14,7 @@ class Gemini(ThreadingHTTPServer):
         self.token = secrets.token_hex(24)
         self.stage = "first"
         self.last_tool_stage = None
+        self.recall_prompt = []
         self.held = threading.Event()
         self.release = threading.Event()
         self.rejected = threading.Event()
@@ -25,6 +26,7 @@ class Gemini(ThreadingHTTPServer):
         if self.stage == "first":
             return [{"text": recalled}]
         if self.stage == "recall":
+            self.recall_prompt = [part.get("text", "") for part in body["contents"][-1]["parts"]]
             return [{"text": "RECALL: "}, {"text": recalled}]
         if self.stage in ("approve", "deny") and self.stage != self.last_tool_stage:
             self.last_tool_stage = self.stage

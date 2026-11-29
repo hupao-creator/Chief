@@ -929,8 +929,16 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 		return SendResult{}, errors.New("Chief history is read-only")
 	}
 	if r.config.Workspaces != nil {
-		if _, err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
+		workspace, err := r.config.Workspaces.AdmitThread(ctx, t)
+		if err != nil {
 			return SendResult{}, err
+		}
+		if t.Worktree != nil {
+			state, err := json.Marshal(map[string]string{"cwd": workspace.Cwd, "commit": workspace.HeadOID, "headRef": workspace.HeadRef, "operation": workspace.Operation})
+			if err != nil {
+				return SendResult{}, err
+			}
+			entries = append(entries, plugin.ContextEntry{ID: "managed-worktree", Content: "Git state at input admission (empty headRef means detached HEAD): " + string(state)})
 		}
 	} else if _, err := validateCwd(effectiveCwd(t)); err != nil {
 		return SendResult{}, err

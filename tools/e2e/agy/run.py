@@ -24,11 +24,19 @@ from lease import DesktopLease
 
 
 class Coordinator(Provider):
-    def __init__(self, root):
+    def __init__(self, root, managed):
         super().__init__(root, 1)
         self.terminals = set()
         self.project = root / "replay-project"
         self.project.mkdir()
+        self.managed = managed
+        if managed:
+            subprocess.run(["git", "init", "-q", self.project], check=True)
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=Replay",
+                            "-c", "user.email=replay@example.invalid", "commit", "--no-gpg-sign",
+                            "-qm", "Starting point", "--allow-empty"], cwd=self.project, check=True)
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/remove-reduce-motion", "HEAD"],
+                           cwd=self.project, check=True)
 
     def respond(self, request):
         create = find_tool(declared_tools(request), "create_thread")
@@ -57,7 +65,7 @@ class Coordinator(Provider):
 
     def creation_arguments(self, index):
         return {"prompt": f"Remember {self.marker}. Reply with that exact token only. Do not use tools.",
-                "target": {"agy": {"model": self.target_model}}, "cwd": str(self.project), "worktree": False}
+                "target": {"agy": {"model": self.target_model}}, "cwd": str(self.project), "worktree": self.managed}
 
 
 def message(text):
@@ -227,14 +235,14 @@ def check_reader(ui, thread_id, execution_id, capture):
     print("macOS opened the saved Antigravity card from Overview and mounted its completed execution", flush=True)
 
 
-def replay(binary, root, stack, desktop, capture=lambda ui, name: None):
+def replay(binary, root, stack, desktop, capture=lambda ui, name: None, managed=False):
     gateway = stack.enter_context(Gemini())
     server = threading.Thread(target=gateway.serve_forever, daemon=True)
     server.start()
     stack.callback(server.join)
     stack.callback(gateway.shutdown)
     stack.callback(gateway.release.set)
-    peer = Coordinator(root)
+    peer = Coordinator(root, managed)
     stack.callback(peer.close)
     peer.marker = "CHIEF_" + secrets.token_hex(6)
     native = root / "codex"
@@ -312,11 +320,21 @@ supports_websockets = false
     def send(text):
         return runtime.invoke("thread:follow-up", [{"threadId": tid, "input": message(text)}])
 
+    workspace = peer.project.resolve()
+    if managed:
+        workspace = Path(thread["worktree"]["cwd"]).resolve()
+        check(workspace != peer.project.resolve(), "managed receipt pointed at the base")
+        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "checkout", "-B", "pr423-replay-fix",
+                        "origin/remove-reduce-motion"], cwd=workspace, check=True)
+        (workspace / "pending-edit").write_text("keep this work")
     gateway.stage = "recall"
     send("Return exactly RECALL: followed by one space and the token from my previous message. One line only.")
     _, second = wait_turn(runtime, first["executionId"])
     check(second["status"] == "completed" and second.get("summary", "").strip() == "RECALL: " + peer.marker,
           f"follow-up did not return the exact recall reply (status={second['status']}, error={second.get('error')})")
+    if managed:
+        check("refs/heads/pr423-replay-fix" in "\n".join(gateway.recall_prompt),
+              "native follow-up did not carry the current branch")
     service("stop")
     saved = seed_legacy_roles(profile)
     service("start")
@@ -334,8 +352,7 @@ supports_websockets = false
             reopen_repaired_settings(ui, runtime)
             check_reader(ui, tid, second["executionId"], capture)
         service("start")
-    workspace = Path(thread["cwd"]).resolve()
-    check(workspace == peer.project.resolve(), "task ran outside the selected temporary project")
+    check(Path(thread["cwd"]).resolve() == peer.project.resolve(), "task base project changed")
     gateway.stage = "approve"
     send("Use the terminal command tool to run touch followed by a space and the exact CHIEF_ token you recalled before. "
          "Use the token itself as the filename in the current directory. Use no other tools.")
@@ -352,6 +369,11 @@ supports_websockets = false
     _, approved = wait_turn(runtime, second["executionId"])
     check(approved["status"] == "completed" and (workspace / peer.marker).is_file(),
           "approved command did not create the recalled filename")
+    if managed:
+        branch = subprocess.check_output(["git", "symbolic-ref", "HEAD"], cwd=workspace, text=True).strip()
+        check(branch == "refs/heads/pr423-replay-fix" and (workspace / "pending-edit").read_text() == "keep this work",
+              "continuation changed the branch or lost pending work")
+        check(not (peer.project / peer.marker).exists(), "approved command wrote into the base checkout")
     print("resumed native session, one-time approval and native tool execution passed", flush=True)
     tool_rows = content(runtime, tid, {"kind": "turn", "key": approved["executionId"]})["value"]["turns"][0]
     check(any(b["kind"] == "tool" for b in tool_rows["blocks"]), "native tool call missing from the scoped reader")
@@ -393,6 +415,7 @@ if __name__ == "__main__":
     parser.add_argument("--desktop", type=Path, help="also enable the target in Settings and open the saved Thread with this Chief desktop")
     parser.add_argument("--capture", type=Path, nargs=2, metavar=("COLLECTOR", "DIRECTORY"),
                         help="save mounted desktop window PNGs with the native benchmark collector")
+    parser.add_argument("--managed-worktree", action="store_true", help="replay branch attachment before follow-up and restart")
     args = parser.parse_args()
     if args.capture and not args.desktop:
         parser.error("--capture requires --desktop")
@@ -407,4 +430,4 @@ if __name__ == "__main__":
     # Chief reserves chief-* under the system temp directory for Inbox work.
     # Model a user-selected project folder so its settled card is in Overview.
     with lease(), tempfile.TemporaryDirectory(prefix="agy-dispatch-") as tmp, contextlib.ExitStack() as stack:
-        replay(args.runtime.resolve(), Path(tmp), stack, args.desktop.resolve() if args.desktop else None, capture)
+        replay(args.runtime.resolve(), Path(tmp), stack, args.desktop.resolve() if args.desktop else None, capture, args.managed_worktree)
