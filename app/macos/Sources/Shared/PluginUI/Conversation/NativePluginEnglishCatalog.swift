@@ -20,6 +20,8 @@ enum NativePluginEnglishCatalog {
         "隐藏用户消息": "Hide user messages",
         "显示执行过程": "Show work",
         "收起执行过程": "Hide work",
+        "上一条": "Previous run", "下一条": "Next run", "松手打开": "Release to open",
+        "继续下拉": "Keep pulling down", "继续上拉": "Keep pulling up",
         "回到最新": "Jump to latest",
         "用时：{duration}": "Elapsed: {duration}",
         "发送消息": "Send message",

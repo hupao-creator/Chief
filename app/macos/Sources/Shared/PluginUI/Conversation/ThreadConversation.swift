@@ -152,6 +152,9 @@ public struct ThreadConversation: View {
     @State private var acceptedAnchor: JSONText?
     @State private var locatedRequest: JSONText?
     @State private var navigationRevision = 0
+    @Environment(\.executionEdgePanel) private var edgePanel
+    @State private var edgePager = ExecutionEdgePager()
+    @State private var edgeHeadingVisit: UUID?
     @State private var pageMotion = NativeReadingPageMotion()
     @State private var pageDirection: CGFloat = -1
     @State private var navigationToken: UUID?
@@ -194,6 +197,9 @@ public struct ThreadConversation: View {
         return Set(visibleRows.prefix(lastExecutionIndex).filter { $0.execution != nil }.map(\.id))
     }
     private var tocRows: [ThreadConversationRow] { visibleRows.filter { $0.execution != nil || $0.history } }
+    private var latestExcluded: Bool {
+        rows.last { $0.execution != nil }?.execution.map { excluded.contains($0.id) } ?? false
+    }
     private var currentRow: ThreadConversationRow? { visibleRows.last { $0.execution != nil } }
     // The retained document keeps rendering while history enters and returns.
     // Its heading and author must follow its own rows, not the TOC destination.
@@ -346,6 +352,7 @@ public struct ThreadConversation: View {
         .background(NativePalette.thread.canvas.swiftUI)
         .preference(key: ThreadConversationInputTargetKey.self, value: inputTarget(in: index))
         .onChange(of: threadId, initial: true) { _, _ in
+            edgeHeadingVisit = nil
             userMessages = false; manualWork = nil
             hasMountedCurrentDocument = false
             destination = .document(inline: nil); displayedTarget = nil; requestedDestination = nil; acceptedAnchor = nil; locatedRequest = nil
@@ -355,7 +362,7 @@ public struct ThreadConversation: View {
         }
         .onChange(of: effectiveRunningID) { _, _ in manualWork = nil }
         .onChange(of: readingTarget) { previous, target in
-            if previous?.requestId != target?.requestId { inputEntryRequest = target?.requestId }
+            if previous?.requestId != target?.requestId { inputEntryRequest = target?.requestId; edgeHeadingVisit = nil }
             consumeReadingTarget()
         }
         .onChange(of: retainsContinuationSource) { _, _ in consumeReadingTarget() }
@@ -391,8 +398,42 @@ public struct ThreadConversation: View {
                 }
             }
         }
+        .overlay {
+            if canPageExecutions {
+                ZStack {
+                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull) }
+                    if let pull = edgePager.pull {
+                        Color.clear.nativeReadingObservation("edgePreview", role: "history.edgePreview",
+                            value: .object(["row": .string(pull.target.id), "armed": .bool(pull.armed), "distance": .number(pull.distance)]))
+                    }
+                }
+                    .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { id in
+                        selectRow(id)
+                        if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
+                    })
+                    .allowsHitTesting(false)
+            }
+        }
         .nativeReadingExitCommand(perform: readingPage ? { closeHistory() } : nil)
     }
+    private var canPageExecutions: Bool {
+        agentDetail && !executionCard && !relatedExecution && tocRows.count > 1
+    }
+
+    private var edgeRoute: ExecutionEdgeRoute? {
+        guard readerActive, !pageMotion.active, let source = selectedRowID else { return nil }
+        let runs = tocRows.filter { $0.execution?.readable == true }
+        guard let index = runs.firstIndex(where: { $0.id == source }) else { return nil }
+        let current = latestExcluded ? nil : currentRow?.id
+        func target(_ index: Int) -> ExecutionEdgeTarget? {
+            guard runs.indices.contains(index) else { return nil }
+            let row = runs[index]
+            return ExecutionEdgeTarget(id: row.id, title: row.id == current ? documentTitle(for: row) : row.executionTitle,
+                emoji: row.id == current ? (icon ?? "📝") : historyEmoji(row.id))
+        }
+        return ExecutionEdgeRoute(thread: threadId, source: source, older: target(index - 1), newer: target(index + 1))
+    }
+
     @ViewBuilder private func historySidebar(availableWidth: CGFloat, margin: CGFloat) -> some View {
         if !executionCard {
             let rows = tocRows
@@ -412,9 +453,11 @@ public struct ThreadConversation: View {
                                    direction: pageDirection,
                                    onClose: finishClosingHistory) {
                 if hasMountedCurrentDocument || !readingPage || !entryRoute {
-                    HarnessMessageTimeline(timelineKey: threadId,
+                    HarnessMessageTimeline(timelineKey: threadId, edgeHeadingVisit: edgeHeadingVisit,
                         documentKey: agentDetail && !executionCard ? currentRow?.id : nil, rows: documentRows,
-                        toolbar: AnyView(documentHeader()), emptyState: effectiveEmptyState,
+                        toolbar: AnyView(documentHeader().background {
+                            if canPageExecutions { ExecutionScrollMarker(reader: edgePager, id: documentRow?.id) }
+                        }), emptyState: effectiveEmptyState,
                         contentTopInset: executionCard || agentDetail ? 12 : nil,
                         suspended: readingPage, followOutput: true,
                         allowsJumpToLatest: allowsJumpToLatest,
@@ -483,7 +526,7 @@ public struct ThreadConversation: View {
         VStack(alignment: .leading, spacing: 0) {
             if showsDocumentHeading {
                 let submitted = relatedSendTitle
-                heading(submitted?.text ?? documentTitle, emoji: submitted?.emoji ?? icon ?? "📝")
+                heading(submitted?.text ?? documentTitle(for: documentRow), emoji: submitted?.emoji ?? icon ?? "📝")
             }
             if let actions { actions.padding(.top, 15) }
             if !rows.isEmpty {
@@ -498,13 +541,13 @@ public struct ThreadConversation: View {
             } else { Color.clear.frame(height: 16) }
         }
     }
-    private var documentTitle: String {
-        if relatedExecution, let row = documentRow {
+    private func documentTitle(for row: ThreadConversationRow?) -> String {
+        if relatedExecution, let row {
             return row.executionTitle
         }
         // Main can retain an older execution while the newest one lives in a
         // Sidecard. Its heading must not borrow the newest catalog title.
-        if agentDetail, let row = documentRow, let execution = row.execution,
+        if agentDetail, let row, let execution = row.execution,
            execution.id == retainedMainExecution || execution.id != rows.last(where: { $0.execution != nil })?.execution?.id {
             return row.executionTitle
         }
@@ -532,7 +575,7 @@ public struct ThreadConversation: View {
             row.execution?.id == contentHandoff?.executionID ? contentHandoff?.ready : nil))
     }
     private func historyPage() -> some View {
-        ThreadHistoryDocument(threadId: threadId, page: selectedPage, rowContent: selectedPage.map(content),
+        ThreadHistoryDocument(edgePager: canPageExecutions ? edgePager : nil, threadId: threadId, page: selectedPage, rowContent: selectedPage.map(content),
                               active: pinnedExecutionVisit ? isActive(selectedPage?.execution) : effectiveRunningID != nil && selectedPage?.execution?.id == effectiveRunningID,
                               running: running && effectiveRunningID != nil && selectedPage?.execution?.id == effectiveRunningID,
                               allowsJumpToLatest: allowsJumpToLatest && selectedPage?.execution?.id == activeExecutionId,
@@ -569,18 +612,19 @@ public struct ThreadConversation: View {
         // Re-selecting a settled history page must not retire its live resource.
         // During Back or an external reading visit, selection still changes ownership.
         if case let .history(selected) = destination, selected == id, !pageMotion.active, requestedDestination == nil { return }
+        edgeHeadingVisit = nil
         // Invalidate an interrupted Back animation before selecting another
         // turn; its delayed completion must not replace the new destination.
         pageMotion.cancel()
         inputEntryRequest = nil
         if retainsContinuationSource { displayedTarget = readingTarget }
-        setPageDirection(toward: id, returning: id == currentRow?.id && readingPage)
+        let opensCurrent = id == currentRow?.id && !latestExcluded
+        setPageDirection(toward: id, returning: opensCurrent && readingPage)
         requestedDestination = nil; acceptedAnchor = nil
         // The last visible main row is still historical when a newer execution
         // is excluded into the Sidecard. An explicit TOC click must retain that
         // row's identity rather than turn back into latest-Thread input.
-        let latestExcluded = rows.last { $0.execution != nil }?.execution.map { excluded.contains($0.id) } ?? false
-        if id == currentRow?.id && !latestExcluded {
+        if opensCurrent {
             if readingPage { pageMotion.close(); return }
             destination = .document(inline: nil)
         } else {
@@ -682,6 +726,7 @@ public struct ThreadDetailEmptyState: View {
 }
 
 private struct ThreadHistoryDocument: View {
+    let edgePager: ExecutionEdgePager?
     let threadId: JSONText
     let page: ThreadConversationRow?
     let rowContent: AnyView?
@@ -709,7 +754,9 @@ private struct ThreadHistoryDocument: View {
     var body: some View {
         HarnessMessageTimeline(timelineKey: page?.id ?? threadId,
             rows: page.map { [ThreadTimelineRow(id: $0.id, createdAt: $0.createdAt, node: rowContent ?? $0.node)] } ?? [],
-            toolbar: AnyView(header), emptyState: AnyView(Text(localize("链接指向的执行不可用。")).nativeReadingContentReady()),
+            toolbar: AnyView(header.background {
+                if let edgePager { ExecutionScrollMarker(reader: edgePager, id: page?.id) }
+            }), emptyState: AnyView(Text(localize("链接指向的执行不可用。")).nativeReadingContentReady()),
             contentTopInset: agentDetail ? 12 : nil,
             followOutput: pinnedExecution || (running && readingTarget?.follow == true), allowsJumpToLatest: allowsJumpToLatest,
             followKey: active ? page?.execution?.id : nil,
@@ -729,7 +776,7 @@ private struct ThreadHistoryDocument: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             if !hidesHeading {
-                if let page { Text(emoji(page.id)).font(.system(size: 44)).accessibilityHidden(true) }
+                if let page { Text(historyEmoji(page.id)).font(.system(size: 44)).accessibilityHidden(true) }
                 Text(historyTitle)
                     .font(NativeTypography.inter(size: 40, weight: 650)).tracking(-0.8)
                     .lineLimit(2).truncationMode(.tail)
@@ -755,11 +802,12 @@ private struct ThreadHistoryDocument: View {
         return page.execution == nil ? localize("历史对话") : page.executionTitle
     }
     private func toggleWork() { manualWork = !work }
-    private func emoji(_ id: JSONText) -> String {
-        let emojis = ["🌿", "🪐", "🧩", "🎨", "🦊", "🌊", "🍋", "🪁", "💡", "🌻", "🐳", "🏕️"]
-        let hash = id.codeUnits.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-        return emojis[Int(hash % UInt32(emojis.count))]
-    }
+}
+
+private func historyEmoji(_ id: JSONText) -> String {
+    let emojis = ["🌿", "🪐", "🧩", "🎨", "🦊", "🌊", "🍋", "🪁", "💡", "🌻", "🐳", "🏕️"]
+    let hash = id.codeUnits.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
+    return emojis[Int(hash % UInt32(emojis.count))]
 }
 
 private struct NativeReadingInputCancellationKey: EnvironmentKey {

@@ -869,6 +869,13 @@ beside a Super Thread and at a narrow width. Record the viewport, document and
 mark bounds alongside the frames. The mounted navigation scenario alone does
 not measure this geometry.
 
+Run the [execution edge navigation replay](../../demos/execution-overscroll/README.md)
+to exercise the mounted Agent reader in an isolated window. It delivers phased
+scroll events to the app, captures the top strip over Close, and checks the stationary
+scroll offset during the armed top pull, visible neighbor, release threshold,
+cancellation, momentum, short pages, endpoints and destination heading.
+Physical trackpad feel requires a hands-on check.
+
 For the [composer geometry contract](../../design/composer.md#geometry-and-surfaces),
 record the isolated window during each selection. Check intermediate frames at
 fixed window size with empty drafts. The glass must stay expanded and the

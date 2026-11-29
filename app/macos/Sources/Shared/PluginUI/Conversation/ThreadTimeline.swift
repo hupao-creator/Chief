@@ -147,6 +147,8 @@ private struct TimelineCursorAttachment: NSViewRepresentable {
 /// Bounded history window with explicit following. Documents start at their heading unless the caller opens at the live bottom.
 public struct HarnessMessageTimeline: View {
     public let timelineKey: JSONText
+    private let edgeHeadingVisit: UUID?
+    @State private var appliedEdgeHeadingVisit: UUID?
     /// Primary document identity within a retained timeline, independent of its live follow key.
     public var documentKey: JSONText?
     public let rows: [ThreadTimelineRow]
@@ -190,13 +192,14 @@ public struct HarnessMessageTimeline: View {
     @State private var suspendedSnapshot: (top: CGFloat, following: Bool)?
     @FocusState private var focused: Bool
 
-    public init(timelineKey: JSONText, documentKey: JSONText? = nil, rows: [ThreadTimelineRow], toolbar: AnyView? = nil,
+    public init(timelineKey: JSONText, edgeHeadingVisit: UUID? = nil, documentKey: JSONText? = nil, rows: [ThreadTimelineRow], toolbar: AnyView? = nil,
                 emptyState: AnyView? = nil, contentTopInset: CGFloat? = nil,
                 suspended: Bool = false, followOutput: Bool = false, allowsJumpToLatest: Bool = true, opensAtBottom: Bool = false,
                 followKey: JSONText? = nil, followPaused: Bool = false, onJumpToLatest: (() -> Void)? = nil,
                 showOlderRows: Bool = true, pinnedRowId: JSONText? = nil,
                 readingTarget: ThreadTimelineReadingTarget? = nil, readingVisitId: JSONText? = nil, locatedRequestId: JSONText? = nil,
                 onLocated: ((JSONText) -> Void)? = nil) {
+        self.edgeHeadingVisit = edgeHeadingVisit
         self.timelineKey = timelineKey; self.documentKey = documentKey
         self.rows = rows; self.toolbar = toolbar; self.emptyState = emptyState
         self.contentTopInset = contentTopInset
@@ -362,6 +365,9 @@ public struct HarnessMessageTimeline: View {
                         } else { follow(proxy) }
                     }
                 }
+                .onChange(of: edgeHeadingVisit, initial: true) { _, _ in
+                    if !suspended { _ = applyEdgeHeading() }
+                }
                 .onChange(of: suspended) { _, new in
                     reportReading()
                     if new {
@@ -369,7 +375,8 @@ public struct HarnessMessageTimeline: View {
                         suspendedSnapshot = (geometry.top, following)
                         following = false
                     } else {
-                        if opensAtBottom && readingTarget == nil {
+                        if applyEdgeHeading() { suspendedSnapshot = nil }
+                        else if opensAtBottom && readingTarget == nil {
                             // Returning from a different execution is a new visit;
                             // growth while hidden must not restore an obsolete offset.
                             userPositioned = false
@@ -421,6 +428,13 @@ public struct HarnessMessageTimeline: View {
             userPositioned = true; following = false; clampedRequest = nil; latestTransition = nil
             position.scrollTo(y: min(max(0, geometry.height - geometry.viewport), max(0, CGFloat(offset))))
         }
+    }
+    private func applyEdgeHeading() -> Bool {
+        guard let edgeHeadingVisit, appliedEdgeHeadingVisit != edgeHeadingVisit else { return false }
+        appliedEdgeHeadingVisit = edgeHeadingVisit
+        userPositioned = true; following = false; latestTransition = nil
+        position.scrollTo(y: 0)
+        return true
     }
     private func openBottom() {
         guard opensAtBottom, followOutput, !followPaused, !suspended, !userPositioned, readingTarget == nil else { return }
