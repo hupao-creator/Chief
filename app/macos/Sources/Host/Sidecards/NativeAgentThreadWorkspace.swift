@@ -213,9 +213,9 @@ struct NativeSidecardWorkspaceLayout: View {
                     .frame(width: shellSize.width, height: shellSize.height, alignment: .topLeading)
                     .background(NativePalette.thread.canvas.swiftUI)
                     .background(NativeReadingPanelFrame())
+                    .nativeThreadExecutionPanel(label: localize("关闭 Thread", "Close thread"), onClose: panelClose ?? model.closeThread)
                     .clipShape(RoundedRectangle(cornerRadius: 22))
                     .overlay(RoundedRectangle(cornerRadius: 22).stroke(NativePalette.thread.line.swiftUI.opacity(0.6)))
-                    .nativeReadingPanelClose(label: localize("关闭 Thread", "Close thread"), onClose: panelClose ?? model.closeThread)
                     .accessibilityIdentifier("agent-reading-panel")
                     .zIndex(snapshot.handoff == nil ? 0 : 2)
                 if snapshot.selected != nil && !layout.stacked && snapshot.handoff == nil {

@@ -1,0 +1,208 @@
+import AppKit
+import SwiftUI
+import ChiefCore
+
+struct ExecutionEdgeTarget: Equatable {
+    let id: JSONText
+    let title: String
+    let emoji: String
+}
+
+struct ExecutionEdgeRoute: Equatable {
+    let thread: JSONText
+    let source: JSONText
+    let older: ExecutionEdgeTarget?
+    let newer: ExecutionEdgeTarget?
+}
+
+struct ExecutionScrollMarker: NSViewRepresentable {
+    let reader: ExecutionEdgePager
+    let id: JSONText?
+    @Environment(\.nativeReadingInteractionActive) private var active
+
+    func makeNSView(context: Context) -> Marker {
+        let marker = Marker()
+        reader.markers.add(marker)
+        return marker
+    }
+    func updateNSView(_ view: Marker, context: Context) { view.id = id; view.active = active }
+    final class Marker: NSView {
+        var id: JSONText?
+        var active = false
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+struct ExecutionEdgePull {
+    static let threshold: CGFloat = 144
+    static let disarmDistance: CGFloat = 112
+    let target: ExecutionEdgeTarget
+    let older: Bool
+    let distance: CGFloat
+    let armed: Bool
+}
+
+@MainActor @Observable final class ExecutionEdgePager {
+    let markers = NSHashTable<ExecutionScrollMarker.Marker>.weakObjects()
+    @ObservationIgnored weak var panel: ExecutionEdgePanel?
+    private(set) var pull: ExecutionEdgePull? {
+        didSet {
+            if pull != nil {
+                if panel?.reader !== self { panel?.reader = self }
+            } else if panel?.reader === self {
+                panel?.reader = nil
+            }
+        }
+    }
+    @ObservationIgnored private weak var source: ExecutionScrollMarker.Marker?
+    @ObservationIgnored private var contactRoute: ExecutionEdgeRoute?
+    @ObservationIgnored private var discardMomentum = false
+
+    @ObservationIgnored private var axis: Axis?
+    @ObservationIgnored private var initialTravel = CGSize.zero
+
+    func cancel() {
+        source = nil
+        contactRoute = nil
+        pull = nil
+        axis = nil
+        initialTravel = .zero
+    }
+
+    private func tracksVertical(_ event: NSEvent) -> Bool {
+        if let axis { return axis == .vertical }
+        initialTravel.width += event.scrollingDeltaX
+        initialTravel.height += event.scrollingDeltaY
+        let x = abs(initialTravel.width), y = abs(initialTravel.height)
+        guard max(x, y) >= 5 else { return false }
+        if y > 1.2 * x { axis = .vertical }
+        else if x > 1.2 * y { axis = .horizontal }
+        return axis == .vertical
+    }
+
+    // Observe the reading timeline's own wheel stream. AppKit retains ordinary
+    // scrolling and rubber-banding, including the event that reaches the edge.
+    func handle(_ event: NSEvent, in window: NSWindow, route: ExecutionEdgeRoute?,
+                select: (JSONText) -> Void) -> Bool {
+        let phase = event.phase
+        if phase.contains(.cancelled) { cancel(); return false }
+        // A release can share a packet with the beginning of momentum. Commit
+        // the indicated selection once, before ignoring any momentum delta.
+        if phase.contains(.ended) {
+            if let source, source.active, source.window === window, contactRoute == route, let pull, pull.armed {
+                discardMomentum = true
+                select(pull.target.id)
+            }
+            cancel()
+            return discardMomentum && !event.momentumPhase.isEmpty
+        }
+        if !event.momentumPhase.isEmpty {
+            cancel()
+            return discardMomentum
+        }
+        if phase.contains(.began) || phase.contains(.mayBegin) || phase.isEmpty {
+            cancel(); discardMomentum = false
+        }
+        guard event.hasPreciseScrollingDeltas, phase.contains(.began) || phase.contains(.changed) else { return false }
+        guard let route, event.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty else {
+            cancel(); return false
+        }
+        if phase.contains(.began) {
+            guard let content = window.contentView else { return false }
+            let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
+            guard let scroll = (hit as? NSScrollView) ?? hit?.enclosingScrollView else { return false }
+            source = markers.allObjects.first {
+                $0.active && $0.id == route.source && $0.window === window && $0.enclosingScrollView === scroll
+            }
+            contactRoute = route
+        }
+        guard let source, source.active, let scroll = source.enclosingScrollView,
+              scroll.window === window, scroll.bounds.contains(scroll.convert(event.locationInWindow, from: nil)),
+              contactRoute == route else {
+            cancel(); return false
+        }
+        guard tracksVertical(event) else { return false }
+        let dy = event.scrollingDeltaY
+        guard dy != 0 else { return false }
+        let older = pull?.older ?? (dy > 0)
+        guard let target = older ? route.older : route.newer else { return false }
+        // Once claimed, only signed finger travel changes progress. Elastic
+        // clip bounds and sideways samples can move independently of the fingers.
+        guard pull != nil || Self.atEdge(scroll.contentView, older: older) else { return false }
+        let distance = min(ExecutionEdgePull.threshold + 12, (pull?.distance ?? 0) + (older ? dy : -dy))
+        if distance > 0 {
+            let armed = distance >= ExecutionEdgePull.threshold || (pull?.armed == true && distance > ExecutionEdgePull.disarmDistance)
+            if armed && pull?.armed != true {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+            pull = ExecutionEdgePull(target: target, older: older, distance: distance, armed: armed)
+        } else {
+            pull = nil
+        }
+        // Suppress elastic travel underneath the moving glass once this gesture owns the edge.
+        return true
+    }
+
+    private static func atEdge(_ clip: NSClipView, older: Bool) -> Bool {
+        let bounds = limits(of: clip)
+        return older ? clip.bounds.minY <= bounds.lowerBound + 0.5 : clip.bounds.minY >= bounds.upperBound - 0.5
+    }
+
+    static func limits(of clip: NSClipView) -> ClosedRange<CGFloat> {
+        var bounds = clip.bounds
+        bounds.origin.y = -1e7
+        let top = clip.constrainBoundsRect(bounds).minY
+        bounds.origin.y = 1e7
+        return top...max(top, clip.constrainBoundsRect(bounds).minY)
+    }
+}
+
+/// One monitor survives replacement of the timeline so trailing momentum from
+/// a completed turn cannot scroll its destination. Only a hit on the active
+/// timeline's own NSScrollView may start a contact.
+struct ExecutionEdgeInput: NSViewRepresentable {
+    let pager: ExecutionEdgePager
+    let route: ExecutionEdgeRoute?
+    let select: (JSONText) -> Void
+
+    func makeNSView(context: Context) -> Attachment { Attachment() }
+    func updateNSView(_ view: Attachment, context: Context) {
+        if view.route != route { pager.cancel() }
+        view.route = route
+        pager.panel = context.environment.executionEdgePanel
+        view.pager = pager
+        view.select = select
+    }
+    static func dismantleNSView(_ view: Attachment, coordinator: ()) { view.detach() }
+
+    final class Attachment: NSView {
+        weak var pager: ExecutionEdgePager?
+        var route: ExecutionEdgeRoute?
+        var select: ((JSONText) -> Void)?
+        private var monitor: Any?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            detach()
+            guard let window else { return }
+            for name in [NSWindow.didResignKeyNotification, NSWindow.willBeginSheetNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(interrupt), name: name, object: window)
+            }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                let consumed = MainActor.assumeIsolated {
+                    guard let self, let window = self.window, event.window === window,
+                          let select = self.select else { return false }
+                    return self.pager?.handle(event, in: window, route: self.route, select: select) == true
+                }
+                return consumed ? nil : event
+            }
+        }
+        @objc private func interrupt() { pager?.cancel() }
+        func detach() {
+            if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
+            NotificationCenter.default.removeObserver(self)
+            interrupt()
+        }
+    }
+}

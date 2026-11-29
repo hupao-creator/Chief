@@ -159,6 +159,28 @@ A nonactivating panel mounts the ordinary Agent workspace with an isolated conte
 
 The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. These frames check whether the sweep appears at the right time. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
 
+### Local file links
+
+Build the current macOS app and run
+`python3 tools/e2e/local-file-links/run.py --output /tmp/chief-file-links-evidence`
+in a graphical macOS session with the pinned dependencies cached. The replay
+uses synthetic Codex frames and mounts the production Execution and Agent
+readers. It activates the mounted TextKit link handler. Refusing the system
+handoff in the fixture isolates the fallback without changing macOS file
+associations. The replay observes the handoff path, Finder activation, and the
+absence of the workspace error on that path.
+Pass `--native-workbook` to also open the synthetic workbook in the default
+spreadsheet app. This requires a working macOS association for `.xlsx`.
+
+The replay checks an Excel workbook, CSV, an unassociated extension, a folder,
+absent and unreadable paths, a named pipe and an HTML link and symlink. It
+verifies literal Chinese and spaces, URI escapes, and the HTML query and
+fragment. A separate `qlmanage` step checks that macOS Quick Look generates
+content for both sheets in the synthetic workbook. The evidence directory
+records the checkout revision, launch information, results and generated
+workbook preview. Finder's selected row and full workspace navigation require
+separate observation. [Local file handoff contract](../../app/macos/README.md#local-file-links)
+
 ### Follow-up image attachments
 
 Use an isolated app and Runtime profile on a graphical Mac. Keep an ordinary
@@ -570,14 +592,24 @@ export covers only the flat face and resting text.
 
 ### Workspace full-screen backdrop
 
-Use a built Chief and an isolated profile with Overview visible. In both light
-and dark appearance, capture the windowed workspace, enter macOS full screen,
-wait for the transition to finish, then capture the workspace again. Convert
-captured pixels to sRGB. Sample unobstructed canvas near the edges and above
-or below the cards. The solid backdrop should be `#E9E7DF` in light appearance
-and `#20211F` in dark appearance. The cards and reader panels retain their own
-surfaces. Exit full screen and confirm the windowed material has returned.
-Record the commit, build, capture method and sampled coordinates.
+Use an isolated workspace or the built demo on a graphical Mac. On a test
+desktop with a known, shareable static picture in a custom local folder, open
+Overview on that display.
+Compare the windowed material with native full screen after entry settles.
+Check the picture’s landmarks, original colors, crop and letterbox color in exposed canvas
+and check filter and empty-state text in both appearances. Open a reader and
+Settings, then return to Overview and check that the same picture reappears.
+Exit full screen and check that the windowed material returns.
+
+On a disposable desktop, change its picture during the session. Check that
+Overview keeps the original until the next entry. With two distinct desktop
+pictures, repeat entry on each display and move the full-screen Space between
+them. The other display must never show the captured picture. Also test a
+desktop for which macOS supplies no readable still, and a picture in the user’s
+protected Desktop folder. Entering full screen must leave folder access unrequested. Sample unobstructed canvas
+near the edges in sRGB against `#E9E7DF` (light) or `#20211F` (dark).
+Record the revision, artifact, display setup, input, sample locations and
+observed routes. Retain image evidence only from shareable test desktops.
 [Workspace window contract](../../app/macos/Sources/Host/WindowNavigation/README.md#window-and-reading-navigation)
 
 ### Demo related execution draft
@@ -858,6 +890,13 @@ check that the earlier document opens. Repeat in the related-execution reader
 beside a Super Thread and at a narrow width. Record the viewport, document and
 mark bounds alongside the frames. The mounted navigation scenario alone does
 not measure this geometry.
+
+Run the [execution edge navigation replay](../../demos/execution-overscroll/README.md)
+to exercise the mounted Agent reader in an isolated window. It delivers phased
+scroll events to the app, captures the top strip over Close, and checks the stationary
+scroll offset during the armed top pull, visible neighbor, release threshold,
+cancellation, momentum, short pages, endpoints and destination heading.
+Physical trackpad feel requires a hands-on check.
 
 For the [composer geometry contract](../../design/composer.md#geometry-and-surfaces),
 record the isolated window during each selection. Check intermediate frames at

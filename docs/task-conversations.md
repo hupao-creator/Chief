@@ -12,6 +12,12 @@ When you open a Codex task, Chief’s eyes flip to the Codex logo at the left of
 
 When a conversation opens with an **Execution** sidecard on the right, the input bar glides beneath it and opens there. Click **×** at the top left of the conversation or click the blank margin to return to Overview. The bar shrinks beneath the sidecard, moves left at the same height, then rises into place at the center of Overview.
 
+## Open a linked file
+
+Click a local file link in the conversation or the **Execution** sidecard. Chief asks macOS to open it in the default app. If macOS can’t open it, Chief selects the item in Finder. With the file selected, press Space to see whether Quick Look can preview it, or Control-click and choose **Open With** to try another app.
+
+If Chief says it can’t find the file, check whether it moved or get an updated link. If it reports a permission problem, check your access to the file and try again. [Open a web page or local HTML file](sidecards.md#open-a-web-page-or-local-html-file)
+
 ## Respond to a request or stop a run
 
 If the agent asks a question or requests permission, respond to the prompt. The choices depend on the agent and its request.
@@ -47,6 +53,8 @@ If Chief says another window edited the draft and it stayed on the original resu
 When there are several runs to read, look for the short horizontal lines halfway down the left edge of the reading area. Each line in **Conversation contents** represents a run, from oldest at the top to newest at the bottom. The darker line marks the run on screen. Hover over a line and it extends to the right, along with the lines nearest to it.
 
 Hover over a line to preview the run, then click it to read. With keyboard focus on **Conversation contents**, use the Up and Down arrows to preview runs and Return to open one. Click the newest run’s line to return to it. You can then press Up to preview the previous run again. Any newer work keeps going while you read.
+
+With a trackpad, you can also move one run at a time. Scroll to the top of the conversation and keep dragging past the edge to see the previous run’s title. Use the bottom edge for the next run. The glass strip slides over the page and its progress ring fills as you pull. When the ring becomes a checkmark and **Release to open** appears, lift your fingers to read that run from its heading. To stay here, release early or drag back until the prompt disappears. On a short run, you can start the same gesture directly in the reading area.
 
 If you send a message from an earlier run, Chief tries to start a separate conversation from that point. The original stays intact. Branching depends on whether the agent can recover the selected run's history.
 

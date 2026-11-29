@@ -150,6 +150,7 @@ public struct DemoWorkspace: View {
         .overlay(alignment: .topLeading) {
             NativeWindowNavigationView(action: nil, hidden: reading != nil, suspended: shell.scene.settingsOpen)
         }
+        .nativeOverviewWallpaper(in: shell.scene)
         .onAppear { shell.showOverview() }
     }
 

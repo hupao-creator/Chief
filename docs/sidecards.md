@@ -8,6 +8,8 @@ A follow-up to a running agent appears immediately where you’re watching the r
 
 Drag the divider to adjust the panels in a side-by-side layout. In a narrow window, the panels stack. Closing a sidecard or switching to another leaves the task running.
 
+You can open linked files directly from an answer in **Execution**. [Open a linked file](task-conversations.md#open-a-linked-file)
+
 ## Open a web page or local HTML file
 
 Click a web or local HTML link in an agent conversation to open it beside the conversation. Use **Web page** to reopen the sidecard. In **Address**, you can enter a web address or the full path of a local HTML file. Use the toolbar to go back, go forward, or reload. If a site shows an error page, you can still read it. If loading fails and you see **Retry**, click it to try loading again.

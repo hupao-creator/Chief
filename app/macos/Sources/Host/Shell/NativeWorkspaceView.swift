@@ -1270,6 +1270,7 @@ public struct NativeWorkspaceView: View {
             .environment(\.nativeReadingInteractions, presentation.readingInteractions)
             .environment(\.nativeReadingInteractionVisit, routeID)
             .environment(\.nativeReadingInteractionRefresh, presentation.readingInteractions.refresh)
+            .nativeOverviewWallpaper(in: presentation.scene, visible: !presentation.browsingCollection && !presentation.moku.landing)
             .nativeReadingActive(presentation.interactionPage == "thread" && !presentation.messageMotion.active)
     }
 
