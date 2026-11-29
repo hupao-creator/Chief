@@ -87,8 +87,10 @@ fresh body even when the execution ID stays the same.
 
 In an Agent main reader, a direct vertical trackpad pull past a document edge
 previews the adjacent readable execution in contents order. Older runs enter
-from the top and newer runs from the bottom. The glass strip shows the target
-title and emoji. Release opens one run through contents navigation and starts
+from the top and newer runs from the bottom. The full-width glass strip covers
+the current page, including Close at the top. It shows the target title, emoji
+and a progress ring. A checkmark and haptic cue mark the release threshold.
+Release opens one run through contents navigation and starts
 at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
 and momentum alone preserve the selection. Short pages support either available
 direction. Single-execution Sidecards and Report citations keep their own routes.

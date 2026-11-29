@@ -861,7 +861,8 @@ not measure this geometry.
 
 Run the [execution edge navigation replay](../../demos/execution-overscroll/README.md)
 to exercise the mounted Agent reader in an isolated window. It delivers phased
-scroll events to the app and checks the visible neighbor, release threshold,
+scroll events to the app, captures the top strip over Close, and checks the stationary
+scroll offset during the armed top pull, visible neighbor, release threshold,
 cancellation, momentum, short pages, endpoints and destination heading.
 Physical trackpad feel requires a hands-on check.
 

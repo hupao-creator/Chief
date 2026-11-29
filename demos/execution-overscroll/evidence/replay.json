@@ -1,7 +1,7 @@
 [
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 3,
@@ -11,8 +11,8 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
-    "offset" : 515,
+    "bottom" : 515,
+    "offset" : 524,
     "pull" : 0,
     "row" : 3,
     "scenario" : "ordinary scroll to bottom",
@@ -21,8 +21,8 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
-    "offset" : 509,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 0,
     "row" : 3,
     "scenario" : "momentum alone",
@@ -31,8 +31,8 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
-    "offset" : 509,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 0,
     "row" : 3,
     "scenario" : "96-point release stays on page",
@@ -41,8 +41,8 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
-    "offset" : 509,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 0,
     "row" : 3,
     "scenario" : "system cancel after threshold",
@@ -51,8 +51,8 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
-    "offset" : 502,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 0,
     "row" : 3,
     "scenario" : "reverse and release",
@@ -61,8 +61,8 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
-    "offset" : 569,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 60,
     "row" : 3,
     "scenario" : "title partially visible after 60 points",
@@ -71,8 +71,8 @@
   },
   {
     "armed" : true,
-    "bottom" : 509,
-    "offset" : 573,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 144,
     "row" : 3,
     "scenario" : "release to open at 144 points",
@@ -81,7 +81,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
@@ -91,8 +91,8 @@
   },
   {
     "armed" : true,
-    "bottom" : 509,
-    "offset" : 551,
+    "bottom" : 515,
+    "offset" : 515,
     "pull" : 144,
     "row" : 4,
     "scenario" : "continued the same gesture beyond the bottom",
@@ -131,7 +131,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
@@ -141,7 +141,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 3,
@@ -151,7 +151,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 2,
@@ -192,7 +192,7 @@
   {
     "armed" : true,
     "bottom" : -0,
-    "offset" : 17,
+    "offset" : 0,
     "pull" : 154,
     "row" : 1,
     "scenario" : "short first page, continuous pull with sideways drift",
@@ -201,7 +201,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 2,
@@ -211,7 +211,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 2,
@@ -221,7 +221,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 3,
@@ -231,7 +231,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 509,
+    "bottom" : 515,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,

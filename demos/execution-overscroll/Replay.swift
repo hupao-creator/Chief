@@ -94,6 +94,16 @@ private struct ReplayError: Error, CustomStringConvertible { let description: St
         try await pause(1400)
         try arrival(2)
         try await shot("reading")
+        let restingClip = try viewport(2).contentView
+        let originalOffset = restingClip.bounds.minY
+        try await wheel(0, .began)
+        for _ in 0..<4 { try await wheel(36, .changed) }
+        try require(window.reader.pull?.armed == true && abs(restingClip.bounds.minY - originalOffset) < 1,
+                    "The top preview must arm over the stationary document")
+        try await shot("top-overlay")
+        try await wheel(0, .cancelled)
+        try await pause(450)
+        try require(window.reader.pull == nil, "Cancelled overlay remained mounted")
         try await moveToEdge(2, top: false)
         try record("ordinary scroll to bottom", 2)
         try await wheel(-54, [], momentum: 1)
