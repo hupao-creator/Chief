@@ -46,7 +46,7 @@ import ScreenCaptureKit
         counts[name] = changed
     }
     try save(counts, card ? "card-pixel-spans.json" : "pixel-spans.json")
-    try check(counts.count == 2 && counts.values.allSatisfy { reduced ? $0 <= 1 : $0 > 1 },
-              "Perforation motion disagrees with Reduce Motion (\(reduced)): \(counts)")
+    try check(counts.count == 2 && counts.values.allSatisfy { $0 > 1 },
+              "Perforations stopped animating with Reduce Motion \(reduced): \(counts)")
     return counts
 }

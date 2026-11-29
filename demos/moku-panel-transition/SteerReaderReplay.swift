@@ -198,11 +198,9 @@ private func recognizeReaderText(_ image: CGImage) async throws -> [(String, CGR
                   cards.snapshot?.excludedExecutionIDs == (inMain ? [] : ["E"]),
                   "Steer replaced the current reader with an empty sidecard")
         let count = min(index + 1, 3)
-        // With normal motion, compare receipt/content pixels at the settled pose.
-        // Reduced motion must present that pose on the initial capture.
-        if !fixture.reduceMotion {
-            try await Task.sleep(for: .seconds(NativeReadingPageTiming.duration))
-        }
+        // Both motion settings play the same transition. Compare receipt/content
+        // pixels only after the reading pose settles.
+        try await Task.sleep(for: .seconds(NativeReadingPageTiming.duration))
         let local = try await rendered(count)
         let times = local.labels.filter { $0 != text }
         try check(times.count == count && times.allSatisfy { $0.contains(":") && $0.first?.isNumber == true },

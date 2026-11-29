@@ -38,11 +38,9 @@ def check(folder):
         values = progress[interval(events[name] - .035, events[end])]
         legs[name] = values.round(3).tolist()
         intermediate = np.any((values > .08) & (values < .92))
-        if reduced and intermediate:
-            raise ValueError(f"Reduced motion interpolated {name}: {legs[name]}")
-        if not reduced and not intermediate:
+        if not intermediate:
             raise ValueError(f"No intermediate action ink on {name}: {legs[name]}")
-        if not reduced and name == "partial-send" and not (.12 < values.max() < .98 and values[-1] < .06):
+        if name == "partial-send" and not (.12 < values.max() < .98 and values[-1] < .06):
             raise ValueError(f"Action ink missed the partial return: {legs[name]}")
     editing = interval(0, events["fold"] - .05)
     if any(abs(f["width"] - 560) > 2 or abs(f["center"] - 359.5) > 2
@@ -76,9 +74,7 @@ def check(folder):
                 raise ValueError(f"Missing or superimposed status on {name}: {statuses[key]}")
             outgoing = np.any((a > .1) & (a < .9))
             incoming = np.any((b > .1) & (b < .9))
-            if reduced and (outgoing or incoming):
-                raise ValueError(f"Reduced motion interpolated {name}: {statuses[key]}")
-            if not reduced and not (outgoing and incoming):
+            if not (outgoing and incoming):
                 raise ValueError(f"Status skipped intermediate ink on {name}: {statuses[key]}")
     return dict(frames=len(frames), reduceMotion=reduced, actionLegs=legs, statusLegs=statuses,
                 sameRoleMaxDeviation=float(max(abs(steady - 1))),

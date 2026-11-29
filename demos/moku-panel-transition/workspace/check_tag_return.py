@@ -70,31 +70,25 @@ def check(directory, reduced):
             if any(direction * (b - a) < -1 for a, b in zip(before, after)):
                 raise ValueError(f"Filter changed direction during travel: {before}, {after}")
 
-    if not reduced:
-        for start, end in [(0, 1), (3, 4)]:
-            travel(positions(between(events[start]["seconds"], events[end]["seconds"])), -1)
+    for start, end in [(0, 1), (3, 4)]:
+        travel(positions(between(events[start]["seconds"], events[end]["seconds"])), -1)
     for start, end in [(1, 2), (6, 7)]:
         leg = between(events[start]["seconds"], events[end]["seconds"])
         for threshold in [.25, .50, .85]:
             crossing = [next((r[0] for r in leg if r[i] >= threshold), None) for i in (1, 3)]
             if None in crossing or abs(crossing[0] - crossing[1]) > .040:
                 raise ValueError(f"Filter reveals separated at {threshold}: {crossing}")
-        if not reduced:
-            travel(positions(leg), 1)
+        travel(positions(leg), 1)
     interrupted = positions(between(events[4]["seconds"], events[6]["seconds"]))
     if not interrupted:
         raise ValueError("The interrupted return contained no visible filters")
-    if reduced:
-        if any(max(abs(x), abs(y)) > 1 for x, y in positions(rows)):
-            raise ValueError("Filters moved with Reduce Motion enabled")
-    else:
-        # The action clock timestamps input submission. Find the reversal on the
-        # display clock so compositor latency cannot assign a frame to the wrong leg.
-        turn = max(range(len(interrupted)), key=lambda i: sum(interrupted[i]))
-        if max(interrupted[turn]) >= -1:
-            raise ValueError("Filters reached their seats before reversing")
-        travel(interrupted[:turn + 1], 1)
-        travel(interrupted[turn:], -1)
+    # The action clock timestamps input submission. Find the reversal on the
+    # display clock so compositor latency cannot assign a frame to the wrong leg.
+    turn = max(range(len(interrupted)), key=lambda i: sum(interrupted[i]))
+    if max(interrupted[turn]) >= -1:
+        raise ValueError("Filters reached their seats before reversing")
+    travel(interrupted[:turn + 1], 1)
+    travel(interrupted[turn:], -1)
     for index in [2, 7]:
         end = events[index]["seconds"]
         settled = between(end + .15, end + .40)
@@ -104,7 +98,8 @@ def check(directory, reduced):
     covered = between(events[5]["seconds"] + .45, events[6]["seconds"])
     if not covered or any(max(left, top) > .08 for _, left, _, top, _ in covered):
         raise ValueError("Filters stayed visible under the reopened Report")
-    print(f"Verified both returns, interrupted return and original seats across {len(rows)} native frames")
+    print(f"Verified both returns, interrupted return and original seats across {len(rows)} native frames "
+          f"(Reduce Motion {reduced})")
 
 
 if __name__ == "__main__":
