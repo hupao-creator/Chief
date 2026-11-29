@@ -3,7 +3,7 @@ import ChiefPluginUI
 import Foundation
 import SwiftUI
 
-/// The Dock fits the scroll document and divider before clipping the list above the editor.
+/// The Dock fits the scroll document and its bottom spacing before clipping the list above the editor.
 struct NativeMokuConversationHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
@@ -96,7 +96,8 @@ struct NativeMokuConversation: View {
                 ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese, shellWidened: shellWidened,
                                      showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
                     .id(cursors.last)
-                Divider().reportMokuConversationHeight()
+                // Keep the native seam's height in the capped scroll viewport.
+                Divider().hidden().reportMokuConversationHeight()
             }
             .frame(width: readingSize.width, height: readingSize.height)
         }
