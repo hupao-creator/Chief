@@ -2,7 +2,7 @@
 
 这是一个独立的 macOS App。五条内存示例按同一笔门店收据的处理时间排列，打开时位于第三条。中间三条是可滚动的完整回复，首尾两条是短回复。窗口可以调整大小。
 
-从页边拉出的标题使用 Chief 的[原生 Liquid Glass 材质](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)，与阅读面板同宽，展开时覆盖正文和顶部关闭按钮，圆环填满时显示勾选并请求一次系统触觉反馈。开启 macOS「降低透明度」时，标题使用不透明底色。
+从页边拉出的标题使用 Chief 的[原生 Liquid Glass 材质](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)，与阅读面板同宽，上下两端完全展开时均高 109.2 pt。标题覆盖正文和顶部关闭按钮，圆环填满时显示勾选并请求一次系统触觉反馈。开启 macOS「降低透明度」时，标题使用不透明底色。
 
 ## 体验
 
@@ -42,5 +42,7 @@ python3 demos/execution-overscroll/build.py --replay
 macOS 27.2.1（26B131）、Apple Silicon、Xcode 26.5，窗口内容区 838 × 585 pt。下方证据来自本目录的构建与窗口回放命令。回放经应用事件队列投递输入，从挂载的滚动容器读取落点，并从阅读组件读取提示状态。示例使用内存记录，不连接 Runtime。
 
 后台真实窗口的[回放记录](evidence/replay.json)覆盖普通滚到边缘、同一次拖动继续越界、朝两个方向松手切一条、切换后标题落点、阈值前松手、过阈值后反向撤回、系统取消、单独惯性及切页后的惯性、短内容和首尾边界。回放还从第一条短回复向后一条拖动，交替注入向下页的滚动增量与纯横向小步，核对页边标题达到松手状态。松手与惯性起点合并到同一事件后，只进入第二条标题。额外核对了 96 点松手留在原页、143 点仍可预览、144 点才可松手打开，以及单独的横向手势和轻微反向抖动。输入来自定向合成事件；实体触控板上的力度、速度和舒适度未实测。
+
+[长页末尾的 Markdown 表格](evidence/table-next.png)使用合成收据。回放确认起手位置命中表格的内层滚动视图，检查横向手势、正文滚到底的落点和之后的纵向拉动距离，并核对松手打开下一条的标题。
 
 [顶部玻璃覆盖关闭按钮](evidence/top-overlay.png) · [短页底部持续拖动](evidence/short-next.png) · [初始阅读页](evidence/reading.png) · [底部开始拖动](evidence/next.png) · [底部达到阈值](evidence/release.png) · [下一条的标题落点](evidence/destination.png) · [短内容顶部返回](evidence/previous.png)

@@ -81,7 +81,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 515,
+    "bottom" : 681,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
@@ -91,8 +91,8 @@
   },
   {
     "armed" : true,
-    "bottom" : 515,
-    "offset" : 515,
+    "bottom" : 681,
+    "offset" : 681,
     "pull" : 144,
     "row" : 4,
     "scenario" : "continued the same gesture beyond the bottom",
@@ -131,7 +131,7 @@
   },
   {
     "armed" : false,
-    "bottom" : 515,
+    "bottom" : 681,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
@@ -231,12 +231,52 @@
   },
   {
     "armed" : false,
-    "bottom" : 515,
+    "bottom" : 681,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
     "scenario" : "scrollable execution",
     "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 681,
+    "offset" : 681,
+    "pull" : 0,
+    "row" : 4,
+    "scenario" : "table contact reached the bottom",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 681,
+    "offset" : 681,
+    "pull" : 60,
+    "row" : 4,
+    "scenario" : "table contact previewed next run at 60 points",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : true,
+    "bottom" : 681,
+    "offset" : 681,
+    "pull" : 144,
+    "row" : 4,
+    "scenario" : "bottom pull beginning inside the Markdown table",
+    "title" : "回放跨日退款与重复导出",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : -0,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 5,
+    "scenario" : "arrived at heading",
+    "title" : "交付门店复核清单",
     "top" : -0
   }
 ]

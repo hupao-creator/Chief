@@ -4,7 +4,7 @@ struct ExecutionEdgeFeedback: View {
     let pull: ExecutionEdgePull?
     var topLeadingClearance: CGFloat = 0
     @Environment(\.locale) private var locale
-    private let height: CGFloat = 84
+    private let height: CGFloat = 109.2
 
     var body: some View {
         GeometryReader { bounds in

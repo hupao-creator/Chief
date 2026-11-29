@@ -96,6 +96,55 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
         try require(abs(clip.bounds.minY - Reader.limits(of: clip).lowerBound) < 2, "Destination must land at its heading")
         try record("arrived at heading", index)
     }
+    func turnFromTable() async throws {
+        try await moveToEdge(3, top: false)
+        let timeline = try viewport(3)
+        // The only nested viewport in this reply is its final Markdown table.
+        // Start a fresh contact on a cell, as an actual AppKit hit test sees it.
+        let clip = timeline.contentView
+        let point = clip.convert(CGPoint(x: clip.bounds.midX - 200, y: clip.bounds.maxY - 65), to: nil)
+        guard let content = window.contentView,
+              let hit = content.hitTest(content.superview?.convert(point, from: nil) ?? point),
+              let table = (hit as? NSScrollView) ?? hit.enclosingScrollView,
+              table !== timeline, table.isDescendant(of: timeline) else {
+            throw ReplayError(description: "Expected wheel input to hit the nested Markdown table")
+        }
+        func tableWheel(_ dy: Int, _ phase: NSEvent.Phase, dx: Int = 0) async throws {
+            try await postWheel(in: window, at: point, dy: dy, phase: phase, dx: dx)
+        }
+        try await tableWheel(0, .began)
+        try await tableWheel(-12, .changed, dx: -60)
+        try require(window.reader.pull == nil, "A horizontal table swipe started a page turn")
+        try await tableWheel(0, .ended)
+        let bottom = Reader.limits(of: clip).upperBound
+        // AppKit may still be settling elastic travel after the previous contact.
+        for _ in 0..<40 {
+            if abs(clip.bounds.minY - bottom) < 0.5 { break }
+            try await pause(25)
+        }
+        try require(abs(clip.bounds.minY - bottom) < 0.5, "The table gesture did not settle at the bottom")
+        try await tableWheel(0, .began)
+        try await tableWheel(36, .changed)
+        try await tableWheel(0, .ended)
+        let remaining = bottom - clip.bounds.minY
+        try require(remaining > 1 && window.reader.pull == nil, "Table blocked ordinary vertical scrolling")
+        try await tableWheel(0, .began)
+        try await tableWheel(-Int(remaining.rounded()), .changed)
+        try require(abs(clip.bounds.minY - bottom) < 1 && window.reader.pull == nil,
+                    "The event reaching the bottom over the table must scroll the document")
+        try record("table contact reached the bottom", 3)
+        try await tableWheel(-60, .changed)
+        try require(window.reader.pull?.index == 4 && window.reader.pull?.distance == 60,
+                    "Bottom pull over table did not preview next run (offset \(clip.bounds.minY), bottom \(bottom))")
+        try record("table contact previewed next run at 60 points", 3)
+        try await tableWheel(-84, .changed)
+        try require(window.reader.pull?.armed == true, "Table pull did not arm at 144 points")
+        try record("bottom pull beginning inside the Markdown table", 3)
+        try await shot("table-next")
+        try await tableWheel(0, .ended)
+        try await pause(650)
+        try arrival(4)
+    }
     do {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         try await pause(1400)
@@ -222,6 +271,7 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
             try require(edges.upperBound - edges.lowerBound > 150, "Expected a long execution")
             try record("scrollable execution", index)
         }
+        try await turnFromTable()
         try JSONSerialization.data(withJSONObject: observations, options: [.prettyPrinted, .sortedKeys])
             .write(to: output.appendingPathComponent("replay.json"))
     } catch {

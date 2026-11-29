@@ -309,9 +309,9 @@ The [edge pager](Conversation/ExecutionEdgePager.swift) observes precise,
 phased wheel input beginning on the active Agent or Report execution timeline. The
 first event reaching an edge still scrolls the document. Further direct travel
 reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
-an opaque surface under Reduce Transparency. The main panel paints the full-width strip over its
-document and Close button. Claimed outward deltas advance the progress ring
-while the document stays at its edge. Arming changes the arrow to a checkmark
+an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
+tall at full extension. The main panel paints it over the document and Close button.
+Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
 contact. After 144 points of accumulated outward travel the strip offers
 release to open. Reversing to 112 points or less disarms it. A change of
@@ -320,8 +320,10 @@ replacement to consume the committed gesture's trailing momentum. In Agent
 detail the same history selection as the contents index owns loading, input
 and page travel. A committed edge visit to the retained current page also
 requests its heading. Report selects through [its related list's navigation](../../../../../design/reading.md#report-and-execution-sidecards)
-and uses a pinned heading visit in the destination Thread. The contents index,
-nested scroll views and single-execution Sidecards keep their own scrolling.
+and uses a pinned heading visit in the destination Thread. Vertical pulls starting over a
+horizontal-only viewport, such as a Markdown table, use the enclosing timeline’s
+edge and accumulated distance. Horizontal contacts stay with the viewport. The
+contents index, nested vertical viewports and single-execution Sidecards keep their own scrolling.
 [Mounted native replay](../../../../../demos/execution-overscroll/README.md)
 
 ## Scrollbars

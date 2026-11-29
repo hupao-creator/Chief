@@ -120,10 +120,10 @@ struct ExecutionEdgePull {
         if phase.contains(.began) {
             guard let content = window.contentView else { return false }
             let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
-            guard let scroll = (hit as? NSScrollView) ?? hit?.enclosingScrollView else { return false }
-            source = markers.allObjects.first {
-                $0.active && $0.thread == route.thread && $0.id == route.source
-                    && $0.window === window && $0.enclosingScrollView === scroll
+            source = markers.allObjects.first { marker in
+                guard marker.active, marker.thread == route.thread, marker.id == route.source,
+                      marker.window === window, let timeline = marker.enclosingScrollView else { return false }
+                return Self.verticalInput(from: hit, belongsTo: timeline)
             }
             contactRoute = route
         }
@@ -154,6 +154,20 @@ struct ExecutionEdgePull {
         return true
     }
 
+    private static func verticalInput(from hit: NSView?, belongsTo timeline: NSScrollView) -> Bool {
+        var candidate = (hit as? NSScrollView) ?? hit?.enclosingScrollView
+        while let scroll = candidate {
+            if scroll === timeline { return true }
+            // Tables and code fences own horizontal travel. A nested viewport
+            // with vertical travel keeps its input even if its scroller is hidden.
+            guard scroll.hasHorizontalScroller, !scroll.hasVerticalScroller else { return false }
+            let range = limits(of: scroll.contentView)
+            guard range.upperBound - range.lowerBound <= 0.5 else { return false }
+            candidate = scroll.superview?.enclosingScrollView
+        }
+        return false
+    }
+
     private static func atEdge(_ clip: NSClipView, older: Bool) -> Bool {
         let bounds = limits(of: clip)
         return older ? clip.bounds.minY <= bounds.lowerBound + 0.5 : clip.bounds.minY >= bounds.upperBound - 0.5
@@ -169,8 +183,8 @@ struct ExecutionEdgePull {
 }
 
 /// One monitor survives replacement of the timeline so trailing momentum from
-/// a completed turn cannot scroll its destination. Only a hit on the active
-/// timeline's own NSScrollView may start a contact.
+/// a completed turn cannot scroll its destination. A contact starts on the
+/// active timeline or one of its horizontal-only viewports.
 struct ExecutionEdgeInput: NSViewRepresentable {
     let pager: ExecutionEdgePager
     let route: ExecutionEdgeRoute?

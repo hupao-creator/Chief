@@ -895,7 +895,8 @@ Run the [execution edge navigation replay](../../demos/execution-overscroll/READ
 to exercise the mounted Agent and Super Thread readers in an isolated window.
 It delivers phased scroll events and checks the visible neighbor, release threshold,
 cancellation, momentum, short pages, endpoints and destination heading.
-The Agent scenario captures the top strip over Close and checks that the
+The Agent scenario starts a vertical pull inside a Markdown table at the end of a long reply,
+captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.
 The Super Thread scenario opens the first related card, skips a deleted source,
 crosses two Agent Threads from a short page, and checks the retained Report

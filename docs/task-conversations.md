@@ -54,7 +54,7 @@ When there are several runs to read, look for the short horizontal lines halfway
 
 Hover over a line to preview the run, then click it to read. With keyboard focus on **Conversation contents**, use the Up and Down arrows to preview runs and Return to open one. Click the newest run’s line to return to it. You can then press Up to preview the previous run again. Any newer work keeps going while you read.
 
-With a trackpad, you can also move one run at a time. Scroll to the top of the conversation and keep dragging past the edge to see the previous run’s title. Use the bottom edge for the next run. The glass strip slides over the page and its progress ring fills as you pull. When the ring becomes a checkmark and **Release to open** appears, lift your fingers to read that run from its heading. To stay here, release early or drag back until the prompt disappears. On a short run, you can start the same gesture directly in the reading area.
+With a trackpad, you can also move one run at a time. Scroll to the top of the conversation and keep dragging past the edge to see the previous run’s title. Use the bottom edge for the next run. The same vertical gesture works with the pointer over a table. The glass strip slides over the page and its progress ring fills as you pull. When the ring becomes a checkmark and **Release to open** appears, lift your fingers to read that run from its heading. To stay here, release early or drag back until the prompt disappears. On a short run, you can start the same gesture directly in the reading area.
 
 If you send a message from an earlier run, Chief tries to start a separate conversation from that point. The original stays intact. Branching depends on whether the agent can recover the selected run's history.
 

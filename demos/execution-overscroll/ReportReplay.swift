@@ -126,6 +126,7 @@ private struct ReportDocument: NSViewRepresentable {
         RelatedSource("reconcile", cited: runs[1], current: runs[1]),
     ]
     var observations: [[String: Any]] = []
+    var mountedInput: NativeReportExecutionInput?
     func require(_ condition: Bool, _ message: String) throws {
         if !condition { throw ReplayError(description: message) }
     }
@@ -144,7 +145,8 @@ private struct ReportDocument: NSViewRepresentable {
     func arrival(_ source: Int, _ run: Int) async throws -> NSScrollView {
         let expected = ApplicationExecutionRef(thread: sources[source].thread, executionID: runs[run].id)
         try await waitFor({ cards.selectedExecution == expected && cards.inputExecution == expected
-            && cards.executionReady && cards.inputReady && viewport(run) != nil },
+            && cards.executionReady && cards.inputReady && viewport(run) != nil
+            && mountedInput?.reference == expected && mountedInput?.ready == true },
             "Expected mounted \(expected.thread.threadID)/\(expected.executionID), got \(String(describing: cards.selectedExecution))")
         guard let scroll = viewport(run) else { throw ReplayError(description: "Missing timeline") }
         let clip = scroll.contentView
@@ -192,6 +194,7 @@ private struct ReportDocument: NSViewRepresentable {
         let props = try reportProps(sources: sources, reader: reader, probe: probe)
         window.setContentSize(CGSize(width: 1180, height: 650))
         window.contentView = NSHostingView(rootView: NativeReportDetail(props: props)
+            .onPreferenceChange(NativeReportExecutionInputKey.self) { mountedInput = $0 }
             .environment(\.nativeReportSidecards, cards)
             .environment(\.nativeReadingInteractions, reader.controls)
             .environment(\.nativeReadingInteractionVisit, reader.visit)
