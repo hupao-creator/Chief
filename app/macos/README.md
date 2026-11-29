@@ -39,7 +39,7 @@ factory-reset recovery or exit cleanup. All other workspace flags are inert on t
 Help → Open Demo Workspace requests a new instance of the same app bundle with this argument.
 The demo uses the production window style, dimensions, traffic lights and full-content surface.
 The Overview leaves the space between cards transparent so the window material can sample the desktop.
-The shared window surface supplies the opaque backdrop in native full screen.
+In native full screen, Demo Overview uses the [window’s still wallpaper or solid fallback](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
 Exit Demo is in the application menu (Command-Q). Closing the window also terminates that instance.
 The demo owns its directory, per-directory tag and reader selection in memory and disables window restoration.
 

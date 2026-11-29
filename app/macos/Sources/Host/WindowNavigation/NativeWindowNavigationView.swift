@@ -10,28 +10,41 @@ public extension Scene {
     }
 }
 
+private struct OverviewWallpaperPreference: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+public extension View {
+    func nativeOverviewWallpaper(in scene: NativeMokuSceneState, visible: Bool = true) -> some View {
+        preference(key: OverviewWallpaperPreference.self,
+            value: visible && scene.overviewVisible && !scene.dockCovered && !scene.conversationOpen)
+    }
+}
+
 /// The material belongs to the window so it samples the desktop behind it.
 /// A transparent toolbar gives the real system controls room without a header.
 /// Keep the toolbar empty: even a clear placeholder creates a titlebar hit
 /// region over the content-hosted back button.
 public struct NativeWorkspaceWindowSurface: ViewModifier {
     @State private var isFullScreen = false
+    @State private var wallpaper = NativeDesktopWallpaperSession()
 
     public init() {}
 
     public func body(content: Content) -> some View {
         content
-            .background {
+            .backgroundPreferenceValue(OverviewWallpaperPreference.self) { overview in
                 if isFullScreen {
-                    // The native window material samples the desktop in windowed mode.
                     NativePalette.pair(0xe9e7df, 0x20211f).swiftUI
+                        .overlay { if overview { wallpaper.visibleImage } }
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
             .background {
-                NativeWindowControlPlacement(isFullScreen: $isFullScreen)
+                NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
