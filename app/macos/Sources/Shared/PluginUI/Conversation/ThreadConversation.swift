@@ -790,13 +790,11 @@ private struct ThreadHistoryDocument: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             if !hidesHeading {
-                if let page { Text(historyEmoji(page.id)).font(.system(size: 44)).accessibilityHidden(true) }
-                Text(historyTitle)
-                    .font(NativeTypography.inter(size: 40, weight: 650)).tracking(-0.8)
-                    .lineLimit(2).truncationMode(.tail)
+                if let page { NativeThreadHeading.emojiText(historyEmoji(page.id)).accessibilityHidden(true) }
+                NativeThreadHeading.titleText(historyTitle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help(historyTitle)
-                    .foregroundStyle(NativePalette.thread.inkStrong.swiftUI).accessibilityAddTraits(.isHeader)
+                    .accessibilityAddTraits(.isHeader)
                     .focusable().focusEffectDisabled().focused($headingFocused)
             }
             if page != nil {

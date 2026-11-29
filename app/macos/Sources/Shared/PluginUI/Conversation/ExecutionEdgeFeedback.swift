@@ -16,11 +16,8 @@ struct ExecutionEdgeFeedback: View {
                 let edge: Edge = pull.older ? .top : .bottom
                 let margin: CGFloat = bounds.size.width <= 540 ? 18 : 32
                 HStack(spacing: 12) {
-                    Text(execution.emoji).font(.system(size: 32)).accessibilityHidden(true)
-                    Text(execution.title)
-                        .font(NativeTypography.inter(size: 22, weight: 620))
-                        .foregroundStyle(NativePalette.thread.inkStrong.swiftUI)
-                        .lineLimit(2)
+                    NativeThreadHeading.emojiText(execution.emoji).accessibilityHidden(true)
+                    NativeThreadHeading.titleText(execution.title)
                     Spacer(minLength: 8)
                     HStack(spacing: 9) {
                         VStack(alignment: .trailing, spacing: 2) {

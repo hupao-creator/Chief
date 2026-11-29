@@ -26,21 +26,98 @@ struct ExecutionScrollMarker: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Marker {
         let marker = Marker()
+        marker.reader = reader
         reader.markers.add(marker)
         return marker
     }
     func updateNSView(_ view: Marker, context: Context) {
-        if view.localRoute != localRoute {
-            reader.invalidateContact(on: view)
-            view.localRoute = localRoute
-        }
+        let changedPage = view.thread != thread || view.id != id || view.active != active
+        if changedPage || view.localRoute != localRoute { reader.invalidateContact(on: view) }
+        view.localRoute = localRoute
         view.thread = thread; view.id = id; view.active = active
+        view.observeViewport()
+        if changedPage { view.restartDwell() }
     }
     final class Marker: NSView {
+        weak var reader: ExecutionEdgePager?
         var thread: JSONText?
         var id: JSONText?
         var active = false
         var localRoute: ExecutionEdgeRoute?
+        private weak var clip: NSClipView?
+        private weak var document: NSView?
+        private struct EdgeRest {
+            var readyAt: ContinuousClock.Instant?
+            var eligible = false
+
+            mutating func update(inwardDistance: CGFloat) {
+                if inwardDistance > 0.5 { eligible = false }
+                if abs(inwardDistance) > 0.5 { readyAt = nil }
+                else if readyAt == nil { readyAt = .now + .milliseconds(250) }
+            }
+            mutating func beginContact() {
+                eligible = readyAt.map { $0 <= .now } ?? false
+            }
+        }
+        private var top = EdgeRest(), bottom = EdgeRest()
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observeViewport()
+        }
+
+        func observeViewport() {
+            let next = window == nil ? nil : enclosingScrollView?.contentView
+            let nextDocument = next?.documentView
+            guard clip !== next || document !== nextDocument else { return }
+            let center = NotificationCenter.default
+            if let clip { center.removeObserver(self, name: NSView.boundsDidChangeNotification, object: clip) }
+            if let document { center.removeObserver(self, name: NSView.frameDidChangeNotification, object: document) }
+            reader?.invalidateContact(on: self)
+            clip = next
+            document = nextDocument
+            if let next {
+                next.postsBoundsChangedNotifications = true
+                NotificationCenter.default.addObserver(self, selector: #selector(updateEdges),
+                    name: NSView.boundsDidChangeNotification, object: next)
+            }
+            if let nextDocument {
+                nextDocument.postsFrameChangedNotifications = true
+                NotificationCenter.default.addObserver(self, selector: #selector(updateEdges),
+                    name: NSView.frameDidChangeNotification, object: nextDocument)
+            }
+            restartDwell()
+        }
+
+        @objc private func updateEdges() {
+            guard active, let clip else { return }
+            let range = ExecutionEdgePager.limits(of: clip)
+            top.update(inwardDistance: clip.bounds.minY - range.lowerBound)
+            bottom.update(inwardDistance: range.upperBound - clip.bounds.minY)
+            if let pull = reader?.pull, !(pull.older ? top.eligible : bottom.eligible) {
+                reader?.invalidateContact(on: self)
+            }
+        }
+
+        func restartDwell() {
+            top = EdgeRest()
+            bottom = EdgeRest()
+            updateEdges()
+        }
+
+        func beginContact() {
+            updateEdges()
+            // Only finger-down can admit a pull, even if the fingers linger at an edge.
+            top.beginContact()
+            bottom.beginContact()
+        }
+
+        func canPull(older: Bool) -> Bool {
+            // On short pages both edges can be rested. The first vertical
+            // movement chooses one for the lifetime of this contact.
+            if older { bottom.eligible = false } else { top.eligible = false }
+            return older ? top.eligible : bottom.eligible
+        }
 
         // The mounted Thread supplies readable runs. The Report supplies
         // neighboring cards only at the ends of that history.
@@ -79,6 +156,7 @@ struct ExecutionEdgePull {
         }
     }
     @ObservationIgnored private weak var source: ExecutionScrollMarker.Marker?
+    @ObservationIgnored private weak var momentumSource: ExecutionScrollMarker.Marker?
     @ObservationIgnored private var contactRoute: ExecutionEdgeRoute?
     @ObservationIgnored private var discardMomentum = false
 
@@ -90,11 +168,19 @@ struct ExecutionEdgePull {
     }
 
     func cancel() {
+        let previous = source
         source = nil
         contactRoute = nil
         pull = nil
+        previous?.restartDwell()
         axis = nil
         initialTravel = .zero
+    }
+
+    func resetViewport() {
+        cancel()
+        momentumSource = nil
+        for marker in markers.allObjects { marker.restartDwell() }
     }
 
     private func tracksVertical(_ event: NSEvent) -> Bool {
@@ -117,6 +203,7 @@ struct ExecutionEdgePull {
         // A release can share a packet with the beginning of momentum. Commit
         // the indicated selection once, before ignoring any momentum delta.
         if phase.contains(.ended) {
+            momentumSource = source
             if let source, source.active, source.window === window, let route, contactRoute == source.resolvedRoute(route), let pull, pull.armed {
                 discardMomentum = true
                 select(pull)
@@ -125,10 +212,16 @@ struct ExecutionEdgePull {
             return discardMomentum && !event.momentumPhase.isEmpty
         }
         if !event.momentumPhase.isEmpty {
+            if momentumSource == nil, let route {
+                momentumSource = marker(at: event, in: window, route: route)
+            }
+            momentumSource?.restartDwell()
+            if event.momentumPhase.contains(.ended) { momentumSource = nil }
             cancel()
             return discardMomentum
         }
         if phase.contains(.began) || phase.contains(.mayBegin) || phase.isEmpty {
+            momentumSource = nil
             cancel(); discardMomentum = false
         }
         guard event.hasPreciseScrollingDeltas, phase.contains(.began) || phase.contains(.changed) else { return false }
@@ -136,13 +229,8 @@ struct ExecutionEdgePull {
             cancel(); return false
         }
         if phase.contains(.began) {
-            guard let content = window.contentView else { return false }
-            let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
-            source = markers.allObjects.first { marker in
-                guard marker.active, marker.thread == route.thread, marker.id == route.source,
-                      marker.window === window, let timeline = marker.enclosingScrollView else { return false }
-                return Self.verticalInput(from: hit, belongsTo: timeline)
-            }
+            source = marker(at: event, in: window, route: route)
+            source?.beginContact()
             contactRoute = source?.resolvedRoute(route)
         }
         guard let source, source.active, let scroll = source.enclosingScrollView,
@@ -154,6 +242,7 @@ struct ExecutionEdgePull {
         let dy = event.scrollingDeltaY
         guard dy != 0 else { return false }
         let older = pull?.older ?? (dy > 0)
+        guard source.canPull(older: older) else { return false }
         guard let target = older ? contactRoute.older : contactRoute.newer else { return false }
         // Once claimed, only signed finger travel changes progress. Elastic
         // clip bounds and sideways samples can move independently of the fingers.
@@ -170,6 +259,16 @@ struct ExecutionEdgePull {
         }
         // Suppress elastic travel underneath the moving glass once this gesture owns the edge.
         return true
+    }
+
+    private func marker(at event: NSEvent, in window: NSWindow, route: ExecutionEdgeRoute) -> ExecutionScrollMarker.Marker? {
+        guard let content = window.contentView else { return nil }
+        let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
+        return markers.allObjects.first { marker in
+            guard marker.active, marker.thread == route.thread, marker.id == route.source,
+                  marker.window === window, let timeline = marker.enclosingScrollView else { return false }
+            return Self.verticalInput(from: hit, belongsTo: timeline)
+        }
     }
 
     private static func verticalInput(from hit: NSView?, belongsTo timeline: NSScrollView) -> Bool {
@@ -210,7 +309,8 @@ struct ExecutionEdgeInput: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Attachment { Attachment() }
     func updateNSView(_ view: Attachment, context: Context) {
-        if view.route != route { pager.cancel() }
+        if view.route?.thread != route?.thread || view.route?.source != route?.source { pager.resetViewport() }
+        else if view.route != route { pager.cancel() }
         view.route = route
         pager.panel = context.environment.executionEdgePanel
         view.pager = pager
@@ -241,7 +341,7 @@ struct ExecutionEdgeInput: NSViewRepresentable {
                 return consumed ? nil : event
             }
         }
-        @objc private func interrupt() { pager?.cancel() }
+        @objc private func interrupt() { pager?.resetViewport() }
         func detach() {
             if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
             NotificationCenter.default.removeObserver(self)

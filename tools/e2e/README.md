@@ -893,8 +893,11 @@ not measure this geometry.
 
 Run the [execution edge navigation replay](../../demos/execution-overscroll/README.md)
 to exercise the mounted Agent and Super Thread readers in an isolated window.
-It delivers phased scroll events and checks the visible neighbor, release threshold,
-cancellation, momentum, short pages, endpoints and destination heading.
+At each edge it checks that the arriving contact, inertia, an early contact held
+past the dwell and resting alone leave the preview hidden. Fresh outward
+contacts exercise the release threshold, cancellation, short pages, endpoints
+and destination heading. Moving the viewport back into the text while armed
+must dismiss the preview before release.
 The Agent scenario starts a vertical pull inside a Markdown table at the end of a long reply,
 captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.

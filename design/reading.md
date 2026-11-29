@@ -85,7 +85,8 @@ body through its Harness renderer. For inline content, copies of a row share
 its first materialized view within that projection. A new projection owns a
 fresh body even when the execution ID stays the same.
 
-In an Agent main reader, a direct vertical trackpad pull past a document edge
+In an Agent main reader, let the document rest at either edge for 250 ms
+with the previous gesture released. A fresh vertical trackpad pull past that edge
 previews the adjacent readable execution in contents order. Older runs enter
 from the top and newer runs from the bottom. The full-width glass strip covers
 the current page, including Close at the top. It shows the target title, emoji
@@ -171,7 +172,7 @@ entrance; unavailable/error content admits as readable content.
 The referenced execution timeline adds 20pt of top padding inside its scrolling
 document. The floating Back control stays anchored to the sidecard viewport.
 
-In a related reader, pulling past the top or bottom previews the previous or
+In a related reader, the same pause and fresh pull at the top or bottom preview the previous or
 next readable execution in the displayed Thread’s contents. This works even
 when the Report links only one Thread. At either end of that history, the
 same pull can open the latest execution of the adjacent openable source in

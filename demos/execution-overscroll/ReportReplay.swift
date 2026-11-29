@@ -177,8 +177,10 @@ private struct ReportDocument: NSViewRepresentable {
         let point = CGPoint(x: rect.width * (left ? 0.25 : 0.75), y: rect.midY)
         try await postWheel(in: window, at: point, dy: delta, phase: phase, momentum: momentum)
     }
-    func arm(_ delta: Int, target: Int, from source: Int, begins: Bool = true) async throws {
-        if begins { try await wheel(0, .began) }
+    func arm(_ delta: Int, target: Int, from source: Int) async throws {
+        guard let scroll = viewport(source) else { throw ReplayError(description: "Missing source viewport") }
+        try await waitForRest(scroll.contentView, top: delta > 0)
+        try await wheel(0, .began)
         try await wheel(60 * delta, .changed)
         try require(reader.pull?.index == target && reader.pull?.distance == 60 && reader.pull?.armed == false,
                     "Expected neighbor \(target) at 60 points, got \(String(describing: reader.pull))")
@@ -211,9 +213,14 @@ private struct ReportDocument: NSViewRepresentable {
         try await wheel(-160, .changed, left: true)
         try require(reader.pull == nil, "A gesture outside the right reader offered a neighbor")
         try await wheel(0, .ended, left: true)
+        for top in [false, true] {
+            try await checkEdgeDwell(in: window, scroll: long, top: top)
+            observations.append(["scenario": "\(top ? "top" : "bottom") dwell rejects arrival, inertia and an early fresh contact"])
+        }
         try await arm(1, target: 0, from: 3)
         try await wheel(0, .ended)
         let first = try await arrival(0, 0)
+        try await waitForRest(first.contentView, top: true)
         try await wheel(0, .began)
         try await wheel(160, .changed)
         try require(reader.pull == nil, "First openable source offered a previous execution")
@@ -227,6 +234,7 @@ private struct ReportDocument: NSViewRepresentable {
         observations.append(["scenario": "both edges follow the linked Thread’s execution history"])
         if singleSource {
             clip.scroll(to: CGPoint(x: 0, y: Reader.limits(of: clip).upperBound))
+            try await waitForRest(clip, top: false)
             try await wheel(0, .began)
             try await wheel(-160, .changed)
             try require(reader.pull == nil, "Single linked Thread offered a newer run beyond its latest")
@@ -243,11 +251,19 @@ private struct ReportDocument: NSViewRepresentable {
             try await wheel(-Int(min(45, max(1, remaining.rounded()))), .changed)
         }
         try require(abs(bottom - clip.bounds.minY) < 1 && reader.pull == nil, "Ordinary scroll must reach the bottom before preview")
-        try await arm(-1, target: 4, from: 3, begins: false)
+        try await wheel(0, .ended)
+        try await arm(-1, target: 4, from: 3)
         try await wheel(0, .ended)
         let short = try await arrival(2, 4)
         let shortRange = Reader.limits(of: short.contentView)
         try require(shortRange.upperBound - shortRange.lowerBound < 1, "Expected a short execution")
+
+        try await wheel(0, .began)
+        try await wheel(144, .changed)
+        try require(reader.pull == nil, "The newly opened short page inherited top dwell")
+        try await wheel(0, .cancelled)
+        try await waitFor({ abs(short.contentView.bounds.minY - shortRange.lowerBound) < 0.5 },
+                          "Early short-page pull did not settle")
 
         try await arm(1, target: 3, from: 4)
         try await captureWindow(window, to: evidence.appendingPathComponent("report-previous.png"))
@@ -269,6 +285,10 @@ private struct ReportDocument: NSViewRepresentable {
         try await arm(-1, target: 4, from: 3)
         try await wheel(0, .ended)
         let shortAgain = try await arrival(2, 4)
+        try await wheel(0, .began)
+        try await wheel(-144, .changed)
+        try require(reader.pull == nil, "The reopened short page inherited bottom dwell")
+        try await wheel(0, .cancelled)
         try await arm(-1, target: 1, from: 4)
         try await wheel(0, .cancelled)
         try await waitFor({ reader.pull == nil && abs(shortAgain.contentView.bounds.minY - shortRange.lowerBound) < 0.5 },
@@ -282,6 +302,7 @@ private struct ReportDocument: NSViewRepresentable {
         try await wheel(0, [], momentum: 3)
         let last = try await arrival(3, 1)
         last.contentView.scroll(to: CGPoint(x: 0, y: Reader.limits(of: last.contentView).upperBound))
+        try await waitForRest(last.contentView, top: false)
         try await wheel(0, .began)
         try await wheel(-160, .changed)
         try require(reader.pull == nil, "Last openable source offered a next execution")
@@ -295,7 +316,12 @@ private struct ReportDocument: NSViewRepresentable {
         try await Task.sleep(for: .milliseconds(550))
         try await click(x: width * 0.86, fromTop: 43)
         _ = try await arrival(0, 3)
-        observations.append(["scenario": "Back returns to the same list and its first card still opens the latest run"])
+        try await wheel(150, .changed)
+        try require(reader.pull == nil, "A continued gesture previewed a run in the reopened panel")
+        try await wheel(0, .ended)
+        try await arm(1, target: 0, from: 3)
+        try await wheel(0, .cancelled)
+        observations.append(["scenario": "Back and reopen retains the list and requires a fresh contact"])
         try JSONSerialization.data(withJSONObject: observations, options: [.prettyPrinted, .sortedKeys])
             .write(to: evidence.appendingPathComponent("report-replay.json"))
     } catch {

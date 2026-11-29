@@ -8,6 +8,12 @@
     "top" : -0
   },
   {
+    "scenario" : "bottom dwell rejects arrival, inertia and an early fresh contact"
+  },
+  {
+    "scenario" : "top dwell rejects arrival, inertia and an early fresh contact"
+  },
+  {
     "scenario" : "armed at 144",
     "source" : "receipt-56",
     "target" : "receipt-0"

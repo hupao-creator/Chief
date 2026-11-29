@@ -307,11 +307,14 @@ present. An explicitly reported zero remains zero.
 
 The [edge pager](Conversation/ExecutionEdgePager.swift) observes precise,
 phased wheel input beginning on the active Agent or Report execution timeline. The
-first event reaching an edge still scrolls the document. Further direct travel
-reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
+viewport must rest at the top or bottom for 250 ms after release and rebound.
+Only a fresh contact starting at the rested edge can reveal a preview. Arrival,
+momentum and waiting alone never reveal it. Both edges can qualify on a short
+page. Leaving the edge, changing the reading target or closing the reader resets
+eligibility. Direct outward travel on an eligible contact reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
 an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
-tall at full extension. A 32-point emoji precedes the 22-point title, which
-uses up to two lines beside the release prompt and progress ring. The main panel
+tall at full extension. It shares the Thread heading’s fixed 44-point emoji
+and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines beside the release prompt and progress ring. The main panel
 paints the strip over the document and Close button.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
