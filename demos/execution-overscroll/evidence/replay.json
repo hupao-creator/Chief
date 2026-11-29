@@ -81,22 +81,22 @@
   },
   {
     "armed" : false,
-    "bottom" : 681,
+    "bottom" : 730,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
     "scenario" : "arrived at heading",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
     "armed" : true,
-    "bottom" : 681,
-    "offset" : 681,
+    "bottom" : 730,
+    "offset" : 730,
     "pull" : 144,
     "row" : 4,
     "scenario" : "continued the same gesture beyond the bottom",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
@@ -131,12 +131,12 @@
   },
   {
     "armed" : false,
-    "bottom" : 681,
+    "bottom" : 730,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
     "scenario" : "arrived at heading",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
@@ -231,42 +231,42 @@
   },
   {
     "armed" : false,
-    "bottom" : 681,
+    "bottom" : 730,
     "offset" : 0,
     "pull" : 0,
     "row" : 4,
     "scenario" : "scrollable execution",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
     "armed" : false,
-    "bottom" : 681,
-    "offset" : 681,
+    "bottom" : 730,
+    "offset" : 730,
     "pull" : 0,
     "row" : 4,
     "scenario" : "table contact reached the bottom",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
     "armed" : false,
-    "bottom" : 681,
-    "offset" : 681,
+    "bottom" : 730,
+    "offset" : 730,
     "pull" : 60,
     "row" : 4,
     "scenario" : "table contact previewed next run at 60 points",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
     "armed" : true,
-    "bottom" : 681,
-    "offset" : 681,
+    "bottom" : 730,
+    "offset" : 730,
     "pull" : 144,
     "row" : 4,
     "scenario" : "bottom pull beginning inside the Markdown table",
-    "title" : "回放跨日退款与重复导出",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   },
   {
@@ -277,6 +277,36 @@
     "row" : 5,
     "scenario" : "arrived at heading",
     "title" : "交付门店复核清单",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 873,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 4,
+    "scenario" : "arrived at heading",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 764,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 3,
+    "scenario" : "arrived at heading",
+    "title" : "让导出金额与收据逐行一致",
+    "top" : -0
+  },
+  {
+    "armed" : false,
+    "bottom" : 873,
+    "offset" : 0,
+    "pull" : 0,
+    "row" : 4,
+    "scenario" : "arrived at heading",
+    "title" : "逐行复核跨营业日退款与重复导出后门店收据和财务账本的金额差异",
     "top" : -0
   }
 ]

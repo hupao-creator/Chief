@@ -272,6 +272,26 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
             try record("scrollable execution", index)
         }
         try await turnFromTable()
+
+        // Preview the same long title from either side at the minimum window width.
+        window.setContentSize(CGSize(width: 480, height: 585))
+        window.contentView?.layoutSubtreeIfNeeded()
+        try await wheel(0, .began)
+        try await wheel(144, .changed)
+        try require(window.reader.pull?.armed == true && window.reader.pull?.index == 3, "Missing narrow top preview")
+        try await shot("narrow-top")
+        try await wheel(0, .ended)
+        try await pause(650)
+        try arrival(3)
+        try await drag(36)
+        try arrival(2)
+        try await moveToEdge(2, top: false, release: false)
+        try await wheel(-144, .changed)
+        try require(window.reader.pull?.armed == true && window.reader.pull?.index == 3, "Missing narrow bottom preview")
+        try await shot("narrow-bottom")
+        try await wheel(0, .ended)
+        try await pause(650)
+        try arrival(3)
         try JSONSerialization.data(withJSONObject: observations, options: [.prettyPrinted, .sortedKeys])
             .write(to: output.appendingPathComponent("replay.json"))
     } catch {

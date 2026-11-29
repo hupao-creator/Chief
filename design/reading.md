@@ -94,7 +94,7 @@ Release opens one run through contents navigation and starts
 at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
 and momentum alone preserve the selection. Short pages support either available
 direction. Report uses the same gesture within its selected related execution,
-with neighbors from the [related list](#report-and-execution-sidecards).
+and can continue into the [related list](#report-and-execution-sidecards) at either end of a Thread.
 Single-execution Sidecards keep their own scrolling.
 [Gesture and material](../app/macos/Sources/Shared/PluginUI/README.md#execution-edge-navigation)
 
@@ -171,15 +171,15 @@ entrance; unavailable/error content admits as readable content.
 The referenced execution timeline adds 20pt of top padding inside its scrolling
 document. The floating Back control stays anchored to the sidecard viewport.
 
-In a related reader, a pull past the top previews the previous openable source
-conversation in card order. A pull past the bottom previews the next. The
-displayed run's Thread locates the source card, including after an in-thread
-contents selection or a follow-up. Both click and release open the destination
-Thread's latest execution through `report.relations`. A changed destination
-or list order that makes the preview stale leaves the current reader in place.
-On release, the right-hand viewport turns in the selected direction and lands
-at the new execution heading. The Report document and its viewport stay mounted,
-and Back returns to the same related list.
+In a related reader, pulling past the top or bottom previews the previous or
+next readable execution in the displayed Thread’s contents. This works even
+when the Report links only one Thread. At either end of that history, the
+same pull can open the latest execution of the adjacent openable source in
+related-card order. The displayed Thread locates its card after a contents
+selection or a follow-up. Cross-Thread releases recheck the destination
+through `report.relations`. A stale preview leaves the current reader in place.
+On release, the right-hand viewport turns and lands at the destination heading.
+The Report document stays mounted and Back returns to the related list.
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for

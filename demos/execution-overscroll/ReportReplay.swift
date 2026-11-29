@@ -49,7 +49,7 @@ private struct RelatedReader: NativeThreadReadingHost {
                 executionId: $0.executionID, position: $0.position)
         }
         return AnyView(ThreadConversation(threadId: thread.id, title: thread.title.string, icon: "🧾",
-            rows: rows.map { $0.row(reader: reader) }, readingTarget: target)
+            rows: rows.map { $0.row(reader: reader, rowID: JSONText("turn-" + $0.id.string)) }, readingTarget: target)
             .environment(\.threadAgentDetail, true))
     }
 }
@@ -113,14 +113,15 @@ private struct ReportDocument: NSViewRepresentable {
             capabilities: capabilities, openThread: { _, _ in }, openExecution: { _ in }))
 }
 
-@MainActor func replayRelatedExecutions(in window: ReaderWindow) async {
+@MainActor func replayRelatedExecutions(in window: ReaderWindow, singleSource: Bool = false) async {
     let evidence = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("evidence")
     let reader = window.reader
     let cards = NativeReportSidecardPresentation()
     let probe = DocumentProbe()
     let runs = Execution.history
-    let sources = [
-        RelatedSource("export", cited: runs[0], current: runs[3]),
+    let firstSource = RelatedSource("export", cited: runs[0], current: runs[3])
+    let sources = singleSource ? [firstSource] : [
+        firstSource,
         RelatedSource("deleted", cited: runs[2], current: nil),
         RelatedSource("review", cited: runs[4], current: runs[4]),
         RelatedSource("reconcile", cited: runs[1], current: runs[1]),
@@ -210,12 +211,30 @@ private struct ReportDocument: NSViewRepresentable {
         try await wheel(-160, .changed, left: true)
         try require(reader.pull == nil, "A gesture outside the right reader offered a neighbor")
         try await wheel(0, .ended, left: true)
+        try await arm(1, target: 0, from: 3)
+        try await wheel(0, .ended)
+        let first = try await arrival(0, 0)
         try await wheel(0, .began)
         try await wheel(160, .changed)
         try require(reader.pull == nil, "First openable source offered a previous execution")
         try await wheel(0, .ended)
 
-        let clip = long.contentView
+        let firstClip = first.contentView
+        firstClip.scroll(to: CGPoint(x: 0, y: Reader.limits(of: firstClip).upperBound))
+        try await arm(-1, target: 3, from: 0)
+        try await wheel(0, .ended)
+        let clip = try await arrival(0, 3).contentView
+        observations.append(["scenario": "both edges follow the linked Thread’s execution history"])
+        if singleSource {
+            clip.scroll(to: CGPoint(x: 0, y: Reader.limits(of: clip).upperBound))
+            try await wheel(0, .began)
+            try await wheel(-160, .changed)
+            try require(reader.pull == nil, "Single linked Thread offered a newer run beyond its latest")
+            try await wheel(0, .ended)
+            try JSONSerialization.data(withJSONObject: observations, options: [.prettyPrinted, .sortedKeys])
+                .write(to: evidence.appendingPathComponent("single-source-replay.json"))
+            return
+        }
         let bottom = Reader.limits(of: clip).upperBound
         try await wheel(0, .began)
         for _ in 0..<80 {

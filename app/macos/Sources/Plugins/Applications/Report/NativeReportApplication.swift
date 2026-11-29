@@ -334,11 +334,11 @@ struct NativeReportDetail: View {
     }
 
     private var executionEdges: NativeReportExecutionEdges {
-        guard opening == nil, let source = executionEdgeSource,
-              let relations, relations.revision == props.entry.revision else {
+        guard opening == nil, let source = executionEdgeSource else {
             return .init(source: nil, previous: nil, next: nil) { _, _ in }
         }
-        let neighbors = executionNeighbors(of: source, in: relations)
+        let neighbors = relations.flatMap { $0.revision == props.entry.revision ? executionNeighbors(of: source, in: $0) : nil }
+            ?? (previous: nil, next: nil)
         let targets = [neighbors.previous?.openingExecution, neighbors.next?.openingExecution].compactMap { $0 }
         let presentations = (try? props.context.capabilities.require(ApplicationCapabilities.executionReferencesUI)
             .read(targets)) ?? []
@@ -346,8 +346,12 @@ struct NativeReportDetail: View {
             presentations.first { $0.reference == relation?.openingExecution && !$0.missing }
         }
         return .init(source: source, previous: presentation(for: neighbors.previous), next: presentation(for: neighbors.next)) { destination, direction in
-            guard opening == nil, executionEdgeSource == source,
-                  let target = direction == .previous ? neighbors.previous : neighbors.next else { return }
+            guard opening == nil, executionEdgeSource == source else { return }
+            if destination.thread == source.thread {
+                sidecards.selectExecution(destination, position: .executionStart, edgeDirection: direction)
+                return
+            }
+            guard let target = direction == .previous ? neighbors.previous : neighbors.next else { return }
             opening = Opening(selection: sidecards.selectionID, reference: target.reference,
                 edge: .init(source: source, destination: destination, direction: direction))
         }

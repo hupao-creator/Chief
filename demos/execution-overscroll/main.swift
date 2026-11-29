@@ -31,6 +31,7 @@ private struct Preview: View {
             window.orderBack(nil)
             Task {
                 await replay(in: window)
+                await replayRelatedExecutions(in: window, singleSource: true)
                 await replayRelatedExecutions(in: window)
                 NSApp.terminate(nil)
             }

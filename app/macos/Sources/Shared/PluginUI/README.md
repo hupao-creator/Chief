@@ -310,7 +310,9 @@ phased wheel input beginning on the active Agent or Report execution timeline. T
 first event reaching an edge still scrolls the document. Further direct travel
 reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
 an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
-tall at full extension. The main panel paints it over the document and Close button.
+tall at full extension. A 32-point emoji precedes the 22-point title, which
+uses up to two lines beside the release prompt and progress ring. The main panel
+paints the strip over the document and Close button.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
 contact. After 144 points of accumulated outward travel the strip offers
@@ -319,8 +321,10 @@ source or available neighbors cancels the contact. The monitor survives a page
 replacement to consume the committed gesture's trailing momentum. In Agent
 detail the same history selection as the contents index owns loading, input
 and page travel. A committed edge visit to the retained current page also
-requests its heading. Report selects through [its related list's navigation](../../../../../design/reading.md#report-and-execution-sidecards)
-and uses a pinned heading visit in the destination Thread. Vertical pulls starting over a
+requests its heading. Report first takes adjacent readable executions from the mounted Thread. Its
+[related list](../../../../../design/reading.md#report-and-execution-sidecards) supplies
+the next card in a direction only at that end of the Thread. Both destinations
+open at a pinned execution heading. Vertical pulls starting over a
 horizontal-only viewport, such as a Markdown table, use the enclosing timeline’s
 edge and accumulated distance. Horizontal contacts stay with the viewport. The
 contents index, nested vertical viewports and single-execution Sidecards keep their own scrolling.

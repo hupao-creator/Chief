@@ -38,7 +38,7 @@ with lease(), native_lease():
                 failure = stage.workspace / "evidence" / name
                 if failure.exists():
                     raise RuntimeError(failure.read_text())
-            if status or not all((stage.workspace / "evidence" / name).is_file() for name in ("replay.json", "report-replay.json")):
+            if status or not all((stage.workspace / "evidence" / name).is_file() for name in ("replay.json", "report-replay.json", "single-source-replay.json")):
                 raise RuntimeError(f"Replay did not finish. See {evidence}/stdout.log")
         # Keep a running preview intact when delivering another iteration.
         fingerprint = hashlib.sha256(stage.executable.read_bytes()).hexdigest()[:12]

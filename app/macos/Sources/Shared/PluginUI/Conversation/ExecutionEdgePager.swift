@@ -21,6 +21,7 @@ struct ExecutionScrollMarker: NSViewRepresentable {
     let reader: ExecutionEdgePager
     let thread: JSONText
     let id: JSONText?
+    var localRoute: ExecutionEdgeRoute? = nil
     @Environment(\.nativeReadingInteractionActive) private var active
 
     func makeNSView(context: Context) -> Marker {
@@ -29,12 +30,25 @@ struct ExecutionScrollMarker: NSViewRepresentable {
         return marker
     }
     func updateNSView(_ view: Marker, context: Context) {
+        if view.localRoute != localRoute {
+            reader.invalidateContact(on: view)
+            view.localRoute = localRoute
+        }
         view.thread = thread; view.id = id; view.active = active
     }
     final class Marker: NSView {
         var thread: JSONText?
         var id: JSONText?
         var active = false
+        var localRoute: ExecutionEdgeRoute?
+
+        // The mounted Thread supplies readable runs. The Report supplies
+        // neighboring cards only at the ends of that history.
+        func resolvedRoute(_ outer: ExecutionEdgeRoute) -> ExecutionEdgeRoute {
+            guard let localRoute, localRoute.thread == outer.thread, localRoute.source == outer.source else { return outer }
+            return .init(thread: outer.thread, source: outer.source,
+                         older: localRoute.older ?? outer.older, newer: localRoute.newer ?? outer.newer)
+        }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
@@ -71,6 +85,10 @@ struct ExecutionEdgePull {
     @ObservationIgnored private var axis: Axis?
     @ObservationIgnored private var initialTravel = CGSize.zero
 
+    func invalidateContact(on marker: ExecutionScrollMarker.Marker) {
+        if source === marker { cancel() }
+    }
+
     func cancel() {
         source = nil
         contactRoute = nil
@@ -99,7 +117,7 @@ struct ExecutionEdgePull {
         // A release can share a packet with the beginning of momentum. Commit
         // the indicated selection once, before ignoring any momentum delta.
         if phase.contains(.ended) {
-            if let source, source.active, source.window === window, contactRoute == route, let pull, pull.armed {
+            if let source, source.active, source.window === window, let route, contactRoute == source.resolvedRoute(route), let pull, pull.armed {
                 discardMomentum = true
                 select(pull)
             }
@@ -125,18 +143,18 @@ struct ExecutionEdgePull {
                       marker.window === window, let timeline = marker.enclosingScrollView else { return false }
                 return Self.verticalInput(from: hit, belongsTo: timeline)
             }
-            contactRoute = route
+            contactRoute = source?.resolvedRoute(route)
         }
         guard let source, source.active, let scroll = source.enclosingScrollView,
               scroll.window === window, scroll.bounds.contains(scroll.convert(event.locationInWindow, from: nil)),
-              contactRoute == route else {
+              let contactRoute, contactRoute == source.resolvedRoute(route) else {
             cancel(); return false
         }
         guard tracksVertical(event) else { return false }
         let dy = event.scrollingDeltaY
         guard dy != 0 else { return false }
         let older = pull?.older ?? (dy > 0)
-        guard let target = older ? route.older : route.newer else { return false }
+        guard let target = older ? contactRoute.older : contactRoute.newer else { return false }
         // Once claimed, only signed finger travel changes progress. Elastic
         // clip bounds and sideways samples can move independently of the fingers.
         guard pull != nil || Self.atEdge(scroll.contentView, older: older) else { return false }
@@ -254,16 +272,16 @@ public struct NativeReportExecutionEdges: ViewModifier {
                     ExecutionEdgeObservation(pull: pager.pull)
                 }
                 .background(ExecutionEdgeInput(pager: pager, route: route) { pull in
-                    if let target = pull.older ? previous : next {
-                        select(target.reference, pull.older ? .previous : .next)
-                    }
+                    let target = pull.target
+                    select(.init(thread: .init(threadID: target.thread, typeID: "agent"), executionID: target.id),
+                           pull.older ? .previous : .next)
                 })
                 .allowsHitTesting(false)
             }
     }
 
     private var route: ExecutionEdgeRoute? {
-        guard let source, previous != nil || next != nil else { return nil }
+        guard let source else { return nil }
         func target(_ presentation: ApplicationExecutionPresentation?) -> ExecutionEdgeTarget? {
             presentation.map { .init(thread: $0.reference.thread.threadID, id: $0.reference.executionID,
                 title: $0.title.string, emoji: $0.emoji ?? "📝") }

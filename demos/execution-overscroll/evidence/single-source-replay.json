@@ -1,0 +1,39 @@
+[
+  {
+    "bottom" : 632.5,
+    "execution" : "receipt-56",
+    "offset" : 0,
+    "scenario" : "heading and retained report",
+    "thread" : "export",
+    "top" : -0
+  },
+  {
+    "scenario" : "armed at 144",
+    "source" : "receipt-56",
+    "target" : "receipt-0"
+  },
+  {
+    "bottom" : -0,
+    "execution" : "receipt-0",
+    "offset" : 0,
+    "scenario" : "heading and retained report",
+    "thread" : "export",
+    "top" : -0
+  },
+  {
+    "scenario" : "armed at 144",
+    "source" : "receipt-0",
+    "target" : "receipt-56"
+  },
+  {
+    "bottom" : 669.5,
+    "execution" : "receipt-56",
+    "offset" : 0,
+    "scenario" : "heading and retained report",
+    "thread" : "export",
+    "top" : -0
+  },
+  {
+    "scenario" : "both edges follow the linked Thread’s execution history"
+  }
+]
