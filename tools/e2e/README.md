@@ -571,7 +571,8 @@ export covers only the flat face and resting text.
 ### Workspace full-screen backdrop
 
 Use an isolated workspace or the built demo on a graphical Mac. On a test
-desktop with a known, shareable static picture, open Overview on that display.
+desktop with a known, shareable static picture in a custom local folder, open
+Overview on that display.
 Compare the windowed material with native full screen after entry settles.
 Check the picture’s landmarks, original colors, crop and letterbox color in exposed canvas
 and check filter and empty-state text in both appearances. Open a reader and

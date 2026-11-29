@@ -64,10 +64,10 @@ private actor WallpaperDecoder {
               setiopolicy_np(policy, IOPOL_SCOPE_THREAD, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0 else { return nil }
         defer { _ = setiopolicy_np(policy, IOPOL_SCOPE_THREAD, previous) }
 
-        guard Self.canReadWithoutConsent(url), let resolved = realpath(url.path, nil) else { return nil }
+        guard !Self.isPrivacySensitive(url), let resolved = realpath(url.path, nil) else { return nil }
         defer { free(resolved) }
         let fileURL = URL(fileURLWithFileSystemRepresentation: resolved, isDirectory: false, relativeTo: nil)
-        guard Self.canReadWithoutConsent(fileURL),
+        guard !Self.isPrivacySensitive(fileURL),
               let attributes = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey, .volumeIsInternalKey]),
               attributes.isRegularFile == true, attributes.volumeIsLocal == true,
               attributes.volumeIsInternal == true else { return nil }
@@ -104,20 +104,21 @@ private actor WallpaperDecoder {
 
     // Readability metadata also succeeds for TCC-protected files. Opening one can
     // prompt for folder access and block the decoder across full-screen sessions.
-    private static func canReadWithoutConsent(_ file: URL) -> Bool {
-        let path = file.standardizedFileURL.path.lowercased()
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path.lowercased() + "/"
-        guard path.hasPrefix(home) else {
-            return ["/system/library/", "/library/desktop pictures/", "/library/wallpaper/",
-                    "/library/application support/com.apple.idleassetsd/", "/users/shared/",
-                    FileManager.default.temporaryDirectory.standardizedFileURL.path.lowercased() + "/",
-                    "/tmp/"].contains(where: path.hasPrefix)
+    private static func isPrivacySensitive(_ file: URL) -> Bool {
+        var path = file.standardizedFileURL.path.lowercased()
+        // The writable volume can also be addressed below its APFS mount point.
+        let dataVolume = "/system/volumes/data"
+        if path.hasPrefix(dataVolume + "/") { path.removeFirst(dataVolume.count) }
+        if path.split(separator: "/").contains(where: { $0.hasSuffix(".photoslibrary") || $0.hasSuffix(".musiclibrary") }) {
+            return true
         }
-        let parts = path.dropFirst(home.count).split(separator: "/")
-        guard let folder = parts.first,
-              !["desktop", "documents", "downloads", "library", ".trash"].contains(folder),
-              !parts.contains(where: { $0.hasSuffix(".photoslibrary") || $0.hasSuffix(".musiclibrary") }) else { return false }
-        return true
+        let directories: [FileManager.SearchPathDirectory] = [.desktopDirectory, .documentDirectory,
+            .downloadsDirectory, .libraryDirectory, .trashDirectory]
+        return directories.contains { directory in
+            FileManager.default.urls(for: directory, in: .userDomainMask).contains {
+                path.hasPrefix($0.standardizedFileURL.path.lowercased() + "/")
+            }
+        }
     }
 }
 
