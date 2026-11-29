@@ -1,6 +1,7 @@
 """Replay Settings reset against a temporary legacy Alpha profile and real Git checkout."""
 import hashlib
 import json
+import os
 import platform
 from pathlib import Path
 import socket
@@ -97,8 +98,13 @@ def run(output):
         home = work / "home"
         runtime = work / "chief-runtime"
         home.mkdir()
+        agents = work / "bin"
+        agents.mkdir()
+        claude = agents / "claude"
+        claude.write_bytes(b"#!" + os.fsencode(sys.executable) + b"\n" + Path(__file__).with_name("factory_reset_claude.py").read_bytes())
+        claude.chmod(0o700)
         env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "CHIEF_HEADLESS": "1",
-               "PATH": "/usr/bin:/bin", "TMPDIR": str(work), "LANG": "en_US.UTF-8", "CODEX_HOME": str(home / ".codex")}
+               "PATH": str(agents) + ":/usr/bin:/bin", "SHELL": "/usr/bin/false", "TMPDIR": str(work), "LANG": "en_US.UTF-8", "CODEX_HOME": str(home / ".codex")}
         try:
             subprocess.run([ROOT / "scripts/go.sh", "build", "-o", runtime, "./cmd/chief-runtime"], cwd=ROOT, check=True)
             check_maintenance(work, runtime, env)
@@ -131,6 +137,13 @@ def run(output):
             code = replay.run(["--data-dir", profile, "--runtime", runtime], timeout=125, launch_environment=env)
             if code != 0 or not (work / "passed").exists():
                 raise RuntimeError("Factory reset replay failed; inspect stdout.log and stderr.log")
+            peer_pid = int((home / "running-peer").read_text())
+            try:
+                os.kill(peer_pid, 0)
+            except ProcessLookupError:
+                pass
+            else:
+                raise AssertionError("The active native peer survived factory reset")
             assert not draft.exists() and not isolated.exists() and all(file.read_text() == "keep" for file in kept)
             registered = subprocess.check_output(["git", "-C", repo, "worktree", "list", "--porcelain"], env=env, text=True)
             assert f"worktree {checkout}\n" in registered
@@ -140,6 +153,7 @@ def run(output):
                 "status": "passed", "input": "mounted AppKit window events and sheet buttons",
                 "os": platform.mac_ver()[0], "architecture": platform.machine(),
                 "trackedChanges": subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).splitlines(),
+                "activeTask": {"harness": "claude", "peerSHA256": sha256(claude), "pid": peer_pid, "exited": True},
                 "runtimeSHA256": sha256(runtime),
                 "replaySHA256": sha256(replay.executable),
                 "rejected": ["missing confirmation", "other profile", "ownership conflict", "symlinked cache directory", "unexpected transfer contents",
