@@ -18,14 +18,14 @@ struct ExecutionEdgeFeedback: View {
                 HStack(spacing: 12) {
                     NativeThreadHeading.emojiText(execution.emoji).accessibilityHidden(true)
                     NativeThreadHeading.titleText(execution.title)
-                    Spacer(minLength: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 9) {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(NativePluginLocalization.localize(pull.older ? "上一条" : "下一条", locale: locale))
-                                .font(.system(size: 11))
+                                .font(.system(size: 16))
                                 .foregroundStyle(NativePalette.thread.muted.swiftUI)
                             Text(NativePluginLocalization.localize(pull.armed ? "松手打开" : (pull.older ? "继续下拉" : "继续上拉"), locale: locale))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: 20, weight: .semibold))
                         }
                         ZStack {
                             Circle().stroke(.secondary.opacity(0.24), lineWidth: 2)
@@ -34,11 +34,11 @@ struct ExecutionEdgeFeedback: View {
                                 .rotationEffect(.degrees(-90))
                             Circle().fill().opacity(pull.armed ? 1 : 0)
                             Image(systemName: pull.armed ? "checkmark" : (pull.older ? "arrow.down" : "arrow.up"))
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 16, weight: .bold))
                                 .foregroundStyle(pull.armed ? NativePalette.thread.canvas.swiftUI : NativePalette.thread.inkStrong.swiftUI)
                         }
                         .foregroundStyle(NativePalette.thread.accent.swiftUI)
-                        .frame(width: 26, height: 26)
+                        .frame(width: 32, height: 32)
                         .accessibilityHidden(true)
                     }
                     .foregroundStyle(pull.armed ? NativePalette.thread.accent.swiftUI : NativePalette.thread.inkStrong.swiftUI)

@@ -14,9 +14,7 @@
     "scenario" : "top dwell rejects arrival, inertia and an early fresh contact"
   },
   {
-    "scenario" : "armed at 144",
-    "source" : "receipt-56",
-    "target" : "receipt-0"
+    "scenario" : "rapid outward pull at the top opens the previous run in this Thread"
   },
   {
     "bottom" : -0,

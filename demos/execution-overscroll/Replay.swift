@@ -60,17 +60,19 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
     try await wheel(0, .began)
     try await wheel(60, .changed)
     guard abs(clip.bounds.minY - edge) < 1 else { throw ReplayError(description: "Contact did not reach the edge") }
+    for _ in 0..<3 { try await wheel(18, .changed) }
     try await Task.sleep(for: .milliseconds(330))
     try checkHidden("held at the edge")
     try await wheel(150, .changed)
     try await wheel(0, .ended)
     try await wheel(30, [], momentum: 1)
-    try await wheel(30, [], momentum: 2)
+    for _ in 0..<4 { try await wheel(30, [], momentum: 2) }
     try await wheel(0, [], momentum: 3)
     clip.scroll(to: CGPoint(x: clip.bounds.minX, y: edge))
     try await wheel(0, .began)
+    try await wheel(8, .changed)
     try await Task.sleep(for: .milliseconds(330))
-    try await wheel(150, .changed)
+    for _ in 0..<3 { try await wheel(50, .changed) }
     try await wheel(0, .cancelled)
     // AppKit owns the ineligible packet, including its native rebound.
     try await waitForRest(clip, top: top)
@@ -82,6 +84,38 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
     try await wheel(150, .changed)
     try await wheel(0, .ended)
     try await waitForRest(clip, top: top)
+}
+
+/// Two fresh strokes a fraction of a second apart, including native rebound.
+/// The first stays below the distance gate. The second must earn its preview
+/// within that contact, then reach the ordinary release distance.
+@MainActor func armRapidPull(in window: ReaderWindow, scroll: NSScrollView, top: Bool, target: Int) async throws {
+    let clip = scroll.contentView
+    let point = clip.convert(CGPoint(x: clip.bounds.midX, y: clip.bounds.midY), to: nil)
+    func wheel(_ dy: Int, _ phase: NSEvent.Phase) async throws {
+        try await postWheel(in: window, at: point, dy: top ? dy : -dy, phase: phase)
+    }
+    func hidden() throws {
+        guard window.reader.pull == nil else { throw ReplayError(description: "Unconfirmed rapid pull flashed a preview") }
+    }
+    try await wheel(0, .began)
+    try await wheel(0, .ended)
+    try await wheel(0, .began)
+    for _ in 0..<4 { try await wheel(8, .changed); try hidden() }
+    try await wheel(0, .ended)
+    try await Task.sleep(for: .milliseconds(165))
+    try await wheel(0, .began)
+    for _ in 0..<2 { try await wheel(18, .changed); try hidden() }
+    try await wheel(18, .changed)
+    guard let pull = window.reader.pull, pull.index == target, pull.distance == 54, !pull.armed else {
+        throw ReplayError(description: "Rapid pull did not preview the expected neighbor at 54 points (top=\(top), pull=\(String(describing: window.reader.pull)), y=\(clip.bounds.minY))")
+    }
+    let range = Reader.limits(of: clip)
+    guard abs(clip.bounds.minY - (top ? range.lowerBound : range.upperBound)) < 1 else {
+        throw ReplayError(description: "The rapid preview left the document stretched at \(clip.bounds.minY)")
+    }
+    try await wheel(90, .changed)
+    guard window.reader.pull?.armed == true else { throw ReplayError(description: "Rapid pull did not arm at 144 points") }
 }
 
 @MainActor func captureWindow(_ window: NSWindow, to url: URL) async throws {
@@ -216,9 +250,8 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
             try record("\(top ? "top" : "bottom") dwell rejects arrival, inertia and an early fresh contact", 2)
             let clip = try viewport(2).contentView
             let edge = clip.bounds.minY
-            try await wheel(0, .began)
-            try await wheel(top ? 144 : -144, .changed)
-            try require(window.reader.pull?.armed == true, "Rested edge did not arm")
+            try await armRapidPull(in: window, scroll: viewport(2), top: top, target: top ? 1 : 3)
+            try record("\(top ? "top" : "bottom") rapid fresh pull arms before the dwell", 2)
             clip.scroll(to: CGPoint(x: clip.bounds.minX, y: edge + (top ? 60 : -60)))
             try await pause(60)
             try require(window.reader.pull == nil, "Leaving the edge kept the previous pull armed")
@@ -360,8 +393,17 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
         window.contentView?.layoutSubtreeIfNeeded()
         try await pause(330)
         try await wheel(0, .began)
-        try await wheel(144, .changed)
+        try await wheel(132, .changed)
+        try require(window.reader.pull?.armed == false, "Missing narrow top progress")
+        try await shot("narrow-top-progress")
+        window.reader.locale = Locale(identifier: "en-US")
+        try await pause(120)
+        try await shot("narrow-top-progress-en")
+        try await wheel(12, .changed)
         try require(window.reader.pull?.armed == true && window.reader.pull?.index == 3, "Missing narrow top preview")
+        try await shot("narrow-top-en")
+        window.reader.locale = Locale(identifier: "zh-Hans")
+        try await pause(120)
         try await shot("narrow-top")
         try await wheel(0, .ended)
         try await pause(650)
@@ -371,7 +413,10 @@ struct ReplayError: Error, CustomStringConvertible { let description: String }
         try await moveToEdge(2, top: false)
         try await waitForRest(try viewport(2).contentView, top: false)
         try await wheel(0, .began)
-        try await wheel(-144, .changed)
+        try await wheel(-132, .changed)
+        try require(window.reader.pull?.armed == false, "Missing narrow bottom progress")
+        try await shot("narrow-bottom-progress")
+        try await wheel(-12, .changed)
         try require(window.reader.pull?.armed == true && window.reader.pull?.index == 3, "Missing narrow bottom preview")
         try await shot("narrow-bottom")
         try await wheel(0, .ended)

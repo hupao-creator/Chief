@@ -47,16 +47,45 @@ struct ExecutionScrollMarker: NSViewRepresentable {
         private weak var clip: NSClipView?
         private weak var document: NSView?
         private struct EdgeRest {
+            enum Contact {
+                case idle
+                case measuring(start: TimeInterval, samples: Int, distance: CGFloat)
+                case admitted
+            }
             var readyAt: ContinuousClock.Instant?
-            var eligible = false
+            var contact = Contact.idle
+            var atEdge = false
+            var admitted: Bool {
+                if case .admitted = contact { return true }
+                return false
+            }
 
             mutating func update(inwardDistance: CGFloat) {
-                if inwardDistance > 0.5 { eligible = false }
+                atEdge = inwardDistance <= 0.5
+                if !atEdge { contact = .idle }
                 if abs(inwardDistance) > 0.5 { readyAt = nil }
                 else if readyAt == nil { readyAt = .now + .milliseconds(250) }
             }
-            mutating func beginContact() {
-                eligible = readyAt.map { $0 <= .now } ?? false
+            mutating func beginContact(at timestamp: TimeInterval) {
+                guard atEdge else { contact = .idle; return }
+                if let readyAt, readyAt <= .now { contact = .admitted }
+                else { contact = .measuring(start: timestamp, samples: 0, distance: 0) }
+            }
+
+            mutating func travel(_ dy: CGFloat, sideways: CGFloat, at timestamp: TimeInterval) -> CGFloat? {
+                if admitted { return dy }
+                guard case let .measuring(start, samples, distance) = contact else { return nil }
+                guard timestamp - start <= 0.16, dy > abs(sideways) else {
+                    contact = .idle
+                    return nil
+                }
+                let total = distance + dy
+                if samples + 1 >= 3 && total >= 36 {
+                    contact = .admitted
+                    return total
+                }
+                contact = .measuring(start: start, samples: samples + 1, distance: total)
+                return nil
             }
         }
         private var top = EdgeRest(), bottom = EdgeRest()
@@ -94,7 +123,7 @@ struct ExecutionScrollMarker: NSViewRepresentable {
             let range = ExecutionEdgePager.limits(of: clip)
             top.update(inwardDistance: clip.bounds.minY - range.lowerBound)
             bottom.update(inwardDistance: range.upperBound - clip.bounds.minY)
-            if let pull = reader?.pull, !(pull.older ? top.eligible : bottom.eligible) {
+            if let pull = reader?.pull, !(pull.older ? top.admitted : bottom.admitted) {
                 reader?.invalidateContact(on: self)
             }
         }
@@ -105,18 +134,21 @@ struct ExecutionScrollMarker: NSViewRepresentable {
             updateEdges()
         }
 
-        func beginContact() {
+        func beginContact(at timestamp: TimeInterval) {
             updateEdges()
-            // Only finger-down can admit a pull, even if the fingers linger at an edge.
-            top.beginContact()
-            bottom.beginContact()
+            // An arrival contact cannot become a candidate halfway through the scroll.
+            top.beginContact(at: timestamp)
+            bottom.beginContact(at: timestamp)
         }
 
-        func canPull(older: Bool) -> Bool {
-            // On short pages both edges can be rested. The first vertical
-            // movement chooses one for the lifetime of this contact.
-            if older { bottom.eligible = false } else { top.eligible = false }
-            return older ? top.eligible : bottom.eligible
+        func travel(older: Bool, event: NSEvent) -> CGFloat? {
+            // A short page can start at either edge. Keep one direction per contact.
+            if older {
+                bottom.contact = .idle
+                return top.travel(event.scrollingDeltaY, sideways: event.scrollingDeltaX, at: event.timestamp)
+            }
+            top.contact = .idle
+            return bottom.travel(-event.scrollingDeltaY, sideways: event.scrollingDeltaX, at: event.timestamp)
         }
 
         // The mounted Thread supplies readable runs. The Report supplies
@@ -230,7 +262,7 @@ struct ExecutionEdgePull {
         }
         if phase.contains(.began) {
             source = marker(at: event, in: window, route: route)
-            source?.beginContact()
+            source?.beginContact(at: event.timestamp)
             contactRoute = source?.resolvedRoute(route)
         }
         guard let source, source.active, let scroll = source.enclosingScrollView,
@@ -242,12 +274,20 @@ struct ExecutionEdgePull {
         let dy = event.scrollingDeltaY
         guard dy != 0 else { return false }
         let older = pull?.older ?? (dy > 0)
-        guard source.canPull(older: older) else { return false }
+        guard let travel = source.travel(older: older, event: event) else { return false }
         guard let target = older ? contactRoute.older : contactRoute.newer else { return false }
         // Once claimed, only signed finger travel changes progress. Elastic
         // clip bounds and sideways samples can move independently of the fingers.
-        guard pull != nil || Self.atEdge(scroll.contentView, older: older) else { return false }
-        let distance = min(ExecutionEdgePull.threshold + 12, (pull?.distance ?? 0) + (older ? dy : -dy))
+        if pull == nil {
+            // Early samples go to AppKit while intent is uncertain. Pin any
+            // resulting rubber-band offset when the preview takes ownership.
+            let clip = scroll.contentView
+            let bounds = Self.limits(of: clip)
+            let edge = older ? bounds.lowerBound : bounds.upperBound
+            guard older ? clip.bounds.minY <= edge + 0.5 : clip.bounds.minY >= edge - 0.5 else { return false }
+            if abs(clip.bounds.minY - edge) > 0.5 { clip.scroll(to: CGPoint(x: clip.bounds.minX, y: edge)) }
+        }
+        let distance = min(ExecutionEdgePull.threshold + 12, (pull?.distance ?? 0) + travel)
         if distance > 0 {
             let armed = distance >= ExecutionEdgePull.threshold || (pull?.armed == true && distance > ExecutionEdgePull.disarmDistance)
             if armed && pull?.armed != true {
@@ -283,11 +323,6 @@ struct ExecutionEdgePull {
             candidate = scroll.superview?.enclosingScrollView
         }
         return false
-    }
-
-    private static func atEdge(_ clip: NSClipView, older: Bool) -> Bool {
-        let bounds = limits(of: clip)
-        return older ? clip.bounds.minY <= bounds.lowerBound + 0.5 : clip.bounds.minY >= bounds.upperBound - 0.5
     }
 
     static func limits(of clip: NSClipView) -> ClosedRange<CGFloat> {

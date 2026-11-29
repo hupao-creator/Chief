@@ -894,14 +894,16 @@ not measure this geometry.
 Run the [execution edge navigation replay](../../demos/execution-overscroll/README.md)
 to exercise the mounted Agent and Super Thread readers in an isolated window.
 At each edge it checks that the arriving contact, inertia, an early contact held
-past the dwell and resting alone leave the preview hidden. Fresh outward
+past the dwell and resting alone leave the preview hidden. Two quick strokes
+in succession check that a small first stroke and the first two samples of the
+second stay hidden, then the confirmed pull credits its own distance and arms. Fresh outward
 contacts exercise the release threshold, cancellation, short pages, endpoints
 and destination heading. Moving the viewport back into the text while armed
 must dismiss the preview before release.
 The Agent scenario starts a vertical pull inside a Markdown table at the end of a long reply,
 captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.
-The Agent replay also captures both edges at 480 points wide with a long title.
+The Agent replay also captures both edges at 480 points wide with a long title before and after arming.
 The Super Thread replay opens a related card and pages backward and forward within
 its Thread in single-card and multi-card reports. At the history boundary it skips a deleted source,
 crosses two Agent Threads from a short page, and checks the retained Report

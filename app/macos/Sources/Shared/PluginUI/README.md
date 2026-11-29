@@ -306,15 +306,20 @@ present. An explicitly reported zero remains zero.
 ## Execution edge navigation
 
 The [edge pager](Conversation/ExecutionEdgePager.swift) observes precise,
-phased wheel input beginning on the active Agent or Report execution timeline. The
-viewport must rest at the top or bottom for 250 ms after release and rebound.
-Only a fresh contact starting at the rested edge can reveal a preview. Arrival,
-momentum and waiting alone never reveal it. Both edges can qualify on a short
+phased wheel input beginning on the active Agent or Report execution timeline. After
+250 ms at rest, a fresh outward pull can reveal the preview immediately. A fresh
+contact beginning at either edge, including during elastic rebound, can qualify
+earlier. Within 160 ms of gesture start it must deliver at least three outward,
+vertically dominant samples totaling at least 36 points after vertical axis lock.
+Until confirmation the scroll view handles these samples and the strip stays
+hidden. At confirmation the document returns to its edge and the full measured
+distance appears on the ring. Arrival, momentum and waiting alone never reveal it. Both edges can qualify on a short
 page. Leaving the edge, changing the reading target or closing the reader resets
 eligibility. Direct outward travel on an eligible contact reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
 an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
 tall at full extension. It shares the Thread heading’s fixed 44-point emoji
-and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines beside the release prompt and progress ring. The main panel
+and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
+a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
 paints the strip over the document and Close button.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the

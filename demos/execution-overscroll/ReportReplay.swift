@@ -217,7 +217,8 @@ private struct ReportDocument: NSViewRepresentable {
             try await checkEdgeDwell(in: window, scroll: long, top: top)
             observations.append(["scenario": "\(top ? "top" : "bottom") dwell rejects arrival, inertia and an early fresh contact"])
         }
-        try await arm(1, target: 0, from: 3)
+        try await armRapidPull(in: window, scroll: long, top: true, target: 0)
+        observations.append(["scenario": "rapid outward pull at the top opens the previous run in this Thread"])
         try await wheel(0, .ended)
         let first = try await arrival(0, 0)
         try await waitForRest(first.contentView, top: true)
@@ -252,7 +253,9 @@ private struct ReportDocument: NSViewRepresentable {
         }
         try require(abs(bottom - clip.bounds.minY) < 1 && reader.pull == nil, "Ordinary scroll must reach the bottom before preview")
         try await wheel(0, .ended)
-        try await arm(-1, target: 4, from: 3)
+        guard let scroll = viewport(3) else { throw ReplayError(description: "Missing linked Thread timeline") }
+        try await armRapidPull(in: window, scroll: scroll, top: false, target: 4)
+        observations.append(["scenario": "rapid outward pull at the bottom opens the next available linked Thread"])
         try await wheel(0, .ended)
         let short = try await arrival(2, 4)
         let shortRange = Reader.limits(of: short.contentView)
