@@ -149,7 +149,7 @@ struct Comparison: View {
 
     private func range(_ scope: PerforationReach) -> some View {
         PerforationRangeSample(scope: scope, showBaseline: state.showBaseline)
-            .transformEnvironment(\._accessibilityReduceMotion) { if state.still { $0 = true } }
+            .environment(\.threadCardCloudAnimationsEnabled, !state.still)
     }
 
     private func sample(_ style: BadgeStyle, _ harness: PreviewHarness) -> some View {
