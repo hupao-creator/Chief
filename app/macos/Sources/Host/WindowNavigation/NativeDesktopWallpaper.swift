@@ -124,7 +124,5 @@ struct NativeDesktopWallpaper: View {
             .frame(width: size.width, height: size.height)
             .clipped()
         }
-        // Blend with the appearance-specific solid base to keep exposed canvas labels legible.
-        .opacity(0.48)
     }
 }

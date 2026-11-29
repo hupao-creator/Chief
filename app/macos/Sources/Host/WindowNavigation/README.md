@@ -41,10 +41,10 @@ On `willEnterFullScreen`, the attached window supplies its screen to
 switches Spaces. A serial background decoder accepts a regular file on a local
 volume up to 64 MiB and disables cloud file materialization during the read.
 Raster sources up to 100 megapixels are eligible. ImageIO prepares one
-oriented still, bounded by the display’s longer pixel
-dimension and 4096 pixels. The window centers, fits, crops or stretches it
-using the reported scaling, clipping and fill options, and blends it with the
-base to keep the foreground readable. A dynamic image can supply a still.
+oriented still, bounded by the display’s longer pixel dimension and 4096 pixels.
+The window draws the image at full opacity using the reported scaling, clipping
+and fill options. Cards and controls supply their own foreground materials.
+A dynamic image can supply a still.
 
 Only the source display can show the captured image. A missing or different
 screen, unavailable file, unsupported media or decode failure leaves the solid
