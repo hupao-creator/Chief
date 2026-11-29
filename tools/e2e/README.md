@@ -570,14 +570,24 @@ export covers only the flat face and resting text.
 
 ### Workspace full-screen backdrop
 
-Use a built Chief and an isolated profile with Overview visible. In both light
-and dark appearance, capture the windowed workspace, enter macOS full screen,
-wait for the transition to finish, then capture the workspace again. Convert
-captured pixels to sRGB. Sample unobstructed canvas near the edges and above
-or below the cards. The solid backdrop should be `#E9E7DF` in light appearance
-and `#20211F` in dark appearance. The cards and reader panels retain their own
-surfaces. Exit full screen and confirm the windowed material has returned.
-Record the commit, build, capture method and sampled coordinates.
+Use an isolated workspace or the built demo on a graphical Mac. On a test
+desktop with a known, shareable static picture in a custom local folder, open
+Overview on that display.
+Compare the windowed material with native full screen after entry settles.
+Check the picture’s landmarks, original colors, crop and letterbox color in exposed canvas
+and check filter and empty-state text in both appearances. Open a reader and
+Settings, then return to Overview and check that the same picture reappears.
+Exit full screen and check that the windowed material returns.
+
+On a disposable desktop, change its picture during the session. Check that
+Overview keeps the original until the next entry. With two distinct desktop
+pictures, repeat entry on each display and move the full-screen Space between
+them. The other display must never show the captured picture. Also test a
+desktop for which macOS supplies no readable still, and a picture in the user’s
+protected Desktop folder. Entering full screen must leave folder access unrequested. Sample unobstructed canvas
+near the edges in sRGB against `#E9E7DF` (light) or `#20211F` (dark).
+Record the revision, artifact, display setup, input, sample locations and
+observed routes. Retain image evidence only from shareable test desktops.
 [Workspace window contract](../../app/macos/Sources/Host/WindowNavigation/README.md#window-and-reading-navigation)
 
 ### Demo related execution draft
