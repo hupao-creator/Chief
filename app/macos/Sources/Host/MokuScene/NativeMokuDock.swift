@@ -744,7 +744,6 @@ public struct NativeMokuDock: View {
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat,
                          decorationPadding: CGFloat, settingsSize: CGSize,
                          holdsMark: Bool) -> some View {
-        let inputFinish = displayedMessage == nil && interaction == nil && !conversationVisible
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
         // cross the row. Keep the native draft mounted through its normal fold.
@@ -956,12 +955,9 @@ public struct NativeMokuDock: View {
         }
         .background {
             if state.settingsOpen {
-                ZStack {
-                    NativeMokuCapsuleGlass().opacity(state.settingsExpanded ? 0 : 1)
-                    NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
-                }
+                NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
             }
-        }.clipShape(RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius))
+        }.clipShape(NativeMokuCapsuleLayout.shape)
         .overlay(alignment: .bottom) {
             // Orbit ink lives outside the glass; never include it in the capsule clip.
             NativeMokuCharacterSurface(controller: character, input: characterInput, seat: .decorations)
@@ -973,7 +969,7 @@ public struct NativeMokuDock: View {
                 .animation(nil, value: inputSuppressesRunningFeedback)
                 .allowsHitTesting(false)
         }
-        .contentShape(RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius)).onHover(perform: updateHover)
+        .contentShape(NativeMokuCapsuleLayout.shape).onHover(perform: updateHover)
         .animation(.mokuInk) {
             $0.shadow(color: .black.opacity(0.13), radius: hovered ? 17 : 13, y: 6)
         }
@@ -991,8 +987,7 @@ public struct NativeMokuDock: View {
                 : localize("点击打开输入框", "Click to type"))
         .accessibilityIdentifier("moku-capsule")
         .modifier(VoiceDock(voice: voice, scene: state,
-            pressArea: voicePressArea(center: CGPoint(x: faceCenter.x, y: surface.height - faceCenter.y)),
-            conversation: conversationVisible, inputFinish: inputFinish))
+            pressArea: voicePressArea(center: CGPoint(x: faceCenter.x, y: surface.height - faceCenter.y))))
     }
 
     private func voicePressArea(center: CGPoint) -> VoiceBarPress.Area? {

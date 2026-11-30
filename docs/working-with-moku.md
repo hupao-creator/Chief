@@ -52,7 +52,7 @@ After a successful removal, the checkout folder is gone. The task conversation s
 
 ## Find Chief's replies
 
-In Overview, right-click Chief Bar to open your conversation above the input. The panel stays dark even when your Mac uses Light. You can also Control-click or use your trackpad’s secondary click. If you already have a draft open, right-click the bar beside the text to see the conversation and keep typing. Your messages appear in blue on the right and Chief’s replies in gray on the left. Look for the date and time in a small dark label above each exchange. To see when an individual message was sent, hold the pointer over its bubble.
+In Overview, right-click Chief Bar to open your conversation above the input. Chief Bar keeps its charcoal surface as it expands, even when your Mac uses Light. You can also Control-click or use your trackpad’s secondary click. If you already have a draft open, right-click the bar beside the text to see the conversation and keep typing. As you scroll, your messages stay blue on the right and Chief’s replies stay gray on the left. Look for the date and time in a small dark label above each exchange. To see when an individual message was sent, hold the pointer over its bubble.
 
 Click a capsule with a globe icon in your message, Chief’s reply, or the compact bar to open the web link in your default browser. Look for the same dark capsule in both conversation bubbles. It shows the web address or the label you give it with Markdown, as in `[Project site](https://example.com)`. Hover over the link to see its address. Drag across the message to select text and links together.
 

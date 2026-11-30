@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A material proposal around production eyes and geometry, not a second Dock.
 struct MokuGradientDemo: View {
-    @State private var strength = 0.85
+    @State private var strength = 1.0
     @State private var backdrop = DemoBackdrop.sand
     @State private var display = DemoDisplay.pair
     @State private var expanded = true
@@ -38,7 +38,7 @@ struct MokuGradientDemo: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Moku / 渐变玻璃").font(.system(size: 25, weight: .medium))
-                Text("深色与浅色，同样让光从底部浮出来。")
+                Text("在不同背景上比较 Chief Bar 的炭灰外壳。")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             }
             Spacer()
@@ -54,7 +54,7 @@ struct MokuGradientDemo: View {
     private func specimen(material: DemoMaterial) -> some View {
         // At low density the backdrop, rather than the tint, determines contrast.
         let ink: Color = material != .original && strength < 0.5 && !opaque
-            ? (backdrop == .night ? .white : .black) : (material == .light ? .black : .white)
+            ? (backdrop == .night ? .white : .black) : .white
         return VStack(spacing: 0) {
             HStack(spacing: 9) {
                 Circle().fill(material == .dark ? Color(red: 0.93, green: 0.76, blue: 0.53) : .white.opacity(0.8))
@@ -153,7 +153,7 @@ struct MokuGradientDemo: View {
                 Button(expanded ? "收起面板" : "展开面板", action: toggleExpansion)
                     .accessibilityIdentifier("expand-toggle")
                 Button("恢复推荐") {
-                    strength = 0.85; backdrop = .sand; display = .pair
+                    strength = 1; backdrop = .sand; display = .pair
                     expanded = true; backgroundOffset = 0; reduceTransparency = false
                 }
             }

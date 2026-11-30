@@ -11,7 +11,6 @@ struct NativeMokuConversationTimeline: View {
     let showNewer: (() -> Void)?
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
-    @Namespace private var viewport
     // Target the inset below the last bubble when the timeline first mounts.
     @State private var position = ScrollPosition(id: TimelineEnd.bottom, anchor: .bottomLeading)
     @State private var atBottom = true
@@ -38,7 +37,7 @@ struct NativeMokuConversationTimeline: View {
                                 .accessibilityIdentifier("moku-conversation-earlier")
                         }
                         ForEach(page.messages.enumerated(), id: \.element.id) { index, message in
-                            row(message, at: index, width: width, height: bounds.size.height)
+                            row(message, at: index, width: width)
                         }
                         if showsTyping {
                             ConversationTypingBubble(chinese: chinese)
@@ -84,10 +83,9 @@ struct NativeMokuConversationTimeline: View {
                 }
             }
         }
-        .coordinateSpace(name: viewport)
     }
 
-    private func row(_ message: NativeMokuConversationPage.Message, at index: Int, width: CGFloat, height: CGFloat) -> some View {
+    private func row(_ message: NativeMokuConversationPage.Message, at index: Int, width: CGFloat) -> some View {
         let previous = index > 0 ? page.messages[index - 1] : nil
         let starts = previous.map { startsPeriod(message, after: $0) } ?? true
         let bubbleSpacing: CGFloat = previous?.fromUser == message.fromUser ? 7 : 14
@@ -100,8 +98,7 @@ struct NativeMokuConversationTimeline: View {
                     .frame(width: width)
                     .padding(.top, index == 0 ? 2 : 20).padding(.bottom, 8)
             }
-            ConversationBubble(message: message, tail: tail, viewport: viewport,
-                               viewportHeight: height, chinese: chinese, workspace: workspace)
+            ConversationBubble(message: message, tail: tail, chinese: chinese, workspace: workspace)
                 .frame(maxWidth: max(1, (width - 28) * 0.76),
                        alignment: message.fromUser ? .trailing : .leading)
                 .padding(.horizontal, 14)
@@ -148,11 +145,13 @@ struct NativeMokuConversationTimeline: View {
 private struct ConversationBubble: View {
     let message: NativeMokuConversationPage.Message
     let tail: Bool
-    let viewport: Namespace.ID
-    let viewportHeight: CGFloat
     let chinese: Bool
     let workspace: NativeWorkspaceModel?
     @Environment(\.colorSchemeContrast) private var contrast
+
+    private var outgoingColor: Color {
+        contrast == .increased ? Color(red: 0, green: 0.27, blue: 0.67) : Color(red: 0.02, green: 0.42, blue: 0.84)
+    }
 
     var body: some View {
         let user = message.fromUser
@@ -180,22 +179,7 @@ private struct ConversationBubble: View {
         .foregroundStyle(Color.white)
         .padding(.horizontal, 13).padding(.vertical, NativeMokuConversationTimeline.bubbleVerticalInset)
         .padding(.bottom, tail ? ConversationBalloon.tailHeight : 0)
-        .background {
-            if user {
-                // All outgoing balloons sample the same top-to-bottom wash in the viewport.
-                GeometryReader { geo in
-                    let y = geo.frame(in: .named(viewport)).minY
-                    let height = max(1, geo.size.height)
-                    let colors = contrast == .increased
-                        ? [Color(red: 0.04, green: 0.39, blue: 0.79), Color(red: 0, green: 0.27, blue: 0.67)]
-                        : [Color(red: 0.33, green: 0.74, blue: 0.99), Color(red: 0.02, green: 0.50, blue: 1)]
-                    shape.fill(LinearGradient(colors: colors, startPoint: .init(x: 0.5, y: -y / height),
-                                              endPoint: .init(x: 0.5, y: (viewportHeight - y) / height)))
-                }
-            } else {
-                shape.fill(ConversationBalloon.incomingColor)
-            }
-        }
+        .background(shape.fill(user ? outgoingColor : ConversationBalloon.incomingColor))
         .help(Text(message.date, format: .dateTime))
         .accessibilityElement(children: content.hasLinks || message.failure != nil ? .contain : .ignore)
         .accessibilityAddTraits(content.hasLinks || message.failure != nil ? [] : .isStaticText)
@@ -235,7 +219,7 @@ private struct ConversationTypingBubble: View {
 
 /// The terminal tail turns down from inside the lower corner and stays within the balloon's width.
 private struct ConversationBalloon: Shape {
-    static let incomingColor = Color(red: 0.19, green: 0.19, blue: 0.20)
+    static let incomingColor = Color(red: 0.25, green: 0.25, blue: 0.27)
     static let tailHeight: CGFloat = 5.5
     let outgoing: Bool
     let tail: Bool

@@ -95,11 +95,13 @@ illustrations have their own [Liquid Glass panels](../Settings/README.md).
 The resident eyes travel into the reserved header seat during expansion and
 follow that seat when the Settings shell scrolls in a short viewport.
 
-The collapsed Overview Dock is a 168×44-point eye capsule. One Regular glass surface follows the presented Bar bounds through input, Talk, dispatch and conversation history. The charcoal and warm finishes change opacity within those bounds. History reveals the underlying glass.
-The Bar uses the same glass container and finish with or without a voice entry point.
-The container also hosts the orb during a call. The idle eye capsule and expanded input
-share a dark charcoal gradient and subtle lower rim throughout expansion and collapse. Its tint reveals the orb where their surfaces overlap during travel.
-Reduce Transparency makes the input gradient opaque.
+The collapsed Overview Dock is a 168×44-point eye capsule. The resident Bar uses one
+[charcoal glass surface](NativeMokuCapsule.swift) from the eyes through input, Talk,
+dispatch, interventions and expanded conversation. The regular glass, cool tint,
+subtle lower rim and content clip follow the presented capsule bounds. A separate
+intervention panel uses the same surface. Reduce Transparency makes the tint opaque.
+During a call the voice orb shares the glass container and clears the tint only where
+it overlaps the Bar. Settings fades the resident surface into its opaque page background.
 The character's state colors, expressions, blink timing and Settings/onboarding
 handoff and target-gaze animations use the original vector renderer. No Harness
 sphere artwork or palette is loaded. Agent detail retains its actual Harness
@@ -327,7 +329,7 @@ its text. The measured document height fits the panel up to its cap, and the ins
 
 The resident eyes stay on the bottom row as they move between the centered capsule and the editor seat. On dismissal to the centered capsule, message and editor ink retire together before the eyes cross the input seat. Expression changes and blinks retain their own clock. The [opening replay and benchmark](../../../../../demos/moku-landing/README.md#chief-bar-opening) measure the reading position, visible response, time to the latest line and pauses during expansion.
 
-Blue user messages appear on the right and neutral Chief Talk messages on the left. Message text is 15 points. Within an exchange, adjacent balloons have 7 points between their bounds for one speaker and 14 points when the speaker changes. Only the last balloon in a run has a tail. A centered local day and time heads each page, each calendar day and each exchange after a gap of at least 15 minutes. The heading uses 12-point light text on a small opaque dark capsule for consistent contrast over both glass and the Reduce Transparency fallback. A new date heading within a page has 20 points of space above it. The message list scrolls vertically. Each balloon exposes its date and time to accessibility and on hover. The visual reference is [Messages on iOS 27](https://support.apple.com/guide/iphone/send-and-reply-to-messages-iph82fb73ba3/27/ios/27).
+Solid blue user messages appear on the right and solid gray Chief messages on the left. Each balloon keeps its fill as it scrolls. Increased Contrast darkens the outgoing blue. Message text is 15 points. Within an exchange, adjacent balloons have 7 points between their bounds for one speaker and 14 points when the speaker changes. Only the last balloon in a run has a tail. A centered local day and time heads each page, each calendar day and each exchange after a gap of at least 15 minutes. The heading uses 12-point light text on a small opaque dark capsule for consistent contrast over both glass and the Reduce Transparency fallback. A new date heading within a page has 20 points of space above it. The message list scrolls vertically. Each balloon exposes its date and time to accessibility and on hover. The visual reference is [Messages on iOS 27](https://support.apple.com/guide/iphone/send-and-reply-to-messages-iph82fb73ba3/27/ios/27).
 
 On the newest page, a live running Chief execution shows a small incoming balloon with three gently rising dots below the messages. The indicator leaves the layout when the execution stops running or the Runtime becomes unavailable. It belongs to the scroll document and uses the same end-following and reading-position rules as the message rows. It has its own accessibility label and no message ID, date or history entry.
 
