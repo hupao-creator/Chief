@@ -122,7 +122,7 @@ struct NativeMokuCapsuleEyes: Shape {
 }
 
 /// The Bar and expanded conversation share a dark shell.
-/// The compact Bar keeps its warm finish. Reduce Transparency makes the shell opaque.
+/// Reduce Transparency makes the shell opaque.
 struct NativeMokuCapsuleGlass: View {
     var interactive = true
     var regular = false

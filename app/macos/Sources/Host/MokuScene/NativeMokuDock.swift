@@ -744,7 +744,7 @@ public struct NativeMokuDock: View {
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat,
                          decorationPadding: CGFloat, settingsSize: CGSize,
                          holdsMark: Bool) -> some View {
-        let inputFinish = inputPresent && !conversationVisible
+        let inputFinish = displayedMessage == nil && interaction == nil && !conversationVisible
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
         // cross the row. Keep the native draft mounted through its normal fold.

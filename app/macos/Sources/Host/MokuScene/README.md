@@ -95,11 +95,11 @@ illustrations have their own [Liquid Glass panels](../Settings/README.md).
 The resident eyes travel into the reserved header seat during expansion and
 follow that seat when the Settings shell scrolls in a short viewport.
 
-The collapsed Overview Dock is the original 168×44-point eye capsule. Its warm
-capsule material and the conversation’s Regular glass share one persistent native glass node.
+The collapsed Overview Dock is a 168×44-point eye capsule. Its material and the
+conversation’s Regular glass share one persistent native glass node.
 The Bar uses the same glass container and finish with or without a voice entry point.
-The container also hosts the orb during a call. The expanded input uses a dark charcoal gradient
-with a subtle lower rim. Its tint reveals the orb where their surfaces overlap during travel.
+The container also hosts the orb during a call. The idle eye capsule and expanded input
+share a dark charcoal gradient and subtle lower rim throughout expansion and collapse. Its tint reveals the orb where their surfaces overlap during travel.
 Reduce Transparency makes the input gradient opaque.
 The character's state colors, expressions, blink timing and Settings/onboarding
 handoff and target-gaze animations use the original vector renderer. No Harness
