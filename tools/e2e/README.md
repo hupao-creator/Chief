@@ -252,11 +252,16 @@ certified by these scenarios.
 
 Use the [packaging contract](../../app/macos/build/README.md#invited-alpha-dmgs)
 and [installation guide](../../docs/getting-started.md#install-chief-alpha).
-Verify the DMG against the checksum from the same release. Mount it read-only,
+Verify the DMG against the checksum from the same release. For a locally built
+DMG, check its Finder icon and confirm `GetFileInfo -aC "$image"` prints `1`.
+Mount it read-only,
 open the volume in Finder and check that both filenames are fully visible, with
 the app on the left and the Applications shortcut on the right of the arrow.
 Confirm the shortcut resolves to `/Applications` and the separate release guide
-matches `app/macos/build/alpha-installation.txt`.
+matches `app/macos/build/alpha-installation.txt`. Check the mounted volume’s
+custom-icon flag with `GetFileInfo -aC "$volume"`. It should print `1`, and
+both `$volume/.VolumeIcon.icns` and `Chief Alpha.app/Contents/Resources/AppIcon.icns`
+on the volume must match the build’s `app/macos/build/AppIcon.icns` byte for byte.
 Copy the app to a temporary install directory, eject the image, then run alpha
 smoke on the copy. Record the DMG hash, source commit and build number.
 

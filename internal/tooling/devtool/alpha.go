@@ -87,7 +87,11 @@ func Alpha(ctx context.Context, repo, output, buildNumber string) (string, error
 		return "", err
 	}
 	image := filepath.Join(release, name+".dmg")
-	if err = runVisible(ctx, repo, nil, "/usr/bin/hdiutil", "create", "-volname", "Install Chief Alpha", "-srcfolder", payload, "-fs", "HFS+", "-format", "UDZO", image); err != nil {
+	icon := filepath.Join(app, "Contents/Resources/AppIcon.icns")
+	if err = copyFile(icon, filepath.Join(payload, ".VolumeIcon.icns"), 0644); err != nil {
+		return "", err
+	}
+	if err = runVisible(ctx, repo, nil, "/bin/bash", filepath.Join(buildAssets, "create-alpha-dmg.sh"), payload, image); err != nil {
 		return "", err
 	}
 	if err = runVisible(ctx, repo, nil, "/usr/bin/hdiutil", "verify", image); err != nil {

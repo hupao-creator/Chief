@@ -24,7 +24,7 @@ func iconPNG(source: CGImageSource, pixels: Int) throws -> Data {
 }
 
 guard CommandLine.arguments.count == 3 else {
-    fatalError("Usage: generate-app-icon /path/to/chief-logo.webp /path/to/AppIcon.icns")
+    fatalError("Usage: generate-app-icon /path/to/chief-app-icon.png /path/to/AppIcon.icns")
 }
 let input = URL(fileURLWithPath: CommandLine.arguments[1])
 guard let source = CGImageSourceCreateWithURL(input as CFURL, nil) else {
