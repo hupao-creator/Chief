@@ -108,6 +108,10 @@ are rejected. Each release is prepared privately and published with an exclusive
 atomic rename. An existing release directory is never replaced, including by a
 concurrent builder. Failed packaging leaves prior releases intact.
 Finder opens the `Install Chief Alpha` volume in a 600 × 344 point icon view.
+The mounted volume and the app inside it both use the [Liquid Glass skillet icon](SOURCES.md).
+The packager also sets the local DMG file’s Finder icon. Downloading the bare DMG
+from GitHub Releases drops the file’s Finder metadata, so the downloaded file
+can show the standard disk image icon until you open it.
 Drag the app on the left along the arrow to the Applications shortcut on the
 right (a symlink to `/Applications`). The [bilingual installation guide](alpha-installation.txt)
 is the separate `READ-ME-FIRST.txt` in the release directory.
@@ -232,8 +236,8 @@ Mermaid fences display source code. The built-in [Git card extension](../Sources
 There is no content-renderer subprocess. WKWebView remains available for browser
 and authored HTML document content.
 
-The application icon and animated startup skillet share the
-[Chief logo artwork](SOURCES.md).
+The application icon uses a Liquid Glass rendering of Chief’s skillet. The
+startup animation uses layers from the illustrated logo. [Icon artwork and packaging](SOURCES.md)
 
 ## Web content networking
 
