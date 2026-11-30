@@ -97,6 +97,10 @@ follow that seat when the Settings shell scrolls in a short viewport.
 
 The collapsed Overview Dock is the original 168×44-point eye capsule. Its warm
 capsule material and the conversation’s Regular glass share one persistent native glass node.
+The Bar uses the same glass container and finish with or without a voice entry point.
+The container also hosts the orb during a call. The expanded input uses a dark charcoal gradient
+with a subtle lower rim. Its tint reveals the orb where their surfaces overlap during travel.
+Reduce Transparency makes the input gradient opaque.
 The character's state colors, expressions, blink timing and Settings/onboarding
 handoff and target-gaze animations use the original vector renderer. No Harness
 sphere artwork or palette is loaded. Agent detail retains its actual Harness

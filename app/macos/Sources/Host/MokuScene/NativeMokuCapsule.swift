@@ -152,11 +152,25 @@ struct NativeMokuCapsuleGlass: View {
 
 struct NativeMokuCapsuleFinish: View {
     let opaque: Bool
+    var input = false
     var strength = 0.85
     private let shape = RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius)
 
     var body: some View {
-        if opaque {
+        if input {
+            shape.fill(LinearGradient(stops: [
+                .init(color: Color(red: 0.075, green: 0.079, blue: 0.090), location: 0),
+                .init(color: Color(red: 0.125, green: 0.130, blue: 0.149), location: 0.48),
+                .init(color: Color(red: 0.195, green: 0.205, blue: 0.231), location: 1),
+            ], startPoint: .top, endPoint: .bottom))
+                .opacity(opaque ? 1 : 0.97)
+                .overlay {
+                    shape.strokeBorder(LinearGradient(stops: [
+                        .init(color: .clear, location: 0.65),
+                        .init(color: .white.opacity(0.23), location: 1),
+                    ], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+                }
+        } else if opaque {
             shape.fill(Color(red: 0.12, green: 0.11, blue: 0.10))
         } else {
             shape.fill(LinearGradient(stops: [
