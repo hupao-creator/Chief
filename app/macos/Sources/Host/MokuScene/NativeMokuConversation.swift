@@ -26,12 +26,15 @@ struct NativeMokuConversationPage {
         let date: Date
         let text: String
         let attachments: [String]
+        let dispatch: NativeMokuDispatch?
         let failure: NativeMokuFailure?
         let content: NativeMessageText
 
-        init(id: JSONText, fromUser: Bool, date: Date, text: String, attachments: [String], failure: NativeMokuFailure? = nil) {
+        init(id: JSONText, fromUser: Bool, date: Date, text: String, attachments: [String], failure: NativeMokuFailure? = nil,
+             dispatch: NativeMokuDispatch? = nil) {
             self.id = id; self.fromUser = fromUser; self.date = date
             self.text = text; self.attachments = attachments
+            self.dispatch = dispatch
             self.failure = failure; content = NativeMessageText(text)
         }
     }
@@ -56,7 +59,8 @@ struct NativeMokuConversationPage {
                 return name
             }
             return Message(id: id, fromUser: role == "user", date: Date(timeIntervalSince1970: Double(ms) / 1000),
-                           text: text, attachments: files, failure: NativeMokuFailure(row))
+                           text: text, attachments: files, failure: NativeMokuFailure(row),
+                           dispatch: row["dispatch"].flatMap(NativeMokuDispatch.init(conversation:)))
         }
         if case .string(let cursor) = value["before"] { before = cursor } else { before = nil }
     }
@@ -86,14 +90,14 @@ struct NativeMokuConversation: View {
     let presentation: NativeMokuWorkspacePresentation
     let owner: JSONText
     let readingSize: CGSize
-    @State private var shellWidened = false
+    @State private var shellReady = false
     @State private var cursors: [JSONText] = []
     @Environment(\.locale) private var locale
 
     var body: some View {
         Color.clear.overlay(alignment: .bottom) {
             VStack(spacing: 0) {
-                ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese, shellWidened: shellWidened,
+                ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese, shellReady: shellReady,
                                      showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
                     .id(cursors.last)
                 // Keep the native seam's height in the capped scroll viewport.
@@ -102,11 +106,12 @@ struct NativeMokuConversation: View {
             .frame(width: readingSize.width, height: readingSize.height)
         }
         // A cached page can arrive before the first frame of the glass expansion.
-        // Keep the subscription live and let the shell move before mounting the text views.
+        // Lay out the native message views after the shell travels to its reading seat.
         .onGeometryChange(for: Bool.self) { geometry in
-            geometry.size.width >= min(readingSize.width, NativeMokuCapsuleLayout.idleSize.width + 24)
-        } action: { widened in
-            if widened { shellWidened = true }
+            readingSize.height > 0 && geometry.size.width >= readingSize.width - 1 &&
+                geometry.size.height >= readingSize.height - 1
+        } action: { arrived in
+            if arrived { shellReady = true }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(chinese ? "与 Chief 的对话" : "Conversation with Chief")
@@ -122,7 +127,7 @@ private struct ConversationMessages: View {
     let owner: JSONText
     let before: JSONText?
     let chinese: Bool
-    let shellWidened: Bool
+    let shellReady: Bool
     let showEarlier: (JSONText) -> Void
     let showNewer: () -> Void
     @State private var page: NativeMokuConversationPage?
@@ -135,10 +140,11 @@ private struct ConversationMessages: View {
     var body: some View {
         let showsTyping = before == nil && presentation.workspace.runtimeAvailable && presentation.executionRunning
         VStack(spacing: 0) {
-            if !shellWidened, failure == nil, let page = displayedPage, !page.messages.isEmpty {
-                // Even without text, the bubble insets alone can fill a capped viewport.
+            if !shellReady, failure == nil, let page = displayedPage, !page.messages.isEmpty {
+                // Every displayed message occupies at least one line and its bubble insets.
                 Color.clear.preference(key: NativeMokuConversationHeightKey.self,
-                    value: CGFloat(page.messages.count) * 2 * NativeMokuConversationTimeline.bubbleVerticalInset)
+                    value: CGFloat(page.messages.count) * (NativeMokuConversationTimeline.messageFontSize +
+                        2 * NativeMokuConversationTimeline.bubbleVerticalInset))
             } else if failure == nil, let page = displayedPage, !page.messages.isEmpty || showsTyping {
                 NativeMokuConversationTimeline(page: page, showsTyping: showsTyping, workspace: presentation.workspace,
                                                showEarlier: showEarlier, showNewer: before == nil ? nil : showNewer)

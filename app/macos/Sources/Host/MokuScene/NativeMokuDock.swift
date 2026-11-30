@@ -892,7 +892,7 @@ public struct NativeMokuDock: View {
                     .accessibilityHidden(state.settingsOpen)
                     .frame(height: rowHeight)
                     .padding(.leading, message.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
-                    .transition(message.dispatch == nil ? .opacity : .asymmetric(
+                    .transition(.asymmetric(
                         insertion: .opacity,
                         removal: .modifier(active: NativeMokuHandoffInk(progress: 0),
                                            identity: NativeMokuHandoffInk(progress: 1))

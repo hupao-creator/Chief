@@ -79,11 +79,11 @@ def run(binary, output, send_refresh, failure_resend=False):
              "appSHA256": sha256(replay.executable)})
         session.prepare()
         shutil.copyfile(ROOT / "app/macos/Sources/Shared/PluginUI/Resources/ChiefOverviewIdle.png", session.root / attachment)
-        save(session.root / "conversation.json", {"messages": messages, "attachment": attachment,
-                                                   "draft": "我再核对一下小窗口。"})
         session.start()
         session.configure()
         peer = session.peer
+        save(session.root / "conversation.json", {"messages": messages, "attachment": attachment,
+             "draft": "我再核对一下小窗口。", "dispatchConfiguration": f"{peer.model} · {peer.effort}"})
         peer.title = lambda _: "核对窗口截图"
         original = peer.respond
         called = set()
@@ -127,7 +127,8 @@ def run(binary, output, send_refresh, failure_resend=False):
         def page():
             return content(session.runtime, owner, {"kind": "moku-conversation"})["value"]["messages"]
 
-        initial = wait_for(page, lambda rows: [m["text"] for m in rows] == messages[:2], 50)
+        history = [messages[0], "Thread started", *messages[1:]]
+        initial = wait_for(page, lambda rows: [m["text"] for m in rows] == history[:3], 50)
         save(output / "previous-messages.json", initial)
         if send_refresh:
             try:
@@ -139,8 +140,8 @@ def run(binary, output, send_refresh, failure_resend=False):
                 raise RuntimeError("Send refresh replay failed: " + (replay.root / "stdout.log").read_text()[-1500:])
             rows = page()
             save(output / "runtime-refresh.json", rows)
-            if ([r["text"] for r in rows] != [*messages[:3], *messages[2:]]
-                    or [r.get("attachments", []) for r in rows] != [[], [], [], [attachment], [], []]
+            if ([r["text"] for r in rows] != [*history[:4], *messages[2:]]
+                    or [r.get("attachments", []) for r in rows] != [[], [], [], [], [attachment], [], []]
                     or len({r["id"] for r in rows}) != len(rows)):
                 raise AssertionError("Repeated sends or their Talk replies did not persist exactly once")
             return
@@ -154,9 +155,9 @@ def run(binary, output, send_refresh, failure_resend=False):
                 raise RuntimeError(f"{stage} replay did not finish: " + (replay.root / "stdout.log").read_text()[-1500:])
             verify_layout(json.loads(receipt.read_text()), stage)
             rows = page()
-            if [r["text"] for r in rows] != messages or [r["role"] for r in rows] != ["user", "chief", "user", "chief", "chief"]:
+            if [r["text"] for r in rows] != history or [r["role"] for r in rows] != ["user", "chief", "chief", "user", "chief", "chief"]:
                 raise AssertionError("Persistent conversation differs from the submitted messages and acknowledged Talks")
-            if [r.get("attachments", []) for r in rows] != [[], [], [attachment], [], []]:
+            if [r.get("attachments", []) for r in rows] != [[], [], [], [attachment], [], []]:
                 raise AssertionError("The attachment name did not follow its submitted message")
             ids = [r["id"] for r in rows]
             if len(set(ids)) != len(ids) or [r["createdAt"] for r in rows] != sorted(r["createdAt"] for r in rows):

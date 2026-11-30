@@ -2,6 +2,7 @@ import ChiefCore
 import SwiftUI
 
 struct NativeMokuConversationTimeline: View {
+    static let messageFontSize: CGFloat = 15
     static let bubbleVerticalInset: CGFloat = 7
     let page: NativeMokuConversationPage
     let showsTyping: Bool
@@ -158,9 +159,12 @@ private struct ConversationBubble: View {
         let shape = ConversationBalloon(outgoing: user, tail: tail)
         let speaker = user ? (chinese ? "你" : "You") : "Chief"
         let content = message.content
-        let spoken = ([speaker, content.hasLinks || message.failure != nil ? "" : message.text] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
+        let status = message.dispatch.map { [$0.sentence(chinese: chinese), $0.configuration].filter { !$0.isEmpty }.joined(separator: ", ") }
+        let spoken = ([speaker, status ?? (content.hasLinks || message.failure != nil ? "" : message.text)] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
         VStack(alignment: .leading, spacing: 4) {
-            if let failure = message.failure {
+            if let dispatch = message.dispatch {
+                NativeMokuDispatchContent(dispatch: dispatch, harness: try? workspace?.plugins.harnesses.require(dispatch.harnessID))
+            } else if let failure = message.failure {
                 NativeMokuFailureContent(failure: failure, workspace: workspace, chinese: chinese)
             } else if !message.text.isEmpty {
                 if content.hasLinks {
@@ -172,7 +176,7 @@ private struct ConversationBubble: View {
                 Label(message.attachments[i], systemImage: "paperclip").font(.callout).lineLimit(2)
             }
         }
-        .font(.system(size: 15))
+        .font(.system(size: NativeMokuConversationTimeline.messageFontSize))
         .foregroundStyle(Color.white)
         .padding(.horizontal, 13).padding(.vertical, NativeMokuConversationTimeline.bubbleVerticalInset)
         .padding(.bottom, tail ? ConversationBalloon.tailHeight : 0)

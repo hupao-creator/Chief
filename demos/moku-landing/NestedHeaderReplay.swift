@@ -315,6 +315,7 @@ private final class WheelSample: NSEvent {
         struct Fixture: Decodable {
             let messages: [String]
             let attachment: String
+            let dispatchConfiguration: String?
             let draft: String
         }
         let profile = workspace.client.storageDirectory
@@ -412,11 +413,13 @@ private final class WheelSample: NSEvent {
             try await capture(window, to: evidence.appending(path: "failure-resent.png"))
             return
         }
-        let expected = fixture.messages.enumerated().map { index, text in
+        var expected = fixture.messages.enumerated().map { index, text in
             (index == 0 || index == 2 ? workspace.locale.text("你, ", "You, ") : "Chief, ") + text + (index == 2 ? ", " + fixture.attachment : "")
         }
+        guard let configuration = fixture.dispatchConfiguration else { throw ReplayError("Missing dispatch configuration") }
+        expected.insert("Chief, " + workspace.locale.text("Thread 已启动", "Thread started") + ", " + configuration, at: 1)
         try await openHistory()
-        let initial = restart ? expected : Array(expected.prefix(2))
+        let initial = restart ? expected : Array(expected.prefix(3))
         try await wait("Expected \(initial.count) messages on opening, found \(labels())") { labels() == initial }
         guard let field = descendant(NSTextView.self, in: content, matching: { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor })
             else { throw ReplayError("Missing native composer") }
@@ -655,8 +658,8 @@ private final class WheelSample: NSEvent {
             return ["windowWidth": bounds.width, "windowHeight": bounds.height, "panelHeight": shell.height,
                     "topMargin": bounds.maxY - shell.maxY, "bottomMargin": shell.minY - bounds.minY,
                     "documentHeight": timeline.documentView?.bounds.height ?? 0,
-                    "listHeight": list.height, "editorHeight": editorFrame.height, "attachmentBubbleHeight": rows[2].height,
-                    "speakerChangeGap": rows[2].minY - rows[3].maxY, "sameSpeakerGap": rows[3].minY - rows[4].maxY,
+                    "listHeight": list.height, "editorHeight": editorFrame.height, "attachmentBubbleHeight": rows[3].height,
+                    "speakerChangeGap": rows[3].minY - rows[4].maxY, "sameSpeakerGap": rows[4].minY - rows[5].maxY,
                     "distanceFromEnd": max(0, distanceFromEnd)]
         }
         observed["regular"] = try measure()

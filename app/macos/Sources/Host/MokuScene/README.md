@@ -95,8 +95,7 @@ illustrations have their own [Liquid Glass panels](../Settings/README.md).
 The resident eyes travel into the reserved header seat during expansion and
 follow that seat when the Settings shell scrolls in a short viewport.
 
-The collapsed Overview Dock is a 168×44-point eye capsule. Its material and the
-conversation’s Regular glass share one persistent native glass node.
+The collapsed Overview Dock is a 168×44-point eye capsule. One Regular glass surface follows the presented Bar bounds through input, Talk, dispatch and conversation history. The charcoal and warm finishes change opacity within those bounds. History reveals the underlying glass.
 The Bar uses the same glass container and finish with or without a voice entry point.
 The container also hosts the orb during a call. The idle eye capsule and expanded input
 share a dark charcoal gradient and subtle lower rim throughout expansion and collapse. Its tint reveals the orb where their surfaces overlap during travel.
@@ -320,8 +319,8 @@ An active window prepares the plain Overview editor at its destination width whi
 
 Each visit subscribes to the newest page when the secondary click opens the Bar.
 While the folded shell begins to widen, a ready page can report its minimum
-height from the bubble insets. After 24 points of travel, or immediately at the
-destination width, the timeline lays out every message at its reading width.
+height from one line and the insets per bubble. Once the shell reaches that
+reading seat, the timeline lays out every message at its reading width.
 Execution links reserve their full inline dimensions in that pass. Their native
 glass buttons mount as the row approaches the viewport or accessibility visits
 its text. The measured document height fits the panel up to its cap, and the inset below the final bubble anchors the end of even a reply taller than the window. The reader stays mounted through subsequent size changes until the visit ends.
@@ -334,7 +333,7 @@ On the newest page, a live running Chief execution shows a small incoming balloo
 
 Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Return, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. Escape or an outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
 
-Dispatch status is informational; clicking it does not open a detail sheet.
+Each visible `create_thread` operation has one incoming status bubble. The mounted page updates that bubble when the admission receipt arrives. Reopening reads the saved outcome and requested configuration under the same audit ID. The compact Bar’s presentation deadline only affects the notice.
 
 The compact Bar samples the five stages in [MokuRunningStory](../Moku/MokuRunningStory.swift)
 on its visible display clock. The three 5-point dots pulse in turn for 2,800ms
