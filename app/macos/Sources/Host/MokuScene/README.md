@@ -321,11 +321,12 @@ An active window prepares the plain Overview editor at its destination width whi
 
 Each visit subscribes to the newest page when the secondary click opens the Bar.
 While the folded shell begins to widen, a ready page can report its minimum
-height from one line and the insets per bubble. Once the shell reaches that
-reading seat, the timeline lays out every message at its reading width.
-Execution links reserve their full inline dimensions in that pass. Their native
-glass buttons mount as the row approaches the viewport or accessibility visits
-its text. The measured document height fits the panel up to its cap, and the inset below the final bubble anchors the end of even a reply taller than the window. The reader stays mounted through subsequent size changes until the visit ends.
+height from one line and the insets per bubble. Once the reader has a positive
+target height and the shell has widened by 24 points (or reached its target
+width), the timeline lays out the full page at its final reading width. The
+expanding shell clips the reader during travel. Execution links reserve their
+full inline dimensions in that pass. Their solid native buttons mount as the
+row approaches the viewport or accessibility visits its text. The measured document height fits the panel up to its cap, and the inset below the final bubble anchors the end of even a reply taller than the window. The reader stays mounted through subsequent size changes until the visit ends.
 
 The resident eyes stay on the bottom row as they move between the centered capsule and the editor seat. On dismissal to the centered capsule, message and editor ink retire together before the eyes cross the input seat. Expression changes and blinks retain their own clock. The [opening replay and benchmark](../../../../../demos/moku-landing/README.md#chief-bar-opening) measure the reading position, visible response, time to the latest line and pauses during expansion.
 

@@ -105,13 +105,13 @@ struct NativeMokuConversation: View {
             }
             .frame(width: readingSize.width, height: readingSize.height)
         }
-        // A cached page can arrive before the first frame of the glass expansion.
-        // Lay out the native message views after the shell travels to its reading seat.
+        // The reader lays out at its final width inside the clipped shell. Start once
+        // the shell has begun to widen so text layout can overlap the remaining travel.
         .onGeometryChange(for: Bool.self) { geometry in
-            readingSize.height > 0 && geometry.size.width >= readingSize.width - 1 &&
-                geometry.size.height >= readingSize.height - 1
-        } action: { arrived in
-            if arrived { shellReady = true }
+            readingSize.height > 0 &&
+                geometry.size.width >= min(readingSize.width, NativeMokuCapsuleLayout.idleSize.width + 24)
+        } action: { canPrepare in
+            if canPrepare { shellReady = true }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(chinese ? "与 Chief 的对话" : "Conversation with Chief")
