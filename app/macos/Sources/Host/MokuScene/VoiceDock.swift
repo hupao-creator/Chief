@@ -36,6 +36,7 @@ struct VoiceDock: ViewModifier {
     let scene: NativeMokuSceneState
     let pressArea: VoiceBarPress.Area?
     let conversation: Bool
+    let inputFinish: Bool
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Namespace private var glass
@@ -54,7 +55,7 @@ struct VoiceDock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { if voice != nil && !scene.settingsOpen { material } }
+            .background { if !scene.settingsOpen { material } }
             .overlay { press }
             .overlay(alignment: .trailing) { orbButton }
             .accessibilityActions {
@@ -91,6 +92,7 @@ struct VoiceDock: ViewModifier {
     private var material: some View {
         GeometryReader { bar in
             let width = bar.size.width, height = bar.size.height
+            let orbOffset = width + (separated ? Self.gap : -Self.diameter)
             GlassEffectContainer(spacing: 14) {
                 ZStack(alignment: .leading) {
                     Color.clear.frame(width: width, height: height)
@@ -98,7 +100,12 @@ struct VoiceDock: ViewModifier {
                                      in: .rect(cornerRadius: NativeMokuCapsuleLayout.cornerRadius))
                         .glassEffectID("chief", in: glass)
                         .glassEffectTransition(.matchedGeometry)
-                        .overlay { NativeMokuCapsuleFinish(opaque: opaque).opacity(conversation && !opaque ? 0 : 1) }
+                        .overlay {
+                            if !inputFinish {
+                                NativeMokuCapsuleFinish(opaque: opaque)
+                                    .opacity(conversation && !opaque ? 0 : 1)
+                            }
+                        }
                     if mounted {
                         Circle().fill(opaque ? Color(white: 0.25) : .clear)
                             .frame(width: Self.diameter, height: Self.diameter)
@@ -111,10 +118,25 @@ struct VoiceDock: ViewModifier {
                                         .opacity(separated ? 1 : 0)
                                 }
                             }
-                            .offset(x: width + (separated ? Self.gap : -Self.diameter))
+                            .offset(x: orbOffset)
                     }
                 }
                 .frame(width: width + Self.gap + Self.diameter, height: height, alignment: .leading)
+            }
+            .overlay(alignment: .leading) {
+                if inputFinish {
+                    NativeMokuCapsuleFinish(opaque: opaque, input: true)
+                        .frame(width: width, height: height)
+                        .overlay(alignment: .leading) {
+                            if mounted {
+                                // Reveal the native orb through the editor tint during overlap.
+                                Circle().frame(width: Self.diameter, height: Self.diameter)
+                                    .offset(x: orbOffset)
+                                    .blendMode(.destinationOut)
+                            }
+                        }
+                        .compositingGroup()
+                }
             }
         }
         .allowsHitTesting(false).accessibilityHidden(true)

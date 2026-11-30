@@ -744,6 +744,7 @@ public struct NativeMokuDock: View {
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat,
                          decorationPadding: CGFloat, settingsSize: CGSize,
                          holdsMark: Bool) -> some View {
+        let inputFinish = inputPresent && !conversationVisible
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
         // cross the row. Keep the native draft mounted through its normal fold.
@@ -954,12 +955,9 @@ public struct NativeMokuDock: View {
             .frame(height: composerStop ? 2 * editorBottomInset : rowHeight)
         }
         .background {
-            ZStack {
-                if voice == nil || state.settingsOpen {
-                    NativeMokuCapsuleGlass(regular: conversationVisible)
-                        .opacity(state.settingsExpanded ? 0 : 1)
-                }
-                if state.settingsOpen {
+            if state.settingsOpen {
+                ZStack {
+                    NativeMokuCapsuleGlass().opacity(state.settingsExpanded ? 0 : 1)
                     NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
                 }
             }
@@ -994,7 +992,7 @@ public struct NativeMokuDock: View {
         .accessibilityIdentifier("moku-capsule")
         .modifier(VoiceDock(voice: voice, scene: state,
             pressArea: voicePressArea(center: CGPoint(x: faceCenter.x, y: surface.height - faceCenter.y)),
-            conversation: conversationVisible))
+            conversation: conversationVisible, inputFinish: inputFinish))
     }
 
     private func voicePressArea(center: CGPoint) -> VoiceBarPress.Area? {
