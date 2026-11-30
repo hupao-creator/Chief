@@ -4,7 +4,13 @@ import SwiftUI
 /// Point geometry shared by the SwiftUI capsule and its interaction regions.
 /// Coordinates are local to the flipped scene, including a scrolled shell.
 enum NativeMokuCapsuleLayout {
-    static let overviewExpansionAnimation = Animation.smooth(duration: 0.42, extraBounce: 0)
+    static let overviewExpansionDuration = 0.42
+    static let overviewExpansionAnimation = Animation.smooth(duration: overviewExpansionDuration, extraBounce: 0)
+    enum Rim {
+        static let width: CGFloat = 0.8
+        static let start = 0.65
+        static let opacity = 0.23
+    }
     static let idleSize = CGSize(width: 168, height: 44)
     static let landingScale: CGFloat = 76.0 / 58.0
     /// Shared by the capsule glass, its clip shape and the nested composer
@@ -127,18 +133,20 @@ struct NativeMokuCapsuleGlass<Orb: View>: View {
     let interactive: Bool
     let strength: Double
     let forceOpaque: Bool
+    let drawsRim: Bool
     let orbPlacement: (diameter: CGFloat, offset: CGFloat)?
     let orb: (Namespace.ID, Bool) -> Orb
     @Namespace private var glass
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
     private var opaque: Bool { systemOpaque || forceOpaque }
 
-    init(interactive: Bool = true, strength: Double = 1, forceOpaque: Bool = false,
+    init(interactive: Bool = true, strength: Double = 1, forceOpaque: Bool = false, drawsRim: Bool = true,
          orbPlacement: (diameter: CGFloat, offset: CGFloat)? = nil,
          @ViewBuilder orb: @escaping (Namespace.ID, Bool) -> Orb = { _, _ in EmptyView() }) {
         self.interactive = interactive
         self.strength = strength
         self.forceOpaque = forceOpaque
+        self.drawsRim = drawsRim
         self.orbPlacement = orbPlacement
         self.orb = orb
     }
@@ -167,10 +175,12 @@ struct NativeMokuCapsuleGlass<Orb: View>: View {
             ], startPoint: .top, endPoint: .bottom))
             .opacity(opaque ? 1 : 0.97 * strength)
             .overlay {
-                shape.strokeBorder(LinearGradient(stops: [
-                    .init(color: .clear, location: 0.65),
-                    .init(color: .white.opacity(0.23 * strength), location: 1),
-                ], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+                if drawsRim {
+                    shape.strokeBorder(LinearGradient(stops: [
+                        .init(color: .clear, location: NativeMokuCapsuleLayout.Rim.start),
+                        .init(color: .white.opacity(NativeMokuCapsuleLayout.Rim.opacity * strength), location: 1),
+                    ], startPoint: .top, endPoint: .bottom), lineWidth: NativeMokuCapsuleLayout.Rim.width)
+                }
             }
             .overlay(alignment: .trailing) {
                 if let orbPlacement {

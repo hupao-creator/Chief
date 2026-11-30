@@ -34,6 +34,7 @@ struct VoiceDock: ViewModifier {
     static let gap: CGFloat = 16
     let voice: VoiceDockControls?
     let scene: NativeMokuSceneState
+    var historyMaterial = false
     let pressArea: VoiceBarPress.Area?
     @Environment(\.locale) private var locale
     @State private var mounted = false
@@ -51,7 +52,14 @@ struct VoiceDock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { material.opacity(scene.settingsExpanded ? 0 : 1) }
+            .background {
+                if historyMaterial, !mounted {
+                    NativeMokuHistoryGlass.RestingSeat()
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                } else {
+                    material.opacity(scene.settingsExpanded ? 0 : 1)
+                }
+            }
             .overlay { press }
             .overlay(alignment: .trailing) { orbButton }
             .accessibilityActions {

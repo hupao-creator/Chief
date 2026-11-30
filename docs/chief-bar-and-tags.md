@@ -28,7 +28,7 @@ Voice Mode needs a microphone, audio output and a Codex installation signed in w
 
 ## Right-click Chief Bar to chat
 
-Right-click the eyes, or hold **Control** and click. Your conversation opens above the input field. Your messages appear in blue on the right and Chief’s replies appear on the left. Type a follow-up and press **Return** to keep chatting in the panel. Press **Esc** to close it.
+Right-click the eyes, or hold **Control** and click. The bar expands upward from the bottom of Overview. Your latest message or reply appears above the input field. Scroll up to read earlier messages. Your messages appear in blue on the right and Chief’s replies appear on the left. Type a follow-up and press **Return** to keep chatting in the panel. Press **Esc** to close it.
 
 ![Chief Bar opens into a conversation with a blue question on the right, Chief’s reply on the left, and the input below.](images/chief-bar-chat.gif)
 

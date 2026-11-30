@@ -78,6 +78,7 @@ public struct NativeMokuDock: View {
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeMokuHorizontalTravel) private var travelHost
     @Environment(\.chiefVoiceDock) private var voice
@@ -294,6 +295,10 @@ public struct NativeMokuDock: View {
             && !state.dockCovered && !state.settingsOpen
             && state.talkReadingOrigin == nil && interaction == nil && displayedMessage == nil
     }
+    private var supportsHistoryMotion: Bool {
+        travelHost != nil && !reduceMotion && ordinaryOverviewDock && !running && !reasoningSeatReserved &&
+            !returningHarness && inputColumn == nil && (voice == nil || voice?.phase == .idle)
+    }
     private var overviewComposerAction: NativeOverviewComposerAction? {
         guard state.overviewVisible, !state.readingPanelVisible, threadID == nil, sidecardComposer == nil else { return nil }
         guard running, !draft.canSubmit else { return .send }
@@ -455,7 +460,8 @@ public struct NativeMokuDock: View {
             let width = state.settingsExpanded ? settingsSize.width : frame.width
             let rowHeight = rowExpanded && !state.settingsExpanded
                 ? surfaceHeight(width: width) : NativeMokuCapsuleLayout.idleSize.height
-            let conversationPanelHeight = min(rowHeight + conversationContentHeight, maximumConversationHeight, dockViewport.height * 0.96, frame.height)
+            let historyHeightLimit = min(maximumConversationHeight, dockViewport.height * 0.96, frame.height)
+            let conversationPanelHeight = min(rowHeight + conversationContentHeight, historyHeightLimit)
             let conversationHeight = conversationVisible ? max(0, conversationPanelHeight - rowHeight) : 0
             let availableSurface = CGRect(x: frame.midX - width / 2,
                 y: state.settingsExpanded ? viewport.minY : frame.minY,
@@ -488,6 +494,14 @@ public struct NativeMokuDock: View {
                 dragging: executionPlacement?.dragging == true, inactive: immediate,
                 composer: state.composerGeneration, reading: readingSeat)
             ZStack(alignment: .topLeading) {
+                if supportsHistoryMotion {
+                    NativeMokuHistoryGlass(surface: surface.offsetBy(dx: -destination.offset, dy: 0), canvas: geometry.size,
+                        envelope: CGSize(width: frame.width, height: historyHeightLimit),
+                        animates: conversationVisible || state.retiringInput == .conversation, regions: state.swipeRegions)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                        .transition(.identity)
+                }
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight,
                     decorationPadding: placement.decorationPadding, settingsSize: settingsSize,
@@ -720,7 +734,8 @@ public struct NativeMokuDock: View {
                     state.dismissTalk()
                 } : nil,
                 isInside: { point in
-                    NativeMokuOutsideClick.isInside(point: CGPoint(x: point.x + horizontalOffset, y: point.y),
+                    if let inside = travelHost?.view?.containsHistory(at: point) { return inside }
+                    return NativeMokuOutsideClick.isInside(point: CGPoint(x: point.x + horizontalOffset, y: point.y),
                         dockRects: state.dockHitRects)
                         || state.dockMentionHitRect?.contains(point) == true
                 },
@@ -986,7 +1001,7 @@ public struct NativeMokuDock: View {
                            "Click to type or right-click for messages")
                 : localize("点击打开输入框", "Click to type"))
         .accessibilityIdentifier("moku-capsule")
-        .modifier(VoiceDock(voice: voice, scene: state,
+        .modifier(VoiceDock(voice: voice, scene: state, historyMaterial: supportsHistoryMotion,
             pressArea: voicePressArea(center: CGPoint(x: faceCenter.x, y: surface.height - faceCenter.y))))
     }
 

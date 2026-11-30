@@ -328,6 +328,18 @@ expanding shell clips the reader during travel. Execution links reserve their
 full inline dimensions in that pass. Their solid native buttons mount as the
 row approaches the viewport or accessibility visits its text. The measured document height fits the panel up to its cap, and the inset below the final bubble anchors the end of even a reply taller than the window. The reader stays mounted through subsequent size changes until the visit ends.
 
+For an ordinary Overview conversation, the [history material](NativeMokuHistoryGlass.swift)
+uses a dedicated native layer for the fold. The Dock hides the resting SwiftUI
+material while that layer presents the same live glass style. Core Animation scales
+the glass about its bottom center and draws the lower rim at its normal line width. One continuous rounded mask clips both the material and the full-size
+reader. The presented contour owns pointer hits during the fold. New page heights
+and reversals add to the running spring. At rest, the Dock releases the mask and
+shows the full SwiftUI material and rim at their actual bounds. A window
+resize settles the fold immediately. Plain editor layout, Landing, reader travel,
+Voice, running feedback and Reduce Motion use their own existing presentation.
+TextKit fitting, link admission and scroll positioning run on the main thread.
+Visible shell motion can continue between those layout commits.
+
 The resident eyes stay on the bottom row as they move between the centered capsule and the editor seat. On dismissal to the centered capsule, message and editor ink retire together before the eyes cross the input seat. Expression changes and blinks retain their own clock. The [opening replay and benchmark](../../../../../demos/moku-landing/README.md#chief-bar-opening) measure the reading position, visible response, time to the latest line and pauses during expansion.
 
 Solid blue user messages appear on the right and solid gray Chief messages on the left. Each balloon keeps its fill as it scrolls. Increased Contrast darkens the outgoing blue. Message text is 15 points. Within an exchange, adjacent balloons have 7 points between their bounds for one speaker and 14 points when the speaker changes. Only the last balloon in a run has a tail. A centered local day and time heads each page, each calendar day and each exchange after a gap of at least 15 minutes. The heading uses 12-point light text on a small opaque dark capsule for consistent contrast over both glass and the Reduce Transparency fallback. A new date heading within a page has 20 points of space above it. The message list scrolls vertically. Each balloon exposes its date and time to accessibility and on hover. The visual reference is [Messages on iOS 27](https://support.apple.com/guide/iphone/send-and-reply-to-messages-iph82fb73ba3/27/ios/27).
@@ -548,9 +560,9 @@ control at its invisible destination.
 Switching columns can also change input width. The editor adopts that width
 once, inside its own geometry group, while the shell retains its existing size
 and vertical animation. The eyes and Harness mark flip in a single shell-local seat.
-The live glass, mark and editor share the shell's bottom-anchored SwiftUI
-layout through Landing, Overview and reader transitions. A busy main thread
-can delay shell layout. The complete Dock owns its
+The mark and editor share the bottom-anchored SwiftUI layout. The glass follows
+that layout on Landing and reader visits. Ordinary Overview history uses the
+[compositor fold](#chief-bar-conversation). The complete Dock owns its
 state and geometry within one hosting tree, including Settings height
 preferences and input hit regions.
 The hosting root stays fixed while observable content carries outer updates;

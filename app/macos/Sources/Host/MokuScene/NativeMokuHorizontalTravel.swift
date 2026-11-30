@@ -27,8 +27,7 @@ extension EnvironmentValues {
 /// Preserve the Dock's hosting root and update its observable content. Replacing
 /// rootView during an outer update can settle the shell's layout while its face
 /// is still animating in the previous coordinate space.
-/// The compositor owns column travel and the compact reading-seat descent;
-/// SwiftUI retains shell resizing, composer expansion and identity animation.
+/// Its surface also hosts the bottom-anchored material while Overview history opens or closes.
 struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
     @ViewBuilder var content: Content
     func makeNSView(context: Context) -> MokuHorizontalTravelView { MokuHorizontalTravelView() }
@@ -52,6 +51,36 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
 @MainActor final class MokuHorizontalTravelView: NSView, CAAnimationDelegate {
     private let surface = MokuHorizontalSurfaceView()
+    private weak var historyAperture: CALayer?
+
+    weak var historySeat: NativeMokuHistoryGlass.SeatView? {
+        didSet { historySeat?.material.isHidden = historyAperture != nil }
+    }
+
+    func beginHistoryFlight(aperture: CALayer) {
+        surface.layer?.mask = aperture
+        historyAperture = aperture
+        historySeat?.material.isHidden = true
+    }
+
+    func endHistoryFlight(aperture: CALayer) {
+        guard historyAperture === aperture else { return }
+        surface.layer?.mask = nil
+        historyAperture = nil
+        historySeat?.material.isHidden = false
+    }
+
+    func containsHistory(at point: CGPoint) -> Bool? {
+        guard let mask = historyAperture else { return nil }
+        let frame = (mask.presentation() ?? mask).frame
+        return NativeMokuCapsuleLayout.shape.path(in: frame).contains(point)
+    }
+
+    func containsHistory(atWindowPoint point: CGPoint, in window: NSWindow) -> Bool? {
+        guard self.window === window else { return nil }
+        return containsHistory(at: surface.convert(point, from: nil))
+    }
+
     private var hosting: NSHostingView<MokuHorizontalContent>?
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
@@ -200,6 +229,12 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
                 $0.contains(local) || $0.offsetBy(dx: visible.x, dy: visible.y).contains(local)
             }) ? self : nil
         }
+        if let inside = containsHistory(at: surface.convert(point, from: superview)) {
+            guard inside else { return nil }
+            // Already visible shell may lead the main-thread controls. A press
+            // in that space belongs to the Bar and must not open a card below.
+            return super.hitTest(point) ?? self
+        }
         guard hitRects.contains(where: { $0.contains(local) }),
               let hit = super.hitTest(point), hit !== self, hit !== surface else { return nil }
         return hit
@@ -214,6 +249,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
         heldLift = 0
         activeAxes.removeAll()
         surface.layer?.removeAllAnimations()
+        if let historyAperture { endHistoryFlight(aperture: historyAperture) }
         hosting?.removeFromSuperview(); hosting = nil; contentState = nil
     }
 }

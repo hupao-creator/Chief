@@ -123,6 +123,7 @@ struct NativeOverviewScrollInput: NSViewRepresentable {
                   NSEvent.pressedMouseButtons == 0 else { return false }
             let location = windowPoint(point)
             guard bounds.intersection(visibleRect).contains(convert(location, from: nil)),
+                  swipeActions?.regions.containsBar(location, in: window) != true,
                   regions?.contains(location, in: window) != true else { return false }
             // Public AppKit fallback for native editors/embedded scrolling views.
             guard let content = window.contentView else { return false }
@@ -142,7 +143,7 @@ struct NativeOverviewScrollInput: NSViewRepresentable {
             let point = event.locationInWindow
             let contentPoint = content.convert(point, from: nil)
             guard content.bounds.contains(contentPoint),
-                  !actions.regions.bar.contains(point, in: window),
+                  !actions.regions.containsBar(point, in: window),
                   !actions.regions.voice.contains(point, in: window),
                   !actions.regions.controls.contains(point, in: window) else { return false }
             // A long Talk or another vertically overflowing native viewport
@@ -167,7 +168,7 @@ struct NativeOverviewScrollInput: NSViewRepresentable {
                     (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
                 if secondary, let actions = swipeActions, window.isVisible,
                    !actions.regions.voice.contains(event.locationInWindow, in: window),
-                   actions.regions.bar.contains(event.locationInWindow, in: window),
+                   actions.regions.containsBar(event.locationInWindow, in: window),
                    actions.openConversation() { return nil }
                 return event
             }

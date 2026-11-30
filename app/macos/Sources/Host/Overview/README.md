@@ -258,7 +258,7 @@ A vertically dominant unmodified line-wheel event steps the same list.
 
 The background, cards, carousel cover and filter controls accept these gestures.
 Horizontal starts retain their original owner through reversals. The
-[Chief Bar](../MokuScene/README.md#chief-bar-conversation) opens its conversation on secondary click and excludes filter swipes. Vertically
+[Chief Bar](../MokuScene/README.md#chief-bar-conversation) opens its conversation on secondary click and excludes filter swipes. During a history fold, both gestures use the Bar’s visible rounded outline. Vertically
 overflowing native viewports keep scrolling at either limit. Editing,
 interventions, onboarding, Settings, readers and collection panels keep their input.
 
