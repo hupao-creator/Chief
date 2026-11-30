@@ -32,7 +32,8 @@ and a loopback peer. The workspace starts empty, creates its first Agent cards,
 opens the dispatch row for editing, hovers the compact capsule and focuses its Stop button, reverses a
 fold and presses Stop via its unique AX control. A second running Chief turn on the populated Overview
 exercises click-to-open, Escape, outside click and a 120ms Compose reversal.
-Two completed card visits use the reader's Close control. A held follow-up
+The isolated Tag Agent files both completed cards. The replay opens their
+semantic inbox and uses the reader's Close control on both visits. A held follow-up
 then opens in the right-hand Execution sidecard. Its return recording starts
 with the editor settled beneath that column and ends on Overview after Close.
 The peer releases the same execution to finish after the return. The mounted preview
@@ -534,8 +535,10 @@ two CAFs with `--expect-unavailable-sounds` also requires silence throughout.
 ## Pending send replay
 
 Build the preview as above and run the executable with `--replay-send` under
-the shared desktop verification lease. Its panel cannot become key or main and ignores system pointer input. It mounts the pinned
-Thread composer with the editor's normal text input settings. The fixture
+the shared desktop verification lease. Its panel cannot become key or main and ignores system pointer input.
+The fixture selects the pinned Thread composer before mounting the panel so
+the editor receiving the first Send also receives the following insertion.
+It uses the editor's normal text input settings. The fixture
 delivers local AppKit mouse events to Send, Return to the native editor, and
 marked text and commits through the NSTextInputClient interface. It supplies
 the admission result. It never opens a Runtime connection.
