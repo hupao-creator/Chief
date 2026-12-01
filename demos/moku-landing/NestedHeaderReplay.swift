@@ -1042,9 +1042,11 @@ private final class WheelSample: NSEvent {
             // The center of the compact seat stays inside the folding glass.
             var reversals = [[String: String]]()
             @MainActor func noteReversal(_ point: String) {
+                let scroll = nativeTranscript()
                 reversals.append(["at": point, "mounted": scene.mountedConversation?.readerID.uuidString ?? "",
                                   "anchored": scene.anchoredConversationReader?.uuidString ?? "",
-                                  "nativeGap": nativeTranscript().map { String(describing: bottomGap($0)) } ?? "unmounted"])
+                                  "nativeView": scroll.map { String(describing: ObjectIdentifier($0)) } ?? "unmounted",
+                                  "nativeGap": scroll.map { String(describing: bottomGap($0)) } ?? "unmounted"])
             }
             @MainActor func reverseFold() async throws {
                 let closingSeat = monitor.windowPoint(CGPoint(x: scene.capsuleFrame.midX, y: scene.capsuleFrame.maxY - 22))
@@ -1061,7 +1063,9 @@ private final class WheelSample: NSEvent {
             }
             try await reverseFold()
             let reopenedReader = try await captureViewport("fold-reversal")
-            guard reopenedReader === anchoredReader else { throw ReplayError("Rebuilt the fitted reader during a reversal") }
+            guard reopenedReader === anchoredReader else {
+                throw ReplayError("Fitted reader changed from \(ObjectIdentifier(anchoredReader)) to \(ObjectIdentifier(reopenedReader)) during reversal")
+            }
             let scrollClip = reopenedReader.contentView
             let reversalPoint = scrollClip.convert(CGPoint(x: scrollClip.bounds.midX, y: scrollClip.bounds.midY), to: nil)
             try await postScroll(window, reversalPoint, y: 800, phase: .began)

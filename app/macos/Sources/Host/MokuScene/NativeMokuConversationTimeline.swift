@@ -14,6 +14,7 @@ struct NativeMokuConversationTimeline: View {
     var workspace: NativeWorkspaceModel?
     let maximumHeight: CGFloat
     let revision: NativeMokuConversationRevision?
+    let interactive: Bool
     let showEarlier: (JSONText) -> Void
     let showNewer: (() -> Void)?
     @Environment(\.calendar) private var calendar
@@ -64,6 +65,8 @@ struct NativeMokuConversationTimeline: View {
                         }
                         Color.clear.frame(height: 12).id(TimelineEnd.bottom)
                     }
+                    // Keep the scroll container mounted while its document controls are inactive.
+                    .disabled(!interactive)
                     .scrollTargetLayout()
                     .frame(width: width, alignment: .leading)
                     .padding(.top, 12)

@@ -79,7 +79,7 @@ struct NativeMokuConversationReader: View {
         ZStack {
             if let reader {
                 NativeMokuConversation(presentation: presentation, owner: source.owner, readingSize: viewport,
-                    maximumHeight: limit.height, visible: visible)
+                                       maximumHeight: limit.height, interactive: visible)
                     .onPreferenceChange(NativeMokuConversationFit.self) { revision in
                         let next = revision.map { FittedPage(reader: reader, revision: $0) }
                         guard next != fitted, next != nil || fitted?.reader == reader else { return }
@@ -98,7 +98,6 @@ struct NativeMokuConversationReader: View {
                     .id(source.owner)
                     .id(reader)
                     .transaction { $0.animation = nil }
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
                     .clipped()
                     .padding(.bottom, rowHeight)
                     .transition(.identity)
@@ -106,7 +105,7 @@ struct NativeMokuConversationReader: View {
         }
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
-        .disabled(!visible)
+        .accessibilityHidden(!visible)
         .animation(nil, value: visible)
         .background {
             if let reader, let fitted, fitted.reader == reader {

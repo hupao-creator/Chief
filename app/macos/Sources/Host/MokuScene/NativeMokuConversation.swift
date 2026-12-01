@@ -112,26 +112,25 @@ struct NativeMokuConversation: View {
     let owner: JSONText
     let readingSize: CGSize
     let maximumHeight: CGFloat
-    let visible: Bool
+    let interactive: Bool
     @State private var cursors: [JSONText] = []
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(spacing: 0) {
-            ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese,
-                                 maximumHeight: maximumHeight,
-                                 showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
-                .id(cursors.last)
-            // Keep the native seam's height in the capped scroll viewport.
-            Divider().hidden().reportMokuConversationHeight()
+        Color.clear.overlay(alignment: .bottom) {
+            VStack(spacing: 0) {
+                ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese,
+                                     maximumHeight: maximumHeight, interactive: interactive,
+                                     showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
+                    .id(cursors.last)
+                // Keep the native seam's height in the capped scroll viewport.
+                Divider().hidden().reportMokuConversationHeight()
+            }
+            .frame(width: readingSize.width, height: readingSize.height)
         }
-        // The accessibility container belongs to the fitted document. The shell can
-        // propose zero height while folded and clips the reader separately as it opens.
-        .frame(width: readingSize.width, height: readingSize.height)
-        .accessibilityElement(children: visible ? .contain : .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(chinese ? "与 Chief 的对话" : "Conversation with Chief")
         .accessibilityIdentifier("moku-conversation")
-        .accessibilityHidden(!visible)
     }
 
     private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
@@ -144,6 +143,7 @@ private struct ConversationMessages: View {
     let before: JSONText?
     let chinese: Bool
     let maximumHeight: CGFloat
+    let interactive: Bool
     let showEarlier: (JSONText) -> Void
     let showNewer: () -> Void
     @State private var page: NativeMokuConversationPage?
@@ -167,7 +167,7 @@ private struct ConversationMessages: View {
             if failure == nil, pageResolved,
                let page = displayedPage, !page.messages.isEmpty || showsTyping {
                 NativeMokuConversationTimeline(page: page, showsTyping: showsTyping, workspace: presentation.workspace,
-                                               maximumHeight: maximumHeight, revision: revision,
+                                               maximumHeight: maximumHeight, revision: revision, interactive: interactive,
                                                showEarlier: showEarlier, showNewer: before == nil ? nil : showNewer)
             } else {
                 VStack(spacing: 0) {
@@ -178,6 +178,7 @@ private struct ConversationMessages: View {
                             .buttonStyle(.plain).font(.caption).padding(8)
                     }
                 }
+                .disabled(!interactive)
                 .padding(.vertical, 12)
                 .fixedSize(horizontal: false, vertical: true)
                 .reportMokuConversationHeight()
