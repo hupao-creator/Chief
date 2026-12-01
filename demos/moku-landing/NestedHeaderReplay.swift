@@ -839,6 +839,16 @@ private final class WheelSample: NSEvent {
             return
         }
 #if CHIEF_IDLE_READER_REPLAY
+        func checkSystemTree(_ phase: String) async throws {
+            guard CommandLine.arguments.contains("--system-accessibility") else { return }
+            try Data().write(to: directory.appending(path: "ax-\(phase).request"), options: .atomic)
+            let report = directory.appending(path: "ax-\(phase).json")
+            try await wait("System AX client did not report the \(phase) window", timeout: .seconds(15)) {
+                FileManager.default.fileExists(atPath: report.path)
+            }
+            let result = try JSONSerialization.jsonObject(with: Data(contentsOf: report)) as? [String: Any]
+            guard result?["passed"] as? Bool == true else { throw ReplayError("Unexpected system AX tree in the \(phase) window") }
+        }
         func idleReader(_ phase: String) async throws -> (NativeMokuSceneState.IdleConversationLayout, NSScrollView) {
             do {
                 try await wait("Idle Overview never committed its latest page during \(phase)", timeout: .seconds(8)) {
@@ -860,6 +870,7 @@ private final class WheelSample: NSEvent {
             return (receipt, scroll)
         }
         let (firstLayout, hiddenReader) = try await idleReader("first visit")
+        try await checkSystemTree("folded")
         guard await client.latestConversationReaders() == 1 else { throw ReplayError("Expected one idle latest-page subscription") }
         if linkedPage {
             guard let text = descendant(MarkdownTextView.self, in: hiddenReader, matching: { !$0.showsLinkControls }),
@@ -955,6 +966,9 @@ private final class WheelSample: NSEvent {
                 }
                 samples.append(["firstExecutionLinkVisible": true])
             }
+#if CHIEF_IDLE_READER_REPLAY
+            try await checkSystemTree("reading")
+#endif
             let oldestVisible = conversationElements(in: window).contains { row in
                 row.id == "moku-conversation-message" && (row.value + row.label).contains("Message 0\n") &&
                     screenClip.contains(CGPoint(x: row.frame.midX, y: row.frame.midY))

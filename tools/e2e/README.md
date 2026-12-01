@@ -714,6 +714,9 @@ the reading position across a content revision and window resize. The idle
 visit checks the actual scroller and native layout commit on both sides of the
 first press. It also checks hidden focus and accessibility, a same-ID correction,
 and an early Control-click after resizing the window and changing the draft.
+The optional `--system-accessibility` probe reads the folded and open trees using
+the system AX API from a trusted shell. The replay still delivers input through
+the window's AppKit mouse events.
 Its window movie supports frame-by-frame review of
 the eyes, composer and transcript during expansion and dismissal.
 

@@ -245,6 +245,7 @@ python3 demos/moku-landing/verify_header.py --completed-card --output .build/com
 
 ```sh
 python3 demos/moku-landing/verify_header.py --conversation-opening --output .build/chief-bar-opening
+python3 demos/moku-landing/verify_header.py --conversation-opening --linked-page --system-accessibility --output .build/chief-bar-opening-ax
 ```
 
 The replay right-clicks the production Chief Bar. It checks the first visit
@@ -265,6 +266,14 @@ An appended reply must extend the document while preserving the reading offset,
 and shrinking the window must also preserve that offset.
 Scrolling to the beginning must reveal the first message. The earlier and newer
 page controls must reach the preceding page and return to the newest reply.
+
+`--system-accessibility` starts a read-only client from a shell with macOS
+Accessibility access. It verifies the replay process identity before reading
+its windows. The folded Bar must appear without any conversation elements.
+After scrolling to the first message, the client must find the conversation,
+its messages and the earlier-page button. `ax-folded.json` and `ax-reading.json`
+record the system roles. An in-process query alone can omit SwiftUI elements
+on a Mac with no accessibility client attached.
 
 `conversation-opening.mp4` records the opening and outside-click dismissal.
 The compact-editor visit includes a two-second reading pause before dismissal.
