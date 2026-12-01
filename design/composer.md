@@ -76,6 +76,12 @@ its return to a visible card begins after the eyes settle.
 The editor reveals its input ink at its settled position during expansion.
 See the [Dock contract](../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer).
 
+The Agent editor starts directory discovery when a focused caret enters an
+eligible `@` query. A highlighted result removes that query and adds its
+directory in one durable edit. The caret returns to the start of the query and
+the surrounding text stays in place. Typing further in the same menu filters
+the loaded candidates. A new menu requests a fresh catalog.
+
 Native horizontal travel retains the current position on retargeting and moves
 directly to the committed destination column. A route owns column markers;
 outgoing markers cannot overwrite incoming geometry. Resize, dragging and

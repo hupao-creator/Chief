@@ -714,7 +714,7 @@ public struct NativeMokuDock: View {
             state.cancelComposerFocusRequest()
             focusGeneration = nil
         }
-        .task(id: "\(state.composerGeneration):\(mentionsEnabled)") {
+        .task(id: "\(state.composerGeneration):\(mentionsEnabled):\(mentionsEnabled && directoryMentions.wantsCandidates ? directoryMentions.completionVisit : 0)") {
             await directoryMentions.load(enabled: mentionsEnabled, using: loadMentionDirectories)
         }
         // Keep the override local: a preferredColorScheme would also recolor
