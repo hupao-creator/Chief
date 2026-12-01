@@ -60,7 +60,10 @@ The Dock uses one persistent character/eyes owner and one glass shell. The
 168×44pt resident capsule, expanded editor, Agent directory suggestions and
 actions share production layout. Below 260pt available width, the editor gets the top
 row and the identity, attachment and action seats share the bottom row without
-replacing the NSTextView. The editor remains
+replacing the NSTextView. Each measured execution column retains the scene width
+that produced its coordinates. On window resize the trailing sidecard keeps
+its right margin and the main column keeps its leading edge until the new
+column measurement arrives. The editor remains
 scrollable and the shell stays within the viewport. Closing the bottom Overview
 input fades the draft as the capsule starts to fold. The native editor stays
 mounted for the 420ms return and keeps its selection for reopening.

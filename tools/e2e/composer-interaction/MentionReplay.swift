@@ -58,6 +58,20 @@ import SwiftUI
     input.insertText("🙂 before  after", replacementRange: NSRange(location: 0, length: 0))
     try await Task.sleep(for: .milliseconds(160))
     try require(visits == 0, "Opening or typing an ordinary follow-up requested the catalog")
+    let selection = NSRange(location: 3, length: 3)
+    input.setSelectedRange(selection)
+    func rowsApart() -> Bool? {
+        guard let button = descendant(root, matching: { (button: NSButton) in button.identifier?.rawValue == "moku-send" }) else { return nil }
+        let text = input.convert(input.visibleRect, to: nil), action = button.convert(button.bounds, to: nil)
+        return text.midY - action.midY > 18
+    }
+    panel.setContentSize(NSSize(width: 244, height: 420))
+    try await awaitState("A genuinely narrow Dock did not put its editor above Send") { rowsApart() == true }
+    panel.setContentSize(NSSize(width: 720, height: 420))
+    try await awaitState("The wide Dock did not restore its input row") { rowsApart() == false }
+    try require(editor() === input && panel.firstResponder === input && input.selectedRange() == selection && visits == 0,
+                "Width changes replaced the focused editor, selection or ordinary input policy")
+    print("Passed genuine 244 pt compact and 720 pt ordinary Dock rows with the same focused editor and selection.")
     let prefix = "🙂 before "
     let caret = prefix.utf16.count
     var observations: [[String: Any]] = []

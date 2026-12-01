@@ -110,6 +110,11 @@ sphere artwork or palette is loaded. Agent detail retains its actual Harness
 logo; Overview input reserves the eye seat. The Stop control remains
 at the trailing edge with its existing cancellation and accessibility semantics.
 
+The execution marker publishes its column together with the width of the scene
+used for conversion. During window resize the Dock keeps the trailing inset of
+a sidecard and the leading edge of the main column while the reading host
+updates its marker. The measured column determines the settled editor layout.
+
 The shared input row places the attachment plus immediately to the right of
 the identity seat. Below 260pt the editor takes the upper row and the plus
 stays beside the identity on the lower row. A primary click or accessibility press opens

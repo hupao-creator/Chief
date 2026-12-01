@@ -434,7 +434,7 @@ public struct NativeMokuDock: View {
             // the target execution column. Stacked layouts share its full width.
             let requestedFrame = state.readingPanelVisible && threadID != nil && !state.settingsOpen
                 && executionPlacement?.threadID == threadID
-                ? executionPlacement?.frame : nil
+                ? executionPlacement?.frame(in: geometry.size.width) : nil
             let immediate = scenePhase != .active
             let readingSeat = state.readingPanelVisible || returningHarness
             let holdingColumn = !expanded && (!shellIsCompact || returningHarness) && !immediate
@@ -558,6 +558,7 @@ public struct NativeMokuDock: View {
                     onSettled: { arrived in
                         settledDestination = arrived
                         guard arrived.frame == requestedFrame,
+                              requestedFrame == nil || requestedFrame == executionPlacement?.frame,
                               state.composerGeneration == arrived.composer else { return }
                         executionPlacement?.completeTravel(revision: arrived.revision)
                     })

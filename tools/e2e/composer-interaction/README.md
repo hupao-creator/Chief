@@ -18,6 +18,8 @@ body, caret and reopened draft after Undo and Redo in `editor-history.json`.
 The Agent editor loads directories from the local Runtime. The profile has
 1,024 single-line Claude histories. The replay changes one history between
 visits, selects the matching folder with Tab and checks the UTF-16 caret.
+It also resizes the mounted input to 244 and 720 pt, checks the text and Send
+button positions, and retains the same focused text view and selection.
 `completion.json` records elapsed time from inserting each `@` to observing
 the candidate button with a nonempty accessibility frame in the mounted Dock.
 The panel sits offscreen and the observation is polled every 10 ms.
