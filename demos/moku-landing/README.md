@@ -302,6 +302,9 @@ and physical footprint from catalog installation through seven idle seconds.
 `before-press.json` records whether a fitted native scroller was mounted
 before each visit and whether the open panel uses that instance. These
 samples cover the replay process on this Mac.
+The [idle history measurements](evidence/conversation-opening/idle-layout.md)
+pair these samples with the same-reader checks, per-press displayed response
+and final-line times.
 The clock starts just before posting the right mouse-down event. The collector compares
 each frame with the resting Bar and the final line of the settled reply, which
 Vision locates after capture. It records the longest visible pause in the
