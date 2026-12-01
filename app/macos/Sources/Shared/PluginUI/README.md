@@ -237,6 +237,11 @@ Hosts can set `placeholderLineLimit` independently of the multiline draft editor
 Moku uses one line with tail truncation and trailing editor clearance; the optional
 placeholder icon retains its fixed square seat when the text is compressed.
 
+The shared composer admits a text part up to 1,000,000 UTF-16 units after
+boundary trimming. A catalog path rendered as Chief text counts toward that
+part. Directory mentions and file parts are separate. An oversized draft
+remains editable and durable while Send and Return are unavailable.
+
 ## Harness transcript
 
 The five Harness plugins supply ordered semantic items to `ThreadTranscriptLayout`.

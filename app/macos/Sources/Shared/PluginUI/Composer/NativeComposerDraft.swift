@@ -91,6 +91,7 @@ public final class NativeComposerDraft {
     @ObservationIgnored private var activeImport: AttachmentImport?
     @ObservationIgnored private let lifetime = PluginLifetime()
     @ObservationIgnored private let services: NativeComposerServices
+    private let destination: NativeComposerSubmissionPolicy.Destination
     @ObservationIgnored private let persistence: NativeComposerDraftPersistence?
     @ObservationIgnored private var attachmentOwner: RuntimeAttachmentOwner?
     @ObservationIgnored private var restoring = false
@@ -103,7 +104,9 @@ public final class NativeComposerDraft {
     @ObservationIgnored private var remoteDiscardEnabled = true
     @ObservationIgnored private var directoryRevisions: [JSONText: UUID] = [:]
 
-    public init(services: NativeComposerServices, persistence: NativeComposerDraftPersistence? = nil) {
+    public init(services: NativeComposerServices, persistence: NativeComposerDraftPersistence? = nil,
+                destination: NativeComposerSubmissionPolicy.Destination = .agent) {
+        self.destination = destination
         self.services = services; self.persistence = persistence
         restoring = true
         do {
@@ -124,10 +127,15 @@ public final class NativeComposerDraft {
         Self.owners.append(WeakDraft(self))
         loadPreviews(attachments)
     }
+    public var exceedsTextLimit: Bool {
+        NativeComposerSubmissionPolicy.exceedsTextLimit(text: text, directories: directories, destination: destination)
+    }
+
     public var canSubmit: Bool {
         !isDisposed && !importing && !submitting && !clearing && pending == nil && cleanupReceipt == nil && composingEditor == nil
             && !editors.allObjects.contains { $0.active == true && $0.editor?.hasMarkedText() == true }
-            && NativeComposerSubmissionPolicy.canSubmit(text: text, attachments: attachments, directories: directories)
+            && NativeComposerSubmissionPolicy.canSubmit(text: text, attachments: attachments, directories: directories,
+                                                      destination: destination)
     }
     public func clearError() { operationError = nil }
 

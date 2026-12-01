@@ -486,7 +486,8 @@ and the dimmed arrow at rest. The fixture uses an in-memory directory.
 
 The Chief input replay also reopens the durable draft after each edit, exercises
 installed inline previews, conflicting editors, failed preview publication and
-retry, a pending send and a cross-scope move.
+retry, a pending send and a cross-scope move. Its Agent and Chief text cases
+check the UTF-16 boundary against the editor and serialized parts.
 
 Add `--verify-actions` to `--replay-chief-input` to check the single 32pt Send/Stop seat in the mounted
 Overview editor, including control labels, enabled state, mouse clicks, AXPress

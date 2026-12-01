@@ -303,7 +303,7 @@ public struct NativeMokuDock: View {
     }
     private var overviewComposerAction: NativeOverviewComposerAction? {
         guard state.overviewVisible, !state.readingPanelVisible, threadID == nil, sidecardComposer == nil else { return nil }
-        guard running, !draft.canSubmit else { return .send }
+        guard running, !draft.canSubmit, !draft.exceedsTextLimit else { return .send }
         return ordinaryOverviewDock ? .dockStop : .stop
     }
     private var stopControlPresent: Bool {
