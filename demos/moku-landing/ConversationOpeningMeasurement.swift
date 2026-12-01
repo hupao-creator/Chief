@@ -120,6 +120,7 @@ private final class OpeningFrames: NSObject, SCStreamOutput, @unchecked Sendable
 }
 
 @MainActor func measureConversationOpening(window: NSWindow, directory: URL, visit: Int, ending: String,
+                                           prepareWindow: () async throws -> Void,
                                            open: () async throws -> Void) async throws {
     guard let target = try await SCShareableContent.currentProcess.windows.first(where: { $0.windowID == window.windowNumber })
     else { throw OpeningMeasurementError("Missing replay window") }
@@ -149,6 +150,9 @@ private final class OpeningFrames: NSObject, SCStreamOutput, @unchecked Sendable
     defer { heartbeat.invalidate() }
     let input: Double
     do {
+        // Starting ScreenCaptureKit can change the key window. Acquire the
+        // replay window before capturing the resting frames or starting the clock.
+        try await prepareWindow()
         try await Task.sleep(for: .milliseconds(250))
         if visit == 1, CommandLine.arguments.contains("--profile-opening") {
             let sample = Process()

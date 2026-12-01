@@ -328,8 +328,9 @@ editor prepares one live latest page after 500 ms of stable layout, including
 before the first history visit. The production reader lays out at the final
 width above the measured draft. Its native viewport fits the document up to
 the panel limit and scrolls to the inset below the last bubble. The compact
-shell commits that layout while the reader is transparent, disabled and hidden
-from accessibility. Preparation leaves the current responder, draft and read
+shell commits that layout while the reader is transparent and hidden from
+accessibility, with hit testing off and its document controls disabled.
+Preparation leaves the current responder, draft and read
 receipts alone. A visible inactive window can prepare the plain draft and reader
 while another app owns the keyboard. Covering the window or leaving Overview
 releases speculative demand.

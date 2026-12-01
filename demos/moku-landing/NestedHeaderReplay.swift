@@ -782,7 +782,7 @@ private final class WheelSample: NSEvent {
             // The resting hit point belongs to the expanded panel. A cold reversal
             // can still be folded when capture begins on a busy native run loop.
             var visibleReader: NSScrollView?
-            try await wait("No visible transcript for \(name), presented=\(scene.conversation?.presented == true), input=\(scene.inputOpen), frame=\(scene.capsuleFrame), mounted=\(nativeTranscript() != nil)", timeout: .seconds(3)) {
+            try await wait("No visible transcript for \(name), presented=\(scene.conversation?.presented == true), key=\(window.isKeyWindow), exposed=\(window.occlusionState.contains(.visible)), frame=\(scene.capsuleFrame)", timeout: .seconds(3)) {
                 guard scene.conversation?.presented == true, let transcript = nativeTranscript() else { return false }
                 let frame = scene.capsuleFrame
                 let point = monitor.windowPoint(CGPoint(x: frame.midX, y: frame.midY))
@@ -834,7 +834,7 @@ private final class WheelSample: NSEvent {
                 let wasAtEnd = beforePress.map { abs(bottomGap($0)) < 2 } ?? false
                 do {
                     try await measureConversationOpening(window: window, directory: directory, visit: visit,
-                        ending: ending, open: open)
+                        ending: ending, prepareWindow: { try await focusReplayWindow(window) }, open: open)
                 } catch {
                     try? await capture(window, to: directory.appending(path: "measurement-failure-\(visit).png"))
                     let gap = nativeTranscript().map { String(describing: bottomGap($0)) } ?? "unmounted"
@@ -1054,11 +1054,14 @@ private final class WheelSample: NSEvent {
             @MainActor func noteReversal(_ point: String) {
                 let scroll = nativeTranscript()
                 reversals.append(["at": point, "mounted": scene.mountedConversation?.readerID.uuidString ?? "",
+                                  "key": String(window.isKeyWindow), "exposed": String(window.occlusionState.contains(.visible)),
+                                  "presented": String(scene.conversation?.presented == true),
                                   "anchored": scene.anchoredConversationReader?.uuidString ?? "",
                                   "nativeView": scroll.map { String(describing: ObjectIdentifier($0)) } ?? "unmounted",
                                   "nativeGap": scroll.map { String(describing: bottomGap($0)) } ?? "unmounted"])
             }
             @MainActor func reverseFold() async throws {
+                try await focusReplayWindow(window)
                 let closingSeat = monitor.windowPoint(CGPoint(x: scene.capsuleFrame.midX, y: scene.capsuleFrame.maxY - 22))
                 noteReversal("before-fold")
                 try await postClick(window, at: outside, holdFor: .milliseconds(10))
@@ -1123,16 +1126,20 @@ private final class WheelSample: NSEvent {
             }
             try await dismiss()
             let (beforeResize, _) = try await idleReader("before resizing")
+            try await focusReplayWindow(window)
             presentation.dockDraft.text = "One\nTwo\nThree\nFour"
             window.setContentSize(CGSize(width: 860, height: 600))
             try await wait("Resize did not retire the prepared layout") {
                 scene.idleConversationLayout == nil && scene.capsuleFrame.midX < 500
             }
             try await postClick(window, at: barPoint(), flags: .control)
+            guard let admitted = scene.conversation, admitted.readerID != beforeResize.reader else {
+                throw ReplayError("Early Control-click did not admit the first press to a fresh reader")
+            }
             try await Task.sleep(for: .milliseconds(550))
-            guard let cold = scene.conversation, cold.presented, cold.layoutCommit != beforeResize.commit,
-                  cold.readerID != beforeResize.reader else { throw ReplayError("Early Control-click lost or reused the obsolete layout") }
             _ = try await captureViewport("early-after-resize", expected: correctedEnding)
+            guard let cold = scene.conversation, cold.id == admitted.id, cold.presented, cold.layoutCommit != beforeResize.commit
+            else { throw ReplayError("Early Control-click lost its admitted visit or reused the obsolete layout") }
             samples.append(["sameRowEditRecommitted": true, "preparedWhileNonKey": true, "earlyControlClickOpened": true,
                             "fourLineDraft": presentation.dockDraft.text])
             try await dismiss()

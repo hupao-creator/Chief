@@ -83,12 +83,15 @@ struct NativeMokuConversationReader: View {
                     .onPreferenceChange(NativeMokuConversationFit.self) { revision in
                         let next = revision.map { FittedPage(reader: reader, revision: $0) }
                         guard next != fitted, next != nil || fitted?.reader == reader else { return }
+                        guard next == nil || owns(reader, layout: layout) else { return }
                         if state.idleConversationLayout?.reader == reader { state.idleConversationLayout = nil }
                         fitted = next
                     }
                     .onPreferenceChange(NativeMokuConversationAtLatestEnd.self) { fitted in
                         // Only this mounted reader can release its seat during a fold.
-                        if fitted { state.anchoredConversationReader = reader }
+                        if fitted {
+                            if owns(reader, layout: layout) { state.anchoredConversationReader = reader }
+                        }
                         else if state.anchoredConversationReader == reader { state.anchoredConversationReader = nil }
                     }
                     .onDisappear {
@@ -111,7 +114,7 @@ struct NativeMokuConversationReader: View {
             if let reader, let fitted, fitted.reader == reader {
                 // Only the native commit stage is replaced when the page or its
                 // geometry changes. The reader and its accessibility tree stay mounted.
-                ConversationEntrance(state: state, source: source, reader: reader)
+                ConversationEntrance(state: state, source: source, reader: reader, ownsReader: { owns(reader, layout: layout) })
                     .id(Commit(reader: reader, layout: layout, viewport: viewport, page: fitted.revision))
             }
         }
@@ -142,12 +145,20 @@ struct NativeMokuConversationReader: View {
             if let visit { state.cancelConversationPreparation(for: visit.id) }
         }
     }
+
+    // SwiftUI may deliver a retiring reader's preferences after a new visit
+    // has taken the seat. Only its current owner can publish a fit or receipt.
+    private func owns(_ reader: UUID, layout: Layout) -> Bool {
+        if let visit = state.mountedConversation { return visit.readerID == reader }
+        return scheduled?.reader == reader && scheduled?.layout == layout
+    }
 }
 
 private struct ConversationEntrance: View {
     let state: NativeMokuSceneState
     let source: NativeMokuSceneState.ConversationSource
     let reader: UUID
+    let ownsReader: () -> Bool
     @State private var committed: NativeMokuSceneState.IdleConversationLayout?
 
     var body: some View {
@@ -156,7 +167,7 @@ private struct ConversationEntrance: View {
         let folded = state.mountedConversation?.presented != true
         let request = state.conversation?.readerID == reader ? state.conversation?.id : nil
         NativeReadingEntranceStage(enabled: folded) {
-            guard state.mountedConversation?.presented != true else { return }
+            guard ownsReader(), state.mountedConversation?.presented != true else { return }
             let receipt = NativeMokuSceneState.IdleConversationLayout(source: source, reader: reader)
             committed = receipt
             if let visit = state.conversation {
