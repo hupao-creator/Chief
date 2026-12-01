@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
+	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/core/store"
 	"github.com/hupao-creator/Chief/internal/services/directorytag"
 )
@@ -49,6 +50,7 @@ func (r *Runtime) threadEvents(tx *store.Tx, old *model.ThreadRecord, next *mode
 			return err
 		}
 	}
+	r.tagThreads.remember(tx, next, record.ID)
 	typeID := "agent"
 	// Retiring a coordinating conversation does not change its subject type.
 	// Ordinary-task subscribers must never interpret old Moku state as a task.
@@ -89,7 +91,7 @@ func (r *Runtime) threadEvents(tx *store.Tx, old *model.ThreadRecord, next *mode
 				return err
 			}
 			if !archived(next) {
-				if err := r.refreshApplicationTagSources(tx); err != nil {
+				if err := r.applyTagSourceChanges(tx, []plugin.ThreadTagSnapshot{{Thread: model.ThreadRef{TypeID: "agent", ThreadID: next.ID}, Tags: threadTags(*next)}}, nil); err != nil {
 					return err
 				}
 			}

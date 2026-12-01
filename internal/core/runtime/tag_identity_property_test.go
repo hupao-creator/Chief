@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -30,6 +31,29 @@ func TestTagIdentityProperties(test *testing.T) {
 		defer db.Close()
 		scope := "/project/Review"
 		r := &Runtime{config: Config{Store: db}}
+		restoredRoot, err := filepath.EvalSymlinks(test.TempDir())
+		check(err)
+		alias := filepath.Join(restoredRoot, "saved ")
+		actual := filepath.Join(restoredRoot, "restored")
+		_, err = db.Update(ctx, func(tx *store.Tx) error {
+			return tx.Put("thread:link", model.ThreadRecord{SessionRecord: model.SessionRecord{ID: "link", Cwd: alias}})
+		})
+		check(err)
+		snap := db.Snapshot()
+		prior, err := r.captureTagStatusbar(snap, alias)
+		check(err)
+		if len(prior.Threads) != 1 {
+			t.Fatal("missing path lost its task", prior)
+		}
+		check(os.Mkdir(actual, 0700))
+		check(os.Symlink(actual, alias))
+		original, err := r.captureTagStatusbar(snap, alias)
+		check(err)
+		restored, err := r.captureTagStatusbar(snap, actual)
+		check(err)
+		if len(original.Threads) != 0 || len(restored.Threads) != 1 || restored.Threads[0].ID != "link" {
+			t.Fatal("restored directory identity", original, restored)
+		}
 		writer := tagsWriteCapability{runtime: r, scope: scope, source: "fixture"}
 		reader := tagsReadCapability{runtime: r, scope: scope}
 		status := func() plugin.TagStatusbar {

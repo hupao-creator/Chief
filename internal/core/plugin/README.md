@@ -58,7 +58,7 @@ runtime task-read capability or exposing a task-enumeration tool to the model.
 
 ## Other plugin categories
 
-Application collections may declare pure `RecordIndex` extractors. The host
+Application collections may declare pure `RecordIndex` extractors. Thread tag extensions name the collection index keyed by ordinary source Thread ID. Incremental effects supply changed live sources and explicit removals. A full effect supplies all live sources. The host
 maintains these against exact immutable snapshots; `Records.LookupIDs` and
 `Records.Count` share the collection-level authority of `Records.List`, while
 avoiding unrelated record-body reads. They add no database or cross-plugin access.

@@ -67,6 +67,8 @@ ordering 仅在增删或顺序变化时生成。精确 source hash 缓存每条�
 的 JSON 与缓存独立持有。普通 telemetry、lifecycle outcome 或其他 collection
 写入不会重新解码或调用无关应用的 projector。
 
+标签改动按来源 Thread ID 查询 Application 声明的反向索引。同一事务命中同一份 Report 多次，只更新一次修订。新增、改写或完整刷新时从手中的记录取得索引键，并与实际记录哈希配对。启动后的首轮完整刷新涵盖没有绑定和已经失联的来源。
+
 ### 后台能力与生命周期
 
 能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot、只读 overview context 和受控 process。

@@ -364,6 +364,15 @@ labels retains the [Thread's classification history](../model/README.md).
 Actual title
 changes emit `thread.title-changed`, independently of execution terminal facts.
 
+The classification index groups ordinary task titles and memberships by exact
+base directory. It reconciles the thread prefix of each requested snapshot,
+including staged writes. The normal writer supplies classification fields with
+the record hash. A cold or raw record supplies these fields once when the index
+first encounters those bytes. Creating an unused tag changes the pool without
+loading task bodies or applying Report updates. A membership edit loads the
+full record only for tasks whose stored names or decorations change.
+
+
 Moku model routing presets are validated settings fields, participate in
 configuration equality, and are captured at execution
 admission. Missing/custom keeps existing manual routing guidance. Selecting a

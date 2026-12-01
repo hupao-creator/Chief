@@ -166,15 +166,13 @@ func (r *Runtime) refreshApplicationTagSources(tx *store.Tx) error {
 	if !ok {
 		return nil
 	}
-	threads, err := readThreads(tx.Snapshot())
+	threads, err := r.tagThreads.selectRows(tx.Snapshot(), "")
 	if err != nil {
 		return err
 	}
-	sources := []plugin.ThreadTagSnapshot{}
+	sources := make([]plugin.ThreadTagSnapshot, 0, len(threads))
 	for _, thread := range threads {
-		if !thread.Moku && !thread.MokuHistory {
-			sources = append(sources, plugin.ThreadTagSnapshot{Thread: model.ThreadRef{ThreadID: thread.ID, TypeID: "agent"}, Tags: threadTags(thread)})
-		}
+		sources = append(sources, plugin.ThreadTagSnapshot{Thread: thread.ref(), Tags: thread.projection()})
 	}
 	return applications.ApplySemanticTags(tx, plugin.SemanticTagEffect{SourceThreads: sources})
 }
@@ -189,18 +187,14 @@ func (c tagsWriteCapability) EnsureInventory(ctx context.Context) error {
 		if tx.Has(tagInventoryKey(scope)) {
 			return nil
 		}
-		threads, err := readThreads(tx.Snapshot())
+		threads, err := r.tagThreads.selectRows(tx.Snapshot(), scope)
 		if err != nil {
 			return err
 		}
-		scoped := []model.ThreadRecord{}
 		for _, thread := range threads {
-			if thread.Moku || thread.MokuHistory || archived(&thread) || directorytag.Scope(thread.Cwd) != scope {
+			if thread.Archived {
 				continue
 			}
-			scoped = append(scoped, thread)
-		}
-		for _, thread := range scoped {
 			if err := r.appendEvent(tx, "thread.inventory", store.Subject{Kind: "thread", ID: thread.ID, TypeID: "agent"}, c.source, map[string]any{"title": thread.Title}, nil); err != nil {
 				return err
 			}
@@ -376,7 +370,7 @@ func (c tagsWriteCapability) apply(tx *store.Tx, op plugin.SemanticTagOperation)
 		if _, count := matchTagKey(pool, current.Name); count > 1 {
 			return nil, ambiguousTag(current.Name)
 		}
-		used, err := tagUsage(tx, scope, current.Name, pool, redirects)
+		used, err := c.tagUsage(tx, scope, current.Name, pool, redirects)
 		if err != nil {
 			return nil, err
 		}
@@ -501,8 +495,7 @@ func (c tagsWriteCapability) apply(tx *store.Tx, op plugin.SemanticTagOperation)
 	return result, nil
 }
 
-// commit applies the final pool and thread assignments atomically. It rebuilds
-// the source snapshots for all scopes so Reports see canonical source tags.
+// Pool, memberships and affected Report sources share one store transaction.
 func (c tagsWriteCapability) commit(tx *store.Tx, previous, pool []tagDefinition, previousRedirects, redirects map[string]*string, assignments []plugin.SemanticTagAssignment) error {
 	if occupiedTagSlots(pool) > maxScopeTags {
 		return fmt.Errorf("tag pool is full: %s", tagNames(pool))
@@ -513,37 +506,46 @@ func (c tagsWriteCapability) commit(tx *store.Tx, previous, pool []tagDefinition
 	for _, entry := range assignments {
 		assigned[entry.Thread] = append([]string{}, entry.Tags...)
 	}
-	threads, err := readThreads(tx.Snapshot())
-	if err != nil {
-		return err
-	}
-	sources := []plugin.ThreadTagSnapshot{}
-	for _, thread := range threads {
-		if thread.Moku || thread.MokuHistory {
-			continue
+	var sources []plugin.ThreadTagSnapshot
+	if len(edits) > 0 || len(assigned) > 0 {
+		rows, err := c.runtime.tagThreads.selectRows(tx.Snapshot(), scope)
+		if err != nil {
+			return err
 		}
-		before := thread
-		if !archived(&thread) && directorytag.Scope(thread.Cwd) == scope {
-			tags := assigned[model.ThreadRef{ThreadID: thread.ID, TypeID: "agent"}]
+		for _, row := range rows {
+			if row.Archived {
+				continue
+			}
+			tags := assigned[row.ref()]
 			var emojis map[string]string
 			if tags == nil {
-				tags, emojis = projectTagEdits(thread, previous, previousRedirects, edits)
+				tags, emojis = projectTagEdits(row, previous, previousRedirects, edits)
 			} else {
 				emojis = tagEmojis(pool, tags)
 			}
-			if !same(tags, thread.Tags) || !same(emojis, thread.TagEmojis) {
-				thread.SetSemanticTags(tags, emojis)
-				thread.Revision++
-				thread.UpdatedAt = max(thread.UpdatedAt, time.Now().UnixMilli())
-				if err := tx.Put("thread:"+thread.ID, thread); err != nil {
-					return err
-				}
-				if err := c.runtime.threadEvents(tx, &before, &thread); err != nil {
-					return err
-				}
+			if same(tags, row.Tags) && same(emojis, row.TagEmojis) {
+				continue
 			}
+			var thread model.ThreadRecord
+			found, err := tx.Get("thread:"+row.ID, &thread)
+			if err != nil {
+				return err
+			}
+			if !found {
+				return errors.New("tag member disappeared from transaction")
+			}
+			before := thread
+			thread.SetSemanticTags(tags, emojis)
+			thread.Revision++
+			thread.UpdatedAt = max(thread.UpdatedAt, time.Now().UnixMilli())
+			if err := tx.Put("thread:"+row.ID, thread); err != nil {
+				return err
+			}
+			if err := c.runtime.threadEvents(tx, &before, &thread); err != nil {
+				return err
+			}
+			sources = append(sources, plugin.ThreadTagSnapshot{Thread: row.ref(), Tags: threadTags(thread)})
 		}
-		sources = append(sources, plugin.ThreadTagSnapshot{Thread: model.ThreadRef{ThreadID: thread.ID, TypeID: "agent"}, Tags: threadTags(thread)})
 	}
 	if err := storeTagPool(tx, scope, previous, pool); err != nil {
 		return err
@@ -551,14 +553,22 @@ func (c tagsWriteCapability) commit(tx *store.Tx, previous, pool []tagDefinition
 	if err := tx.Put(tagRedirectKey(scope), redirects); err != nil {
 		return err
 	}
-	if applications, ok := c.runtime.config.Applications.(interface {
-		ApplySemanticTags(*store.Tx, plugin.SemanticTagEffect) error
-	}); ok {
-		if err := applications.ApplySemanticTags(tx, plugin.SemanticTagEffect{SourceThreads: sources}); err != nil {
-			return err
-		}
+	return c.runtime.applyTagSourceChanges(tx, sources, nil)
+}
+
+func (r *Runtime) applyTagSourceChanges(tx *store.Tx, sources []plugin.ThreadTagSnapshot, removed []model.ThreadRef) error {
+	if len(sources) == 0 && len(removed) == 0 {
+		return nil
 	}
-	return nil
+	r.mu.Lock()
+	applications, ok := r.config.Applications.(interface {
+		ApplySemanticTags(*store.Tx, plugin.SemanticTagEffect) error
+	})
+	r.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	return applications.ApplySemanticTags(tx, plugin.SemanticTagEffect{Partial: true, SourceThreads: sources, Removed: removed})
 }
 
 func (c tagsWriteCapability) classifiable(tx *store.Tx, ref model.ThreadRef) (*model.ThreadRecord, error) {
@@ -828,7 +838,7 @@ func tagEdits(previous, pool []tagDefinition, redirects map[string]*string) map[
 	}
 	return edits
 }
-func projectTagEdits(thread model.ThreadRecord, previous []tagDefinition, redirects map[string]*string, edits map[string]*tagDefinition) ([]string, map[string]string) {
+func projectTagEdits(thread tagThread, previous []tagDefinition, redirects map[string]*string, edits map[string]*tagDefinition) ([]string, map[string]string) {
 	if len(edits) == 0 {
 		return thread.Tags, thread.TagEmojis
 	}
@@ -874,8 +884,8 @@ func projectTagEdits(thread model.ThreadRecord, previous []tagDefinition, redire
 	}
 	return result, emojis
 }
-func tagUsage(tx *store.Tx, scope, name string, pool []tagDefinition, redirects map[string]*string) (int, error) {
-	threads, err := readThreads(tx.Snapshot())
+func (c tagsWriteCapability) tagUsage(tx *store.Tx, scope, name string, pool []tagDefinition, redirects map[string]*string) (int, error) {
+	threads, err := c.runtime.tagThreads.selectRows(tx.Snapshot(), scope)
 	if err != nil {
 		return 0, err
 	}
@@ -885,7 +895,7 @@ func tagUsage(tx *store.Tx, scope, name string, pool []tagDefinition, redirects 
 	}
 	used := 0
 	for _, thread := range threads {
-		if thread.Moku || thread.MokuHistory || archived(&thread) || directorytag.Scope(thread.Cwd) != scope {
+		if thread.Archived {
 			continue
 		}
 		for _, tag := range thread.Tags {

@@ -11,6 +11,12 @@ an absent field and an empty object. A supplied object must map names to
 strings. Explicit null, a non-object value or a non-string entry fails record
 validation.
 
+A tag edit updates each Report bound to a changed source once in the same
+transaction, including older Reports that share a source. A live source with
+empty tags clears its semantic labels. Removing a source clears its directory
+labels and retains its semantic history. A full refresh reconciles every
+source against the current ordinary tasks.
+
 Super Thread Agent's exclusive tool bindings are `create_report`, `list_reports`,
 `read_report` and `update_report`. It uses automatically delivered successful
 execution evidence, saved reports and the scoped title-only inventory described

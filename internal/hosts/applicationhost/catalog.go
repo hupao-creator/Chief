@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -387,11 +389,16 @@ func (h *Host) ApplySemanticTags(tx *store.Tx, effect plugin.SemanticTagEffect) 
 		writer.committedAt = at
 		writer.commandID = commandID
 		writer.source = "tag.agent"
-		records, err := writer.List(definition.CollectionID)
+		records, err := writer.tagEffectRecords(definition, effect)
 		if err != nil {
 			return err
 		}
 		for _, record := range records {
+			if !effect.Partial {
+				if err := writer.rememberTagBindings(definition, record); err != nil {
+					return err
+				}
+			}
 			thread := model.ApplicationThreadRecord{VersionedRecord: record, Ref: model.ThreadRef{ThreadID: record.ID, TypeID: id}}
 			change, err := definition.Tags.Apply(thread, effect)
 			if err != nil {
@@ -419,4 +426,36 @@ func (h *Host) ApplySemanticTags(tx *store.Tx, effect plugin.SemanticTagEffect) 
 		}
 	}
 	return nil
+}
+
+func (r *recordReader) tagEffectRecords(definition plugin.ThreadTypeDefinition, effect plugin.SemanticTagEffect) ([]model.VersionedRecord, error) {
+	if !effect.Partial {
+		return r.List(definition.CollectionID)
+	}
+	ids := map[string]bool{}
+	refs := slices.Clone(effect.Removed)
+	for _, source := range effect.SourceThreads {
+		refs = append(refs, source.Thread)
+	}
+	for _, ref := range refs {
+		matches, err := r.LookupIDs(definition.CollectionID, definition.Tags.SourceIndex(), ref.ThreadID)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range matches {
+			ids[id] = true
+		}
+	}
+	var records []model.VersionedRecord
+	for _, id := range slices.Sorted(maps.Keys(ids)) {
+		record, err := r.Get(definition.CollectionID, id)
+		if err != nil {
+			return nil, err
+		}
+		if record == nil {
+			return nil, fmt.Errorf("missing indexed source record: %s", id)
+		}
+		records = append(records, *record)
+	}
+	return records, nil
 }

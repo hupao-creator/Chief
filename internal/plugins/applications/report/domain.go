@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -578,6 +579,7 @@ func (threadExtensions) Project(record model.ApplicationThreadRecord) (model.Tag
 	}
 	return ProjectTags(value), nil
 }
+func (threadExtensions) SourceIndex() string { return bindingIndex }
 func (threadExtensions) Sources(record model.ApplicationThreadRecord) ([]model.ThreadRef, error) {
 	value, err := ParseData(record.Value)
 	if err != nil {
@@ -605,7 +607,7 @@ func (threadExtensions) Apply(record model.ApplicationThreadRecord, effect plugi
 				source.DirectoryTags = append([]string{}, current.Tags.DirectoryTags...)
 			}
 		}
-		if !live {
+		if !live && (!effect.Partial || slices.Contains(effect.Removed, ref.Thread)) {
 			// A deleted source thread no longer has a directory. Drop the
 			// persisted host-derived label so a stale task-… name cannot survive
 			// forever; semantic labels remain report-authored history.
