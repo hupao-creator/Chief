@@ -19,21 +19,42 @@ private struct Failure: Error, CustomStringConvertible {
     }
 }
 
-@MainActor func control(_ id: String, in root: Any) -> (any NSAccessibilityProtocol)? {
-    guard let node = root as? any NSAccessibilityProtocol else { return nil }
-    if node.accessibilityRole() == .button,
-       [node.accessibilityIdentifier(), node.accessibilityLabel(), node.accessibilityTitle()].contains(id) { return node }
-    for child in node.accessibilityChildren() ?? [] {
-        if let result = control(id, in: child) { return result }
+@MainActor private func walkControls(in root: Any, _ visit: (any NSAccessibilityProtocol) -> Bool) -> (any NSAccessibilityProtocol)? {
+    var seen = Set<ObjectIdentifier>()
+    func walk(_ object: Any) -> (any NSAccessibilityProtocol)? {
+        guard seen.insert(ObjectIdentifier(object as AnyObject)).inserted else { return nil }
+        if let node = object as? any NSAccessibilityProtocol {
+            if visit(node) { return node }
+            for child in node.accessibilityChildren() ?? [] {
+                if let found = walk(child) { return found }
+            }
+        }
+        // The Dock travels inside its own NSHostingView behind a native container.
+        if let view = object as? NSView {
+            for child in view.subviews {
+                if let found = walk(child) { return found }
+            }
+        }
+        return nil
     }
-    return nil
+    return walk(root)
 }
 
-@MainActor func describeControls(in root: Any, depth: Int = 0) -> [String] {
-    guard let node = root as? any NSAccessibilityProtocol, depth < 24 else { return [] }
-    let row = [node.accessibilityRole()?.rawValue, node.accessibilityIdentifier(), node.accessibilityLabel(),
-               node.accessibilityTitle()].compactMap { $0 }.joined(separator: " | ")
-    return [row] + (node.accessibilityChildren() ?? []).flatMap { describeControls(in: $0, depth: depth + 1) }
+@MainActor func control(_ id: String, in root: Any) -> (any NSAccessibilityProtocol)? {
+    walkControls(in: root) { node in
+        node.accessibilityRole() == .button &&
+            [node.accessibilityIdentifier(), node.accessibilityLabel(), node.accessibilityTitle()].contains(id)
+    }
+}
+
+@MainActor func describeControls(in root: Any) -> [String] {
+    var rows: [String] = []
+    _ = walkControls(in: root) { node in
+        rows.append([node.accessibilityRole()?.rawValue, node.accessibilityIdentifier(), node.accessibilityLabel(),
+                     node.accessibilityTitle()].compactMap { $0 }.joined(separator: " | "))
+        return false
+    }
+    return rows
 }
 
 private struct MountedDock: View {

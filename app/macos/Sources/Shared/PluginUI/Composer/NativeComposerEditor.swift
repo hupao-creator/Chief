@@ -367,6 +367,14 @@ struct NativeComposerEditor: NSViewRepresentable {
     private let draftUndo = UndoManager()
     override var undoManager: UndoManager? { draftUndo }
 
+    @objc(undo:) private func undoDraft(_ sender: Any?) {
+        if draftUndo.canUndo { draftUndo.undo() }
+    }
+
+    @objc(redo:) private func redoDraft(_ sender: Any?) {
+        if draftUndo.canRedo { draftUndo.redo() }
+    }
+
     func discardDraftUndo() {
         breakUndoCoalescing()
         draftUndo.removeAllActions()

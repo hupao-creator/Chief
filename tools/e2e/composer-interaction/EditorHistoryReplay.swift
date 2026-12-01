@@ -47,8 +47,13 @@ import SwiftUI
             .write(to: workspace.appendingPathComponent("editor-history.json"), options: .atomic)
     }
     func edit(_ text: String) { input.insertText(text, replacementRange: input.selectedRange()) }
-    func action(_ name: String) throws {
-        try check(NSApp.sendAction(Selector((name + ":")), to: nil, from: panel), "Could not dispatch " + name)
+    func action(_ name: String, expecting text: String) async throws {
+        let selector = Selector((name + ":"))
+        let target = NSApp.target(forAction: selector, to: nil, from: panel)
+        try check(NSApp.sendAction(selector, to: nil, from: panel), "Could not dispatch " + name)
+        try await awaitState("The responder could not \(name) to \(text). Target \(String(describing: target)), typed \(input.string), undo \(input.undoManager?.canUndo == true), redo \(input.undoManager?.canRedo == true)") {
+            input.string == text && draft.text == text
+        }
     }
     let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
         context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
@@ -59,9 +64,9 @@ import SwiftUI
     try await Task.sleep(for: .milliseconds(35))
     try check(input.selectedRange() == .init(location: 2, length: 3) && originalEdit == (try store.load()?.contents.textEditID),
               "A selection or layout change edited the saved body")
-    try action("undo")
+    try await action("undo", expecting: "")
     try checkpoint("ordinary undo", "")
-    try action("redo")
+    try await action("redo", expecting: "ORIGINAL")
     try checkpoint("ordinary redo", "ORIGINAL")
     input.keyDown(with: enter)
     try await awaitState("Return did not open the pending send") { receipt != nil }
@@ -72,9 +77,9 @@ import SwiftUI
     _ = NSApp.sendAction(Selector(("undo:")), to: nil, from: panel)
     try checkpoint("accepted send, empty undo", "")
     edit("NEXT🙂")
-    try action("undo")
+    try await action("undo", expecting: "")
     try checkpoint("successor undo", "")
-    try action("redo")
+    try await action("redo", expecting: "NEXT🙂")
     try checkpoint("successor redo", "NEXT🙂")
 
     input.keyDown(with: enter)
@@ -96,9 +101,9 @@ import SwiftUI
     try await awaitState("Committed candidate did not receive its recovered prefix") { input.string == merged && !input.hasMarkedText() }
     try check(input.selectedRange() == .init(location: merged.utf16.count, length: 0), "Recovered UTF-16 caret is misplaced")
     try checkpoint("committed candidate", merged)
-    try action("undo")
+    try await action("undo", expecting: "NEXT🙂")
     try checkpoint("undo recovered successor", "NEXT🙂")
-    try action("redo")
+    try await action("redo", expecting: merged)
     try checkpoint("redo recovered successor", merged)
     // A second live writer can update chips or replace the same UTF-16 body.
     // Their distinct edit identities determine which native history survives.
@@ -119,10 +124,10 @@ import SwiftUI
         try checkpoint(replaceBody ? "peer body" : "peer chip", "same text")
         try check(input.undoManager?.canUndo == !replaceBody, "Peer edit kept the wrong undo range")
         if !replaceBody {
-            try action("undo")
+            try await action("undo", expecting: "")
             try checkpoint("chip survives native undo", "")
             try check(draft.directories.contains(folder), "Native Undo removed a peer directory")
-            try action("redo")
+            try await action("redo", expecting: "same text")
             try checkpoint("chip survives native redo", "same text")
         }
     }
