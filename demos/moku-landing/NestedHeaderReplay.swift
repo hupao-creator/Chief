@@ -779,12 +779,19 @@ private final class WheelSample: NSEvent {
         }
         var viewports: [CapturedViewport] = []
         func captureViewport(_ name: String, expected: String = "End of Chief reply") async throws -> NSScrollView {
-            // The resting hit point belongs to the expanded panel. A cold reversal
-            // can still be folded when capture begins on a busy native run loop.
+            try await wait("The admitted visit never presented during \(name)", timeout: .seconds(3)) {
+                scene.conversation?.presented == true
+            }
+            // The reveal starts at the native commit. An early press on a cold
+            // page can spend part of the input-to-capture interval still folded.
+            try await Task.sleep(for: .seconds(NativeMokuCapsuleLayout.overviewExpansionDuration))
             var visibleReader: NSScrollView?
             try await wait("No visible transcript for \(name), presented=\(scene.conversation?.presented == true), key=\(window.isKeyWindow), exposed=\(window.occlusionState.contains(.visible)), frame=\(scene.capsuleFrame)", timeout: .seconds(3)) {
                 guard scene.conversation?.presented == true, let transcript = nativeTranscript() else { return false }
                 let frame = scene.capsuleFrame
+                let edges = [CGPoint(x: frame.minX + 2, y: frame.midY), CGPoint(x: frame.maxX - 2, y: frame.midY),
+                             CGPoint(x: frame.midX, y: frame.minY + 2)]
+                guard edges.allSatisfy({ scene.swipeRegions.bar.contains(monitor.windowPoint($0), in: window) }) else { return false }
                 let point = monitor.windowPoint(CGPoint(x: frame.midX, y: frame.midY))
                 let hit = content.hitTest(content.superview?.convert(point, from: nil) ?? point)
                 guard hit === transcript || hit?.isDescendant(of: transcript) == true else { return false }
@@ -1136,7 +1143,6 @@ private final class WheelSample: NSEvent {
             guard let admitted = scene.conversation, admitted.readerID != beforeResize.reader else {
                 throw ReplayError("Early Control-click did not admit the first press to a fresh reader")
             }
-            try await Task.sleep(for: .milliseconds(550))
             _ = try await captureViewport("early-after-resize", expected: correctedEnding)
             guard let cold = scene.conversation, cold.id == admitted.id, cold.presented, cold.layoutCommit != beforeResize.commit
             else { throw ReplayError("Early Control-click lost its admitted visit or reused the obsolete layout") }
