@@ -1283,3 +1283,16 @@ localized accessibility label, action and frame. Keep the commit, app digest,
 profile and input backend, screenshots or AX observations, fixture digests,
 transcript result and cleanup receipt. This local system-input procedure is
 separate from `E2E-COMPOSER-001` and has no hosted runner.
+
+## Catalog and OpenCode form rules
+
+Build the debug `Chief` product from the checkout under test. Run each command from the repository root with the shared performance and native leases available.
+
+```sh
+python3 tools/e2e/product-rules/run.py TagCatalog
+python3 tools/e2e/product-rules/run.py OpenCodeEmail
+```
+
+`TagCatalog` loads a legacy snapshot into a new workspace and applies a mutation to an open catalog. It checks the original Thread envelope, fallback icons, combined filter membership and saved tag selection. [Tag names and decoration](../../internal/services/taglabel/README.md)
+
+`OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The Chief Bar questionnaire exercises its own required-answer check. Both replays use isolated profiles and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)
