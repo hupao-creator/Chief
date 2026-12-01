@@ -86,6 +86,14 @@ supply the exact ready attachment identities; text-only stores supply an empty
 array. The Go attachment repository can retain saved input without interpreting
 the native value schema. Unreadable ownership records stop collection.
 
+The native composer keeps PNG previews in private files named by draft scope and
+content digest. It synchronizes new bytes before replacing the version 2
+manifest, and releases unused previews after publication under the ownership
+lock. A text edit synchronously replaces that manifest with a new revision and
+keeps the current attachment IDs, pending send and preview references. Inline
+previews in installed Alpha drafts remain readable and migrate on a save.
+Missing thumbnail bytes do not prevent recovery of text or staged files.
+
 A same-Thread execution continuation can move an editable draft between exact
 execution scopes under the same exclusive ownership lock. Publishing the
 destination commits the move. If the client exits during the transfer, readers

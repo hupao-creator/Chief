@@ -21,6 +21,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     let hostDirectory = try JSONDecoder().decode(RuntimeHostDirectory.self, from: Data(
         #"{"reference":{"hostID":"fixture-host","path":"/fixture/Old directory"},"entries":[]}"#.utf8))
     let storage = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    try await replayComposerDurability(in: storage)
     let folder = storage.appendingPathComponent("Project 空", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let files = ["one.txt", "two.txt"].map { storage.appendingPathComponent($0) }

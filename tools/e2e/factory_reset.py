@@ -23,6 +23,14 @@ def check_maintenance(work, runtime, env):
     token = profile / "chief-factory-reset.json"
     draft = profile / "client-command-journal.json"
     draft.write_text("pending")
+    drafts = profile / "client-drafts"
+    drafts.mkdir(mode=0o700)
+    bucket = drafts / ("a" * 64 + ".previews")
+    bucket.mkdir(mode=0o700)
+    preview = bucket / ("b" * 64 + ".preview")
+    preview.write_bytes(b"fixture thumbnail")
+    unrelated = drafts / "notes.preview"
+    unrelated.write_text("keep")
     command = [runtime, "finish-factory-reset", "--data-dir", profile]
 
     def rejected(reason):
@@ -82,8 +90,14 @@ def check_maintenance(work, runtime, env):
     git("init", "-q", nested)
     rejected("Git checkout inside managed storage")
     nested.rename(work / "preserved-checkout")
+    foreign = preview.parent / "personal-notes.txt"
+    foreign.write_text("user file")
+    rejected("unexpected contents inside draft previews")
+    assert foreign.read_text() == "user file" and preview.exists()
+    foreign.rename(work / "preserved-preview-notes")
     subprocess.run(command, cwd=work, env=env, check=True)
     assert not token.exists() and not draft.exists() and sentinel.read_text() == "external"
+    assert not preview.exists() and unrelated.read_text() == "keep"
     assert not isolated.exists() and (work / "preserved-checkout/.git").is_dir()
     assert not bucket.exists() and (work / "preserved-notes").read_text() == "user work"
 

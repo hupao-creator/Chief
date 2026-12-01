@@ -22,7 +22,7 @@ public final class NativeComposerDraft {
             editRevision &+= 1
             guard !restoring else { return }
             textEditID = UUID()
-            persist()
+            persist(editorOnly: true)
             synchronizeEditors()
         }
     }
@@ -734,11 +734,17 @@ public final class NativeComposerDraft {
         operationError = cause.localizedDescription
     }
 
-    private func persist(semanticChange: Bool = true) {
+    private func persist(semanticChange: Bool = true, editorOnly: Bool = false, includeDirectories: Bool = false) {
         guard !restoring, !isDisposed, let persistence else { return }
         let revision = semanticChange ? UUID().uuidString : savedRevision ?? UUID().uuidString
         do {
-            savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
+            if editorOnly, let expected = savedRevision, !saveFailed {
+                try persistence.saveEditor(text: text, textEditID: textEditID, directories: includeDirectories ? directories : nil,
+                                           expectedRevision: expected, revision: revision)
+                savedRevision = revision
+            } else {
+                savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
+            }
             saveError = nil
         } catch { saveError = "草稿未能保存到设备：\(error.localizedDescription)" }
     }

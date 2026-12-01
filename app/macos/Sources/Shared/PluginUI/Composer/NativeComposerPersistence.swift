@@ -189,9 +189,8 @@ public struct NativeComposerDraftPersistence: Sendable {
     }
 
     @MainActor
-    private func fields(_ contents: Contents) -> [JSONText: JSONValue] {
-        let directories = contents.directories, attachments = contents.attachments
-        let directoryValues = directories.map { directory in
+    private func directoryValues(_ directories: [NativeComposerDirectory]) -> [JSONValue] {
+        directories.map { directory in
             var value: [JSONText: JSONValue] = ["name": .string(directory.name), "path": .string(directory.path)]
             switch directory.source {
             case .catalog: break
@@ -200,7 +199,16 @@ public struct NativeComposerDraftPersistence: Sendable {
             }
             return JSONValue.object(value)
         }
-        let attachmentValues = attachments.map { draft -> JSONValue in
+    }
+
+    @MainActor func saveEditor(text: String, textEditID: UUID, directories: [NativeComposerDirectory]?,
+                               expectedRevision: String, revision: String) throws {
+        try store.updateEditor(text: JSONText(text), textEditID: textEditID, directories: directories.map(directoryValues),
+                               expectedRevision: expectedRevision, revision: revision)
+    }
+
+    @MainActor private func fields(_ contents: Contents) -> [JSONText: JSONValue] {
+        let attachmentValues = contents.attachments.map { draft -> JSONValue in
             var value: [JSONText: JSONValue] = ["id": .string(draft.id), "name": .string(draft.name)]
             if let preview = draft.preview, preview.data.count <= 192 * 1024 { value["preview"] = .text(preview.data.base64EncodedString()) }
             switch draft.status {
@@ -214,7 +222,7 @@ public struct NativeComposerDraftPersistence: Sendable {
             return .object(value)
         }
         return ["text": .string(contents.textValue), "textEditID": .text(contents.textEditID.uuidString),
-                "directories": .array(directoryValues), "attachments": .array(attachmentValues)]
+                "directories": .array(directoryValues(contents.directories)), "attachments": .array(attachmentValues)]
     }
 
     @MainActor @discardableResult
