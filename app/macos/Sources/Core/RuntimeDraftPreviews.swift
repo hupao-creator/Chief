@@ -63,7 +63,7 @@ struct RuntimeDraftPreviews {
     /// Called under the collector's exclusive gate, after publication. A new
     /// owner of the same scope cannot race the unlink. Only this scope’s directory is visited.
     func prune(keeping value: JSONValue) {
-        let keep = Set(chips(value).compactMap { $0[Self.reference]?.stringValue })
+        let keep = Set(chips(value).compactMap { $0.objectValue?[Self.reference]?.stringValue })
         guard (try? RuntimePrivateFile.checkDirectory(directory)) != nil,
               let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
         for name in names where name.hasSuffix(".preview") {
