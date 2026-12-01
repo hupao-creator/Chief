@@ -33,8 +33,8 @@ struct VoiceOrb: View {
                     .padding(4)
             }
             .saturation(microphoneMuted ? 0.26 : 1)
-            .animation(.easeInOut(duration: 0.30), value: phase)
-            .animation(.easeInOut(duration: 0.30), value: microphoneMuted)
+            .animation(.easeInOut(duration: 0.18), value: phase)
+            .animation(.easeInOut(duration: 0.14), value: microphoneMuted)
             .accessibilityHidden(true).allowsHitTesting(false)
     }
 }

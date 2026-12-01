@@ -127,7 +127,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let columnChanged = previous?.frame != next.frame
-        let duration: TimeInterval = columnChanged ? 0.38 : 0.42
+        let duration: TimeInterval = columnChanged ? NativeSidecardTiming.duration : NativeReadingPageTiming.duration
         let timing = columnChanged
             ? CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
             : abs(delta.y) > 0.01 ? CAMediaTimingFunction(name: .easeInEaseOut)
@@ -135,7 +135,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
         if immediate || previous?.offset != next.offset {
             retarget("transform.translation.x", delta: immediate ? 0 : delta.x,
-                duration: columnChanged ? 0.47 : duration,
+                duration: columnChanged ? 0.28 : duration,
                 timing: columnChanged ? CAMediaTimingFunction(name: .easeInEaseOut) : timing)
         }
         let holdHeight = !immediate && !next.reading && (next.frame != nil || activeAxes["transform.translation.x"] != nil)

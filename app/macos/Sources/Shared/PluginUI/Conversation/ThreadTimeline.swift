@@ -450,7 +450,7 @@ public struct HarnessMessageTimeline: View {
     private func jumpToLatest() {
         onJumpToLatest?()
         let transition = UUID()
-        withAnimation(.easeInOut(duration: 0.35), completionCriteria: .removed) {
+        withAnimation(.easeInOut(duration: 0.22), completionCriteria: .removed) {
             following = true; showLatest = false; clampedRequest = nil; userPositioned = true
             latestTransition = transition
             // An edge target follows content growth inside SwiftUI itself.

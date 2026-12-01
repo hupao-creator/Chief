@@ -144,7 +144,7 @@ def check_visit(frames, times, phases, index, next_visit, reference_index):
 
 def check_return(frames, codes, times, close, open_width, idle_width, name):
     # A monotone fold can still start an entire panel return too late.
-    # The first 10% of travel should be visible in the first half of the 420ms return.
+    # The first 10% of travel should be visible in the first half of the 260ms return.
     threshold = open_width - 0.1 * (open_width - idle_width)
     delay = None
     source_center = sum(glass_edges(frames[close - 1])) / 2
@@ -188,7 +188,7 @@ def check_return(frames, codes, times, close, open_width, idle_width, name):
     return dict(visit=name, secondsToTenPercentFold=delay, maxExpandedCenterDriftPx=max_fold_drift,
                 horizontalFrames=len(horizontal), verticalFrames=len(vertical), maxReturnRegrowthPx=regrowth,
                 finalCenterErrorPx=abs(center - idle_center), compactSamples=samples, columnReturn=path,
-                passed=bool(not path["errors"] and delay is not None and delay <= 0.210 and max_fold_drift <= 4 and regrowth <= 4
+                passed=bool(not path["errors"] and delay is not None and delay <= 0.130 and max_fold_drift <= 4 and regrowth <= 4
                             and len(set(horizontal)) >= 3 and len(set(vertical)) >= 3
                             and np.all((centers >= idle_center - 4) & (centers <= source_center + 4))
                             and np.all((tops >= idle_top - 4) & (tops <= reading_top + 4))

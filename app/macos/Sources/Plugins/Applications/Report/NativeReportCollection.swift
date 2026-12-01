@@ -258,7 +258,7 @@ struct NativeReportCollection: View {
                 // Commit the initial pair of native pages before animating it.
                 try await Task.sleep(for: .milliseconds(20))
                 let epoch = motionEpoch
-                withAnimation(.easeInOut(duration: 0.46 * (slow ? 3 : 1)), completionCriteria: .removed) {
+                withAnimation(.easeInOut(duration: 0.26 * (slow ? 3 : 1)), completionCriteria: .removed) {
                     progress = 1
                 } completion: {
                     if motionEpoch == epoch { outgoingID = nil }

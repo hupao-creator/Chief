@@ -112,7 +112,7 @@ struct VoiceDock: ViewModifier {
             // Give the compositor a frame with both surfaces at the trailing cap.
             do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
         }
-        let duration = 0.48
+        let duration = 0.24
         withAnimation(.easeInOut(duration: duration)) { separated = active }
         if !active {
             do { try await Task.sleep(for: .seconds(duration)) } catch { return }

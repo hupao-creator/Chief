@@ -92,7 +92,7 @@ private struct OverviewRailButton: View {
             .onHover { hovered = $0 }
             .padding(.horizontal, -OverviewTagMetrics.railHoverInset)
             .onDisappear { hovered = false }
-            .animation(NativeMokuCapsuleLayout.overviewExpansionAnimation, value: expanded)
+            .animation(.smooth(duration: 0.16, extraBounce: 0), value: expanded)
     }
 }
 

@@ -309,7 +309,8 @@ public struct ThreadCardLatestTool: View {
     }
     private func rotation(at date: Date) -> Double {
         guard animates else { return 0 }
-        return date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8 * 360
+        let period = NativeStatusSpinner.revolution
+        return date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period * 360
     }
     private var kindIcon: String { switch tool.kind { case .command: "Terminal"; case .file: "FileText"; case .search: "Search"; case .tool: "Wrench" } }
     private var statusIcon: String { switch tool.status { case .running: "LoaderCircle"; case .failed: "CircleX"; case .cancelled: "CircleAlert"; case .completed: "CheckCircle2" } }

@@ -300,8 +300,9 @@ import ChiefPluginUI
         else if inputOpen {
             retiringInput = conversationOpen ? .conversation : .composer
             inputOpen = false
+            let foldDuration = readingPanelVisible ? NativeReadingPageTiming.duration : NativeMokuCapsuleLayout.overviewExpansionDuration
             capsuleTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(420))
+                try? await Task.sleep(for: .seconds(foldDuration))
                 guard !Task.isCancelled, let self else { return }
                 self.retiringInput = nil
             }

@@ -51,7 +51,7 @@ public struct CardPlanLadder: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .animation(.smooth(duration: 0.4), value: steps.map(\.status))
+                .animation(.smooth(duration: 0.20), value: steps.map(\.status))
             }
         }
     }

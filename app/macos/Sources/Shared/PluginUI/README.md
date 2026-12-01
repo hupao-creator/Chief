@@ -610,7 +610,7 @@ darker ink. Hover extends the pointed mark to 24pt and its three neighbors on
 either side to 20, 16 and 13pt in order of distance. The hit areas and row
 positions stay fixed. A margin narrower than 24pt scales all lengths together.
 Pointer hover and keyboard navigation both open the title and answer preview.
-Only pointer hover extends the marks.
+The first pointer preview waits 350ms and fades in over 150ms. Neighboring marks update the open preview immediately. Keyboard navigation shows the chosen preview immediately. Only pointer hover extends the marks.
 The answer wraps naturally to at most three lines, with the title and timestamp
 remaining visible; shorter answers do not reserve unused lines.
 Back restores focus to the current run's mark with the preview closed. The
@@ -1075,7 +1075,7 @@ an obsolete reveal or hold cannot install a prior presentation.
 
 The 280ms ink reveal uses the built-in offset effect to translate its two
 `ThreadCardInkMask` gradient masks. The Report collection reuses that mask with
-its own shared 460ms cover progress and mirrors it for backward paging; excerpt
+its own shared 260ms cover progress and mirrors it for backward paging; excerpt
 buffer ownership, 280ms timing and its fixed reveal direction are unchanged.
 The mask view itself does not interpolate progress, removing
 that cause of per-frame body evaluation. Buffer advancement, reveal
@@ -1115,7 +1115,7 @@ Only the dots animate. The chip owns its glyph, glass selection tint and red unr
 [Tag activity](../../Host/Overview/README.md#tag-activity).
 
 [NativeStatusSpinner](Design/NativeStatusSpinner.swift) supplies the production
-Codex quarter-ring indicator. Core Animation owns its 800ms linear rotation;
+Codex quarter-ring indicator. Core Animation owns its 680ms linear rotation;
 resolved colors, line width and size retain the original geometry. Background
 scenes, hidden/occluded windows and detachment stop rotation.
 Resume rejoins the existing wall-clock phase. The decoration owns no input or
@@ -1461,7 +1461,7 @@ card/reader/plugin instances; replacement and close retire its layers. Direct re
 navigation and entries without a visible source card retain their ordinary entry.
 See the [reading admission contract](../../../../../design/reading.md).
 
-Closing an Agent panel to a visible card takes 420ms. The complete reader fades
+Closing an Agent panel to a visible card takes 260ms. The complete reader fades
 over the first 80%; scaling and shell travel reach the source card at 86%.
 The shell stays opaque until arrival, then crossfades to the refreshed Overview
 through the final 14%. This final handoff owns transition completion so the
@@ -1547,7 +1547,7 @@ an animatable view modifier. This avoids placing the retained document again on
 every fold tick, even when its proposed size is already fixed. Report retains
 its existing per-frame return-pose memo for closing during a fold. All use
 `NativeSidecardTiming.foldAnimation`:
-380ms, cubic Bézier `(0.22, 1, 0.36, 1)`. The shared duration also supplies the
+220ms, cubic Bézier `(0.22, 1, 0.36, 1)`. The shared duration also supplies the
 Agent native-content interaction gate.
 See the [layout-placement follow-up](../../../../../design/reading.md)
 for the implemented layout/admission boundaries.
@@ -1575,11 +1575,11 @@ workspace; no application-owned CSS/JavaScript sidecard opener exists.
 `BrowserViewport` keeps WebKit inside its representable, inheriting that shell's
 mask and motion rather than adding another webpage transition.
 
-Content admission is separate: Agent Browser suppresses its native page while the 380ms selection gate is active; Report
+Content admission is separate: Agent Browser suppresses its native page while the 220ms selection gate is active; Report
 waits for current HTML readiness plus 200ms.
 Those existing gates, document loading, Browser loading
 and annotation indicators, 220ms Report navigation retraction, the resident Dock's
-620ms response spring and the sequential 380ms fold / 420ms execution scroll retain
+240ms Overview fold and the sequential 220ms fold / 260ms execution scroll retain
 their own sequencing policies. External pages keep their
 authored animations. No web content, native suppression, focus, media or navigation
 policy is changed to force content to appear before it is ready.

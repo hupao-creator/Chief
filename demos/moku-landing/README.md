@@ -265,7 +265,7 @@ The compact-editor visit includes a two-second reading pause before dismissal.
 Inspect consecutive frames for both eyes staying inside the bottom row as they
 blink and travel between the center and editor seats. The replay also interrupts an opening with an outside click and right-clicks again
 as soon as the editor finishes folding. Check intermediate eye positions and a clear composer on
-each visit. The reopened viewport must show the final line.
+each visit. A second reversal clicks the Bar while the old editor is still retiring. Both reopened viewports must show the final line.
 `source.json` binds the run to the source and `conversation-opening.json`
 records the scroll measurements. The fixture uses cached pages and delivers
 deterministic revisions through the client event stream. The event and

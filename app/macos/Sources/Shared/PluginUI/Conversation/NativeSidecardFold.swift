@@ -1,7 +1,7 @@
 import SwiftUI
 
 public enum NativeSidecardTiming {
-    public static let duration: TimeInterval = 0.38
+    public static let duration: TimeInterval = 0.22
     public static let foldAnimation = Animation.timingCurve(0.22, 1, 0.36, 1, duration: duration)
 }
 

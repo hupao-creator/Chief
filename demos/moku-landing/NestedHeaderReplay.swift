@@ -371,7 +371,8 @@ private final class WheelSample: NSEvent {
                 try await wait("Missing resend on " + surface) { (try? filterButton("moku-failure-resend", in: window)) != nil }
                 try await Task.sleep(for: .milliseconds(350))
                 func captureRow(_ filename: String) async throws -> CGRect {
-                    let action = try filterButton("moku-failure-resend", in: window).frame
+                    let button = try self.filterButton("moku-failure-resend", in: window)
+                    let action = button.frame
                     let reasons = conversationElements(in: window).filter { $0.id == "moku-failure-reason" }
                     guard action.width > 0, action.height > 0, reasons.contains(where: { node in
                         node.frame.width > 0 && node.frame.maxX < action.minX &&
@@ -938,6 +939,16 @@ private final class WheelSample: NSEvent {
             try await open()
             try await Task.sleep(for: .milliseconds(550))
             _ = try await captureViewport("interrupted-reopen")
+
+            // Reverse an admitted close while the old editor is still retiring.
+            // The center of the compact seat stays inside the folding glass.
+            let closingSeat = monitor.windowPoint(CGPoint(x: scene.capsuleFrame.midX, y: scene.capsuleFrame.maxY - 22))
+            try await postClick(window, at: outside, holdFor: .milliseconds(10))
+            guard scene.inputLeaving, !scene.conversationOpen else { throw ReplayError("Missed the active history fold") }
+            try await postClick(window, at: closingSeat, secondary: true, holdFor: .milliseconds(10))
+            guard scene.conversationOpen else { throw ReplayError("Secondary click during the fold lost the new visit") }
+            try await Task.sleep(for: .milliseconds(550))
+            _ = try await captureViewport("fold-reversal")
             try await dismiss()
         }
         // Vision can occupy the main thread for an entire fold. Analyze the
@@ -1446,14 +1457,14 @@ private final class WheelSample: NSEvent {
                   storage.markdownPlainText() == prefix + shown else {
                 throw ReplayError("Incorrect displayed web message in \(surface): \(messageView()?.textStorage?.markdownPlainText() ?? "missing")")
             }
-            var links: [(MarkdownLinkAttachment, NSRange)] = []
+            var links: [(url: URL, title: String, usesGlass: Bool, range: NSRange)] = []
             storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-                if let link = value as? MarkdownLinkAttachment, case .web = link.kind { links.append((link, range)) }
+                if let link = value as? MarkdownLinkAttachment, case .web = link.kind { links.append((link.url, link.title, link.usesGlass, range)) }
             }
-            guard links.map({ $0.0.url.absoluteString }) == expected, links.map({ $0.0.title }) == titles else {
+            guard links.map({ $0.url.absoluteString }) == expected, links.map({ $0.title }) == titles else {
                 throw ReplayError("Incorrect web capsule titles or targets in \(surface)")
             }
-            guard links.allSatisfy({ $0.0.usesGlass == (surface == "notification") }) else {
+            guard links.allSatisfy({ $0.usesGlass == (surface == "notification") }) else {
                 throw ReplayError("Incorrect web capsule surface in \(surface)")
             }
             let webKind = workspace.locale.text("网页链接", "Web link")
@@ -1465,11 +1476,11 @@ private final class WheelSample: NSEvent {
                 }
                 return text.convert(CGPoint(x: rect.minX + rect.width * fraction, y: rect.midY), to: nil)
             }
-            for (link, range) in links {
-                let center = try point(in: range)
+            for link in links {
+                let center = try point(in: link.range)
                 let screenPoint = window.convertPoint(toScreen: center)
                 guard buttons.contains(where: { $0.label == "\(webKind) · \(link.title)" && $0.frame.contains(screenPoint) }),
-                      storage.attribute(.toolTip, at: range.location, effectiveRange: nil) as? String == link.url.absoluteString else {
+                      storage.attribute(.toolTip, at: link.range.location, effectiveRange: nil) as? String == link.url.absoluteString else {
                     throw ReplayError("Missing web capsule label or URL hint in \(surface): \(link.title)")
                 }
             }
@@ -1483,18 +1494,18 @@ private final class WheelSample: NSEvent {
                 NSApp.postEvent(event, atStart: false)
             }
             let count = openedMessageURLs.count
-            let first = try point(in: links[0].1, at: 0.2)
-            let second = try point(in: links[1].1, at: 0.8)
+            let first = try point(in: links[0].range, at: 0.2)
+            let second = try point(in: links[1].range, at: 0.8)
             try post(.leftMouseDown, at: first)
             try post(.leftMouseDragged, at: second)
             try post(.leftMouseUp, at: second)
             try await wait("Drag failed to select across links in " + surface) {
                 let selected = text.selectedRange()
-                return selected.location <= links[0].1.location && NSMaxRange(selected) >= NSMaxRange(links[1].1)
+                return selected.location <= links[0].range.location && NSMaxRange(selected) >= NSMaxRange(links[1].range)
             }
             guard openedMessageURLs.count == count else { throw ReplayError("Selecting opened a link in " + surface) }
             for (index, link) in links.enumerated() {
-                let center = try point(in: link.1)
+                let center = try point(in: link.range)
                 try post(.leftMouseDown, at: center)
                 try post(.leftMouseUp, at: center)
                 try await wait("Missing web handoff in " + surface) { openedMessageURLs.count == count + index + 1 }

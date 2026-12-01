@@ -52,7 +52,7 @@ struct NativeSettingsTransition: ViewModifier {
             do { try await Task.sleep(for: .seconds(2.0 / 60)) } catch { return }
             guard generation == token else { return }
             preparation = nil
-            withAnimation(.smooth(duration: 0.42, extraBounce: 0), completionCriteria: .removed) {
+            withAnimation(NativeMokuCapsuleLayout.overviewExpansionAnimation, completionCriteria: .removed) {
                 state.settingsExpanded = !state.settingsClosing
             } completion: {
                 guard generation == token else { return }

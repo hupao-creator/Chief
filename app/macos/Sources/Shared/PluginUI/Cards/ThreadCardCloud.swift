@@ -61,7 +61,7 @@ struct ThreadCardCloud: View {
                 } else {
                     NativeCloudLoading(palette: palette, intensity: running ? 1 : 0,
                                        isAnimating: enabled && (visibility?.isVisible ?? true), motionSpeed: 1.4)
-                        .animation(.easeInOut(duration: 0.4), value: running)
+                        .animation(.easeInOut(duration: NativeOverviewCloudInput.fadeDuration), value: running)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius))

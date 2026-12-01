@@ -110,7 +110,7 @@ private struct TerminalBadge: View {
             .background(TerminalBadgeSurface(tone: tone))
             .shadow(color: .black.opacity(0.09), radius: 1, y: 0.8)
             .offset(x: 1, y: 1)
-            .onAppear { withAnimation(.easeOut(duration: 0.32)) { drawn = true } }
+            .onAppear { withAnimation(.easeOut(duration: 0.18)) { drawn = true } }
     }
 }
 

@@ -74,7 +74,7 @@ new run. The 11s carousel dwell begins only after entrance and actual WebKit
 playback acknowledgement. Inactivity, hidden viewports and cover gestures pause
 motion. Neighbor preloads stay at the beginning. Theme is source-keyed and live.
 
-Carousel travel and metadata ink share 460ms easing; backward motion mirrors the
+Carousel travel and metadata ink share 260ms easing; backward motion mirrors the
 shared ink mask. Open/archive recheck the actual selection and motion owner,
 including actions from an already-open native menu. Hover mounts the bottom
 capsule over the fixed cover viewport without shifting the cover, metadata or
