@@ -256,15 +256,20 @@ struct NativeComposerEditor: NSViewRepresentable {
                     range: NSRange(location: offset, length: old.length)) == .orderedSame {
                 selection.location += offset
             }
-            let canUndoSuccessor = editor.window?.firstResponder === editor && editor.undoManager?.canUndo == true
+            // Capture the successor before replacing NSTextView's backing string. An IME
+            // commit may have already closed the native typing group for that suffix.
+            let undoPrefix = restoredPrefix.flatMap { prefix -> String? in
+                guard editor.window?.firstResponder === editor, !prefix.isEmpty, old.length > 0,
+                      draft.inputText.utf16.elementsEqual(NativeComposerDraftPersistence.Contents.recoveredText(
+                        submitted: prefix, next: old as String).utf16) else { return nil }
+                return prefix
+            }
             editor.discardDraftUndo()
             lastModel = draft.inputText
             editor.string = draft.inputText
             editor.setSelectedRange(clamped(selection))
-            if canUndoSuccessor, let restoredPrefix, !restoredPrefix.isEmpty, old.length > 0,
-               draft.inputText.utf16.elementsEqual(NativeComposerDraftPersistence.Contents.recoveredText(
-                    submitted: restoredPrefix, next: old as String).utf16) {
-                editor.registerDraftUndo(restoredPrefix, selection: NSRange(location: restoredPrefix.utf16.count, length: 0))
+            if let undoPrefix {
+                editor.registerDraftUndo(undoPrefix, selection: NSRange(location: undoPrefix.utf16.count, length: 0))
             }
             // Invalidate native checking/completion for the previous buffer.
             editor.didChangeText()
