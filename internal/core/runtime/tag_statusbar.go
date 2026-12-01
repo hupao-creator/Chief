@@ -23,14 +23,13 @@ func (c tagsReadCapability) CaptureStatusbar(ctx context.Context) (plugin.TagSta
 
 func captureTagStatusbar(snapshot store.Snapshot, scope string) (plugin.TagStatusbar, error) {
 	status := plugin.TagStatusbar{Pool: scope, Capacity: maxScopeTags, Tags: []plugin.TagStatusDefinition{}, Threads: []plugin.TagStatusThread{}, Assignments: []plugin.TagStatusAssignment{}, UnassignedThreadIDs: []string{}}
-	pool, _, err := readTags(snapshot, scope)
+	pool, redirects, err := readTags(snapshot, scope)
 	if err != nil {
 		return status, err
 	}
-	byName := map[string]string{}
+	status.OccupiedSlots = occupiedTagSlots(pool)
 	for _, tag := range pool {
 		status.Tags = append(status.Tags, plugin.TagStatusDefinition{ID: tag.ID, Name: tag.Name, Emoji: tag.Emoji})
-		byName[tagKey(tag.Name)] = tag.ID
 	}
 	threads, err := readThreads(snapshot)
 	if err != nil {
@@ -41,14 +40,13 @@ func captureTagStatusbar(snapshot store.Snapshot, scope string) (plugin.TagStatu
 			continue
 		}
 		status.Threads = append(status.Threads, plugin.TagStatusThread{ID: thread.ID, Title: thread.Title})
-		assigned := false
 		for _, name := range thread.Tags {
-			if id, ok := byName[tagKey(name)]; ok {
-				status.Assignments = append(status.Assignments, plugin.TagStatusAssignment{ThreadID: thread.ID, TagID: id})
-				assigned = true
+			if tag, ok := lookupTag(pool, redirects, name); ok {
+				status.Assignments = append(status.Assignments, plugin.TagStatusAssignment{ThreadID: thread.ID, TagID: tag.ID})
 			}
 		}
-		if !assigned {
+		// A retained, unresolved membership is not new classification work.
+		if len(thread.Tags) == 0 {
 			status.UnassignedThreadIDs = append(status.UnassignedThreadIDs, thread.ID)
 		}
 	}

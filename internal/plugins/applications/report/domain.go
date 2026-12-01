@@ -610,7 +610,6 @@ func (threadExtensions) Apply(record model.ApplicationThreadRecord, effect plugi
 			// persisted host-derived label so a stale task-… name cannot survive
 			// forever; semantic labels remain report-authored history.
 			source.DirectoryTags = []string{}
-			source.SemanticTags = uniqueTags(source.SemanticTags)
 		}
 		value.TagSources[ref.Thread.ThreadID] = source
 	}

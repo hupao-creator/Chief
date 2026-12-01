@@ -73,9 +73,9 @@ public struct HarnessThread: Hashable, Sendable {
         userInterruptedExecutionID = try r.optionalText("userInterruptedExecutionId", nonblank: true)
         metadataState = r.values["metadataState"]
         metadataRevision = try r.optionalInteger("metadataRevision")
-        tags = try r.texts("tags")
+        tags = SemanticTagLabel.names(r.values["tags"])
         hadSemanticTag = try r.optionalBool("hadSemanticTag") ?? false
-        tagEmojis = try SemanticTagLabel.decodeEmojis(r.required("tagEmojis"), names: tags)
+        tagEmojis = SemanticTagLabel.decodeEmojis(r.values["tagEmojis"], names: tags)
         archived = try r.optionalBool("archived")
         moku = try r.optionalBool("moku")
         mokuHistory = try r.optionalBool("mokuHistory") ?? false

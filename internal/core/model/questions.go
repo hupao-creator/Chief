@@ -462,12 +462,13 @@ func questionContains(options []string, value string) bool {
 	return false
 }
 
-func questionSpace(r rune) bool {
+// ECMAScriptWhitespace includes WhiteSpace and LineTerminator code points.
+func ECMAScriptWhitespace(r rune) bool {
 	return r == '\t' || r == '\v' || r == '\f' || r == '\n' || r == '\r' ||
 		r == '\u2028' || r == '\u2029' || r == '\ufeff' || unicode.Is(unicode.Zs, r)
 }
 
-func trimQuestionSpace(value string) string { return strings.TrimFunc(value, questionSpace) }
+func trimQuestionSpace(value string) string { return strings.TrimFunc(value, ECMAScriptWhitespace) }
 
 var questionDecimalPattern = regexp.MustCompile(`^[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|Infinity)$`)
 
@@ -577,7 +578,7 @@ func questionEmail(text string) bool {
 		return false
 	}
 	for _, r := range text {
-		if questionSpace(r) {
+		if ECMAScriptWhitespace(r) {
 			return false
 		}
 	}
