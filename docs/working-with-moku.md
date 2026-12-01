@@ -22,6 +22,8 @@ To check your OpenCode account, ask Chief how much of your Go subscription is le
 
 After you switch accounts in OpenCode, Chief checks the new account on your next message. If the reading is still pending, ask again after the refresh finishes.
 
+To compare Codex usage across a reset, ask Chief how many tokens it recorded for each model in the current and previous periods. A late usage report can update the previous period’s total. The account’s remaining quota comes from Codex.
+
 ## Point Chief to the right files
 
 Tell Chief what you want it to do in your project folder. You can select the folder with **+** or type its full path. You can type or paste `@` as part of your message.
