@@ -567,6 +567,15 @@ func (r *Runtime) KnownDirectories(ctx context.Context) ([]model.KnownDirectory,
 	}
 	policies := []plugin.DirectoryPolicy{}
 	for _, h := range r.config.Harnesses {
+		if source, ok := h.(plugin.WorkspaceDirectorySource); ok {
+			found, policy, err := source.WorkspaceDirectories(ctx)
+			if err != nil {
+				return nil, err
+			}
+			paths = append(paths, found...)
+			policies = append(policies, policy)
+			continue
+		}
 		if d, ok := h.(plugin.WorkspaceDiscoverer); ok {
 			found, e := d.DiscoverWorkspaceDirectories(ctx)
 			if e == nil {
