@@ -30,7 +30,7 @@ const (
 )
 
 type TagSource struct {
-	TagEmojis     map[string]string `json:"tagEmojis"`
+	TagEmojis     map[string]string `json:"tagEmojis,omitzero"`
 	SemanticTags  []string          `json:"semanticTags"`
 	DirectoryTags []string          `json:"directoryTags"`
 }
