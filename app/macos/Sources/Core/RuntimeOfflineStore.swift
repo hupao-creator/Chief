@@ -25,8 +25,8 @@ struct RuntimeOfflineStore: Sendable {
     }
 
     func saveState(_ value: JSONValue) throws { try write(value, key: "state") }
-    func saveContent(_ value: JSONValue, thread: JSONText, scope: RuntimeContentScope) throws {
-        try write(value, key: contentKey(thread: thread, scope: scope))
+    func saveContent(_ value: JSONValue, thread: JSONText, scope: RuntimeContentScope, sourceRevision: Int? = nil) throws {
+        try write(value, key: contentKey(thread: thread, scope: scope), sourceRevision: sourceRevision)
     }
 
     private func contentKey(thread: JSONText, scope: RuntimeContentScope) -> String {
@@ -43,10 +43,39 @@ struct RuntimeOfflineStore: Sendable {
         return value
     }
 
-    private func write(_ value: JSONValue, key: String) throws {
-        let data = try runtimeObject(["version": .integer(1), "hostID": .text(hostID), "value": value]).encodedData()
-        guard data.count <= RuntimeProtocol.maxResponseBytes + 1024 else { return }
+    private struct ContentHeader: Decodable {
+        let version: Int
+        let hostID: String
+        let sourceRevision: Int?
+    }
+
+    private func write(_ value: JSONValue, key: String, sourceRevision: Int? = nil) throws {
+        var fields: [String: JSONValue] = ["version": .integer(1), "hostID": .text(hostID), "value": value]
+        if let sourceRevision { fields["sourceRevision"] = .integer(sourceRevision) }
+        let data = try runtimeObject(fields).encodedData()
+        let limit = RuntimeProtocol.maxResponseBytes + 1024
+        guard data.count <= limit else { return }
         let file = directory.appendingPathComponent(key + ".json")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        // The data file gets a new inode on each atomic rename. All writers
+        // lock the stable reading directory through compare, replace and trim.
+        let descriptor = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(descriptor) }
+        while flock(descriptor, LOCK_EX) != 0 {
+            if errno != EINTR { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
+        if key != "state" {
+            do {
+                let previous = try RuntimePrivateFile.read(file, maximumBytes: limit)
+                if let header = try? JSONDecoder().decode(ContentHeader.self, from: previous),
+                   header.version == 1, header.hostID == hostID, let revision = header.sourceRevision,
+                   sourceRevision.map({ $0 > revision }) != true { return }
+            } catch CocoaError.fileReadNoSuchFile {
+                // First publication for this reading scope.
+            }
+        }
         try RuntimePrivateFile.write(data, to: file)
         try trim(keeping: file)
     }

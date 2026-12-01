@@ -74,6 +74,12 @@ the lock files themselves are never removed or replaced during cleanup.
 
 [RuntimeOfflineStore](RuntimeOfflineStore.swift) and [RuntimeOfflineRecovery](RuntimeOfflineRecovery.swift) keep profile-local cached reading data, drafts and uncertain command identity. Offline reading/editing does not queue automatic sends or cancellations. On reconnect, a mutation with an uncertain response is checked by its original receipt identity; a newer draft cannot be consumed by an older completion.
 
+Reading content uses a version 1 envelope with an optional `sourceRevision`.
+All writers lock the cache directory through version comparison, atomic
+replacement and eviction. A versioned entry accepts only a strictly newer
+source revision for the same host, thread and scope. Entries without a
+revision remain readable and accept both unversioned and versioned updates.
+
 Draft document version 2 publishes `attachmentIDs` beside the opaque `value` in
 the same atomic file replacement. Composer saves and accepted-receipt consumption
 supply the exact ready attachment identities; text-only stores supply an empty
