@@ -6,11 +6,6 @@ import SwiftUI
     let bar = NativeCanvasInputRegions()
     let controls = NativeCanvasInputRegions()
     let voice = NativeCanvasInputRegions()
-    weak var historyHost: MokuHorizontalTravelView?
-    func containsBar(_ point: CGPoint, in window: NSWindow) -> Bool {
-        historyHost?.containsHistory(atWindowPoint: point, in: window) ?? bar.contains(point, in: window)
-    }
-
     weak var pressedTag: OverviewTagPointerPress.PressView?
 }
 
