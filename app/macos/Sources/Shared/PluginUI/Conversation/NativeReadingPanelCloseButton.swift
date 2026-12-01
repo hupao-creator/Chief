@@ -51,7 +51,7 @@ public struct NativeReadingPanelCloseButton: View {
         .help(label).accessibilityLabel(label)
         .opacity(appeared && !closing && !preparing ? 1 : 0)
         .animation(.easeOut(duration: 0.16), value: preparing)
-        .animation(.easeOut(duration: closing ? 0.10 : 0.16), value: closing)
+        .animation(.easeOut(duration: closing ? 0.08 : 0.16), value: closing)
         .onAppear { withAnimation(.easeOut(duration: 0.16)) { appeared = true } }
     }
 }

@@ -72,7 +72,8 @@ public enum NativeWindowNavigationGeometry {
 
 @MainActor
 enum NativeWindowNavigationPresentation {
-    static let expansionDuration: TimeInterval = 0.16
+    // NavigationMotionController before the SwiftUI shell migration (310149f1d).
+    static let expansionDuration: TimeInterval = 0.7
     static let expansionAnimation = Animation.timingCurve(0.22, 1, 0.36, 1, duration: expansionDuration)
     static let scrollDuration: CFTimeInterval = 0.22
 

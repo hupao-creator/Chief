@@ -6,18 +6,17 @@ returns to the card in the originating surface. The reader can show its usual lo
 Activating an execution link in a Chief message reveals its destination in Overview.
 If the active filter excludes the destination, Overview selects a matching
 filter. A grouped Report turns to the requested page before the reader opens.
-The settled card uses its ordinary 290ms opening, including the Agent card’s
+The settled card uses its ordinary 420ms opening, including the Agent card’s
 identity handoff when its anchors are available. The Report
 admits the cited execution after its document and sidebar layout are ready.
-The bottom Chief Dock opens and closes its Overview input over 290ms,
+The bottom Chief Dock opens and closes its Overview input over 420ms,
 carrying the eyes and Stop button with the shell. A semantic tag on the left of
-Overview uses a 180ms smooth, zero-extra-bounce animation to reveal and hide its
+Overview uses the same smooth, zero-extra-bounce animation to reveal and hide its
 name. [Overview filters](../app/macos/Sources/Host/Overview/README.md#tags-and-filter-transitions) · [Dock and composer](../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer)
 
-Buttons use short feedback, generally 100–160ms. The conversation contents
-index waits 350ms on the first mark, fades the preview over 160ms and switches
-directly as the pointer moves along neighboring marks. The directory
-suggestion menu enters over 200ms. macOS owns standard help tags, menus,
+The conversation contents index waits 350ms on the first mark and switches
+directly as the pointer moves along neighboring marks. Settings description
+hints use a 120ms fade. macOS owns standard help tags, menus,
 popovers and window animations. Embedded web pages and Report cover artwork
 supply their own motion. Browser annotation pulses, loading loops, character
 performances and the one-time skillet handoff have independent clocks.

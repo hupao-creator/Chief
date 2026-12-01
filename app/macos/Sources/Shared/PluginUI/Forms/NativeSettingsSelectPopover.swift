@@ -442,15 +442,6 @@ private struct SettingsSelectRepresentation: NSViewRepresentable {
         let host = NSHostingView(rootView: SettingsSelectShadow(body: body, dark: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua))
         host.setAccessibilityElement(false); shadow.setAccessibilityElement(false); shadow.contentView = host
         shadowPanel = shadow; addChildWindow(shadow, ordered: .below)
-        // Animate paint only. The menu takes focus and accepts input immediately,
-        // and Escape or a replacement window can retire both surfaces at once.
-        for surface in [contentView, shadow.contentView].compactMap({ $0 }) {
-            surface.wantsLayer = true
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 0; fade.toValue = 1; fade.duration = 0.20
-            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            surface.layer?.add(fade, forKey: "menuEntrance")
-        }
         shadow.orderFront(nil)
     }
 

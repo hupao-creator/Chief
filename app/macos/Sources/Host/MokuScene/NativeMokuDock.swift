@@ -875,7 +875,7 @@ public struct NativeMokuDock: View {
                     // Resolve the menu's target height once. The shell animates;
                     // the editor and its persistent face share the bottom edge.
                     .transaction { $0.animation = nil }
-                    .transition(.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.20)), removal: .identity))
+                    .transition(.asymmetric(insertion: .opacity.animation(.mokuInk), removal: .identity))
             }
         }
         .overlay(alignment: .bottomLeading) {

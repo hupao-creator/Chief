@@ -591,12 +591,12 @@ public struct NativeOverviewCanvas<Content: View>: View {
                 let target = OverviewCardPose(frame: placement.cardFrame)
                 if let from = startPoses[placement.id] {
                     setMotion(placement.id, from: from, to: target,
-                              duration: 0.22, delay: 0.05, curve: .filter,
+                              duration: 0.32, delay: 0.07, curve: .filter,
                               layoutSize: target.frame.size, start: .infinity)
                 } else {
                     setMotion(placement.id,
                               from: target.transformed(scale: 0.94, dy: entryOffset, opacity: 0), to: target,
-                              duration: 0.17, delay: 0.10, curve: .filter,
+                              duration: 0.23, delay: 0.15, curve: .filter,
                               layoutSize: target.frame.size, start: .infinity)
                 }
             }
@@ -607,7 +607,7 @@ public struct NativeOverviewCanvas<Content: View>: View {
             guard layoutToken == token else { throw CancellationError() }
             let startedAt = ProcessInfo.processInfo.systemUptime
             for id in Array(cardMotions.keys) { cardMotions[id]?.start = startedAt }
-            try await waitForMotion(0.27)
+            try await waitForMotion(0.39)
         } else {
             var longest = 0.0
             for placement in outgoingPlacements {

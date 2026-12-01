@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The Codex status ring, with its quarter-turn highlight owned by the compositor.
 public struct NativeStatusSpinner: View {
-    static let revolution: TimeInterval = 0.68
+    static let revolution: TimeInterval = 0.8
     public var size: CGFloat
     public var lineWidth: CGFloat
     @Environment(\.scenePhase) private var scenePhase

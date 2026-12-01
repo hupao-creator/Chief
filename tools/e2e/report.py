@@ -89,7 +89,7 @@ def finish(directory, report):
     lines = ["# E2E run", "", f"Validity: **{report['validity']}**; functionality: **{report['functionality']}**; exit: **{report['exitCode']}**.",
              "", "Boundary: real Runtime / HTTP+NDJSON / SQLite / real Codex CLI; deterministic external provider.",
              "Overview uses camera actions and mounted filter controls. Reading, Settings and Collection use mounted controls. Composer uses operator-assisted system input.",
-             "Onboarding uses system AXPress and checks page changes against 1,000 ms and the final Dock handoff against 1,060 ms.",
+             "Onboarding uses system AXPress and checks page changes against 1,000 ms and the final Dock handoff against 1,560 ms.",
              "Only passing rows are certified for this attempt; real external-provider behavior is not covered.", "",
              "| Scenario | Status | Functionality | Reason |", "| --- | --- | --- | --- |"]
     for row in report["scenarios"]:
@@ -209,7 +209,7 @@ def check_handoff(intervals):
         raise AssertionError(f"save and Dock preparation exceeded 260ms: {preparation} ns")
     if intervals["focusAX"] >= 200_000_000:
         raise AssertionError(f"revealed Dock did not acquire AX focus within 200ms: {intervals['focusAX']} ns")
-    for stage, duration_ms in (("fade", 140), ("contract", 280), ("reveal", 180)):
+    for stage, duration_ms in (("fade", 140), ("contract", 780), ("reveal", 180)):
         if intervals[stage] < (duration_ms - 34) * 1_000_000:
             raise AssertionError(f"onboarding {stage} completed early: {intervals[stage]} ns")
 
@@ -220,7 +220,7 @@ def verify_onboarding(directory):
     if ([(row["step"], row["destination"]) for row in steps] !=
             [("discovery", "moku"), ("moku", "tag"), ("tag", "report"), ("report", "dock")]):
         raise ValueError("onboarding evidence lacks the ordered confirmations")
-    if any(not 0 < row["observedNS"] - row["startNS"] < (1_060_000_000 if row["destination"] == "dock" else 1_000_000_000)
+    if any(not 0 < row["observedNS"] - row["startNS"] < (1_560_000_000 if row["destination"] == "dock" else 1_000_000_000)
            or row["status"] != "passed" for row in steps):
         raise ValueError("passing onboarding evidence exceeds a confirmation budget")
     phases = json.loads((directory / "onboarding-handoff.json").read_text())

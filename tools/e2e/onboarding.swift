@@ -213,7 +213,7 @@ for (index, step) in steps.enumerated() {
     requirePressTarget(button, in: window)
     let destination = index + 1 < steps.count ? steps[index + 1] : "dock"
     // The Dock handoff adds 560ms of authored motion to the confirmation.
-    let budget: UInt64 = destination == "dock" ? 1_060_000_000 : 1_000_000_000
+    let budget: UInt64 = destination == "dock" ? 1_560_000_000 : 1_000_000_000
     let start = now()
     let press = AXUIElementPerformAction(button, kAXPressAction as CFString)
     let dispatched = now()

@@ -132,10 +132,10 @@ def compare(rows, before, after):
                 bracket = [thin["frame"], wide["frame"]]
                 # One exposure interval can span the entire intermediate band.
                 # Require two tilted observations and a physically possible
-                # angular step. The 290ms cubic's steepest slope is 1.5/.36.
+                # angular step. The 420ms cubic's steepest slope is 1.5/.36.
                 if not intermediate and wide["height"] < .94 * full:
                     step = math.asin(wide["height"] / full) - math.asin(thin["height"] / full)
-                    if step <= (math.pi * 1.5 / (.36 * .290)) * interval:
+                    if step <= (math.pi * 1.5 / (.36 * .420)) * interval:
                         intermediate = "bracketed"
                 break
         elapsed = abs(ordered[end]["pts"] - ordered[0]["pts"])
@@ -143,11 +143,11 @@ def compare(rows, before, after):
                          frames=[r["frame"] for r in tilted], heightsPt=heights, crossingFrames=bracket,
                          intermediate=intermediate, passed=min(heights, default=full) <= .45 * full
                          and intermediate is not None and bool(bracket)))
-    # The 290ms reading curve traverses 45°–135° in 45ms. Allow one
+    # The 420ms reading curve traverses 45°–135° in 64ms. Allow one
     # capture frame per crossing for rasterization and frame sampling.
     middle = crossings[1] - crossings[0] if len(crossings) == 2 else None
     return dict(edgePTS=edge, seamFrames=seam, seamContinuous=continuous, legs=legs, middle90MS=round(1000 * middle) if middle is not None else None,
-                passed=continuous and all(leg["passed"] for leg in legs) and middle is not None and abs(middle - .045) <= 2 / 60)
+                passed=continuous and all(leg["passed"] for leg in legs) and middle is not None and abs(middle - .064) <= 2 / 60)
 
 
 def check(directory, reduced):

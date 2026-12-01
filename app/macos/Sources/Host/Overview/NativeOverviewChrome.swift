@@ -287,7 +287,7 @@ public struct NativeOverviewChrome: View {
     private func presentFilters(_ updated: [NativeOverviewFilter], animated: Bool) {
         // A local presentation transaction keeps card/camera/settings updates out
         // of this animation. Initial hydration is immediate.
-        var transaction = Transaction(animation: animated ? .smooth(duration: 0.24, extraBounce: 0) : nil)
+        var transaction = Transaction(animation: animated ? .smooth(duration: 0.48, extraBounce: 0) : nil)
         transaction.disablesAnimations = !animated
         withTransaction(transaction) {
             presentedFilters = updated
@@ -524,7 +524,7 @@ private struct OverviewChromeIconBody: View {
                 }
             }
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }
 }
 
@@ -590,7 +590,7 @@ private struct OverviewToolbarEntry: ViewModifier {
     func body(content: Content) -> some View {
         content.opacity(entered ? 1 : 0).offset(y: entered ? 0 : -6).scaleEffect(entered ? 1 : 0.98)
             .onAppear {
-                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.20)) { entered = true }
+                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.32)) { entered = true }
             }
     }
 }

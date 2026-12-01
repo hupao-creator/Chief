@@ -51,7 +51,7 @@ struct NativeOverviewCloudFrame: Sendable {
 /// Value-only input admitted on the main actor. No view or environment lookup is
 /// allowed from the render driver; color resolution remains at the UI boundary.
 struct NativeOverviewCloudInput: Sendable {
-    static let fadeDuration: TimeInterval = 0.22
+    static let fadeDuration: TimeInterval = 0.4
     let palette: NativeCloudPalette
     let colors: [SIMD4<Float16>]
     let colorScheme: ColorScheme

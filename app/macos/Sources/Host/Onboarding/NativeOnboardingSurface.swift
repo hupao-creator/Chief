@@ -17,7 +17,7 @@ struct NativeOnboardingSurface: View {
     @State private var panelVisible = true
     private let ink = NativePalette.settings.text.swiftUI
     private let secondary = NativePalette.settings.muted.swiftUI
-    private var motion: Animation { .easeInOut(duration: 0.26) }
+    private var motion: Animation { .easeInOut(duration: 0.32) }
     private var locale: DesktopLocale { state.locale }
     private var pageReady: Bool { presentedStep == state.step && panelStep == state.step }
 
@@ -290,7 +290,7 @@ struct NativeOnboardingSurface: View {
         await animate(.easeOut(duration: 0.14)) { contentVisible = false }
         guard !Task.isCancelled else { return }
         state.markHandoff(.contract)
-        await animate(.timingCurve(0.22, 1, 0.36, 1, duration: 0.28)) { collapsed = true }
+        await animate(.timingCurve(0.22, 1, 0.36, 1, duration: 0.78)) { collapsed = true }
         guard !Task.isCancelled else { return }
         // The Dock appears at full opacity behind the still-opaque panel, so
         // fading the panel never exposes the light workspace between them.
