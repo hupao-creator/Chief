@@ -274,6 +274,12 @@ also ends landing. Existing workspaces hydrate at the bottom. The same surface
 owns the transition.
 
 
+Chief Bar presents a fieldless public question when the current Chief execution
+offers a deny or cancel action. The panel displays the original title and action
+labels and sends the corresponding public interaction and action IDs with no
+answers. Regular questionnaires keep their required fields and permission
+requests keep their own actions.
+
 Agent directory completion opens above the editor within the same capsule. The editor stays seated at the bottom and scrolling suggestions are clipped to their own area. On macOS, native paste/drop imports files. The Dock has no Moku context menu on right-click or Control-click. An accepted send consumes only its submitted draft revision; failure retains it.
 
 [NativeMokuSubmission](../Shell/NativeMokuSubmission.swift) retains one logical

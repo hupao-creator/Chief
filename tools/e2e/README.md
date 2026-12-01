@@ -1158,6 +1158,12 @@ failure stays nonzero. The workflow publishes evidence on failure as well as
 success and fails when expected artifacts are absent. This workflow is not part
 of `Complete coverage`, and its existence is not a claim of a hosted passing run.
 
+## Fieldless Claude questions in Chief Bar
+
+The [mounted composer interaction replay](composer-interaction/README.md) presses
+Decline and Cancel on separate fieldless Claude questions. Its temporary Runtime
+and deterministic stdio peer expose both the public execution and the native response.
+
 ## Composer system-input boundary
 
 The production protocol has no `composer.send` / `composer.pause` operations.

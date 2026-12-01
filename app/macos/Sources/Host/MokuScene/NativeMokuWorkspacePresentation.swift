@@ -17,8 +17,14 @@ public struct NativeMokuDockIntervention: Equatable, Sendable {
     public let questions: [InteractionQuestionSpec]
     public let submitActionID: JSONText?
     public var isQuestion: Bool { request.kind == .question }
+    var actions: [PublicInteractionAction] {
+        if isQuestion && request.questions.isEmpty {
+            return request.actions.filter { $0.intent == .deny || $0.intent == .cancel }
+        }
+        return request.actions
+    }
     public var identity: JSONText {
-        JSONText(nativeMokuPresentationTuple([.string(threadID), .string(request.id)]))
+        JSONText(nativeMokuPresentationTuple([.string(threadID), .string(executionID), .string(request.id)]))
     }
 }
 
@@ -199,7 +205,11 @@ public final class NativeMokuWorkspacePresentation {
                   thread.observation.latestExecution?.executionID == intervention.executionID else {
                 throw PluginContractError("This interaction is no longer awaiting a response")
             }
-            try await workspace.harnessHost.actions(for: thread).respond(response)
+            // Preparation can suspend. Recheck the owning execution on the host's
+            // second authority read before it constructs the response command.
+            let source = NativeHarnessConversationSource(read: { [workspace] in workspace.catalog.moku },
+                canExecute: { [workspace] in workspace.catalog.moku?.observation.latestExecution?.executionID == intervention.executionID })
+            try await workspace.harnessHost.actions(for: thread, source: source).respond(response)
         } catch { workspace.report(error); throw error }
     }
 
@@ -208,11 +218,12 @@ public final class NativeMokuWorkspacePresentation {
               execution.status == .waitingForUser else { return nil }
         for interaction in execution.interactions where !interaction.actions.isEmpty {
             let submit = interaction.kind == .question ? interaction.actions.first { $0.intent == .submit } : nil
-            if interaction.kind == .question && (interaction.questions.isEmpty || submit == nil) { continue }
+            if interaction.kind == .question && !interaction.questions.isEmpty && submit == nil { continue }
             let questions = submit == nil ? [] : PublicInteractionQuestionnaire.specs(for: interaction)
-            return NativeMokuDockIntervention(threadID: thread.id, harnessID: thread.harnessID,
+            let intervention = NativeMokuDockIntervention(threadID: thread.id, harnessID: thread.harnessID,
                 executionID: execution.executionID, threadTitle: thread.title.string, request: interaction,
                 questions: questions, submitActionID: submit?.id)
+            if !intervention.actions.isEmpty { return intervention }
         }
         return nil
     }
@@ -320,7 +331,7 @@ struct NativeMokuDockInteractionPanel: View {
         .accessibilityLabel(intervention.isQuestion ? localize("用户问题", "User question") : localize("权限请求", "Permission request"))
     }
     private var actionButtons: some View {
-        ForEach(intervention.request.actions.filter { !intervention.isQuestion || $0.id != intervention.submitActionID || lastStep }, id: \.id) { action in
+        ForEach(intervention.actions.filter { !intervention.isQuestion || $0.id != intervention.submitActionID || lastStep }, id: \.id) { action in
             let label = busyActionID == action.id ? localize("处理中…", "Working…") : action.label.string
             let button = Button(label) { submit(action.id) }
             button
