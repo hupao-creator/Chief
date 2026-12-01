@@ -955,13 +955,15 @@ public final class NativeWorkspacePresentation {
         }
     }
 
-    fileprivate var overviewNavigationAvailable: Bool {
+    fileprivate var overviewInputAvailable: Bool {
         started && scene.overviewVisible && !workspace.stopping && !scene.dockCovered
             && !onboarding.blocksWorkspace && scene.windowVisible && scene.inputInteractionReady
-            && !scene.conversationOpen && !scene.inputLeaving
+            && !scene.conversationOpen
             && !scene.dockInteractionVisible && moku.interaction == nil
             && !browsingCollection && !messageMotion.active
     }
+
+    fileprivate var overviewNavigationAvailable: Bool { overviewInputAvailable && !scene.inputLeaving }
 
     public func perform(_ operation: @escaping () async throws -> Void) {
         workspace.dismissOperationError()
@@ -1246,7 +1248,8 @@ public struct NativeWorkspaceView: View {
                         available: { presentation.overviewNavigationAvailable },
                         canFilter: { !presentation.scene.inputOpen && !presentation.moku.landing && presentation.canvas.interactionPauseReasons.isEmpty },
                         openConversation: {
-                            guard presentation.overviewNavigationAvailable, model.catalog.hasMoku else { return false }
+                            guard presentation.overviewInputAvailable, presentation.scene.retiringInput != .composer,
+                                  model.catalog.hasMoku else { return false }
                             presentation.scene.openConversation()
                             return presentation.scene.conversationOpen
                         },

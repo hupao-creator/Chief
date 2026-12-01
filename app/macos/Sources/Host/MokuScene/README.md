@@ -207,6 +207,8 @@ editor. The handoff sends those events in order to the same key window.
 Pointer input, other key commands, loss of the key window and route retirement
 end the handoff.
 
+A secondary click on the Overview Bar during a conversation fold can request a new history visit. The new visit owns reader preparation and presentation. Rail navigation waits until the fold finishes.
+
 `inputLeaving` keeps the ordinary closing editor mounted for its fold (240ms in Overview, 260ms in a reader) to retain
 its selection. Returning from an Agent conversation to Overview closes the reading
 panel's input gate while the workspace still owns the outgoing draft. The
