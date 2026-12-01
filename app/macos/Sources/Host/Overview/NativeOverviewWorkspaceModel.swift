@@ -197,7 +197,10 @@ public final class NativeOverviewWorkspaceModel {
     private var unreadMembership: NativeOverviewMembership? {
         selectedTopFilter.map { filterMembers[$0.selectionKey]! }
     }
-    @ObservationIgnored private var unreadVersions: [ApplicationThreadRef: JSONText] = [:]
+    @ObservationIgnored private var checkedReceiptNames: Set<String>?
+    @ObservationIgnored private var unreadVersions: [ApplicationThreadRef: JSONText] = [:] {
+        didSet { checkedReceiptNames = nil }
+    }
     @ObservationIgnored private var activeThreadIDs = Set<JSONText>()
     @ObservationIgnored private var globalApplicationIDs = Set<JSONText>()
     @ObservationIgnored private var establishedThreadIDs = Set<JSONText>()
@@ -1115,9 +1118,13 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func refreshSharedBookmarks() -> Bool {
-        let confirmed = workspace.preferences.threadReadHistory.confirmedReads(in: unreadVersions)
-        guard !confirmed.isEmpty else { return false }
+        let history = workspace.preferences.threadReadHistory
+        // A matching listing covers this window's outstanding versions until the catalog changes them.
+        guard !unreadVersions.isEmpty, let names = history.receiptNames(), names != checkedReceiptNames else { return false }
+        let confirmed = history.confirmedReads(in: unreadVersions, matching: names)
         for ref in confirmed { unreadVersions.removeValue(forKey: ref) }
+        checkedReceiptNames = names
+        guard !confirmed.isEmpty else { return false }
         updateUnreadCounts()
         return true
     }

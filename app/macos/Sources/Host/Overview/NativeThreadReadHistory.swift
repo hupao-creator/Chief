@@ -108,13 +108,13 @@ final class NativeThreadReadHistory {
         return current.read ? nil : version
     }
 
-    /// Immutable positives are final. Recheck only the catalog's outstanding
-    /// versions at a browsing boundary, sharing one directory read across cards.
-    func confirmedReads(in unread: [ApplicationThreadRef: JSONText]) -> [ApplicationThreadRef] {
-        guard !unread.isEmpty,
-              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path),
-              !names.isEmpty else { return [] }
-        let receipts = Set(names)
+    func receiptNames() -> Set<String>? {
+        try? Set(FileManager.default.contentsOfDirectory(atPath: directory.path))
+    }
+
+    /// Immutable positives are final. One directory listing covers all outstanding versions.
+    func confirmedReads(in unread: [ApplicationThreadRef: JSONText], matching names: Set<String>? = nil) -> [ApplicationThreadRef] {
+        guard !unread.isEmpty, let receipts = names ?? receiptNames(), !receipts.isEmpty else { return [] }
         return unread.compactMap { thread, version in
             let current = entry(thread, version: version)
             guard current.read || receipts.contains(current.name) else { return nil }

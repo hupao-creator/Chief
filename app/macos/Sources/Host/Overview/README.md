@@ -668,8 +668,10 @@ per type, Thread ID and version. Revisiting that version is idempotent. On
 return to Overview, foreground focus, catalog snapshot, explicit refresh and
 selection of Unread, the workspace checks outstanding versions against shared
 receipts. Newly confirmed versions update the observed card bookmarks, all
-containing counts and the Unread membership. Ordinary view updates reuse
-cached receipt decisions. A new revision or completed execution starts unread
+containing counts and the Unread membership. If the receipt filenames and the
+window's outstanding versions are unchanged, a browsing boundary reuses the
+previous check. Ordinary view updates reuse cached receipt decisions.
+A new revision or completed execution starts unread
 even if a late reader acknowledges the preceding version. The collection visit timer and
 ranking keep their independent rules.
 
