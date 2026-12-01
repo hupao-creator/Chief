@@ -12,10 +12,10 @@ import SwiftUI
     return nil
 }
 
-@MainActor private func awaitState(_ message: String, _ ready: () -> Bool) async throws {
+@MainActor private func awaitState(_ message: @autoclosure () -> String, _ ready: () -> Bool) async throws {
     let end = ContinuousClock.now.advanced(by: .seconds(8))
     while !ready(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
-    guard ready() else { throw NSError(domain: "MountedComposer", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
+    guard ready() else { throw NSError(domain: "MountedComposer", code: 1, userInfo: [NSLocalizedDescriptionKey: message()]) }
 }
 
 @MainActor func replayAgentCompletion(in workspace: URL, services: NativeWorkspaceServices) async throws {
@@ -29,6 +29,7 @@ import SwiftUI
         NativeComposerDirectory(name: "Work", path: JSONText(workspace.appendingPathComponent($0 + "/Work").path))
     }
     var visits = 0
+    var catalog: [String] = []
     let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 420),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.isReleasedWhenClosed = false
@@ -36,7 +37,12 @@ import SwiftUI
     panel.setFrameOrigin(CGPoint(x: (NSScreen.screens.map(\.frame.maxX).max() ?? 0) + 20, y: 100))
     let root = NSHostingView(rootView: NativeMokuScene(state: scene) { Color.clear } dock: {
         NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", threadID: "agent",
-            loadMentionDirectories: { visits += 1; return try await services.knownDirectories() },
+            loadMentionDirectories: {
+                visits += 1
+                let directories = try await services.knownDirectories()
+                catalog = directories.map { $0.path.string }
+                return directories
+            },
             onSend: { _ in }, onCancel: {})
     } settings: { EmptyView() }.environment(\.scenePhase, .active))
     panel.contentView = root
@@ -61,7 +67,7 @@ import SwiftUI
         let start = DispatchTime.now().uptimeNanoseconds
         input.insertText("@", replacementRange: input.selectedRange())
         let label = candidate.name.string + ", " + candidate.path.string
-        try await awaitState("Focused @ did not show the fresh candidate") {
+        try await awaitState("Focused @ did not show \(label). Calls \(visits), catalog \(catalog), text \(input.string), selection \(input.selectedRange()), focused \(panel.firstResponder === input), menu \(String(describing: scene.dockMentionHitRect)), AX \(describeControls(in: root))") {
             visits == index + 1 && control(label, in: root)?.accessibilityFrame().isEmpty == false
         }
         observations.append(["visit": index + 1, "loaderCalls": visits, "candidate": candidate.path.string,
@@ -79,6 +85,7 @@ import SwiftUI
     // A selected range inside an @ token suppresses a new completion.
     panel.makeFirstResponder(nil)
     draft.text = prefix + "@Wo after"
+    try await awaitState("Blurred editor did not install the selection fixture") { input.string == draft.text }
     input.setSelectedRange(.init(location: caret + 1, length: 2))
     panel.makeFirstResponder(input)
     try await Task.sleep(for: .milliseconds(160))

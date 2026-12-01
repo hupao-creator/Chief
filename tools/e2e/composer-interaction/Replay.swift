@@ -11,21 +11,29 @@ private struct Failure: Error, CustomStringConvertible {
     init(_ message: String) { description = message }
 }
 
-@MainActor private func until(_ condition: String, _ ready: () -> Bool) async throws {
+@MainActor private func until(_ condition: @autoclosure () -> String, _ ready: () -> Bool) async throws {
     let end = ContinuousClock.now.advanced(by: .seconds(20))
     while !ready() {
-        if ContinuousClock.now >= end { throw Failure(condition) }
+        if ContinuousClock.now >= end { throw Failure(condition()) }
         try await Task.sleep(for: .milliseconds(25))
     }
 }
 
 @MainActor func control(_ id: String, in root: Any) -> (any NSAccessibilityProtocol)? {
     guard let node = root as? any NSAccessibilityProtocol else { return nil }
-    if (node.accessibilityIdentifier() == id || node.accessibilityLabel() == id) && node.accessibilityRole() == .button { return node }
+    if node.accessibilityRole() == .button,
+       [node.accessibilityIdentifier(), node.accessibilityLabel(), node.accessibilityTitle()].contains(id) { return node }
     for child in node.accessibilityChildren() ?? [] {
         if let result = control(id, in: child) { return result }
     }
     return nil
+}
+
+@MainActor func describeControls(in root: Any, depth: Int = 0) -> [String] {
+    guard let node = root as? any NSAccessibilityProtocol, depth < 24 else { return [] }
+    let row = [node.accessibilityRole()?.rawValue, node.accessibilityIdentifier(), node.accessibilityLabel(),
+               node.accessibilityTitle()].compactMap { $0 }.joined(separator: " | ")
+    return [row] + (node.accessibilityChildren() ?? []).flatMap { describeControls(in: $0, depth: depth + 1) }
 }
 
 private struct MountedDock: View {
@@ -102,7 +110,7 @@ private struct MountedDock: View {
         _ = try await client.invoke("moku:submit", args: [.object(["input": .object(["parts": .array([
             .object(["kind": .text("text"), "text": .text(trigger)])])])])])
         let identifier = "moku-interaction-action-" + action
-        try await until("No mounted " + scenario + " for " + action) {
+        try await until("No mounted \(scenario) for \(action). Execution \(String(describing: model.catalog.moku?.observation.latestExecution?.status)), intervention \(String(describing: host.moku.intervention?.request.id)), AX \(describeControls(in: root))") {
             host.scene.dockInteractionVisible && control(identifier, in: root) != nil
         }
         guard let request = host.moku.intervention, request.harnessID == "claude",
