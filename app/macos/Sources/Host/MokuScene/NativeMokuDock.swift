@@ -102,6 +102,7 @@ public struct NativeMokuDock: View {
     @State private var directoryMentions = NativeMokuDirectoryMentions()
     @State private var editorBottomInset: CGFloat = 29
     @State private var conversationContentHeight: CGFloat = 0
+    @State private var measuredConversation: UUID?
     @State private var settingsPreferredHeight: CGFloat = 900
     @State private var settingsHeaderScroll: CGFloat = 0
     @State private var failureContentHeight: CGFloat = 0
@@ -830,7 +831,9 @@ public struct NativeMokuDock: View {
                     let viewport = CGSize(width: readerLimit.width, height: conversationContentHeight > 0
                         ? min(conversationContentHeight, readerLimit.height) : readerLimit.height)
                     NativeMokuConversation(presentation: presentation, owner: owner, readingSize: viewport,
-                        maximumHeight: readerLimit.height, prepared: { state.presentConversation(visit.id) })
+                        maximumHeight: readerLimit.height, prepared: {
+                            if !visit.presented, state.conversation?.id == visit.id { measuredConversation = visit.id }
+                        })
                         .environment(\.openURL, talkLinkAction)
                         .id(owner)
                         .id(visit.id)
@@ -847,6 +850,16 @@ public struct NativeMokuDock: View {
             .allowsHitTesting(conversationVisible)
             .accessibilityHidden(!conversationVisible)
             .animation(nil, value: conversationVisible)
+            .background {
+                if let visit = state.conversation, !visit.presented {
+                    // Commit the measured reader while the shell still holds its
+                    // starting size. A warm page can be ready in its mounting pass.
+                    NativeReadingEntranceStage(enabled: measuredConversation == visit.id) {
+                        state.presentConversation(visit.id)
+                    }
+                    .id(visit.id)
+                }
+            }
         }
         .overlay(alignment: .top) {
             if completionVisible, let agentMentions {

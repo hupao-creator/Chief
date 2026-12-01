@@ -324,7 +324,9 @@ An active window prepares the plain Overview editor at its destination width whi
 Each secondary click starts a visit to the latest page. The Bar holds its
 current shape while the hidden reader lays out the page at its destination
 width. The scroll viewport must fit the measured document up to the panel
-limit and reach the inset below the last bubble before expansion begins.
+limit and reach the inset below the last bubble. The Dock commits this layout
+at the Bar’s starting size before it begins the 420 ms expansion, including
+when a reopened visit receives an already available page.
 Empty pages, read failures and an offline page without a cached copy open
 with their measured status. Escape cancels a pending visit. The same reader
 stays mounted as the bottom-anchored shell reveals it.
