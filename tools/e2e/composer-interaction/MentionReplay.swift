@@ -81,10 +81,14 @@ import SwiftUI
         let start = DispatchTime.now().uptimeNanoseconds
         input.insertText("@", replacementRange: input.selectedRange())
         let label = candidate.name.string + ", " + candidate.path.string
-        try await awaitState("Focused @ did not show \(label). Calls \(visits), catalog \(catalog), text \(input.string), selection \(input.selectedRange()), focused \(panel.firstResponder === input), menu \(String(describing: scene.dockMentionHitRect)), AX \(describeControls(in: root))") {
-            visits == index + 1 && control(label, in: root)?.accessibilityFrame().isEmpty == false
+        try await awaitState("Active @ did not load the requested catalog") {
+            visits == index + 1 && catalog.contains(candidate.path.string) && scene.dockMentionHitRect?.isEmpty == false
         }
-        observations.append(["visit": index + 1, "loaderCalls": visits, "candidate": candidate.path.string,
+        let displayed = try await mountedButton(label)
+        guard let frame = displayed["frame"], !NSRectFromString(frame).isEmpty else {
+            throw NSError(domain: "Candidate has no displayed accessibility frame", code: 1)
+        }
+        observations.append(["visit": index + 1, "loaderCalls": visits, "candidate": candidate.path.string, "accessibilityFrame": frame,
                              "elapsedMilliseconds": Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000])
         input.insertText("Work", replacementRange: input.selectedRange())
         try await Task.sleep(for: .milliseconds(130))

@@ -19,42 +19,24 @@ private struct Failure: Error, CustomStringConvertible {
     }
 }
 
-@MainActor private func walkControls(in root: Any, _ visit: (any NSAccessibilityProtocol) -> Bool) -> (any NSAccessibilityProtocol)? {
-    var seen = Set<ObjectIdentifier>()
-    func walk(_ object: Any) -> (any NSAccessibilityProtocol)? {
-        guard seen.insert(ObjectIdentifier(object as AnyObject)).inserted else { return nil }
-        if let node = object as? any NSAccessibilityProtocol {
-            if visit(node) { return node }
-            for child in node.accessibilityChildren() ?? [] {
-                if let found = walk(child) { return found }
-            }
-        }
-        // The Dock travels inside its own NSHostingView behind a native container.
-        if let view = object as? NSView {
-            for child in view.subviews {
-                if let found = walk(child) { return found }
-            }
-        }
-        return nil
-    }
-    return walk(root)
+/// Query the mounted controls from the existing replay helper, outside SwiftUI's main-actor layout.
+@MainActor func mountedButton(_ id: String) async throws -> [String: String] {
+    let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+    var last: [[String: String]] = []
+    repeat {
+        last = try await button(id)
+        if let match = last.first(where: { $0["id"] == id && $0["role"] == "AXButton" }) { return match }
+        if let error = last.first?["error"] { throw Failure(error) }
+        try await Task.sleep(for: .milliseconds(10))
+    } while ContinuousClock.now < deadline
+    throw Failure("Could not find mounted button " + id + ", AX " + String(describing: last))
 }
 
-@MainActor func control(_ id: String, in root: Any) -> (any NSAccessibilityProtocol)? {
-    walkControls(in: root) { node in
-        node.accessibilityRole() == .button &&
-            [node.accessibilityIdentifier(), node.accessibilityLabel(), node.accessibilityTitle()].contains(id)
+@MainActor private func pressMounted(_ id: String) async throws {
+    let result = try await button(id, press: true)
+    guard result.count == 1, result[0]["role"] == "AXButton", result[0]["enabled"] == "true", result[0]["press"] == "0" else {
+        throw Failure("Could not press " + id + ", AX " + String(describing: result))
     }
-}
-
-@MainActor func describeControls(in root: Any) -> [String] {
-    var rows: [String] = []
-    _ = walkControls(in: root) { node in
-        rows.append([node.accessibilityRole()?.rawValue, node.accessibilityIdentifier(), node.accessibilityLabel(),
-                     node.accessibilityTitle()].compactMap { $0 }.joined(separator: " | "))
-        return false
-    }
-    return rows
 }
 
 private struct MountedDock: View {
@@ -135,25 +117,25 @@ private struct MountedDock: View {
         _ = try await client.invoke("moku:submit", args: [.object(["input": .object(["parts": .array([
             .object(["kind": .text("text"), "text": .text(trigger)])])])])])
         let identifier = "moku-interaction-action-" + action
-        try await until("No mounted \(scenario) for \(action). Execution \(String(describing: model.catalog.moku?.observation.latestExecution?.status)), intervention \(String(describing: host.moku.intervention?.request.id)), AX \(describeControls(in: root))") {
-            host.scene.dockInteractionVisible && control(identifier, in: root) != nil
-        }
+        try await until("The Dock did not show the active interaction") { host.scene.dockInteractionVisible }
+        let displayed = try await mountedButton(identifier)
         guard let request = host.moku.intervention, request.harnessID == "claude",
               request.isQuestion == (scenario != "permission") else { throw Failure("Wrong intervention owner or kind") }
         if scenario == "url" {
-            guard request.request.questions.isEmpty, control("moku-interaction-action-submit", in: root) == nil else {
-                throw Failure("Fieldless question exposed an unsupported desktop operation")
-            }
+            let submit = try await button("moku-interaction-action-submit")
+            guard request.request.questions.isEmpty && submit.isEmpty else { throw Failure("Unsupported fieldless Submit") }
         } else if scenario == "question" {
-            guard !request.request.questions.isEmpty, control(identifier, in: root)?.isAccessibilityEnabled() == false,
-                  control("First option", in: root)?.accessibilityPerformPress() == true else {
-                throw Failure("Normal question lost its required answer or option")
+            guard !request.request.questions.isEmpty && displayed["enabled"] == "false" else {
+                throw Failure("Required answer was initially submittable")
             }
-            try await until("Selected answer did not enable Submit") { control(identifier, in: root)?.isAccessibilityEnabled() == true }
+            try await pressMounted("First option")
+            let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+            while try await mountedButton(identifier)["enabled"] != "true" {
+                guard ContinuousClock.now < deadline else { throw Failure("Selected answer did not enable Submit") }
+                try await Task.sleep(for: .milliseconds(10))
+            }
         }
-        guard let button = control(identifier, in: root), button.isAccessibilityEnabled(), button.accessibilityPerformPress() else {
-            throw Failure("Could not press the mounted " + action + " button")
-        }
+        try await pressMounted(identifier)
         try await until("Response did not release the same execution") {
             let latest = model.catalog.moku?.observation.latestExecution
             return latest?.executionID == request.executionID && latest?.status == .completed && host.moku.intervention == nil
@@ -169,6 +151,7 @@ private struct MountedDock: View {
 
 @main @MainActor private struct Replay {
     static func main() throws {
+        if try serveReplayButtonQuery() { return }
         try prepareIsolatedNativeReplay()
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)

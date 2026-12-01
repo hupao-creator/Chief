@@ -74,7 +74,7 @@ import SwiftUI
     receipt = nil
     try await awaitState("Accepted draft did not settle") { !draft.submitting && input.string.isEmpty }
     try check(input.undoManager?.canUndo == false && input.undoManager?.canRedo == false, "Sent body retained its undo actions")
-    _ = NSApp.sendAction(Selector(("undo:")), to: nil, from: panel)
+    try await action("undo", expecting: "")
     try checkpoint("accepted send, empty undo", "")
     edit("NEXT🙂")
     try await action("undo", expecting: "")

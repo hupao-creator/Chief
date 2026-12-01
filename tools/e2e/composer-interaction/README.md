@@ -3,7 +3,7 @@
 This macOS replay starts the production Runtime in a disposable profile and
 connects a mounted Chief Bar through its normal workspace client. A local
 Claude stdio peer supplies two URL elicitations. The replay presses the public
-Decline and Cancel buttons using the hosted view's accessibility actions. It
+Decline and Cancel buttons through the shared native replay helper. The helper queries and presses the mounted buttons through the macOS accessibility API. It
 checks the original thread, distinct executions, displayed question and native
 response for each, then waits for the service to finish that execution. An
 ordinary required question and a tool permission exercise their original answer
@@ -25,7 +25,7 @@ the candidate button with a nonempty accessibility frame in the mounted Dock.
 The panel sits offscreen and the observation is polled every 10 ms.
 
 Build the Runtime and desktop modules from the same checkout. Run in a macOS
-graphical session under the shared verification leases acquired by the driver.
+graphical session with Accessibility access for the native replay helper, under the shared verification leases acquired by the driver.
 
 ```sh
 python3 tools/e2e/build.py --go ./scripts/go.sh
