@@ -113,6 +113,9 @@ execution must match the corresponding public scoped output identity. Required
 evidence is `ui-initial/current/history/return/overview.json` plus the public
 content and UI request/response transcript.
 
+The history index publishes its state only inside the sidebar scope. A transient
+parent scope during a page return leaves the conversation's route observation available.
+
 This checks navigation, resource acquisition and mounted semantic content. It
 cannot establish pixel appearance, text geometry, pointer hit regions, keyboard
 routing, scroll smoothness or composer submission. A successful dispatch is

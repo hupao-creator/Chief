@@ -114,14 +114,17 @@ public struct NativeReadingControlRegistration: NSViewRepresentable {
     public let id: String
     public let descriptor: JSONValue
     public let perform: (String, JSONValue) throws -> Void
+    private let requiredScopeComponent: String?
     @Environment(\.nativeReadingInteractions) private var registry
     @Environment(\.nativeReadingInteractionVisit) private var visit
     @Environment(\.nativeReadingInteractionScope) private var scope
     @Environment(\.nativeReadingInteractionRefresh) private var refresh
     @Environment(\.nativeReadingInteractionActive) private var active
     @Environment(\.isEnabled) private var enabled
-    public init(id: String, descriptor: JSONValue, perform: @escaping (String, JSONValue) throws -> Void = { _, _ in }) {
+    public init(id: String, descriptor: JSONValue, inScope component: String? = nil,
+                perform: @escaping (String, JSONValue) throws -> Void = { _, _ in }) {
         self.id = id; self.descriptor = descriptor; self.perform = perform
+        requiredScopeComponent = component
     }
     public func makeNSView(context: Context) -> Registration { Registration() }
     public func updateNSView(_ view: Registration, context: Context) {
@@ -129,9 +132,10 @@ public struct NativeReadingControlRegistration: NSViewRepresentable {
         data["enabled"] = .bool(enabled && data["enabled"] != .bool(false))
         data["scope"] = .text(scope)
         let key = scope.isEmpty ? id : scope + "." + id
+        let scopeReady = requiredScopeComponent.map { scope == $0 || scope.hasSuffix("." + $0) } ?? true
         view.update = { [weak view] in
             guard let view else { return }
-            guard view.window != nil, active, let registry, let visit else { view.remove(); return }
+            guard view.window != nil, active, scopeReady, let registry, let visit else { view.remove(); return }
             if view.registry !== registry || view.id != key { view.remove() }
             view.registry = registry; view.id = key
             registry.install(id: key, owner: view.owner, visit: visit, refresh: refresh, descriptor: .object(data), perform: perform)
@@ -166,9 +170,9 @@ public extension View {
             action()
         })
     }
-    func nativeReadingObservation(_ id: String, role: String, value: JSONValue) -> some View {
+    func nativeReadingObservation(_ id: String, role: String, value: JSONValue, inScope component: String? = nil) -> some View {
         background(NativeReadingControlRegistration(id: id, descriptor: .object([
             "kind": .text("state"), "role": .text(role), "value": value, "operations": .array([])
-        ])))
+        ]), inScope: component))
     }
 }

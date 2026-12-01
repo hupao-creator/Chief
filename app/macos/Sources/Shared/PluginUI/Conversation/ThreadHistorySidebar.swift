@@ -124,7 +124,9 @@ struct ThreadHistorySidebar: View {
         .accessibilityLabel(localize("对话目录"))
         .accessibilityValue(focused.flatMap { id in rows.first { $0.id == id } }.map { agentDetail ? $0.executionTitle : $0.execution?.prompt ?? "" } ?? "")
         .accessibilityHint(localize("使用上下方向键选择轮次，按回车阅读"))
-        .nativeReadingObservation("state", role: "history.sidebar", value: observation)
+        // During a page return SwiftUI can briefly deliver the parent scope.
+        // Both controls use "state", so only publish the index inside its own scope.
+        .nativeReadingObservation("state", role: "history.sidebar", value: observation, inScope: "sidebar")
         .padding(.leading, leadingInset)
     }
 
