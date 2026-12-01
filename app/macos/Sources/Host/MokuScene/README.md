@@ -88,7 +88,9 @@ reserved content seat as described below. During a phase change the outgoing
 status fades through clear before the next label appears in the same seat.
 
 Moku’s Dock (idle, landing, composer, conversation, Talk and dispatch) and its interaction
-panel use a dark SwiftUI environment.
+panel use a dark SwiftUI environment. The Dock supplies that scheme at the
+horizontal travel host so the composer and inline link capsules resolve their
+foreground colors against the charcoal Bar even in a light Overview window.
 Settings inherits the Dock’s dark environment. Onboarding follows the system. Settings uses the
 opaque native window background, including with Reduce Transparency. The
 illustrations have their own [Liquid Glass panels](../Settings/README.md).

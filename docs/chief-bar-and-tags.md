@@ -28,7 +28,9 @@ Voice Mode needs a microphone, audio output and a Codex installation signed in w
 
 ## Right-click Chief Bar to chat
 
-Right-click the eyes, or hold **Control** and click. The bar waits for your latest messages to be ready, then expands to show them above the input field. Press **Esc** while you wait to cancel. Your messages appear in blue on the right and Chief’s replies appear on the left. Type a follow-up and press **Return** to keep chatting in the panel. Press **Esc** to close it.
+Right-click the eyes, or hold **Control** and click. The bar waits for your latest messages to be ready, then expands to show them above the input field. Press **Esc** while you wait to cancel. Your messages appear in blue on the right and Chief’s replies appear on the left. Click a link marked ↗ in a reply to open the referenced execution or web page.
+
+The chat panel stays dark in both Mac appearances. Type a follow-up in the field at the bottom. The dim send arrow lights up when your message is ready. Click it or press **Return** to keep chatting in the panel. Press **Esc** to close it.
 
 ![Chief Bar opens into a conversation with a blue question on the right, Chief’s reply on the left, and the input below.](images/chief-bar-chat.gif)
 

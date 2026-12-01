@@ -699,6 +699,13 @@ The same mounted replay checks [message web links](../../app/macos/Sources/Host/
 
 ### Chief Bar opening
 
+In a light Overview window, right-click the eyes with an empty draft and a saved
+reply containing an execution link. Capture the first expanded panel before
+typing. Check the link title and arrow, the placeholder and the attachment plus
+against their dark backgrounds. Type a draft and capture its text and enabled
+send arrow, then clear it and check that the arrow dims. Select the link text,
+then click the capsule to open the cited execution. Repeat in a dark window.
+
 The [mounted opening replay](../../demos/moku-landing/README.md#chief-bar-opening)
 checks the latest message’s visible end, scrolls to the first message, visits
 the earlier page and returns to the latest page. It opens the Bar with a

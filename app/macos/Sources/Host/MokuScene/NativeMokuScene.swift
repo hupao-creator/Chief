@@ -42,6 +42,9 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
                     NativeMokuHorizontalTravel {
                         dock.environment(\.nativeMokuSettingsContent, AnyView(settings))
                     }
+                    // The bridge forwards its environment into a separate hosting view.
+                    // Resolve the Bar's colors there from the first frame.
+                    .environment(\.colorScheme, .dark)
                     .transition(.identity)
                 }
             }
