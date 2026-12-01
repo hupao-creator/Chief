@@ -314,17 +314,19 @@ in Unread. Both lists use the current pre-status scope and its visibility,
 archive and Report coverage rules. The unscoped Running view uses untagged
 Threads. Completed and ordinary tag emptiness use their own presentations.
 
-The status title and recent-list heading use opaque, appearance-matched label
-backings. Both lists use regular Liquid Glass without an added tint. Reduce
-Transparency and Increase Contrast use the solid reading-card face with a
-neutral border. Each row has the owning Harness logo, the Thread title and the
-relevant relative time. The title and time use the same high-contrast ink and
-differ in size and weight. Hover and press shade the active row through the
-list's rounded edge, including the top and bottom insets on the end rows.
-Keyboard focus draws a neutral inset outline. Activating a row opens the
-ordinary Agent reader. The selected filter remains the return destination.
-The group fits between the header and Dock, with fewer rows or the standalone
-skillet when space is limited. The startup toss uses the same viewport center
+The skillet and its opaque status label sit above the recent Threads panel.
+The accessible heading starts at the same left inset as the rows and shares
+their untinted regular Liquid Glass surface and rim. Reduce Transparency and
+Increase Contrast use the solid reading-card face with a neutral border. Each
+row has the owning Harness logo, the Thread title and the relevant relative
+time. The title and time use the same high-contrast ink and differ in size and
+weight. Hover and press shade only the active row, including its end insets,
+with the bottom row clipped to the panel's rounded edge. Keyboard focus draws
+a neutral inset outline. Activating a row opens the ordinary Agent reader.
+The selected filter remains the return destination.
+The group fits between the header and Dock, with fewer rows when space is
+limited. With no eligible rows or no room to show one, the skillet and status
+label stand on their own. The startup toss uses the same viewport center
 before following the skillet to its settled position.
 
 The profile's thread-reading directory keeps up to 512 Agent Thread visit

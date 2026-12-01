@@ -564,7 +564,7 @@ mode and before/after observations with each run. A process-local simulation
 covers only its injected inputs. It cannot certify macOS notifications or all
 window pixels.
 
-### Recent-thread contrast and hover
+### Recent-thread panel, contrast and hover
 
 Use an isolated workspace with read Agent Threads and no unread results, or
 build and open the [native empty-state fixture](../../demos/empty-state-native-candidates/README.md).
@@ -574,16 +574,20 @@ check. Follow the [Overview presentation contract](../../app/macos/Sources/Host/
 
 1. In Light and Dark, capture the empty Unread and Running views. Cover solid
    and wallpaper-backed windows, then repeat with Reduce Transparency and
-   Increase Contrast. On a neutral backdrop, check both lists for an idle face
-   and rim without gold coloring. Wallpaper can contribute color to the glass.
+   Increase Contrast. In both views, check that one panel encloses the heading
+   and rows, with the heading aligned with the row logos. The skillet and status
+   label sit above the panel. With no eligible recent threads, only the skillet
+   and status label appear in the empty-state group. On a neutral backdrop,
+   check both lists for an idle face and rim without gold coloring. Wallpaper
+   can contribute color to the glass.
    Sample the label and row ink and the adjacent fill in sRGB. Use a 4.5:1
    contrast floor for titles and timestamps.
 2. Hover the single-row list, then the first, middle and last rows of a
    populated list. Include the top and bottom end insets when pointing.
-   Check that only the active row changes fill, that the fill follows the
-   panel corners with no strips of the idle face and that the text remains
-   readable. Check that hover, press and the inset keyboard focus outline
-   stay neutral, including at the outer corners.
+   Check that only the active row changes fill and that the text remains
+   readable. The heading keeps its idle fill. At the bottom edge, the active
+   fill follows the panel corners with no strips of the idle face. Check that
+   hover, press and the inset keyboard focus outline stay neutral.
 3. Activate a row with the pointer and with the keyboard. Confirm that each
    opens the indicated Thread and returns to the same filter after closing.
 4. In the isolated workspace, open the last unread Agent Thread and wait for

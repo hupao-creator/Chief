@@ -14,8 +14,10 @@ struct NativeOverviewRecentThreadList: View {
     static let idealWidth: CGFloat = 344
     static let minimumWidth: CGFloat = 222
     static let rowHeight: CGFloat = 32
-    // The label, gap and surface padding outside the rows.
-    static let verticalChrome: CGFloat = 32
+    fileprivate static let horizontalInset: CGFloat = 12
+    fileprivate static let rowEndInset: CGFloat = 4
+    private static let headingHeight: CGFloat = 24
+    static let verticalChrome = headingHeight + 2 * rowEndInset
 
     let title: String
     let threads: [NativeOverviewRecentThread]
@@ -28,15 +30,12 @@ struct NativeOverviewRecentThreadList: View {
     private let shell = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(NativeTypography.inter(size: 12, weight: 620))
                 .foregroundStyle(NativePalette.overview.ink.swiftUI)
-                .padding(.horizontal, 8)
-                .background {
-                    Capsule().fill(NativePalette.overview.surface.swiftUI)
-                        .padding(.vertical, -2)
-                }
+                .frame(height: Self.headingHeight, alignment: .bottomLeading)
+                .padding(.horizontal, Self.horizontalInset)
                 .accessibilityAddTraits(.isHeader)
             TimelineView(.periodic(from: .now, by: 60)) { _ in
                 let format = Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .narrow, locale: locale)
@@ -49,16 +48,16 @@ struct NativeOverviewRecentThreadList: View {
                     }
                 }
             }
-            .clipShape(shell)
-            .background {
-                let surface = NativePalette.thread.surface.swiftUI
-                if !flatMaterials && !reduceTransparency && contrast != .increased {
-                    Color.clear.nativeRegularCardGlass(in: shell, opaque: surface)
-                        .allowsHitTesting(false)
-                } else {
-                    shell.fill(surface)
-                        .strokeBorder(.primary.opacity(0.16))
-                }
+        }
+        .clipShape(shell)
+        .background {
+            let surface = NativePalette.thread.surface.swiftUI
+            if !flatMaterials && !reduceTransparency && contrast != .increased {
+                Color.clear.nativeRegularCardGlass(in: shell, opaque: surface)
+                    .allowsHitTesting(false)
+            } else {
+                shell.fill(surface)
+                    .strokeBorder(.primary.opacity(0.16))
             }
         }
     }
@@ -87,14 +86,14 @@ struct NativeOverviewRecentThreadRow: View {
                     .font(NativeTypography.inter(size: 11, weight: 480))
                     .monospacedDigit()
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, NativeOverviewRecentThreadList.horizontalInset)
             .frame(minHeight: NativeOverviewRecentThreadList.rowHeight)
             // Include the end insets in the row's fill and hit area.
-            .padding(.top, first ? 4 : 0)
-            .padding(.bottom, last ? 4 : 0)
+            .padding(.top, first ? NativeOverviewRecentThreadList.rowEndInset : 0)
+            .padding(.bottom, last ? NativeOverviewRecentThreadList.rowEndInset : 0)
             .contentShape(Rectangle())
         }
-        .buttonStyle(NativeOverviewRecentThreadButtonStyle(first: first, last: last))
+        .buttonStyle(NativeOverviewRecentThreadButtonStyle(last: last))
         .help(name)
         .accessibilityLabel("\(title), \(name)")
         .accessibilityValue(metadata)
@@ -102,7 +101,6 @@ struct NativeOverviewRecentThreadRow: View {
 }
 
 private struct NativeOverviewRecentThreadButtonStyle: ButtonStyle {
-    let first: Bool
     let last: Bool
     @Environment(\.isFocused) private var focused
     @State private var hovered = false
@@ -110,8 +108,8 @@ private struct NativeOverviewRecentThreadButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let palette = NativePalette.overview
         let focusShape = UnevenRoundedRectangle(
-            topLeadingRadius: first ? 15 : 7, bottomLeadingRadius: last ? 15 : 7,
-            bottomTrailingRadius: last ? 15 : 7, topTrailingRadius: first ? 15 : 7)
+            topLeadingRadius: 7, bottomLeadingRadius: last ? 15 : 7,
+            bottomTrailingRadius: last ? 15 : 7, topTrailingRadius: 7)
         return configuration.label
             .foregroundStyle(palette.ink.swiftUI)
             .background {
