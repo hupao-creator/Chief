@@ -4,7 +4,7 @@ import ChiefPluginUI
 import SwiftUI
 @testable import ChiefUI
 
-@MainActor private func descendant<T: NSView>(_ view: NSView, matching: (T) -> Bool) -> T? {
+@MainActor func descendant<T: NSView>(_ view: NSView, matching: (T) -> Bool) -> T? {
     if let node = view as? T, matching(node) { return node }
     for child in view.subviews {
         if let node = descendant(child, matching: matching) { return node }
@@ -12,7 +12,7 @@ import SwiftUI
     return nil
 }
 
-@MainActor private func awaitState(_ message: @autoclosure () -> String, _ ready: () -> Bool) async throws {
+@MainActor func awaitState(_ message: @autoclosure () -> String, _ ready: () -> Bool) async throws {
     let end = ContinuousClock.now.advanced(by: .seconds(8))
     while !ready(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
     guard ready() else { throw NSError(domain: "MountedComposer", code: 1, userInfo: [NSLocalizedDescriptionKey: message()]) }

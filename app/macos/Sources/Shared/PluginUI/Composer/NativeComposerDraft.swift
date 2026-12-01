@@ -41,8 +41,10 @@ public final class NativeComposerDraft {
     private var compositionRecovery: (prefix: String, markedDraft: String)?
     @ObservationIgnored let editors = NSHashTable<NativeComposerEditor.Coordinator>.weakObjects()
 
-    private func synchronizeEditors() {
-        for editor in editors.allObjects { editor.applyDraft(self) }
+    private func synchronizeEditors(restoredPrefix: String? = nil, replacedTextIdentity: Bool = false) {
+        for editor in editors.allObjects {
+            editor.applyDraft(self, restoredPrefix: restoredPrefix, replacedTextIdentity: replacedTextIdentity)
+        }
     }
 
     public func setComposing(_ active: Bool, editor: UUID) {
@@ -52,7 +54,7 @@ public final class NativeComposerDraft {
             if let recovery = compositionRecovery {
                 compositionRecovery = nil
                 let merged = Contents.recoveredText(submitted: recovery.prefix, next: recovery.markedDraft)
-                if text.utf16.elementsEqual(merged.utf16) { synchronizeEditors() }
+                if text.utf16.elementsEqual(merged.utf16) { synchronizeEditors(restoredPrefix: recovery.prefix) }
                 else { text = merged }
             }
         }
@@ -568,6 +570,7 @@ public final class NativeComposerDraft {
                 compositionRecovery = (original.text, inputText)
             }
         }
+        let replacedTextIdentity = textEditID != next.textEditID
         restoring = true
         textEditID = next.textEditID
         self.pending = pending
@@ -578,7 +581,7 @@ public final class NativeComposerDraft {
         savedRevision = revision
         saveError = nil
         restoring = false
-        synchronizeEditors()
+        synchronizeEditors(restoredPrefix: restoredPrefix, replacedTextIdentity: replacedTextIdentity)
     }
 
     public var hasTrackedReceipt: Bool { pending?.receiptID != nil && !requiresForkReview }

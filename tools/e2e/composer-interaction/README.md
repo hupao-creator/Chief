@@ -9,7 +9,11 @@ response for each, then waits for the service to finish that execution. An
 ordinary required question and a tool permission exercise their original answer
 and tool-use identities. The same visit reopens persisted drafts, checks
 attachment ownership with the Go collector and exercises both Send and Return
-before and after shortening an oversized Agent or Chief message.
+before and after shortening an oversized Agent or Chief message. A focused
+native editor exercises typing, selection, Undo, Redo and the empty editor
+after an accepted send. During a rejected send the replay drives the AppKit
+text client through marked text and a Chinese candidate. It checks the native
+body, caret and reopened draft after Undo and Redo in `editor-history.json`.
 
 The Agent editor loads directories from the local Runtime. The profile has
 1,024 single-line Claude histories. The replay changes one history between

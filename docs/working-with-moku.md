@@ -64,6 +64,8 @@ The panel opens with the end of the latest message in view above your draft, eve
 
 Use the input at the bottom to reply. A draft you started in the compact bar is already there. Press **Return** or click **Send**. Your message appears on the right as soon as you send it, and the panel stays open for Chief’s reply. You can also send from the compact bar and right-click it to see your message while Chief is working. You can switch folders and tags while the panel is open. Press **Esc** or click an empty part of Overview to close the panel and keep your draft.
 
+Use **⌘Z** to undo typing in the current draft and **⇧⌘Z** to redo it. If a send is rejected while you are typing in the same box, the earlier message returns above your draft. Press **⌘Z** to remove the newer text or **⇧⌘Z** to put it back.
+
 You can revisit these messages after restarting Chief in the same profile, including saved exchanges with a previous coordinating agent. A message can be recovered as long as Chief still has its conversation record. Clearing the history removes those exchanges. Messages you sent directly to a task stay in that task’s conversation.
 
 - **Replies.** When Chief assigns your request, look here for what it handed off. Check back for the result or anything Chief needs from you. Chief shows a short reply on the compact bar for one minute. The bar grows to about six lines. If a reply extends below the visible area, scroll inside the bar to read the rest. You can select the text or click a link to open the run with the details. Right-click the bar to read the full saved reply.

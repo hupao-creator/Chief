@@ -71,7 +71,7 @@ def visit(replay, runtime, output):
             assert wire[2]["response"]["updatedInput"]["answers"] == {"Choose one": "First option"}
             assert wire[2]["response"]["toolUseID"] == "fixture-question"
             assert wire[3]["response"] == {"behavior": "allow", "updatedInput": {"path": "/fixture/note"}, "toolUseID": "fixture-permission"}
-            for source in (work / "responses.json", work / "completion.json", work / "home/native-responses.jsonl", replay.root / "runtime-isolation.json"):
+            for source in (work / "responses.json", work / "completion.json", work / "editor-history.json", work / "home/native-responses.jsonl", replay.root / "runtime-isolation.json"):
                 shutil.copyfile(source, output / source.name)
         finally:
             if proc.poll() is None:
@@ -91,7 +91,7 @@ def main():
                               configuration=options.configuration)
         try:
             composer = ROOT / "demos/moku-panel-transition"
-            replay.compile([HERE / "Replay.swift", HERE / "MentionReplay.swift",
+            replay.compile([HERE / "Replay.swift", HERE / "MentionReplay.swift", HERE / "EditorHistoryReplay.swift",
                             composer / "ComposerDurabilityReplay.swift", composer / "ComposerTextLimitReplay.swift"])
             visit(replay, options.runtime.resolve(), options.output)
         finally:

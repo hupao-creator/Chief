@@ -83,6 +83,9 @@ private struct MountedDock: View {
     try await replayComposerDurability(in: workspace)
     try await replayComposerTextLimits(in: workspace)
     try await replayMountedTextLimits()
+    var editingFailures: [String] = []
+    do { try await replayEditorHistory(in: workspace) }
+    catch { editingFailures.append(String(describing: error)); print(error) }
     let profile = try RuntimeProfile(dataDirectory: workspace.appendingPathComponent("profile"))
     guard try profile.readConnection() != nil else { throw Failure("Missing isolated Runtime") }
     let client = RuntimeClient(profile: profile)
@@ -93,7 +96,8 @@ private struct MountedDock: View {
     host.start()
     try await client.start()
     try await until("Workspace did not install the service catalog") { model.runtimeAvailable && model.state != nil }
-    try await replayAgentCompletion(in: workspace, services: model.services)
+    do { try await replayAgentCompletion(in: workspace, services: model.services) }
+    catch { editingFailures.append(String(describing: error)); print(error) }
     try await checkCollector(client, profile: profile.dataDirectory, workspace: workspace)
     guard let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else { throw Failure("Missing screen") }
     let panel = NSPanel(contentRect: NSRect(x: screen.frame.maxX + 12, y: 0, width: 820, height: 640),
@@ -139,6 +143,7 @@ private struct MountedDock: View {
     try JSONSerialization.data(withJSONObject: reports, options: [.sortedKeys, .prettyPrinted])
         .write(to: workspace.appendingPathComponent("responses.json"))
     await client.close()
+    if !editingFailures.isEmpty { throw Failure(editingFailures.joined(separator: "\n")) }
 }
 
 @main @MainActor private struct Replay {
