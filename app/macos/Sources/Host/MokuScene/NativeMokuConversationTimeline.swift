@@ -7,6 +7,8 @@ struct NativeMokuConversationTimeline: View {
     let page: NativeMokuConversationPage
     let showsTyping: Bool
     var workspace: NativeWorkspaceModel?
+    let maximumHeight: CGFloat
+    let prepared: () -> Void
     let showEarlier: (JSONText) -> Void
     let showNewer: (() -> Void)?
     @Environment(\.calendar) private var calendar
@@ -17,7 +19,7 @@ struct NativeMokuConversationTimeline: View {
     @State private var scrolling = false
 
     private struct ReadingViewport: Equatable {
-        let height: CGFloat
+        let size: CGSize
         let documentHeight: CGFloat
         let nearEnd: Bool
         let atEnd: Bool
@@ -61,13 +63,19 @@ struct NativeMokuConversationTimeline: View {
                 .scrollPosition($position)
                 .onScrollGeometryChange(for: ReadingViewport.self) { geometry in
                     let gap = geometry.contentSize.height - geometry.visibleRect.maxY
-                    return ReadingViewport(height: geometry.containerSize.height, documentHeight: geometry.contentSize.height,
+                    return ReadingViewport(size: geometry.containerSize, documentHeight: geometry.contentSize.height,
                                            nearEnd: gap < 24, atEnd: gap <= 1)
                 } action: { before, after in
-                    let resized = before.height != after.height || before.documentHeight != after.documentHeight
+                    // The scroll view must have fitted the actual document and placed
+                    // its end before the Dock reveals this same mounted reader.
+                    if width > 0, abs(after.size.width - width) <= 1, after.documentHeight > 0, after.atEnd,
+                       abs(after.size.height - min(maximumHeight, after.documentHeight)) <= 1 {
+                        prepared()
+                    }
+                    let resized = before.size != after.size || before.documentHeight != after.documentHeight
                     // Layout can change the gap before the native offset settles. Only a reader
                     // moving through the document gives up following the latest reply.
-                    if !scrolling, before.nearEnd, after.height < before.height {
+                    if !scrolling, before.nearEnd, after.size.height < before.size.height {
                         position.scrollTo(edge: .bottom)
                     } else if scrolling || (!resized && position.isPositionedByUser) {
                         atBottom = after.nearEnd

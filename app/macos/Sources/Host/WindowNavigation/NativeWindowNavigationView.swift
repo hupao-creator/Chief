@@ -18,7 +18,7 @@ private struct OverviewWallpaperPreference: PreferenceKey {
 public extension View {
     func nativeOverviewWallpaper(in scene: NativeMokuSceneState, visible: Bool = true) -> some View {
         preference(key: OverviewWallpaperPreference.self,
-            value: visible && scene.overviewVisible && !scene.dockCovered && !scene.conversationOpen)
+            value: visible && scene.overviewVisible && !scene.dockCovered && scene.conversation?.presented != true)
     }
 }
 

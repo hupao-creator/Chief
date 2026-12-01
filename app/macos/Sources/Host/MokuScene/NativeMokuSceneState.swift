@@ -21,9 +21,15 @@ import ChiefPluginUI
     // The handoff can cue only the Dock currently mounted in this scene.
     @ObservationIgnored weak var dockCharacter: NativeMokuCharacterMotion?
     public private(set) var inputOpen = false {
-        didSet { if !inputOpen { conversationOpen = false; cancelComposerFocusRequest() } }
+        didSet { if !inputOpen { conversation = nil; cancelComposerFocusRequest() } }
     }
-    private(set) var conversationOpen = false
+    struct ConversationVisit {
+        // A geometry update from a retired reader must never open its successor.
+        let id = UUID()
+        var presented = false
+    }
+    private(set) var conversation: ConversationVisit?
+    var conversationOpen: Bool { conversation != nil }
     public private(set) var inputPinnedOpen = false
     public private(set) var inputAdmissionReady = true
     private var inputIdentityReady = true
@@ -91,6 +97,7 @@ import ChiefPluginUI
     }
     public var readingPanelVisible = false {
         didSet {
+            if readingPanelVisible { cancelConversationPreparation() }
             if !dockRouteVisible { setInputOpen(false); dockHitRects = []; dockMentionHitRect = nil }
         }
     }
@@ -105,7 +112,9 @@ import ChiefPluginUI
             if !dockRouteVisible, dockInteractionVisible { setDockInteractionVisible(false, question: false) }
         }
     }
-    public var disabled = false
+    public var disabled = false {
+        didSet { if disabled { cancelConversationPreparation() } }
+    }
     private(set) var dockVisibleViewport: CGRect?
     public var onSettingsOpenChange: ((Bool) -> Void)?
     public var onFlightActiveChange: ((Bool) -> Void)?
@@ -253,15 +262,25 @@ import ChiefPluginUI
     }
     func openConversation() {
         guard overviewVisible, !readingPanelVisible, !dockCovered, !dockInteractionVisible,
-              !disabled, inputInteractionReady else { return }
+              !disabled, inputInteractionReady, conversation == nil else { return }
+        conversation = ConversationVisit()
+    }
+
+    func presentConversation(_ visit: UUID) {
+        guard conversation?.id == visit, conversation?.presented == false, overviewVisible,
+              !readingPanelVisible, !dockCovered, !dockInteractionVisible, !disabled, inputInteractionReady else { return }
         let openingEditor = !inputOpen
+        conversation?.presented = true
         setInputOpen(true)
-        conversationOpen = true
         if openingEditor { focusOpenComposer(bufferOpeningKeys: true) }
+    }
+
+    private func cancelConversationPreparation() {
+        if conversation?.presented == false { conversation = nil }
     }
     func closeConversation() {
         if !landingActive { setInputOpen(false) }
-        conversationOpen = false
+        conversation = nil
     }
     public func setInputOpen(_ open: Bool) {
         guard !open || inputInteractionReady else { return }
@@ -270,6 +289,7 @@ import ChiefPluginUI
         // Agent detail owns a persistent editor. Covering routes/interventions
         // may replace its surface; ordinary toggles and sends cannot fold it.
         guard open || !inputPinnedOpen || !dockRouteVisible || dockCovered || dockInteractionVisible else { return }
+        cancelConversationPreparation()
         guard open != inputOpen else { return }
         capsuleTask?.cancel(); capsuleTask = nil
         if open {
@@ -292,7 +312,7 @@ import ChiefPluginUI
     /// Outside clicks leave bottom-Dock input mode; landing keeps its composer open.
     @discardableResult
     public func dismissInputForOutsideClick() -> Bool {
-        guard inputOpen, !inputPinnedOpen, !landingActive || conversationOpen, dockRouteVisible, !dockCovered else { return false }
+        guard inputOpen || conversationOpen, !inputPinnedOpen, !landingActive || conversationOpen, dockRouteVisible, !dockCovered else { return false }
         closeConversation()
         inputHandledOutsideClick = true
         return true
@@ -309,7 +329,11 @@ import ChiefPluginUI
     /// moved away from the editor. Landing retains input, just as for outside clicks.
     /// This retires presentation, never its draft.
     func dismissInputForEscape() -> Bool {
-        guard inputOpen, !inputPinnedOpen, !landingActive || conversationOpen, dockContentVisible, !dockInteractionVisible else { return false }
+        guard inputOpen || conversationOpen, !inputPinnedOpen, !landingActive || conversationOpen, dockContentVisible, !dockInteractionVisible else { return false }
+        if conversation?.presented == false {
+            cancelConversationPreparation()
+            return true
+        }
         closeConversation()
         return true
     }
@@ -339,6 +363,7 @@ import ChiefPluginUI
     public func openSettings() {
         guard canOpenSettings else { return }
         guard !settingsOpen || settingsClosing else { return }
+        cancelConversationPreparation()
         cancelPendingTalkReading()
         talkPresentation.setPresented(false)
         // Keep the underlying input visit alive. Settings temporarily owns
@@ -368,6 +393,7 @@ import ChiefPluginUI
     }
     public func settle() { settingsSettle?(); command?(.settle) }
     func setDockInteractionVisible(_ value: Bool, question: Bool) {
+        if value { cancelConversationPreparation() }
         if value && !settingsOpen { talkPresentation.setPresented(false); cancelPendingTalkReading() }
         dockInteractionVisible = value; dockInteractionIsQuestion = question; command?(.position)
     }
@@ -393,6 +419,7 @@ import ChiefPluginUI
     }
     func setWindowVisible(_ value: Bool) {
         if !value {
+            cancelConversationPreparation()
             dockCharacter?.cancelOnboardingBlink()
             talkPresentation.setPresented(false)
         }

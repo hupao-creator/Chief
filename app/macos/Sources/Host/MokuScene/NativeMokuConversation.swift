@@ -90,28 +90,22 @@ struct NativeMokuConversation: View {
     let presentation: NativeMokuWorkspacePresentation
     let owner: JSONText
     let readingSize: CGSize
-    @State private var shellReady = false
+    let maximumHeight: CGFloat
+    let prepared: () -> Void
     @State private var cursors: [JSONText] = []
     @Environment(\.locale) private var locale
 
     var body: some View {
         Color.clear.overlay(alignment: .bottom) {
             VStack(spacing: 0) {
-                ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese, shellReady: shellReady,
+                ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese,
+                                     maximumHeight: maximumHeight, prepared: prepared,
                                      showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
                     .id(cursors.last)
                 // Keep the native seam's height in the capped scroll viewport.
                 Divider().hidden().reportMokuConversationHeight()
             }
             .frame(width: readingSize.width, height: readingSize.height)
-        }
-        // The reader lays out at its final width inside the clipped shell. Start once
-        // the shell has begun to widen so text layout can overlap the remaining travel.
-        .onGeometryChange(for: Bool.self) { geometry in
-            readingSize.height > 0 &&
-                geometry.size.width >= min(readingSize.width, NativeMokuCapsuleLayout.idleSize.width + 24)
-        } action: { canPrepare in
-            if canPrepare { shellReady = true }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(chinese ? "与 Chief 的对话" : "Conversation with Chief")
@@ -127,7 +121,8 @@ private struct ConversationMessages: View {
     let owner: JSONText
     let before: JSONText?
     let chinese: Bool
-    let shellReady: Bool
+    let maximumHeight: CGFloat
+    let prepared: () -> Void
     let showEarlier: (JSONText) -> Void
     let showNewer: () -> Void
     @State private var page: NativeMokuConversationPage?
@@ -135,18 +130,18 @@ private struct ConversationMessages: View {
     @State private var awaitingPublication: [NativeMokuConversationPage.Message] = []
     @State private var failure: String?
     @State private var disconnected = false
+    @State private var receivedContentState = false
     @State private var retry = 0
 
     var body: some View {
         let showsTyping = before == nil && presentation.workspace.runtimeAvailable && presentation.executionRunning
+        let pageResolved = page != nil || (disconnected && receivedContentState)
+        let statusResolved = failure != nil || pageResolved
         VStack(spacing: 0) {
-            if !shellReady, failure == nil, let page = displayedPage, !page.messages.isEmpty {
-                // Every displayed message occupies at least one line and its bubble insets.
-                Color.clear.preference(key: NativeMokuConversationHeightKey.self,
-                    value: CGFloat(page.messages.count) * (NativeMokuConversationTimeline.messageFontSize +
-                        2 * NativeMokuConversationTimeline.bubbleVerticalInset))
-            } else if failure == nil, let page = displayedPage, !page.messages.isEmpty || showsTyping {
+            if failure == nil, pageResolved,
+               let page = displayedPage, !page.messages.isEmpty || showsTyping {
                 NativeMokuConversationTimeline(page: page, showsTyping: showsTyping, workspace: presentation.workspace,
+                                               maximumHeight: maximumHeight, prepared: prepared,
                                                showEarlier: showEarlier, showNewer: before == nil ? nil : showNewer)
             } else {
                 VStack(spacing: 0) {
@@ -160,6 +155,9 @@ private struct ConversationMessages: View {
                 .padding(.vertical, 12)
                 .fixedSize(horizontal: false, vertical: true)
                 .reportMokuConversationHeight()
+                .onGeometryChange(for: Bool.self) { geometry in
+                    statusResolved && geometry.size.width > 0 && geometry.size.height > 0
+                } action: { if $0 { prepared() } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -213,6 +211,7 @@ private struct ConversationMessages: View {
                     guard !Task.isCancelled else { break }
                     switch event {
                     case .threadContent(let received, let state) where received == id:
+                        receivedContentState = true
                         switch state {
                         case .ready(let value):
                             let received = try NativeMokuConversationPage(value)
