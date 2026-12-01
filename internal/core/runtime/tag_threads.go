@@ -1,12 +1,14 @@
 package runtime
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
+	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/core/store"
 	"github.com/hupao-creator/Chief/internal/services/directorytag"
 )
@@ -14,6 +16,7 @@ import (
 // Only classification fields belong in the index. A legacy or raw record can
 // populate it directly without decoding its session, executions or transcript.
 type tagThread struct {
+	Worktree    *model.Worktree   `json:"worktree"`
 	ID          string            `json:"id"`
 	Cwd         string            `json:"cwd"`
 	Title       string            `json:"title"`
@@ -29,6 +32,18 @@ func (t tagThread) projection() model.TagProjection {
 	return threadTags(model.ThreadRecord{SessionRecord: model.SessionRecord{Cwd: t.Cwd}, Tags: t.Tags, TagEmojis: t.TagEmojis})
 }
 
+func (t tagThread) executionCwd() string {
+	if t.Worktree != nil {
+		return t.Worktree.Cwd
+	}
+	return t.Cwd
+}
+
+type taskDirectory struct {
+	rows       map[string]tagThread
+	executions map[string]int
+}
+
 type tagThreadWrite struct {
 	hash string
 	row  tagThread
@@ -37,7 +52,7 @@ type tagThreadIndex struct {
 	mu          sync.Mutex
 	records     store.RecordSnapshot
 	cwdByID     map[string]string
-	directories map[string]map[string]tagThread
+	directories map[string]*taskDirectory
 	writes      map[string]tagThreadWrite
 }
 
@@ -67,14 +82,20 @@ func (idx *tagThreadIndex) remember(tx *store.Tx, record *model.ThreadRecord, id
 		icons = maps.Clone(record.TagEmojis)
 	}
 	row := tagThread{ID: id, Cwd: record.Cwd, Title: record.Title, Archived: archived(record), Moku: record.Moku, MokuHistory: record.MokuHistory, Tags: names, TagEmojis: icons}
+	if record.Worktree != nil {
+		if prior.Worktree != nil && *prior.Worktree == *record.Worktree {
+			row.Worktree = prior.Worktree
+		} else {
+			w := *record.Worktree
+			row.Worktree = &w
+		}
+	}
 	idx.writes[id] = tagThreadWrite{hash, row}
 }
 
-// Empty scope selects all ordinary sources for explicit reconciliation. Reads
-// of an individual pool select matching directories from the same staged snapshot.
-func (idx *tagThreadIndex) selectRows(s store.Snapshot, scope string) ([]tagThread, error) {
-	idx.mu.Lock()
-	defer idx.mu.Unlock()
+// reconcile installs classification changes from exactly this snapshot. The caller
+// holds mu while updating the rows and their execution-directory counts.
+func (idx *tagThreadIndex) reconcile(s store.Snapshot) error {
 	view := s.RecordPrefix("thread:")
 	changes := view.ChangedKeys(idx.records)
 	if len(changes) > 0 {
@@ -92,7 +113,7 @@ func (idx *tagThreadIndex) selectRows(s store.Snapshot, scope string) ([]tagThre
 				row = write.row
 			} else {
 				if _, err := s.Get(key, &row); err != nil {
-					return nil, err
+					return err
 				}
 			}
 			if !row.Moku && !row.MokuHistory {
@@ -100,14 +121,20 @@ func (idx *tagThreadIndex) selectRows(s store.Snapshot, scope string) ([]tagThre
 			}
 		}
 		if idx.directories == nil {
-			idx.directories = map[string]map[string]tagThread{}
+			idx.directories = map[string]*taskDirectory{}
 			idx.cwdByID = map[string]string{}
 		}
 		for _, key := range changes {
 			id := strings.TrimPrefix(key, "thread:")
 			if previous, ok := idx.cwdByID[id]; ok {
-				delete(idx.directories[previous], id)
-				if len(idx.directories[previous]) == 0 {
+				bucket := idx.directories[previous]
+				previousExecution := bucket.rows[id].executionCwd()
+				bucket.executions[previousExecution]--
+				if bucket.executions[previousExecution] == 0 {
+					delete(bucket.executions, previousExecution)
+				}
+				delete(bucket.rows, id)
+				if len(bucket.rows) == 0 {
 					delete(idx.directories, previous)
 				}
 				delete(idx.cwdByID, id)
@@ -115,26 +142,63 @@ func (idx *tagThreadIndex) selectRows(s store.Snapshot, scope string) ([]tagThre
 			if row, ok := incoming[id]; ok {
 				next := row.Cwd
 				if idx.directories[next] == nil {
-					idx.directories[next] = map[string]tagThread{}
+					idx.directories[next] = &taskDirectory{rows: map[string]tagThread{}, executions: map[string]int{}}
 				}
-				idx.directories[next][id] = row
+				idx.directories[next].rows[id] = row
+				idx.directories[next].executions[row.executionCwd()]++
 				idx.cwdByID[id] = next
 			}
 		}
 	}
 	idx.records = view
+	return nil
+}
+
+func (idx *tagThreadIndex) selectRows(s store.Snapshot, scope string) ([]tagThread, error) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	if err := idx.reconcile(s); err != nil {
+		return nil, err
+	}
 	var rows []tagThread
 	// Group by stored cwd. Scope owns filesystem identity and can change when
 	// a missing symlink or a managed checkout reappears without a Thread write.
 	for cwd, bucket := range idx.directories {
 		if scope == "" || directorytag.Scope(cwd) == scope {
-			for _, row := range bucket {
+			for _, row := range bucket.rows {
 				rows = append(rows, row)
 			}
 		}
 	}
 	slices.SortFunc(rows, func(a, b tagThread) int { return strings.Compare(a.ID, b.ID) })
 	return rows, nil
+}
+
+// CaptureExecutionDirectories includes archived ordinary tasks. It returns
+// sorted, unique execution paths. The monitor probes them on every cycle.
+func (c taskReadCapability) CaptureExecutionDirectories(ctx context.Context) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	idx := &c.runtime.tagThreads
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	if err := idx.reconcile(c.runtime.config.Store.Snapshot()); err != nil {
+		return nil, err
+	}
+	paths := map[string]struct{}{}
+	global := c.binding.Kind == plugin.GlobalScope && c.binding.Scope == ""
+	for cwd, bucket := range idx.directories {
+		if !global && !c.binding.Allows(directorytag.Scope(cwd)) {
+			continue
+		}
+		for execution := range bucket.executions {
+			if execution != "" {
+				paths[execution] = struct{}{}
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(paths)), ctx.Err()
 }
 
 func (idx *tagThreadIndex) clear() {
