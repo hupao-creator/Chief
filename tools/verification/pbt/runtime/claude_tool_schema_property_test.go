@@ -61,17 +61,22 @@ func TestClaudeToolSchemaProperties(t *testing.T) {
 		if worktree != nil {
 			args["worktree"] = worktree
 		}
+		var cwd string
 		if withCwd {
-			args["cwd"] = "/project"
+			cwd = rapid.SampledFrom([]string{"/project", "/Ledger ", "/项目\\目录\t"}).Draw(t, "selected-directory")
+			args["cwd"] = cwd
 		}
 		if name != "" {
 			args["worktreeName"] = name
 		}
 		want := (worktree == true && withCwd) || (worktree == false && name != "feature")
 		schemaErr := create.Validate(args)
-		_, parseErr := moku.ParseCreateRequest(raw(args))
+		parsed, parseErr := moku.ParseCreateRequest(raw(args))
 		if (schemaErr == nil) != want || (parseErr == nil) != want {
 			t.Fatalf("args %v: want accepted=%t, schema error=%v, parser error=%v", args, want, schemaErr, parseErr)
+		}
+		if parseErr == nil && parsed.Cwd != cwd {
+			t.Fatalf("selected directory %q became %q", cwd, parsed.Cwd)
 		}
 	})
 }

@@ -76,6 +76,8 @@ controls are in the [PBT guide](../../../tools/verification/pbt/README.md).
 
 Moku guidance defaults to managed `worktree:true` for tasks in a committed Git workspace, even without parallel tasks. It reserves `false` for tasks without an eligible Git workspace, explicit requests for the existing checkout, or tasks requiring its uncommitted changes or live state. The caller selects the boolean explicitly. With `worktree:true`, Chief creates the worktree before starting the Agent. The tool instructs Moku to tell the Agent in its task prompt that it is already in the managed worktree.
 
+The tool passes an explicit absolute `cwd` through unchanged, including whitespace in a path component. Filesystem validation and the Harness use the selected directory.
+
 Every `create_thread` call supplies `worktree` as a boolean. `false` uses an explicit existing directory or allocates a temporary workspace. `true` requires an explicit committed Git workspace. The result distinguishes base `workspace.cwd` from execution `workspace.worktreeCwd`. A nonblank `worktreeName` requires `worktree:true`. This optional directory label stays separate from the task title; [workspace rules](../workspaces/README.md) define validation, normalization, collisions and reported adjustments.
 
 On an explicit cleanup request, `remove_worktree` accepts only the owning ordinary

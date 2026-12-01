@@ -35,9 +35,12 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 		git := func(args ...string) string {
 			cmd := exec.Command("git", args...)
 			cmd.Dir = repo
-			out, err := cmd.CombinedOutput()
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull}
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			out, err := cmd.Output()
 			if err != nil {
-				t.Fatalf("git %q: %v: %s", args, err, out)
+				t.Fatalf("git %q: %v: %s", args, err, stderr.String())
 			}
 			return strings.TrimSuffix(string(out), "\n")
 		}
@@ -46,7 +49,9 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 		git("add", ".")
 		git("-c", "user.name=fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
 		head := git("rev-parse", "HEAD")
-		path := filepath.Join(tmp, "owners.json")
+		profile := filepath.Join(tmp, "profile")
+		check(os.Mkdir(profile, 0700))
+		path := filepath.Join(profile, "owners.json")
 		git("config", "fixture.registry", path)
 		// The hook runs after Git registers the actual checkout, before PrepareForStart returns.
 		check(os.WriteFile(filepath.Join(repo, ".git", "hooks", "post-checkout"), []byte("#!/bin/sh\nf=$(git config fixture.registry) && cp -p \"$f\" \"$f.registered\"\n"), 0700))
@@ -59,12 +64,27 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 		options := &model.WorktreeOptions{Name: "review"}
 		first, err := manager.PrepareForStart(ctx, base, owner, options, nil)
 		check(err)
-		root := filepath.Dir(first.Worktree.Cwd)
-		check(os.Remove(filepath.Join(repo, ".git", "hooks", "post-checkout")))
-		check(os.WriteFile(filepath.Join(root, "user-notes"), []byte("keep exactly"), 0600))
-		if filepath.Base(root) != "review" || first.Worktree.Cwd != filepath.Join(root, sub) {
+		root := filepath.Join(tmp, ".Ledger -chief-worktrees", "review")
+		realExecution, err := filepath.EvalSymlinks(first.Worktree.Cwd)
+		check(err)
+		if first.Worktree.Cwd != filepath.Join(root, sub) || realExecution != first.Worktree.Cwd {
 			t.Fatal(first)
 		}
+		originalRoot, err := os.Stat(root)
+		check(err)
+		check(os.Remove(filepath.Join(repo, ".git", "hooks", "post-checkout")))
+		tracked := filepath.Join(root, sub, "tracked")
+		info, err := os.Lstat(tracked)
+		check(err)
+		if !info.Mode().IsRegular() {
+			t.Fatal("expected a regular fixture file", tracked)
+		}
+		check(os.WriteFile(tracked, []byte("keep tracked edit"), 0600))
+		note, err := os.CreateTemp(root, "user-notes-")
+		check(err)
+		_, err = note.WriteString("keep exactly")
+		check(err)
+		check(note.Close())
 		for stage, registryPath := range []string{path + ".registered", path} {
 			before, err := os.ReadFile(registryPath)
 			check(err)
@@ -82,7 +102,7 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 				}
 				i := evidence.Creations[0]
 				if i.OwnerThreadID != owner || i.BaseCwd != base || i.Root != root || i.ExecutionCwd != first.Worktree.Cwd || i.ExpectedHeadOID != head {
-					t.Fatal(i)
+					t.Fatalf("creation evidence %+q, want owner %q, base %q, root %q, execution cwd %q, HEAD %q", i, owner, base, root, first.Worktree.Cwd, head)
 				}
 			} else {
 				if len(evidence.Entries) != 1 || len(evidence.Creations) != 0 {
@@ -90,7 +110,22 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 				}
 				p := evidence.Entries[0]
 				if p.OwnerThreadID != owner || p.CreationHeadOID != head || p.Snapshot.Root != root || p.Snapshot.ExecutionCwd != first.Worktree.Cwd || p.Snapshot.BaseRoot != repo {
-					t.Fatal(p)
+					t.Fatalf("ownership evidence %+q, want owner %q, base root %q, root %q, execution cwd %q, HEAD %q", p, owner, repo, root, first.Worktree.Cwd, head)
+				}
+				// The same proof with its matching catalog row must reopen the original checkout.
+				publishedPath := filepath.Join(profile, "published.json")
+				check(os.WriteFile(publishedPath, before, 0600))
+				published := workspaces.New(workspaces.Paths{RegistryPath: publishedPath})
+				row := model.ThreadRecord{SessionRecord: model.SessionRecord{ID: owner, Cwd: base, Worktree: &first.Worktree}}
+				if failures := published.RehydratePersistedOwners(ctx, []model.ThreadRecord{row}); len(failures) != 0 {
+					t.Fatal(failures)
+				}
+				resumed, err := published.PrepareForStart(ctx, base, owner, options, row.Worktree)
+				check(err)
+				grant, err := published.AuthorizeWrite(ctx, workspaces.AuthorizationRequest{OwnerThreadID: owner, BaseCwd: base, Worktree: resumed.Worktree})
+				check(err)
+				if resumed.Created || grant.Cwd != first.Worktree.Cwd || grant.HeadOID != head {
+					t.Fatal("failed to resume published checkout", resumed, grant)
 				}
 			}
 			var reopened *workspaces.Manager
@@ -120,9 +155,15 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 			if !retry.WorktreeNameAdjusted || retry.Worktree.Cwd == first.Worktree.Cwd {
 				t.Fatal(retry)
 			}
-			contents, err := os.ReadFile(filepath.Join(root, "user-notes"))
+			contents, err := os.ReadFile(note.Name())
 			check(err)
-			if string(contents) != "keep exactly" || !strings.Contains(git("worktree", "list", "--porcelain", "-z"), "worktree "+root+"\x00") {
+			edits, err := os.ReadFile(tracked)
+			check(err)
+			currentRoot, err := os.Stat(root)
+			check(err)
+			registration := "worktree " + root + "\x00HEAD " + head + "\x00detached\x00"
+			if !os.SameFile(originalRoot, currentRoot) || string(contents) != "keep exactly" || string(edits) != "keep tracked edit" ||
+				git("-C", root, "rev-parse", "HEAD") != head || !strings.Contains(git("worktree", "list", "--porcelain", "-z"), registration) {
 				t.Fatal("lost original registered checkout")
 			}
 		}
