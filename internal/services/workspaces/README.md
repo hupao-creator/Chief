@@ -24,7 +24,7 @@ Git directory, object store and packed-refs lock path. The manager grants these
 only at a verified detached HEAD with no packed-refs lock.
 An attached checkout uses the configured native permission policy for that turn.
 Runtime revalidates workspace observations across settings reads and checks the
-same commit and HEAD ref across admission. [Codex](../../plugins/harness/codex/README.md)
+same commit and HEAD ref across admission. An ordinary directory settings read can finish while another task is creating a managed Git checkout. Releasing an observation or clearing ownership invalidates the earlier observation, including during revalidation. [Codex](../../plugins/harness/codex/README.md)
 
 ## Worktree names
 

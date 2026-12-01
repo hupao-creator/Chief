@@ -1,4 +1,5 @@
 [
+  {"id":"PBT-WORKSPACE-OBSERVATION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestWorkspaceObservationProperties","doc":"internal/services/workspaces/README.md","cases":20},
   {"id":"PBT-UNPUBLISHED-WORKTREE","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestUnpublishedWorktreeProperties","doc":"internal/services/workspaces/README.md","cases":4},
   {"id":"PBT-TAG-IDENTITY","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestTagIdentityProperties","doc":"internal/plugins/applications/tag/README.md","cases":30},
   {"id":"PBT-MOKU-TAG-FILTER","suite":"go","engine":"rapid","package":"internal/services/moku","test":"TestListSemanticTagProperties","doc":"internal/services/moku/README.md","cases":30},

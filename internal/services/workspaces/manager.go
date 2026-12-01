@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -28,7 +29,7 @@ type Manager struct {
 	unpublished      []ownershipProof // durable evidence without a persisted Thread, never grants access
 	creations        []creationIntent
 	pendingRecovery  map[string]bool // root -> restart HEAD recovery awaits first use
-	observationEpoch uint64
+	observationEpoch atomic.Uint64
 	temporary        map[string]directoryIdentity
 }
 type Preparation struct {
@@ -67,6 +68,7 @@ type Observation struct {
 	Cwd       string
 	manager   *Manager
 	epoch     uint64
+	released  atomic.Bool
 	authority observationAuthority
 }
 type observationAuthority struct {
@@ -601,7 +603,7 @@ func (m *Manager) ClearOwned(ctx context.Context) error {
 	m.unpublished = nil
 	m.creations = nil
 	m.pendingRecovery = map[string]bool{}
-	m.observationEpoch++
+	m.observationEpoch.Add(1)
 	err := m.persist(m.proofs)
 	m.registryErr = err
 	return err
