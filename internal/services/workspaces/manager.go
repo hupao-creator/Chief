@@ -25,6 +25,8 @@ type Manager struct {
 	loaded           bool
 	registryErr      error
 	proofs           map[string]ownershipProof
+	unpublished      []ownershipProof // durable evidence without a persisted Thread, never grants access
+	creations        []creationIntent
 	pendingRecovery  map[string]bool // root -> restart HEAD recovery awaits first use
 	observationEpoch uint64
 	temporary        map[string]directoryIdentity
@@ -255,9 +257,18 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	if err != nil {
 		return p, err
 	}
+	executionCwd := filepath.Join(root, subdir)
+	intent := creationIntent{OwnerThreadID: threadID, BaseCwd: baseCwd, Root: root, ExecutionCwd: executionCwd, CommonDirectory: repo.CommonDirectory, RootIdentity: rootID, ExpectedHeadOID: expected}
+	if err = m.recordCreation(intent); err != nil {
+		return p, errors.Join(err, cleanupAttempt(context.WithoutCancel(ctx), repo.Root, root, rootID))
+	}
 	rollback := func(cause error) (Preparation, error) {
 		diagnostics.Event(ctx, "workspaces.prepare_worktree", "rolling_back")
-		return p, errors.Join(cause, cleanupAttempt(context.WithoutCancel(ctx), repo.Root, root, rootID))
+		cleanupErr := cleanupAttempt(context.WithoutCancel(ctx), repo.Root, root, rootID)
+		if cleanupErr == nil {
+			cleanupErr = m.finishCreation(root, m.proofs)
+		}
+		return p, errors.Join(cause, cleanupErr)
 	}
 	if _, err = runGit(ctx, repo.Root, "worktree", "add", "--detach", root, expected); err != nil {
 		return rollback(err)
@@ -270,10 +281,6 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	}
 	if err = assertRegistered(ctx, repo.Root, root); err != nil {
 		return rollback(err)
-	}
-	executionCwd := root
-	if subdir != "." {
-		executionCwd = filepath.Join(root, subdir)
 	}
 	created, err := ensureDirectoryPath(root, executionCwd, rootID)
 	if err != nil {
@@ -304,7 +311,7 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	proof := ownershipProof{CreatedDirectories: created, Snapshot: s, OwnerThreadID: threadID, CreationHeadOID: s.HeadOID, CurrentHeadOID: s.HeadOID, InitialGrantPending: true}
 	next := cloneProofs(m.proofs)
 	next[s.Root] = proof
-	if err = m.persist(next); err != nil {
+	if err = m.finishCreation(root, next); err != nil {
 		return rollback(err)
 	}
 	m.proofs = next
@@ -591,6 +598,8 @@ func (m *Manager) ClearOwned(ctx context.Context) error {
 		return errors.New("ownership registry not initialized")
 	}
 	m.proofs = map[string]ownershipProof{}
+	m.unpublished = nil
+	m.creations = nil
 	m.pendingRecovery = map[string]bool{}
 	m.observationEpoch++
 	err := m.persist(m.proofs)

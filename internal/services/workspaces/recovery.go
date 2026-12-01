@@ -27,6 +27,7 @@ func (m *Manager) loadRecoveryCandidates(ctx context.Context, records []Persiste
 		return []RecoveryFailure{{Err: fmt.Errorf("ownership registry unavailable: %w", err)}}
 	}
 	proofOwners := map[string]int{}
+	m.retainUnpublished(loaded, records)
 	proofRoots := map[string]int{}
 	byOwner := map[string]ownershipProof{}
 	for _, p := range loaded.Entries {

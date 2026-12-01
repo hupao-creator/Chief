@@ -32,6 +32,16 @@ An optional nonblank `worktreeName` requires `worktree: true`. Input longer than
 
 Existing directories are never reused. Collisions try `-2` through `-8`, then a random suffix and generated-name fallback. The creation result reports the effective name, `worktreeNameAdjusted` and an explanatory notice when adjusted. A custom directory name does not change the Thread title.
 
+Before Git registration, the private ownership registry records the intended
+Thread ID, exact base and execution directories, allocated root and filesystem
+identity, Git common directory and expected commit in `creations` (version 2).
+A successful inspection atomically replaces that receipt with the full ownership
+proof. Registries with only full proofs retain the version 1 format. If startup
+finds a creation receipt or a first-admission proof without its Thread, both
+recovery paths retain the evidence and reserve its name. The checkout and any
+user edits remain available for inspection. Execution and removal still require
+a matching persisted Thread and verified ownership.
+
 ## Discovery and cleanup
 
 [discovery.go](discovery.go) normalizes discovered directories and filters managed temporary/worktree roots. [directorytag](../directorytag/directorytag.go) resolves persistent directory scopes and display labels; temporary tasks belong to Inbox rather than becoming `thread-*` directory filters. Git card observations independently use the actual execution directory, including a managed worktree.
