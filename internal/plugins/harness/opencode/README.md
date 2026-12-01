@@ -121,6 +121,11 @@ symlinks; newer OpenCode releases report the configured directory, which must no
 be mistaken for an external plugin in isolated sessions.
 Bridge configuration is validated and copied before a revision is published, so
 invalid schema data or later caller mutation cannot replace a working revision.
+The bridge drops superseded configurations that no helper fetched. Each fetched
+snapshot holds a lease while the native plugin, an old tool executor or an
+outstanding callback can still use it. A release names its root, revision and
+lease. The current configuration stays available. Bridge shutdown releases
+the remaining snapshots after admitted callbacks finish.
 Tool aliases include names such as `__proto__`. Closing the bridge cancels and
 joins admitted tool/model callbacks before removing its files; runtime shutdown
 also joins the SSE reader and its callbacks. Version probes drain their process

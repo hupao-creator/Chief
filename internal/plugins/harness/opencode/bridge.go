@@ -53,6 +53,7 @@ type registration struct {
 	config   BridgeConfiguration
 	wire     Object
 	bindings map[string]plugin.ToolBinding
+	leases   map[string]bool
 }
 type Bridge struct {
 	Directory string
@@ -233,7 +234,10 @@ func (b *Bridge) Configure(id string, c BridgeConfiguration) (int, error) {
 		return 0, err
 	}
 	c.OutputSchema, c.ModelOptions = snapshot.OutputSchema, snapshot.ModelOptions
-	reg := &registration{revision, c, snapshot.Wire, bindings}
+	if prev := b.current[id]; prev != nil && len(prev.leases) == 0 {
+		delete(b.versions, fmt.Sprintf("%s:%d", id, prev.revision))
+	}
+	reg := &registration{revision: revision, config: c, wire: snapshot.Wire, bindings: bindings}
 	b.current[id] = reg
 	b.versions[identity] = reg
 	return revision, nil
@@ -268,6 +272,11 @@ func (b *Bridge) Close(preserve bool) error {
 		// Server.Close cancels HTTP requests but does not join handlers. Tool
 		// callbacks may still be releasing owned resources after cancellation.
 		b.handlers.Wait()
+		b.mu.Lock()
+		clear(b.current)
+		clear(b.versions)
+		clear(b.parents)
+		b.mu.Unlock()
 		if !preserve {
 			b.closeErr = errors.Join(b.closeErr, os.RemoveAll(b.Directory))
 		}
@@ -306,8 +315,14 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 func (b *Bridge) invoke(ctx context.Context, path string, value Object) (any, int, error) {
 	if path == "/configuration" {
 		b.mu.Lock()
+		lease := str(value["lease"])
 		sessions := make([]Object, 0, len(b.current))
 		for _, v := range b.current {
+			if v.leases == nil {
+				v.leases = make(map[string]bool)
+			}
+			// A helper without lease support cannot prove its callbacks retired.
+			v.leases[lease] = true
 			sessions = append(sessions, v.wire)
 		}
 		b.mu.Unlock()
@@ -316,7 +331,18 @@ func (b *Bridge) invoke(ctx context.Context, path string, value Object) (any, in
 	root, session := str(value["rootSessionID"]), str(value["sessionID"])
 	revision := int(number(value["revision"]))
 	b.mu.Lock()
-	reg := b.versions[fmt.Sprintf("%s:%d", root, revision)]
+	identity := fmt.Sprintf("%s:%d", root, revision)
+	reg := b.versions[identity]
+	if path == "/release-configuration" {
+		if lease := str(value["lease"]); reg != nil && lease != "" {
+			delete(reg.leases, lease)
+			if reg != b.current[root] && len(reg.leases) == 0 {
+				delete(b.versions, identity)
+			}
+		}
+		b.mu.Unlock()
+		return Object{}, 200, nil
+	}
 	b.mu.Unlock()
 	if reg == nil || session == "" {
 		return nil, 409, errors.New("expired session bridge registration")
