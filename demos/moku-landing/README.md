@@ -248,6 +248,20 @@ python3 demos/moku-landing/verify_header.py --conversation-opening --output .bui
 python3 demos/moku-landing/verify_header.py --conversation-opening --linked-page --system-accessibility --output .build/chief-bar-opening-ax
 ```
 
+The [headless history replay](verify_history_preparation.py) drives the production
+latest-page reader in a private profile and a window that stays off screen.
+It compares subscription, native scroller and commit identities after unrelated
+events, repeated layout requests, identical pages and identical draft text.
+A same-ID correction must recommit. Pressing during a held refresh must keep the
+subscription and wait for the ready page. A press after a resize and a multiline
+draft edit must admit a fresh visit and reach the end in the smaller viewport.
+The fixture supplies eligibility and calls the scene's open operation directly.
+The [idle preparation measurements](evidence/conversation-opening/history-preparation.md) separate the fixed wait, page read and decode, and native fit for three history lengths. The window-addressed replay checks actual input and reveal.
+
+```sh
+python3 demos/moku-landing/verify_history_preparation.py --output .build/history-preparation
+```
+
 The replay right-clicks the production Chief Bar. It checks the first visit
 with cached history, reopening after the first nonempty page arrives late,
 and opening history from the expanded compact editor.

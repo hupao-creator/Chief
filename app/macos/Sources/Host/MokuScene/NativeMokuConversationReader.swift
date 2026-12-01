@@ -36,7 +36,7 @@ struct NativeMokuConversationReader: View {
         let source: NativeMokuSceneState.ConversationSource
         let limit: CGSize
         let draft: ObjectIdentifier
-        let edit: UInt64
+        let text: String
         let attachments: [NativeComposerAttachment]
         let directories: [NativeComposerDirectory]
         let draftError: String?
@@ -64,7 +64,7 @@ struct NativeMokuConversationReader: View {
     }
 
     var body: some View {
-        let layout = Layout(source: source, limit: limit, draft: ObjectIdentifier(draft), edit: draft.editRevision,
+        let layout = Layout(source: source, limit: limit, draft: ObjectIdentifier(draft), text: draft.inputText,
             attachments: draft.inputAttachments, directories: draft.inputDirectories, draftError: draft.error,
             locale: locale, calendar: calendar, timeZone: timeZone, direction: direction, scale: scale,
             typeSize: typeSize, legibility: legibility, increasedContrast: contrast == .increased, scrollerStyle: scrollerStyle)
@@ -94,7 +94,12 @@ struct NativeMokuConversationReader: View {
                         }
                         else if state.anchoredConversationReader == reader { state.anchoredConversationReader = nil }
                     }
+                    .onChange(of: visit == nil, initial: true) { _, idle in
+                        if idle, owns(reader, layout: layout) { state.idleConversationReader = (source, reader) }
+                        else if state.idleConversationReader?.id == reader { state.idleConversationReader = nil }
+                    }
                     .onDisappear {
+                        if state.idleConversationReader?.id == reader { state.idleConversationReader = nil }
                         if state.anchoredConversationReader == reader { state.anchoredConversationReader = nil }
                         if fitted?.reader == reader { fitted = nil }
                     }

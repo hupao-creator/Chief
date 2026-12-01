@@ -51,6 +51,9 @@ import ChiefPluginUI
     // The mounted entrance owns this receipt. Navigation only takes the seat;
     // the reader rechecks its current page and geometry before admitting ink.
     @ObservationIgnored var idleConversationLayout: IdleConversationLayout?
+    // A press can take the live subscription while its page is loading. Only
+    // the mounted entrance can turn that reader into a presented visit.
+    @ObservationIgnored var idleConversationReader: (source: ConversationSource, id: UUID)?
     var anchoredConversationReader: UUID?
     var conversationOpen: Bool { conversation != nil }
     var mountedConversation: ConversationVisit? {
@@ -296,8 +299,8 @@ import ChiefPluginUI
         if case .conversation(let outgoing) = retiringInput, outgoing.presented,
            anchoredConversationReader == outgoing.readerID {
             conversation = ConversationVisit(readerID: outgoing.readerID)
-        } else if let idle = idleConversationLayout, idle.source == source {
-            conversation = ConversationVisit(readerID: idle.reader)
+        } else if let idle = idleConversationReader, idle.source == source {
+            conversation = ConversationVisit(readerID: idle.id)
         } else { conversation = ConversationVisit(readerID: UUID()) }
     }
 

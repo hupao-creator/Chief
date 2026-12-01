@@ -230,6 +230,7 @@ private struct ConversationMessages: View {
     private func read() async {
         let id = UUID().uuidString
         var events = await client.events(contentSubscription: id)
+        var decodedValue: JSONValue?
         failure = nil
         loading = true
         do {
@@ -245,6 +246,11 @@ private struct ConversationMessages: View {
                         receivedContentState = true
                         switch state {
                         case .ready(let value):
+                            // A replay can deliver this reader's current page again.
+                            if decodedValue == value {
+                                loading = false
+                                continue
+                            }
                             // Revoke the old fit before decoding. A same-ID correction
                             // can arrive while its old reader is waiting for a press.
                             loading = true
@@ -255,10 +261,12 @@ private struct ConversationMessages: View {
                                 awaitingPublication.removeFirst(last + 1)
                             }
                             page = received
+                            decodedValue = value
                             failure = nil
                             contentRevision = UUID()
                             loading = false
                         case .error(let description):
+                            decodedValue = nil
                             failure = description
                             contentRevision = UUID()
                             loading = false

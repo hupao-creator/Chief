@@ -718,6 +718,9 @@ the reading position across a content revision and window resize. The idle
 visit checks the actual scroller and native layout commit on both sides of the
 first press. It also checks hidden focus and accessibility, a same-ID correction,
 and an early Control-click after resizing the window and changing the draft.
+The [headless history replay](../../demos/moku-landing/verify_history_preparation.py)
+checks identical page and draft deliveries, subscription continuity during a
+pending read and the fitted native scroll position in an unordered window.
 The optional `--system-accessibility` probe reads the folded and open trees using
 the system AX API from a trusted shell. The replay still delivers input through
 the window's AppKit mouse events.

@@ -336,10 +336,13 @@ while another app owns the keyboard. Covering the window or leaving Overview
 releases speculative demand.
 
 A secondary press takes the mounted reader and its native commit when the
-source, page, draft, viewport and text environment still match. Page updates
-include replacements with unchanged row IDs. An early press starts a visit
-immediately and the Bar holds its current shape until the requested layout
-commits. Both paths use the same 420 ms expansion. A stationary latest reader
+source, page, draft, viewport and text environment still match. Replaying the
+same ready page keeps its decoded messages. Assigning the same draft text
+keeps the history subscription. A changed page, including a correction with
+unchanged row IDs, must fit again. A press during loading or fitting keeps the
+mounted idle reader and its subscription. Before that reader mounts, the
+press starts the latest-page read immediately. The Bar holds its current shape
+until the requested layout commits. Both paths use the same 420 ms expansion. A stationary latest reader
 can also stay in its seat across a completed fold and prepare the compact
 shell for the next press.
 Empty pages, read failures and an offline page without a cached copy open
