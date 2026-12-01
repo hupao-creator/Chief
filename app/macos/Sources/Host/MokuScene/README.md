@@ -323,12 +323,24 @@ The panel fits the current page and its composer. Its maximum height is the smal
 
 An active window prepares the plain Overview editor at its destination width while the ordinary Bar is idle. The folded editor stays disabled, unfocused and hidden from accessibility. Drafts with attachments or directory chips mount on demand.
 
-Each secondary click starts a visit to the latest page. The Bar holds its
-current shape while the hidden reader lays out the page at its destination
-width. The scroll viewport must fit the measured document up to the panel
-limit and reach the inset below the last bubble. The Dock commits this layout
-at the Bar’s starting size before it begins the 420 ms expansion, including
-when a reopened visit receives an already available page.
+An exposed Overview with an available Bar, an idle Chief session and a mounted
+editor prepares one live latest page after 500 ms of stable layout, including
+before the first history visit. The production reader lays out at the final
+width above the measured draft. Its native viewport fits the document up to
+the panel limit and scrolls to the inset below the last bubble. The compact
+shell commits that layout while the reader is transparent, disabled and hidden
+from accessibility. Preparation leaves the current responder, draft and read
+receipts alone. A visible inactive window can prepare the plain draft and reader
+while another app owns the keyboard. Covering the window or leaving Overview
+releases speculative demand.
+
+A secondary press takes the mounted reader and its native commit when the
+source, page, draft, viewport and text environment still match. Page updates
+include replacements with unchanged row IDs. An early press starts a visit
+immediately and the Bar holds its current shape until the requested layout
+commits. Both paths use the same 420 ms expansion. A stationary latest reader
+can also stay in its seat across a completed fold and prepare the compact
+shell for the next press.
 Empty pages, read failures and an offline page without a cached copy open
 with their measured status. Escape cancels a pending visit. The same reader
 stays mounted as the bottom-anchored shell reveals it.

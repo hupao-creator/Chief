@@ -1196,7 +1196,8 @@ Internal execution URLs are admitted by the shared Markdown parser but dispatche
 only through an explicitly supplied typed execution callback. Chief messages use the same [inline TextKit capsule](Reading/NativeMarkdownLinkCapsule.swift) for web and execution links in both conversation directions and the compact Bar. [Message link parsing](Reading/NativeMessageText.swift) uses the shared Markdown source map for link syntax and preserves the surrounding prose. TextKit owns inline layout and selection. An attachment anchors the text selection when a drag starts on a capsule. Each capsule is a single accessible button with a globe for a web link or the Harness icon for an execution. Copying a selected web capsule preserves its address or label as text and its destination in rich text.
 In Chief conversation history, TextKit measures the inline seat with the full
 page. Each message creates its native capsule controls when it comes within one
-viewport of the reader or accessibility requests its children. Admitted controls
+viewport of the reader or accessibility requests its children in an enabled
+reader. A disabled TextKit view declines focus and child accessibility requests. Admitted controls
 remain with the mounted message, including during selection and scrolling.
 
 Timeline anchors retain document coordinates through nested rows. If a requested

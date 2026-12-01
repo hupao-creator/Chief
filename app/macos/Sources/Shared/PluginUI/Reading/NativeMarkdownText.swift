@@ -67,6 +67,7 @@ struct MarkdownSelectableText: MarkdownPlatformRepresentable {
 
     func updateNSView(_ view: MarkdownTextView, context: Context) {
         context.coordinator.openLink = openLink
+        view.readingInteractionEnabled = context.environment.isEnabled
         updateTextView(view)
     }
 
@@ -189,6 +190,7 @@ struct MarkdownSelectableText: MarkdownPlatformRepresentable {
             _ = self.textView(textView, clickedOnLink: attachment.url, at: charIndex)
         }
         func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+            if let view = textView as? MarkdownTextView, !view.readingInteractionEnabled { return true }
             guard let url = link as? URL ?? (link as? String).flatMap({ MarkdownURLPolicy.url($0) }) else { return true }
             if let encodedFragment = url.fragment, url.scheme == nil {
                 let fragment = encodedFragment.removingPercentEncoding ?? encodedFragment
@@ -279,6 +281,8 @@ final class MarkdownTextView: MarkdownPlatformTextView {
     var ownedTextStorage: NSTextStorage?
     var linkSurfaces: [Int: MarkdownLinkHost] = [:]
     private(set) var showsLinkControls = false
+    var readingInteractionEnabled = true
+    override var acceptsFirstResponder: Bool { readingInteractionEnabled && super.acceptsFirstResponder }
 
     func admitLinkControls() {
         guard !showsLinkControls else { return }
@@ -297,6 +301,7 @@ final class MarkdownTextView: MarkdownPlatformTextView {
     override func accessibilityChildren() -> [Any]? {
         // NSTextView publishes its own links but omits embedded native views.
         // Publish the live capsule controls to the actual system AX tree too.
+        guard readingInteractionEnabled else { return [] }
         if !showsLinkControls {
             // Assistive navigation may request the real button before scrolling the row into view.
             admitLinkControls()

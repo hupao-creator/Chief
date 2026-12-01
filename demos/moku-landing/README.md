@@ -244,13 +244,19 @@ python3 demos/moku-landing/verify_header.py --completed-card --output .build/com
 ### Chief Bar opening
 
 ```sh
-xcrun swift build --package-path app/macos
 python3 demos/moku-landing/verify_header.py --conversation-opening --output .build/chief-bar-opening
 ```
 
 The replay right-clicks the production Chief Bar. It checks the first visit
 with cached history, reopening after the first nonempty page arrives late,
 and opening history from the expanded compact editor.
+The fixture seeds its private profile before Overview appears. Before the
+first press it inspects the fitted native scroller, the window responder,
+hit testing and accessibility. The first visit must use that scroller and its
+original layout commit. A corrected last message with the same ID must earn
+a new commit while the window stays visible and a second window holds
+focus. An early Control-click after shrinking the window and wrapping
+the draft must open the corrected page at the end.
 The last bubble is longer than the viewport. The replay measures the native
 clip against the document bottom and saves its window-relative bounds with
 each capture. Vision checks the final line against those bounds after recording,
@@ -271,9 +277,9 @@ records the scroll measurements. The fixture uses cached pages and delivers
 deterministic revisions through the client event stream. The event and
 recording checks cover the mounted workspace on macOS.
 
-For the opening measurements, use a fresh output directory for each run.
-The runner builds the current Release modules with testable imports under the
-shared performance and desktop leases before linking the collector.
+Use a fresh output directory for each run. Both opening scenarios build the
+current Release modules with testable imports under the shared performance
+and desktop leases before linking the replay.
 
 ```sh
 python3 demos/moku-landing/verify_header.py --conversation-performance --output .build/bar-timings
@@ -282,6 +288,11 @@ python3 demos/moku-landing/verify_header.py --conversation-performance --profile
 
 Each run opens a full cached page five times from the collapsed Bar in one
 isolated workspace. ScreenCaptureKit timestamps the displayed window frames.
+Before the first press, `never-opened-idle.json` records process CPU seconds
+and physical footprint from catalog installation through seven idle seconds.
+`before-press.json` records whether a fitted native scroller was mounted
+before each visit and whether the open panel uses that instance. These
+samples cover the replay process on this Mac.
 The clock starts just before posting the right mouse-down event. The collector compares
 each frame with the resting Bar and the final line of the settled reply, which
 Vision locates after capture. It records the longest visible pause in the

@@ -62,14 +62,15 @@ if (args.header_glass or args.rail_hover) and (args.unread_filter or args.tag_re
     parser.error("choose dedicated chrome captures or the workspace scenario")
 if (args.unread_filter or args.tag_read or args.tag_states or args.tag_space_keys or args.talk_link or args.status_only or args.completed_card or args.conversation_opening or args.conversation_performance or args.header_glass or args.rail_hover) and args.keyboard:
     parser.error("--keyboard requires the card interaction scenario")
-with lease() if args.conversation_performance else nullcontext(), native_lease():
+release_reader = args.conversation_performance or args.conversation_opening
+with lease() if release_reader else nullcontext(), native_lease():
     args.output.mkdir(parents=True, exist_ok=False)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     changed = subprocess.check_output(["git", "status", "--porcelain", "--", "app/macos", "demos/moku-landing"],
                                       cwd=repo, text=True).splitlines()
     (args.output / "source.json").write_text(json.dumps({"revision": revision, "sourceChanges": changed,
         "macOS": platform.mac_ver()[0], "architecture": platform.machine()}, indent=2) + "\n")
-    if args.conversation_performance:
+    if release_reader:
         build_command = ["xcrun", "swift", "build", "--package-path", "app/macos", "-c", "release", "-Xswiftc", "-enable-testing"]
         production = source_digest()
         subprocess.run(build_command, cwd=repo, check=True)
@@ -77,7 +78,7 @@ with lease() if args.conversation_performance else nullcontext(), native_lease()
             raise RuntimeError("Production sources changed during the benchmark build")
     # Keep AppKit's saved window state separate across consecutive replay runs.
     replay = NativeReplay(repo, "NestedHeaderReplay", f"com.chief.nested-header-replay.{uuid4().hex}",
-                          configuration="release" if args.conversation_performance else "debug")
+                          configuration="release" if release_reader else "debug")
     try:
         if args.header_glass or args.rail_hover:
             fixtures = [source / "OverviewChromeFixtureApp.swift"]
@@ -91,12 +92,14 @@ with lease() if args.conversation_performance else nullcontext(), native_lease()
             replay.compile(fixtures, extra_args=flags)
         else:
             fixtures = [source / name for name in ("NestedHeaderReplay.swift", "FilterFacePixels.swift", "ConversationOpeningMeasurement.swift")]
-            if args.conversation_performance:
+            if release_reader:
                 collectors = [*fixtures, Path(__file__), replay.isolation_source, repo / "tools/verification/native_replay.py"]
                 identity = {p.name: sha256(p) for p in collectors}
-            replay.compile(fixtures,
-                           extra_args=["-O", "-g"] if args.conversation_performance else [])
-            if args.conversation_performance:
+            flags = ["-O", "-g"] if args.conversation_performance else []
+            if args.conversation_opening:
+                flags.append("-DCHIEF_IDLE_READER_REPLAY")
+            replay.compile(fixtures, extra_args=flags)
+            if release_reader:
                 if any(sha256(p) != identity[p.name] for p in collectors):
                     raise RuntimeError("Collector sources changed during the benchmark build")
                 (args.output / "build.json").write_text(json.dumps({"command": build_command, "productionSourceSHA256": production,
