@@ -9,6 +9,21 @@ struct NativeMokuConversationHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
 }
 
+/// The live page and local sends can change text without changing the last row ID or its height.
+struct NativeMokuConversationRevision: Hashable {
+    let content: UUID
+    let pending: JSONText?
+    let accepted: JSONText?
+    let typing: Bool
+}
+
+struct NativeMokuConversationFit: PreferenceKey {
+    static let defaultValue: NativeMokuConversationRevision? = nil
+    static func reduce(value: inout NativeMokuConversationRevision?, nextValue: () -> NativeMokuConversationRevision?) {
+        value = nextValue() ?? value
+    }
+}
+
 extension View {
     func reportMokuConversationHeight() -> some View {
         background {
@@ -19,8 +34,8 @@ extension View {
     }
 }
 
-struct NativeMokuConversationPage {
-    struct Message: Identifiable {
+struct NativeMokuConversationPage: Sendable {
+    struct Message: Identifiable, Sendable {
         let id: JSONText
         let fromUser: Bool
         let date: Date
@@ -46,11 +61,17 @@ struct NativeMokuConversationPage {
 
     init() { messages = []; before = nil; commandRowIDs = true }
 
+    @concurrent static func decode(_ value: JSONValue) async throws -> Self {
+        try Task.checkCancellation()
+        return try Self(value)
+    }
+
     init(_ value: JSONValue) throws {
         commandRowIDs = value["commandRowIds"] == .bool(true)
         let invalid = RuntimeError("INVALID_RESPONSE", "Invalid Chief conversation page")
         guard let rows = value["messages"]?.arrayValue else { throw invalid }
         messages = try rows.map { row in
+            try Task.checkCancellation()
             guard case .string(let id) = row["id"], let role = row["role"]?.stringValue,
                   role == "user" || role == "chief", let ms = row["createdAt"]?.intValue,
                   let text = row["text"]?.stringValue else { throw invalid }
@@ -91,7 +112,7 @@ struct NativeMokuConversation: View {
     let owner: JSONText
     let readingSize: CGSize
     let maximumHeight: CGFloat
-    let prepared: () -> Void
+    let interactive: Bool
     @State private var cursors: [JSONText] = []
     @Environment(\.locale) private var locale
 
@@ -99,7 +120,7 @@ struct NativeMokuConversation: View {
         Color.clear.overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese,
-                                     maximumHeight: maximumHeight, prepared: prepared,
+                                     maximumHeight: maximumHeight, interactive: interactive,
                                      showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
                     .id(cursors.last)
                 // Keep the native seam's height in the capped scroll viewport.
@@ -122,7 +143,7 @@ private struct ConversationMessages: View {
     let before: JSONText?
     let chinese: Bool
     let maximumHeight: CGFloat
-    let prepared: () -> Void
+    let interactive: Bool
     let showEarlier: (JSONText) -> Void
     let showNewer: () -> Void
     @State private var page: NativeMokuConversationPage?
@@ -131,17 +152,22 @@ private struct ConversationMessages: View {
     @State private var failure: String?
     @State private var disconnected = false
     @State private var receivedContentState = false
+    @State private var loading = true
+    @State private var contentRevision = UUID()
     @State private var retry = 0
 
     var body: some View {
         let showsTyping = before == nil && presentation.workspace.runtimeAvailable && presentation.executionRunning
         let pageResolved = page != nil || (disconnected && receivedContentState)
         let statusResolved = failure != nil || pageResolved
+        let revision = before == nil && (!loading || disconnected && receivedContentState && page == nil)
+            ? NativeMokuConversationRevision(content: contentRevision, pending: presentation.pendingConversationSend?.message.id,
+                                             accepted: awaitingPublication.last?.id, typing: showsTyping) : nil
         VStack(spacing: 0) {
             if failure == nil, pageResolved,
                let page = displayedPage, !page.messages.isEmpty || showsTyping {
                 NativeMokuConversationTimeline(page: page, showsTyping: showsTyping, workspace: presentation.workspace,
-                                               maximumHeight: maximumHeight, prepared: prepared,
+                                               maximumHeight: maximumHeight, revision: revision, interactive: interactive,
                                                showEarlier: showEarlier, showNewer: before == nil ? nil : showNewer)
             } else {
                 VStack(spacing: 0) {
@@ -152,12 +178,16 @@ private struct ConversationMessages: View {
                             .buttonStyle(.plain).font(.caption).padding(8)
                     }
                 }
+                .disabled(!interactive)
                 .padding(.vertical, 12)
                 .fixedSize(horizontal: false, vertical: true)
                 .reportMokuConversationHeight()
-                .onGeometryChange(for: Bool.self) { geometry in
-                    statusResolved && geometry.size.width > 0 && geometry.size.height > 0
-                } action: { if $0 { prepared() } }
+                .background {
+                    GeometryReader { bounds in
+                        Color.clear.preference(key: NativeMokuConversationFit.self,
+                            value: statusResolved && bounds.size.width > 0 && bounds.size.height > 0 ? revision : nil)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -199,8 +229,9 @@ private struct ConversationMessages: View {
 
     private func read() async {
         let id = UUID().uuidString
-        var events = await client.events()
+        var events = await client.events(contentSubscription: id)
         failure = nil
+        loading = true
         do {
             try await client.subscribeThreadContent(threadId: owner, scope: .mokuConversation(before: before), subscriptionId: id)
             // A slow observer may be retired. Reattaching replays this live
@@ -214,26 +245,37 @@ private struct ConversationMessages: View {
                         receivedContentState = true
                         switch state {
                         case .ready(let value):
-                            let received = try NativeMokuConversationPage(value)
+                            // Revoke the old fit before decoding. A same-ID correction
+                            // can arrive while its old reader is waiting for a press.
+                            loading = true
+                            let received = try await NativeMokuConversationPage.decode(value)
+                            try Task.checkCancellation()
                             let ids = Set(received.messages.map(\.id))
                             if let last = awaitingPublication.lastIndex(where: { ids.contains($0.id) }) {
                                 awaitingPublication.removeFirst(last + 1)
                             }
                             page = received
                             failure = nil
-                        case .error(let description): failure = description
-                        case .loading: break
+                            contentRevision = UUID()
+                            loading = false
+                        case .error(let description):
+                            failure = description
+                            contentRevision = UUID()
+                            loading = false
+                        case .loading: loading = true
                         }
                     case .connection(let status): disconnected = status == .disconnected || status == .stopped
-                    case .failure(let error) where error.code == "CONSUMER_OVERFLOW": overflow = true
+                    case .failure(let error) where error.code == "CONSUMER_OVERFLOW":
+                        overflow = true
+                        loading = true
                     default: break
                     }
                 }
                 guard overflow, !Task.isCancelled else { break }
-                events = await client.events()
+                events = await client.events(contentSubscription: id)
             }
         } catch {
-            if !Task.isCancelled { failure = error.localizedDescription }
+            if !Task.isCancelled { loading = false; contentRevision = UUID(); failure = error.localizedDescription }
         }
         await client.releaseThreadContent(id)
     }

@@ -72,6 +72,7 @@ public struct NativeMokuDock: View {
     public var awaitingContinuation: Bool
     public var onCancel: () -> Void
     public var presentation: NativeMokuWorkspacePresentation?
+    var overviewAllowsIdleReading: () -> Bool = { false }
     public var openExecution: ((ApplicationExecutionRef) -> Void)?
     public var loadMentionDirectories: (() async throws -> [NativeComposerDirectory])?
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
@@ -102,7 +103,7 @@ public struct NativeMokuDock: View {
     @State private var directoryMentions = NativeMokuDirectoryMentions()
     @State private var editorBottomInset: CGFloat = 29
     @State private var conversationContentHeight: CGFloat = 0
-    @State private var measuredConversation: UUID?
+    @State private var windowExposed = false
     @State private var settingsPreferredHeight: CGFloat = 900
     @State private var settingsHeaderScroll: CGFloat = 0
     @State private var failureContentHeight: CGFloat = 0
@@ -124,7 +125,7 @@ public struct NativeMokuDock: View {
                 talk: String? = nil,
                 replyKey: JSONText? = nil, disabled: Bool = false,
                 interaction: AnyView? = nil, interactionIsQuestion: Bool = false,
-                presentation: NativeMokuWorkspacePresentation? = nil,
+                presentation: NativeMokuWorkspacePresentation? = nil, overviewAllowsIdleReading: @escaping () -> Bool = { false },
                 openExecution: ((ApplicationExecutionRef) -> Void)? = nil,
                 loadMentionDirectories: (() async throws -> [NativeComposerDirectory])? = nil,
                 onSend: @escaping (NativeComposerSubmission) async throws -> Void,
@@ -141,6 +142,7 @@ public struct NativeMokuDock: View {
         self.interactionIsQuestion = interactionIsQuestion
         self.onSend = onSend; self.onSendConsumed = onSendConsumed; self.onCancel = onCancel
         self.presentation = presentation
+        self.overviewAllowsIdleReading = overviewAllowsIdleReading
         self.openExecution = openExecution
         self.loadMentionDirectories = loadMentionDirectories
     }
@@ -162,8 +164,12 @@ public struct NativeMokuDock: View {
         if state.inputOpen || state.inputLeaving || state.conversationOpen { return true }
         // Prepare the Overview editor at its reading width while the Bar is idle. Rich
         // drafts stay demand-loaded so a folded Bar never loads attachment previews.
-        return ordinaryOverviewDock && state.windowVisible && scenePhase == .active
+        return ordinaryOverviewDock && state.windowVisible && (scenePhase == .active || canPrepareHistory)
             && draft.inputAttachments.isEmpty && draft.inputDirectories.isEmpty
+    }
+    private var canPrepareHistory: Bool {
+        overviewAllowsIdleReading() && state.windowVisible && windowExposed && scenePhase != .background
+            && presentation?.sessionIdle == true && !draft.submitting && displayedMessage == nil && !returningHarness
     }
     private var incomingTalk: NativeMokuTalkMessage? {
         if let presentation { return presentation.talkMessage }
@@ -585,6 +591,7 @@ public struct NativeMokuDock: View {
                 state.setDockInteractionVisible(state.dockRouteVisible && interaction != nil, question: value)
             }
         }
+        .background(NativeSettingsWindowVisibility { windowExposed = $0 })
         .nativeReadingEscape(perform: !state.inputPinnedOpen && (state.inputOpen || state.conversationOpen) && state.dockContentVisible && interaction == nil ? {
             escapeInput()
         } : nil)
@@ -785,7 +792,8 @@ public struct NativeMokuDock: View {
         .overlay(alignment: .bottom) {
             ZStack {
                 if composerMounted {
-                    let editorWidth = state.conversation?.presented == false ? readerLimit.width : width
+                    let editorWidth = state.conversation?.presented == false || (ordinaryOverviewDock && !state.inputOpen)
+                        ? readerLimit.width : width
                     composer(room: room, compact: editorWidth < 260)
                         // Reflow native text once at the destination width. Resolve
                         // the shell's movement outside that discrete layout so its
@@ -825,44 +833,14 @@ public struct NativeMokuDock: View {
             if !visible { state.dockMentionHitRect = nil }
         }
         .overlay(alignment: .bottom) {
-            ZStack {
-                if let visit = state.mountedConversation, !state.dockCovered, interaction == nil, threadID == nil,
-                   !state.readingPanelVisible, let presentation, let owner = presentation.workspace.catalog.moku?.id {
-                    let viewport = CGSize(width: readerLimit.width, height: conversationContentHeight > 0
-                        ? min(conversationContentHeight, readerLimit.height) : readerLimit.height)
-                    NativeMokuConversation(presentation: presentation, owner: owner, readingSize: viewport,
-                        maximumHeight: readerLimit.height, prepared: {
-                            if !visit.presented, state.conversation?.id == visit.id { measuredConversation = visit.id }
-                        })
-                        .environment(\.openURL, talkLinkAction)
-                        .onPreferenceChange(NativeMokuConversationAtLatestEnd.self) { ready in
-                            guard state.mountedConversation?.readerID == visit.readerID else { return }
-                            state.anchoredConversationReader = ready ? visit.readerID : nil
-                        }
-                        .id(owner)
-                        .id(visit.readerID)
-                        // Keep the reading viewport seated above the editor as the shell moves.
-                        .transaction { $0.animation = nil }
-                        .clipped()
-                        .padding(.bottom, rowHeight)
-                        .transition(.identity)
-                }
-            }
-            // Hide any outgoing layout before the folding shell can carry it
-            // across the input row, including when a Talk occupies that row.
-            .opacity(conversationVisible ? 1 : 0)
-            .allowsHitTesting(conversationVisible)
-            .accessibilityHidden(!conversationVisible)
-            .animation(nil, value: conversationVisible)
-            .background {
-                if let visit = state.conversation, !visit.presented {
-                    // Commit the measured reader while the shell still holds its
-                    // starting size. A warm page can be ready in its mounting pass.
-                    NativeReadingEntranceStage(enabled: measuredConversation == visit.id || state.anchoredConversationReader == visit.readerID) {
-                        state.presentConversation(visit.id)
-                    }
-                    .id(visit.id)
-                }
+            if !state.dockCovered, interaction == nil, threadID == nil, !state.readingPanelVisible,
+               let presentation, let source = NativeMokuSceneState.ConversationSource(presentation.workspace) {
+                NativeMokuConversationReader(state: state, presentation: presentation, source: source, draft: draft,
+                    limit: readerLimit, contentHeight: conversationContentHeight, rowHeight: rowHeight,
+                    scrollerStyle: talkScrollbarStyle,
+                    prepareWhileIdle: canPrepareHistory && composerMounted,
+                    visible: conversationVisible)
+                    .environment(\.openURL, talkLinkAction)
             }
         }
         .overlay(alignment: .top) {

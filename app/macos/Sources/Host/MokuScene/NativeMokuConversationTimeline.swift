@@ -13,7 +13,8 @@ struct NativeMokuConversationTimeline: View {
     let showsTyping: Bool
     var workspace: NativeWorkspaceModel?
     let maximumHeight: CGFloat
-    let prepared: () -> Void
+    let revision: NativeMokuConversationRevision?
+    let interactive: Bool
     let showEarlier: (JSONText) -> Void
     let showNewer: (() -> Void)?
     @Environment(\.calendar) private var calendar
@@ -21,7 +22,7 @@ struct NativeMokuConversationTimeline: View {
     // Target the inset below the last bubble when the timeline first mounts.
     @State private var position = ScrollPosition(id: TimelineEnd.bottom, anchor: .bottomLeading)
     @State private var atBottom = true
-    @State private var fittedAtEnd = false
+    @State private var viewport: ReadingViewport?
     @State private var scrolling = false
 
     private struct ReadingViewport: Equatable {
@@ -29,6 +30,11 @@ struct NativeMokuConversationTimeline: View {
         let documentHeight: CGFloat
         let nearEnd: Bool
         let atEnd: Bool
+
+        func fitted(width: CGFloat, maximumHeight: CGFloat) -> Bool {
+            width > 0 && abs(size.width - width) <= 1 && documentHeight > 0 && atEnd
+                && abs(size.height - min(maximumHeight, documentHeight)) <= 1
+        }
     }
     private enum TimelineEnd: Hashable { case bottom }
 
@@ -37,6 +43,7 @@ struct NativeMokuConversationTimeline: View {
     var body: some View {
         GeometryReader { bounds in
             let width = bounds.size.width
+            let fittedLatest = showNewer == nil && !scrolling && viewport?.fitted(width: width, maximumHeight: maximumHeight) == true
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -58,6 +65,8 @@ struct NativeMokuConversationTimeline: View {
                         }
                         Color.clear.frame(height: 12).id(TimelineEnd.bottom)
                     }
+                    // Keep the scroll container mounted while its document controls are inactive.
+                    .disabled(!interactive)
                     .scrollTargetLayout()
                     .frame(width: width, alignment: .leading)
                     .padding(.top, 12)
@@ -74,10 +83,7 @@ struct NativeMokuConversationTimeline: View {
                 } action: { before, after in
                     // The scroll view must have fitted the actual document and placed
                     // its end before the Dock reveals this same mounted reader.
-                    let fitted = width > 0 && abs(after.size.width - width) <= 1 && after.documentHeight > 0
-                        && after.atEnd && abs(after.size.height - min(maximumHeight, after.documentHeight)) <= 1
-                    fittedAtEnd = fitted
-                    if fitted { prepared() }
+                    viewport = after
                     let resized = before.size != after.size || before.documentHeight != after.documentHeight
                     // Layout can change the gap before the native offset settles. Only a reader
                     // moving through the document gives up following the latest reply.
@@ -92,7 +98,8 @@ struct NativeMokuConversationTimeline: View {
                 .onScrollPhaseChange { _, phase in
                     scrolling = phase == .tracking || phase == .interacting || phase == .decelerating
                 }
-                .preference(key: NativeMokuConversationAtLatestEnd.self, value: fittedAtEnd && showNewer == nil && !scrolling)
+                .preference(key: NativeMokuConversationAtLatestEnd.self, value: fittedLatest)
+                .preference(key: NativeMokuConversationFit.self, value: fittedLatest ? revision : nil)
                 .onChange(of: page.messages.last?.id) { _, last in
                     if atBottom, last != nil { proxy.scrollTo(TimelineEnd.bottom, anchor: .bottomLeading) }
                 }

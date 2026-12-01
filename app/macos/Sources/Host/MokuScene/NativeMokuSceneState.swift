@@ -27,9 +27,30 @@ import ChiefPluginUI
         // A geometry update from a retired reader must never open its successor.
         let id = UUID()
         let readerID: UUID
-        var presented = false
+        var layoutCommit: UUID?
+        var presented: Bool { layoutCommit != nil }
     }
     private(set) var conversation: ConversationVisit?
+    struct ConversationSource: Hashable {
+        let owner: JSONText
+        let revision: Int
+        let authority: UUID?
+        let connection: Int
+
+        @MainActor init?(_ workspace: NativeWorkspaceModel) {
+            guard let chief = workspace.catalog.moku else { return nil }
+            owner = chief.id; revision = chief.revision
+            authority = workspace.snapshotAuthority; connection = workspace.connectionRevision
+        }
+    }
+    struct IdleConversationLayout: Equatable {
+        let source: ConversationSource
+        let reader: UUID
+        let commit = UUID()
+    }
+    // The mounted entrance owns this receipt. Navigation only takes the seat;
+    // the reader rechecks its current page and geometry before admitting ink.
+    @ObservationIgnored var idleConversationLayout: IdleConversationLayout?
     var anchoredConversationReader: UUID?
     var conversationOpen: Bool { conversation != nil }
     var mountedConversation: ConversationVisit? {
@@ -269,27 +290,28 @@ import ChiefPluginUI
     func ownsComposer(_ draft: NativeComposerDraft) -> Bool {
         composerIdentity == nil || composerIdentity == ObjectIdentifier(draft)
     }
-    func openConversation() {
+    func openConversation(source: ConversationSource? = nil) {
         guard overviewVisible, !readingPanelVisible, !dockCovered, !dockInteractionVisible,
               !disabled, inputInteractionReady, conversation == nil else { return }
         if case .conversation(let outgoing) = retiringInput, outgoing.presented,
            anchoredConversationReader == outgoing.readerID {
             conversation = ConversationVisit(readerID: outgoing.readerID)
-        } else {
-            conversation = ConversationVisit(readerID: UUID())
-        }
+        } else if let idle = idleConversationLayout, idle.source == source {
+            conversation = ConversationVisit(readerID: idle.reader)
+        } else { conversation = ConversationVisit(readerID: UUID()) }
     }
 
-    func presentConversation(_ visit: UUID) {
-        guard conversation?.id == visit, conversation?.presented == false, overviewVisible,
+    func presentConversation(_ visit: UUID, commit: UUID) {
+        guard conversation?.id == visit, conversation?.presented == false, overviewVisible, windowVisible,
               !readingPanelVisible, !dockCovered, !dockInteractionVisible, !disabled, inputInteractionReady else { return }
         let openingEditor = !inputOpen
-        conversation?.presented = true
+        conversation?.layoutCommit = commit
         setInputOpen(true)
         if openingEditor { focusOpenComposer(bufferOpeningKeys: true) }
     }
 
-    private func cancelConversationPreparation() {
+    func cancelConversationPreparation(for visit: UUID? = nil) {
+        if let visit, visit != conversation?.id { return }
         if conversation?.presented == false { conversation = nil }
     }
     func closeConversation() {
