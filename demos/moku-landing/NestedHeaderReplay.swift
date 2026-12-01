@@ -779,9 +779,19 @@ private final class WheelSample: NSEvent {
         }
         var viewports: [CapturedViewport] = []
         func captureViewport(_ name: String, expected: String = "End of Chief reply") async throws -> NSScrollView {
-            let frame = scene.capsuleFrame
-            let point = monitor.windowPoint(CGPoint(x: frame.midX, y: frame.midY))
-            let timeline = try await conversationScroller(in: content, at: point)
+            // The resting hit point belongs to the expanded panel. A cold reversal
+            // can still be folded when capture begins on a busy native run loop.
+            var visibleReader: NSScrollView?
+            try await wait("No visible transcript for \(name), presented=\(scene.conversation?.presented == true), input=\(scene.inputOpen), frame=\(scene.capsuleFrame), mounted=\(nativeTranscript() != nil)", timeout: .seconds(3)) {
+                guard scene.conversation?.presented == true, let transcript = nativeTranscript() else { return false }
+                let frame = scene.capsuleFrame
+                let point = monitor.windowPoint(CGPoint(x: frame.midX, y: frame.midY))
+                let hit = content.hitTest(content.superview?.convert(point, from: nil) ?? point)
+                guard hit === transcript || hit?.isDescendant(of: transcript) == true else { return false }
+                visibleReader = transcript
+                return true
+            }
+            guard let timeline = visibleReader else { throw ReplayError("Missing visible transcript for \(name)") }
             let clip = timeline.contentView
             let viewport = CapturedViewport(visit: name, ending: expected, gap: bottomGap(timeline), horizontalOffset: clip.bounds.minX,
                 clip: clip.convert(clip.bounds, to: nil), windowSize: window.frame.size)
