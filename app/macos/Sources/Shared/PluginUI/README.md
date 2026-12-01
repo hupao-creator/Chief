@@ -610,7 +610,7 @@ darker ink. Hover extends the pointed mark to 24pt and its three neighbors on
 either side to 20, 16 and 13pt in order of distance. The hit areas and row
 positions stay fixed. A margin narrower than 24pt scales all lengths together.
 Pointer hover and keyboard navigation both open the title and answer preview.
-The first pointer preview waits 350ms and fades in over 160ms. Neighboring marks update the open preview immediately. Keyboard navigation shows the chosen preview immediately. Only pointer hover extends the marks.
+The first pointer preview waits 350ms and fades in over 160ms. Neighboring marks update the open preview immediately. Keyboard navigation shows the chosen preview immediately. Only pointer hover extends the marks. The mounted conversation exposes its route and selected row throughout a return from history to the current turn.
 The answer wraps naturally to at most three lines, with the title and timestamp
 remaining visible; shorter answers do not reserve unused lines.
 Back restores focus to the current run's mark with the preview closed. The

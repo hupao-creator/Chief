@@ -1,6 +1,11 @@
 import ChiefCore
 import SwiftUI
 
+struct NativeMokuConversationAtLatestEnd: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct NativeMokuConversationTimeline: View {
     static let messageFontSize: CGFloat = 15
     static let bubbleVerticalInset: CGFloat = 7
@@ -16,6 +21,7 @@ struct NativeMokuConversationTimeline: View {
     // Target the inset below the last bubble when the timeline first mounts.
     @State private var position = ScrollPosition(id: TimelineEnd.bottom, anchor: .bottomLeading)
     @State private var atBottom = true
+    @State private var fittedAtEnd = false
     @State private var scrolling = false
 
     private struct ReadingViewport: Equatable {
@@ -68,10 +74,10 @@ struct NativeMokuConversationTimeline: View {
                 } action: { before, after in
                     // The scroll view must have fitted the actual document and placed
                     // its end before the Dock reveals this same mounted reader.
-                    if width > 0, abs(after.size.width - width) <= 1, after.documentHeight > 0, after.atEnd,
-                       abs(after.size.height - min(maximumHeight, after.documentHeight)) <= 1 {
-                        prepared()
-                    }
+                    let fitted = width > 0 && abs(after.size.width - width) <= 1 && after.documentHeight > 0
+                        && after.atEnd && abs(after.size.height - min(maximumHeight, after.documentHeight)) <= 1
+                    fittedAtEnd = fitted
+                    if fitted { prepared() }
                     let resized = before.size != after.size || before.documentHeight != after.documentHeight
                     // Layout can change the gap before the native offset settles. Only a reader
                     // moving through the document gives up following the latest reply.
@@ -86,6 +92,7 @@ struct NativeMokuConversationTimeline: View {
                 .onScrollPhaseChange { _, phase in
                     scrolling = phase == .tracking || phase == .interacting || phase == .decelerating
                 }
+                .preference(key: NativeMokuConversationAtLatestEnd.self, value: fittedAtEnd && showNewer == nil && !scrolling)
                 .onChange(of: page.messages.last?.id) { _, last in
                     if atBottom, last != nil { proxy.scrollTo(TimelineEnd.bottom, anchor: .bottomLeading) }
                 }

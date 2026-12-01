@@ -938,17 +938,29 @@ private final class WheelSample: NSEvent {
             }
             try await open()
             try await Task.sleep(for: .milliseconds(550))
-            _ = try await captureViewport("interrupted-reopen")
+            let anchoredReader = try await captureViewport("interrupted-reopen")
 
             // Reverse an admitted close while the old editor is still retiring.
             // The center of the compact seat stays inside the folding glass.
-            let closingSeat = monitor.windowPoint(CGPoint(x: scene.capsuleFrame.midX, y: scene.capsuleFrame.maxY - 22))
-            try await postClick(window, at: outside, holdFor: .milliseconds(10))
-            guard scene.inputLeaving, !scene.conversationOpen else { throw ReplayError("Missed the active history fold") }
-            try await postClick(window, at: closingSeat, secondary: true, holdFor: .milliseconds(10))
-            guard scene.conversationOpen else { throw ReplayError("Secondary click during the fold lost the new visit") }
-            try await Task.sleep(for: .milliseconds(550))
-            _ = try await captureViewport("fold-reversal")
+            func reverseFold() async throws {
+                let closingSeat = monitor.windowPoint(CGPoint(x: scene.capsuleFrame.midX, y: scene.capsuleFrame.maxY - 22))
+                try await postClick(window, at: outside, holdFor: .milliseconds(10))
+                guard scene.inputLeaving, !scene.conversationOpen else { throw ReplayError("Missed the active history fold") }
+                try await postClick(window, at: closingSeat, secondary: true, holdFor: .milliseconds(10))
+                guard scene.conversationOpen else { throw ReplayError("Secondary click during the fold lost the new visit") }
+                try await Task.sleep(for: .milliseconds(550))
+            }
+            try await reverseFold()
+            let reopenedReader = try await captureViewport("fold-reversal")
+            guard reopenedReader === anchoredReader else { throw ReplayError("Rebuilt the fitted reader during a reversal") }
+            let scrollClip = reopenedReader.contentView
+            let scrollPoint = scrollClip.convert(CGPoint(x: scrollClip.bounds.midX, y: scrollClip.bounds.midY), to: nil)
+            try await postScroll(window, scrollPoint, y: 800, phase: .began)
+            try await postScroll(window, scrollPoint, y: 0, phase: .ended)
+            try await wait("Reversal fixture never left the latest end") { bottomGap(reopenedReader) > 40 }
+            try await reverseFold()
+            let resetReader = try await captureViewport("scrolled-reversal")
+            guard resetReader !== reopenedReader else { throw ReplayError("Reused a scrolled reader for a new visit") }
             try await dismiss()
         }
         // Vision can occupy the main thread for an entire fold. Analyze the

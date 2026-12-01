@@ -26,14 +26,16 @@ import ChiefPluginUI
     struct ConversationVisit: Equatable {
         // A geometry update from a retired reader must never open its successor.
         let id = UUID()
+        let readerID: UUID
         var presented = false
     }
     private(set) var conversation: ConversationVisit?
+    var anchoredConversationReader: UUID?
     var conversationOpen: Bool { conversation != nil }
     var mountedConversation: ConversationVisit? {
         if let conversation { return conversation }
         // Hide the old reader immediately, then dismantle its native text views
-        // after the fold. A fresh visit always gets its own page and scroll position.
+        // after the fold. Its live page can serve a reversal while still at the latest end.
         if case .conversation(let visit) = retiringInput, visit.presented { return visit }
         return nil
     }
@@ -270,7 +272,12 @@ import ChiefPluginUI
     func openConversation() {
         guard overviewVisible, !readingPanelVisible, !dockCovered, !dockInteractionVisible,
               !disabled, inputInteractionReady, conversation == nil else { return }
-        conversation = ConversationVisit()
+        if case .conversation(let outgoing) = retiringInput, outgoing.presented,
+           anchoredConversationReader == outgoing.readerID {
+            conversation = ConversationVisit(readerID: outgoing.readerID)
+        } else {
+            conversation = ConversationVisit(readerID: UUID())
+        }
     }
 
     func presentConversation(_ visit: UUID) {

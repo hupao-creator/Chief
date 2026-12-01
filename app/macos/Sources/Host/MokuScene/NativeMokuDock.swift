@@ -835,8 +835,12 @@ public struct NativeMokuDock: View {
                             if !visit.presented, state.conversation?.id == visit.id { measuredConversation = visit.id }
                         })
                         .environment(\.openURL, talkLinkAction)
+                        .onPreferenceChange(NativeMokuConversationAtLatestEnd.self) { ready in
+                            guard state.mountedConversation?.readerID == visit.readerID else { return }
+                            state.anchoredConversationReader = ready ? visit.readerID : nil
+                        }
                         .id(owner)
-                        .id(visit.id)
+                        .id(visit.readerID)
                         // Keep the reading viewport seated above the editor as the shell moves.
                         .transaction { $0.animation = nil }
                         .clipped()
@@ -854,7 +858,7 @@ public struct NativeMokuDock: View {
                 if let visit = state.conversation, !visit.presented {
                     // Commit the measured reader while the shell still holds its
                     // starting size. A warm page can be ready in its mounting pass.
-                    NativeReadingEntranceStage(enabled: measuredConversation == visit.id) {
+                    NativeReadingEntranceStage(enabled: measuredConversation == visit.id || state.anchoredConversationReader == visit.readerID) {
                         state.presentConversation(visit.id)
                     }
                     .id(visit.id)

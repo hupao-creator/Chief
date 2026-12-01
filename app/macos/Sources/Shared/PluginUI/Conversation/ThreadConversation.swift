@@ -414,6 +414,15 @@ public struct ThreadConversation: View {
             }
         }
         .nativeReadingExitCommand(perform: readingPage ? { closeHistory() } : nil)
+        // The route observation belongs to the persistent reader, including while its page hosts are replaced.
+        .nativeReadingObservation("state", role: "conversation", value: .object([
+            "destination": .text(readingPage ? selectedPage == nil ? "unavailable" : "history" : "current"),
+            "historyRow": selectedPage.map { .string($0.id) } ?? .null,
+            "selectedRow": selectedRowID.map(JSONValue.string) ?? .null,
+            "userMessages": .bool(!agentDetail && userMessages), "work": .bool(work),
+            "rowCount": .integer(visibleRows.count), "historicalCount": .integer(historicalIDs.count),
+            "transitioning": .bool(pageMotion.active)
+        ]))
     }
     private var canPageExecutions: Bool {
         agentDetail && !executionCard && !relatedExecution && tocRows.count > 1
@@ -508,14 +517,6 @@ public struct ThreadConversation: View {
                 // while their own reading stack is still travelling.
                 status.pending = status.pending || pageMotion.active
             }
-            .nativeReadingObservation("state", role: "conversation", value: .object([
-                "destination": .text(readingPage ? selectedPage == nil ? "unavailable" : "history" : "current"),
-                "historyRow": selectedPage.map { .string($0.id) } ?? .null,
-                "selectedRow": selectedRowID.map(JSONValue.string) ?? .null,
-                "userMessages": .bool(!agentDetail && userMessages), "work": .bool(work),
-                "rowCount": .integer(visibleRows.count), "historicalCount": .integer(historicalIDs.count),
-                "transitioning": .bool(pageMotion.active)
-            ]))
     }
     private var interactionScope: String {
         if case let .execution(id) = context?.presentation { return "execution." + nativeReadingInteractionKey(id) }

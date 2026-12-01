@@ -207,7 +207,7 @@ editor. The handoff sends those events in order to the same key window.
 Pointer input, other key commands, loss of the key window and route retirement
 end the handoff.
 
-A secondary click on the Overview Bar during a conversation fold can request a new history visit. Closing immediately hides the outgoing reader and removes its hit and accessibility targets. Its native text views stay mounted until the fold finishes or another visit replaces them. The new visit prepares its own page and scroll position before presentation. Rail navigation waits until the fold finishes.
+A secondary click on the Overview Bar during a conversation fold can request a new history visit. Closing immediately hides the outgoing reader and removes its hit and accessibility targets. Its native text views stay mounted through the fold. A reversal can reuse the live reader when its latest page is fitted, stationary and at the end. An earlier page or a scrolled viewport gets a fresh reader. Each visit waits for the native layout commit before presenting. Rail navigation waits until the fold finishes.
 
 `inputLeaving` keeps the ordinary closing editor mounted for its fold (290ms in Overview, 290ms in a reader) to retain
 its selection. Returning from an Agent conversation to Overview closes the reading
