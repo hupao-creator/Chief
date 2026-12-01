@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -590,7 +591,32 @@ func (r *Runtime) KnownDirectories(ctx context.Context) ([]model.KnownDirectory,
 			policies = append(policies, policy)
 		}
 	}
-	resolved := map[string]bool{}
+	resolved := map[string]string{}
+	resolve := func(path string) string {
+		if canonical, ok := resolved[path]; ok {
+			return canonical
+		}
+		canonical, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			canonical = path
+		}
+		resolved[path] = canonical
+		return canonical
+	}
+	excludedRoots := []string{r.config.DataDir}
+	for _, policy := range policies {
+		excludedRoots = append(excludedRoots, policy.ExcludedRoots...)
+	}
+	// Existing candidates use filesystem identity. Missing catalog paths
+	// still use their saved spelling, so retain both forms of each root.
+	for _, root := range excludedRoots {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if canonical := resolve(root); canonical != root {
+			excludedRoots = append(excludedRoots, canonical)
+		}
+	}
 	seen := map[string]bool{}
 	result := []model.KnownDirectory{}
 	for _, path := range paths {
@@ -601,15 +627,12 @@ func (r *Runtime) KnownDirectories(ctx context.Context) ([]model.KnownDirectory,
 			continue
 		}
 		path = filepath.Clean(path)
-		if resolved[path] {
+		canonical := resolve(path)
+		if seen[canonical] {
 			continue
 		}
-		resolved[path] = true
-		canonical, e := filepath.EvalSymlinks(path)
-		if e != nil {
-			canonical = path
-		}
-		if within(r.config.DataDir, canonical) || seen[canonical] {
+		seen[canonical] = true
+		if slices.ContainsFunc(excludedRoots, func(root string) bool { return within(root, canonical) }) {
 			continue
 		}
 		excluded := false
@@ -622,16 +645,10 @@ func (r *Runtime) KnownDirectories(ctx context.Context) ([]model.KnownDirectory,
 			if p.Excludes != nil && p.Excludes(canonical) {
 				excluded = true
 			}
-			for _, root := range p.ExcludedRoots {
-				if within(root, canonical) {
-					excluded = true
-				}
-			}
 		}
 		if excluded {
 			continue
 		}
-		seen[canonical] = true
 		result = append(result, model.KnownDirectory{Name: filepath.Base(path), Path: path})
 	}
 	sort.Slice(result, func(i, j int) bool {

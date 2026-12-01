@@ -16,7 +16,9 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	core "github.com/hupao-creator/Chief/internal/core/runtime"
 	"github.com/hupao-creator/Chief/internal/core/store"
+	"github.com/hupao-creator/Chief/internal/platform/sqlite"
 	"github.com/hupao-creator/Chief/internal/plugins/harness/codex"
+	"github.com/hupao-creator/Chief/internal/plugins/harness/opencode"
 )
 
 type offline struct{ plugin.Harness }
@@ -134,4 +136,47 @@ func main() {
 	if _, err := rt.KnownDirectories(cancelled); err != context.Canceled {
 		panic("cancelled discovery returned without cancellation")
 	}
+	checkOpenCodeDirectories(ctx, root)
+}
+
+func checkOpenCodeDirectories(ctx context.Context, root string) {
+	cwd := filepath.Join(root, "default")
+	project := filepath.Join(root, "new-project")
+	alias := filepath.Join(root, "managed-alias")
+	must(os.Mkdir(cwd, 0700))
+	must(os.Mkdir(project, 0700))
+	must(os.Symlink(project, alias))
+	database := filepath.Join(root, "opencode.db")
+	native, err := sqlite.Open(database, false)
+	must(err)
+	defer func() { must(native.Close()) }()
+	must(native.Exec("CREATE TABLE project_directory(directory TEXT); CREATE TABLE project(worktree TEXT); CREATE TABLE worktree(directory TEXT, strategy TEXT)"))
+	env := map[string]string{"OPENCODE_DB": database, "HOME": root}
+	harness := opencode.New(plugin.HostContext{Environment: func(context.Context) (map[string]string, error) { return env, nil }})
+	db, err := store.Open(filepath.Join(root, "opencode-profile.sqlite"))
+	must(err)
+	defer func() { must(db.Close()) }()
+	rt, err := core.New(ctx, core.Config{Store: db, DataDir: filepath.Join(root, "opencode-profile"), DefaultCwd: cwd,
+		Harnesses: map[string]plugin.Harness{"opencode": harness}})
+	must(err)
+	defer func() { must(rt.Close(ctx)) }()
+	check := func(stage string, expected ...model.KnownDirectory) {
+		got, err := rt.KnownDirectories(ctx)
+		must(err)
+		if !slices.Equal(got, expected) {
+			panic(fmt.Sprintf("%s: expected %v, got %v", stage, expected, got))
+		}
+	}
+	base := model.KnownDirectory{Name: "default", Path: cwd}
+	added := model.KnownDirectory{Name: "new-project", Path: project}
+	check("empty project table", base)
+	must(native.Exec("INSERT INTO project_directory VALUES (?)", project))
+	check("new project", base, added)
+	must(native.Exec("INSERT INTO worktree VALUES (?, 'managed')", alias))
+	check("managed alias", base)
+	must(native.Exec("DELETE FROM worktree"))
+	check("removed exclusion", base, added)
+	must(native.Exec("DELETE FROM project_directory"))
+	check("removed project", base)
+	fmt.Println(`{"stage":"opencode-managed-alias","checks":5}`)
 }

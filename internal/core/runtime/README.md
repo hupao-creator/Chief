@@ -80,7 +80,8 @@ The composer's known-directory lookup takes one store snapshot and reads each
 cwd from the matching immutable Thread record in the catalog cache. A changed
 record is decoded on demand. Each lookup repeats Harness discovery and policy
 checks and resolves each distinct cleaned path once, preserving the first
-eligible spelling for a canonical directory.
+eligible spelling for a canonical directory. Profile and Harness exclusion
+roots cover both their stored paths and their resolved filesystem locations.
 
 Thread enumeration preserves stored order and appends unlisted records with
 linear identity reconciliation. Committed-thread subscribers receive owned
