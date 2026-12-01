@@ -40,6 +40,7 @@ type NativeModel struct {
 	Variant    string `json:"variant,omitempty"`
 }
 type BridgeConfiguration struct {
+	ToolExecution  func(session, message string) string
 	ReadPrefix     Object
 	Injection      *plugin.Injection
 	ContextEntries []plugin.ContextEntry
@@ -288,7 +289,9 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	b.mu.Unlock()
 	defer b.handlers.Done()
 	var value Object
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20)).Decode(&value); err != nil {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
 		http.Error(w, "invalid bridge body", 400)
 		return
 	}
@@ -366,7 +369,23 @@ func (b *Bridge) invoke(ctx context.Context, path string, value Object) (any, in
 		if err != nil {
 			return nil, 400, err
 		}
-		result, err := binding.Execute(ctx, plugin.ToolCall{CallID: call, Arguments: arguments})
+		// OpenCode scopes the call ID to the native assistant message. A
+		// configuration refresh in the same execution keeps that identity.
+		message := str(value["messageID"])
+		execution := ""
+		if reg.config.ToolExecution != nil {
+			execution = reg.config.ToolExecution(session, message)
+			if execution == "" {
+				return nil, 409, errors.New("OpenCode tool has no originating execution")
+			}
+		}
+		key := plugin.ToolDeliveryKey("opencode", root, session, message, call)
+		if message == "" {
+			// Older helpers sent no assistant-message identity. Their call
+			// numbers can be reused when the native bridge reconnects.
+			key = plugin.ToolDeliveryKey("opencode-registration", b.Directory, root, session, fmt.Sprint(reg.revision), call)
+		}
+		result, err := binding.Execute(ctx, plugin.ToolCall{CallID: call, ExecutionID: execution, DeliveryKey: key, Arguments: arguments})
 		if err != nil {
 			return nil, toolFailureStatus(err), err
 		}

@@ -95,7 +95,7 @@ export default {
             if (owner.sessionID !== config.sessionID) throw new Error('Chief tool belongs to another session');
             const result = await invoke('/tool', {
               rootSessionID: config.sessionID, sessionID: context.sessionID, revision: config.revision,
-              name: tool.name, callId: context.id, arguments: input
+              name: tool.name, messageID: context.messageID, callId: context.id, arguments: input
             }, context.signal);
             return { output: result.value };
           }

@@ -55,12 +55,10 @@ configuration for the same Thread preserves that revision floor; replacement
 and restart initialize it from the adopted Thread. Older terminal facts still
 settle their own audit rows independently of scope authority.
 
-Tool-operation transcripts are business records, written under the captured Moku
-execution. [tools.go](tools.go) assigns host `id`, `callId` and `invocationId` at
-insertion, retains the native `harnessCallId` when supplied, and records arguments
-and completion results. These identities do not depend on a private log sink.
-A callback rejected before transcript insertion has no operation row; its error
-returns through the tool bridge. Result-recording failures remain tool faults.
+Tool-operation transcripts are business records, committed under the owning
+Chief execution. Each entry retains the native `harnessCallId` when supplied,
+the host call and invocation IDs, the arguments and the completion result.
+A callback rejected before admission returns its error through the bridge.
 
 **PBT-MOKU-SCOPE** generates valid execution histories with running, waiting and
 terminal observations, then delivers their commit callbacks in arbitrary order
@@ -142,6 +140,51 @@ without model-name or delegation-keyword filtering. It cannot mechanically
 distinguish routing intent from task content, and the target's own instructions
 or judgment can still cause subdelegation. Existing dispatched tasks and native
 histories are not rewritten; updated guidance is injected on session preparation.
+
+### Native tool delivery and target receipts
+
+[Tool admission](tool_receipts.go) reserves one transcript row per identified
+native delivery under its Chief Thread and execution. Concurrent copies join
+the in-flight call. A later copy reads the durable result, including its error
+classification. Reusing a key with conflicting arguments fails before dispatch.
+A new invocation, including an explicit whole-request resend in a new Chief
+execution, can run identical arguments. Adapters without a delivery key get
+an independent host operation.
+
+A valid `create_thread` or `send_to_thread` call reserves its ordered target
+slots before dispatch. Each slot has a receipt ID. For creation, the child
+ID is saved in the transaction that publishes the shell. Immediately before
+native Send the slot holds the reserved execution ID and `uncertain`. The
+`thread.input-accepted` transaction changes it to `accepted`. Unattempted
+slots keep `not-called`. A known rejection before handoff records `rejected`.
+A process exit or Chief cancellation settles the tool from those facts.
+The recovery path performs no native send. Read the child and execution
+identified by the receipt to determine how the task itself progressed.
+
+The conversation projects target receipts in first-occurrence order. A child
+remains locatable by its Thread ID even if its first input has no acknowledgement.
+A later port error preserves the execution already recorded at acceptance.
+A recovered batch retains each target's outcome. When an Alpha operation
+has only a saved tool response, an explicit success naming the target and
+execution supplies its receipt. A target with no such evidence stays
+unconfirmed. Reading a completed Alpha operation preserves its stored response.
+
+**PBT-MOKU-TOOL-DELIVERY** generates concurrent copies, conflicting arguments
+and independent calls with the same prompt. It compares the injected binding's
+results, receipt IDs, conversation projection and target's persisted native
+inputs across two Chief executions. [Property](../../../tools/verification/pbt/runtime/tool_delivery_property_test.go)
+
+**PBT-MOKU-TOOL-INTERRUPTION** exits a child Runtime process at a generated
+target of a three-target batch, before native Send, after the peer writes its
+input, or after the Runtime accepts it. It reopens the same SQLite profile
+and compares each public receipt with the receiving Thread's native history.
+[Property](../../../tools/verification/pbt/runtime/tool_interruption_property_test.go)
+
+**PBT-MOKU-SAVED-RECEIPTS** opens a profile containing an unfinished batch,
+a created child and a completed Alpha batch twice. Generated target order,
+execution IDs and first-input states must preserve the ordered receipts,
+the child link and the original Alpha response on both reads.
+[Property](../../../tools/verification/pbt/runtime/tool_saved_receipts_property_test.go)
 
 ### Follow-ups to ordinary Threads
 

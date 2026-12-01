@@ -35,6 +35,7 @@ type coordinatorEvent struct {
 	lifetime   context.Context
 }
 type Coordinator struct {
+	toolFlights            sync.Map // keyed by native delivery within a Chief execution
 	lifecycleMu            sync.Mutex
 	config                 Configuration
 	mu                     sync.Mutex

@@ -293,7 +293,7 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		executionCtx, executionCancel := context.WithCancel(h.ctx)
 		h.executionCancel = executionCancel
 		if h.bridge != nil {
-			if e = h.bridge.Activate(executionCtx); e != nil {
+			if e = h.bridge.Activate(executionCtx, r.ExecutionID); e != nil {
 				h.mu.Unlock()
 				return e
 			}
@@ -483,7 +483,7 @@ func (h *Handle) onEvent(e NativeEvent) {
 		executionCtx, cancel := context.WithCancel(h.ctx)
 		h.executionCancel = cancel
 		if h.bridge != nil {
-			if err := h.bridge.Activate(executionCtx); err != nil {
+			if err := h.bridge.Activate(executionCtx, id); err != nil {
 				h.lastError = err
 				h.mu.Unlock()
 				go h.Interrupt(context.Background())

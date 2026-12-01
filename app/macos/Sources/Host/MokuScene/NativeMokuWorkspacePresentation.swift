@@ -176,7 +176,7 @@ public final class NativeMokuWorkspacePresentation {
             .compactMap { NativeMokuDispatch(operation: $0, executionIsActive: executionActive) }
         let pending = dispatches.contains { $0.phase == .dispatching }
         let started = dispatches.contains { dispatch in
-            dispatch.threadID.map { overview.containsGlobalThread(JSONText($0)) } == true
+            dispatch.phase == .started && dispatch.threadID.map { overview.containsGlobalThread(JSONText($0)) } == true
         }
         if !landingInitialized {
             landing = pending && !overview.hasEstablishedConversation

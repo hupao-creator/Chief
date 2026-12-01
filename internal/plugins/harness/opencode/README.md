@@ -332,3 +332,19 @@ must match it. The outer routing cache verifies that identity rather than
 relabeling an inner result. A source change during acquisition rejects that
 observation; an old same-key directory remains available on failed refresh.
 See [OpenCode/Claude T3 comparison](../../../services/moku/catalog-evidence.md).
+
+## Chief tool delivery
+
+The plugin passes the registered root, native session, assistant
+`context.messageID` and `context.id` from the tool's execute callback. OpenCode
+also uses the message and call IDs together to identify a native tool event.
+Refreshing a bridge registration keeps the receipt for the same delivery.
+A new assistant message can reuse a call ID. A helper without a message ID
+shares receipts only within its own bridge registration. The bridge resolves a known
+message to its owning execution and accounts for native automatic continuations
+that start between registrations. [Coordinator receipts](../../../services/moku/README.md#native-tool-delivery-and-target-receipts)
+
+**PBT-OPENCODE-TOOL-IDENTITY** exercises in-memory tool registrations with
+generated native identifiers. A read-only binding observes message and session
+ownership across registrations and the scope of the message-less fallback.
+[Property](tool_delivery_property_test.go)

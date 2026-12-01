@@ -47,6 +47,7 @@ type ToolBridge struct {
 	server       *http.Server
 	listener     net.Listener
 	active       context.Context
+	executionID  string
 	activeCancel context.CancelFunc
 	closed       bool
 	workers      sync.WaitGroup
@@ -99,7 +100,7 @@ func NewToolBridge(executable string, tools []plugin.ToolBinding) (*ToolBridge, 
 
 // Activate replaces the execution lifetime. An in-flight call from the prior
 // execution keeps its original context and cannot dispatch into the new one.
-func (b *ToolBridge) Activate(ctx context.Context) error {
+func (b *ToolBridge) Activate(ctx context.Context, executionID string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
@@ -109,6 +110,7 @@ func (b *ToolBridge) Activate(ctx context.Context) error {
 		b.activeCancel()
 	}
 	b.active, b.activeCancel = context.WithCancel(ctx)
+	b.executionID = executionID
 	return ctx.Err()
 }
 
@@ -170,7 +172,7 @@ func (b *ToolBridge) handleRequest(w http.ResponseWriter, request *http.Request)
 		return
 	}
 	b.mu.Lock()
-	execution := b.active
+	execution, executionID := b.active, b.executionID
 	closed := b.closed
 	b.mu.Unlock()
 	if closed || execution == nil || execution.Err() != nil {
@@ -199,9 +201,10 @@ func (b *ToolBridge) handleRequest(w http.ResponseWriter, request *http.Request)
 		return
 	}
 	var call struct {
-		Name      string          `json:"name"`
-		Arguments json.RawMessage `json:"arguments"`
-		CallID    json.RawMessage `json:"callId"`
+		Name        string          `json:"name"`
+		Arguments   json.RawMessage `json:"arguments"`
+		CallID      json.RawMessage `json:"callId"`
+		DeliveryKey string          `json:"deliveryKey"`
 	}
 	if err := json.Unmarshal(body, &call); err != nil || call.Name == "" {
 		bridgeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "Invalid Claude tool call"})
@@ -256,7 +259,7 @@ func (b *ToolBridge) handleRequest(w http.ResponseWriter, request *http.Request)
 			done <- outcome{err: err}
 			return
 		}
-		result, err := tool.Execute(ctx, plugin.ToolCall{CallID: callID, Arguments: call.Arguments})
+		result, err := tool.Execute(ctx, plugin.ToolCall{CallID: callID, ExecutionID: executionID, DeliveryKey: call.DeliveryKey, Arguments: call.Arguments})
 		done <- outcome{result: result, err: err}
 	}()
 	select {
@@ -426,15 +429,22 @@ type mcpRequest struct {
 	Params  json.RawMessage `json:"params"`
 }
 
+type pendingMCPRequest struct {
+	cancel  context.CancelFunc
+	request mcpRequest
+	copies  int
+}
+
 type mcpPeer struct {
-	ctx         context.Context
-	options     MCPOptions
-	writer      io.Writer
-	writeMu     sync.Mutex
-	writeErrors chan error
-	pendingMu   sync.Mutex
-	pending     map[string]context.CancelFunc
-	workers     sync.WaitGroup
+	connectionID string
+	ctx          context.Context
+	options      MCPOptions
+	writer       io.Writer
+	writeMu      sync.Mutex
+	writeErrors  chan error
+	pendingMu    sync.Mutex
+	pending      map[string]*pendingMCPRequest
+	workers      sync.WaitGroup
 }
 
 // ServeMCP implements newline-delimited MCP JSON-RPC on the given streams. It
@@ -464,7 +474,7 @@ func ServeMCP(ctx context.Context, reader io.Reader, writer io.Writer, options M
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	peer := &mcpPeer{ctx: ctx, options: options, writer: writer, writeErrors: make(chan error, 1), pending: map[string]context.CancelFunc{}}
+	peer := &mcpPeer{ctx: ctx, options: options, writer: writer, connectionID: newID(), writeErrors: make(chan error, 1), pending: map[string]*pendingMCPRequest{}}
 	type inputLine struct {
 		data []byte
 		err  error
@@ -534,11 +544,11 @@ func ServeMCP(ctx context.Context, reader io.Reader, writer io.Writer, options M
 			if data[0] == '[' {
 				var batch []json.RawMessage
 				if err := json.Unmarshal(data, &batch); err != nil {
-					peer.rpcError(nil, -32700, "Parse error")
+					peer.send(mcpError(nil, -32700, "Parse error"))
 					continue
 				}
 				if len(batch) == 0 {
-					peer.rpcError(nil, -32600, "Invalid request")
+					peer.send(mcpError(nil, -32600, "Invalid request"))
 				}
 				for _, item := range batch {
 					peer.dispatch(item)
@@ -554,14 +564,14 @@ func (p *mcpPeer) dispatch(data []byte) {
 	var request mcpRequest
 	if err := json.Unmarshal(data, &request); err != nil {
 		if json.Valid(data) {
-			p.rpcError(nil, -32600, "Invalid request")
+			p.send(mcpError(nil, -32600, "Invalid request"))
 		} else {
-			p.rpcError(nil, -32700, "Parse error")
+			p.send(mcpError(nil, -32700, "Parse error"))
 		}
 		return
 	}
 	if request.Method == "" || (request.JSONRPC != "" && request.JSONRPC != "2.0") {
-		p.rpcError(nil, -32600, "Invalid request")
+		p.send(mcpError(nil, -32600, "Invalid request"))
 		return
 	}
 	if len(request.ID) == 0 {
@@ -575,8 +585,8 @@ func (p *mcpPeer) dispatch(data []byte) {
 					return
 				}
 				p.pendingMu.Lock()
-				if cancel := p.pending[key]; cancel != nil {
-					cancel()
+				if pending := p.pending[key]; pending != nil {
+					pending.cancel()
 				}
 				p.pendingMu.Unlock()
 			}
@@ -585,25 +595,58 @@ func (p *mcpPeer) dispatch(data []byte) {
 	}
 	key, err := requestIdentifier(request.ID)
 	if err != nil {
-		p.rpcError(nil, -32600, "Invalid request identifier")
+		p.send(mcpError(nil, -32600, "Invalid request identifier"))
 		return
 	}
 	ctx, cancel := context.WithCancel(p.ctx)
 	p.pendingMu.Lock()
-	if _, exists := p.pending[key]; exists {
+	if pending := p.pending[key]; pending != nil {
+		same := key != "null" && request.Method == "tools/call" && pending.request.Method == request.Method && sameMCPParams(pending.request.Params, request.Params)
+		if same {
+			pending.copies++
+		}
 		p.pendingMu.Unlock()
 		cancel()
-		p.rpcError(request.ID, -32600, "Duplicate request identifier")
+		if !same {
+			p.send(mcpError(request.ID, -32600, "Duplicate request identifier"))
+		}
 		return
 	}
-	p.pending[key] = cancel
+	pending := &pendingMCPRequest{cancel: cancel, request: request, copies: 1}
+	p.pending[key] = pending
 	p.pendingMu.Unlock()
 	p.workers.Add(1)
 	go func() {
 		defer p.workers.Done()
-		defer func() { cancel(); p.pendingMu.Lock(); delete(p.pending, key); p.pendingMu.Unlock() }()
-		p.handle(ctx, request)
+		defer cancel()
+		reply := p.handle(ctx, request)
+		p.pendingMu.Lock()
+		copies := pending.copies
+		delete(p.pending, key)
+		p.pendingMu.Unlock()
+		for range copies {
+			p.send(reply)
+		}
 	}()
+}
+
+// Requests on this pipe already share a transport identity. Check the payload
+// only to distinguish its retransmission from a conflicting use of that ID.
+func sameMCPParams(a, b json.RawMessage) bool {
+	if bytes.Equal(a, b) {
+		return true
+	}
+	left, err := model.Decode(a)
+	if err != nil {
+		return false
+	}
+	right, err := model.Decode(b)
+	if err != nil {
+		return false
+	}
+	x, _ := json.Marshal(left)
+	y, _ := json.Marshal(right)
+	return bytes.Equal(x, y)
 }
 
 // JSON string escaping is a wire detail, not part of request identity. Keep
@@ -623,7 +666,7 @@ func requestIdentifier(raw json.RawMessage) (string, error) {
 	}
 }
 
-func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) {
+func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) map[string]any {
 	switch request.Method {
 	case "initialize":
 		var params struct {
@@ -633,9 +676,9 @@ func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) {
 		if params.ProtocolVersion == "" {
 			params.ProtocolVersion = "2025-06-18"
 		}
-		p.result(request.ID, map[string]any{"protocolVersion": params.ProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": map[string]any{"name": p.options.ServerName, "version": "1.0.0"}})
+		return mcpResult(request.ID, map[string]any{"protocolVersion": params.ProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": map[string]any{"name": p.options.ServerName, "version": "1.0.0"}})
 	case "ping":
-		p.result(request.ID, map[string]any{})
+		return mcpResult(request.ID, map[string]any{})
 	case "tools/list":
 		definitions := p.options.Tools
 		if definitions == nil {
@@ -645,23 +688,24 @@ func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) {
 				Tools []ToolDefinition `json:"tools"`
 			}
 			if _, err := p.fetch(ctx, http.MethodGet, endpoint.String(), nil, &result); err != nil {
-				p.rpcError(request.ID, -32603, err.Error())
-				return
+				return mcpError(request.ID, -32603, err.Error())
 			}
 			definitions = result.Tools
 		}
 		if definitions == nil {
 			definitions = []ToolDefinition{}
 		}
-		p.result(request.ID, map[string]any{"tools": definitions})
+		return mcpResult(request.ID, map[string]any{"tools": definitions})
 	case "tools/call":
 		var params struct {
 			Name      string          `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
+			Meta      struct {
+				ToolUseID string `json:"claudecode/toolUseId"`
+			} `json:"_meta"`
 		}
 		if err := json.Unmarshal(request.Params, &params); err != nil || params.Name == "" {
-			p.rpcError(request.ID, -32602, "Invalid tool arguments")
-			return
+			return mcpError(request.ID, -32602, "Invalid tool arguments")
 		}
 		if len(params.Arguments) == 0 {
 			params.Arguments = json.RawMessage("{}")
@@ -671,10 +715,19 @@ func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) {
 		if json.Unmarshal(request.ID, &stringID) == nil {
 			callID = stringID
 		}
-		body, err := json.Marshal(map[string]any{"name": params.Name, "arguments": params.Arguments, "callId": callID})
+		// Claude's tool-use ID survives MCP reconnects. Older clients only
+		// supply a JSON-RPC ID, which can restart at 1 on each stdio pipe.
+		wireID, _ := requestIdentifier(request.ID)
+		deliveryKey := ""
+		if params.Meta.ToolUseID != "" {
+			callID = params.Meta.ToolUseID
+			deliveryKey = plugin.ToolDeliveryKey("claude-tool-use", callID)
+		} else if wireID != "null" {
+			deliveryKey = plugin.ToolDeliveryKey("claude-mcp", p.connectionID, wireID)
+		}
+		body, err := json.Marshal(map[string]any{"name": params.Name, "arguments": params.Arguments, "callId": callID, "deliveryKey": deliveryKey})
 		if err != nil {
-			p.rpcError(request.ID, -32602, "Invalid tool arguments")
-			return
+			return mcpError(request.ID, -32602, "Invalid tool arguments")
 		}
 		var payload struct {
 			Result json.RawMessage `json:"result"`
@@ -682,23 +735,20 @@ func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) {
 		}
 		status, err := p.fetch(ctx, http.MethodPost, p.options.Endpoint, body, &payload)
 		if err != nil {
-			p.rpcError(request.ID, -32603, err.Error())
-			return
+			return mcpError(request.ID, -32603, err.Error())
 		}
 		if status < 200 || status >= 300 {
 			if payload.Error == "" {
 				payload.Error = "Chief tool failed"
 			}
-			p.result(request.ID, map[string]any{"content": []any{map[string]any{"type": "text", "text": payload.Error}}, "isError": true})
-			return
+			return mcpResult(request.ID, map[string]any{"content": []any{map[string]any{"type": "text", "text": payload.Error}}, "isError": true})
 		}
 		if len(payload.Result) == 0 {
 			payload.Result = json.RawMessage("null")
 		}
 		value, err := model.Decode(payload.Result)
 		if err != nil {
-			p.rpcError(request.ID, -32603, "Invalid Chief tool result")
-			return
+			return mcpError(request.ID, -32603, "Invalid Chief tool result")
 		}
 		text := string(payload.Result)
 		if s, ok := value.(string); ok {
@@ -708,9 +758,9 @@ func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) {
 		if object, ok := value.(map[string]any); ok {
 			result["structuredContent"] = object
 		}
-		p.result(request.ID, result)
+		return mcpResult(request.ID, result)
 	default:
-		p.rpcError(request.ID, -32601, "Method not found")
+		return mcpError(request.ID, -32601, "Method not found")
 	}
 }
 
@@ -742,11 +792,11 @@ func (p *mcpPeer) fetch(ctx context.Context, method, endpoint string, body []byt
 	return response.StatusCode, nil
 }
 
-func (p *mcpPeer) result(id json.RawMessage, result any) {
-	p.send(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
+func mcpResult(id json.RawMessage, result any) map[string]any {
+	return map[string]any{"jsonrpc": "2.0", "id": id, "result": result}
 }
-func (p *mcpPeer) rpcError(id json.RawMessage, code int, message string) {
-	p.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": message}})
+func mcpError(id json.RawMessage, code int, message string) map[string]any {
+	return map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": message}}
 }
 func (p *mcpPeer) send(value any) {
 	p.writeMu.Lock()
