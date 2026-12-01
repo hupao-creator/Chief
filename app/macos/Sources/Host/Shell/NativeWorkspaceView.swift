@@ -534,7 +534,7 @@ public final class NativeWorkspacePresentation {
             settingsOpen: scene.settingsOpen,
             selectedThread: selected,
             followUpThread: followUpVisible ? selected : nil,
-            focused: focused, documentVisible: documentVisible,
+            focused: focused && readingWindowActive, documentVisible: documentVisible,
             available: workspace.runtimeAvailable))
         // Hide Overview before writing the open marker to retain its backdrop.
         // Catalog changes also reconcile association ownership while reading.
@@ -583,9 +583,9 @@ public final class NativeWorkspacePresentation {
     var mokuSubmissionSource: JSONValue {
         var source: [JSONText: JSONValue] = [:]
         if let id = mokuSuperThreadID { source["superThreadId"] = .string(id) }
-        if selected == nil, !scene.settingsOpen,
-           let filter = overview.selectedFilter, filter.isDirectory {
-            source["directoryScopeId"] = .text(filter.scope)
+        let scope = overview.selectedScope
+        if selected == nil, !scene.settingsOpen, !scope.isEmpty, scope != NativeOverviewSelection.inboxScope {
+            source["directoryScopeId"] = .text(scope)
         }
         return .object(source)
     }

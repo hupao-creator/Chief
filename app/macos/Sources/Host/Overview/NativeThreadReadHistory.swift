@@ -10,11 +10,12 @@ import ChiefPluginAPI
 @MainActor @Observable
 final class NativeThreadReadHistory {
     @Observable fileprivate final class Entry {
-        let version: JSONText
+        let name: String
         let url: URL
         var read: Bool
-        init(version: JSONText, url: URL) {
-            self.version = version; self.url = url
+        init(name: String, directory: URL) {
+            self.name = name
+            url = directory.appendingPathComponent(name)
             read = FileManager.default.fileExists(atPath: url.path)
         }
     }
@@ -30,7 +31,7 @@ final class NativeThreadReadHistory {
     private static let recentName = fileKey("overview-recent-agent-reads")
     private static let recentLockName = fileKey("overview-recent-agent-reads-lock")
     private let directory: URL
-    @ObservationIgnored private var current: [ApplicationThreadRef: Entry] = [:]
+    @ObservationIgnored private var entries: [ApplicationThreadRef: [JSONText: Entry]] = [:]
     private(set) var recentAgentReads: [JSONText: Double] = [:]
 
     init(profile: URL) {
@@ -95,6 +96,33 @@ final class NativeThreadReadHistory {
         !entry(thread, version: version).read
     }
 
+    /// The catalog owns the current version. An outgoing card or a late reader
+    /// can still look up its own receipt without replacing the current observer.
+    func unreadVersion(_ thread: ApplicationThreadRef, version: JSONText?) -> JSONText? {
+        guard let version else {
+            entries.removeValue(forKey: thread)
+            return nil
+        }
+        let current = entry(thread, version: version)
+        if entries[thread]!.count > 1 { entries[thread] = [version: current] }
+        return current.read ? nil : version
+    }
+
+    /// Immutable positives are final. Recheck only the catalog's outstanding
+    /// versions at a browsing boundary, sharing one directory read across cards.
+    func confirmedReads(in unread: [ApplicationThreadRef: JSONText]) -> [ApplicationThreadRef] {
+        guard !unread.isEmpty,
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path),
+              !names.isEmpty else { return [] }
+        let receipts = Set(names)
+        return unread.compactMap { thread, version in
+            let current = entry(thread, version: version)
+            guard current.read || receipts.contains(current.name) else { return nil }
+            if !current.read { current.read = true }
+            return thread
+        }
+    }
+
     func markRead(_ thread: ApplicationThreadRef, version: JSONText) throws {
         let entry = entry(thread, version: version)
         guard !entry.read else { return }
@@ -106,11 +134,11 @@ final class NativeThreadReadHistory {
     }
 
     private func entry(_ thread: ApplicationThreadRef, version: JSONText) -> Entry {
-        if let cached = current[thread], cached.version == version { return cached }
+        if let cached = entries[thread]?[version] { return cached }
         // Catalog identifiers exclude control characters. Keep them out of file paths.
         let key = [thread.typeID, thread.threadID, version].map(\.string).joined(separator: "\u{0}")
-        let entry = Entry(version: version, url: directory.appendingPathComponent(Self.fileKey(key)))
-        current[thread] = entry
+        let entry = Entry(name: Self.fileKey(key), directory: directory)
+        entries[thread, default: [:]][version] = entry
         return entry
     }
 

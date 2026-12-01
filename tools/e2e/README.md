@@ -237,6 +237,14 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The Library and Studio fixtures contain eight and four tagged reports respectively. Each cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
 | `E2E-COMPOSER-001` | Type a follow-up and activate the actual Send button; observe accepted draft clearing and completed output; send a held task, observe Stop in the empty action seat, activate it and observe interruption and an editable empty composer without navigating away | Exclusive desktop, accessible isolated bundle, external operator; `operator-send/stop.json` AX observations, exact persisted prompts, `composer-send-content/oracle/ui.json`, `composer-running/stopped/stop-content/stop-ui.json` | Operator-assisted OS input, not unattended CI; current ordinary Thread text input and cancellation only, not pause/resume, historical forks, IME or uncertain receipt recovery |
 
+The [shared-profile Overview replay](overview_shared_reading.py) runs independently
+with one isolated Runtime, a deterministic external peer and three native clients.
+One client qualifies a Super Thread visit. An older client opens an ordinary
+Agent, enters Unread after a peer reads a result, and refocuses after a second
+execution of the same Agent. A cold third client checks the saved visit and its
+collection eligibility. `shared-reading.json` records the client PIDs, mounted
+cards, folder and tag counts, and preferences.
+
 The implemented desktop scenarios require execution evidence before they can be
 called verified. Source inspection and a successful preparation do not certify
 them. The runner emits the actual status, revision and evidence for each attempt;
@@ -1001,6 +1009,10 @@ python3 tools/e2e/run.py run --runtime .build/e2e/chief-runtime \
 
 python3 tools/e2e/run.py list
 python3 tools/e2e/run.py verify output/e2e/interaction
+
+# Three clients share one profile. This entry acquires the performance and desktop leases.
+python3 tools/e2e/overview_shared_reading.py --runtime .build/e2e/chief-runtime \
+  --app app/macos/.build/debug/Chief --output output/e2e/shared-reading
 ```
 
 Output directories must be new; no rerun overwrites evidence. The default

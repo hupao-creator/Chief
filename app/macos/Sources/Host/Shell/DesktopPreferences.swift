@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Observation
 import ChiefCore
@@ -12,131 +13,167 @@ public final class DesktopPreferences {
     private(set) var overviewDirectoryTags: [String: String] = [:]
     public private(set) var applicationLastOpened: [String: Double] = [:]
     public private(set) var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
-    public private(set) var onboardingCompleted: Bool
-    public private(set) var onboardingPending: Bool
+    @ObservationIgnored private(set) var collectionReadingRevision: UInt64 = 0
+    public private(set) var onboardingCompleted = false
+    public private(set) var onboardingPending = false
     public private(set) var readError: String?
     @ObservationIgnored private let fileURL: URL
+    @ObservationIgnored private var savedFile: (selection: NativeOverviewTagSelection?, info: stat)?
 
     let threadReadHistory: NativeThreadReadHistory
 
-    private struct SavedState: Codable {
+    private struct SavedState: Codable, Equatable {
         // Unknown keys in earlier files, including the old UI overrides, are ignored.
         var selectedThreadId: String?
         var overviewSelection: NativeOverviewTagSelection?
-        var overviewDirectoryTags: [String: String]?
-        var overviewRunningDirectories: Set<String>?
+        var overviewDirectoryTags: [String: String] = [:]
+        var overviewRunningDirectories: Set<String> = []
         var onboardingCompleted: Bool?
-        var applicationLastOpened: [String: Double]?
-        var applicationCollectionReading: [String: ApplicationCollectionReading]?
+        var applicationLastOpened: [String: Double] = [:]
+        var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            selectedThreadId = try values.decodeIfPresent(String.self, forKey: .selectedThreadId)
+            overviewSelection = try values.decodeIfPresent(NativeOverviewTagSelection.self, forKey: .overviewSelection)
+            overviewDirectoryTags = try values.decodeIfPresent([String: String].self, forKey: .overviewDirectoryTags) ?? [:]
+            overviewRunningDirectories = try values.decodeIfPresent(Set<String>.self, forKey: .overviewRunningDirectories) ?? []
+            onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted)
+            applicationLastOpened = try values.decodeIfPresent([String: Double].self, forKey: .applicationLastOpened) ?? [:]
+            applicationCollectionReading = try values.decodeIfPresent([String: ApplicationCollectionReading].self, forKey: .applicationCollectionReading) ?? [:]
+            guard applicationLastOpened.allSatisfy({ !$0.key.isEmpty && $0.key.utf16.count <= 512
+                && $0.value.isFinite && $0.value >= 0 }),
+                  applicationCollectionReading.allSatisfy({ !$0.key.isEmpty && $0.key.utf16.count <= 512 && $0.value.valid })
+            else { throw CocoaError(.fileReadCorruptFile) }
+        }
     }
 
     public init(directory: URL) {
         threadReadHistory = NativeThreadReadHistory(profile: directory)
         fileURL = directory.appendingPathComponent("desktop-preferences.json")
-        selectedThreadID = nil
-        onboardingCompleted = false
-        onboardingPending = false
         do {
-            let state = try JSONDecoder().decode(SavedState.self, from: Data(contentsOf: fileURL))
+            guard let state = try readState() else { return }
             selectedThreadID = state.selectedThreadId
             overviewSelection = state.overviewSelection
-            overviewDirectoryTags = state.overviewDirectoryTags ?? [:]
-            overviewRunningDirectories = state.overviewRunningDirectories ?? []
-            if let opened = state.applicationLastOpened {
-                guard opened.allSatisfy({ !$0.key.isEmpty && $0.key.utf16.count <= 512 && $0.value.isFinite && $0.value >= 0 }) else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                applicationLastOpened = opened
-            }
-            if let reading = state.applicationCollectionReading {
-                guard reading.allSatisfy({ !$0.key.isEmpty && $0.key.utf16.count <= 512
-                    && $0.value.valid }) else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                applicationCollectionReading = reading
-            }
-            // A valid preexisting desktop file establishes prior use. Explicit
-            // pending state must survive preference writes and interrupted setup.
+            overviewDirectoryTags = state.overviewDirectoryTags
+            overviewRunningDirectories = state.overviewRunningDirectories
+            applicationLastOpened = state.applicationLastOpened
+            applicationCollectionReading = state.applicationCollectionReading
+            // A valid preexisting file establishes prior use unless setup was pending.
             onboardingCompleted = state.onboardingCompleted ?? true
             onboardingPending = state.onboardingCompleted == false
+        } catch { readError = error.localizedDescription }
+    }
+
+    private func readState() throws -> SavedState? {
+        do {
+            return try JSONDecoder().decode(SavedState.self, from: Data(contentsOf: fileURL))
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            // First launch has no saved client preferences.
-        } catch {
-            readError = error.localizedDescription
+            return nil
         }
     }
 
     public func recordApplicationReading(key: String, value: ApplicationCollectionReading) throws {
-        guard !key.isEmpty, key.utf16.count <= 512,
-              value.valid else {
-            throw CocoaError(.validationMissingMandatoryProperty)
+        try updateApplicationReading(key: key) { $0 = value }
+    }
+
+    func updateApplicationReading<Value>(key: String, _ edit: (inout ApplicationCollectionReading) -> Value) throws -> Value {
+        guard !key.isEmpty, key.utf16.count <= 512 else { throw CocoaError(.validationMissingMandatoryProperty) }
+        return try persist { state in
+            var reading = state.applicationCollectionReading[key] ?? .init()
+            let result = edit(&reading)
+            guard reading.valid else { throw CocoaError(.validationMissingMandatoryProperty) }
+            state.applicationCollectionReading[key] = reading
+            return result
         }
-        var reading = applicationCollectionReading
-        reading[key] = value
-        try persist(selectedThreadID: selectedThreadID, applicationCollectionReading: reading)
-        applicationCollectionReading = reading
+    }
+
+    func refreshApplicationReading() throws {
+        try installReading(readState()?.applicationCollectionReading ?? [:])
+    }
+
+    private func installReading(_ next: [String: ApplicationCollectionReading]) {
+        guard next != applicationCollectionReading else { return }
+        applicationCollectionReading = next
+        collectionReadingRevision &+= 1
     }
 
     public func selectThread(_ value: String?) throws {
         if let value, value.isEmpty || value.utf16.count > 128 {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        try persist(selectedThreadID: value)
+        try persist { $0.selectedThreadId = value }
         selectedThreadID = value
     }
 
     public func setOnboardingCompleted(_ completed: Bool) throws {
-        try persist(selectedThreadID: selectedThreadID, onboardingCompleted: completed)
+        try persist { $0.onboardingCompleted = completed }
         onboardingCompleted = completed
         onboardingPending = !completed
     }
 
-    func selectOverviewSpace(_ selection: NativeOverviewTagSelection) throws {
-        guard overviewSelection != selection else { return }
-        var directoryTags = overviewDirectoryTags
-        var runningDirectories = overviewRunningDirectories
-        if selection.runningTag == true {
-            runningDirectories.insert(selection.scope)
-            directoryTags.removeValue(forKey: selection.scope)
-        } else if selection.kind == .semantic, selection.scope != NativeOverviewSelection.inboxScope {
-            runningDirectories.remove(selection.scope)
-            directoryTags[selection.scope] = selection.tag
-        }
-        try persist(selectedThreadID: selectedThreadID, overviewSelection: selection, overviewDirectoryTags: directoryTags,
-                    overviewRunningDirectories: runningDirectories)
-        overviewSelection = selection
-        overviewDirectoryTags = directoryTags
-        overviewRunningDirectories = runningDirectories
+    // A real click may reassert this window's choice after a peer chose a
+    // different space. Ordinary catalog reconciliation only saves a local change.
+    func hasCurrentOverviewSpace(_ selection: NativeOverviewTagSelection) -> Bool {
+        guard let savedFile, savedFile.selection == selection else { return false }
+        var current = stat()
+        return lstat(fileURL.path, &current) == 0 && current.st_dev == savedFile.info.st_dev
+            && current.st_ino == savedFile.info.st_ino && current.st_ctimespec.tv_sec == savedFile.info.st_ctimespec.tv_sec
+            && current.st_ctimespec.tv_nsec == savedFile.info.st_ctimespec.tv_nsec
     }
 
-    private func persist(selectedThreadID: String?, onboardingCompleted: Bool? = nil,
-                         applicationCollectionReading: [String: ApplicationCollectionReading]? = nil,
-                         overviewSelection: NativeOverviewTagSelection? = nil,
-                         overviewDirectoryTags: [String: String]? = nil,
-                         overviewRunningDirectories: Set<String>? = nil) throws {
-        let data = try JSONEncoder().encode(SavedState(
-            selectedThreadId: selectedThreadID,
-            overviewSelection: overviewSelection ?? self.overviewSelection,
-            overviewDirectoryTags: overviewDirectoryTags ?? self.overviewDirectoryTags,
-            overviewRunningDirectories: overviewRunningDirectories ?? self.overviewRunningDirectories,
-            onboardingCompleted: onboardingCompleted ?? (
-                self.onboardingCompleted || onboardingPending ? self.onboardingCompleted : nil),
-            applicationLastOpened: applicationLastOpened,
-            applicationCollectionReading: applicationCollectionReading ?? self.applicationCollectionReading
-        ))
+    func selectOverviewSpace(_ selection: NativeOverviewTagSelection, explicit: Bool = true) throws {
+        guard explicit || overviewSelection != selection else { return }
+        try persist { state in
+            state.overviewSelection = selection
+            if selection.runningTag == true {
+                state.overviewRunningDirectories.insert(selection.scope)
+                state.overviewDirectoryTags.removeValue(forKey: selection.scope)
+            } else if selection.kind == .semantic, selection.scope != NativeOverviewSelection.inboxScope {
+                state.overviewRunningDirectories.remove(selection.scope)
+                state.overviewDirectoryTags[selection.scope] = selection.tag
+            }
+        }
+        overviewSelection = selection
+    }
+
+    private func persist<Value>(_ edit: (inout SavedState) throws -> Value) throws -> Value {
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
+        // Rename replaces the preferences inode. The profile directory stays
+        // stable for the client's profile lease, including the very first write.
+        let fd = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(fd) }
+        let acquire: (Int32, Int32) -> Int32 = flock
+        while acquire(fd, LOCK_EX) != 0 {
+            if errno != EINTR { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
+        let previous = try readState()
+        var state = previous ?? SavedState()
+        let result = try edit(&state)
+        if state != previous { try write(state, in: directory) }
+        var info = stat()
+        savedFile = lstat(fileURL.path, &info) == 0 ? (state.overviewSelection, info) : nil
+        overviewDirectoryTags = state.overviewDirectoryTags
+        overviewRunningDirectories = state.overviewRunningDirectories
+        installReading(state.applicationCollectionReading)
+        return result
+    }
+
+    private func write(_ state: SavedState, in directory: URL) throws {
+        let data = try JSONEncoder().encode(state)
         let temporary = directory.appendingPathComponent(".desktop-preferences.\(UUID().uuidString).tmp")
         defer { try? FileManager.default.removeItem(at: temporary) }
         guard FileManager.default.createFile(atPath: temporary.path, contents: data,
                                              attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: temporary.path])
         }
-        // POSIX rename replaces the old file atomically without briefly removing it.
         guard rename(temporary.path, fileURL.path) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     }
-
 }

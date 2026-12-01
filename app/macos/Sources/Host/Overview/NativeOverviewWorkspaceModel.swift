@@ -167,7 +167,7 @@ public final class NativeOverviewWorkspaceModel {
     @ObservationIgnored private var collectionSources: [ApplicationThreadRef: String] = [:]
     @ObservationIgnored private var collectionReadingOwners: [ApplicationThreadRef: Set<ApplicationThreadRef>] = [:]
     @ObservationIgnored private var collectionSelections: [String: ApplicationThreadRef] = [:]
-    @ObservationIgnored private var recentApplicationReading: [ApplicationThreadRef: ApplicationCollectionReading] = [:]
+    @ObservationIgnored private var unsavedReading: [ApplicationThreadRef: (base: ApplicationCollectionReading, value: ApplicationCollectionReading)] = [:]
     @ObservationIgnored private var applicationVisit: NativeOverviewCollectionVisit?
     @ObservationIgnored private var applicationReadDeadline: Task<Void, Never>?
     private(set) var returnMember: ApplicationThreadRef?
@@ -178,6 +178,10 @@ public final class NativeOverviewWorkspaceModel {
     @ObservationIgnored private var projectedCollectionScene: String?
     @ObservationIgnored private var collectionWindowSize: CGSize?
     @ObservationIgnored private var hasCollectionCandidates = false
+    @ObservationIgnored private var projectedReadingRevision: UInt64 = 0
+    private var collectionRanksChanged: Bool {
+        hasCollectionCandidates && projectedReadingRevision != workspace.preferences.collectionReadingRevision
+    }
     @ObservationIgnored private var collectionAgeSample = Date().timeIntervalSince1970
     @ObservationIgnored private var snapshots: [String: NativeOverviewCardSnapshot] = [:]
     @ObservationIgnored private var harnessCache: [JSONText: HarnessOverviewSnapshot] = [:]
@@ -238,6 +242,7 @@ public final class NativeOverviewWorkspaceModel {
         case .snapshot(_, let authority):
             acceptAuthority(authority)
             baselineTagHistory()
+            _ = refreshSharedReading()
             // Observer overflow replays the same authority's current catalog.
             // Refresh its content without invalidating an already issued filter
             // request or discarding the structural stages still in flight.
@@ -248,7 +253,7 @@ public final class NativeOverviewWorkspaceModel {
             if hasBaseline {
                 let first = recordTagAssignments()
                 let assignments = replayed ? [] : first
-                reconcile(captureMutation: true, firstAssignments: deferFirstTag ? [] : assignments)
+                reconcile(captureMutation: true, firstAssignments: deferFirstTag ? [] : assignments, incrementalCatalog: true)
                 if deferFirstTag, let filter = firstAssignedFilter(assignments) { deferredFirstTag = filter.selection }
             } else {
                 baselineTagHistory()
@@ -321,7 +326,12 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     /// Also useful after a host factory or plugin registry changes at startup.
-    public func refresh() { catalogGeneration = nil; membershipFacts = nil; operationThreadID = nil; operationTranscript = nil; operationProjectionReady = false; reconcile(captureMutation: false) }
+    public func refresh() {
+        _ = refreshSharedReading()
+        catalogGeneration = nil; membershipFacts = nil
+        operationThreadID = nil; operationTranscript = nil; operationProjectionReady = false
+        reconcile(captureMutation: false)
+    }
 
     /// Host observations can change card geometry without changing catalog membership.
     public func refreshCardExtensions() { reconcile(captureMutation: true) }
@@ -339,6 +349,7 @@ public final class NativeOverviewWorkspaceModel {
         presentationActive = value
         revisions.removeAll()
         if value {
+            _ = refreshSharedReading()
             collectionAgeSample = Date().timeIntervalSince1970
             recoveryEpoch += 1
             if presentationDirty { reconcile(captureMutation: false) }
@@ -350,9 +361,8 @@ public final class NativeOverviewWorkspaceModel {
     public func setPresentation(_ value: NativeOverviewPresentationFacts) {
         guard facts != value else { return }
         let becameVisible = !facts.overviewVisible && value.overviewVisible
-        if statusFilter == .unread && (becameVisible || (value.overviewVisible && value.focused && !facts.focused)) {
-            workspace.preferences.threadReadHistory.refreshRecentAgentReads()
-        }
+        let regainedFocus = value.focused && value.documentVisible && !value.settingsOpen
+            && (!facts.focused || !facts.documentVisible || facts.settingsOpen)
         if facts.overviewVisible != value.overviewVisible {
             revisions.removeAll()
             // Leaving retains the committed canvas as the reading backdrop.
@@ -363,8 +373,12 @@ public final class NativeOverviewWorkspaceModel {
         if becameVisible { collectionAgeSample = Date().timeIntervalSince1970 }
         // Direct navigation/recovery can bypass an animated return.
         if value.overviewVisible {
-            setPresentationActive(true)
-            if presentationDirty || becameVisible { reconcile(captureMutation: false) }
+            if presentationActive {
+                let changed = (becameVisible || regainedFocus) && refreshSharedReading()
+                if presentationDirty || becameVisible || changed { reconcile(captureMutation: false) }
+            } else {
+                setPresentationActive(true)
+            }
         }
         pruneSnapshots()
         publishContext()
@@ -431,8 +445,9 @@ public final class NativeOverviewWorkspaceModel {
         case .tag(let filter):
             selectTag(filter)
         case .status(.unread):
-            guard !browsingUnread else { return }
             workspace.preferences.threadReadHistory.refreshRecentAgentReads()
+            let changed = refreshSharedBookmarks()
+            guard !browsingUnread || changed else { return }
             browsingUnread = true
             reconcile(captureMutation: false, refreshSelection: false)
         case .status(let status):
@@ -547,11 +562,11 @@ public final class NativeOverviewWorkspaceModel {
               let estimate = try? plugin.estimatedReadingSeconds(entry) else { return }
         recordApplicationClose(at: date, uptime: uptime)
         let now = date.timeIntervalSince1970
-        var evidence = reading(reference) ?? .init()
-        applicationVisit = .init(reference: reference, openedAt: now, estimate: estimate,
-                                 createdAt: entry.createdAt / 1000, evidence: &evidence)
+        applicationVisit = updateReading(reference) { evidence in
+            NativeOverviewCollectionVisit(reference: reference, openedAt: now, estimate: estimate,
+                                          createdAt: entry.createdAt / 1000, evidence: &evidence)
+        }
         returnMember = reference
-        saveReading(reference, evidence)
         readingChanged()
     }
 
@@ -559,9 +574,7 @@ public final class NativeOverviewWorkspaceModel {
         updateApplicationReading(visible: false, uptime: uptime)
         guard let visit = applicationVisit else { return }
         applicationVisit = nil
-        var evidence = reading(visit.reference) ?? .init()
-        visit.close(at: date.timeIntervalSince1970, evidence: &evidence)
-        saveReading(visit.reference, evidence)
+        updateReading(visit.reference) { visit.close(at: date.timeIntervalSince1970, evidence: &$0) }
         readingChanged()
     }
 
@@ -574,9 +587,7 @@ public final class NativeOverviewWorkspaceModel {
         applicationVisit = visit
         guard !wasQualified else { return }
         if visit.qualified {
-            var evidence = reading(visit.reference) ?? .init()
-            visit.promote(&evidence)
-            saveReading(visit.reference, evidence)
+            updateReading(visit.reference) { visit.promote(&$0) }
             readingChanged()
         } else if visible {
             let delay = max(0.01, visit.threshold - visit.elapsed)
@@ -603,7 +614,7 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func reading(_ reference: ApplicationThreadRef) -> ApplicationCollectionReading? {
-        recentApplicationReading[reference] ?? workspace.preferences.applicationCollectionReading[readingHistoryKey(reference)]
+        unsavedReading[reference]?.value ?? workspace.preferences.applicationCollectionReading[readingHistoryKey(reference)]
     }
 
     private func updateCollectionReadingOwners(_ entry: NativeOverviewApplicationEntry, inserting: Bool) {
@@ -623,11 +634,25 @@ public final class NativeOverviewWorkspaceModel {
         return evidence.isIdle(createdAt: entry.createdAt / 1000, now: now)
     }
 
-    private func saveReading(_ reference: ApplicationThreadRef, _ value: ApplicationCollectionReading) {
-        // Failed writes preserve session evidence but cannot claim disk recovery.
-        recentApplicationReading[reference] = value
-        do { try workspace.preferences.recordApplicationReading(key: readingHistoryKey(reference), value: value) }
-        catch { workspace.report(error) }
+    private func updateReading<Value>(_ reference: ApplicationThreadRef,
+                                      _ edit: (inout ApplicationCollectionReading) -> Value) -> Value {
+        let key = readingHistoryKey(reference), pending = unsavedReading[reference]
+        do {
+            let result = try workspace.preferences.updateApplicationReading(key: key) { current in
+                // Retry session evidence only against the record it came from.
+                if let pending, pending.base == current { current = pending.value }
+                return edit(&current)
+            }
+            unsavedReading.removeValue(forKey: reference)
+            return result
+        } catch {
+            workspace.report(error)
+            let base = pending?.base ?? workspace.preferences.applicationCollectionReading[key] ?? .init()
+            var local = pending?.value ?? base
+            let result = edit(&local)
+            unsavedReading[reference] = (base, local)
+            return result
+        }
     }
 
     private func readingChanged() {
@@ -666,6 +691,14 @@ public final class NativeOverviewWorkspaceModel {
                                 runningTag: Bool = false, unread: Bool = false) {
         deferredFirstTag = nil
         canvasState.pendingRailSwipe = nil
+        if let current = tagSelection, current.kind == kind, current.scope == scope, current.tag == tag,
+           (current.runningTag == true) == runningTag, browsingUnread == unread,
+           presentationActive, !presentationDirty, !collectionRanksChanged, error == nil,
+           catalogGeneration == workspace.catalog.installGeneration, membershipFacts?.localeIsCurrent == true,
+           workspace.preferences.hasCurrentOverviewSpace(current) {
+            publishContext()
+            return
+        }
         browsingUnread = unread
         let filter = matchingFilter(tag: tag, scope: scope, kind: kind)
         let resolvedKind = kind ?? (filter?.isDirectory == true ? .directory : .semantic)
@@ -704,9 +737,10 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func reconcile(captureMutation: Bool, refreshSelection: Bool = true, explicitSelection: Bool = false,
-                           firstAssignments: [HarnessThread] = []) {
+                           firstAssignments: [HarnessThread] = [], incrementalCatalog: Bool = false) {
         do {
-            if try applyCatalogChanges(captureMutation: captureMutation, hasFirstAssignments: !firstAssignments.isEmpty) { return }
+            // A pending catalog delta cannot satisfy a concurrent navigation or receipt refresh.
+            if incrementalCatalog, try applyCatalogChanges(captureMutation: captureMutation, hasFirstAssignments: !firstAssignments.isEmpty) { return }
             let previousCatalogIDs = catalogIDs
             let previousItems = items
             let previousScene = sceneKey
@@ -774,7 +808,7 @@ public final class NativeOverviewWorkspaceModel {
             if assigned != nil || selectedFilter?.id != nextFilter?.id { topTagStatus = .all }
             selectedFilter = nextFilter
             if let tagSelection, explicitSelection || snapshotAuthority != workspace.client.cachedSnapshotAuthority {
-                do { try workspace.preferences.selectOverviewSpace(tagSelection) }
+                do { try workspace.preferences.selectOverviewSpace(tagSelection, explicit: explicitSelection) }
                 catch { workspace.report(error) }
             }
             guard presentationActive else {
@@ -1030,21 +1064,16 @@ public final class NativeOverviewWorkspaceModel {
         if filters != next { filters = next }
     }
 
-    private func unreadVersion(_ ref: ApplicationThreadRef, _ version: JSONText?) -> JSONText? {
-        guard let version, workspace.preferences.threadReadHistory.isUnread(ref, version: version) else { return nil }
-        return version
-    }
-
     private func unreadAgentVersion(_ ref: ApplicationThreadRef, _ thread: HarnessThread?) -> JSONText? {
-        guard let thread, thread.archived != true, !thread.isHiddenFromUser else { return nil }
-        return unreadVersion(ref, thread.bookmarkVersion)
+        let version = thread.flatMap { $0.archived == true || $0.isHiddenFromUser ? nil : $0.bookmarkVersion }
+        return workspace.preferences.threadReadHistory.unreadVersion(ref, version: version)
     }
 
     private func unreadApplicationVersion(_ item: NativeOverviewApplicationEntry) throws -> JSONText? {
         guard item.visible, !item.entry.archived,
               let plugin = try? workspace.plugins.applications.requireThread(item.entry.ref.typeID),
               let version = try plugin.bookmarkVersion?(item.entry.view) else { return nil }
-        return unreadVersion(item.entry.ref, version)
+        return workspace.preferences.threadReadHistory.unreadVersion(item.entry.ref, version: version)
     }
 
     func markRead(_ ref: ApplicationThreadRef, version: JSONText) throws {
@@ -1076,9 +1105,31 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func refreshUnreadIndicators() {
+        updateUnreadCounts()
+        if browsingUnread { reconcile(captureMutation: true, refreshSelection: false) }
+    }
+
+    private func updateUnreadCounts() {
         refreshFilterIndicators(filters)
         selectedFilter = matchingFilter(tag: selectedTag, scope: selectedScope, kind: tagSelection?.kind)
-        if browsingUnread { reconcile(captureMutation: true, refreshSelection: false) }
+    }
+
+    private func refreshSharedBookmarks() -> Bool {
+        let confirmed = workspace.preferences.threadReadHistory.confirmedReads(in: unreadVersions)
+        guard !confirmed.isEmpty else { return false }
+        for ref in confirmed { unreadVersions.removeValue(forKey: ref) }
+        updateUnreadCounts()
+        return true
+    }
+
+    private func refreshSharedReading() -> Bool {
+        let bookmarksChanged = refreshSharedBookmarks()
+        if browsingUnread { workspace.preferences.threadReadHistory.refreshRecentAgentReads() }
+        if !applicationsByRef.isEmpty {
+            do { try workspace.preferences.refreshApplicationReading() }
+            catch { workspace.report(error) }
+        }
+        return browsingUnread ? bookmarksChanged : collectionRanksChanged
     }
 
     func containsGlobalThread(_ id: JSONText) -> Bool { globalThreadIDs.contains(id) }
@@ -1123,6 +1174,7 @@ public final class NativeOverviewWorkspaceModel {
         }
         if groupCollections {
             try groupApplications(collection.applications, in: &entries)
+            projectedReadingRevision = workspace.preferences.collectionReadingRevision
         }
         return entries.map(\.item)
     }
@@ -1254,7 +1306,7 @@ public final class NativeOverviewWorkspaceModel {
 
     public func stop() async {
         active = false
-        collectionSources.removeAll(); collectionSelections.removeAll(); recentApplicationReading.removeAll()
+        collectionSources.removeAll(); collectionSelections.removeAll(); unsavedReading.removeAll()
         collectionReadingOwners.removeAll(); heldCollectionRanks.removeAll()
         applicationReadDeadline?.cancel(); applicationReadDeadline = nil
         applicationVisit = nil

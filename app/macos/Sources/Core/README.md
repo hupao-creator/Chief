@@ -177,7 +177,17 @@ Downloads retain the validated host basename, including `.partial`.
 Directory-list entries use their own host, target and entry name for UI identity,
 so distinct symlinks to the same target retain stable labels after redraws.
 
-Native navigation and drafts belong to the workspace. [Desktop preferences](../Host/Shell/DesktopPreferences.swift) persist profile-local selection, onboarding and reading activity. The native app [derives its interface settings from macOS](../../README.md#system-appearance-and-language) and publishes the resolved language for generated output through profile metadata.
+Native navigation and drafts belong to the workspace. [Desktop preferences](../Host/Shell/DesktopPreferences.swift)
+serialize writers on the profile directory. Each writer reads the current
+`desktop-preferences.json` under that lock, edits the requested field, then
+atomically replaces the file. A report visit edits its own report key. Choosing
+Running clears the remembered semantic tag for that folder, and choosing a tag
+clears its Running choice. Returning to Overview clears the saved Thread ID.
+An existing file with no onboarding field establishes prior use. Explicit
+pending setup and legacy application opening times survive unrelated edits.
+An unreadable preference file surfaces an error and retains its contents.
+
+The native app [derives its interface settings from macOS](../../README.md#system-appearance-and-language) and publishes the resolved language for generated output through profile metadata.
 Before connection, reconnection and commands (including installation discovery),
 the language publisher compares the private file with its canonical JSON under
 an exclusive lock on the runtime directory. Matching bytes require only a read.
