@@ -136,7 +136,7 @@ releases the flip; its removed animation completion releases input and the
 existing focus path. A composer-generation fence and a view-local transition
 generation reject replaced or detached completions without an elapsed-time task.
 The small downward reading-seat shift uses the existing native travel host,
-with a 260ms ease-in/ease-out curve rather than SwiftUI layout animation. Reader
+with a 290ms ease-in/ease-out curve rather than SwiftUI layout animation. Reader
 preparation cannot stall submitted travel frames. Both axes share sampled
 replacement geometry, completion fencing and moving-control hit protection;
 shell sizing and composer expansion remain owned by SwiftUI.
@@ -189,7 +189,7 @@ the action fade changes only glyph opacity.
 Return in the editor only attempts submission. The ordinary Dock carries Stop
 from 22 points inside the compact edge to the center of the editor’s action seat,
 29 points inside the expanded edge. Hover or focus reveals it when folded. The editor uses its final
-width throughout the 240ms motion. Its ink fades in during the last tenth
+width throughout the 290ms motion. Its ink fades in during the last tenth
 of expansion and fades out over the same part of the return. Closing ends
 editing immediately. See the [Overview Dock replay](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay).
 
@@ -207,14 +207,14 @@ editor. The handoff sends those events in order to the same key window.
 Pointer input, other key commands, loss of the key window and route retirement
 end the handoff.
 
-A secondary click on the Overview Bar during a conversation fold can request a new history visit. The new visit owns reader preparation and presentation. Rail navigation waits until the fold finishes.
+A secondary click on the Overview Bar during a conversation fold can request a new history visit. Closing immediately hides the outgoing reader and removes its hit and accessibility targets. Its native text views stay mounted until the fold finishes or another visit replaces them. The new visit prepares its own page and scroll position before presentation. Rail navigation waits until the fold finishes.
 
-`inputLeaving` keeps the ordinary closing editor mounted for its fold (240ms in Overview, 260ms in a reader) to retain
+`inputLeaving` keeps the ordinary closing editor mounted for its fold (290ms in Overview, 290ms in a reader) to retain
 its selection. Returning from an Agent conversation to Overview closes the reading
 panel's input gate while the workspace still owns the outgoing draft. The
-composer and its directory suggestions hide at that point. The accepted close starts a 260ms ease-out fold in the reading column.
+composer and its directory suggestions hide at that point. The accepted close starts a 290ms ease-out fold in the reading column.
 The Harness mark stays upright until the presented glass is compact and column travel
-has settled. The stationary bar then flips to the eyes over 260ms. Agent panel
+has settled. The stationary bar then flips to the eyes over 290ms. Agent panel
 travel overlaps the fold. The Dock keeps its reading position through the
 turn even if the Agent route has already closed. A Report returning to its card waits for its mounted
 mark to finish or disappear before starting panel travel. A Report whose card has
@@ -327,7 +327,7 @@ Each secondary click starts a visit to the latest page. The Bar holds its
 current shape while the hidden reader lays out the page at its destination
 width. The scroll viewport must fit the measured document up to the panel
 limit and reach the inset below the last bubble. The Dock commits this layout
-at the Bar’s starting size before it begins the 240 ms expansion, including
+at the Bar’s starting size before it begins the 290 ms expansion, including
 when a reopened visit receives an already available page.
 Empty pages, read failures and an offline page without a cached copy open
 with their measured status. Escape cancels a pending visit. The same reader
@@ -360,7 +360,7 @@ fade to the sampled ink. Reversing a fade or replacing a visible run preserves
 the current phase. Retiring dots keep their last contour until fully hidden.
 Pausing freezes both the eyes and the dots.
 
-[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 240ms. Ordinary expression changes take 420ms and running/thinking handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Same-segment text updates keep their current role. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
+[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 290ms. Ordinary expression changes take 420ms and running/thinking handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Same-segment text updates keep their current role. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
 
 Static character targets are cached until their input changes. Core Animation plays the 320ms blink on the original 4.2-second wall-clock phase. Its path keyframes trace the original sine down to 9% height and back to open; corner radii use the original eye shape at each height. The display link stays asleep throughout an idle blink. The
 [first-run handoff](../Onboarding/README.md) schedules a single blink on the
@@ -529,7 +529,7 @@ opening an activity does not make that activity its target. Folding the selected
 card, suppression, losing the selected card's eligibility or starting completion
 promotion restores the workspace-centered input. A first execution in main with
 no expanded activity does not move it. When the target column changes, the
-Dock glides horizontally for 280ms, including on its return to the workspace
+Dock glides horizontally for 290ms, including on its return to the workspace
 center. It uses the same ease-in/ease-out curve as the compact Dock's vertical
 travel. The compositor moves directly from the current
 presentation position to the target, without overshoot or a settling rebound.
@@ -537,7 +537,7 @@ On return to Overview, the native host holds the reading height through
 horizontal arrival. Route release and that arrival both have to occur before
 the compact Dock rises at the fixed workspace center. Reopening during
 either leg retargets from the displayed position. Shell sizing retains the
-Sidecard's 220ms curve. Divider dragging and window resizing settle without
+Sidecard's 260ms curve. Divider dragging and window resizing settle without
 travel. Stacked layouts share the
 panels' full column width and keep the same bottom reading baseline. Composer
 expansion retains its separate entrance timing.
@@ -567,13 +567,13 @@ replacing the root can settle the shell before its content finishes moving.
 Native compositor travel is distinct from full-workspace frame pacing, GPU
 or energy measurements.
 
-Primary reading entry lowers the collapsed Dock with its native 260ms
+Primary reading entry lowers the collapsed Dock with its native 290ms
 ease-in/ease-out curve. Its composer stays unmounted until the reading panel/title handoff
 finishes and the main document is ready, then the folded Agent workspace
-commits. That visit-scoped boundary admits the Sidecard reveal (220ms). If its
+commits. That visit-scoped boundary admits the Sidecard reveal (260ms). If its
 execution column owns the Dock, the compact Moku travels there first; the actual
 horizontal animation's final completion then admits the
-260ms Harness flip and subsequent 260ms input expansion.
+290ms Harness flip and subsequent 290ms input expansion.
 The native geometry bridge fences completion to the current destination revision,
 and the workspace retains the existing route-visit admission check. A folded,
 ineligible or absent execution Sidecard releases the identity stage at layout commit without
@@ -609,7 +609,7 @@ changes; unknown/empty IDs use a neutral terminal mark, never Moku's Harness.
 Registered custom Harnesses supply their own mark through the same registry.
 The passive logo occupies a 34×25pt seat only in Agent input and ignores pointer
 and accessibility hit testing. Both directions of the horizontal-axis turn use the
-260ms reading opening curve (cubic Bézier with control points (0.76, 0) and
+290ms reading opening curve (cubic Bézier with control points (0.76, 0) and
 (0.24, 1)). The turn is fastest as the mark passes edge-on. It retires the old mark
 in its first half and reveals the new mark in its second half. Changing Harness
 flips to the new mark; changing Threads within the same Harness keeps it steady.

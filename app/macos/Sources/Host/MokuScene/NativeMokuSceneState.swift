@@ -23,13 +23,20 @@ import ChiefPluginUI
     public private(set) var inputOpen = false {
         didSet { if !inputOpen { conversation = nil; cancelComposerFocusRequest() } }
     }
-    struct ConversationVisit {
+    struct ConversationVisit: Equatable {
         // A geometry update from a retired reader must never open its successor.
         let id = UUID()
         var presented = false
     }
     private(set) var conversation: ConversationVisit?
     var conversationOpen: Bool { conversation != nil }
+    var mountedConversation: ConversationVisit? {
+        if let conversation { return conversation }
+        // Hide the old reader immediately, then dismantle its native text views
+        // after the fold. A fresh visit always gets its own page and scroll position.
+        if case .conversation(let visit) = retiringInput, visit.presented { return visit }
+        return nil
+    }
     public private(set) var inputPinnedOpen = false
     public private(set) var inputAdmissionReady = true
     private var inputIdentityReady = true
@@ -49,7 +56,7 @@ import ChiefPluginUI
     public var inputInteractionReady: Bool {
         inputAdmissionReady && inputIdentityReady && (!readingPanelVisible || readingPanelMotion?.active != true)
     }
-    enum RetiringInput { case composer, conversation }
+    enum RetiringInput: Equatable { case composer, conversation(ConversationVisit) }
     private(set) var retiringInput: RetiringInput?
     public var inputLeaving: Bool { retiringInput != nil }
     public private(set) var composerGeneration = UUID() {
@@ -298,7 +305,7 @@ import ChiefPluginUI
             retiringInput = nil; capsuleSealed = false; inputOpen = true
         }
         else if inputOpen {
-            retiringInput = conversationOpen ? .conversation : .composer
+            retiringInput = conversation.map(RetiringInput.conversation) ?? .composer
             inputOpen = false
             let foldDuration = readingPanelVisible ? NativeReadingPageTiming.duration : NativeMokuCapsuleLayout.overviewExpansionDuration
             capsuleTask = Task { [weak self] in

@@ -25,8 +25,8 @@ delivery, change execution ownership or defer wrapping until mouse release.
 An expanded card owning the current running/waiting execution publishes its
 destination column to the resident Moku input through a passive native geometry
 bridge across the reading panel's separate hosting tree. Input
-centers below that column and narrows to fit it. Column travel uses a 280ms
-ease-in/ease-out curve in both directions. Shell sizing uses the 220ms fold curve.
+centers below that column and narrows to fit it. Column travel uses a 290ms
+ease-in/ease-out curve in both directions. Shell sizing uses the 260ms fold curve.
 On initial entry the compact Dock finishes that travel before input expansion is admitted. Later card choices keep
 the editor mounted and open. Dragging/resizing settles directly; stacked layout
 uses the panels' shared full column width. Choosing Browser or another
@@ -81,7 +81,7 @@ reader-owned animation transactions remain intact. Sidecard interpolation owns
 only paint, hit aperture, opacity and the native aperture marker, with travel applied as a rendering
 offset outside the document layout. Execution promotion also keeps each native
 document at a fixed width while its shell moves.
-The common opening uses a 220ms cubic Bézier `(0.22, 1, 0.36, 1)` for
+The common opening uses a 260ms cubic Bézier `(0.22, 1, 0.36, 1)` for
 aperture, offset and opacity. The Agent workspace keeps each shell mounted
 while the launcher rail publishes its measured frames. Each shell animates
 its own change in expanded state. The
@@ -114,8 +114,8 @@ arrive and the main document is ready, a native layout commit admits the
 Sidecard. Its aperture opens from the launcher as the main shell gives up
 space. The resident Agent composer's input gate releases through
 the same visit check after the compact Dock's horizontal travel completes,
-then starts its 260ms expansion. Without an owning execution Sidecard, input is
-admitted at the layout commit. The card keeps its existing 220ms animation.
+then starts its 290ms expansion. Without an owning execution Sidecard, input is
+admitted at the layout commit. The card keeps its existing 260ms animation.
 No available card is required for input.
 Plugin selection/execution ownership stays live while presentation waits; retiring
 availability cannot be reopened by the layout completion. See the
@@ -279,9 +279,9 @@ and its scroll position while a second production main reader prepares the exact
 completed execution behind an opacity gate. The opaque content owner must confirm
 termination and Markdown must finish parsing; a readable loading error can also
 acknowledge readiness. Placeholders and cached running content cannot start the page turn.
-The Host first folds the Sidecard back to its launcher using the shared 220ms fold
+The Host first folds the Sidecard back to its launcher using the shared 260ms fold
 curve while widening the main shell. Only after that animation's actual completion
-and destination content readiness does the 260ms downward page turn begin. These
+and destination content readiness does the 290ms downward page turn begin. These
 independent gates accept either delivery order; delayed content leaves the old main
 reader visible with the Sidecard already folded. The outgoing main column retains
 its width; the incoming column lays out once at destination width. Core Animation

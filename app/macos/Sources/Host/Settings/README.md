@@ -170,7 +170,7 @@ Native menus and IME retain their Escape priority. The composer retains its draf
 Incoming messages and interventions cannot replace Settings. On release, a
 pending intervention takes its ordinary priority over the retained composer.
 
-`NativeSettingsTransition` owns the 240 ms capsule transition lifetime. The live
+`NativeSettingsTransition` owns the 290 ms capsule transition lifetime. The live
 page lays out at its final size; closing fades its ink before panel contraction. Reversals fence obsolete completions. Resize, inactivity and
 explicit settling retire the current animation without leaving the modal gate
 stuck. Opening and return both report transitioning to semantic callers.

@@ -20,7 +20,7 @@ last non-error reply and an explicitly targeted reply outside work summaries.
 Intermediate replies and failed tools remain execution work. The Agent reader shows reasoning and tool counts when work is visible.
 The window shows a manual steer in the running execution as soon as the composer
 captures it. Each local steer reserves its final row height and enters from
-18pt below with the 260ms reading replacement curve. The capture time belongs
+18pt below with the 290ms reading replacement curve. The capture time belongs
 to the command, so subsequent steers can enter independently and transcript
 refreshes retain each row's progress. The entrance leaves scrolling to the reader's existing follow or
 manual position. When the result anchor moves to a new tail row, the preceding
@@ -69,7 +69,7 @@ Transparency keep their own rendering boundaries. Source: [NativePalette](../app
 
 ## Opening and return
 
-The panel uses compositor-owned geometry and 260ms travel. Native animation-start
+The panel uses compositor-owned geometry and 290ms travel. Native animation-start
 admits hidden preparation of an ordinary Agent reader while travel continues.
 Drawing, input, accessibility, text entrance and secondary surfaces wait for
 arrival and their own readiness. Report and Collection entries mount their
@@ -235,8 +235,8 @@ before it. Subsequent runs follow the current conversation, including when a
 new catalog entry arrives ahead of its manifest row.
 
 On ordinary execution completion, the active Sidecard folds to its real launcher
-using the shared 220ms fold. Fold completion and destination-content readiness
-are independent gates; only when both finish does the 260ms downward page turn
+using the shared 260ms fold. Fold completion and destination-content readiness
+are independent gates; only when both finish does the 290ms downward page turn
 start. Late content keeps the old main reader visible with the Sidecard folded.
 Outgoing width is retained; the incoming reader lays out at destination width.
 Handoff/execution identity fences cancellation, coverage, replacement and resize.

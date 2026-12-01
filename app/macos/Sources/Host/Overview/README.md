@@ -451,7 +451,7 @@ can expand to the window midpoint so localized status names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
-Unselected buttons expand on hover and collapse on exit. Both transitions use a 160ms smooth animation with zero extra bounce.
+Unselected buttons expand on hover and collapse on exit. Both transitions use a 180ms smooth animation with zero extra bounce.
 
 Project directories and Inbox tags use native regular interactive Liquid Glass
 and system primary foreground in the top row. Each top capsule receives its
@@ -554,7 +554,7 @@ Mounted geometry properties do not exercise this handoff.
 
 ## Agent reading panels
 
-Reading entry shares the 260ms emphasized panel curve with tag-chrome withdrawal
+Reading entry shares the 290ms emphasized panel curve with tag-chrome withdrawal
 and the resident Dock. The tag controls slide upward over the canvas.
 See the [reading choreography](../../../../../design/reading.md)
 for secondary Sidecard admission and cancellation.
@@ -730,7 +730,7 @@ errors are reported and the session continues with its in-memory reading facts.
 The Report plugin owns `NativeReportCollection`: a cover preserving its 360:308
 logical viewport ratio slides horizontally while the remaining metadata region
 stays in place and switches through the shared
-`ThreadCardInkMask`. Cover and ink use one 260ms ease-in-out progress; backward
+`ThreadCardInkMask`. Cover and ink use one 290ms ease-in-out progress; backward
 paging mirrors only the mask so the reveal follows cover travel. Outgoing ink
 stays above incoming ink. At the current 320×408pt grid footprint, the cover is
 273.8pt high and metadata is 130.2pt high. WebKit and its poster share a centered, uniformly scaled
@@ -776,7 +776,7 @@ including members outside the carousel's four-cover preload window. Its cards ke
 the ordinary opaque surfaces, archive actions and native trackless scrolling.
 The count expands from the collection card into the workspace's centered reading
 panel, using `NativeCollectionPanelPresentation`, the same `NativeReadingPageStack`
-compositor, window-relative margins and emphasized 260ms opening as Agent/Report
+compositor, window-relative margins and emphasized 290ms opening as Agent/Report
 readers. Overview and Dock fade out and reject input/accessibility while the panel
 is open. The panel uses rounded regular Liquid Glass throughout opening,
 scrolling and return. Reduce Transparency uses an opaque reading fill. Close

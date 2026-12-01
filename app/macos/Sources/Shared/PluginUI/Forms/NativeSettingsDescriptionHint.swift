@@ -41,7 +41,7 @@ public struct NativeSettingsDescriptionHint: View {
     @Environment(\.hintHoverSession) private var hoverSession
     @State private var hintID = UUID()
     @State private var pendingHover: Task<Void, Never>?
-    private static let fadeDuration: TimeInterval = 0.15
+    private static let fadeDuration: TimeInterval = 0.16
     @State private var fadeCompletion: Task<Void, Never>?
 
     public init(label: String, description: String, onVisibilityChange: ((Bool) -> Void)? = nil,

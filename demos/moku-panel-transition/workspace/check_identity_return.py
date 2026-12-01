@@ -63,11 +63,11 @@ def close_leg(rows, width):
     upright_fold = bool(folding) and all(r["face"] == "logo" and r["inkHeight"] >= .9 * r["inkWidth"] for r in folding)
     first_eyes = next((i for i, r in enumerate(rows) if r["face"] == "eyes"), None)
     tilted = [i for i, r in enumerate(rows) if r["face"] == "logo" and r["inkHeight"] < .8 * r["inkWidth"]]
-    # The symmetric 260ms curve passes edge-on halfway through. Bound the
+    # The symmetric 290ms curve passes edge-on halfway through. Bound the
     # turn by its visible edge, independently of shell geometry. Overview's
     # later idle eyes have a taller contour than the returning focused eyes.
     edge = rows[first_eyes]["pts"] if first_eyes is not None else None
-    turn = [r for r in rows if edge is not None and abs(r["pts"] - edge) <= .13]
+    turn = [r for r in rows if edge is not None and abs(r["pts"] - edge) <= .145]
     full_height = max((r["inkHeight"] for r in turn if r["face"] == "eyes"), default=0)
     revealing = any(r["face"] == "eyes" and r["inkHeight"] < .8 * full_height for r in turn)
     stationary = bool(turn) and all(abs(r["width"] - compact) <= 4 and abs(r["center"] - rows[0]["center"]) <= 4

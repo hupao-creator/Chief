@@ -826,7 +826,7 @@ public struct NativeMokuDock: View {
         }
         .overlay(alignment: .bottom) {
             ZStack {
-                if let visit = state.conversation, !state.dockCovered, interaction == nil, threadID == nil,
+                if let visit = state.mountedConversation, !state.dockCovered, interaction == nil, threadID == nil,
                    !state.readingPanelVisible, let presentation, let owner = presentation.workspace.catalog.moku?.id {
                     let viewport = CGSize(width: readerLimit.width, height: conversationContentHeight > 0
                         ? min(conversationContentHeight, readerLimit.height) : readerLimit.height)
@@ -871,7 +871,7 @@ public struct NativeMokuDock: View {
                     // Resolve the menu's target height once. The shell animates;
                     // the editor and its persistent face share the bottom edge.
                     .transaction { $0.animation = nil }
-                    .transition(.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.18)), removal: .identity))
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.20)), removal: .identity))
             }
         }
         .overlay(alignment: .bottomLeading) {

@@ -110,7 +110,7 @@ struct ThreadHistorySidebar: View {
         .frame(maxHeight: .infinity)
         .overlayPreferenceValue(HistorySidebarAnchor.self) { anchors in
             previewOverlay(anchors)
-                .animation(.easeOut(duration: 0.15), value: preview != nil)
+                .animation(.easeOut(duration: 0.16), value: preview != nil)
         }
     }
 

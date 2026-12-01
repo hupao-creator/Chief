@@ -447,7 +447,7 @@ private struct SettingsSelectRepresentation: NSViewRepresentable {
         for surface in [contentView, shadow.contentView].compactMap({ $0 }) {
             surface.wantsLayer = true
             let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 0; fade.toValue = 1; fade.duration = 0.18
+            fade.fromValue = 0; fade.toValue = 1; fade.duration = 0.20
             fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
             surface.layer?.add(fade, forKey: "menuEntrance")
         }

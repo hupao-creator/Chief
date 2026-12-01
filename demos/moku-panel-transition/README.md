@@ -169,7 +169,7 @@ two-row layout in a 480-point window. Build a fresh bundle for each capture.
 
 The replay then switches to a separate in-memory Overview draft with continuous
 Dock eligibility, closes and reopens the Overview editor during its
-240ms retention window. It marks and commits text through the mounted
+290ms retention window. It marks and commits text through the mounted
 `NSTextInputClient`, then types into the same editor. It checks the exact multiline
 draft and UTF-16 selection after reopening and checks that closing again
 presents queued Talk without consuming the draft. The harness calls AppKit's
@@ -225,7 +225,7 @@ In a separate Compose opening, it sends the first key to the non-key fixture
 window during a rapid reopen and checks that the draft receives it. It then
 moves the responder out of the editor and checks that it stays away through
 the rest of the ink transition.
-It also reopens a populated editor during its 240ms retention window. It marks
+It also reopens a populated editor during its 290ms retention window. It marks
 and commits text through the mounted `NSTextInputClient`, then types into
 the same editor. It checks the exact multiline
 draft and UTF-16 selection after reopening and checks that closing again
@@ -266,7 +266,7 @@ real-time visits for focus timing at normal speed.
 
 On all four returns the checker measures from the Close marker to the first
 frame showing 10% of the width change from expanded to idle. That frame must
-fall within the first half of the 260ms shell fold. Until the shell reaches
+fall within the first half of the 290ms shell fold. Until the shell reaches
 idle width, its center must stay at the source column within two points. The compact shell must then
 reach the workspace center at the reading height, then show intermediate
 heights at that fixed center. It finishes at the initial height and width.
@@ -375,12 +375,12 @@ The seam permits at most one unresolved sample and at most two frame periods
 between identified faces.
 At 45° and 135° the visible face projects to about 71%
 of its upright height. The checker brackets each crossing with samples at most two
-60 Hz frames apart. The [260ms reading curve](../../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer)
-spends 40ms between these angles. The movie allows one frame per crossing for
+60 Hz frames apart. The [290ms reading curve](../../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer)
+spends 45ms between these angles. The movie allows one frame per crossing for
 sampling and rasterization. An intermediate projection between 45% and 80% of
 full height can fall between exposures. In that case both samples bracketing the
 45° crossing must be consecutive tilted frames below 94% height, and their
-inferred angular step must fit the steepest slope of the 260ms cubic over their
+inferred angular step must fit the steepest slope of the 290ms cubic over their
 timestamp interval. The JSON distinguishes observed and bracketed intermediate
 heights. The fully expanded bar must hold the logo at full height.
 Corresponding legs must agree within 85ms. The return must flip within the stationary compact bar after contraction. Reopening

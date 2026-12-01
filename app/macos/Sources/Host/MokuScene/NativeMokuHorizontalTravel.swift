@@ -135,7 +135,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
         if immediate || previous?.offset != next.offset {
             retarget("transform.translation.x", delta: immediate ? 0 : delta.x,
-                duration: columnChanged ? 0.28 : duration,
+                duration: columnChanged ? 0.29 : duration,
                 timing: columnChanged ? CAMediaTimingFunction(name: .easeInEaseOut) : timing)
         }
         let holdHeight = !immediate && !next.reading && (next.frame != nil || activeAxes["transform.translation.x"] != nil)

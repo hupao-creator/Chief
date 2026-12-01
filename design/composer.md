@@ -63,10 +63,10 @@ row and the identity, attachment and action seats share the bottom row without
 replacing the NSTextView. The editor remains
 scrollable and the shell stays within the viewport. Closing the bottom Overview
 input fades the draft as the capsule starts to fold. The native editor stays
-mounted for the 240ms Overview return and keeps its selection for reopening.
+mounted for the 290ms Overview return and keeps its selection for reopening.
 Returning to Overview hides the Agent composer as soon as the reading panel
 blocks input. The eyes flip to the Harness logo on entry and the logo flips
-back to the eyes on return. Both turns use the 260ms reading opening curve.
+back to the eyes on return. Both turns use the 290ms reading opening curve.
 The shell contracts around the bottom center of its reading column with the Harness logo upright.
 Agent panel travel overlaps the fold. The turn runs in the stationary compact
 shell. Once the eyes settle, the bar glides horizontally at the reading height until

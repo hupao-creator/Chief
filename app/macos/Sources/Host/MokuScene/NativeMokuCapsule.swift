@@ -4,7 +4,7 @@ import SwiftUI
 /// Point geometry shared by the SwiftUI capsule and its interaction regions.
 /// Coordinates are local to the flipped scene, including a scrolled shell.
 enum NativeMokuCapsuleLayout {
-    static let overviewExpansionDuration: TimeInterval = 0.24
+    static let overviewExpansionDuration: TimeInterval = 0.29
     static let overviewExpansionAnimation = Animation.smooth(duration: overviewExpansionDuration, extraBounce: 0)
     static let idleSize = CGSize(width: 168, height: 44)
     static let landingScale: CGFloat = 76.0 / 58.0

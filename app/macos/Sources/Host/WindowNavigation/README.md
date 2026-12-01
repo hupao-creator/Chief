@@ -77,7 +77,7 @@ before closing the Report; editable elements and dialogs retain key priority.
 Same-document anchors (including HTTP pages) and non-link navigations retain WebKit behavior.
 The linked Browser opens with the same `NativeSidecardFold` aperture and
 launcher travel as Agent Execution/Browser and Report related executions:
-220ms with cubic Bézier `(0.22, 1, 0.36, 1)`. Its launcher is the lower 42pt
+260ms with cubic Bézier `(0.22, 1, 0.36, 1)`. Its launcher is the lower 42pt
 right-rail control. The native document takes its destination size once while
 the shell unfolds. Closing retains the existing whole-shell fade and workspace
 movement through the shared fold's `fadesOnClose` presentation policy.
@@ -104,7 +104,7 @@ Application reading pages retain their back action across redraws. Publishing na
 render and feed another publication. A changed route or language refreshes the
 action; unmounting clears it and a new mount owns a new identity.
 
-[NativeReadingPageStack](../../Shared/PluginUI/Conversation/NativeReadingPageStack.swift) retains reading-page identity through transitions. [NativeReadingPageTiming](../../Shared/PluginUI/Conversation/NativeReadingPageTiming.swift) centralizes duration and curves: outer ordinary-detail opening uses the emphasized 260 ms curve, while nested/default navigation and closing retain their declared policies. Horizontal non-panel page offset, parent shade/blur and the clipped horizontal page shadow derive from shared progress. Panel position, aperture and closing fade use the independent native compositor driver in [NativeReadingPanelTransition](../../Shared/PluginUI/Conversation/NativeReadingPanelTransition.swift). Vertical conversation-history navigation uses equal full-height travel on a flat plane, without these depth effects; its retained document changes enabled state only offscreen to preserve the native scroller gutter during opening/return. History replacement keeps that hidden document disabled throughout, independently of the shared active-motion flag. The parent remains mounted through the return transition. Resize or an inactive scene completes an accepted Close for that same route visit; otherwise the animation simply settles. Identity replacement, explicit cancellation and disabled presentation still cancel the current generation without closing a replacement route.
+[NativeReadingPageStack](../../Shared/PluginUI/Conversation/NativeReadingPageStack.swift) retains reading-page identity through transitions. [NativeReadingPageTiming](../../Shared/PluginUI/Conversation/NativeReadingPageTiming.swift) centralizes duration and curves: outer ordinary-detail opening uses the emphasized 290 ms curve, while nested/default navigation and closing retain their declared policies. Horizontal non-panel page offset, parent shade/blur and the clipped horizontal page shadow derive from shared progress. Panel position, aperture and closing fade use the independent native compositor driver in [NativeReadingPanelTransition](../../Shared/PluginUI/Conversation/NativeReadingPanelTransition.swift). Vertical conversation-history navigation uses equal full-height travel on a flat plane, without these depth effects; its retained document changes enabled state only offscreen to preserve the native scroller gutter during opening/return. History replacement keeps that hidden document disabled throughout, independently of the shared active-motion flag. The parent remains mounted through the return transition. Resize or an inactive scene completes an accepted Close for that same route visit; otherwise the animation simply settles. Identity replacement, explicit cancellation and disabled presentation still cancel the current generation without closing a replacement route.
 
 A saved selection naming the current Chief or a retained Chief conversation resolves to Overview. Explicit execution links and catalog changes apply the same ordinary-Agent identity check before admitting a reader.
 
@@ -239,7 +239,7 @@ scroll offset or theme content is rewritten by this viewport adjustment.
 Agent panel entry captures only the source title/emoji text and native window
 geometry. Its lightweight compositor ink survives deferred reader mounting and
 hands off at actual heading anchors; source-less/direct-result routes skip that
-bridge. Closing an Agent panel to a visible card takes 260ms. Content fades over the first 80%, scaling
+bridge. Closing an Agent panel to a visible card takes 290ms. Content fades over the first 80%, scaling
 and travel reach the source card at 86%, and the opaque shell crossfades to
 Overview over the final 14%. There is no separate closing identity travel. Other
 panel routes retain their previous fade policy. Route generations, refreshed parent
@@ -294,7 +294,7 @@ Accepted Report continuation keeps the existing 5:5 detail layout and resident
 composer column. `NativeReportExecutionScroll` retains the old reader's actual
 scroll position while the accepted exact execution prepares its scoped row and
 Markdown. Once ready, the old viewport moves up and the new one enters from
-below over the shared 260ms reading replacement curve. The incoming native host
+below over the shared 290ms reading replacement curve. The incoming native host
 survives landing; neither text layout nor document scroll offsets animate.
 The floating upper-left Back button stays outside the moving viewport and
 returns to the authored related-execution list, including during preparation.
@@ -323,7 +323,7 @@ keeps the same entrance, and a new selection retires pending preparation. See th
 Closing a settled Report retains its current split layout from return preparation
 through route completion. The Report main shell scales/translates directly from
 its presented width and height to the source card in Overview or the retained
-member grid. Related execution and linked Browser Sidecards fade in place on the same 260ms timeline.
+member grid. Related execution and linked Browser Sidecards fade in place on the same 290ms timeline.
 The full-workspace native carrier stays stationary. It owns completion for a
 card return and fades the entire split layout in place when the card is gone.
 Closing before primary content admission keeps the existing native opening-reversal

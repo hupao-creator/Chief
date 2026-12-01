@@ -17,7 +17,7 @@ struct NativeOnboardingSurface: View {
     @State private var panelVisible = true
     private let ink = NativePalette.settings.text.swiftUI
     private let secondary = NativePalette.settings.muted.swiftUI
-    private var motion: Animation { .easeInOut(duration: 0.22) }
+    private var motion: Animation { .easeInOut(duration: 0.26) }
     private var locale: DesktopLocale { state.locale }
     private var pageReady: Bool { presentedStep == state.step && panelStep == state.step }
 
