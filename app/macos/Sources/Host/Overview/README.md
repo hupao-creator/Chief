@@ -461,7 +461,10 @@ can expand to the window midpoint so localized status names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
-Unselected buttons expand on hover and collapse on exit. Both transitions use the Chief Bar’s 420ms smooth Overview capsule animation with zero extra bounce.
+Unselected buttons expand on hover and collapse on exit. The [rail surface](OverviewRailSurface.swift)
+submits a zero-bounce Core Animation spring with the Chief Bar’s 420ms perceptual duration.
+The live glass, title reveal and fade, and unread badge travel together while the main thread is busy.
+A reversal starts from the displayed width. Pointer presses use the presented capsule boundary.
 
 Project directories and Inbox tags use native regular interactive Liquid Glass
 and system primary foreground in the top row. Each top capsule receives its

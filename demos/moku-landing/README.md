@@ -226,7 +226,7 @@ Window captures show [Running below five folder tags](evidence/overview-left-fil
 [Completed for an Inbox tag](evidence/overview-left-filters/inbox-completed.png), and
 [Running after a swipe from the right edge in full screen](evidence/overview-left-filters/fullscreen-running.png).
 
-The Inbox portion checks both empty illustrations, their text, and the 195 × 85 pt
+The Inbox portion reads the centered empty captions and checks the whole window for conflicting status text. It checks both empty illustrations and the 195 × 85 pt
 image bounds and bowl alignment. It compares the completed card's model, excerpt,
 time since completion, usage, completion badge and vertical spacing in All statuses and
 Completed in English and Chinese. The fixtures use the production workspace with
@@ -365,7 +365,10 @@ same emoji ink as their unselected counterparts.
 background in an active, isolated window. The replay requests 60 Hz and
 retains every complete WindowServer frame delivered through hover,
 transfer and reversal. It tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
-CJK text width and checks truncation of a longer title. The captured
+CJK text width, reads both complete short titles, and checks the width cap for a longer title. During an opening and a closing
+the replay holds the main thread for 230ms. In each hold, WindowServer must deliver at least
+three distinct glass-edge positions and at least 8pt of travel in the requested direction.
+`rail-hover.json` records the hold intervals, edge samples and frame numbers. The captured
 intervals bound the observed transition without measuring hardware
 refresh rate. This option can run alongside `--header-glass` in one command.
 
