@@ -21,12 +21,16 @@ private enum FingerSwipe: String {
 }
 
 private extension RuntimeClient {
-    func publishReplayConversation(_ value: JSONValue) throws {
+    func latestConversationReaders() -> Int {
+        contentResources.values.filter { $0.scope == .mokuConversation(before: nil) && $0.retentionID == nil }.count
+    }
+
+    func publishReplayConversation(_ value: JSONValue, requiresReader: Bool = true) throws {
         let scope = RuntimeContentScope.mokuConversation(before: nil)
         let readers = contentResources.filter { _, resource in
             resource.threadID == "moku" && resource.scope == scope && resource.retentionID == nil
         }
-        guard !readers.isEmpty else { throw ReplayError("No mounted conversation subscription") }
+        guard !requiresReader || !readers.isEmpty else { throw ReplayError("No mounted conversation subscription") }
         // A remounted reader and one already observing must see the same fixture page.
         try offlineStore.saveContent(value, thread: "moku", scope: scope)
         for id in readers.keys {
@@ -168,8 +172,12 @@ private final class WheelSample: NSEvent {
         }
         let authority = UUID()
         let barSwipeReplay = CommandLine.arguments.contains("--bar-swipe")
-        try await installTasks(18, revision: barSwipeReplay ? 0 : 1, authority: authority, manyDirectories: barSwipeReplay)
-        guard workspace.hasInitialContent, let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "header-replay" }),
+        let openingReplay = CommandLine.arguments.contains("--conversation-opening") || CommandLine.arguments.contains("--conversation-performance")
+        if barSwipeReplay { try cacheConversationPages() }
+        if !openingReplay {
+            try await installTasks(18, revision: barSwipeReplay ? 0 : 1, authority: authority, manyDirectories: barSwipeReplay)
+        }
+        guard openingReplay || workspace.hasInitialContent, let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "header-replay" }),
               let screen = NSScreen.screens.first else { throw ReplayError("Workspace did not mount") }
         window.collectionBehavior = [.auxiliary, .canJoinAllSpaces]
         window.makeKeyAndOrderFront(nil)
@@ -177,13 +185,12 @@ private final class WheelSample: NSEvent {
 
         let directory = URL(filePath: FileManager.default.currentDirectoryPath).appending(path: "evidence")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        if CommandLine.arguments.contains("--conversation-opening") || CommandLine.arguments.contains("--conversation-performance") {
+        if openingReplay {
             captureScheme = .dark
             window.setContentSize(CGSize(width: 1100, height: 800))
             window.center()
             try await focusReplayWindow(window)
-            try await Task.sleep(for: .milliseconds(650))
-            try await conversationOpening(window, directory: directory)
+            try await conversationOpening(window, directory: directory, authority: authority)
             return
         }
         if CommandLine.arguments.contains("--tag-states") {
@@ -315,6 +322,7 @@ private final class WheelSample: NSEvent {
         struct Fixture: Decodable {
             let messages: [String]
             let attachment: String
+            let dispatchConfiguration: String?
             let draft: String
         }
         let profile = workspace.client.storageDirectory
@@ -370,7 +378,8 @@ private final class WheelSample: NSEvent {
                 try await wait("Missing resend on " + surface) { (try? filterButton("moku-failure-resend", in: window)) != nil }
                 try await Task.sleep(for: .milliseconds(350))
                 func captureRow(_ filename: String) async throws -> CGRect {
-                    let action = try filterButton("moku-failure-resend", in: window).frame
+                    let button = try self.filterButton("moku-failure-resend", in: window)
+                    let action = button.frame
                     let reasons = conversationElements(in: window).filter { $0.id == "moku-failure-reason" }
                     guard action.width > 0, action.height > 0, reasons.contains(where: { node in
                         node.frame.width > 0 && node.frame.maxX < action.minX &&
@@ -412,11 +421,13 @@ private final class WheelSample: NSEvent {
             try await capture(window, to: evidence.appending(path: "failure-resent.png"))
             return
         }
-        let expected = fixture.messages.enumerated().map { index, text in
+        var expected = fixture.messages.enumerated().map { index, text in
             (index == 0 || index == 2 ? workspace.locale.text("你, ", "You, ") : "Chief, ") + text + (index == 2 ? ", " + fixture.attachment : "")
         }
+        guard let configuration = fixture.dispatchConfiguration else { throw ReplayError("Missing dispatch configuration") }
+        expected.insert("Chief, " + workspace.locale.text("Thread 已启动", "Thread started") + ", " + configuration, at: 1)
         try await openHistory()
-        let initial = restart ? expected : Array(expected.prefix(2))
+        let initial = restart ? expected : Array(expected.prefix(3))
         try await wait("Expected \(initial.count) messages on opening, found \(labels())") { labels() == initial }
         guard let field = descendant(NSTextView.self, in: content, matching: { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor })
             else { throw ReplayError("Missing native composer") }
@@ -655,8 +666,8 @@ private final class WheelSample: NSEvent {
             return ["windowWidth": bounds.width, "windowHeight": bounds.height, "panelHeight": shell.height,
                     "topMargin": bounds.maxY - shell.maxY, "bottomMargin": shell.minY - bounds.minY,
                     "documentHeight": timeline.documentView?.bounds.height ?? 0,
-                    "listHeight": list.height, "editorHeight": editorFrame.height, "attachmentBubbleHeight": rows[2].height,
-                    "speakerChangeGap": rows[2].minY - rows[3].maxY, "sameSpeakerGap": rows[3].minY - rows[4].maxY,
+                    "listHeight": list.height, "editorHeight": editorFrame.height, "attachmentBubbleHeight": rows[3].height,
+                    "speakerChangeGap": rows[3].minY - rows[4].maxY, "sameSpeakerGap": rows[4].minY - rows[5].maxY,
                     "distanceFromEnd": max(0, distanceFromEnd)]
         }
         observed["regular"] = try measure()
@@ -696,11 +707,7 @@ private final class WheelSample: NSEvent {
             .write(to: evidence.appending(path: "conversation-" + stage + ".json"))
     }
 
-    private func conversationOpening(_ window: NSWindow, directory: URL) async throws {
-        guard let content = window.contentView,
-              let monitor = descendant(NativeOverviewScrollInput.MonitorView.self, in: content) else {
-            throw ReplayError("Missing mounted Overview scroll input")
-        }
+    private func conversationOpening(_ window: NSWindow, directory: URL, authority: UUID) async throws {
         let scene = presentation.scene
         let client = workspace.client
         let scope = RuntimeContentScope.mokuConversation(before: nil)
@@ -731,6 +738,22 @@ private final class WheelSample: NSEvent {
                                   thread: "moku", scope: .mokuConversation(before: "opening-before"))
         }
         try cache.saveContent(page, thread: "moku", scope: scope)
+        // The profile already has its page when Overview first appears. No visit,
+        // AX query or synthetic navigation may prime the reader before measurement.
+        let initialResources = measuring ? try conversationResourceSample() : nil
+        try await installTasks(18, revision: 1, authority: authority)
+        try await wait("Overview Bar did not mount") { scene.capsuleFrame.width > 0 && scene.windowVisible }
+        guard let content = window.contentView,
+              let monitor = descendant(NativeOverviewScrollInput.MonitorView.self, in: content) else {
+            throw ReplayError("Missing mounted Overview scroll input")
+        }
+        func nativeTranscript() -> NSScrollView? {
+            // Only the fixture transcript has this tall a document. Inspect the same native
+            // scroll view before and after entry, independently of the Dock's host type.
+            descendant(NSScrollView.self, in: content) {
+                $0.contentView.documentRect.height > 2000 && $0.contentView.bounds.height > 100
+            }
+        }
         func barPoint() -> CGPoint {
             let frame = scene.capsuleFrame
             let x = scene.inputOpen ? frame.minX + 32 : frame.midX
@@ -748,18 +771,36 @@ private final class WheelSample: NSEvent {
         var failures = [String]()
         struct CapturedViewport {
             let visit: String
+            let ending: String
             let gap: CGFloat
             let horizontalOffset: CGFloat
             let clip: CGRect
             let windowSize: CGSize
         }
         var viewports: [CapturedViewport] = []
-        func captureViewport(_ name: String) async throws -> NSScrollView {
-            let frame = scene.capsuleFrame
-            let point = monitor.windowPoint(CGPoint(x: frame.midX, y: frame.midY))
-            let timeline = try await conversationScroller(in: content, at: point)
+        func captureViewport(_ name: String, expected: String = "End of Chief reply") async throws -> NSScrollView {
+            try await wait("The admitted visit never presented during \(name)", timeout: .seconds(3)) {
+                scene.conversation?.presented == true
+            }
+            // The reveal starts at the native commit. An early press on a cold
+            // page can spend part of the input-to-capture interval still folded.
+            try await Task.sleep(for: .seconds(NativeMokuCapsuleLayout.overviewExpansionDuration))
+            var visibleReader: NSScrollView?
+            try await wait("No visible transcript for \(name), presented=\(scene.conversation?.presented == true), key=\(window.isKeyWindow), exposed=\(window.occlusionState.contains(.visible)), frame=\(scene.capsuleFrame)", timeout: .seconds(3)) {
+                guard scene.conversation?.presented == true, let transcript = nativeTranscript() else { return false }
+                let frame = scene.capsuleFrame
+                let edges = [CGPoint(x: frame.minX + 2, y: frame.midY), CGPoint(x: frame.maxX - 2, y: frame.midY),
+                             CGPoint(x: frame.midX, y: frame.minY + 2)]
+                guard edges.allSatisfy({ scene.swipeRegions.bar.contains(monitor.windowPoint($0), in: window) }) else { return false }
+                let point = monitor.windowPoint(CGPoint(x: frame.midX, y: frame.midY))
+                let hit = content.hitTest(content.superview?.convert(point, from: nil) ?? point)
+                guard hit === transcript || hit?.isDescendant(of: transcript) == true else { return false }
+                visibleReader = transcript
+                return true
+            }
+            guard let timeline = visibleReader else { throw ReplayError("Missing visible transcript for \(name)") }
             let clip = timeline.contentView
-            let viewport = CapturedViewport(visit: name, gap: bottomGap(timeline), horizontalOffset: clip.bounds.minX,
+            let viewport = CapturedViewport(visit: name, ending: expected, gap: bottomGap(timeline), horizontalOffset: clip.bounds.minX,
                 clip: clip.convert(clip.bounds, to: nil), windowSize: window.frame.size)
             let png = directory.appending(path: "conversation-\(name).png")
             try await capture(window, to: png)
@@ -773,7 +814,19 @@ private final class WheelSample: NSEvent {
             try await Task.sleep(for: .milliseconds(650))
             guard !scene.conversationOpen, !scene.inputOpen else { throw ReplayError("Outside click did not dismiss Chief Bar") }
         }
-        if measuring {
+        if let initialResources {
+            var resources = [initialResources]
+            for _ in 0..<7 {
+                try await Task.sleep(for: .seconds(1))
+                guard window.occlusionState.contains(.visible) else { throw ReplayError("Idle sample window was covered") }
+                resources.append(try conversationResourceSample())
+            }
+            let scroller = nativeTranscript()
+            let idle: [String: Any] = ["samples": resources, "conversationOpen": scene.conversationOpen,
+                "inputOpen": scene.inputOpen, "mountedReader": scroller != nil,
+                "bottomGap": scroller.map(bottomGap) as Any? ?? NSNull()]
+            try JSONSerialization.data(withJSONObject: idle, options: [.prettyPrinted, .sortedKeys])
+                .write(to: directory.appending(path: "never-opened-idle.json"))
             let configuration: [String: Any] = ["messages": rows.count, "linkedPage": linkedPage, "pageBytes": try page.encodedData().count,
                 "windowWidth": window.frame.width, "windowHeight": window.frame.height, "appearance": "dark",
                 "displayScale": window.backingScaleFactor, "displayMaximumFPS": window.screen?.maximumFramesPerSecond ?? 0,
@@ -782,22 +835,85 @@ private final class WheelSample: NSEvent {
             try JSONSerialization.data(withJSONObject: configuration, options: [.prettyPrinted, .sortedKeys])
                 .write(to: directory.appending(path: "configuration.json"))
             for visit in 1...5 {
+                if visit > 1 { try await Task.sleep(for: .seconds(1)) }
+                try await focusReplayWindow(window)
+                let beforePress = nativeTranscript()
+                let wasAtEnd = beforePress.map { abs(bottomGap($0)) < 2 } ?? false
                 do {
                     try await measureConversationOpening(window: window, directory: directory, visit: visit,
-                        ending: ending, open: open)
+                        ending: ending, prepareWindow: { try await focusReplayWindow(window) }, open: open)
                 } catch {
-                    let scroll = try await captureViewport("measurement-failure-\(visit)")
-                    throw ReplayError("Visit \(visit), native end distance \(bottomGap(scroll)): \(error)")
+                    try? await capture(window, to: directory.appending(path: "measurement-failure-\(visit).png"))
+                    let gap = nativeTranscript().map { String(describing: bottomGap($0)) } ?? "unmounted"
+                    throw ReplayError("Visit \(visit), end distance \(gap), key \(window.isKeyWindow), presented \(scene.conversation?.presented == true): \(error)")
                 }
+                guard let opened = nativeTranscript() else { throw ReplayError("Opened transcript has no native scroll view") }
+                samples.append(["visit": visit, "foldedReaderAtEnd": wasAtEnd, "sameNativeReader": beforePress === opened])
                 try await dismiss()
             }
+            try JSONSerialization.data(withJSONObject: samples, options: [.prettyPrinted, .sortedKeys])
+                .write(to: directory.appending(path: "before-press.json"))
             return
         }
+#if CHIEF_IDLE_READER_REPLAY
+        func checkSystemTree(_ phase: String) async throws {
+            guard CommandLine.arguments.contains("--system-accessibility") else { return }
+            try Data().write(to: directory.appending(path: "ax-\(phase).request"), options: .atomic)
+            let report = directory.appending(path: "ax-\(phase).json")
+            try await wait("System AX client did not report the \(phase) window", timeout: .seconds(15)) {
+                FileManager.default.fileExists(atPath: report.path)
+            }
+            let result = try JSONSerialization.jsonObject(with: Data(contentsOf: report)) as? [String: Any]
+            guard result?["passed"] as? Bool == true else { throw ReplayError("Unexpected system AX tree in the \(phase) window") }
+        }
+        func idleReader(_ phase: String) async throws -> (NativeMokuSceneState.IdleConversationLayout, NSScrollView) {
+            do {
+                try await wait("Idle Overview never committed its latest page during \(phase)", timeout: .seconds(8)) {
+                    scene.idleConversationLayout != nil && nativeTranscript() != nil
+                }
+            } catch {
+                let observation: [String: Any] = ["phase": phase, "key": window.isKeyWindow, "appActive": NSApp.isActive,
+                    "exposed": window.occlusionState.contains(.visible), "sceneVisible": scene.windowVisible,
+                    "sessionIdle": presentation.moku.sessionIdle, "activeReaders": await client.latestConversationReaders(),
+                    "mounted": nativeTranscript() != nil, "commit": scene.idleConversationLayout?.commit.uuidString ?? ""]
+                try JSONSerialization.data(withJSONObject: observation, options: [.prettyPrinted, .sortedKeys])
+                    .write(to: directory.appending(path: "idle-failure.json"))
+                throw error
+            }
+            guard let receipt = scene.idleConversationLayout, let scroll = nativeTranscript(),
+                  abs(bottomGap(scroll)) < 2, !scene.conversationOpen, !scene.inputOpen else {
+                throw ReplayError("Invalid folded reader or native end position")
+            }
+            return (receipt, scroll)
+        }
+        let (firstLayout, hiddenReader) = try await idleReader("first visit")
+        try await checkSystemTree("folded")
+        guard await client.latestConversationReaders() == 1 else { throw ReplayError("Expected one idle latest-page subscription") }
+        if linkedPage {
+            guard let text = descendant(MarkdownTextView.self, in: hiddenReader, matching: { !$0.showsLinkControls }),
+                  !text.acceptsFirstResponder, text.accessibilityChildren()?.isEmpty == true, !text.showsLinkControls
+            else { throw ReplayError("A hidden TextKit accessibility query admitted a link or focus") }
+        }
+        let responder = window.firstResponder
+        let hiddenPoint = hiddenReader.convert(CGPoint(x: 40, y: 40), to: content)
+        let hit = content.hitTest(content.superview?.convert(hiddenPoint, from: content) ?? hiddenPoint)
+        guard !(hit?.isDescendant(of: hiddenReader) ?? false),
+              !((responder as? NSView)?.isDescendant(of: hiddenReader) ?? false),
+              !conversationElements(in: window).contains(where: { $0.id.hasPrefix("moku-conversation") }),
+              window.firstResponder === responder else { throw ReplayError("Folded reader owned input, focus or accessible content") }
+        try await capture(window, to: directory.appending(path: "conversation-before-first-press.png"))
+#endif
         try await recordWindow(window, to: directory.appending(path: "conversation-opening.mp4")) {
             try await Task.sleep(for: .milliseconds(250))
             try await open()
             try await Task.sleep(for: .milliseconds(550))
             let timeline = try await captureViewport("first")
+#if CHIEF_IDLE_READER_REPLAY
+            guard timeline === hiddenReader, scene.conversation?.layoutCommit == firstLayout.commit,
+                  scene.conversation?.readerID == firstLayout.reader else { throw ReplayError("First press rebuilt the idle reader or its layout commit") }
+            samples.append(["neverOpenedReaderReused": true, "nativeCommit": firstLayout.commit.uuidString,
+                            "hiddenReaderHadNoAXOrInput": true])
+#endif
             if linkedPage, let document = timeline.documentView {
                 @MainActor func mountedLinks(in view: NSView) -> Int {
                     if view is MarkdownLinkHost { return 1 }
@@ -867,6 +983,9 @@ private final class WheelSample: NSEvent {
                 }
                 samples.append(["firstExecutionLinkVisible": true])
             }
+#if CHIEF_IDLE_READER_REPLAY
+            try await checkSystemTree("reading")
+#endif
             let oldestVisible = conversationElements(in: window).contains { row in
                 row.id == "moku-conversation-message" && (row.value + row.label).contains("Message 0\n") &&
                     screenClip.contains(CGPoint(x: row.frame.midX, y: row.frame.midY))
@@ -902,7 +1021,7 @@ private final class WheelSample: NSEvent {
 
             // Start the mounted reader with no cached messages and deliver
             // its first nonempty page after the shell finishes expanding.
-            try cache.saveContent(.object(["messages": .array([])]), thread: "moku", scope: scope)
+            try await client.publishReplayConversation(.object(["messages": .array([])]), requiresReader: false)
             try await open()
             try await Task.sleep(for: .milliseconds(550))
             try await client.publishReplayConversation(page)
@@ -910,7 +1029,7 @@ private final class WheelSample: NSEvent {
             _ = try await captureViewport("delayed-reopen")
             try await dismiss()
 
-            try cache.saveContent(page, thread: "moku", scope: scope)
+            try await client.publishReplayConversation(page, requiresReader: false)
             try await postClick(window, at: barPoint())
             try await Task.sleep(for: .milliseconds(550))
             guard scene.inputOpen, !scene.conversationOpen else { throw ReplayError("Click did not open compact Compose") }
@@ -934,14 +1053,129 @@ private final class WheelSample: NSEvent {
             }
             try await open()
             try await Task.sleep(for: .milliseconds(550))
-            _ = try await captureViewport("interrupted-reopen")
+            let anchoredReader = try await captureViewport("interrupted-reopen")
+
+            // Reverse an admitted close while the old editor is still retiring.
+            // The center of the compact seat stays inside the folding glass.
+            var reversals = [[String: String]]()
+            @MainActor func noteReversal(_ point: String) {
+                let scroll = nativeTranscript()
+                reversals.append(["at": point, "mounted": scene.mountedConversation?.readerID.uuidString ?? "",
+                                  "key": String(window.isKeyWindow), "exposed": String(window.occlusionState.contains(.visible)),
+                                  "presented": String(scene.conversation?.presented == true),
+                                  "anchored": scene.anchoredConversationReader?.uuidString ?? "",
+                                  "nativeView": scroll.map { String(describing: ObjectIdentifier($0)) } ?? "unmounted",
+                                  "nativeGap": scroll.map { String(describing: bottomGap($0)) } ?? "unmounted"])
+            }
+            @MainActor func reverseFold() async throws {
+                try await focusReplayWindow(window)
+                let closingSeat = monitor.windowPoint(CGPoint(x: scene.capsuleFrame.midX, y: scene.capsuleFrame.maxY - 22))
+                noteReversal("before-fold")
+                try await postClick(window, at: outside, holdFor: .milliseconds(10))
+                guard scene.inputLeaving, !scene.conversationOpen else { throw ReplayError("Missed the active history fold") }
+                noteReversal("during-fold")
+                try await postClick(window, at: closingSeat, secondary: true, holdFor: .milliseconds(10))
+                guard scene.conversationOpen else { throw ReplayError("Secondary click during the fold lost the new visit") }
+                try await Task.sleep(for: .milliseconds(550))
+                noteReversal("reopened")
+                try JSONSerialization.data(withJSONObject: reversals, options: [.prettyPrinted, .sortedKeys])
+                    .write(to: directory.appending(path: "fold-readers.json"))
+            }
+            try await reverseFold()
+            let reopenedReader = try await captureViewport("fold-reversal")
+            guard reopenedReader === anchoredReader else {
+                throw ReplayError("Fitted reader changed from \(ObjectIdentifier(anchoredReader)) to \(ObjectIdentifier(reopenedReader)) during reversal")
+            }
+            let scrollClip = reopenedReader.contentView
+            let reversalPoint = scrollClip.convert(CGPoint(x: scrollClip.bounds.midX, y: scrollClip.bounds.midY), to: nil)
+            try await postScroll(window, reversalPoint, y: 800, phase: .began)
+            try await postScroll(window, reversalPoint, y: 0, phase: .ended)
+            try await wait("Reversal fixture never left the latest end") { bottomGap(reopenedReader) > 40 }
+            try await reverseFold()
+            let resetReader = try await captureViewport("scrolled-reversal")
+            guard resetReader !== reopenedReader else { throw ReplayError("Reused a scrolled reader for a new visit") }
             try await dismiss()
+#if CHIEF_IDLE_READER_REPLAY
+            let (beforeEdit, beforeScroll) = try await idleReader("after a complete fold")
+            // Give keyboard ownership to another real window in this private process.
+            try await focusReplayWindow(window)
+            let focusWindow = NSWindow(contentRect: CGRect(x: window.frame.minX, y: window.frame.minY, width: 120, height: 36),
+                styleMask: [.titled], backing: .buffered, defer: false)
+            focusWindow.isReleasedWhenClosed = false
+            guard let focusContent = focusWindow.contentView else { throw ReplayError("Second window has no content view") }
+            let field = NSTextField(frame: focusContent.bounds)
+            focusContent.addSubview(field)
+            focusWindow.makeKeyAndOrderFront(nil)
+            guard focusWindow.makeFirstResponder(field) else { throw ReplayError("Second window could not receive keyboard input") }
+            defer { focusWindow.close() }
+            try await wait("Second window did not acquire focus beside Overview") {
+                focusWindow.isKeyWindow && !window.isKeyWindow && window.occlusionState.contains(.visible)
+            }
+            let otherResponder = focusWindow.firstResponder
+            let correctedEnding = "End of Chief note"
+            let corrected = row(last, Array(repeating: paragraph, count: 15).joined(separator: "\n") + "\n" + correctedEnding)
+            try await client.publishReplayConversation(latestPage(Array(rows.dropLast()) + [corrected]))
+            try await wait("Same-ID edit retained its old native layout commit") {
+                guard let current = scene.idleConversationLayout else { return false }
+                return current.reader == beforeEdit.reader && current.commit != beforeEdit.commit
+            }
+            let (afterEdit, _) = try await idleReader("non-key window edit")
+            guard focusWindow.isKeyWindow, focusWindow.firstResponder === otherResponder, !window.isKeyWindow else {
+                throw ReplayError("Hidden layout took keyboard focus from the second window")
+            }
+            focusWindow.orderOut(nil)
+            try await focusReplayWindow(window)
+            try await open()
+            try await Task.sleep(for: .milliseconds(550))
+            let correctedScroll = try await captureViewport("corrected", expected: correctedEnding)
+            guard correctedScroll === beforeScroll, scene.conversation?.layoutCommit == afterEdit.commit else {
+                throw ReplayError("Corrected page did not use its own fitted layout")
+            }
+            try await dismiss()
+            let (beforeResize, _) = try await idleReader("before resizing")
+            try await focusReplayWindow(window)
+            presentation.dockDraft.text = "One\nTwo\nThree\nFour"
+            window.setContentSize(CGSize(width: 860, height: 600))
+            try await wait("Resize did not retire the prepared layout") {
+                scene.idleConversationLayout == nil && scene.capsuleFrame.midX < 500
+            }
+            try await postClick(window, at: barPoint(), flags: .control)
+            guard let admitted = scene.conversation, admitted.readerID != beforeResize.reader else {
+                throw ReplayError("Early Control-click did not admit the first press to a fresh reader")
+            }
+            _ = try await captureViewport("early-after-resize", expected: correctedEnding)
+            guard let cold = scene.conversation, cold.id == admitted.id, cold.presented, cold.layoutCommit != beforeResize.commit
+            else { throw ReplayError("Early Control-click lost its admitted visit or reused the obsolete layout") }
+            samples.append(["sameRowEditRecommitted": true, "preparedWhileNonKey": true, "earlyControlClickOpened": true,
+                            "fourLineDraft": presentation.dockDraft.text])
+            try await dismiss()
+#endif
         }
         // Vision can occupy the main thread for an entire fold. Analyze the
         // captured windows once recording and input delivery have finished.
+#if CHIEF_IDLE_READER_REPLAY
+        _ = try await idleReader("before covering the window")
+        let cover = NSWindow(contentRect: window.frame.insetBy(dx: -24, dy: -24), styleMask: [.borderless],
+            backing: .buffered, defer: false)
+        cover.isReleasedWhenClosed = false
+        cover.isOpaque = true
+        cover.backgroundColor = .windowBackgroundColor
+        cover.level = .floating
+        cover.orderFrontRegardless()
+        defer { cover.close() }
+        try await wait("Covered window kept its idle reader", timeout: .seconds(8)) {
+            !window.occlusionState.contains(.visible) && scene.idleConversationLayout == nil && nativeTranscript() == nil
+        }
+        let releaseDeadline = ContinuousClock.now + .seconds(3)
+        while await client.latestConversationReaders() > 0 {
+            guard ContinuousClock.now < releaseDeadline else { throw ReplayError("Covered window kept its conversation subscription") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        samples.append(["windowHiddenReleasedReader": true, "activeLatestSubscriptions": 0])
+#endif
         for viewport in viewports {
             let png = directory.appending(path: "conversation-\(viewport.visit).png")
-            let last = try recognizedLines(in: png, languages: ["en-US"]).first { $0.text.contains(ending) }
+            let last = try recognizedLines(in: png, languages: ["en-US"]).first { $0.text.contains(viewport.ending) }
             let size = viewport.windowSize
             let lastFrame = last.map { CGRect(x: $0.frame.minX * size.width, y: $0.frame.minY * size.height,
                 width: $0.frame.width * size.width, height: $0.frame.height * size.height) }
@@ -1008,7 +1242,7 @@ private final class WheelSample: NSEvent {
     }
 
     private func focusReplayWindow(_ window: NSWindow) async throws {
-        guard !window.isKeyWindow else { return }
+        guard !window.isKeyWindow || !NSApp.isActive else { return }
         // LaunchServices may leave the user's existing workspace in front
         // during a replay. Reopen only this unique replay bundle.
         let configuration = NSWorkspace.OpenConfiguration()
@@ -1019,7 +1253,7 @@ private final class WheelSample: NSEvent {
         guard app.processIdentifier == getpid() else { throw ReplayError("Unexpected replay activation target") }
         window.makeKeyAndOrderFront(nil)
         let deadline = ContinuousClock.now + .seconds(3)
-        while !window.isKeyWindow {
+        while !window.isKeyWindow || !NSApp.isActive {
             guard ContinuousClock.now < deadline else {
                 throw ReplayError("Replay window could not acquire focus, policy=\(NSApp.activationPolicy().rawValue), frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")")
             }
@@ -1443,14 +1677,14 @@ private final class WheelSample: NSEvent {
                   storage.markdownPlainText() == prefix + shown else {
                 throw ReplayError("Incorrect displayed web message in \(surface): \(messageView()?.textStorage?.markdownPlainText() ?? "missing")")
             }
-            var links: [(MarkdownLinkAttachment, NSRange)] = []
+            var links: [(url: URL, title: String, usesGlass: Bool, range: NSRange)] = []
             storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-                if let link = value as? MarkdownLinkAttachment, case .web = link.kind { links.append((link, range)) }
+                if let link = value as? MarkdownLinkAttachment, case .web = link.kind { links.append((link.url, link.title, link.usesGlass, range)) }
             }
-            guard links.map({ $0.0.url.absoluteString }) == expected, links.map({ $0.0.title }) == titles else {
+            guard links.map({ $0.url.absoluteString }) == expected, links.map({ $0.title }) == titles else {
                 throw ReplayError("Incorrect web capsule titles or targets in \(surface)")
             }
-            guard links.allSatisfy({ $0.0.usesGlass == (surface == "notification") }) else {
+            guard links.allSatisfy({ $0.usesGlass == (surface == "notification") }) else {
                 throw ReplayError("Incorrect web capsule surface in \(surface)")
             }
             let webKind = workspace.locale.text("网页链接", "Web link")
@@ -1462,11 +1696,11 @@ private final class WheelSample: NSEvent {
                 }
                 return text.convert(CGPoint(x: rect.minX + rect.width * fraction, y: rect.midY), to: nil)
             }
-            for (link, range) in links {
-                let center = try point(in: range)
+            for link in links {
+                let center = try point(in: link.range)
                 let screenPoint = window.convertPoint(toScreen: center)
                 guard buttons.contains(where: { $0.label == "\(webKind) · \(link.title)" && $0.frame.contains(screenPoint) }),
-                      storage.attribute(.toolTip, at: range.location, effectiveRange: nil) as? String == link.url.absoluteString else {
+                      storage.attribute(.toolTip, at: link.range.location, effectiveRange: nil) as? String == link.url.absoluteString else {
                     throw ReplayError("Missing web capsule label or URL hint in \(surface): \(link.title)")
                 }
             }
@@ -1480,18 +1714,18 @@ private final class WheelSample: NSEvent {
                 NSApp.postEvent(event, atStart: false)
             }
             let count = openedMessageURLs.count
-            let first = try point(in: links[0].1, at: 0.2)
-            let second = try point(in: links[1].1, at: 0.8)
+            let first = try point(in: links[0].range, at: 0.2)
+            let second = try point(in: links[1].range, at: 0.8)
             try post(.leftMouseDown, at: first)
             try post(.leftMouseDragged, at: second)
             try post(.leftMouseUp, at: second)
             try await wait("Drag failed to select across links in " + surface) {
                 let selected = text.selectedRange()
-                return selected.location <= links[0].1.location && NSMaxRange(selected) >= NSMaxRange(links[1].1)
+                return selected.location <= links[0].range.location && NSMaxRange(selected) >= NSMaxRange(links[1].range)
             }
             guard openedMessageURLs.count == count else { throw ReplayError("Selecting opened a link in " + surface) }
             for (index, link) in links.enumerated() {
-                let center = try point(in: link.1)
+                let center = try point(in: link.range)
                 try post(.leftMouseDown, at: center)
                 try post(.leftMouseUp, at: center)
                 try await wait("Missing web handoff in " + surface) { openedMessageURLs.count == count + index + 1 }
@@ -1818,7 +2052,6 @@ private final class WheelSample: NSEvent {
         try await postScroll(window, tagPoint, y: 0, phase: .ended)
         guard tags.contentView.bounds.minX != tagOffset, camera.scrollOffset == startOffset else { throw ReplayError("The overflowing tags lost horizontal scrolling") }
 
-        try cacheConversationPages()
         try await postScroll(window, barPoint, y: 10, phase: .began)
         guard !scene.conversationOpen else { throw ReplayError("A subthreshold contact opened the conversation") }
         try await postScroll(window, barPoint, y: 30, phase: .changed)

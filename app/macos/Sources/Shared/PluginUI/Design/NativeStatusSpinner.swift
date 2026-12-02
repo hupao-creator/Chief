@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The Codex status ring, with its quarter-turn highlight owned by the compositor.
 public struct NativeStatusSpinner: View {
+    static let revolution: TimeInterval = 0.8
     public var size: CGFloat
     public var lineWidth: CGFloat
     @Environment(\.scenePhase) private var scenePhase
@@ -110,10 +111,10 @@ private final class SpinnerView: NSView {
             let animation = CABasicAnimation(keyPath: "transform.rotation.z")
             animation.fromValue = Double.pi * 0.75
             animation.toValue = Double.pi * 0.75 - 2 * Double.pi
-            animation.duration = 0.8
+            animation.duration = NativeStatusSpinner.revolution
             animation.repeatCount = .infinity
             animation.timingFunction = CAMediaTimingFunction(name: .linear)
-            let phase = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8)
+            let phase = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: NativeStatusSpinner.revolution)
             animation.beginTime = arc.convertTime(CACurrentMediaTime(), from: nil) - phase
             arc.add(animation, forKey: "spin")
         } else if !active {

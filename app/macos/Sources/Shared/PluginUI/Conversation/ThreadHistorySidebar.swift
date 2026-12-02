@@ -27,6 +27,8 @@ struct ThreadHistorySidebar: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovered: JSONText?
+    @State private var hoverPreview = false
+    @State private var revealTask: Task<Void, Never>?
     @State private var keyboardPreview = false
     @State private var dismissTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
@@ -38,7 +40,7 @@ struct ThreadHistorySidebar: View {
     @FocusState private var keyboardFocused: Bool
 
     private var focused: JSONText? { keyboardFocused ? keyboardRow : nil }
-    private var preview: JSONText? { hovered ?? (keyboardPreview ? focused : nil) }
+    private var preview: JSONText? { hoverPreview ? hovered : (keyboardPreview ? focused : nil) }
     private var maximumHitWidth: CGFloat { agentDetail ? 24 : Self.inlineHitWidth }
     private var hitWidth: CGFloat { min(maximumHitWidth, availableMargin) }
     private var leadingInset: CGFloat { min(4, availableMargin - hitWidth) }
@@ -121,7 +123,9 @@ struct ThreadHistorySidebar: View {
         .accessibilityLabel(localize("对话目录"))
         .accessibilityValue(focused.flatMap { id in rows.first { $0.id == id } }.map { agentDetail ? $0.executionTitle : $0.execution?.prompt ?? "" } ?? "")
         .accessibilityHint(localize("使用上下方向键选择轮次，按回车阅读"))
-        .nativeReadingObservation("state", role: "history.sidebar", value: observation)
+        // During a page return SwiftUI can briefly deliver the parent scope.
+        // Both controls use "state", so only publish the index inside its own scope.
+        .nativeReadingObservation("state", role: "history.sidebar", value: observation, inScope: "sidebar")
         .padding(.leading, leadingInset)
     }
 
@@ -225,15 +229,25 @@ struct ThreadHistorySidebar: View {
         dismissTask?.cancel(); dismissTask = nil
         keyboardPreview = false
         hovered = id
+        guard !hoverPreview else { return }
+        revealTask?.cancel()
+        revealTask = Task { @MainActor in
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            guard hovered == id else { return }
+            hoverPreview = true
+            revealTask = nil
+        }
     }
     private func dismissHover(_ id: JSONText) {
         guard hovered == id else { return }
+        revealTask?.cancel(); revealTask = nil
         dismissTask?.cancel()
         dismissTask = Task { @MainActor in
             // Exit can precede the neighboring region's enter in AppKit's
             // tracking delivery. Re-entry cancels this specific dismissal.
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             guard hovered == id else { return }
+            hoverPreview = false
             hovered = nil
             dismissTask = nil
         }
@@ -243,6 +257,8 @@ struct ThreadHistorySidebar: View {
         keyboardPreview = false
     }
     private func clearHover() {
+        revealTask?.cancel(); revealTask = nil
+        hoverPreview = false
         dismissTask?.cancel(); dismissTask = nil
         hovered = nil
     }

@@ -16,29 +16,35 @@ public struct NativeMokuDispatch: Equatable, Sendable {
     public let error: String?
 
     init?(operation: JSONValue, executionIsActive: Bool) {
-        guard operation["name"]?.stringValue == "create_thread",
-              let target = operation["arguments"]?["target"]?.objectValue, target.count == 1,
-              let selected = target.first, selected.value.objectValue != nil,
-              Self.text(.string(selected.key)) != nil else { return nil }
-        let arguments = operation["arguments"], options = selected.value, result = operation["result"]
+        guard operation["name"]?.stringValue == "create_thread" else { return nil }
+        let arguments = operation["arguments"], result = operation["result"]
+        let completed = operation["completedAt"]?.numberValue != nil
+        let startedID = completed && operation["isError"]?.boolValue != true && result?["ok"]?.boolValue == true
+            ? Self.text(result?["threadId"]) : nil
+        self.init(target: arguments?["target"], pending: !completed && executionIsActive, startedID: startedID,
+                  prompt: arguments?["prompt"]?.stringValue, error: Self.text(result?["error"]))
+    }
+
+    init?(conversation value: JSONValue) {
+        self.init(target: value["target"], pending: value["pending"] == .bool(true),
+                  startedID: Self.text(value["startedThreadId"]))
+    }
+
+    private init?(target: JSONValue?, pending: Bool, startedID: String?, prompt: String? = nil, error: String? = nil) {
+        guard let target = target?.objectValue, target.count == 1, let selected = target.first,
+              selected.value.objectValue != nil, Self.text(.string(selected.key)) != nil else { return nil }
         harnessID = selected.key
-        prompt = arguments?["prompt"]?.stringValue
+        let options = selected.value
+        self.prompt = prompt
         // Use the selected target's public fields without inventing defaults.
         model = Self.text(options["model"])
         provider = Self.text(options["provider"])
         if let mode = Self.text(options["thinking"]?["mode"]) {
             thinking = mode == "effort" ? Self.text(options["thinking"]?["effort"]) : mode
         } else { thinking = nil }
-        let completed = operation["completedAt"]?.numberValue != nil
-        let startedID = Self.text(result?["threadId"])
-        if !completed && executionIsActive {
-            phase = .dispatching
-        } else if completed, operation["isError"]?.boolValue != true,
-                  result?["ok"]?.boolValue == true, startedID != nil {
-            phase = .started
-        } else { phase = .failed }
-        threadID = phase == .started ? startedID : nil
-        error = phase == .failed ? Self.text(result?["error"]) : nil
+        phase = startedID != nil ? .started : pending ? .dispatching : .failed
+        threadID = startedID
+        self.error = phase == .failed ? error : nil
     }
 
     public func sentence(chinese: Bool) -> String {

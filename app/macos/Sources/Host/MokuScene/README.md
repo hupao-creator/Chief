@@ -88,19 +88,22 @@ reserved content seat as described below. During a phase change the outgoing
 status fades through clear before the next label appears in the same seat.
 
 Moku’s Dock (idle, landing, composer, conversation, Talk and dispatch) and its interaction
-panel use a dark SwiftUI environment.
+panel use a dark SwiftUI environment. The Dock supplies that scheme at the
+horizontal travel host so the composer and inline link capsules resolve their
+foreground colors against the charcoal Bar even in a light Overview window.
 Settings inherits the Dock’s dark environment. Onboarding follows the system. Settings uses the
 opaque native window background, including with Reduce Transparency. The
 illustrations have their own [Liquid Glass panels](../Settings/README.md).
 The resident eyes travel into the reserved header seat during expansion and
 follow that seat when the Settings shell scrolls in a short viewport.
 
-The collapsed Overview Dock is the original 168×44-point eye capsule. Its warm
-capsule material and the conversation’s Regular glass share one persistent native glass node.
-The Bar uses the same glass container and finish with or without a voice entry point.
-The container also hosts the orb during a call. The expanded input uses a dark charcoal gradient
-with a subtle lower rim. Its tint reveals the orb where their surfaces overlap during travel.
-Reduce Transparency makes the input gradient opaque.
+The collapsed Overview Dock is a 168×44-point eye capsule. The resident Bar uses one
+[charcoal glass surface](NativeMokuCapsule.swift) from the eyes through input, Talk,
+dispatch, interventions and expanded conversation. The regular glass, cool tint,
+subtle lower rim and content clip follow the presented capsule bounds. A separate
+intervention panel uses the same surface. Reduce Transparency makes the tint opaque.
+During a call the voice orb shares the glass container and clears the tint only where
+it overlaps the Bar. Settings fades the resident surface into its opaque page background.
 The character's state colors, expressions, blink timing and Settings/onboarding
 handoff and target-gaze animations use the original vector renderer. No Harness
 sphere artwork or palette is loaded. Agent detail retains its actual Harness
@@ -204,7 +207,9 @@ editor. The handoff sends those events in order to the same key window.
 Pointer input, other key commands, loss of the key window and route retirement
 end the handoff.
 
-`inputLeaving` keeps the ordinary closing editor mounted for 420ms to retain
+A secondary click on the Overview Bar during a conversation fold can request a new history visit. Closing immediately hides the outgoing reader and removes its hit and accessibility targets. Its native text views stay mounted through the fold. A reversal can reuse the live reader when its latest page is fitted, stationary and at the end. An earlier page or a scrolled viewport gets a fresh reader. Each visit waits for the native layout commit before presenting. Rail navigation waits until the fold finishes.
+
+`inputLeaving` keeps the ordinary closing editor mounted for the 420ms fold to retain
 its selection. Returning from an Agent conversation to Overview closes the reading
 panel's input gate while the workspace still owns the outgoing draft. The
 composer and its directory suggestions hide at that point. The accepted close starts a 420ms ease-out fold in the reading column.
@@ -318,23 +323,44 @@ The panel fits the current page and its composer. Its maximum height is the smal
 
 An active window prepares the plain Overview editor at its destination width while the ordinary Bar is idle. The folded editor stays disabled, unfocused and hidden from accessibility. Drafts with attachments or directory chips mount on demand.
 
-Each visit subscribes to the newest page when the secondary click opens the Bar.
-While the folded shell begins to widen, a ready page can report its minimum
-height from the bubble insets. After 24 points of travel, or immediately at the
-destination width, the timeline lays out every message at its reading width.
-Execution links reserve their full inline dimensions in that pass. Their native
-glass buttons mount as the row approaches the viewport or accessibility visits
-its text. The measured document height fits the panel up to its cap, and the inset below the final bubble anchors the end of even a reply taller than the window. The reader stays mounted through subsequent size changes until the visit ends.
+An exposed Overview with an available Bar, an idle Chief session and a mounted
+editor prepares one live latest page after 500 ms of stable layout, including
+before the first history visit. The production reader lays out at the final
+width above the measured draft. Its native viewport fits the document up to
+the panel limit and scrolls to the inset below the last bubble. The compact
+shell commits that layout while the reader is transparent and hidden from
+accessibility, with hit testing off and its document controls disabled.
+Preparation leaves the current responder, draft and read
+receipts alone. A visible inactive window can prepare the plain draft and reader
+while another app owns the keyboard. Covering the window or leaving Overview
+releases speculative demand.
+
+A secondary press takes the mounted reader and its native commit when the
+source, page, draft, viewport and text environment still match. Replaying the
+same ready page keeps its decoded messages. Assigning the same draft text
+keeps the history subscription. A changed page, including a correction with
+unchanged row IDs, must fit again. A press during loading or fitting keeps the
+mounted idle reader and its subscription. Before that reader mounts, the
+press starts the latest-page read immediately. The Bar holds its current shape
+until the requested layout commits. Both paths use the same 420 ms expansion. A stationary latest reader
+can also stay in its seat across a completed fold and prepare the compact
+shell for the next press.
+Empty pages, read failures and an offline page without a cached copy open
+with their measured status. Escape cancels a pending visit. The same reader
+stays mounted as the bottom-anchored shell reveals it.
+Execution links reserve their inline dimensions during layout. Their solid
+buttons mount as the row approaches the viewport or accessibility visits its
+text.
 
 The resident eyes stay on the bottom row as they move between the centered capsule and the editor seat. On dismissal to the centered capsule, message and editor ink retire together before the eyes cross the input seat. Expression changes and blinks retain their own clock. The [opening replay and benchmark](../../../../../demos/moku-landing/README.md#chief-bar-opening) measure the reading position, visible response, time to the latest line and pauses during expansion.
 
-Blue user messages appear on the right and neutral Chief Talk messages on the left. Message text is 15 points. Within an exchange, adjacent balloons have 7 points between their bounds for one speaker and 14 points when the speaker changes. Only the last balloon in a run has a tail. A centered local day and time heads each page, each calendar day and each exchange after a gap of at least 15 minutes. The heading uses 12-point light text on a small opaque dark capsule for consistent contrast over both glass and the Reduce Transparency fallback. A new date heading within a page has 20 points of space above it. The message list scrolls vertically. Each balloon exposes its date and time to accessibility and on hover. The visual reference is [Messages on iOS 27](https://support.apple.com/guide/iphone/send-and-reply-to-messages-iph82fb73ba3/27/ios/27).
+Solid blue user messages appear on the right and solid gray Chief messages on the left. Each balloon keeps its fill as it scrolls. Increased Contrast darkens the outgoing blue. Message text is 15 points. Within an exchange, adjacent balloons have 7 points between their bounds for one speaker and 14 points when the speaker changes. Only the last balloon in a run has a tail. A centered local day and time heads each page, each calendar day and each exchange after a gap of at least 15 minutes. The heading uses 12-point light text on a small opaque dark capsule for consistent contrast over both glass and the Reduce Transparency fallback. A new date heading within a page has 20 points of space above it. The message list scrolls vertically. Each balloon exposes its date and time to accessibility and on hover. The visual reference is [Messages on iOS 27](https://support.apple.com/guide/iphone/send-and-reply-to-messages-iph82fb73ba3/27/ios/27).
 
 On the newest page, a live running Chief execution shows a small incoming balloon with three gently rising dots below the messages. The indicator leaves the layout when the execution stops running or the Runtime becomes unavailable. It belongs to the scroll document and uses the same end-following and reading-position rules as the message rows. It has its own accessibility label and no message ID, date or history entry.
 
 Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Return, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. Escape or an outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
 
-Dispatch status is informational; clicking it does not open a detail sheet.
+Each visible `create_thread` operation has one incoming status bubble. The mounted page updates that bubble when the admission receipt arrives. Reopening reads the saved outcome and requested configuration under the same audit ID. The compact Bar’s presentation deadline only affects the notice.
 
 The compact Bar samples the five stages in [MokuRunningStory](../Moku/MokuRunningStory.swift)
 on its visible display clock. The three 5-point dots pulse in turn for 2,800ms
@@ -350,7 +376,7 @@ fade to the sampled ink. Reversing a fade or replacing a visible run preserves
 the current phase. Retiring dots keep their last contour until fully hidden.
 Pausing freezes both the eyes and the dots.
 
-[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Ordinary expression changes take 420ms and running/thinking handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Same-segment text updates keep their current role. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
+[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 420ms. Ordinary expression changes take 420ms and running/thinking handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Same-segment text updates keep their current role. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
 
 Static character targets are cached until their input changes. Core Animation plays the 320ms blink on the original 4.2-second wall-clock phase. Its path keyframes trace the original sine down to 9% height and back to open; corner radii use the original eye shape at each height. The display link stays asleep throughout an idle blink. The
 [first-run handoff](../Onboarding/README.md) schedules a single blink on the

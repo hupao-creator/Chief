@@ -252,6 +252,11 @@ private struct Controls: View {
                 model.sendReplay = replay
                 model.draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }),
                     persistence: replay.persistence)
+                // Mount the pinned editor directly. An Overview editor can be
+                // detached between two native events during the route handoff.
+                model.scene.readingPanelVisible = true
+                model.scene.overviewVisible = false
+                model.scene.setComposerContext(model.draft, opensInput: true, keepsInputOpen: true, autofocus: false)
             } else {
                 model.thread = false
                 model.running = false
@@ -273,7 +278,7 @@ private struct Controls: View {
             Task {
                 do {
                     if let replay = model.sendReplay {
-                        try await replay.run(window: window, scene: model.scene, draft: model.draft)
+                        try await replay.run(window: window, draft: model.draft)
                     } else {
                         try await captureCollapse(window: window, scene: model.scene, selectExecution: {
                             model.scene.setComposerContext(model.draft, opensInput: true, keepsInputOpen: true,

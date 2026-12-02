@@ -35,11 +35,7 @@ struct VoiceDock: ViewModifier {
     let voice: VoiceDockControls?
     let scene: NativeMokuSceneState
     let pressArea: VoiceBarPress.Area?
-    let conversation: Bool
-    let inputFinish: Bool
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Namespace private var glass
     @State private var mounted = false
     @State private var separated = false
 
@@ -55,7 +51,7 @@ struct VoiceDock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { if !scene.settingsOpen { material } }
+            .background { material.opacity(scene.settingsExpanded ? 0 : 1) }
             .overlay { press }
             .overlay(alignment: .trailing) { orbButton }
             .accessibilityActions {
@@ -85,59 +81,26 @@ struct VoiceDock: ViewModifier {
             OrbButton(voice: voice, language: language)
                 .frame(width: Self.diameter, height: Self.diameter)
                 .nativeCanvasNavigationRegion(in: scene.swipeRegions.voice)
-                .offset(x: separated ? Self.diameter + Self.gap : 0)
+                .offset(x: orbTravel)
         }
     }
 
+    private var orbTravel: CGFloat { separated ? Self.diameter + Self.gap : 0 }
+
     private var material: some View {
-        GeometryReader { bar in
-            let width = bar.size.width, height = bar.size.height
-            let orbOffset = width + (separated ? Self.gap : -Self.diameter)
-            GlassEffectContainer(spacing: 14) {
-                ZStack(alignment: .leading) {
-                    Color.clear.frame(width: width, height: height)
-                        .glassEffect(opaque ? .identity : conversation ? .regular : .clear.interactive(),
-                                     in: .rect(cornerRadius: NativeMokuCapsuleLayout.cornerRadius))
-                        .glassEffectID("chief", in: glass)
-                        .glassEffectTransition(.matchedGeometry)
-                        .overlay {
-                            if !inputFinish {
-                                NativeMokuCapsuleFinish(opaque: opaque)
-                                    .opacity(conversation && !opaque ? 0 : 1)
-                            }
-                        }
-                    if mounted {
-                        Circle().fill(opaque ? Color(white: 0.25) : .clear)
-                            .frame(width: Self.diameter, height: Self.diameter)
-                            .glassEffect(opaque ? .identity : .clear.tint(.blue.opacity(0.16)), in: .circle)
-                            .glassEffectID("voice", in: glass)
-                            .glassEffectTransition(.matchedGeometry)
-                            .overlay {
-                                if let voice, voice.phase.connected {
-                                    VoiceOrb(phase: voice.phase, microphoneMuted: voice.microphoneMuted, levels: voice.levels)
-                                        .opacity(separated ? 1 : 0)
-                                }
-                            }
-                            .offset(x: orbOffset)
+        // The container occupies exactly the presented Bar. Offsetting the orb
+        // from its trailing edge reserves no second layout width during a fold.
+        NativeMokuCapsuleGlass(orbPlacement: mounted ? (Self.diameter, orbTravel) : nil) { glass, opaque in
+            Circle().fill(opaque ? Color(white: 0.25) : .clear)
+                .glassEffect(opaque ? .identity : .clear.tint(.blue.opacity(0.16)), in: .circle)
+                .glassEffectID("voice", in: glass)
+                .glassEffectTransition(.matchedGeometry)
+                .overlay {
+                    if let voice {
+                        VoiceOrb(phase: voice.phase, microphoneMuted: voice.microphoneMuted, levels: voice.levels)
+                            .opacity(separated ? 1 : 0)
                     }
                 }
-                .frame(width: width + Self.gap + Self.diameter, height: height, alignment: .leading)
-            }
-            .overlay(alignment: .leading) {
-                if inputFinish {
-                    NativeMokuCapsuleFinish(opaque: opaque, input: true)
-                        .frame(width: width, height: height)
-                        .overlay(alignment: .leading) {
-                            if mounted {
-                                // Reveal the native orb through the editor tint during overlap.
-                                Circle().frame(width: Self.diameter, height: Self.diameter)
-                                    .offset(x: orbOffset)
-                                    .blendMode(.destinationOut)
-                            }
-                        }
-                        .compositingGroup()
-                }
-            }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
     }

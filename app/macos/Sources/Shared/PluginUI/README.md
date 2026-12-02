@@ -610,7 +610,7 @@ darker ink. Hover extends the pointed mark to 24pt and its three neighbors on
 either side to 20, 16 and 13pt in order of distance. The hit areas and row
 positions stay fixed. A margin narrower than 24pt scales all lengths together.
 Pointer hover and keyboard navigation both open the title and answer preview.
-Only pointer hover extends the marks.
+The first pointer preview waits 350ms. Neighboring marks update the open preview immediately. Keyboard navigation shows the chosen preview immediately. Only pointer hover extends the marks. The mounted conversation exposes its route and selected row throughout a return from history to the current turn.
 The answer wraps naturally to at most three lines, with the title and timestamp
 remaining visible; shorter answers do not reserve unused lines.
 Back restores focus to the current run's mark with the preview closed. The
@@ -1196,7 +1196,8 @@ Internal execution URLs are admitted by the shared Markdown parser but dispatche
 only through an explicitly supplied typed execution callback. Chief messages use the same [inline TextKit capsule](Reading/NativeMarkdownLinkCapsule.swift) for web and execution links in both conversation directions and the compact Bar. [Message link parsing](Reading/NativeMessageText.swift) uses the shared Markdown source map for link syntax and preserves the surrounding prose. TextKit owns inline layout and selection. An attachment anchors the text selection when a drag starts on a capsule. Each capsule is a single accessible button with a globe for a web link or the Harness icon for an execution. Copying a selected web capsule preserves its address or label as text and its destination in rich text.
 In Chief conversation history, TextKit measures the inline seat with the full
 page. Each message creates its native capsule controls when it comes within one
-viewport of the reader or accessibility requests its children. Admitted controls
+viewport of the reader or accessibility requests its children in an enabled
+reader. A disabled TextKit view declines focus and child accessibility requests. Admitted controls
 remain with the mounted message, including during selection and scrolling.
 
 Timeline anchors retain document coordinates through nested rows. If a requested
@@ -1579,7 +1580,7 @@ Content admission is separate: Agent Browser suppresses its native page while th
 waits for current HTML readiness plus 200ms.
 Those existing gates, document loading, Browser loading
 and annotation indicators, 220ms Report navigation retraction, the resident Dock's
-620ms response spring and the sequential 380ms fold / 420ms execution scroll retain
+420ms Overview fold and the sequential 380ms fold / 420ms execution scroll retain
 their own sequencing policies. External pages keep their
 authored animations. No web content, native suppression, focus, media or navigation
 policy is changed to force content to appear before it is ready.

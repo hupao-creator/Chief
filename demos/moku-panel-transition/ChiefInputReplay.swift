@@ -211,7 +211,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         selection = urls
         let previous = pickerVisits
         // The capsule can still be travelling after Return or a chip-strip resize.
-        // Deliver the window-local click after its 420ms transition settles.
+        // Deliver the window-local click after its Overview fold settles.
         try await Task.sleep(for: .milliseconds(500))
         let editor = try await focusEditor()
         let deadline = ContinuousClock.now + .seconds(4)

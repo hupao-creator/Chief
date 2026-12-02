@@ -1,26 +1,40 @@
 import ChiefCore
 import SwiftUI
 
+struct NativeMokuConversationAtLatestEnd: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct NativeMokuConversationTimeline: View {
+    static let messageFontSize: CGFloat = 15
     static let bubbleVerticalInset: CGFloat = 7
     let page: NativeMokuConversationPage
     let showsTyping: Bool
     var workspace: NativeWorkspaceModel?
+    let maximumHeight: CGFloat
+    let revision: NativeMokuConversationRevision?
+    let interactive: Bool
     let showEarlier: (JSONText) -> Void
     let showNewer: (() -> Void)?
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
-    @Namespace private var viewport
     // Target the inset below the last bubble when the timeline first mounts.
     @State private var position = ScrollPosition(id: TimelineEnd.bottom, anchor: .bottomLeading)
     @State private var atBottom = true
+    @State private var viewport: ReadingViewport?
     @State private var scrolling = false
 
     private struct ReadingViewport: Equatable {
-        let height: CGFloat
+        let size: CGSize
         let documentHeight: CGFloat
         let nearEnd: Bool
         let atEnd: Bool
+
+        func fitted(width: CGFloat, maximumHeight: CGFloat) -> Bool {
+            width > 0 && abs(size.width - width) <= 1 && documentHeight > 0 && atEnd
+                && abs(size.height - min(maximumHeight, documentHeight)) <= 1
+        }
     }
     private enum TimelineEnd: Hashable { case bottom }
 
@@ -29,6 +43,7 @@ struct NativeMokuConversationTimeline: View {
     var body: some View {
         GeometryReader { bounds in
             let width = bounds.size.width
+            let fittedLatest = showNewer == nil && !scrolling && viewport?.fitted(width: width, maximumHeight: maximumHeight) == true
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -37,7 +52,7 @@ struct NativeMokuConversationTimeline: View {
                                 .accessibilityIdentifier("moku-conversation-earlier")
                         }
                         ForEach(page.messages.enumerated(), id: \.element.id) { index, message in
-                            row(message, at: index, width: width, height: bounds.size.height)
+                            row(message, at: index, width: width)
                         }
                         if showsTyping {
                             ConversationTypingBubble(chinese: chinese)
@@ -50,6 +65,8 @@ struct NativeMokuConversationTimeline: View {
                         }
                         Color.clear.frame(height: 12).id(TimelineEnd.bottom)
                     }
+                    // Keep the scroll container mounted while its document controls are inactive.
+                    .disabled(!interactive)
                     .scrollTargetLayout()
                     .frame(width: width, alignment: .leading)
                     .padding(.top, 12)
@@ -61,13 +78,16 @@ struct NativeMokuConversationTimeline: View {
                 .scrollPosition($position)
                 .onScrollGeometryChange(for: ReadingViewport.self) { geometry in
                     let gap = geometry.contentSize.height - geometry.visibleRect.maxY
-                    return ReadingViewport(height: geometry.containerSize.height, documentHeight: geometry.contentSize.height,
+                    return ReadingViewport(size: geometry.containerSize, documentHeight: geometry.contentSize.height,
                                            nearEnd: gap < 24, atEnd: gap <= 1)
                 } action: { before, after in
-                    let resized = before.height != after.height || before.documentHeight != after.documentHeight
+                    // The scroll view must have fitted the actual document and placed
+                    // its end before the Dock reveals this same mounted reader.
+                    viewport = after
+                    let resized = before.size != after.size || before.documentHeight != after.documentHeight
                     // Layout can change the gap before the native offset settles. Only a reader
                     // moving through the document gives up following the latest reply.
-                    if !scrolling, before.nearEnd, after.height < before.height {
+                    if !scrolling, before.nearEnd, after.size.height < before.size.height {
                         position.scrollTo(edge: .bottom)
                     } else if scrolling || (!resized && position.isPositionedByUser) {
                         atBottom = after.nearEnd
@@ -78,15 +98,16 @@ struct NativeMokuConversationTimeline: View {
                 .onScrollPhaseChange { _, phase in
                     scrolling = phase == .tracking || phase == .interacting || phase == .decelerating
                 }
+                .preference(key: NativeMokuConversationAtLatestEnd.self, value: fittedLatest)
+                .preference(key: NativeMokuConversationFit.self, value: fittedLatest ? revision : nil)
                 .onChange(of: page.messages.last?.id) { _, last in
                     if atBottom, last != nil { proxy.scrollTo(TimelineEnd.bottom, anchor: .bottomLeading) }
                 }
             }
         }
-        .coordinateSpace(name: viewport)
     }
 
-    private func row(_ message: NativeMokuConversationPage.Message, at index: Int, width: CGFloat, height: CGFloat) -> some View {
+    private func row(_ message: NativeMokuConversationPage.Message, at index: Int, width: CGFloat) -> some View {
         let previous = index > 0 ? page.messages[index - 1] : nil
         let starts = previous.map { startsPeriod(message, after: $0) } ?? true
         let bubbleSpacing: CGFloat = previous?.fromUser == message.fromUser ? 7 : 14
@@ -99,8 +120,7 @@ struct NativeMokuConversationTimeline: View {
                     .frame(width: width)
                     .padding(.top, index == 0 ? 2 : 20).padding(.bottom, 8)
             }
-            ConversationBubble(message: message, tail: tail, viewport: viewport,
-                               viewportHeight: height, chinese: chinese, workspace: workspace)
+            ConversationBubble(message: message, tail: tail, chinese: chinese, workspace: workspace)
                 .frame(maxWidth: max(1, (width - 28) * 0.76),
                        alignment: message.fromUser ? .trailing : .leading)
                 .padding(.horizontal, 14)
@@ -147,20 +167,25 @@ struct NativeMokuConversationTimeline: View {
 private struct ConversationBubble: View {
     let message: NativeMokuConversationPage.Message
     let tail: Bool
-    let viewport: Namespace.ID
-    let viewportHeight: CGFloat
     let chinese: Bool
     let workspace: NativeWorkspaceModel?
     @Environment(\.colorSchemeContrast) private var contrast
+
+    private var outgoingColor: Color {
+        contrast == .increased ? Color(red: 0, green: 0.27, blue: 0.67) : Color(red: 0.02, green: 0.42, blue: 0.84)
+    }
 
     var body: some View {
         let user = message.fromUser
         let shape = ConversationBalloon(outgoing: user, tail: tail)
         let speaker = user ? (chinese ? "你" : "You") : "Chief"
         let content = message.content
-        let spoken = ([speaker, content.hasLinks || message.failure != nil ? "" : message.text] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
+        let status = message.dispatch.map { [$0.sentence(chinese: chinese), $0.configuration].filter { !$0.isEmpty }.joined(separator: ", ") }
+        let spoken = ([speaker, status ?? (content.hasLinks || message.failure != nil ? "" : message.text)] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
         VStack(alignment: .leading, spacing: 4) {
-            if let failure = message.failure {
+            if let dispatch = message.dispatch {
+                NativeMokuDispatchContent(dispatch: dispatch, harness: try? workspace?.plugins.harnesses.require(dispatch.harnessID))
+            } else if let failure = message.failure {
                 NativeMokuFailureContent(failure: failure, workspace: workspace, chinese: chinese)
             } else if !message.text.isEmpty {
                 if content.hasLinks {
@@ -172,26 +197,11 @@ private struct ConversationBubble: View {
                 Label(message.attachments[i], systemImage: "paperclip").font(.callout).lineLimit(2)
             }
         }
-        .font(.system(size: 15))
+        .font(.system(size: NativeMokuConversationTimeline.messageFontSize))
         .foregroundStyle(Color.white)
         .padding(.horizontal, 13).padding(.vertical, NativeMokuConversationTimeline.bubbleVerticalInset)
         .padding(.bottom, tail ? ConversationBalloon.tailHeight : 0)
-        .background {
-            if user {
-                // All outgoing balloons sample the same top-to-bottom wash in the viewport.
-                GeometryReader { geo in
-                    let y = geo.frame(in: .named(viewport)).minY
-                    let height = max(1, geo.size.height)
-                    let colors = contrast == .increased
-                        ? [Color(red: 0.04, green: 0.39, blue: 0.79), Color(red: 0, green: 0.27, blue: 0.67)]
-                        : [Color(red: 0.33, green: 0.74, blue: 0.99), Color(red: 0.02, green: 0.50, blue: 1)]
-                    shape.fill(LinearGradient(colors: colors, startPoint: .init(x: 0.5, y: -y / height),
-                                              endPoint: .init(x: 0.5, y: (viewportHeight - y) / height)))
-                }
-            } else {
-                shape.fill(ConversationBalloon.incomingColor)
-            }
-        }
+        .background(shape.fill(user ? outgoingColor : ConversationBalloon.incomingColor))
         .help(Text(message.date, format: .dateTime))
         .accessibilityElement(children: content.hasLinks || message.failure != nil ? .contain : .ignore)
         .accessibilityAddTraits(content.hasLinks || message.failure != nil ? [] : .isStaticText)
@@ -231,7 +241,7 @@ private struct ConversationTypingBubble: View {
 
 /// The terminal tail turns down from inside the lower corner and stays within the balloon's width.
 private struct ConversationBalloon: Shape {
-    static let incomingColor = Color(red: 0.19, green: 0.19, blue: 0.20)
+    static let incomingColor = Color(red: 0.25, green: 0.25, blue: 0.27)
     static let tailHeight: CGFloat = 5.5
     let outgoing: Bool
     let tail: Bool

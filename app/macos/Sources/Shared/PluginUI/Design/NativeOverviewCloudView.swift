@@ -197,13 +197,13 @@ final class NativeOverviewCloudSurface: NSView {
 
     private func intensity(at now: TimeInterval) -> Double {
         guard let fade else { return targetIntensity }
-        let progress = (now - fade.startedAt) / 0.4
+        let progress = (now - fade.startedAt) / NativeOverviewCloudInput.fadeDuration
         return fade.from + (fade.to - fade.from) * UnitCurve.easeInOut.value(at: progress)
     }
 
     private func refreshDriver() {
         let now = CACurrentMediaTime()
-        if let fade, now - fade.startedAt >= 0.4 { self.fade = nil }
+        if let fade, now - fade.startedAt >= NativeOverviewCloudInput.fadeDuration { self.fade = nil }
         guard renderer != nil, !colors.isEmpty, intensity(at: now) > 0 || fade != nil else {
             clearSurface(); renderer?.pause(); return
         }

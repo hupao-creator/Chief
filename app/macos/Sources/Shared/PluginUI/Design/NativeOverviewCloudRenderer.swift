@@ -51,6 +51,7 @@ struct NativeOverviewCloudFrame: Sendable {
 /// Value-only input admitted on the main actor. No view or environment lookup is
 /// allowed from the render driver; color resolution remains at the UI boundary.
 struct NativeOverviewCloudInput: Sendable {
+    static let fadeDuration: TimeInterval = 0.4
     let palette: NativeCloudPalette
     let colors: [SIMD4<Float16>]
     let colorScheme: ColorScheme
@@ -64,7 +65,7 @@ struct NativeOverviewCloudInput: Sendable {
     let fadeStartedAt: TimeInterval?
 
     func sample() -> (frame: NativeOverviewCloudFrame, continues: Bool) {
-        let progress = fadeStartedAt.map { min(1, max(0, (CACurrentMediaTime() - $0) / 0.4)) } ?? 1
+        let progress = fadeStartedAt.map { min(1, max(0, (CACurrentMediaTime() - $0) / Self.fadeDuration)) } ?? 1
         let value = fadeFrom.map { $0 + (targetIntensity - $0) * UnitCurve.easeInOut.value(at: progress) }
             ?? targetIntensity
         let time = animates ? Date().timeIntervalSince(startedAt) : frozenMotionTime

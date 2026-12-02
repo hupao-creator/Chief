@@ -11,8 +11,20 @@ identity handoff when its anchors are available. The Report
 admits the cited execution after its document and sidebar layout are ready.
 The bottom Chief Dock opens and closes its Overview input over 420ms,
 carrying the eyes and Stop button with the shell. A semantic tag on the left of
-Overview uses the same smooth, zero-extra-bounce timing to reveal and hide its
+Overview uses the same smooth, zero-extra-bounce animation to reveal and hide its
 name. [Overview filters](../app/macos/Sources/Host/Overview/README.md#tags-and-filter-transitions) · [Dock and composer](../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer)
+
+The conversation contents index waits 350ms on the first mark and switches
+directly as the pointer moves along neighboring marks. Settings description
+hints use a 120ms fade. macOS owns standard help tags, menus,
+popovers and window animations. Embedded web pages and Report cover artwork
+supply their own motion. Browser annotation pulses, loading loops, character
+performances and the one-time skillet handoff have independent clocks.
+
+Panel timings start when the destination is ready. A full workflow can include
+layout, focus, and several successive movements. The [Chief Bar window replay](../demos/moku-landing/README.md#chief-bar-opening)
+checks the latest line on first open, reopen and interruption. Its companion
+benchmark measures time from secondary click to the visible response and readable text.
 
 Application-owned animations use their authored curves and completion gates.
 Visibility, focus, occlusion, offscreen state, explicit pause, drag/resize and

@@ -75,12 +75,9 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         print("Passed Agent Return, continued typing and composition, Overview return and late rejection with preserved focus and drafts.")
     }
 
-    func run(window: NSWindow, scene: NativeMokuSceneState, draft: NativeComposerDraft) async throws {
+    func run(window: NSWindow, draft: NativeComposerDraft) async throws {
         try require(!window.canBecomeKey && window.ignoresMouseEvents, "Replay panel accepts session input")
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        scene.readingPanelVisible = true
-        scene.overviewVisible = false
-        scene.setComposerContext(draft, opensInput: true, keepsInputOpen: true, autofocus: false)
 
         func find<T: NSView>(_ view: NSView, _ type: T.Type, where matches: (T) -> Bool) -> T? {
             if let found = view as? T, matches(found) { return found }

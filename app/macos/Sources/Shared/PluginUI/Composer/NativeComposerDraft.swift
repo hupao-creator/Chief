@@ -87,7 +87,7 @@ public final class NativeComposerDraft {
     private var operationError: String?
     private var saveError: String?
     public private(set) var isDisposed = false
-    @ObservationIgnored private var editRevision: UInt64 = 0
+    private var editRevision: UInt64 = 0
     @ObservationIgnored private var activeImport: AttachmentImport?
     @ObservationIgnored private let lifetime = PluginLifetime()
     @ObservationIgnored private let services: NativeComposerServices

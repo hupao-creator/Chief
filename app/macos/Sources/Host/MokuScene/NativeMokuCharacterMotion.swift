@@ -151,8 +151,17 @@ struct NativeMokuCharacterPose {
             from = previousPose ?? target(at: clock)
             velocity = previousVelocity ?? from.map { _ in 0 }
             transitionAt = clock
-            duration = previous == nil ? 0
-                : (previous?.running != next.running || wasThinking != isThinking ? 550 : 420)
+            if let previous {
+                if previous.running != next.running || wasThinking != isThinking {
+                    duration = 550
+                } else if previous.focus != next.focus || previous.capsuleSize != next.capsuleSize {
+                    duration = NativeMokuCapsuleLayout.overviewExpansionDuration * 1000
+                } else {
+                    duration = 420
+                }
+            } else {
+                duration = 0
+            }
         }
         framePose = sample(at: clock)
         // Unread replies and interventions change only the two resident

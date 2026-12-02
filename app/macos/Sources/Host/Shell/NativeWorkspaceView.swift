@@ -955,13 +955,15 @@ public final class NativeWorkspacePresentation {
         }
     }
 
-    fileprivate var overviewNavigationAvailable: Bool {
+    fileprivate var overviewBarAvailable: Bool {
         started && scene.overviewVisible && !workspace.stopping && !scene.dockCovered
             && !onboarding.blocksWorkspace && scene.windowVisible && scene.inputInteractionReady
-            && !scene.conversationOpen && !scene.inputLeaving
             && !scene.dockInteractionVisible && moku.interaction == nil
             && !browsingCollection && !messageMotion.active
     }
+
+    fileprivate var overviewInputAvailable: Bool { overviewBarAvailable && !scene.conversationOpen }
+    fileprivate var overviewNavigationAvailable: Bool { overviewInputAvailable && !scene.inputLeaving }
 
     public func perform(_ operation: @escaping () async throws -> Void) {
         workspace.dismissOperationError()
@@ -1142,6 +1144,10 @@ public struct NativeWorkspaceView: View {
                         && !presentation.retainsReportComposer && !presentation.retainsContinuationComposer) } ?? false),
                     interaction: presentation.moku.interaction, interactionIsQuestion: presentation.moku.interactionIsQuestion,
                     presentation: presentation.moku,
+                    overviewAllowsIdleReading: {
+                        presentation.overviewBarAvailable && (presentation.scene.inputOpen || presentation.scene.inputLeaving
+                            || presentation.canvas.interactionPauseReasons.isEmpty)
+                    },
                     openExecution: presentation.openTalkExecution,
                     loadMentionDirectories: detail == nil ? nil : { try await model.services.knownDirectories() },
                     onSend: { submission in
@@ -1246,8 +1252,9 @@ public struct NativeWorkspaceView: View {
                         available: { presentation.overviewNavigationAvailable },
                         canFilter: { !presentation.scene.inputOpen && !presentation.moku.landing && presentation.canvas.interactionPauseReasons.isEmpty },
                         openConversation: {
-                            guard presentation.overviewNavigationAvailable, model.catalog.hasMoku else { return false }
-                            presentation.scene.openConversation()
+                            guard presentation.overviewInputAvailable, presentation.scene.retiringInput != .composer,
+                                  let source = NativeMokuSceneState.ConversationSource(model) else { return false }
+                            presentation.scene.openConversation(source: source)
                             return presentation.scene.conversationOpen
                         },
                         stepRail: { presentation.overview.stepRail(up: $0) },

@@ -127,7 +127,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let columnChanged = previous?.frame != next.frame
-        let duration: TimeInterval = columnChanged ? 0.38 : 0.42
+        let duration: TimeInterval = columnChanged ? NativeSidecardTiming.duration : NativeReadingPageTiming.duration
         let timing = columnChanged
             ? CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
             : abs(delta.y) > 0.01 ? CAMediaTimingFunction(name: .easeInEaseOut)

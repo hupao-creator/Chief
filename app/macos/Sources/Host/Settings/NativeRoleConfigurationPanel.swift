@@ -130,7 +130,6 @@ struct NativeSettingsIllustrationPanel<Content: View>: View {
 /// Settings owns an opaque reading surface even when transparency is available.
 struct NativeSettingsPanelBackground: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius)
-            .fill(Color(nsColor: .windowBackgroundColor))
+        NativeMokuCapsuleLayout.shape.fill(Color(nsColor: .windowBackgroundColor))
     }
 }
