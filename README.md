@@ -57,3 +57,7 @@ Third-party materials retain their licenses and attribution notices, including
 [agent skills](.agents/skills/LICENSE),
 [fonts and icons](app/macos/Sources/Shared/PluginUI/Resources/), and
 [Unicode data](internal/services/taglabel/UNICODE-LICENSE.txt).
+
+## Community
+
+- **[LINUX DO](https://linux.do/)** — A Chinese-language community where developers share projects and learn from each other.

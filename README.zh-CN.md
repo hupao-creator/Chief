@@ -57,3 +57,7 @@ Copyright 2026 hupao-creator.
 [Agent 技能](.agents/skills/LICENSE)、
 [字体和图标](app/macos/Sources/Shared/PluginUI/Resources/)和
 [Unicode 数据](internal/services/taglabel/UNICODE-LICENSE.txt)。
+
+## 社区
+
+- **[LINUX DO](https://linux.do/)** — 分享项目、交流开发经验的中文社区。
