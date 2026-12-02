@@ -1,0 +1,186 @@
+import AppKit
+import QuartzCore
+import SwiftUI
+
+/// A composited alpha mask keeps the original editor, its native responder,
+/// coordinate spaces and accessibility children in their SwiftUI hierarchy.
+struct NativeMokuInkMask: NSViewRepresentable {
+    let opacity: CGFloat
+    var duration = 0.12
+    var delay = 0.0
+    var easeOut = false
+    var appearsFromClear = false
+    var overviewEditor = false
+    @Environment(\.nativeMokuHorizontalTravel) private var travel
+
+    final class Surface: NSView {
+        let fill = CALayer()
+        private var target: Float?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            fill.backgroundColor = CGColor(gray: 1, alpha: 1)
+            layer?.addSublayer(fill)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            fill.frame = bounds
+            CATransaction.commit()
+        }
+
+        func update(_ mask: NativeMokuInkMask) {
+            let value = Float(mask.opacity)
+            guard target != value else { return }
+            let start = target == nil ? (mask.appearsFromClear ? 0 : value) : fill.presentation()?.opacity ?? target ?? value
+            target = value
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            fill.removeAnimation(forKey: "chief.ink")
+            fill.opacity = value
+            if start != value, mask.duration > 0 {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = start
+                fade.toValue = value
+                fade.beginTime = fill.convertTime(CACurrentMediaTime(), from: nil) + mask.delay
+                fade.fillMode = .backwards
+                fade.duration = mask.duration
+                fade.timingFunction = CAMediaTimingFunction(name: mask.easeOut ? .easeOut : .easeInEaseOut)
+                fill.add(fade, forKey: "chief.ink")
+            }
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> Surface { Surface() }
+    func updateNSView(_ view: Surface, context: Context) {
+        view.update(self)
+        if overviewEditor { travel?.view?.historyReveal.editorInk = view }
+    }
+}
+
+struct NativeMokuLayerInk<Artwork: View>: View {
+    let opacity: CGFloat
+    var duration = 0.12
+    var delay = 0.0
+    var easeOut = false
+    var overviewEditor = false
+    @ViewBuilder var artwork: Artwork
+
+    var body: some View {
+        artwork.mask {
+            NativeMokuInkMask(opacity: opacity, duration: duration, delay: delay, easeOut: easeOut,
+                              overviewEditor: overviewEditor)
+        }
+    }
+}
+
+/// The retiring message keeps its identity only until its ink clears. Only the
+/// incoming message accepts input or appears in the accessibility tree.
+struct NativeMokuMessageInk<Artwork: View>: View {
+    let message: NativeMokuTalkMessage?
+    @ViewBuilder var artwork: (NativeMokuTalkMessage) -> Artwork
+    private struct Entry: Identifiable {
+        let id: UUID
+        let message: NativeMokuTalkMessage
+    }
+    @State private var entries: [Entry] = []
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            ForEach(entries) { entry in
+                let visible = entry.message == message
+                artwork(entry.message)
+                    .mask {
+                        NativeMokuInkMask(opacity: visible ? 1 : 0,
+                            duration: visible && entry.message.dispatch == nil ? 0.11 : 0.060,
+                            delay: visible ? 0.060 : 0, appearsFromClear: true)
+                    }
+                    .allowsHitTesting(visible)
+                    .accessibilityHidden(!visible)
+                    .transition(.identity)
+            }
+        }
+        .onChange(of: message, initial: true) { previous, next in
+            var pair = entries.filter { $0.message == previous || $0.message == next }
+            if let next, !pair.contains(where: { $0.message == next }) {
+                pair.append(Entry(id: UUID(), message: next))
+            }
+            entries = pair
+        }
+        .task(id: message) {
+            do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+            if entries.contains(where: { $0.message != message }) {
+                entries.removeAll { $0.message != message }
+            }
+        }
+    }
+}
+
+struct NativeMokuHoverShadow: NSViewRepresentable {
+    let hovered: Bool
+
+    final class Shadow: NSView {
+        private let caster = CALayer()
+        private let outside = CAShapeLayer()
+        private var target: CGFloat?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            caster.shadowColor = CGColor(gray: 0, alpha: 1)
+            caster.shadowOpacity = 0.13
+            caster.shadowOffset = CGSize(width: 0, height: -6)
+            outside.fillRule = .evenOdd
+            caster.mask = outside
+            layer?.masksToBounds = false
+            layer?.addSublayer(caster)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            caster.frame = bounds
+            let outline = Path(roundedRect: caster.bounds, cornerRadius: NativeMokuCapsuleLayout.cornerRadius,
+                               style: .continuous).cgPath
+            caster.shadowPath = outline
+            // Glass lives on its own backing surface. Only paint outside its rim.
+            let path = CGMutablePath()
+            path.addRect(caster.bounds.insetBy(dx: -64, dy: -64))
+            path.addPath(outline)
+            outside.frame = caster.bounds
+            outside.path = path
+            CATransaction.commit()
+        }
+        func setRadius(_ radius: CGFloat) {
+            guard target != radius else { return }
+            let start = caster.presentation()?.shadowRadius ?? target
+            target = radius
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            caster.removeAnimation(forKey: "chief.hover")
+            caster.shadowRadius = radius
+            if let start, start != radius {
+                let fade = CABasicAnimation(keyPath: "shadowRadius")
+                fade.fromValue = start
+                fade.toValue = radius
+                fade.duration = 0.12
+                fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                caster.add(fade, forKey: "chief.hover")
+            }
+            CATransaction.commit()
+        }
+    }
+    func makeNSView(context: Context) -> Shadow { Shadow() }
+    func updateNSView(_ view: Shadow, context: Context) {
+        view.setRadius(hovered ? 17 : 13)
+    }
+}

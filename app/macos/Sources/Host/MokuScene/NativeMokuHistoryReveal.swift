@@ -33,6 +33,9 @@ struct NativeMokuHistorySeat: Equatable {
     private let accessory = CALayer()
     private weak var content: CALayer?
     private weak var face: CALayer?
+    weak var editorInk: NativeMokuInkMask.Surface?
+    private weak var editorLayer: CALayer?
+    private let editorAperture = CALayer()
     private var departure: (shell: CGRect, face: CGPoint)?
     private var previous: NativeMokuHistorySeat?
     private var sequence = 0
@@ -223,6 +226,24 @@ struct NativeMokuHistorySeat: Equatable {
                 return CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), sx, sy, 1)
             })])
         }
+        // The eyes cross the attachment seat while the editor is already legible.
+        // Reveal artwork to their right without delaying the text or the Send seat.
+        if next.inputExpanded, next.visit == nil, !next.reading,
+           let editor = editorInk {
+            let layer = editor.fill
+            let width = max(editor.bounds.width, next.shell.width)
+            editorAperture.anchorPoint = CGPoint(x: 0, y: 0)
+            editorAperture.bounds = CGRect(x: 0, y: 0, width: width, height: editor.bounds.height)
+            editorAperture.backgroundColor = CGColor(gray: 1, alpha: 1)
+            let positions = progress.map { p in
+                let x = interpolate(sourceFace.x, next.face.x, p) + 19
+                return CGPoint(x: x - next.shell.minX, y: 0)
+            }
+            editorAperture.position = positions.last ?? .zero
+            layer.mask = editorAperture
+            editorLayer = layer
+            animate(editorAperture, [("position", positions)])
+        }
         if let view = characterFace(in: hosting), let eye = view.layer {
             face = eye
             let a = view.convertToLayer(view.convert(sourceFace, from: hosting))
@@ -252,6 +273,8 @@ struct NativeMokuHistorySeat: Equatable {
         CATransaction.setDisableActions(true)
         for layer in [tint, rim, line, materialClip] { layer.removeAnimation(forKey: key) }
         materialHost.layer?.removeAnimation(forKey: key)
+        if editorLayer?.mask === editorAperture { editorLayer?.mask = nil }
+        editorAperture.removeAnimation(forKey: key)
         if content?.mask === aperture { content?.mask = nil }
         opening.removeAnimation(forKey: key)
         glass?.layer?.removeAnimation(forKey: key)

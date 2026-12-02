@@ -184,12 +184,11 @@ Removing the last directory from an otherwise empty idle draft removes the
 43-point strip above the editor. The bottom of the Overview capsule stays
 anchored while the top moves. Send dims in place beside the editor. Attachment
 and recovery rows contribute their fitted height directly to the Dock;
-the action fade changes only glyph opacity.
+the action fade changes only glyph opacity. Send and Stop use separate native opacity layers in the same seat. An interrupted fade starts at the displayed opacity, and typing further characters with the same action leaves the fade running.
 Return in the editor only attempts submission. The ordinary Dock carries Stop
 from 22 points inside the compact edge to the center of the editor’s action seat,
 29 points inside the expanded edge. Hover or focus reveals it when folded. The editor uses its final
-width throughout the 420ms motion. Its ink fades in during the last tenth
-of expansion and fades out over the same part of the return. Closing ends
+width throughout the 420ms motion. In standalone Overview input, Core Animation reveals the fitted row over 100ms after a 160ms delay and fades it out over 75ms on return. The moving face clears the artwork to its right during entry. Closing ends
 editing immediately. See the [Overview Dock replay](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay).
 
 The foreground workspace's Compose command (⌘⇧B) requests focus when it
@@ -456,12 +455,14 @@ is a maximum inside a flexible, leading-aligned document, so persistent scroller
 cannot expand it past the control row.
 
 
+Each compact notice keeps its live text and links under its own opacity mask. On replacement the outgoing view fades for 60ms. The incoming dispatch fades in over the next 60ms, or over 110ms for Talk. Only the incoming message accepts input.
+
 The compact Talk shell adds 9 points above and below its measured content.
 Inline links include their own clearance within the text line. Short messages
 are vertically centered at the row's minimum height (58 points in Overview,
 76 on Landing).
 The Dock's Stop
-square is revealed by pointer hover, keyboard focus or VoiceOver focus. A scoped 120ms SwiftUI ease-in/out animation fades the square.
+square is revealed by pointer hover, keyboard focus or VoiceOver focus. Core Animation fades the glyph in place over 120ms. Pointer hover also changes the exterior black shadow’s blur radius from 13 to 17 points over 120ms, with a fixed six-point downward offset.
 The surrounding Button owns cancellation and stays in the accessibility tree, while pointer
 hit testing follows the visual state so an invisible square cannot be clicked.
 Running messages reserve a 48-point trailing inset even before hover/focus,
@@ -627,7 +628,7 @@ Within an admitted Agent reader, TOC selection and Back replace the editor's
 draft without folding the pinned shell or readmitting its settled Harness mark.
 Input readiness still follows the selected document.
 Automatic focus follows the current composer visit's ink reveal. The Dock
-requests focus when the reveal reaches 10% opacity. Admitted click and Tab
+requests focus near the start of the standalone Overview fade or when the geometry-driven reveal reaches 10% opacity on a reading route. Admitted click and Tab
 focus remain available during opening. Cmd+Shift+B explicitly focuses a pinned Agent editor after TOC navigation,
 without changing its draft, send generation or suppressed automatic-focus policy;
 accepted Close suspends input hit testing/focus as the shell folds. The fitted Dock

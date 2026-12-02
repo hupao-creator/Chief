@@ -280,12 +280,12 @@ struct NativeMokuComposerInput: View {
         let stop = !send && (overviewAction == .stop || (overviewAction == nil && running && targetsThread))
         let enabled = !actionsUnavailable && draft.canSubmit && !readOnly && (sidecardComposer?.ready ?? true)
         ZStack {
-            NativeIcon(name: "ArrowUp", size: 16).frame(width: 32, height: 32)
-                .background(Color.primary.opacity(0.18), in: Circle())
-                // A chip can disappear in the same update. Only the ink fades;
-                // the glyph must move with the bottom-anchored editor row.
-                .animation(.mokuInk) { $0.opacity(send ? (enabled ? 1 : 0.3) : 0) }
-            stopMark.animation(.mokuInk) { $0.opacity(stop ? 1 : 0) }
+            NativeMokuLayerInk(opacity: send ? (enabled ? 1 : 0.3) : 0) {
+                NativeIcon(name: "ArrowUp", size: 16).frame(width: 32, height: 32)
+                    .background(Color.primary.opacity(0.18), in: Circle())
+            }.frame(width: 32, height: 32)
+            NativeMokuLayerInk(opacity: stop ? 1 : 0) { stopMark }
+                .frame(width: 32, height: 32)
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
