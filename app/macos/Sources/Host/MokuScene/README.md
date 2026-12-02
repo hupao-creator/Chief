@@ -474,7 +474,18 @@ own full interval. The Dock's
 deadline task is cancelled on replacement, dismissal or unmount and checks the
 captured operation identity before expiry.
 
-[NativeMokuDispatch](NativeMokuDispatch.swift) projects the same operation while pending and settled. Success requires `completedAt`, no error, `ok:true` and a nonempty `threadId`; it confirms dispatch, not task completion. The 400×58-point layout contracts for narrow viewports. Configuration comes from that call's arguments. The notification is informational and does not open a detail sheet.
+[NativeMokuDispatch](NativeMokuDispatch.swift) shows **Thread started** when the
+first input was accepted. A durable child without that acknowledgement shows
+**Thread created**. A recovered call without a known child can report an
+unconfirmed or unattempted dispatch. Older completed successes use the saved
+`ok` and `threadId`. The 400×58-point notification keeps the selected
+configuration and contracts for narrow viewports.
+
+[Receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation
+show each target's delivery status. Selecting a known accepted target opens
+its execution. A known ordinary Thread with an unconfirmed input can be
+opened from its receipt. **Copy receipt** copies the receipt, Thread and
+execution identifiers that are available.
 
 The notification first fits the complete status and configuration on one line.
 When their intrinsic width exceeds the available content seat, configuration

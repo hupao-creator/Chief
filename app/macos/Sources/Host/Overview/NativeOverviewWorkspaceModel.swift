@@ -684,7 +684,15 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func redirected(_ selection: NativeOverviewTagSelection) -> NativeOverviewTagSelection? {
-        NativeOverviewSelection.resolve(selection, redirects: workspace.catalog.tagRedirects)
+        NativeOverviewSelection.resolve(selection, redirects: workspace.catalog.tagRedirects) { name in
+            catalogThreads.contains { thread in
+                !thread.isHiddenFromUser && thread.archived != true && thread.tags.contains(name)
+                    && NativeOverviewSelection.scope(thread) == selection.scope
+            } || applicationsByRef.values.contains { item in
+                item.visible && !item.directoryOnly && !item.entry.archived && item.entry.tags.semanticTags.contains(name)
+                    && (item.entry.scope?.string ?? NativeOverviewSelection.inboxScope) == selection.scope
+            }
+        }
     }
 
     private func resolveSelection(_ requested: NativeOverviewTagSelection?, refreshRedirects: Bool) -> NativeOverviewFilter? {

@@ -126,6 +126,11 @@ symlinks; newer OpenCode releases report the configured directory, which must no
 be mistaken for an external plugin in isolated sessions.
 Bridge configuration is validated and copied before a revision is published, so
 invalid schema data or later caller mutation cannot replace a working revision.
+The bridge drops superseded configurations that no helper fetched. Each fetched
+snapshot holds a lease while the native plugin, an old tool executor or an
+outstanding callback can still use it. A release names its root, revision and
+lease. The current configuration stays available. Bridge shutdown releases
+the remaining snapshots after admitted callbacks finish.
 Tool aliases include names such as `__proto__`. Closing the bridge cancels and
 joins admitted tool/model callbacks before removing its files; runtime shutdown
 also joins the SSE reader and its callbacks. Version probes drain their process
@@ -276,7 +281,18 @@ workspace can supply remote billing evidence for model exclusion. Refresh
 replaces only the matching cwd/configuration-cwd/executable/environment/file-generation flight; obsolete
 results cannot publish. No disk snapshot or credentials enter UI/cache persistence.
 
-Form string defaults use the same model validator as public answers. External URLs use no-base WHATWG parsing, including nonfatal percent-encoding errors. An empty native form title displays “OpenCode request”; form/session identities remain required.
+Form string defaults use the same Core validator as public answers. In an
+OpenCode task conversation, the email field checks for one `@`, a nonempty
+local part, a dot inside the domain and no ECMAScript
+whitespace. A missing optional answer can be omitted. Clearing a previously
+entered address supplies an empty string and requires a valid replacement.
+The same format applies to default values. The adapter forwards the accepted
+text, including Unicode, under the native field key. Chief Bar checks that
+required answers are present and surfaces format errors returned by Runtime.
+
+External URLs use no-base WHATWG parsing, including nonfatal percent-encoding
+errors. An empty native form title displays “OpenCode request”. Form and session
+identities are required.
 
 This Harness does not advertise `ThreadCapabilities.FollowUpOnly`: its native
 input protocol has no proven atomic active-only condition. Lazy Moku notices
@@ -337,3 +353,19 @@ must match it. The outer routing cache verifies that identity rather than
 relabeling an inner result. A source change during acquisition rejects that
 observation; an old same-key directory remains available on failed refresh.
 See [OpenCode/Claude T3 comparison](../../../services/moku/catalog-evidence.md).
+
+## Chief tool delivery
+
+The plugin passes the registered root, native session, assistant
+`context.messageID` and `context.id` from the tool's execute callback. OpenCode
+also uses the message and call IDs together to identify a native tool event.
+Refreshing a bridge registration keeps the receipt for the same delivery.
+A new assistant message can reuse a call ID. A helper without a message ID
+shares receipts only within its own bridge registration. The bridge resolves a known
+message to its owning execution and accounts for native automatic continuations
+that start between registrations. [Coordinator receipts](../../../services/moku/README.md#native-tool-delivery-and-target-receipts)
+
+**PBT-OPENCODE-TOOL-IDENTITY** exercises in-memory tool registrations with
+generated native identifiers. A read-only binding observes message and session
+ownership across registrations and the scope of the message-less fallback.
+[Property](tool_delivery_property_test.go)

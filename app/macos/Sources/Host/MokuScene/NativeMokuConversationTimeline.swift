@@ -181,17 +181,21 @@ private struct ConversationBubble: View {
         let speaker = user ? (chinese ? "你" : "You") : "Chief"
         let content = message.content
         let status = message.dispatch.map { [$0.sentence(chinese: chinese), $0.configuration].filter { !$0.isEmpty }.joined(separator: ", ") }
-        let spoken = ([speaker, status ?? (content.hasLinks || message.failure != nil ? "" : message.text)] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
+        let hasControls = content.hasLinks || message.failure != nil || !message.receipts.isEmpty
+        let spoken = ([speaker, status ?? (hasControls ? "" : message.text)] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
         VStack(alignment: .leading, spacing: 4) {
             if let dispatch = message.dispatch {
                 NativeMokuDispatchContent(dispatch: dispatch, harness: try? workspace?.plugins.harnesses.require(dispatch.harnessID))
             } else if let failure = message.failure {
                 NativeMokuFailureContent(failure: failure, workspace: workspace, chinese: chinese)
-            } else if !message.text.isEmpty {
+            } else if !message.text.isEmpty && message.receipts.isEmpty {
                 if content.hasLinks {
                     NativeMokuTalkLinks(content: content, workspace: workspace, compact: false)
                 }
                 else { Text(verbatim: message.text).textSelection(.enabled) }
+            }
+            ForEach(message.receipts) { receipt in
+                NativeMokuReceiptLine(receipt: receipt, workspace: workspace, chinese: chinese)
             }
             ForEach(message.attachments.indices, id: \.self) { i in
                 Label(message.attachments[i], systemImage: "paperclip").font(.callout).lineLimit(2)
@@ -203,8 +207,8 @@ private struct ConversationBubble: View {
         .padding(.bottom, tail ? ConversationBalloon.tailHeight : 0)
         .background(shape.fill(user ? outgoingColor : ConversationBalloon.incomingColor))
         .help(Text(message.date, format: .dateTime))
-        .accessibilityElement(children: content.hasLinks || message.failure != nil ? .contain : .ignore)
-        .accessibilityAddTraits(content.hasLinks || message.failure != nil ? [] : .isStaticText)
+        .accessibilityElement(children: hasControls ? .contain : .ignore)
+        .accessibilityAddTraits(hasControls ? [] : .isStaticText)
         .accessibilityLabel(Text("\(Text(verbatim: spoken)) — \(Text(message.date, format: .dateTime))"))
         .accessibilityIdentifier("moku-conversation-message")
     }

@@ -88,9 +88,46 @@ func (r *Runtime) UpdateSettings(ctx context.Context, expected int64, settings m
 		return SettingsResult{}, err
 	}
 	defer r.operations.Done()
-	unlock, err := r.configurationLock(ctx)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return SettingsResult{}, err
+	}
+	var validated *model.Settings
+	unlock := r.tryConfigurationLock(ctx)
+	if unlock == nil {
+		// Admission may spend seconds in the native Harness. An already applied
+		// choice still passes the normal validators and the writer's CAS, but
+		// needs no admission lease to observe its committed value.
+		current, rev, err := r.Settings()
+		if err != nil {
+			return SettingsResult{}, err
+		}
+		if expected != rev {
+			return SettingsResult{Status: "conflict", Settings: current, SettingsRevision: rev}, nil
+		}
+		if sameSettingsDraft(current, settings) && r.canValidateRepeatedSettings(current) {
+			value, validationErr := r.validateSettingsSave(ctx, settings, current)
+			if validationErr != nil {
+				// A concurrent commit takes precedence over a validator's rejection.
+				latest, revision, err := r.Settings()
+				if err != nil {
+					return SettingsResult{}, err
+				}
+				if revision != expected {
+					return SettingsResult{Status: "conflict", Settings: latest, SettingsRevision: revision}, nil
+				}
+				return SettingsResult{}, validationErr
+			}
+			if same(current, value) {
+				return r.persistSettingsSave(ctx, expected, value, true)
+			}
+			// A dynamic validator can turn a repeated draft into a real edit.
+			// Use its single result only if the revision still matches under admission.
+			validated = &value
+		}
+		unlock, err = r.configurationLock(ctx)
+		if err != nil {
+			return SettingsResult{}, err
+		}
 	}
 	defer unlock()
 	previous, revision, err := r.Settings()
@@ -100,76 +137,13 @@ func (r *Runtime) UpdateSettings(ctx context.Context, expected int64, settings m
 	if expected != revision {
 		return SettingsResult{Status: "conflict", Settings: previous, SettingsRevision: revision}, nil
 	}
-	settings, err = normalizeSettingsShell(settings)
-	if err != nil {
-		return SettingsResult{}, err
-	}
-	settings, err = r.retainExecutionProfiles(settings, previous)
-	if err != nil {
-		return SettingsResult{}, err
-	}
-	knownPlugins := map[string]bool{}
-	for _, p := range r.config.Plugins {
-		knownPlugins[p.Key] = true
-	}
-	for key := range settings.PluginEnabled {
-		if !knownPlugins[key] {
-			return SettingsResult{}, fmt.Errorf("unknown plugin preference: %s", key)
-		}
-	}
-	if settings.Moku.HostHarnessPreference == "" {
-		return SettingsResult{}, errors.New("Chief host harness preference is required")
-	}
-	if p := settings.Moku.HostHarnessPreference; p != "auto" && r.config.Harnesses[p] == nil {
-		return SettingsResult{}, fmt.Errorf("unknown Chief harness: %s", p)
-	}
-	for _, id := range settings.Moku.TargetHarnessIDs {
-		if h := r.config.Harnesses[id]; h == nil || !h.Descriptor().SupportsRole(plugin.AgentThreadRole) {
-			return SettingsResult{}, fmt.Errorf("invalid dispatch target: %s", id)
-		}
-	}
-	for id, value := range settings.Harnesses {
-		h := r.config.Harnesses[id]
-		if h == nil {
-			return SettingsResult{}, fmt.Errorf("unknown harness setting: %s", id)
-		}
-		normalized, err := h.Settings().Normalize(value)
+	if validated != nil {
+		settings = *validated
+	} else {
+		settings, err = r.validateSettingsSave(ctx, settings, previous)
 		if err != nil {
 			return SettingsResult{}, err
 		}
-		settings.Harnesses[id] = normalized
-	}
-	for id, h := range r.config.Harnesses {
-		if _, ok := settings.Harnesses[id]; !ok {
-			return SettingsResult{}, fmt.Errorf("missing settings for harness: %s", id)
-		}
-		if value, ok := settings.Moku.ExecutionHarnesses[id]; ok {
-			normalized, err := h.Settings().Normalize(value)
-			if err != nil {
-				return SettingsResult{}, err
-			}
-			if !h.Descriptor().SupportsRole(plugin.ChiefHostRole) && !sameExecutionProfile(normalized, previous.Moku.ExecutionHarnesses[id]) {
-				return SettingsResult{}, fmt.Errorf("harness cannot host internal execution: %s", id)
-			}
-			settings.Moku.ExecutionHarnesses[id] = normalized
-		}
-	}
-	for id := range settings.Moku.ExecutionHarnesses {
-		if r.config.Harnesses[id] == nil {
-			return SettingsResult{}, fmt.Errorf("unknown execution harness: %s", id)
-		}
-	}
-	if validator, ok := r.config.Applications.(interface {
-		ValidateSettings(context.Context, model.Settings) (model.Settings, error)
-	}); ok {
-		validated, err := validator.ValidateSettings(ctx, settings)
-		if err != nil {
-			return SettingsResult{}, err
-		}
-		settings = validated
-	}
-	if err := r.validateBackgroundProfiles(settings, previous); err != nil {
-		return SettingsResult{}, err
 	}
 	// Catalogs and native snapshot acquisition belong to configuration entry
 	// and execution admission. This command only persists the edited choices.
@@ -185,8 +159,109 @@ func (r *Runtime) UpdateSettings(ctx context.Context, expected int64, settings m
 		}
 		defer release()
 	}
-	result = SettingsResult{}
-	_, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
+	return r.persistSettingsSave(ctx, expected, settings, false)
+}
+
+// Validators that read live capabilities keep their original admission ordering.
+func (r *Runtime) canValidateRepeatedSettings(settings model.Settings) bool {
+	if _, ok := r.config.Applications.(interface {
+		ValidateSettings(context.Context, model.Settings) (model.Settings, error)
+	}); !ok {
+		return true
+	}
+	host, ok := r.config.Applications.(interface{ SettingsValidationUsesRuntime(model.Settings) bool })
+	return ok && !host.SettingsValidationUsesRuntime(settings)
+}
+
+// The public command decodes embedded JSON objects before the runtime sees its
+// draft. Key order alone must not turn the same choices into a queued edit.
+func sameSettingsDraft(stored, draft model.Settings) bool {
+	if same(stored, draft) {
+		return true
+	}
+	left, leftErr := normalizeSettingsShell(stored)
+	right, rightErr := normalizeSettingsShell(draft)
+	return leftErr == nil && rightErr == nil && same(left, right)
+}
+
+func (r *Runtime) validateSettingsSave(ctx context.Context, settings, previous model.Settings) (model.Settings, error) {
+	settings, err := normalizeSettingsShell(settings)
+	if err != nil {
+		return model.Settings{}, err
+	}
+	settings, err = r.retainExecutionProfiles(settings, previous)
+	if err != nil {
+		return model.Settings{}, err
+	}
+	knownPlugins := map[string]bool{}
+	for _, p := range r.config.Plugins {
+		knownPlugins[p.Key] = true
+	}
+	for key := range settings.PluginEnabled {
+		if !knownPlugins[key] {
+			return model.Settings{}, fmt.Errorf("unknown plugin preference: %s", key)
+		}
+	}
+	if settings.Moku.HostHarnessPreference == "" {
+		return model.Settings{}, errors.New("Chief host harness preference is required")
+	}
+	if p := settings.Moku.HostHarnessPreference; p != "auto" && r.config.Harnesses[p] == nil {
+		return model.Settings{}, fmt.Errorf("unknown Chief harness: %s", p)
+	}
+	for _, id := range settings.Moku.TargetHarnessIDs {
+		if h := r.config.Harnesses[id]; h == nil || !h.Descriptor().SupportsRole(plugin.AgentThreadRole) {
+			return model.Settings{}, fmt.Errorf("invalid dispatch target: %s", id)
+		}
+	}
+	for id, value := range settings.Harnesses {
+		h := r.config.Harnesses[id]
+		if h == nil {
+			return model.Settings{}, fmt.Errorf("unknown harness setting: %s", id)
+		}
+		normalized, err := h.Settings().Normalize(value)
+		if err != nil {
+			return model.Settings{}, err
+		}
+		settings.Harnesses[id] = normalized
+	}
+	for id, h := range r.config.Harnesses {
+		if _, ok := settings.Harnesses[id]; !ok {
+			return model.Settings{}, fmt.Errorf("missing settings for harness: %s", id)
+		}
+		if value, ok := settings.Moku.ExecutionHarnesses[id]; ok {
+			normalized, err := h.Settings().Normalize(value)
+			if err != nil {
+				return model.Settings{}, err
+			}
+			if !h.Descriptor().SupportsRole(plugin.ChiefHostRole) && !sameExecutionProfile(normalized, previous.Moku.ExecutionHarnesses[id]) {
+				return model.Settings{}, fmt.Errorf("harness cannot host internal execution: %s", id)
+			}
+			settings.Moku.ExecutionHarnesses[id] = normalized
+		}
+	}
+	for id := range settings.Moku.ExecutionHarnesses {
+		if r.config.Harnesses[id] == nil {
+			return model.Settings{}, fmt.Errorf("unknown execution harness: %s", id)
+		}
+	}
+	if validator, ok := r.config.Applications.(interface {
+		ValidateSettings(context.Context, model.Settings) (model.Settings, error)
+	}); ok {
+		validated, err := validator.ValidateSettings(ctx, settings)
+		if err != nil {
+			return model.Settings{}, err
+		}
+		settings = validated
+	}
+	if err := r.validateBackgroundProfiles(settings, previous); err != nil {
+		return model.Settings{}, err
+	}
+	return settings, nil
+}
+
+func (r *Runtime) persistSettingsSave(ctx context.Context, expected int64, settings model.Settings, unchangedOnly bool) (SettingsResult, error) {
+	var result SettingsResult
+	_, err := r.config.Store.Update(ctx, func(tx *store.Tx) error {
 		var current model.Settings
 		var revision int64
 		if _, err := tx.Get("settings", &current); err != nil {
@@ -201,6 +276,9 @@ func (r *Runtime) UpdateSettings(ctx context.Context, expected int64, settings m
 		}
 		if same(current, settings) {
 			result.Status = "saved"
+			return nil
+		}
+		if unchangedOnly {
 			return nil
 		}
 		revision++

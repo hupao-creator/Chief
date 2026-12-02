@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
@@ -32,9 +31,6 @@ func (c *Coordinator) tools(owner string, description ThreadCreationDescription)
 			c.mu.Lock()
 			stale := c.generation != generation
 			c.mu.Unlock()
-			if stale {
-				return nil, errors.New("Chief tool belongs to a retired settings generation")
-			}
 			record, err := c.current()
 			if err != nil {
 				return nil, err
@@ -42,8 +38,37 @@ func (c *Coordinator) tools(owner string, description ThreadCreationDescription)
 			if record.ID != owner {
 				return nil, errors.New("Chief tool belongs to a replaced Thread")
 			}
+			if len(call.Arguments) > 8*1024*1024 || !json.Valid(call.Arguments) {
+				return nil, errors.New("Chief tool arguments must be bounded JSON")
+			}
+			arguments, err := normalizeToolArguments(binding.InputSchema, call.Arguments)
+			if err != nil {
+				return nil, err
+			}
 			execution := record.Observation.LatestExecution
-			if execution == nil || execution.Terminal() {
+			origin := call.ExecutionID
+			if origin == "" && execution != nil {
+				origin = execution.ExecutionID
+			}
+			identity, err := nativeToolIdentity(owner, origin, call.DeliveryKey, binding.Name, arguments)
+			if err != nil {
+				return nil, err
+			}
+			if stale || execution == nil || execution.Terminal() || origin != execution.ExecutionID {
+				// An old native registration may read its own saved reply. It
+				// cannot acquire fresh tool authority from a successor execution.
+				if call.ExecutionID != "" {
+					saved, found, err := identity.lookup(&record)
+					if err != nil {
+						return nil, err
+					}
+					if found {
+						return saved.reply()
+					}
+				}
+				if stale {
+					return nil, errors.New("Chief tool belongs to a retired settings generation")
+				}
 				return nil, errors.New("Chief tool has no active execution")
 			}
 			c.mu.Lock()
@@ -62,35 +87,7 @@ func (c *Coordinator) tools(owner string, description ThreadCreationDescription)
 			if err = linked.Err(); err != nil {
 				return nil, err
 			}
-			if len(call.Arguments) > 8*1024*1024 || !json.Valid(call.Arguments) {
-				return nil, errors.New("Chief tool arguments must be bounded JSON")
-			}
-			arguments, err := normalizeToolArguments(binding.InputSchema, call.Arguments)
-			if err != nil {
-				return nil, err
-			}
-			callID := newID()
-			operationID := newID()
-			created := time.Now().UnixMilli()
-			if err = c.appendTranscript(linked, owner, map[string]any{"type": "tool-operation", "id": operationID, "executionId": execution.ExecutionID, "callId": callID, "invocationId": newID(), "harnessCallId": call.CallID, "name": binding.Name, "arguments": arguments, "createdAt": created}); err != nil {
-				return nil, err
-			}
-			var result json.RawMessage
-			invokeErr := plugin.CallerError(validate(arguments))
-			if invokeErr == nil {
-				result, invokeErr = c.executeTool(linked, owner, binding.Name, arguments, description)
-			}
-			if invokeErr == nil && (len(result) > 8*1024*1024 || !json.Valid(result)) {
-				invokeErr = errors.New("Chief tool result exceeds the JSON boundary")
-			}
-			if invokeErr != nil {
-				result, _ = json.Marshal(map[string]any{"error": toolErrorMessage(invokeErr)})
-			}
-			recordErr := c.completeTool(context.WithoutCancel(linked), owner, execution.ExecutionID, callID, result, invokeErr != nil)
-			if failure := toolInvocationFailure(invokeErr, recordErr); failure != nil {
-				return nil, failure
-			}
-			return result, nil
+			return c.invokeTool(linked, owner, execution.ExecutionID, binding.Name, call, identity, arguments, validate, description)
 		}
 	}
 	return bindings
@@ -123,7 +120,7 @@ func toolInvocationFailure(invokeErr, recordErr error) error {
 		return fmt.Errorf("%v; Chief tool record failed: %w", invokeErr, recordErr)
 	}
 }
-func (c *Coordinator) executeTool(ctx context.Context, owner, name string, raw json.RawMessage, description ThreadCreationDescription) (result json.RawMessage, err error) {
+func (c *Coordinator) executeTool(ctx context.Context, name string, raw json.RawMessage, targetIDs []string, description ThreadCreationDescription) (result json.RawMessage, err error) {
 	defer func() {
 		if recover() != nil {
 			result = nil
@@ -191,17 +188,27 @@ func (c *Coordinator) executeTool(ctx context.Context, owner, name string, raw j
 			worktree = &model.WorktreeOptions{Enabled: target.Worktree, Name: target.WorktreeName}
 		}
 		created, err := c.config.CreateThread(ctx, CreateThreadRequest{HarnessID: target.HarnessID, Input: textInput(target.Prompt), Cwd: target.Cwd, ResolveSettings: resolve, Worktree: worktree})
+		receipt, recordErr := c.finishTarget(ctx, created.Record.ID, created.Execution, err)
+		if recordErr != nil {
+			return nil, recordErr
+		}
 		if err != nil {
-			if created.Record.ID != "" {
-				identity := "thread " + created.Record.ID
-				if created.Execution.ExecutionID != "" {
-					identity += " execution " + created.Execution.ExecutionID
+			if receipt.Status == model.ToolAccepted {
+				return encode(receipt.Result())
+			}
+			if receipt.ThreadID != "" {
+				identity := "thread " + receipt.ThreadID
+				if receipt.ExecutionID != "" {
+					identity += " execution " + receipt.ExecutionID
 				}
-				return nil, plugin.CallerError(fmt.Errorf("%s was created; check its state before retrying dispatch: %w", identity, err))
+				return nil, plugin.CallerError(fmt.Errorf("%s was created; check its state before retrying dispatch: %w", identity+" (receipt "+receipt.ReceiptID+")", err))
 			}
 			return nil, err
 		}
-		result := map[string]any{"ok": true, "threadId": created.Record.ID, "executionId": created.Execution.ExecutionID, "workspace": publicWorkspace(created.Record), "acknowledgement": created.Acknowledgement, "hint": ThreadNotificationHint}
+		result := receipt.Result()
+		result["workspace"] = publicWorkspace(created.Record)
+		result["acknowledgement"] = created.Acknowledgement
+		result["hint"] = ThreadNotificationHint
 		if created.WorktreeName != "" {
 			result["worktreeName"] = created.WorktreeName
 			result["worktreeNameAdjusted"] = created.WorktreeNameAdjusted
@@ -258,7 +265,7 @@ func (c *Coordinator) executeTool(ctx context.Context, owner, name string, raw j
 		}
 		return encode(map[string]any{"ok": ok, "results": results})
 	case "send_to_thread":
-		return c.sendToThread(ctx, object)
+		return c.sendToThread(ctx, object, targetIDs)
 	case "get_thread_status", "ask_thread":
 		id, err := getText("threadId", 128)
 		if err != nil {
@@ -309,46 +316,14 @@ func (c *Coordinator) ordinaryThread(id string) (model.ThreadRecord, error) {
 	return record, nil
 }
 
-func (c *Coordinator) sendToThread(ctx context.Context, arguments map[string]any) (json.RawMessage, error) {
-	prompt, err := toolText(arguments["prompt"], "prompt", ToolInputMaxCharacters)
-	targets, batch := arguments["target"].([]any) // closed schema selects exactly one form
-	if err != nil {
-		if batch {
-			err = plugin.CallerError(err)
-		}
-		return nil, err
-	}
-	send := func(id string) (map[string]any, error) {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if _, err := c.ordinaryThread(id); err != nil {
-			return nil, err
-		}
-		if c.config.SendThread == nil {
-			return nil, errors.New("Thread send unavailable")
-		}
-		sent, err := c.config.SendThread(ctx, id, textInput(prompt))
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"ok": true, "threadId": id, "executionId": sent.ExecutionID,
-			"startedNewExecution": sent.StartedNewExecution, "hint": ThreadNotificationHint}, nil
-	}
+// Validate every target before the first handoff. Repeated IDs share the
+// first slot even when delivery fails or the caller cancels.
+func sendTargetIDs(arguments map[string]any) ([]string, error) {
+	targets, batch := arguments["target"].([]any)
 	if !batch {
 		id, err := toolText(arguments["threadId"], "threadId", 128)
-		if err != nil {
-			return nil, err
-		}
-		result, err := send(id)
-		if err != nil {
-			return nil, err
-		}
-		return json.Marshal(result)
+		return []string{id}, err
 	}
-
-	// Validate the complete request before admitting any input. Repeated IDs
-	// share one attempt even when that attempt fails or the caller cancels.
 	ids := make([]string, 0, len(targets))
 	seen := make(map[string]bool, len(targets))
 	for _, target := range targets {
@@ -361,13 +336,61 @@ func (c *Coordinator) sendToThread(ctx context.Context, arguments map[string]any
 			seen[id] = true
 		}
 	}
-	ok := true
+	return ids, nil
+}
+
+func (c *Coordinator) sendToThread(ctx context.Context, arguments map[string]any, ids []string) (json.RawMessage, error) {
+	prompt, err := toolText(arguments["prompt"], "prompt", ToolInputMaxCharacters)
+	_, batch := arguments["target"].([]any)
+	if err != nil {
+		if batch {
+			err = plugin.CallerError(err)
+		}
+		return nil, err
+	}
+	ref, _ := model.ChiefToolTargetFrom(ctx)
 	results := make([]map[string]any, 0, len(ids))
-	for _, id := range ids {
-		result, err := send(id)
-		if err != nil {
+	ok := true
+	for index, id := range ids {
+		ref.Index = index
+		targetCtx := ref.Context(ctx)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var sent SendResult
+		_, err := c.ordinaryThread(id)
+		if err == nil {
+			if c.config.SendThread == nil {
+				err = errors.New("Thread send unavailable")
+			} else {
+				sent, err = c.config.SendThread(targetCtx, id, textInput(prompt))
+			}
+		}
+		receipt, recordErr := c.finishTarget(targetCtx, id, sent, err)
+		if recordErr != nil {
+			return nil, recordErr
+		}
+		result := receipt.Result()
+		if receipt.Status == model.ToolAccepted {
+			result["hint"] = ThreadNotificationHint
+			if !batch {
+				// The single-Thread form has a fixed flat acknowledgement.
+				delete(result, "status")
+				delete(result, "receiptId")
+			}
+		} else {
 			ok = false
-			result = map[string]any{"ok": false, "threadId": id, "error": toolErrorMessage(err)}
+			if err == nil {
+				err = errors.New("Chief input was not acknowledged")
+			}
+			err = fmt.Errorf("%w (receipt %s, %s)", err, receipt.ReceiptID, receipt.Status)
+			if !batch {
+				return nil, err
+			}
+			result["error"] = toolErrorMessage(err)
+		}
+		if !batch {
+			return json.Marshal(result)
 		}
 		results = append(results, result)
 	}

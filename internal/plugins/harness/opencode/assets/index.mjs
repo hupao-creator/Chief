@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { readConsoleAccount } from './credentials.mjs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 const contextHash = value => createHash('sha256').update(JSON.stringify(value, (_, item) =>
   item && typeof item === 'object' && !Array.isArray(item) ?
     Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item)).digest('hex');
@@ -62,6 +62,30 @@ export default {
       }
       return response.json();
     };
+    // OpenCode can still hold an old tool executor after tool.reload. A
+    // snapshot is releasable when its closures and pending callbacks let go.
+    const retired = new Set();
+    const releasing = new Set();
+    const release = async receipt => {
+      if (releasing.has(receipt)) return;
+      releasing.add(receipt);
+      try {
+        await invoke('/release-configuration', receipt);
+        retired.delete(receipt);
+      } catch { /* Retry on refresh while the bridge is alive. */ }
+      finally { releasing.delete(receipt); }
+    };
+    const snapshots = new FinalizationRegistry(receipt => {
+      retired.add(receipt);
+      void release(receipt);
+    });
+    const pending = new Set();
+    const request = async (config, path, args, signal) => {
+      const use = { config };
+      pending.add(use);
+      try { return await invoke(path, args, signal); }
+      finally { pending.delete(use); }
+    };
     const lookup = async (sessionID) => {
       await assertPlugins();
       const visited = new Set();
@@ -76,8 +100,20 @@ export default {
       throw new Error('Chief has not configured this native session');
     };
     const loadConfiguration = async () => {
-      const data = await invoke('/configuration', {});
-      configurations = new Map(data.sessions.map(config => [config.sessionID, config]));
+      for (const receipt of retired) void release(receipt);
+      const lease = randomUUID();
+      const data = await invoke('/configuration', { lease });
+      configurations = new Map(data.sessions.map(config => {
+        const receipt = { lease, rootSessionID: config.sessionID, revision: config.revision };
+        const previous = configurations.get(config.sessionID);
+        if (previous?.revision === config.revision) {
+          retired.add(receipt);
+          void release(receipt);
+          return [config.sessionID, previous];
+        }
+        snapshots.register(config, receipt);
+        return [config.sessionID, config];
+      }));
       await ctx.tool.reload();
       const tools = (await ctx.tool.list()).map(tool => tool.id);
       const expected = data.sessions.flatMap(config => config.tools.map(tool => tool.id));
@@ -93,9 +129,9 @@ export default {
           async execute(input, context) {
             const owner = await lookup(context.sessionID);
             if (owner.sessionID !== config.sessionID) throw new Error('Chief tool belongs to another session');
-            const result = await invoke('/tool', {
+            const result = await request(config, '/tool', {
               rootSessionID: config.sessionID, sessionID: context.sessionID, revision: config.revision,
-              name: tool.name, callId: context.id, arguments: input
+              name: tool.name, messageID: context.messageID, callId: context.id, arguments: input
             }, context.signal);
             return { output: result.value };
           }
@@ -143,7 +179,7 @@ export default {
     });
     await ctx.tool.hook('execute.before', async event => {
       const owner = await lookup(event.sessionID);
-      await invoke('/before-tool', { rootSessionID: owner.sessionID, sessionID: event.sessionID, revision: owner.revision, name: event.tool });
+      await request(owner, '/before-tool', { rootSessionID: owner.sessionID, sessionID: event.sessionID, revision: owner.revision, name: event.tool });
     });
     const prepare = kind => async event => {
       const config = await lookup(event.sessionID);
@@ -164,7 +200,7 @@ export default {
           anchors: [...indices].map(index => ({ index, hash: contextHash(event.messages[index]) })) };
         if (JSON.stringify(prefix).length <= 1_000_000) readPrefix = prefix;
       }
-      await invoke('/before-model', { rootSessionID: config.sessionID, sessionID: event.sessionID,
+      await request(config, '/before-model', { rootSessionID: config.sessionID, sessionID: event.sessionID,
         revision: config.revision, kind, model: event.model, readPrefix });
       const prefix = config.readPrefix;
       if (kind === 'generate' && prefix && Array.isArray(prefix.system) &&
@@ -204,7 +240,7 @@ export default {
     await ctx.session.hook('title', event => { event.result = 'Chief'; });
     await ctx.session.hook('http.request', async event => {
       const config = await lookup(event.sessionID);
-      const response = await invoke('/http-request', { rootSessionID: config.sessionID, sessionID: event.sessionID, revision: config.revision, path: new URL(event.request.url).pathname });
+      const response = await request(config, '/http-request', { rootSessionID: config.sessionID, sessionID: event.sessionID, revision: config.revision, path: new URL(event.request.url).pathname });
       if (!response.responseFormat) return;
       const body = await event.request.clone().json();
       body.response_format = response.responseFormat;

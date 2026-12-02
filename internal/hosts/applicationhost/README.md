@@ -67,7 +67,11 @@ ordering 仅在增删或顺序变化时生成。精确 source hash 缓存每条�
 的 JSON 与缓存独立持有。普通 telemetry、lifecycle outcome 或其他 collection
 写入不会重新解码或调用无关应用的 projector。
 
+标签改动按来源 Thread ID 查询 Application 声明的反向索引。同一事务命中同一份 Report 多次，只更新一次修订。新增、改写或完整刷新时从手中的记录取得索引键，并与实际记录哈希配对。启动后的首轮完整刷新涵盖没有绑定和已经失联的来源。
+
 ### 后台能力与生命周期
+
+设置校验如声明了运行时能力，宿主会告知 Runtime 在配置准入门内执行校验。只依赖提交内容的设置项可以在 Chief 正在准入时完成同值保存。
 
 能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot、只读 overview context 和受控 process。
 
@@ -84,6 +88,8 @@ settings ID，在命令写事务内拒绝已停用 agent 的写入。此控制�
 BackgroundAgentDefinition.Create 接收独立 owner、DomainClient、SettingsReader 和 capability access。私有 session 按 owner/sessionKey 隔离。Lifecycle consumer 的 local ID 由宿主加 owner namespace；durable work 保留 event IDs、attempts、retry time、execution identity 和 receipts。普通任务、Moku、其他 agent 的私有会话不能因为注册订阅而混为一个可见集合。
 
 Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工作并取消 generation，然后等待创建中的工作、participants 和领域操作排空；清历史只在成功停止后执行，保留 settings-retention collections，再创建新一代。
+
+启动失败时，清理携带本次启动的完成通道作为代次身份。宿主在停止锁内核对当前代次，只有匹配时才取消并排空该代。Bootstrap 关闭仍等待初始化结束，Runtime 的历史重置仍持有生命周期锁。
 
 共享后台 runner 的 native Handle 清理失败会保留失败状态；重复 Stop 不能把未确认关闭的资源报告为已排空，也不能允许启动下一代。
 
@@ -156,6 +162,8 @@ do not acknowledge additional events or silently deliver a metadata-only row.
 - [Git](../../plugins/applications/git/README.md) stores observations for ordinary thread card extensions. It declares no Git thread type and is excluded from user enablement controls.
 
 ## Verification boundary
+
+[PBT-APPLICATION-START-GENERATION](lifecycle_property_test.go) 用参与者替身生成 1–5 次失败启动，再向已启动的后继重放 1–8 次旧代清理。属性核对原参与者收尾、后继接纳能力，以及正常 Stop 等待参与者和已接纳操作的行为。重放直接调用宿主的代次清理入口。
 
 No Application-host fixture producer or Swift-query correctness replay is
 configured in this source tree. [Runtime performance](../../../tools/verification/runtime-performance/README.md)

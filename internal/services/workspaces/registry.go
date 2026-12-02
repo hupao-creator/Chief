@@ -22,8 +22,9 @@ const maxRegistryBytes = 4 * 1024 * 1024
 const maxRegistryEntries = 10000
 
 type registry struct {
-	Version int              `json:"version"`
-	Entries []ownershipProof `json:"entries"`
+	Version   int              `json:"version"`
+	Entries   []ownershipProof `json:"entries"`
+	Creations []creationIntent `json:"creations,omitempty"`
 }
 
 func cloneProofs(in map[string]ownershipProof) map[string]ownershipProof {
@@ -34,13 +35,14 @@ func cloneProofs(in map[string]ownershipProof) map[string]ownershipProof {
 	return out
 }
 func (m *Manager) persist(proofs map[string]ownershipProof) error {
-	if len(proofs) > maxRegistryEntries {
+	if len(proofs)+len(m.unpublished)+len(m.creations) > maxRegistryEntries {
 		return errors.New("worktree registry exceeds entry limit")
 	}
 	if m.paths.RegistryPath == "" {
 		return nil
 	}
-	entries := make([]ownershipProof, 0, len(proofs))
+	entries := make([]ownershipProof, 0, len(proofs)+len(m.unpublished))
+	entries = append(entries, m.unpublished...)
 	for _, p := range proofs {
 		entries = append(entries, p)
 	}
@@ -50,7 +52,11 @@ func (m *Manager) persist(proofs map[string]ownershipProof) error {
 		}
 		return entries[i].Snapshot.Root < entries[j].Snapshot.Root
 	})
-	body, err := json.Marshal(registry{Version: 1, Entries: entries})
+	r := registry{Version: 1, Entries: entries, Creations: m.creations}
+	if len(r.Creations) != 0 {
+		r.Version = 2
+	}
+	body, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
@@ -88,8 +94,13 @@ func (m *Manager) load() (registry, error) {
 	if dec.Decode(&struct{}{}) != io.EOF {
 		return empty, errors.New("ownership registry has trailing JSON")
 	}
-	if result.Version != 1 || result.Entries == nil || len(result.Entries) > maxRegistryEntries {
+	if (result.Version != 1 && result.Version != 2) || (result.Version == 2) != (len(result.Creations) != 0) || result.Entries == nil || len(result.Entries)+len(result.Creations) > maxRegistryEntries {
 		return empty, errors.New("invalid current worktree registry format/entry count")
+	}
+	for _, intent := range result.Creations {
+		if err := intent.validate(); err != nil {
+			return empty, err
+		}
 	}
 	// Require all authority fields, including the false-valued initial-grant flag.
 	var raw struct {
@@ -189,6 +200,7 @@ func (m *Manager) RehydrateOwners(ctx context.Context, records []PersistedOwner)
 		return out
 	}
 	var failures []RecoveryFailure
+	m.retainUnpublished(loaded, records)
 	type inspected struct {
 		owner    PersistedOwner
 		snapshot snapshot

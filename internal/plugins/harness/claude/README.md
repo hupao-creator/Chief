@@ -186,3 +186,18 @@ The `create_thread` schema uses its required `worktree` boolean to select the
 `cwd` or `worktreeName` constraint. The choice of exactly one Harness stays
 inside `target`. The bridge translates the root `oneOf` on `send_to_thread`
 to preserve its exclusive choice between a single Thread ID and a target list.
+
+## Chief tool delivery
+
+The MCP helper forwards Claude's `_meta["claudecode/toolUseId"]` on
+`tools/call`. Chief scopes it to the owning coordinating Thread and execution.
+A new helper can therefore recover the receipt for the same native tool use.
+For a peer that omits this field, the fallback is the typed JSON-RPC ID on that
+stdio connection. A new connection has its own ID namespace. Numeric and string
+IDs remain distinct. Each activated bridge captures its owning execution for
+the lifetime of the HTTP call. [Coordinator receipts](../../../services/moku/README.md#native-tool-delivery-and-target-receipts)
+
+**PBT-CLAUDE-TOOL-IDENTITY** passes generated tool-use and RPC IDs through
+the MCP handler and an in-memory HTTP bridge. Its read-only binding observes
+the execution and delivery key across stdio namespaces and RPC ID types.
+[Property](tool_delivery_property_test.go)

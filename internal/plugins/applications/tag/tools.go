@@ -57,7 +57,8 @@ func mutationTools(lifetime context.Context, execute func(context.Context, plugi
 			}
 			valid := validText(input.ExpectedRevision, 64)
 			if input.Name != nil {
-				valid = valid && validText(*input.Name, 32)
+				name := *input.Name
+				valid = valid && model.UTF16Length(name) <= 32 && !strings.ContainsRune(name, 0) && strings.TrimFunc(name, model.ECMAScriptWhitespace) != ""
 			}
 			if input.Emoji != nil {
 				valid = valid && validText(*input.Emoji, 64)

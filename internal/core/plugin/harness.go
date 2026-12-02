@@ -205,6 +205,11 @@ type SeedItem struct {
 type ToolCall struct {
 	CallID    string
 	Arguments json.RawMessage
+	// DeliveryKey identifies the native invocation within its transport/session
+	// namespace. Empty means the adapter cannot correlate a later delivery.
+	DeliveryKey string
+	// ExecutionID pins a registered native callback to its originating Chief turn.
+	ExecutionID string
 }
 type ToolBinding struct {
 	Name         string

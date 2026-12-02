@@ -46,6 +46,8 @@ OpenCode and Claude continue receiving their existing definitions.
 
 [tools.go](tools.go) implements `list_threads`, `create_thread`, `remove_worktree`, `get_thread_status`, `send_to_thread`, `interrupt_thread`, `ask_thread` and `talk`. Tool calls and results are audited under the owning Moku execution; cancellation follows the captured owner. Creation success means the target input was admitted, not that its work has completed. Listing and queries retain bounded, explicit public access. `ask_thread` makes a model request against an ordinary Agent Thread history fork or captured snapshot; it does not return raw history, send a message to the source, or change source state. The snapshot can be stale and is not a live status query. Terminal events arrive automatically; do not poll for progress or readiness.
 
+The `tags` filter on `list_threads` uses the same [name key](../taglabel/README.md) as Overview. A task whose directory label or semantic tags match appears once, including when several stored spellings match.
+
 If a history question exceeds the [Runtime read deadline](../../core/runtime/README.md#coordination-state-lifetime), Chief receives a failed tool result and can continue its turn. The tool transcript records the failure against the execution that asked the question.
 
 Tool scopes follow the current Moku Thread's monotonic record revision, not the
@@ -55,12 +57,10 @@ configuration for the same Thread preserves that revision floor; replacement
 and restart initialize it from the adopted Thread. Older terminal facts still
 settle their own audit rows independently of scope authority.
 
-Tool-operation transcripts are business records, written under the captured Moku
-execution. [tools.go](tools.go) assigns host `id`, `callId` and `invocationId` at
-insertion, retains the native `harnessCallId` when supplied, and records arguments
-and completion results. These identities do not depend on a private log sink.
-A callback rejected before transcript insertion has no operation row; its error
-returns through the tool bridge. Result-recording failures remain tool faults.
+Tool-operation transcripts are business records, committed under the owning
+Chief execution. Each entry retains the native `harnessCallId` when supplied,
+the host call and invocation IDs, the arguments and the completion result.
+A callback rejected before admission returns its error through the bridge.
 
 **PBT-MOKU-SCOPE** generates valid execution histories with running, waiting and
 terminal observations, then delivers their commit callbacks in arbitrary order
@@ -75,6 +75,8 @@ controls are in the [PBT guide](../../../tools/verification/pbt/README.md).
 
 
 Moku guidance defaults to managed `worktree:true` for tasks in a committed Git workspace, even without parallel tasks. It reserves `false` for tasks without an eligible Git workspace, explicit requests for the existing checkout, or tasks requiring its uncommitted changes or live state. The caller selects the boolean explicitly. With `worktree:true`, Chief creates the worktree before starting the Agent. The tool instructs Moku to tell the Agent in its task prompt that it is already in the managed worktree.
+
+The tool passes an explicit absolute `cwd` through unchanged, including whitespace in a path component. Filesystem validation and the Harness use the selected directory.
 
 Every `create_thread` call supplies `worktree` as a boolean. `false` uses an explicit existing directory or allocates a temporary workspace. `true` requires an explicit committed Git workspace. The result distinguishes base `workspace.cwd` from execution `workspace.worktreeCwd`. A nonblank `worktreeName` requires `worktree:true`. This optional directory label stays separate from the task title; [workspace rules](../workspaces/README.md) define validation, normalization, collisions and reported adjustments.
 
@@ -142,6 +144,51 @@ without model-name or delegation-keyword filtering. It cannot mechanically
 distinguish routing intent from task content, and the target's own instructions
 or judgment can still cause subdelegation. Existing dispatched tasks and native
 histories are not rewritten; updated guidance is injected on session preparation.
+
+### Native tool delivery and target receipts
+
+[Tool admission](tool_receipts.go) reserves one transcript row per identified
+native delivery under its Chief Thread and execution. Concurrent copies join
+the in-flight call. A later copy reads the durable result, including its error
+classification. Reusing a key with conflicting arguments fails before dispatch.
+A new invocation, including an explicit whole-request resend in a new Chief
+execution, can run identical arguments. Adapters without a delivery key get
+an independent host operation.
+
+A valid `create_thread` or `send_to_thread` call reserves its ordered target
+slots before dispatch. Each slot has a receipt ID. For creation, the child
+ID is saved in the transaction that publishes the shell. Immediately before
+native Send the slot holds the reserved execution ID and `uncertain`. The
+`thread.input-accepted` transaction changes it to `accepted`. Unattempted
+slots keep `not-called`. A known rejection before handoff records `rejected`.
+A process exit or Chief cancellation settles the tool from those facts.
+The recovery path performs no native send. Read the child and execution
+identified by the receipt to determine how the task itself progressed.
+
+The conversation projects target receipts in first-occurrence order. A child
+remains locatable by its Thread ID even if its first input has no acknowledgement.
+A later port error preserves the execution already recorded at acceptance.
+A recovered batch retains each target's outcome. When an Alpha operation
+has only a saved tool response, an explicit success naming the target and
+execution supplies its receipt. A target with no such evidence stays
+unconfirmed. Reading a completed Alpha operation preserves its stored response.
+
+**PBT-MOKU-TOOL-DELIVERY** generates concurrent copies, conflicting arguments
+and independent calls with the same prompt. It compares the injected binding's
+results, receipt IDs, conversation projection and target's persisted native
+inputs across two Chief executions. [Property](../../../tools/verification/pbt/runtime/tool_delivery_property_test.go)
+
+**PBT-MOKU-TOOL-INTERRUPTION** exits a child Runtime process at a generated
+target of a three-target batch, before native Send, after the peer writes its
+input, or after the Runtime accepts it. It reopens the same SQLite profile
+and compares each public receipt with the receiving Thread's native history.
+[Property](../../../tools/verification/pbt/runtime/tool_interruption_property_test.go)
+
+**PBT-MOKU-SAVED-RECEIPTS** opens a profile containing an unfinished batch,
+a created child and a completed Alpha batch twice. Generated target order,
+execution IDs and first-input states must preserve the ordered receipts,
+the child link and the original Alpha response on both reads.
+[Property](../../../tools/verification/pbt/runtime/tool_saved_receipts_property_test.go)
 
 ### Follow-ups to ordinary Threads
 
@@ -241,6 +288,28 @@ separate availability for its Go subscription and its `zen` prepaid balance.
 Outgoing workspace context reads the Thread catalog only when a directory tag
 needs resolving. Explicit directory mentions and inputs without a directory tag
 do not load unrelated Thread histories.
+
+### Usage ledger
+
+Each Harness has its own account ledger. Native window readings supply the
+provider's percentages, units and reset information. Local generation and cost
+samples add per-model totals to windows with matching attribution. A monetary
+window accepts only positive costs.
+
+The sample's `observedAt` selects the newest retained cycle whose first reading
+is at or before that time. The cycle also respects its known closing time,
+inclusive. A later first reading takes precedence at that instant. A timestamp
+outside the retained intervals contributes no totals. Samples queued before
+any window was discovered may contribute to its first reading.
+
+The ledger retains the current cycle and up to three completed cycles per
+window, subject to file compaction. An empty completed cycle stays available
+for late samples and appears in the public history once it has model totals.
+A change of metering or attribution starts a fresh window history. Schema 2
+persists the readings, model totals, pending samples and up to 4,096 recent
+sample IDs across normal close and reopen. Redelivery of a retained ID leaves
+the totals unchanged. Historical aggregates carry no per-event timestamps for
+reconstructing an earlier allocation.
 
 ## Durable system notifications
 
