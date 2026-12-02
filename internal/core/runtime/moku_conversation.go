@@ -12,20 +12,22 @@ import (
 )
 
 type conversationMessage struct {
-	ID          string                `json:"id"`
-	Role        string                `json:"role"`
-	CreatedAt   int64                 `json:"createdAt"`
-	Text        string                `json:"text"`
-	Attachments []string              `json:"attachments,omitempty"`
-	FailureCode string                `json:"failureCode,omitempty"`
-	ResendState string                `json:"resendState,omitempty"`
-	ThreadID    string                `json:"threadId,omitempty"`
-	FailureID   string                `json:"failureId,omitempty"`
-	Dispatch    *conversationDispatch `json:"dispatch,omitempty"`
+	ID             string                  `json:"id"`
+	Role           string                  `json:"role"`
+	CreatedAt      int64                   `json:"createdAt"`
+	Text           string                  `json:"text"`
+	Attachments    []string                `json:"attachments,omitempty"`
+	FailureCode    string                  `json:"failureCode,omitempty"`
+	ResendState    string                  `json:"resendState,omitempty"`
+	ThreadID       string                  `json:"threadId,omitempty"`
+	FailureID      string                  `json:"failureId,omitempty"`
+	TargetReceipts []model.ChiefToolTarget `json:"targetReceipts,omitempty"`
+	Dispatch       *conversationDispatch   `json:"dispatch,omitempty"`
 }
 
 type conversationDispatch struct {
 	Target          map[string]any `json:"target"`
+	Status          string         `json:"status,omitempty"`
 	Pending         bool           `json:"pending,omitempty"`
 	StartedThreadID string         `json:"startedThreadId,omitempty"`
 }
@@ -36,21 +38,26 @@ func dialogueMessage(thread *model.ThreadRecord, raw json.RawMessage) (conversat
 	var row struct {
 		ID, Type, Role, Status, Content, Name, ExecutionID, Presentation string
 		FailureCode, ResendState                                         string
-		SystemEvent, IsError                                             bool
+		SystemEvent, IsError, Interrupted                                bool
+		TargetReceipts                                                   []model.ChiefToolTarget
 		CreatedAt, CompletedAt                                           int64
 		Arguments                                                        struct {
 			Text   string
 			Target any
 		}
 		Result struct {
-			OK       bool
-			ThreadID string
+			OK              bool
+			ThreadID, Error string
 		}
 		Attachments []struct{ Name string }
 	}
 	if json.Unmarshal(raw, &row) != nil || row.ID == "" || row.CreatedAt <= 0 || row.SystemEvent ||
 		(row.Presentation != "" && row.Presentation != "visible") {
 		return conversationMessage{}, false
+	}
+	if row.Type == "tool-operation" && (row.Name == "send_to_thread" || row.Name == "create_thread") &&
+		len(row.TargetReceipts) == 0 && row.CompletedAt > 0 && (!row.IsError || row.Interrupted || model.LegacyChiefToolInterruption(row.Result.Error)) {
+		row.TargetReceipts = model.LegacyChiefToolTargets(raw)
 	}
 	owner := thread.ID
 	m := conversationMessage{ID: owner + "/" + row.ID, CreatedAt: row.CreatedAt}
@@ -90,16 +97,35 @@ func dialogueMessage(thread *model.ThreadRecord, raw json.RawMessage) (conversat
 		}
 		dispatch := &conversationDispatch{Target: target}
 		m.Role, m.Text, m.Dispatch = "chief", "Dispatch failed", dispatch
+		m.TargetReceipts = row.TargetReceipts
 		execution := thread.Observation.LatestExecution
+		active := row.CompletedAt == 0 && thread.Moku && execution != nil && execution.ExecutionID == row.ExecutionID && !execution.Terminal()
 		switch {
-		case row.CompletedAt > 0 && !row.IsError && row.Result.OK && strings.TrimSpace(row.Result.ThreadID) != "":
+		case len(row.TargetReceipts) == 1 && row.TargetReceipts[0].Status == model.ToolAccepted:
+			dispatch.StartedThreadID = row.TargetReceipts[0].ThreadID
+			m.Text = "Thread started"
+		case row.CompletedAt > 0 && !row.IsError && row.Result.OK && row.Result.ThreadID != "":
 			dispatch.StartedThreadID = row.Result.ThreadID
 			m.Text = "Thread started"
-		case row.CompletedAt == 0 && thread.Moku && execution != nil && execution.ExecutionID == row.ExecutionID &&
-			(execution.Status == "running" || execution.Status == "waiting-for-user"):
+		case active:
 			dispatch.Pending = true
 			m.Text = "Dispatching task"
+		case len(row.TargetReceipts) == 1:
+			receipt := row.TargetReceipts[0]
+			dispatch.Status = receipt.Status
+			if receipt.ThreadID != "" {
+				m.Text = "Thread created"
+			} else if receipt.Status == model.ToolNotCalled {
+				m.Text = "Task was not dispatched"
+			} else if receipt.Status == model.ToolUncertain {
+				m.Text = "Dispatch unconfirmed"
+			}
+		case row.Interrupted || model.LegacyChiefToolInterruption(row.Result.Error):
+			dispatch.Status, m.Text = model.ToolUncertain, "Dispatch unconfirmed"
 		}
+		return m, true
+	case row.Type == "tool-operation" && row.Name == "send_to_thread" && row.ExecutionID != "" && len(row.TargetReceipts) > 0:
+		m.Role, m.Text, m.TargetReceipts = "chief", "Task input delivery", row.TargetReceipts
 		return m, true
 	case row.Type == "tool-operation" && row.Name == "talk" && row.ExecutionID != "" &&
 		row.CompletedAt > 0 && !row.IsError && row.Result.OK && strings.TrimSpace(row.Arguments.Text) != "":

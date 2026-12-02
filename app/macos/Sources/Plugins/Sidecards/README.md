@@ -241,12 +241,15 @@ while preserving unsent annotation comments, screenshots, supplementary text and
 pending execution recovery. Deleting an annotation only removes that annotation;
 remaining supplementary text stays editable and can be sent on its own. Accepted
 send receipts consume their exact batch even after its presentation unmounts.
-While a send awaits its receipt, that profile/thread draft retains observed
-terminal outcomes by execution ID. A successor cannot overwrite the accepted
-execution's result: failed/interrupted batches stay recoverable and completed
-batches release their recovery payload. The observation cache exists only for
-the outstanding receipt and is cleared on success or error; it is not execution
-history. Repeated or stale observations cannot restore the batch twice.
+The profile/thread draft keeps the accepted batch under its receipt's execution
+ID. A mounted Browser observes the latest execution and the main reader's
+manifest of executions owned by this Thread. Reopening the reader reconciles
+outstanding batches even when another execution has become latest. Missing
+or nonterminal outcomes keep the batch pending. Completion releases that
+execution's payload. Failure or interruption returns its original screenshots
+and comments once, preserving newer editable input. A send consumes at most
+20 annotations and leaves the remainder editable. While awaiting a receipt
+the draft remembers terminal observations until it learns the execution ID.
 Native view/session generations reject late page callbacks after a switch or
 teardown. Collapsing or covering a card is distinct from ending its underlying
 activity.

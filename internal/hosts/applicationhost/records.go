@@ -230,6 +230,12 @@ func (r *recordReader) Put(collection, id string, value json.RawMessage, options
 		return result, err
 	}
 
+	if definition, ok := r.host.typeForCollection(collection); ok && definition.Tags != nil {
+		if err := r.rememberTagBindings(definition, result); err != nil {
+			return result, err
+		}
+	}
+
 	if previous == nil {
 		ids := r.tx.Order(orderKey(collection))
 		ids = append(ids, id)
@@ -256,6 +262,13 @@ func (r *recordReader) Delete(collection, id string, expectedRevision int64) err
 	}
 	if err = r.tx.Delete(recordKey(collection, id)); err != nil {
 		return err
+	}
+	if definition, ok := r.host.typeForCollection(collection); ok && definition.Tags != nil {
+		r.host.indexMu.Lock()
+		if idx := r.host.indexes[collection+":"+definition.Tags.SourceIndex()]; idx != nil {
+			delete(idx.writes, id)
+		}
+		r.host.indexMu.Unlock()
 	}
 	ids := r.tx.Order(orderKey(collection))
 	ids = slices.DeleteFunc(ids, func(candidate string) bool { return candidate == id })

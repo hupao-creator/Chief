@@ -205,6 +205,11 @@ type SeedItem struct {
 type ToolCall struct {
 	CallID    string
 	Arguments json.RawMessage
+	// DeliveryKey identifies the native invocation within its transport/session
+	// namespace. Empty means the adapter cannot correlate a later delivery.
+	DeliveryKey string
+	// ExecutionID pins a registered native callback to its originating Chief turn.
+	ExecutionID string
 }
 type ToolBinding struct {
 	Name         string
@@ -384,6 +389,12 @@ type WorkspaceDiscoverer interface {
 }
 type WorkspacePolicy interface {
 	WorkspaceDirectoryPolicy(context.Context) (DirectoryPolicy, error)
+}
+
+// WorkspaceDirectorySource supplies candidates and their exclusions from one
+// discovery pass. Its results belong to the current request.
+type WorkspaceDirectorySource interface {
+	WorkspaceDirectories(context.Context) ([]string, DirectoryPolicy, error)
 }
 type DirectoryPolicy struct {
 	ExcludedRoots []string

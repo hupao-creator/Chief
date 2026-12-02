@@ -237,6 +237,11 @@ Hosts can set `placeholderLineLimit` independently of the multiline draft editor
 Moku uses one line with tail truncation and trailing editor clearance; the optional
 placeholder icon retains its fixed square seat when the text is compressed.
 
+The shared composer admits a text part up to 1,000,000 UTF-16 units after
+boundary trimming. A catalog path rendered as Chief text counts toward that
+part. Directory mentions and file parts are separate. An oversized draft
+remains editable and durable while Send and Return are unavailable.
+
 ## Harness transcript
 
 The five Harness plugins supply ordered semantic items to `ThreadTranscriptLayout`.
@@ -438,13 +443,18 @@ explicit message links keep their message anchor. The four Harness adapters carr
 message-target presence independently of asynchronously resolved anchors.
 `ThreadConversation` owns this navigation policy; `HarnessMessageTimeline` owns
 initial placement and follows content/viewport geometry through scoped row loading,
-projection and Markdown layout. Native scrolling or reading scroll controls take
-over from automatic following; later content cannot pull an upward reader back.
-Returning to the running document or choosing “jump to latest” enables following
-again. The explicit jump animates to the bottom;
-ordinary following and initial positioning remain immediate. Growth during a jump
-is resolved at its end: the animation uses a fixed offset before restoring the
-bottom edge anchor. A new manual scroll takes ownership; hiding the reader invalidates the old completion. Explicit reading visits retain position ownership while their anchors
+projection and Markdown layout. During a native drag or deceleration, moving up
+into the document releases follow, even by 1 pt. A spring back from beyond the
+bottom keeps following while the viewport is at or past the end. Scrolling back
+down to within 1 pt of the bottom resumes follow. A stationary reader in history
+keeps their position as a reply finishes. The jump button appears at a bottom
+distance of 64 pt or more when the live reader allows it. Explicit reading scroll
+controls take ownership of the offset. Returning to the running document or
+choosing “Jump to latest” enables following again. Ordinary following and initial
+positioning are immediate. The explicit jump animates to a fixed offset and then
+aligns to the current bottom to include any growth during the animation. A new
+manual scroll takes ownership. Hiding the reader invalidates the old completion.
+Explicit reading visits retain position ownership while their anchors
 resolve, including when an inline historical execution stops pausing follow.
 Generic execution changes cannot supersede that visit. This does not change
 reading-stack motion or projection/resource ownership.
@@ -919,7 +929,12 @@ first editor can then commit its candidate once alongside those chips. If the
 second editor replaces the body, even with identical text, its edit survives
 as a separate paragraph above the committed candidate. Rejection also restores
 the submitted text above both edits. The caret stays with the committed text. A held
-Return or double-click cannot retry the previous send. Other composer callers
+Return or double-click cannot retry the previous send. Each native editor keeps
+its own undo history. Normal typing, equal text updates and selection changes
+retain AppKit’s edit groups. Replacing the editing buffer retires its old
+range-based actions. When a rejected send restores a prefix ahead of the
+focused editor’s typed successor, Undo removes that successor as one edit and
+Redo restores its text and selection. Other composer callers
 retain receipt-time clearing.
 
 Attachment paste shortcuts bind to the exact mounted native composer through a

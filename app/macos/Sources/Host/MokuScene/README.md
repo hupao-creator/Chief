@@ -110,6 +110,11 @@ sphere artwork or palette is loaded. Agent detail retains its actual Harness
 logo; Overview input reserves the eye seat. The Stop control remains
 at the trailing edge with its existing cancellation and accessibility semantics.
 
+The execution marker publishes its column together with the width of the scene
+used for conversion. During window resize the Dock keeps the trailing inset of
+a sidecard and the leading edge of the main column while the reading host
+updates its marker. The measured column determines the settled editor layout.
+
 The shared input row places the attachment plus immediately to the right of
 the identity seat. Below 260pt the editor takes the upper row and the plus
 stays beside the identity on the lower row. A primary click or accessibility press opens
@@ -273,6 +278,12 @@ admitted conversation stays centered; an independently admitted conversation
 also ends landing. Existing workspaces hydrate at the bottom. The same surface
 owns the transition.
 
+
+Chief Bar presents a fieldless public question when the current Chief execution
+offers a deny or cancel action. The panel displays the original title and action
+labels and sends the corresponding public interaction and action IDs with no
+answers. Regular questionnaires keep their required fields and permission
+requests keep their own actions.
 
 Agent directory completion opens above the editor within the same capsule. The editor stays seated at the bottom and scrolling suggestions are clipped to their own area. On macOS, native paste/drop imports files. The Dock has no Moku context menu on right-click or Control-click. An accepted send consumes only its submitted draft revision; failure retains it.
 
@@ -463,7 +474,18 @@ own full interval. The Dock's
 deadline task is cancelled on replacement, dismissal or unmount and checks the
 captured operation identity before expiry.
 
-[NativeMokuDispatch](NativeMokuDispatch.swift) projects the same operation while pending and settled. Success requires `completedAt`, no error, `ok:true` and a nonempty `threadId`; it confirms dispatch, not task completion. The 400×58-point layout contracts for narrow viewports. Configuration comes from that call's arguments. The notification is informational and does not open a detail sheet.
+[NativeMokuDispatch](NativeMokuDispatch.swift) shows **Thread started** when the
+first input was accepted. A durable child without that acknowledgement shows
+**Thread created**. A recovered call without a known child can report an
+unconfirmed or unattempted dispatch. Older completed successes use the saved
+`ok` and `threadId`. The 400×58-point notification keeps the selected
+configuration and contracts for narrow viewports.
+
+[Receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation
+show each target's delivery status. Selecting a known accepted target opens
+its execution. A known ordinary Thread with an unconfirmed input can be
+opened from its receipt. **Copy receipt** copies the receipt, Thread and
+execution identifiers that are available.
 
 The notification first fits the complete status and configuration on one line.
 When their intrinsic width exceeds the available content seat, configuration

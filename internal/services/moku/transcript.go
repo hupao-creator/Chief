@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,71 +14,104 @@ import (
 
 func (c *Coordinator) appendTranscript(ctx context.Context, threadID string, item map[string]any) error {
 	return c.config.UpdateThread(ctx, threadID, func(record *model.ThreadRecord) error {
-		if !record.Moku {
-			return errors.New("Chief transcript owner was replaced")
-		}
-		created := time.Now().UnixMilli()
-		if raw, ok := item["createdAt"].(int64); ok && raw > created {
-			created = raw
-		}
-		if record.UpdatedAt > created {
-			created = record.UpdatedAt
-		}
-		for _, raw := range record.Transcript {
-			var existing map[string]any
-			if json.Unmarshal(raw, &existing) != nil {
-				return errors.New("invalid Chief transcript")
-			}
-			if existing["id"] == item["id"] {
-				return errors.New("duplicate Chief transcript ID")
-			}
-			if item["type"] == "tool-operation" && existing["callId"] == item["callId"] {
-				return errors.New("duplicate Chief tool call ID")
-			}
-			if timestamp, ok := existing["createdAt"].(float64); ok && int64(timestamp) > created {
-				created = int64(timestamp)
-			}
-		}
-		item["createdAt"] = created
-		raw, err := json.Marshal(item)
-		if err != nil {
-			return err
-		}
-		record.Transcript = append(record.Transcript, raw)
-		return nil
+		return appendTranscriptItem(record, item)
 	})
 }
-func (c *Coordinator) completeTool(ctx context.Context, threadID, executionID, callID string, result json.RawMessage, isError bool) error {
-	return c.config.UpdateThread(ctx, threadID, func(record *model.ThreadRecord) error {
-		matches := 0
-		for index, raw := range record.Transcript {
-			var item map[string]any
-			if json.Unmarshal(raw, &item) != nil {
-				return errors.New("invalid Chief transcript")
+
+func appendTranscriptItem(record *model.ThreadRecord, item map[string]any) error {
+	if !record.Moku {
+		return errors.New("Chief transcript owner was replaced")
+	}
+	created := time.Now().UnixMilli()
+	if raw, ok := item["createdAt"].(int64); ok && raw > created {
+		created = raw
+	}
+	if record.UpdatedAt > created {
+		created = record.UpdatedAt
+	}
+	for _, raw := range record.Transcript {
+		var existing map[string]any
+		if json.Unmarshal(raw, &existing) != nil {
+			return errors.New("invalid Chief transcript")
+		}
+		if existing["id"] == item["id"] {
+			return errors.New("duplicate Chief transcript ID")
+		}
+		if item["type"] == "tool-operation" && existing["callId"] == item["callId"] {
+			return errors.New("duplicate Chief tool call ID")
+		}
+		if timestamp, ok := existing["createdAt"].(float64); ok && int64(timestamp) > created {
+			created = int64(timestamp)
+		}
+	}
+	item["createdAt"] = created
+	raw, err := json.Marshal(item)
+	if err != nil {
+		return err
+	}
+	record.Transcript = append(record.Transcript, raw)
+	return nil
+}
+func (c *Coordinator) completeTool(ctx context.Context, threadID, executionID, callID string, result json.RawMessage, isError, callerError, interrupted bool) (storedTool, error) {
+	var completed storedTool
+	err := c.config.UpdateThread(context.WithoutCancel(ctx), threadID, func(record *model.ThreadRecord) error {
+		for index := len(record.Transcript) - 1; index >= 0; index-- {
+			raw := record.Transcript[index]
+			var header struct {
+				Type, ExecutionID, CallID string
+				CompletedAt               int64
+				Interrupted               bool
 			}
-			if item["type"] != "tool-operation" || item["executionId"] != executionID || item["callId"] != callID {
+			if err := json.Unmarshal(raw, &header); err != nil {
+				return err
+			}
+			if header.Type != "tool-operation" || header.ExecutionID != executionID || header.CallID != callID {
 				continue
 			}
-			if _, done := item["completedAt"]; done {
+			if header.CompletedAt != 0 && !header.Interrupted {
 				return errors.New("Chief tool operation already completed")
 			}
-			matches++
-			item["completedAt"] = max(time.Now().UnixMilli(), record.UpdatedAt)
-			item["result"] = result
-			if isError {
-				item["isError"] = true
+			var item map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &item); err != nil {
+				return err
 			}
-			encoded, err := json.Marshal(item)
+			at := max(time.Now().UnixMilli(), record.UpdatedAt)
+			var encoded json.RawMessage
+			var err error
+			recoverTargets := false
+			if isError && item["targetReceipts"] != nil {
+				var targets []model.ChiefToolTarget
+				if err := json.Unmarshal(item["targetReceipts"], &targets); err != nil {
+					return err
+				}
+				// A later port or bookkeeping error cannot revoke an input
+				// already acknowledged by the target's admission transaction.
+				recoverTargets = interrupted || header.Interrupted || slices.ContainsFunc(targets, func(t model.ChiefToolTarget) bool { return t.Status == model.ToolAccepted })
+			}
+			if recoverTargets {
+				encoded, err = model.InterruptChiefTool(raw, at, "Chief execution terminated before tool completion")
+			} else {
+				item["completedAt"], _ = json.Marshal(at)
+				item["result"] = result
+				delete(item, "interrupted")
+				delete(item, "isError")
+				if isError {
+					item["isError"] = json.RawMessage("true")
+				}
+				if callerError {
+					item["callerError"] = json.RawMessage("true")
+				}
+				encoded, err = json.Marshal(item)
+			}
 			if err != nil {
 				return err
 			}
 			record.Transcript[index] = encoded
+			return json.Unmarshal(encoded, &completed)
 		}
-		if matches != 1 {
-			return errors.New("Chief pending tool operation is missing or ambiguous")
-		}
-		return nil
+		return errors.New("Chief pending tool operation is missing")
 	})
+	return completed, err
 }
 func (c *Coordinator) settleExecution(ctx context.Context, record model.ThreadRecord) error {
 	execution := record.Observation.LatestExecution
@@ -112,14 +146,14 @@ func (c *Coordinator) settleExecution(ctx context.Context, record model.ThreadRe
 				item["status"] = status
 				changed = true
 			}
-			if item["type"] == "tool-operation" {
-				if _, done := item["completedAt"]; !done {
-					item["completedAt"] = max(time.Now().UnixMilli(), current.UpdatedAt)
-					item["result"] = map[string]any{"error": "Chief execution terminated before tool completion"}
-					item["isError"] = true
-					changed = true
+			if item["type"] == "tool-operation" && item["completedAt"] == nil {
+				encoded, err := model.InterruptChiefTool(raw, max(time.Now().UnixMilli(), current.UpdatedAt), "Chief execution terminated before tool completion")
+				if err != nil {
+					return err
 				}
+				current.Transcript[index] = encoded
 			}
+
 			if changed {
 				encoded, err := json.Marshal(item)
 				if err != nil {
@@ -398,10 +432,11 @@ func (c *Coordinator) settleStaleTranscript(ctx context.Context, record model.Th
 			}
 			if item["type"] == "tool-operation" {
 				if _, done := item["completedAt"]; !done {
-					item["completedAt"] = at
-					item["result"] = map[string]any{"error": "Chief execution was interrupted during restart"}
-					item["isError"] = true
-					changed = true
+					encoded, err := model.InterruptChiefTool(raw, at, "Chief execution was interrupted during restart")
+					if err != nil {
+						return err
+					}
+					current.Transcript[index] = encoded
 				}
 			}
 			if changed {

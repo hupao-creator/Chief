@@ -167,12 +167,16 @@ func (h *Harness) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, e
 	}
 	return DiscoverWorkspaceDirectories(ctx, env)
 }
-func (h *Harness) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
+func (h *Harness) WorkspaceDirectories(ctx context.Context) ([]string, plugin.DirectoryPolicy, error) {
 	env, err := hostEnvironment(ctx, h.host)
 	if err != nil {
-		return plugin.DirectoryPolicy{}, err
+		return nil, plugin.DirectoryPolicy{}, err
 	}
-	return WorkspaceDirectoryPolicy(ctx, env)
+	return workspaceDirectories(ctx, env)
+}
+func (h *Harness) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
+	_, policy, err := h.WorkspaceDirectories(ctx)
+	return policy, err
 }
 
 var _ plugin.Harness = (*Harness)(nil)

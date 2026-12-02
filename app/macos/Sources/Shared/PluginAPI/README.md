@@ -51,7 +51,7 @@ Execution reference metadata carries the Harness identity and display name. Repo
 cards and related execution rows obtain its native logo through the renderer's
 execution references capability, preserving the Harness's appearance-specific colors.
 
-[SemanticTagLabel.swift](SemanticTagLabel.swift) validates names and emoji maps using the generated pinned table. [HarnessGitStatus.swift](HarnessGitStatus.swift) supplies typed worktree facts to standard card extensions without turning Git into a Harness-specific feature.
+[SemanticTagLabel.swift](SemanticTagLabel.swift) keeps each text membership on catalog reads and projects a decoration per name using the pinned table. A missing or unsupported emoji uses 🏷️. The raw Thread envelope remains available for recovery. [HarnessGitStatus.swift](HarnessGitStatus.swift) supplies typed worktree facts to standard card extensions without turning Git into a Harness-specific feature.
 Its `lineStatsError` describes a failed statistics attempt independently of a
 stale whole-worktree read. Unknown totals have no numeric value; known zeroes
 remain ordinary counts. `isActive` excludes known zero added/deleted totals before

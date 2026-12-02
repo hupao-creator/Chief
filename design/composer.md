@@ -60,7 +60,10 @@ The Dock uses one persistent character/eyes owner and one glass shell. The
 168×44pt resident capsule, expanded editor, Agent directory suggestions and
 actions share production layout. Below 260pt available width, the editor gets the top
 row and the identity, attachment and action seats share the bottom row without
-replacing the NSTextView. The editor remains
+replacing the NSTextView. Each measured execution column retains the scene width
+that produced its coordinates. On window resize the trailing sidecard keeps
+its right margin and the main column keeps its leading edge until the new
+column measurement arrives. The editor remains
 scrollable and the shell stays within the viewport. Closing the bottom Overview
 input fades the draft as the capsule starts to fold. The native editor stays
 mounted for the 420ms return and keeps its selection for reopening.
@@ -75,6 +78,12 @@ A centered reader only needs the lift. When a Super Thread has an execution sele
 its return to a visible card begins after the eyes settle.
 The editor reveals its input ink at its settled position during expansion.
 See the [Dock contract](../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer).
+
+The Agent editor starts directory discovery when a focused caret enters an
+eligible `@` query. A highlighted result removes that query and adds its
+directory in one durable edit. The caret returns to the start of the query and
+the surrounding text stays in place. Typing further in the same menu filters
+the loaded candidates. A new menu requests a fresh catalog.
 
 Native horizontal travel retains the current position on retargeting and moves
 directly to the committed destination column. A route owns column markers;

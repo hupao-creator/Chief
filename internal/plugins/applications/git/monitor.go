@@ -16,7 +16,7 @@ import (
 type monitor struct {
 	environment plugin.BackgroundEnvironmentCapability
 	domain      plugin.DomainClient
-	tasks       plugin.OrdinaryTaskReadCapability
+	tasks       plugin.OrdinaryTaskDirectoryReader
 	process     plugin.ApplicationProcessCapability
 	client      *client
 	mu          sync.Mutex
@@ -104,7 +104,7 @@ func (m *monitor) cycle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	tasks, err := m.tasks.CaptureList(ctx, true)
+	directories, err := m.tasks.CaptureExecutionDirectories(ctx)
 	if err != nil {
 		return err
 	}
@@ -117,21 +117,12 @@ func (m *monitor) cycle(ctx context.Context) error {
 			previous[cwd] = a.Snapshot.Root
 		}
 	}
-	// Cwd identifies the base project; execution cwd follows a managed worktree.
-	directories := map[string]bool{}
-	for _, task := range tasks {
-		if validRoot(task.ExecutionCwd) {
-			directories[task.ExecutionCwd] = true
-		}
-	}
 	roots := map[string][]string{}
 	failures := map[string]string{}
-	paths := make([]string, 0, len(directories))
-	for cwd := range directories {
-		paths = append(paths, cwd)
-	}
-	sort.Strings(paths)
-	for _, cwd := range paths {
+	for _, cwd := range directories {
+		if !validRoot(cwd) {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -149,7 +140,7 @@ func (m *monitor) cycle(ctx context.Context) error {
 	attempted := max(time.Now().UnixMilli(), m.lastAttempt+1)
 	m.lastAttempt = attempted
 	input := SyncInput{AttemptedAt: attempted, Observations: []Observation{}}
-	paths = paths[:0]
+	paths := make([]string, 0, len(roots))
 	for root := range roots {
 		paths = append(paths, root)
 	}

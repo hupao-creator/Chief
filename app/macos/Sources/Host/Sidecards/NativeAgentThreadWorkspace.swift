@@ -256,7 +256,7 @@ struct NativeSidecardWorkspaceLayout: View {
                         active: dockFrame != nil, ready: snapshot.entranceReady && !preparing,
                         dragging: snapshot.dragging, threadID: snapshot.input.thread.id,
                         onSettled: onDockSettled)
-                        .destinationFrame(dockFrame)
+                        .destinationFrame(dockFrame, measuredIn: geometry.size.width)
                         .allowsHitTesting(false)
                 }
                 .onChange(of: geometry.size) { _, _ in

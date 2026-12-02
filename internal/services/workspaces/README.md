@@ -24,13 +24,23 @@ Git directory, object store and packed-refs lock path. The manager grants these
 only at a verified detached HEAD with no packed-refs lock.
 An attached checkout uses the configured native permission policy for that turn.
 Runtime revalidates workspace observations across settings reads and checks the
-same commit and HEAD ref across admission. [Codex](../../plugins/harness/codex/README.md)
+same commit and HEAD ref across admission. An ordinary directory settings read can finish while another task is creating a managed Git checkout. Releasing an observation or clearing ownership invalidates the earlier observation, including during revalidation. [Codex](../../plugins/harness/codex/README.md)
 
 ## Worktree names
 
 An optional nonblank `worktreeName` requires `worktree: true`. Input longer than 64 runes is rejected. Names are normalized with NFKC/NFC; Unicode letters and digits remain, other characters become `-`, and leading/trailing `.` and `-` are trimmed. The sanitized component is capped at 48 runes before collision suffixes. An empty effective label uses generated naming.
 
 Existing directories are never reused. Collisions try `-2` through `-8`, then a random suffix and generated-name fallback. The creation result reports the effective name, `worktreeNameAdjusted` and an explanatory notice when adjusted. A custom directory name does not change the Thread title.
+
+Before Git registration, the private ownership registry records the intended
+Thread ID, exact base and execution directories, allocated root and filesystem
+identity, Git common directory and expected commit in `creations` (version 2).
+A successful inspection atomically replaces that receipt with the full ownership
+proof. Registries with only full proofs retain the version 1 format. If startup
+finds a creation receipt or a first-admission proof without its Thread, both
+recovery paths retain the evidence and reserve its name. The checkout and any
+user edits remain available for inspection. Execution and removal still require
+a matching persisted Thread and verified ownership.
 
 ## Discovery and cleanup
 

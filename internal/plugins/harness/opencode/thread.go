@@ -168,7 +168,31 @@ func (t *Thread) scheduleCommitLocked() {
 	})
 }
 func (t *Thread) bridge(entries []plugin.ContextEntry) BridgeConfiguration {
-	return BridgeConfiguration{Injection: t.open.Injection, ContextEntries: entries, BeforeModel: t.beforeModel}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var registered string
+	if active := t.state.Active(); active != nil {
+		registered = active.ExecutionID
+	}
+	return BridgeConfiguration{Injection: t.open.Injection, ContextEntries: entries, BeforeModel: t.beforeModel,
+		ToolExecution: func(session, message string) string {
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			if message != "" {
+				for _, m := range t.state.Messages {
+					if m.Role == "assistant" && m.NativeSessionID == session && m.NativeMessageID == message {
+						return m.ExecutionID
+					}
+				}
+			}
+			// A native continuation can admit a fresh execution without a new
+			// Send/configuration. Its tool can precede the assistant-message SSE.
+			if active := t.state.Active(); active != nil && slices.Contains(t.state.AutomaticExecutions[active.ExecutionID], session) {
+				return active.ExecutionID
+			}
+			return registered
+		},
+	}
 }
 func (t *Thread) connect(ctx context.Context, allowReplace ...bool) (*Runtime, error) {
 	t.connectMu.Lock()

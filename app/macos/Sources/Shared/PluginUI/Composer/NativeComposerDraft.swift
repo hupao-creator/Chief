@@ -22,7 +22,7 @@ public final class NativeComposerDraft {
             editRevision &+= 1
             guard !restoring else { return }
             textEditID = UUID()
-            persist()
+            persist(editorOnly: true)
             synchronizeEditors()
         }
     }
@@ -41,8 +41,10 @@ public final class NativeComposerDraft {
     private var compositionRecovery: (prefix: String, markedDraft: String)?
     @ObservationIgnored let editors = NSHashTable<NativeComposerEditor.Coordinator>.weakObjects()
 
-    private func synchronizeEditors() {
-        for editor in editors.allObjects { editor.applyDraft(self) }
+    private func synchronizeEditors(restoredPrefix: String? = nil, replacedTextIdentity: Bool = false) {
+        for editor in editors.allObjects {
+            editor.applyDraft(self, restoredPrefix: restoredPrefix, replacedTextIdentity: replacedTextIdentity)
+        }
     }
 
     public func setComposing(_ active: Bool, editor: UUID) {
@@ -52,7 +54,7 @@ public final class NativeComposerDraft {
             if let recovery = compositionRecovery {
                 compositionRecovery = nil
                 let merged = Contents.recoveredText(submitted: recovery.prefix, next: recovery.markedDraft)
-                if text.utf16.elementsEqual(merged.utf16) { synchronizeEditors() }
+                if text.utf16.elementsEqual(merged.utf16) { synchronizeEditors(restoredPrefix: recovery.prefix) }
                 else { text = merged }
             }
         }
@@ -91,6 +93,7 @@ public final class NativeComposerDraft {
     @ObservationIgnored private var activeImport: AttachmentImport?
     @ObservationIgnored private let lifetime = PluginLifetime()
     @ObservationIgnored private let services: NativeComposerServices
+    private let destination: NativeComposerSubmissionPolicy.Destination
     @ObservationIgnored private let persistence: NativeComposerDraftPersistence?
     @ObservationIgnored private var attachmentOwner: RuntimeAttachmentOwner?
     @ObservationIgnored private var restoring = false
@@ -103,7 +106,9 @@ public final class NativeComposerDraft {
     @ObservationIgnored private var remoteDiscardEnabled = true
     @ObservationIgnored private var directoryRevisions: [JSONText: UUID] = [:]
 
-    public init(services: NativeComposerServices, persistence: NativeComposerDraftPersistence? = nil) {
+    public init(services: NativeComposerServices, persistence: NativeComposerDraftPersistence? = nil,
+                destination: NativeComposerSubmissionPolicy.Destination = .agent) {
+        self.destination = destination
         self.services = services; self.persistence = persistence
         restoring = true
         do {
@@ -124,10 +129,15 @@ public final class NativeComposerDraft {
         Self.owners.append(WeakDraft(self))
         loadPreviews(attachments)
     }
+    public var exceedsTextLimit: Bool {
+        NativeComposerSubmissionPolicy.exceedsTextLimit(text: text, directories: directories, destination: destination)
+    }
+
     public var canSubmit: Bool {
         !isDisposed && !importing && !submitting && !clearing && pending == nil && cleanupReceipt == nil && composingEditor == nil
             && !editors.allObjects.contains { $0.active == true && $0.editor?.hasMarkedText() == true }
-            && NativeComposerSubmissionPolicy.canSubmit(text: text, attachments: attachments, directories: directories)
+            && NativeComposerSubmissionPolicy.canSubmit(text: text, attachments: attachments, directories: directories,
+                                                      destination: destination)
     }
     public func clearError() { operationError = nil }
 
@@ -216,6 +226,19 @@ public final class NativeComposerDraft {
     @discardableResult
     public func insertDirectory(_ directory: NativeComposerDirectory) -> Bool {
         insertDirectories([directory])
+    }
+
+    /// Selecting an @ result replaces the query and adds its chip as one edit.
+    public func replaceDirectoryMention(_ directory: NativeComposerDirectory, withText newText: String) -> Bool {
+        restoring = true
+        let accepted = insertDirectory(directory)
+        if accepted { text = newText }
+        restoring = false
+        guard accepted else { return false }
+        textEditID = UUID()
+        persist(editorOnly: true, includeDirectories: true)
+        synchronizeEditors()
+        return true
     }
 
     private func insertDirectories(_ selection: [NativeComposerDirectory], operation: AttachmentImport? = nil) -> Bool {
@@ -547,6 +570,7 @@ public final class NativeComposerDraft {
                 compositionRecovery = (original.text, inputText)
             }
         }
+        let replacedTextIdentity = textEditID != next.textEditID
         restoring = true
         textEditID = next.textEditID
         self.pending = pending
@@ -557,7 +581,7 @@ public final class NativeComposerDraft {
         savedRevision = revision
         saveError = nil
         restoring = false
-        synchronizeEditors()
+        synchronizeEditors(restoredPrefix: restoredPrefix, replacedTextIdentity: replacedTextIdentity)
     }
 
     public var hasTrackedReceipt: Bool { pending?.receiptID != nil && !requiresForkReview }
@@ -734,11 +758,17 @@ public final class NativeComposerDraft {
         operationError = cause.localizedDescription
     }
 
-    private func persist(semanticChange: Bool = true) {
+    private func persist(semanticChange: Bool = true, editorOnly: Bool = false, includeDirectories: Bool = false) {
         guard !restoring, !isDisposed, let persistence else { return }
         let revision = semanticChange ? UUID().uuidString : savedRevision ?? UUID().uuidString
         do {
-            savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
+            if editorOnly, let expected = savedRevision, !saveFailed {
+                try persistence.saveEditor(text: text, textEditID: textEditID, directories: includeDirectories ? directories : nil,
+                                           expectedRevision: expected, revision: revision)
+                savedRevision = revision
+            } else {
+                savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
+            }
             saveError = nil
         } catch { saveError = "草稿未能保存到设备：\(error.localizedDescription)" }
     }
