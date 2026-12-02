@@ -133,8 +133,9 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
     private let stream: SCStream
     private let recording: SCRecordingOutput
     private let delegate: CollapseRecordingDelegate
+    private var calibration: NSView?
 
-    init(window: NSWindow, folder: String, pixels: CGSize? = nil, codec: AVVideoCodecType = .h264) async throws {
+    init(window: NSWindow, folder: String, pixels: CGSize? = nil, codec: AVVideoCodecType = .h264, continuousSamples: Bool = false) async throws {
         directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(folder)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         delegate = CollapseRecordingDelegate()
@@ -142,7 +143,30 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
             windowID: CGWindowID(window.windowNumber),
             pixels: pixels ?? CGSize(width: window.frame.width * 2, height: window.frame.height * 2),
             url: directory.appendingPathComponent("window.mp4"), codec: codec, delegate: delegate)
-        try await stream.startCapture()
+        if continuousSamples, let content = window.contentView {
+            // ScreenCaptureKit coalesces an unchanged window. Animate an unused
+            // corner so both lanes have independent samples even after settling.
+            let y = content.isFlipped ? 3.0 : content.bounds.height - 7
+            let strip = NSView(frame: CGRect(x: 3, y: y, width: 36, height: 4))
+            strip.wantsLayer = true
+            let mark = CALayer()
+            mark.frame = CGRect(x: 0, y: 0, width: 4, height: 4)
+            mark.backgroundColor = CGColor(gray: 0.75, alpha: 1)
+            strip.layer?.addSublayer(mark)
+            content.addSubview(strip)
+            let sweep = CABasicAnimation(keyPath: "transform.translation.x")
+            sweep.fromValue = 0
+            sweep.toValue = 32
+            sweep.duration = 0.40
+            sweep.autoreverses = true
+            sweep.repeatCount = .infinity
+            mark.add(sweep, forKey: "sampling")
+            calibration = strip
+        }
+        do { try await stream.startCapture() } catch {
+            calibration?.removeFromSuperview()
+            throw error
+        }
     }
 
     // ScreenCaptureKit can synchronously evaluate trust while attaching the movie output.
@@ -169,6 +193,7 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
     }
 
     func finish() async throws {
+        defer { calibration?.removeFromSuperview() }
         try stream.removeRecordingOutput(recording)
         for try await _ in delegate.completion {}
         try await stream.stopCapture()

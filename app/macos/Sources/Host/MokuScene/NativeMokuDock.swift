@@ -19,7 +19,9 @@ private struct ComposerInk: ViewModifier, @preconcurrency Animatable {
     }
     func body(content: Content) -> some View {
         let opacity = min(1, max(0, (expansion - composerRevealStart) / (1 - composerRevealStart)))
-        content.opacity(opacity)
+        // The modifier already interpolates this sample. Installing a second
+        // opacity animation here delays the whole row, including its buttons.
+        content.animation(nil) { $0.opacity(opacity) }
             .onChange(of: opacity >= 0.1 ? autofocusGeneration : nil, initial: true) { _, generation in
                 if let generation { requestFocus(generation) }
             }
@@ -78,6 +80,7 @@ public struct NativeMokuDock: View {
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
+    @Environment(\.accessibilityReduceTransparency) private var opaqueCapsule
     @Environment(\.accessibilityReduceMotion) private var settingsReduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
@@ -260,16 +263,16 @@ public struct NativeMokuDock: View {
         }
     }
 
-    @ViewBuilder private func rowMessage(_ message: NativeMokuTalkMessage, width: CGFloat) -> some View {
+    @ViewBuilder private func rowMessage(_ message: NativeMokuTalkMessage, size: CGSize) -> some View {
         if let failure = message.failure {
             NativeMokuFailureContent(failure: failure, workspace: presentation?.workspace,
                                      chinese: locale.language.languageCode?.identifier == "zh", fillsBar: true)
                 .id(failure.id)
-                .frame(width: max(1, width - NativeMokuTalkTypography.leading - (stopControlPresent ? 48 : NativeMokuTalkTypography.trailing)))
+                .frame(width: max(1, size.width - NativeMokuTalkTypography.leading - (stopControlPresent ? 48 : NativeMokuTalkTypography.trailing)))
                 .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { failureContentHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if displayedMessage == message { failureContentHeight = $0 } }
         } else if let dispatch = message.dispatch {
-            NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch))
+            NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch), exchangesInBar: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 32)
                 .clipped()
@@ -278,12 +281,12 @@ public struct NativeMokuDock: View {
             // The legacy scroller occupies the trailing gutter; extend its
             // viewport so the remaining text clip stays centered in the shell.
             NativeMokuTalkContent(message: message, scrollbarStyle: talkScrollbarStyle, workspace: presentation?.workspace,
-                linkedHeight: { linkedTalkHeight = $0 })
+                linkedHeight: { if displayedMessage == message { linkedTalkHeight = $0 } })
                 .environment(\.openURL, talkLinkAction)
                 .accessibilityIdentifier("moku-talk-content")
-                .frame(width: max(1, width - NativeMokuTalkTypography.centeredInset * 2
+                .frame(width: max(1, size.width - NativeMokuTalkTypography.centeredInset * 2
                     + NativeMokuTalkTypography.scrollbarGutter(for: talkScrollbarStyle)),
-                       height: max(0, surfaceHeight(width: width) - NativeMokuTalkTypography.verticalPadding * 2))
+                       height: max(0, size.height - NativeMokuTalkTypography.verticalPadding * 2))
                 .padding(.vertical, NativeMokuTalkTypography.verticalPadding)
                 // Text snapshots change discretely. Interpolating the
                 // native document/clip heights produces fractional
@@ -294,7 +297,6 @@ public struct NativeMokuDock: View {
                 // layout. Otherwise its leaves adopt the final scene coordinates
                 // while the glass is still moving.
                 .geometryGroup()
-                .transition(.opacity.animation(.easeInOut(duration: 0.22)))
         }
     }
     private var ordinaryOverviewDock: Bool {
@@ -370,6 +372,12 @@ public struct NativeMokuDock: View {
         guard inputPresent, composerCanFocus,
               state.composerAutofocus || explicitFocusGeneration == state.composerGeneration else { return nil }
         return state.composerGeneration
+    }
+    private func focusRevealedComposer(_ generation: UUID) {
+        guard autofocusGeneration == generation, state.ownsComposer(draft),
+              explicitFocusRequest == nil, focusGeneration != generation else { return }
+        focusGeneration = generation
+        focusRequest = state.nextComposerFocusKey()
     }
     private var agentMentions: NativeMokuDirectoryMentions? {
         guard threadID != nil, sidecardComposer == nil, loadMentionDirectories != nil else { return nil }
@@ -471,6 +479,7 @@ public struct NativeMokuDock: View {
                 ? surfaceHeight(width: width) : NativeMokuCapsuleLayout.idleSize.height
             let readerLimit = CGSize(width: editorWidth, height: max(0,
                 min(maximumConversationHeight, dockViewport.height * 0.96, frame.height) - composerRowHeight))
+            let admitsShellMotion = !immediate && !state.settingsOpen && !state.dockCovered && displayedMessage == nil && readingInputAnimation == nil
             let conversationHeight = conversationVisible ? min(conversationContentHeight, readerLimit.height) : 0
             let availableSurface = CGRect(x: frame.midX - width / 2,
                 y: state.settingsFitted ? viewport.minY : frame.minY,
@@ -503,7 +512,7 @@ public struct NativeMokuDock: View {
                 dragging: executionPlacement?.dragging == true, inactive: immediate,
                 composer: state.composerGeneration, reading: readingSeat)
             let shellInHost = placement.surface.offsetBy(dx: -destination.offset, dy: 0)
-            let ordinaryFace = dockFace(surface: surface, placed: placement, width: width, rowHeight: rowHeight,
+            let ordinaryFace = historyFace(surface: surface, placed: placement, width: width, rowHeight: rowHeight,
                                            horizontalOffset: destination.offset)
             let settingsFace = state.settingsFitted
                 ? CGPoint(x: shellInHost.minX + NativeSettingsHeaderLayout.faceCenter.x,
@@ -513,6 +522,7 @@ public struct NativeMokuDock: View {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
                     decorationPadding: placement.decorationPadding, settingsFrame: settingsFrame, viewport: geometry.size,
+                    nativeShadow: admitsShellMotion && travelHost?.view != nil && accessory == nil,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
                     .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { shellIsCompact = $0 })
@@ -537,6 +547,12 @@ public struct NativeMokuDock: View {
                             transaction.animation = nil
                             transaction.disablesAnimations = true
                         }
+                    }
+                    .transaction(value: conversationVisible) { transaction in
+                        if travelHost != nil && admitsShellMotion { transaction.animation = nil }
+                    }
+                    .transaction(value: rowExpanded) { transaction in
+                        if travelHost != nil && admitsShellMotion { transaction.animation = nil }
                     }
                     .animation(surfaceAnimation, value: placement)
                     // Keep the small reading-seat descent out of SwiftUI layout
@@ -570,7 +586,11 @@ public struct NativeMokuDock: View {
             }
             .background {
                 NativeMokuHorizontalTravelCommand(destination: destination,
-                    hitRects: hitRects,
+                    hitRects: hitRects, history: NativeMokuHistorySeat(
+                        visit: conversationVisible ? state.conversation?.id : nil, inputExpanded: rowExpanded, reading: readingSeat,
+                        shell: shellInHost, face: ordinaryFace,
+                        viewport: geometry.size, accessory: accessory?.offsetBy(dx: -destination.offset, dy: 0),
+                        available: admitsShellMotion, opaque: opaqueCapsule, hovered: hovered),
                     settings: (NativeSettingsSeat(shell: shellInHost, face: settingsFace, viewport: geometry.size,
                         mounted: state.settingsOpen, fitted: state.settingsFitted, expanded: state.settingsExpanded,
                         closing: state.settingsClosing, request: state.settingsTransitionRequest,
@@ -775,7 +795,7 @@ public struct NativeMokuDock: View {
         var surface: CGRect
         var hitRects: [CGRect]
     }
-    private func dockFace(surface: CGRect, placed: NativeMokuReasoningPlacement, width: CGFloat,
+    private func historyFace(surface: CGRect, placed: NativeMokuReasoningPlacement, width: CGFloat,
                              rowHeight: CGFloat, horizontalOffset: CGFloat) -> CGPoint {
         let local = faceSeatCenter(shell: surface.size, rowHeight: rowHeight, capsuleWidth: width,
             composerFraction: capsuleFraction, editorBottomInset: editorBottomInset,
@@ -786,7 +806,8 @@ public struct NativeMokuDock: View {
 
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat, readerLimit: CGSize,
                          decorationPadding: CGFloat, settingsFrame: CGRect, viewport: CGSize,
-                         holdsMark: Bool) -> some View {
+                         nativeShadow: Bool, holdsMark: Bool) -> some View {
+        let shortEditorReveal = ordinaryOverviewDock && !conversationVisible && state.conversation == nil
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
         // cross the row. Keep the native draft mounted through its normal fold.
@@ -820,44 +841,53 @@ public struct NativeMokuDock: View {
         return Color.clear
         .frame(width: sizesRow ? nil : surface.width, height: sizesRow ? nil : surface.height)
         .overlay(alignment: .bottom) {
-            ZStack {
-                if composerMounted {
-                    let editorWidth = state.conversation?.presented == false || (ordinaryOverviewDock && !state.inputOpen)
-                        ? readerLimit.width : width
-                    composer(room: room, compact: editorWidth < 260)
-                        // Reflow native text once at the destination width. Resolve
-                        // the shell's movement outside that discrete layout so its
-                        // editor cannot jump to the final scene-space position.
-                        .frame(width: editorWidth).fixedSize(horizontal: false, vertical: true)
-                        .transaction(value: editorWidth) { $0.animation = nil }
-                        .geometryGroup()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { capsuleHeight = max(58, $0) }
-                        .animation(nil) { $0.opacity(composerVisible || retiringOverviewInk ? 1 : 0) }
-                        .allowsHitTesting(composerVisible)
-                        .disabled(!state.inputOpen || state.settingsOpen || !state.inputInteractionReady)
-                        .accessibilityHidden(!composerVisible)
-                        // A route can replace the draft or unmount the entire row
-                        // before it receives the hidden state. An implicit removal
-                        // fade would keep the outgoing text in the shrinking shell.
-                        .id(state.editorIdentity(for: draft))
-                        .transition(.identity)
+            let dispatchOwnsSeat = displayedMessage?.dispatch != nil
+            let inkVisible = !dispatchOwnsSeat && (!shortEditorReveal || expanded)
+            NativeMokuLayerInk(opacity: inkVisible ? 1 : 0,
+                duration: shortEditorReveal ? (inkVisible ? 0.10 : 0.075) : 0.060,
+                delay: inkVisible ? (shortEditorReveal ? 0.16 : 0.060) : 0,
+                easeOut: shortEditorReveal, overviewEditor: shortEditorReveal) {
+                ZStack {
+                    if composerMounted {
+                        let editorWidth = state.conversation?.presented == false || (ordinaryOverviewDock && !state.inputOpen)
+                            ? readerLimit.width : width
+                        composer(room: room, compact: editorWidth < 260)
+                            // Reflow native text once at the destination width. Resolve
+                            // the shell's movement outside that discrete layout so its
+                            // editor cannot jump to the final scene-space position.
+                            .frame(width: editorWidth).fixedSize(horizontal: false, vertical: true)
+                            .transaction(value: editorWidth) { $0.animation = nil }
+                            .geometryGroup()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { capsuleHeight = max(58, $0) }
+                            .animation(nil) { $0.opacity(composerVisible || retiringOverviewInk ? 1 : 0) }
+                            .allowsHitTesting(composerVisible)
+                            .disabled(!state.inputOpen || state.settingsOpen || !state.inputInteractionReady)
+                            .accessibilityHidden(!composerVisible)
+                            // A route can replace the draft or unmount the entire row
+                            // before it receives the hidden state. An implicit removal
+                            // fade would keep the outgoing text in the shrinking shell.
+                            .id(state.editorIdentity(for: draft))
+                            .transition(.identity)
+                    }
                 }
+                // Keep the overlay's footprint through the empty-to-mounted change.
+                // An intrinsic size starting at zero also animates the text origin.
+                .frame(width: width, height: capsuleHeight, alignment: .bottom)
+                .geometryGroup()
             }
-            // Keep the overlay's footprint through the empty-to-mounted change.
-            // An intrinsic size starting at zero also animates the text origin.
-            .frame(width: width, height: capsuleHeight, alignment: .bottom)
-            .geometryGroup()
-            // A dispatch row is already expanded when Compose replaces it.
-            // Its width cannot drive the usual compact-to-editor ink reveal.
-            .animation(.mokuInk) {
-                $0.modifier(NativeMokuHandoffInk(progress: displayedMessage?.dispatch == nil ? 1 : 0))
+            .allowsHitTesting(composerVisible)
+            .accessibilityHidden(!composerVisible)
+            .transaction(value: capsuleFraction) { $0.animation = nil }
+            .animation(shortEditorReveal ? nil : surfaceAnimation) { ink in
+                ink.modifier(ComposerInk(expansion: shortEditorReveal ? 1 : capsuleFraction,
+                    autofocusGeneration: shortEditorReveal ? nil : autofocusGeneration,
+                    requestFocus: focusRevealedComposer))
             }
-            .modifier(ComposerInk(expansion: capsuleFraction, autofocusGeneration: autofocusGeneration) { generation in
-                guard autofocusGeneration == generation, state.ownsComposer(draft),
-                      explicitFocusRequest == nil, focusGeneration != generation else { return }
-                focusGeneration = generation
-                focusRequest = state.nextComposerFocusKey()
-            })
+            .task(id: shortEditorReveal && expanded ? autofocusGeneration : nil) {
+                guard shortEditorReveal, expanded, let generation = autofocusGeneration else { return }
+                do { try await Task.sleep(for: .milliseconds(167)) } catch { return }
+                focusRevealedComposer(generation)
+            }
         }
         .onChange(of: completionVisible) { _, visible in
             if !visible { state.dockMentionHitRect = nil }
@@ -921,49 +951,25 @@ public struct NativeMokuDock: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if let message = displayedMessage {
-                rowMessage(message, width: messageWidth)
-                    .opacity(!state.settingsOpen ? 1 : 0)
-                    .allowsHitTesting(!state.settingsOpen)
-                    .accessibilityHidden(state.settingsOpen)
-                    .frame(height: rowHeight)
-                    .padding(.leading, message.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
-                    .transition(.asymmetric(
-                        insertion: .opacity,
-                        removal: .modifier(active: NativeMokuHandoffInk(progress: 0),
-                                           identity: NativeMokuHandoffInk(progress: 1))
-                            .animation(.mokuInk)))
+            let message = state.settingsOpen ? nil : displayedMessage
+            NativeMokuMessageInk(message: message, size: CGSize(width: messageWidth, height: rowHeight)) { notice, size in
+                rowMessage(notice, size: size)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, notice.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
             }
-        }
-        .overlay(alignment: .bottomLeading) {
-            // The resident travels with the bottom row. Its local offset must
-            // stay independent of the height of the shell opening above it.
-            let generation = state.composerGeneration
-            let returning = state.readingPanelReturning
-            let showsHarness = threadID != nil && !state.settingsOpen && !returning
-            NativeMokuDockIdentity(state: state, harness: threadHarness,
-                showsHarness: showsHarness, holdsMark: holdsMark,
-                entranceReady: state.inputAdmissionReady, generation: generation,
-                animation: state.windowVisible
-                    ? NativeReadingPageTiming.openingAnimation : nil,
-                onSettled: { state.completeInputIdentity(generation: generation) }) {
-                face(characterInput)
-            }
-                .modifier(VoiceGlance(preparing: !state.settingsOpen && voice?.phase == .connecting, inTask: showsHarness))
-                .onChange(of: returning) { _, returning in
-                    if returning, threadID != nil { state.retireInputIdentity(generation: generation) }
-                }
-                .geometryGroup()
-                .offset(x: faceCenter.x + faceShift.width - NativeMokuFaceLayout.seat.width / 2,
-                        y: faceCenter.y + faceShift.height - surface.height + NativeMokuFaceLayout.seat.height / 2)
+            .frame(height: rowHeight)
+            .allowsHitTesting(message != nil)
+            .accessibilityHidden(message == nil)
         }
         .overlay(alignment: .bottomTrailing) {
             // Keep the footer layout alive across insertion and retirement.
             // Match the open editor’s trailing action, including multiline and two-row layouts.
             HStackLayout(spacing: 4) {
                 let visible = stopControlPresent && stopVisible
-                RoundedRectangle(cornerRadius: 1).fill(.foreground).frame(width: 10, height: 10)
-                    .animation(.mokuInk) { $0.opacity(visible ? 1 : 0) }
+                NativeMokuLayerInk(opacity: visible ? 1 : 0) {
+                    RoundedRectangle(cornerRadius: 1).fill(.foreground)
+                }
+                    .frame(width: 10, height: 10)
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
                     .geometryGroup()
@@ -995,6 +1001,28 @@ public struct NativeMokuDock: View {
                 NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
             }
         }.clipShape(NativeMokuCapsuleLayout.shape)
+        .overlay(alignment: .bottomLeading) {
+            // The resident travels with the bottom row. Its local offset must
+            // stay independent of the height of the shell opening above it.
+            let generation = state.composerGeneration
+            let returning = state.readingPanelReturning
+            let showsHarness = threadID != nil && !state.settingsOpen && !returning
+            NativeMokuDockIdentity(state: state, harness: threadHarness,
+                showsHarness: showsHarness, holdsMark: holdsMark,
+                entranceReady: state.inputAdmissionReady, generation: generation,
+                animation: state.windowVisible
+                    ? NativeReadingPageTiming.openingAnimation : nil,
+                onSettled: { state.completeInputIdentity(generation: generation) }) {
+                face(characterInput)
+            }
+                .modifier(VoiceGlance(preparing: !state.settingsOpen && voice?.phase == .connecting, inTask: showsHarness))
+                .onChange(of: returning) { _, returning in
+                    if returning, threadID != nil { state.retireInputIdentity(generation: generation) }
+                }
+                .geometryGroup()
+                .offset(x: faceCenter.x + faceShift.width - NativeMokuFaceLayout.seat.width / 2,
+                        y: faceCenter.y + faceShift.height - surface.height + NativeMokuFaceLayout.seat.height / 2)
+        }
         .overlay(alignment: .bottom) {
             // Orbit ink lives outside the glass; never include it in the capsule clip.
             NativeMokuCharacterSurface(controller: character, input: characterInput, seat: .decorations)
@@ -1007,8 +1035,8 @@ public struct NativeMokuDock: View {
                 .allowsHitTesting(false)
         }
         .contentShape(NativeMokuCapsuleLayout.shape).onHover(perform: updateHover)
-        .animation(.mokuInk) {
-            $0.shadow(color: .black.opacity(0.13), radius: hovered ? 17 : 13, y: 6)
+        .background {
+            if !nativeShadow { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .nativeCanvasNavigationRegion()
         // In detail, only Dock focus may use this close route. A window-sized

@@ -17,7 +17,6 @@ struct NativeSettingsSeat: Equatable {
 }
 
 @MainActor final class NativeSettingsReveal {
-    weak var glass: NSView?
     private let clip = CALayer()
     private let aperture = CALayer()
     private let shadow = CALayer()
@@ -207,21 +206,4 @@ struct NativeSettingsSeat: Equatable {
         CATransaction.commit()
     }
     func retire() { stop(); previous = nil; origin = nil; destination = nil }
-}
-
-struct NativeSettingsGlass<Content: View>: NSViewRepresentable {
-    let reveal: NativeSettingsReveal
-    @ViewBuilder var content: Content
-
-    func makeNSView(context: Context) -> NSHostingView<Content> {
-        let host = NSHostingView(rootView: content)
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        host.wantsLayer = true
-        reveal.glass = host
-        return host
-    }
-    func updateNSView(_ view: NSHostingView<Content>, context: Context) {
-        view.rootView = content
-    }
 }
