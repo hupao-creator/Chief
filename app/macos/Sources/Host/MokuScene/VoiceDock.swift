@@ -55,8 +55,8 @@ struct VoiceDock: ViewModifier {
         content
             .background {
                 Group {
-                    if let reveal = dockTravel?.view?.historyReveal {
-                        NativeMokuHistoryGlass(reveal: reveal) { material.environment(\.self, environment) }
+                    if let barMaterial = dockTravel?.view?.material {
+                        NativeMokuBarGlass(material: barMaterial) { material.environment(\.self, environment) }
                     } else { material }
                 }
                 // The opaque page no longer samples the native glass at rest.
