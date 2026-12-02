@@ -34,7 +34,8 @@ with ExitStack() as owners:
                    cwd=repo,check=True)
     replay=NativeReplay(repo,"OverviewMotionDemo","dev.chief.preview.overview-comparison",configuration="release")
     try:
-        replay.compile([Path(__file__).with_name("Live.swift")],extra_args=["-O","-DOVERVIEW_MOTION_DEMO"])
+        replay.compile([Path(__file__).with_name(name) for name in ("Live.swift", "WindowInputReplay.swift")],
+                       extra_args=["-O","-DOVERVIEW_MOTION_DEMO"])
         shutil.copytree(replay.application,target,symlinks=True)
         with (output/"live-check.txt").open("w") as stream:
             done=subprocess.run([target/"Contents/MacOS/OverviewMotionDemo","--self-check"],

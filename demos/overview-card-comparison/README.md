@@ -1,6 +1,8 @@
 # Overview card transition comparison
 
-The live macOS app shows two copies of Chief's offline Checkout demo side by side. Shared buttons select Payments, open API Platform, add a 130 ms main-thread stall during the Payments transition, reverse an in-flight selection, or restore all cards. Each pane has its own mounted filter registrations, canvas and card state.
+The live macOS app shows two copies of Chief's offline Overview side by side. Click a directory at the top of either pane or a tag or status in its left rail. Both panes show that selection using their own mounted controls, canvases and card renderers. Shift-Command-[ and Shift-Command-] step through Checkout, API Platform and Launch Desk. Returning to a directory restores its last rail choice. Clicking the current directory shows its whole board.
+
+The buttons above the panes select Payments, open API Platform, pause the main thread for 130 ms during the Payments transition, reverse an in-flight selection, or restore all Checkout cards. Selecting a filter cancels the remaining steps of a running preset.
 
 Run this on an Apple silicon Mac with Xcode 26 or later. The builder acquires Chief's shared host and desktop leases and stages a separate app with its own resources in a fresh destination.
 
@@ -9,7 +11,7 @@ python3 demos/overview-card-comparison/live.py /tmp/chief-overview-preview
 open /tmp/chief-overview-preview/OverviewMotionDemo.app
 ~~~
 
-The builder exercises the five action handlers in a nonactivating window. It checks that the two canvases reach the same mounted identities and that the destination counts are 3, 10, 3, 3 and 12. The live preview runs both canvases on the same main thread. Its shared pause starts after both canvases announce the start of the selected transition.
+The builder opens a key window and runs the [input replay](WindowInputReplay.swift). During the replay, passive AppKit anchors expose each mounted filter's position across the nested hosting views. The replay sends mouse presses and releases through the window at those positions and posts both bracket shortcuts. It checks card identities in both canvases after input from either pane, folder reentry, an empty Unread selection, rapid clicks and a manual interruption. It also exercises the five presets and checks destination counts of 3, 10, 3, 3 and 12. The live preview runs both canvases on the same main thread. Its shared pause starts after both canvases announce the start of the selected transition.
 
 ## Recorded comparison
 

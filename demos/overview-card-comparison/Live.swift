@@ -5,14 +5,14 @@ import Observation
 import SwiftUI
 @testable import ChiefUI
 
-@MainActor private final class Lane {
+@MainActor final class Lane {
     let controls = NativeOverviewChromeInteractions()
     let canvas = NativeOverviewCanvasState()
     var ids: Set<String> { Set(canvas.presentedPlacements.map(\.id)) }
-    var settled: Bool { !canvas.isLayingOut && !ids.isEmpty && ids == canvas.mountedCardIDs }
+    var settled: Bool { !canvas.isLayingOut && canvas.layoutError == nil && ids == canvas.mountedCardIDs }
 }
 
-private enum SceneChoice: String, CaseIterable {
+enum SceneChoice: String, CaseIterable {
     case filter = "筛选 Payments"
     case folder = "切换目录"
     case stall = "暂停 130 ms"
@@ -20,16 +20,23 @@ private enum SceneChoice: String, CaseIterable {
     case reset = "全部卡片"
 }
 
-private struct DemoError: LocalizedError {
+struct DemoError: LocalizedError {
     let detail: String
     var errorDescription: String? { detail }
 }
 
-@MainActor @Observable private final class Comparison {
+@MainActor @Observable final class Comparison {
     let before = Lane()
     let after = Lane()
-    var busy = false
     var message = ""
+    private var preset: Task<Void, Error>?
+    var busy: Bool { preset != nil }
+    private var sendingPreset = false
+    @ObservationIgnored lazy var selection = DemoOverviewSelection { [weak self] in
+        guard let self, !self.sendingPreset else { return }
+        self.preset?.cancel()
+        if !self.message.isEmpty { self.message = "" }
+    }
     private var starts = 0
     @ObservationIgnored private var observation: NSObjectProtocol?
 
@@ -49,11 +56,14 @@ private struct DemoError: LocalizedError {
             if ProcessInfo.processInfo.systemUptime >= deadline { throw DemoError(detail: description) }
             try await Task.sleep(for: .milliseconds(10))
         }
+        try Task.checkCancellation()
     }
 
     private func select(_ group: NativeOverviewControlGroup, _ id: String) throws {
+        try Task.checkCancellation()
+        sendingPreset = true
+        defer { sendingPreset = false }
         try before.controls.activate(group, id: id)
-        try after.controls.activate(group, id: id)
     }
 
     private func settle(_ count: Int) async throws {
@@ -62,24 +72,32 @@ private struct DemoError: LocalizedError {
         }
     }
 
+    private func wholeDirectory(_ id: String) throws {
+        if selection.directoryID != id { try select(.directory, id) }
+        if selection.choice(in: id) != nil { try select(.directory, id) }
+    }
+
     private func checkoutBoard() async throws {
         try await wait("正在挂载筛选控件。") {
-            before.settled && after.settled && before.controls.mountedIDs(in: .directory).contains(checkout)
+            selection.directoryID != nil && before.controls.mountedIDs(in: .directory).contains(checkout)
                 && after.controls.mountedIDs(in: .directory).contains(checkout)
         }
-        if before.ids.count == 12 && after.ids.count == 12 { return }
-        try select(.directory, checkout)
+        try wholeDirectory(checkout)
         try await settle(12)
-        try await Task.sleep(for: .milliseconds(250))
     }
 
     private func stall() { Thread.sleep(forTimeInterval: 0.130) }
 
     func perform(_ choice: SceneChoice) async throws {
         guard !busy else { return }
-        busy = true
         message = ""
-        defer { busy = false }
+        let task = Task { try await runPreset(choice) }
+        preset = task
+        defer { preset = nil }
+        do { try await task.value } catch is CancellationError {}
+    }
+
+    private func runPreset(_ choice: SceneChoice) async throws {
         try await checkoutBoard()
         if choice == .reset { return }
         if choice == .reverse {
@@ -88,7 +106,7 @@ private struct DemoError: LocalizedError {
             try await Task.sleep(for: .milliseconds(280))
         }
         let previous = starts
-        if choice == .folder { try select(.directory, api) }
+        if choice == .folder { try wholeDirectory(api) }
         else if choice == .reverse { try select(.directory, checkout) }
         else { try select(.semantic, payments) }
         try await wait("两侧转场尚未开始。") { starts >= previous + 2 }
@@ -112,12 +130,11 @@ private struct Preview: View {
                 Text(label).font(.title3.weight(.semibold))
                 Text(driver).foregroundStyle(.secondary)
             }
-            DemoWorkspace(controls: lane.controls, canvas: lane.canvas)
+            DemoWorkspace(controls: lane.controls, canvas: lane.canvas, selection: comparison.selection)
                 .environment(\.overviewDemoTimeline, timeline)
                 .preferredColorScheme(.light)
                 .background(.ultraThinMaterial)
                 .clipped()
-                .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -139,9 +156,12 @@ private struct Preview: View {
                 pane("迁移前", driver: "SwiftUI TimelineView", lane: comparison.before, timeline: true)
                 pane("迁移后", driver: "Core Animation", lane: comparison.after, timeline: false)
             }
+            Text("点击任一侧顶部的目录或左栏标签，两侧同步切换。⇧⌘[ 和 ⇧⌘] 可切换相邻目录。")
+                .font(.callout).foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(minWidth: 980, minHeight: 540)
+        .background { NativeOverviewTagSpaceKeys(step: comparison.selection.stepDirectory(forward:)) }
     }
 }
 
@@ -158,12 +178,14 @@ private struct Preview: View {
         win.title = "Chief · Overview 转场对照"
         win.appearance = NSAppearance(named:.aqua)
         win.isReleasedWhenClosed = false
-        win.contentView = NSHostingView(rootView:Preview(comparison:model))
+        win.contentView = NSHostingView(rootView:Preview(comparison:model).environment(\.measureOverviewDemoControls, test))
         window = win
         if test {
-            win.orderBack(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            win.makeKeyAndOrderFront(nil)
             Task { @MainActor in
                 do {
+                    try await checkWindowInput(model, window: win)
                     for choice in [SceneChoice.filter,.folder,.stall,.reverse,.reset] {
                         try await model.perform(choice)
                         print(choice.rawValue, model.before.ids.count, model.after.ids.count)
