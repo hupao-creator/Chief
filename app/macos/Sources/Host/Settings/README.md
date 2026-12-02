@@ -160,7 +160,9 @@ defines the erase scope and recovery. [The mounted reset replay](../../../../../
 drives the header and both sheet buttons.
 
 The scene blurs Overview and blocks pointer, keyboard and accessibility access
-until the capsule finishes returning. Super Thread covers and card text keep
+to the canvas until the capsule finishes returning. While Settings is open,
+the native Dock exposes the mounted form's own accessibility controls.
+Super Thread covers and card text keep
 their normal contrast beneath the animated workspace blur and shade, including
 the clear frames before expansion and at the end of the return.
 The [populated Overview replay](../../../../../tools/e2e/README.md#settings-over-a-populated-overview)

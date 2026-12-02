@@ -7,7 +7,8 @@ The reference compiles the shell and identity from
 `909a57d84e23e231eaed583ca4ef89da873cdd67` with the resident character from
 `e94904475e145ff6f11f4ebc93664cff40b7aa0c`, the combination used for the
 original shell comparison. Both sides use the current
-workspace model and isolated offline conversation.
+workspace model and isolated offline conversation. The replay drives route
+changes directly and omits keyboard shortcut handlers from the reference.
 The Harness visit uses the registered Codex mark.
 
 Use a graphical session with current-process ScreenCaptureKit recording.

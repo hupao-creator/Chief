@@ -60,7 +60,6 @@ private struct SettingsPreferencesSlot: View {
 
 private struct SettingsPanel: View {
     let fixture: SettingsFixture
-    var marksHandoff = false
     var body: some View {
         NativeMokuScene(state: fixture.scene) {
             Color.white.overlay(alignment: .top) {
@@ -81,13 +80,14 @@ private struct SettingsPanel: View {
         }
         .coordinateSpace(name: "workspace")
         .environment(\._accessibilityReduceMotion, fixture.reduced)
-        .overlay(alignment: .topLeading) {
-            if marksHandoff {
-                // Record modal retirement on the same display frame as the visible Bar.
-                (fixture.scene.settingsOpen ? Color.green : Color.blue)
-                    .frame(width: 6, height: 6).padding(8).allowsHitTesting(false)
-            }
-        }
+    }
+}
+
+private struct SettingsHandoffMark: View {
+    let scene: NativeMokuSceneState
+    var body: some View {
+        (scene.settingsOpen ? Color.green : Color.blue)
+            .frame(width: 6, height: 6).padding(8).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -96,7 +96,14 @@ private struct SettingsPanel: View {
     scene.setComposerContext(model.draft, opensInput: false, autofocus: false)
     let panel = try Panel(size: CGSize(width: 820, height: 640))
     defer { panel.close() }
-    panel.mount(SettingsPanel(fixture: model, marksHandoff: recordReturn))
+    if recordReturn {
+        panel.mount(SettingsPanel(fixture: model).overlay(alignment: .topLeading) {
+            // Record modal retirement on the same display frame as the visible Bar.
+            SettingsHandoffMark(scene: scene)
+        })
+    } else {
+        panel.mount(SettingsPanel(fixture: model))
+    }
     let root = panel.contentView!
     try await until("Settings gear laid out") { model.gear != nil && scene.dockCharacter != nil }
     func click(_ rect: CGRect) async throws {
