@@ -107,9 +107,21 @@ public struct DemoWorkspace: View {
     @State private var reportExecutionBack: (() -> Void)?
     @State private var sourceFrame: CGRect?
     @Environment(\.colorScheme) private var scheme
-    private let locale = DesktopLocale.system
+    private let locale: DesktopLocale
+    private let demoControls: NativeOverviewChromeInteractions?
 
-    public init() {}
+    public init() {
+        locale = .system
+        demoControls = nil
+    }
+
+    #if OVERVIEW_MOTION_DEMO
+    public init(controls: NativeOverviewChromeInteractions, canvas: NativeOverviewCanvasState) {
+        locale = .english
+        demoControls = controls
+        _canvas = State(initialValue: canvas)
+    }
+    #endif
 
     public var body: some View {
         Group {
@@ -197,7 +209,7 @@ public struct DemoWorkspace: View {
             .overlay(alignment: .leading) {
                 NativeOverviewChrome.rail(choices: folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)],
                     selectedID: choice?.id, viewportWidth: geometry.size.width, strings: .init(locale: locale),
-                    onSelect: { selection[folder.id] = $0 }, onClearUnread: { _ in })
+                    onSelect: { selection[folder.id] = $0 }, onClearUnread: { _ in }, interactions: demoControls)
                     .opacity(reading == nil ? 1 : 0)
             }
             .overlay(alignment: .top) {
@@ -207,7 +219,7 @@ public struct DemoWorkspace: View {
                         guard let next else { return }
                         if next.id == folder.id { selection.removeValue(forKey: next.id) }
                         directoryID = next.id
-                    }, onSettings: shell.openSettings)
+                    }, onSettings: shell.openSettings, interactions: demoControls)
                     .opacity(reading == nil ? 1 : 0)
             }
         }
