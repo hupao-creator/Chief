@@ -87,10 +87,13 @@ private struct ToolFeedbackDock: View {
         try await pause(850)
         record("replace tool")
         try tool("ask_thread", sequence: 2)
-        try await pause(650)
+        try await pause(150)
+        record("hold main")
+        usleep(500_000)
+        record("release main")
         record("pause")
         host.scene.setWindowVisible(false)
-        try await until("Hidden motion paused") { host.scene.dockCharacter?.hasScheduledFrame == false }
+        try await until("Hidden motion paused") { host.scene.dockCharacter?.input?.motion == false && host.scene.dockCharacter?.hasScheduledFrame == false }
         let held = host.scene.dockCharacter?.clock
         try await pause(750)
         try check(host.scene.dockCharacter?.clock == held, "Hidden time advanced the character")
@@ -156,8 +159,11 @@ private struct ToolFeedbackDock: View {
     let character = host.scene.dockCharacter!
     let firstInput = character.input
     func continuous(_ name: String) async throws {
-        let frame = character.frameCount
-        try await until("Next mounted frame: " + name) { character.frameCount > frame }
+        guard let seat = panel.contentView?.descendants(NativeMokuCharacterCanvas.self)
+            .first(where: { $0.controller === character && $0.seat == .decorations }),
+              let dots = seat.orbitLayers?.root.sublayers else { throw ReplayFailure("Missing mounted orbit") }
+        try check(dots.count == 3 && dots.allSatisfy { $0.animation(forKey: "moku.orbit") != nil } &&
+                  !character.hasScheduledFrame, "Independent running layers: " + name)
         try check(host.moku.dockMode == .running && host.scene.dockCharacter === character &&
                   character.input == firstInput && !character.isTransitioning, "Running face restarted: " + name)
         observed.append(name)

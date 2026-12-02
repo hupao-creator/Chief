@@ -13,7 +13,9 @@ non-key panels. Each visit records its PID, the foreground application and the
 collector and executable fingerprints.
 
 - `eyes` compares the compact expression layers with the original renderer at matched phases
-  and during main-thread holds. Running or retiring orbit dots keep the shared display clock.
+  and during main-thread holds. It also holds the main thread across a three-expression
+  reversal and an expression that overlaps a scheduled blink, and checks for distinct
+  on-screen eye shapes while the display link sleeps.
 - `routes` and `routes-reduced` mount a reply, permission and questionnaire
   controls. An external AX client restricted
   to the fixture's own PID presses the controls. Submit must report disabled for an unanswered required question, and pressing it must produce no response. After selection, Submit must report enabled and deliver the chosen answer. The visits check first-key
@@ -32,7 +34,7 @@ collector and executable fingerprints.
   intermediate Dock images, 1-pixel-per-point decoration rasters and
   `orbit-frames.json`. This fixture checks drawing and state, not display pacing.
 - `orbit-gaze` records a 2× nonactivating window through tool replacement, a
-  750ms visibility pause, interrupted retirement and rapid editor reopening.
+  500ms main-thread hold, a 750ms visibility pause, interrupted retirement and rapid editor reopening.
   The catalog fixture supplies execution changes. The native visibility gate
   pauses the display clock while the window remains recordable. The movie
   and event times are in `orbit-gaze/window.mp4` and `orbit-gaze/events.json`.
@@ -40,7 +42,7 @@ collector and executable fingerprints.
   to measure the dot and eye centroids. After the eye handoff, both axes must correlate
   above 0.8 in the lap, resumed, reversed and folded intervals. The check requires
   three dots and two eyes in at least 85% of each interval, within one pixel of drift
-  during the pause, and no dot ink in the settled editor or idle bar.
+  during the visibility pause, at least three distinct eye and dot positions while the main thread is held, and no dot ink in the settled editor or idle bar.
 - `tool-feedback` mounts the production Dock and delivers Codex catalog fixtures
   to its workspace presentation. The check observes painted dots, the mounted
   character and its animation input across consecutive named calls and reasoning.
