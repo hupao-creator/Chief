@@ -22,11 +22,15 @@ To check your OpenCode account, ask Chief how much of your Go subscription is le
 
 After you switch accounts in OpenCode, Chief checks the new account on your next message. If the reading is still pending, ask again after the refresh finishes.
 
+To compare Codex usage across a reset, ask Chief how many tokens it recorded for each model in the current and previous periods. A late usage report can update the previous period’s total. The account’s remaining quota comes from Codex.
+
 ## Point Chief to the right files
 
 Tell Chief what you want it to do in your project folder. You can select the folder with **+** or type its full path. You can type or paste `@` as part of your message.
 
 Click **+** just to the right of Chief's eyes to open the file chooser. It starts on your Mac's desktop each time. Select a folder to give Chief its path. You can Command-click to select several files and folders together. Each selection appears above the input. Click **Cancel** to keep your draft as it is. You can also drop files into the input box.
+
+If two folder names differ only by a space at the end, use the chooser to select the one you want. The task keeps that exact path when it runs in the selected folder.
 
 To browse the connected host, Control-click **+** and choose **Choose host files** to attach files or **Choose a host directory** to reference a folder.
 
@@ -43,6 +47,8 @@ Open each task’s card in Overview to see the follow-up in its conversation. A 
 ## Remove a finished task’s worktree
 
 From Overview, tell Chief which task’s worktree to remove. For example, “Remove the worktree for the finished settings review in my Calendar project.” Chief uses the task to identify the checkout it created.
+
+If Chief quits while creating a task and the task never appears, the folder it created can still contain your work. Asking again for the same worktree name creates a separate folder, such as `review-2`. Your edits stay in the original folder.
 
 Finish any foreground and background work first. Create a branch or tag at any task commits you want to keep. Leave the checkout in its original detached HEAD state and move out any files you want to keep, including ignored files. A locked checkout or one shared with another task must stay in place. If Chief reports a reason it kept the worktree, resolve it before asking again.
 

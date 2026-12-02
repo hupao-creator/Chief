@@ -308,18 +308,29 @@ func (m *Manager) createStaging(repo repository, label string, randomSuffix bool
 func (m *Manager) reservedName(repo repository, parent directoryIdentity, name string) bool {
 	fold := func(s string) string { return norm.NFD.String(cases.Fold().String(s)) }
 	candidate := fold(name)
-	for _, p := range m.proofs {
-		if p.RemovalStage == "" {
-			continue
-		}
-		sameStaging := p.Snapshot.StagingRootIdentity == parent || fold(repo.StagingRoot) == fold(p.Snapshot.StagingRoot)
-		if sameStaging && candidate == fold(filepath.Base(p.Snapshot.Root)) {
+	for _, intent := range m.creations {
+		if fold(filepath.Join(repo.StagingRoot, name)) == fold(intent.Root) {
 			return true
 		}
-		if fold(repo.CommonDirectory) != fold(p.Snapshot.CommonDirectory) {
-			continue
+	}
+	matches := func(s snapshot) bool {
+		sameStaging := s.StagingRootIdentity == parent || fold(repo.StagingRoot) == fold(s.StagingRoot)
+		if sameStaging && candidate == fold(filepath.Base(s.Root)) {
+			return true
 		}
-		if suffix, ok := strings.CutPrefix(fold(filepath.Base(p.Snapshot.GitDirectory)), candidate); ok && strings.Trim(suffix, "0123456789") == "" {
+		if fold(repo.CommonDirectory) != fold(s.CommonDirectory) {
+			return false
+		}
+		suffix, ok := strings.CutPrefix(fold(filepath.Base(s.GitDirectory)), candidate)
+		return ok && strings.Trim(suffix, "0123456789") == ""
+	}
+	for _, p := range m.unpublished {
+		if matches(p.Snapshot) {
+			return true
+		}
+	}
+	for _, p := range m.proofs {
+		if p.RemovalStage != "" && matches(p.Snapshot) {
 			return true
 		}
 	}

@@ -429,7 +429,7 @@ Saved choices use filter kind and canonical scope. The optional directory
 remembers that choice on reentry alongside ordinary saved directory tags. Absent
 fields use the catalog selection. Inbox status is session-local. Semantic choices also use
 the catalog's normalized name matching and scoped redirects. Display labels,
-emoji and positions can change independently. Overview lists every distinct assigned semantic name in the eligible catalog. Directory membership uses persistent
+emoji and positions can change independently. Each distinct nonempty [name key](../../../../../internal/services/taglabel/README.md) gets one filter across its eligible members in the same scope. Directory membership uses persistent
 scope identity and excludes managed temporary roots. A symlink alias or linked
 checkout with another label remains in its canonical directory, and
 same-named directories stay separate.

@@ -159,6 +159,27 @@ A nonactivating panel mounts the ordinary Agent workspace with an isolated conte
 
 The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. These frames check whether the sweep appears at the right time. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
 
+### Live reader bottom follow
+
+Use an ordinary running Codex conversation with enough history to scroll. Append
+text to the same streaming reply, then complete that message while the run stays
+active. Check that the body first appears on message completion in every case.
+
+- At the bottom, pull 1 pt beyond the end and let the viewport settle. Complete
+  a short reply that adds less than 64 pt. Its whole text should be visible at
+  the new bottom. Repeat with a zero-displacement contact as a control.
+- Scroll up 1 pt and repeat. The reader should keep the offset you chose. From
+  farther up, record a visible history line and its distance from the viewport
+  edge. Both should stay in place as a multiline reply finishes.
+- Return to the bottom slowly, then repeat with a flick that overshoots and
+  springs back. In both cases the finished reply's last line should be visible.
+- From history, activate **Jump to latest** and finish a multiline reply during
+  the animation. Check the last line at the new bottom after the animation ends.
+  Record whether the button was activated by pointer or mounted semantic action.
+
+Record the settled clip bounds, the reply's native text frame and the mounted
+jump control for each case. [Reader contract](../../app/macos/Sources/Shared/PluginUI/README.md#reading-and-execution-disclosure)
+
 ### Local file links
 
 Build the current macOS app and run
@@ -1283,3 +1304,16 @@ localized accessibility label, action and frame. Keep the commit, app digest,
 profile and input backend, screenshots or AX observations, fixture digests,
 transcript result and cleanup receipt. This local system-input procedure is
 separate from `E2E-COMPOSER-001` and has no hosted runner.
+
+## Catalog and OpenCode form rules
+
+Build the debug `Chief` product from the checkout under test. Run each command from the repository root with the shared performance and native leases available.
+
+```sh
+python3 tools/e2e/product-rules/run.py TagCatalog
+python3 tools/e2e/product-rules/run.py OpenCodeEmail
+```
+
+`TagCatalog` loads a legacy snapshot into a new workspace and applies a mutation to an open catalog. It checks the original Thread envelope, fallback icons, combined filter membership and saved tag selection. [Tag names and decoration](../../internal/services/taglabel/README.md)
+
+`OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The Chief Bar questionnaire exercises its own required-answer check. Both replays use isolated profiles and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)

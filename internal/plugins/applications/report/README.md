@@ -4,6 +4,19 @@
 
 [domain.go](domain.go) and [model.go](model.go) define document commands, queries and projections. Mutations use the Application host's planned transaction scopes, CAS and batch receipts. Report source references and semantic tag/emoji snapshots are maintained with the document; a source deletion does not rewrite the report as an executing task. HTML and full document content are queried on demand rather than embedded in the overview catalog.
 
+Each source keeps its semantic names and its optional `tagEmojis` object.
+An absent object, an empty object or a name without a supported decoration
+displays 🏷️. Refreshing a historical source preserves the difference between
+an absent field and an empty object. A supplied object must map names to
+strings. Explicit null, a non-object value or a non-string entry fails record
+validation.
+
+A tag edit updates each Report bound to a changed source once in the same
+transaction, including older Reports that share a source. A live source with
+empty tags clears its semantic labels. Removing a source clears its directory
+labels and retains its semantic history. A full refresh reconciles every
+source against the current ordinary tasks.
+
 Super Thread Agent's exclusive tool bindings are `create_report`, `list_reports`,
 `read_report` and `update_report`. It uses automatically delivered successful
 execution evidence, saved reports and the scoped title-only inventory described

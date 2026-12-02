@@ -137,7 +137,7 @@ func (l *TelemetryLedger) Record(ctx context.Context, raw json.RawMessage) error
 		if len(l.windows) == 0 {
 			l.rememberPendingLocked(normalized)
 		} else {
-			l.applyExecutionUsageLocked(normalized)
+			l.applyExecutionUsageLocked(normalized, false)
 			// An inapplicable substantive sample is consumed once real windows
 			// exist. Otherwise it could form an unbounded deferred retry queue.
 			l.rememberIDLocked(id)
@@ -167,7 +167,9 @@ func (l *TelemetryLedger) Read(ctx context.Context) (json.RawMessage, error) {
 	for _, window := range l.windows {
 		completed := make([]any, 0, len(window.Completed))
 		for _, cycle := range window.Completed {
-			completed = append(completed, publicLedgerCycle(cycle))
+			if len(cycle.ByModel) > 0 {
+				completed = append(completed, publicLedgerCycle(cycle))
+			}
 		}
 		windows = append(windows, map[string]any{
 			"id": window.ID, "metering": window.Metering,
@@ -248,7 +250,7 @@ func (l *TelemetryLedger) Close(ctx context.Context) error {
 	}
 }
 
-func (l *TelemetryLedger) applyExecutionUsageLocked(sample pendingUsage) {
+func (l *TelemetryLedger) applyExecutionUsageLocked(sample pendingUsage, pendingBeforeWindows bool) {
 	additive := sample["usageKind"] == "generation"
 	_, hasUncached := nonnegativeNumber(sample["uncachedInputTokens"])
 	hasTokens := false
@@ -268,12 +270,18 @@ func (l *TelemetryLedger) applyExecutionUsageLocked(sample pendingUsage) {
 	model, _ := sample["model"].(string)
 	for index := range l.windows {
 		window := &l.windows[index]
-		if !usageAppliesToLedger(sample, window.UsageAttribution) ||
-			(window.Current.ClosesAt != nil && observedAt > *window.Current.ClosesAt) ||
-			(window.Metering == "monetary" && !hasCost) {
+		if !usageAppliesToLedger(sample, window.UsageAttribution) || (window.Metering == "monetary" && !hasCost) {
 			continue
 		}
-		row := modelRow(&window.Current, model)
+		cycle := window.cycleAt(observedAt)
+		if cycle == nil && pendingBeforeWindows && len(window.Completed) == 0 {
+			// Samples queued before discovery are eligible for the first reading.
+			cycle = &window.Current
+		}
+		if cycle == nil || (cycle.ClosesAt != nil && observedAt > *cycle.ClosesAt) {
+			continue
+		}
+		row := modelRow(cycle, model)
 		if additive {
 			prior, _ := finiteNumber(row["usageEvents"])
 			row["usageEvents"] = boundedSum(prior, 1)
@@ -294,6 +302,20 @@ func (l *TelemetryLedger) applyExecutionUsageLocked(sample pendingUsage) {
 			row["costUsd"] = boundedSum(prior, cost)
 		}
 	}
+}
+
+func (w *ledgerWindow) cycleAt(observedAt float64) *ledgerCycle {
+	if observedAt >= w.Current.First.ObservedAt {
+		return &w.Current
+	}
+	// Completed cycles are newest first. A newer first reading supersedes
+	// the older cycle even when its predicted reset was later.
+	for i := range w.Completed {
+		if observedAt >= w.Completed[i].First.ObservedAt {
+			return &w.Completed[i]
+		}
+	}
+	return nil
 }
 
 func (l *TelemetryLedger) recordWindowReadingLocked(sample map[string]any) bool {
@@ -349,11 +371,10 @@ func (l *TelemetryLedger) recordWindowReadingLocked(sample map[string]any) bool 
 		}
 		window := &l.windows[existing]
 		if ledgerCycleClosed(window.Current, reading) {
-			if len(window.Current.ByModel) > 0 {
-				window.Completed = append([]ledgerCycle{window.Current}, window.Completed...)
-				if len(window.Completed) > ledgerMaxCompletedCycles {
-					window.Completed = window.Completed[:ledgerMaxCompletedCycles]
-				}
+			// An empty cycle may still receive its first generation after reset.
+			window.Completed = append([]ledgerCycle{window.Current}, window.Completed...)
+			if len(window.Completed) > ledgerMaxCompletedCycles {
+				window.Completed = window.Completed[:ledgerMaxCompletedCycles]
 			}
 			window.Current = newLedgerCycle(reading, boundary)
 		} else {
@@ -367,7 +388,7 @@ func (l *TelemetryLedger) recordWindowReadingLocked(sample map[string]any) bool 
 		l.pendingSet = make(map[string]struct{})
 		l.pendingBytes = 0
 		for _, sample := range pending {
-			l.applyExecutionUsageLocked(sample)
+			l.applyExecutionUsageLocked(sample, true)
 			l.rememberIDLocked(sample["sampleId"].(string))
 		}
 		changed = true

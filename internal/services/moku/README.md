@@ -46,6 +46,8 @@ OpenCode and Claude continue receiving their existing definitions.
 
 [tools.go](tools.go) implements `list_threads`, `create_thread`, `remove_worktree`, `get_thread_status`, `send_to_thread`, `interrupt_thread`, `ask_thread` and `talk`. Tool calls and results are audited under the owning Moku execution; cancellation follows the captured owner. Creation success means the target input was admitted, not that its work has completed. Listing and queries retain bounded, explicit public access. `ask_thread` makes a model request against an ordinary Agent Thread history fork or captured snapshot; it does not return raw history, send a message to the source, or change source state. The snapshot can be stale and is not a live status query. Terminal events arrive automatically; do not poll for progress or readiness.
 
+The `tags` filter on `list_threads` uses the same [name key](../taglabel/README.md) as Overview. A task whose directory label or semantic tags match appears once, including when several stored spellings match.
+
 If a history question exceeds the [Runtime read deadline](../../core/runtime/README.md#coordination-state-lifetime), Chief receives a failed tool result and can continue its turn. The tool transcript records the failure against the execution that asked the question.
 
 Tool scopes follow the current Moku Thread's monotonic record revision, not the
@@ -73,6 +75,8 @@ controls are in the [PBT guide](../../../tools/verification/pbt/README.md).
 
 
 Moku guidance defaults to managed `worktree:true` for tasks in a committed Git workspace, even without parallel tasks. It reserves `false` for tasks without an eligible Git workspace, explicit requests for the existing checkout, or tasks requiring its uncommitted changes or live state. The caller selects the boolean explicitly. With `worktree:true`, Chief creates the worktree before starting the Agent. The tool instructs Moku to tell the Agent in its task prompt that it is already in the managed worktree.
+
+The tool passes an explicit absolute `cwd` through unchanged, including whitespace in a path component. Filesystem validation and the Harness use the selected directory.
 
 Every `create_thread` call supplies `worktree` as a boolean. `false` uses an explicit existing directory or allocates a temporary workspace. `true` requires an explicit committed Git workspace. The result distinguishes base `workspace.cwd` from execution `workspace.worktreeCwd`. A nonblank `worktreeName` requires `worktree:true`. This optional directory label stays separate from the task title; [workspace rules](../workspaces/README.md) define validation, normalization, collisions and reported adjustments.
 
@@ -284,6 +288,28 @@ separate availability for its Go subscription and its `zen` prepaid balance.
 Outgoing workspace context reads the Thread catalog only when a directory tag
 needs resolving. Explicit directory mentions and inputs without a directory tag
 do not load unrelated Thread histories.
+
+### Usage ledger
+
+Each Harness has its own account ledger. Native window readings supply the
+provider's percentages, units and reset information. Local generation and cost
+samples add per-model totals to windows with matching attribution. A monetary
+window accepts only positive costs.
+
+The sample's `observedAt` selects the newest retained cycle whose first reading
+is at or before that time. The cycle also respects its known closing time,
+inclusive. A later first reading takes precedence at that instant. A timestamp
+outside the retained intervals contributes no totals. Samples queued before
+any window was discovered may contribute to its first reading.
+
+The ledger retains the current cycle and up to three completed cycles per
+window, subject to file compaction. An empty completed cycle stays available
+for late samples and appears in the public history once it has model totals.
+A change of metering or attribution starts a fresh window history. Schema 2
+persists the readings, model totals, pending samples and up to 4,096 recent
+sample IDs across normal close and reopen. Redelivery of a retained ID leaves
+the totals unchanged. Historical aggregates carry no per-event timestamps for
+reconstructing an earlier allocation.
 
 ## Durable system notifications
 

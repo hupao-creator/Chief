@@ -15,7 +15,8 @@ outside this title-only context contract.
 ## Statusbar and tools
 
 Every initial send, retry and active steering captures one authoritative statusbar:
-`pool`, opaque `revision`, `capacity` (five), `tags` (stable ID/name/emoji), `threads`
+`pool`, opaque `revision`, `capacity` (five), `occupiedSlots` (distinct nonempty
+match keys), `tags` (stable ID/name/emoji), `threads`
 (ID/title only), `assignments` (threadId/tagId), and `unassignedThreadIds`.
 All fields come from one immutable store snapshot. The revision is a content hash
 of classification-relevant state; unrelated streaming/status changes do not stale
@@ -69,12 +70,22 @@ Unknown nested fields, missing required values, null decorations, empty updates
 and malformed IDs reject the call. Runtime owns name normalization, five-tag
 capacity, scope/active-member validation and transactional revision comparison.
 
-Tags have stable internal IDs; normalized names remain unique within their pool.
-A semantic tag can share the directory’s display name. Existing assignments retain every distinct valid name through pool edits until explicitly reassigned. Public Thread envelopes carry label names and emoji. Names cannot contain
-emoji prefixes. [taglabel](../../../services/taglabel/) validates complete Unicode
+New labels compare by NFKC, locale-neutral Unicode lowercase, and collapsed
+ECMAScript whitespace (including U+FEFF). A spelling matching one current
+tag reuses its ID even at capacity. Each distinct nonempty match key occupies
+one of five slots. A saved tag with an empty match key retains its ID and members.
+If older spellings now compare equal, the pool retains both IDs and their exact
+memberships. An ambiguous create, rename, delete or merge returns an error;
+an assignment to an identifiable existing ID still addresses that member.
+Pool maintenance preserves unrelated memberships and historical decorations.
+A semantic tag can share the directory’s display name. Public Thread envelopes
+carry label names and emoji. New names require a separate decoration.
+[taglabel](../../../services/taglabel/) checks for an emoji prefix and validates complete Unicode
 Emoji 16.0 sequences. Invalid nonempty generated emoji falls back to `🏷️`;
 missing/empty creation emoji rejects. An omitted update emoji preserves it.
 
 Every public thread envelope includes `tagEmojis`, even when empty. Keys match semantic tags, excluding directory tags. Emoji-only changes publish revisions and update Report source decoration. [generate-tag-emoji.py](../../../../scripts/generate-tag-emoji.py) generates the Swift table from the pinned data; the generated table is a production resource. No parity test is configured here.
 
-Overview displays emoji and name separately from the identity, gives each semantic name its own control within its scope, and includes singly used semantic tags. Directory labels come from [directorytag](../../../services/directorytag/directorytag.go). [Overview presentation](../../../../app/macos/Sources/Host/Overview/README.md) owns visual filtering and motion.
+Overview displays emoji and name separately from the identity and groups members
+under one control per nonempty match key in each scope, including a tag used
+by a single task. Directory labels come from [directorytag](../../../services/directorytag/directorytag.go). [Overview presentation](../../../../app/macos/Sources/Host/Overview/README.md) owns visual filtering and motion.

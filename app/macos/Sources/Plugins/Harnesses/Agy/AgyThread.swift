@@ -20,7 +20,8 @@ struct AgyThread: View {
                 return .init(id: id, createdAt: start, execution: .init(id: id, title: input.thread.executionTitles[id]?.string,
                     prompt: turn["prompt"]?.stringValue ?? "", answer: turn["summary"]?.stringValue ?? "",
                     completedAt: status == "completed" ? turn["finishedAt"]?.numberValue : nil,
-                    isActive: status == "running" || status == "waiting-for-user"),
+                    isActive: status == "running" || status == "waiting-for-user",
+                    status: status.flatMap(PublicExecution.Status.init(rawValue:))),
                     node: AnyView(AgyTurn(turn: turn, input: input, actions: actions, context: context)))
             }
             ThreadConversation(threadId: input.thread.id, title: input.thread.title.string, rows: rows,

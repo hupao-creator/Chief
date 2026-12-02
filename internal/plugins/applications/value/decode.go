@@ -1,6 +1,6 @@
 // Package value validates required JSON fields before Go decoding, which on its
-// own accepts missing fields and null scalars. Nullable fields use non-omitempty
-// pointers; optional fields may be absent but cannot silently accept JSON null.
+// own accepts missing fields and null scalars. Required pointer fields may be
+// null. Fields marked omitempty or omitzero may be absent.
 package value
 
 import (
@@ -64,7 +64,7 @@ func fields(kind reflect.Type) map[string]field {
 		}
 		optional := false
 		for _, option := range parts[1:] {
-			if option == "omitempty" {
+			if option == "omitempty" || option == "omitzero" {
 				optional = true
 			}
 		}

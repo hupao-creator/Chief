@@ -73,6 +73,10 @@ flag. It stays set across later classifications and restarts. Forks inherit
 current labels and start their own classification history. Records without
 the flag supply classification evidence through their current tags.
 
+[SemanticTagKey](tag_names.go) supplies the shared comparison for pool capacity,
+task filters and Report projection. Public records keep the original member
+names and their decorations. [Semantic tag names and decoration](../../services/taglabel/README.md)
+
 `MokuSettings.routingPreset` optionally selects `economy`, `balanced`,
 `performance` or `custom`; explicit Custom is retained even with empty guidance.
 Omission preserves existing manual guidance; without manual text the balanced
