@@ -239,6 +239,17 @@ func (h *Host) snapshotCapabilities(snap store.Snapshot, requires []plugin.Capab
 
 // ValidateSettings performs runtime checks outside the transaction. The caller
 // must still compare settingsRevision when committing the complete draft.
+// SettingsValidationUsesRuntime reports whether validating this draft reads
+// capabilities whose state can change independently of the settings revision.
+func (h *Host) SettingsValidationUsesRuntime(settings model.Settings) bool {
+	for _, entry := range settings.PluginSettings {
+		if d := h.settings[entry.ID]; d.Validate != nil && len(d.Requires) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *Host) ValidateSettings(ctx context.Context, settings model.Settings) (model.Settings, error) {
 	seen := map[string]bool{}
 	for i, entry := range settings.PluginSettings {

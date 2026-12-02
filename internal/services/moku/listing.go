@@ -15,9 +15,6 @@ import (
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/services/directorytag"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
-	"golang.org/x/text/unicode/norm"
 )
 
 var threadListStatuses = []string{"idle", "running", "waiting-for-user", "waiting-for-background", "completed", "interrupted", "failed"}
@@ -152,8 +149,7 @@ func ThreadListStatus(thread model.ThreadRecord) string {
 // ThreadTagKey follows the Overview's NFKC, locale-neutral Unicode lowercase,
 // ECMAScript whitespace collapsing and trimming rules.
 func ThreadTagKey(value string) string {
-	value = cases.Lower(language.Und).String(norm.NFKC.String(value))
-	return strings.Join(strings.FieldsFunc(value, mokuWhitespace), " ")
+	return model.SemanticTagKey(value)
 }
 
 func ThreadDirectoryTag(cwd string) string {
@@ -228,11 +224,7 @@ func mokuUTF16Less(a, b string) bool {
 }
 
 func mokuWhitespace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', '\u00a0', '\u1680', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff':
-		return true
-	}
-	return r >= '\u2000' && r <= '\u200a'
+	return model.ECMAScriptWhitespace(r)
 }
 
 func mokuIncludes(values []string, value string) bool {

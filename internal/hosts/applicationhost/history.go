@@ -36,5 +36,9 @@ func (h *Host) ClearHistory(tx *store.Tx) error {
 			return err
 		}
 	}
+	// Indexes are derived from exact record bytes and rebuild after a rollback.
+	h.indexMu.Lock()
+	h.indexes = nil
+	h.indexMu.Unlock()
 	return nil
 }

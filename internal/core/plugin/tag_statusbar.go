@@ -6,6 +6,7 @@ type TagStatusbar struct {
 	Pool                string                `json:"pool"`
 	Revision            string                `json:"revision"`
 	Capacity            int                   `json:"capacity"`
+	OccupiedSlots       int                   `json:"occupiedSlots"`
 	Tags                []TagStatusDefinition `json:"tags"`
 	Threads             []TagStatusThread     `json:"threads"`
 	Assignments         []TagStatusAssignment `json:"assignments"`

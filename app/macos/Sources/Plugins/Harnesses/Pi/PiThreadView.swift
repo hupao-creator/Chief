@@ -51,7 +51,7 @@ private struct PiPreparedThreadView: View {
                     prompt: messages.first { $0.role == "user" && $0.raw["presentation"] != .text("internal") }?.text.string ?? "",
                     answer: messages.last(where: { $0.isReaderReply(execution.status) })?.text.string ?? "",
                     completedAt: execution.status == .completed ? execution.finishedAt : nil,
-                    isActive: execution.status == .running || execution.status == .waitingForUser),
+                    isActive: execution.status == .running || execution.status == .waitingForUser, status: execution.status),
                 node: AnyView(PiTurn(input: input, state: state, execution: execution, actions: actions, context: context)))
         }
         let latest = input.thread.observation.latestExecution

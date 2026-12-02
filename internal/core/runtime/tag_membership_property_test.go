@@ -63,7 +63,7 @@ func TestRetainTagMembershipProperties(test *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		status, err := captureTagStatusbar(db.Snapshot(), scope)
+		status, err := writer.runtime.captureTagStatusbar(db.Snapshot(), scope)
 		if err != nil {
 			t.Fatal(err)
 		}

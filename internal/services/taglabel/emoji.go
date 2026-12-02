@@ -37,9 +37,8 @@ func Emoji(value string) string {
 // ValidEmoji checks the current data contract without repairing stored values.
 func ValidEmoji(value string) bool { return emojis[value] }
 
-// HasEmojiPrefix rejects decoration embedded in newly generated text identities.
+// HasEmojiPrefix checks a new name after the caller has collapsed its whitespace.
 func HasEmojiPrefix(value string) bool {
-	value = strings.TrimSpace(value)
 	for i := range value {
 		if i > 128 {
 			break

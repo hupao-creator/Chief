@@ -73,9 +73,9 @@ public struct HarnessThread: Hashable, Sendable {
         userInterruptedExecutionID = try r.optionalText("userInterruptedExecutionId", nonblank: true)
         metadataState = r.values["metadataState"]
         metadataRevision = try r.optionalInteger("metadataRevision")
-        tags = try r.texts("tags")
+        tags = SemanticTagLabel.names(r.values["tags"])
         hadSemanticTag = try r.optionalBool("hadSemanticTag") ?? false
-        tagEmojis = try SemanticTagLabel.decodeEmojis(r.required("tagEmojis"), names: tags)
+        tagEmojis = SemanticTagLabel.decodeEmojis(r.values["tagEmojis"], names: tags)
         archived = try r.optionalBool("archived")
         moku = try r.optionalBool("moku")
         mokuHistory = try r.optionalBool("mokuHistory") ?? false
@@ -546,8 +546,14 @@ public struct HarnessReadingTarget: Hashable, Sendable {
 public struct ThreadConversationIndex: Hashable, Sendable {
     public let executionIDs: [JSONText]
     public let hasInheritedHistory: Bool
-    public init(executionIDs: [JSONText], hasInheritedHistory: Bool) {
+    /// Status belongs to an execution in this Thread's own manifest. Inherited
+    /// rows can be navigable without authorizing a local submission to settle.
+    public let threadID: JSONText?
+    public let executionStatuses: [JSONText: PublicExecution.Status]
+    public init(executionIDs: [JSONText], hasInheritedHistory: Bool,
+                threadID: JSONText? = nil, executionStatuses: [JSONText: PublicExecution.Status] = [:]) {
         self.executionIDs = executionIDs; self.hasInheritedHistory = hasInheritedHistory
+        self.threadID = threadID; self.executionStatuses = executionStatuses
     }
     public func contains(_ executionID: JSONText, after predecessor: JSONText) -> Bool {
         guard let earlier = executionIDs.lastIndex(of: predecessor),
@@ -555,12 +561,30 @@ public struct ThreadConversationIndex: Hashable, Sendable {
         return earlier < later
     }
     public init(json: JSONValue) throws {
-        let r = try ThreadContractReader(json, path: "conversationIndex", keys: ["executionIds", "hasInheritedHistory"])
+        let r = try ThreadContractReader(json, path: "conversationIndex", keys: ["executionIds", "hasInheritedHistory", "threadId", "executionStatuses"])
         executionIDs = try r.texts("executionIds")
         hasInheritedHistory = try r.bool("hasInheritedHistory")
+        threadID = try r.optionalText("threadId", nonblank: true)
+        if let raw = r.values["executionStatuses"] {
+            let statuses = try ThreadContractReader(raw, path: "conversationIndex.executionStatuses")
+            guard threadID != nil, Set(statuses.values.keys).isSubset(of: Set(executionIDs)) else {
+                throw PluginContractError("Unowned conversation execution status")
+            }
+            executionStatuses = try statuses.values.mapValues { value in
+                guard let raw = value.stringValue, let status = PublicExecution.Status(rawValue: raw) else {
+                    throw PluginContractError("Invalid conversation execution status")
+                }
+                return status
+            }
+        } else { executionStatuses = [:] }
     }
     public var json: JSONValue {
-        .object(["executionIds": .array(executionIDs.map(JSONValue.string)), "hasInheritedHistory": .bool(hasInheritedHistory)])
+        var fields: [JSONText: JSONValue] = ["executionIds": .array(executionIDs.map(JSONValue.string)), "hasInheritedHistory": .bool(hasInheritedHistory)]
+        if let threadID {
+            fields["threadId"] = .string(threadID)
+            fields["executionStatuses"] = .object(executionStatuses.mapValues { .text($0.rawValue) })
+        }
+        return .object(fields)
     }
 }
 
