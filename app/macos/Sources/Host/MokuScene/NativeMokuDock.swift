@@ -263,14 +263,14 @@ public struct NativeMokuDock: View {
         }
     }
 
-    @ViewBuilder private func rowMessage(_ message: NativeMokuTalkMessage, width: CGFloat) -> some View {
+    @ViewBuilder private func rowMessage(_ message: NativeMokuTalkMessage, size: CGSize) -> some View {
         if let failure = message.failure {
             NativeMokuFailureContent(failure: failure, workspace: presentation?.workspace,
                                      chinese: locale.language.languageCode?.identifier == "zh", fillsBar: true)
                 .id(failure.id)
-                .frame(width: max(1, width - NativeMokuTalkTypography.leading - (stopControlPresent ? 48 : NativeMokuTalkTypography.trailing)))
+                .frame(width: max(1, size.width - NativeMokuTalkTypography.leading - (stopControlPresent ? 48 : NativeMokuTalkTypography.trailing)))
                 .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { failureContentHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if displayedMessage == message { failureContentHeight = $0 } }
         } else if let dispatch = message.dispatch {
             NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch), exchangesInBar: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -281,12 +281,12 @@ public struct NativeMokuDock: View {
             // The legacy scroller occupies the trailing gutter; extend its
             // viewport so the remaining text clip stays centered in the shell.
             NativeMokuTalkContent(message: message, scrollbarStyle: talkScrollbarStyle, workspace: presentation?.workspace,
-                linkedHeight: { linkedTalkHeight = $0 })
+                linkedHeight: { if displayedMessage == message { linkedTalkHeight = $0 } })
                 .environment(\.openURL, talkLinkAction)
                 .accessibilityIdentifier("moku-talk-content")
-                .frame(width: max(1, width - NativeMokuTalkTypography.centeredInset * 2
+                .frame(width: max(1, size.width - NativeMokuTalkTypography.centeredInset * 2
                     + NativeMokuTalkTypography.scrollbarGutter(for: talkScrollbarStyle)),
-                       height: max(0, surfaceHeight(width: width) - NativeMokuTalkTypography.verticalPadding * 2))
+                       height: max(0, size.height - NativeMokuTalkTypography.verticalPadding * 2))
                 .padding(.vertical, NativeMokuTalkTypography.verticalPadding)
                 // Text snapshots change discretely. Interpolating the
                 // native document/clip heights produces fractional
@@ -952,8 +952,8 @@ public struct NativeMokuDock: View {
         }
         .overlay(alignment: .bottomLeading) {
             let message = state.settingsOpen ? nil : displayedMessage
-            NativeMokuMessageInk(message: message) { notice in
-                rowMessage(notice, width: messageWidth)
+            NativeMokuMessageInk(message: message, size: CGSize(width: messageWidth, height: rowHeight)) { notice, size in
+                rowMessage(notice, size: size)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, notice.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
             }

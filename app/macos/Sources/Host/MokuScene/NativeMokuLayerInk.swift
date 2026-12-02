@@ -84,10 +84,12 @@ struct NativeMokuLayerInk<Artwork: View>: View {
 /// incoming message accepts input or appears in the accessibility tree.
 struct NativeMokuMessageInk<Artwork: View>: View {
     let message: NativeMokuTalkMessage?
-    @ViewBuilder var artwork: (NativeMokuTalkMessage) -> Artwork
+    let size: CGSize
+    @ViewBuilder var artwork: (NativeMokuTalkMessage, CGSize) -> Artwork
     private struct Entry: Identifiable {
         let id: UUID
         let message: NativeMokuTalkMessage
+        var size: CGSize
     }
     @State private var entries: [Entry] = []
 
@@ -95,7 +97,8 @@ struct NativeMokuMessageInk<Artwork: View>: View {
         ZStack(alignment: .leading) {
             ForEach(entries) { entry in
                 let visible = entry.message == message
-                artwork(entry.message)
+                artwork(entry.message, entry.size)
+                    .frame(width: entry.size.width, height: entry.size.height, alignment: .leading)
                     .mask {
                         NativeMokuInkMask(opacity: visible ? 1 : 0,
                             duration: visible && entry.message.dispatch == nil ? 0.11 : 0.060,
@@ -109,9 +112,12 @@ struct NativeMokuMessageInk<Artwork: View>: View {
         .onChange(of: message, initial: true) { previous, next in
             var pair = entries.filter { $0.message == previous || $0.message == next }
             if let next, !pair.contains(where: { $0.message == next }) {
-                pair.append(Entry(id: UUID(), message: next))
+                pair.append(Entry(id: UUID(), message: next, size: size))
             }
             entries = pair
+        }
+        .onChange(of: size) { _, size in
+            if let index = entries.firstIndex(where: { $0.message == message }) { entries[index].size = size }
         }
         .task(id: message) {
             do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
