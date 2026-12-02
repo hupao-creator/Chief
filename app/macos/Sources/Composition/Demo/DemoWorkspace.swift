@@ -104,6 +104,7 @@ public struct DemoWorkspace: View {
     @State private var selection: [String: NativeOverviewRailChoice] = [:]
     @State private var reading: DemoCatalog.Card?
     @State private var reportExecution: ApplicationExecutionRef?
+    @State private var reportExecutionBack: (() -> Void)?
     @State private var sourceFrame: CGRect?
     @Environment(\.colorScheme) private var scheme
     private let locale = DesktopLocale.system
@@ -136,6 +137,7 @@ public struct DemoWorkspace: View {
                 onPanelOutsideClick: closeReader, onClose: {
                     reading = nil
                     reportExecution = nil
+                    reportExecutionBack = nil
                     shell.showOverview()
                 }) {
                 if let folder = catalog.filters.first(where: { $0.id == directoryID }) ?? catalog.filters.first {
@@ -147,7 +149,7 @@ public struct DemoWorkspace: View {
         } dock: {
             NativeMokuDock(state: shell.scene, draft: shell.draft, cwd: detail?.thread.cwd ?? "",
                 threadID: detail?.thread.id, threadHarness: detail == nil ? nil : catalog.harness,
-                mode: detail?.thread.observation.isExecutionActive == true ? .running : .idle,
+                onThreadClose: reportExecutionBack ?? closeReader, mode: detail?.thread.observation.isExecutionActive == true ? .running : .idle,
                 running: detail?.thread.observation.isExecutionActive == true, disabled: true,
                 onSend: { _ in throw DemoThread.readOnly }, onCancel: {})
         } settings: {
@@ -269,12 +271,13 @@ public struct DemoWorkspace: View {
             }
             .modifier(NativeApplicationReadingPanel(enabled: true, onClose: closeReader))
             .environment(\.nativeApplicationReadingPanel, true)
-            .environment(\.nativeReportExecutionInputChanged, { reference, ready in
+            .environment(\.nativeReportExecutionInputChanged, { reference, ready, back in
                 guard reading?.id == card.id else { return }
                 let visible = reference == report.source.reference ? reference : nil
                 let admitted = visible != nil && ready
                 guard visible != reportExecution || admitted != shell.scene.inputAdmissionReady else { return }
                 reportExecution = visible
+                reportExecutionBack = visible == nil ? nil : back
                 shell.showReader(threadID: visible?.thread.threadID, inputReady: admitted)
             })
         }

@@ -196,8 +196,6 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         type("B")
         try click(button, doubleClickAt: firstClick)
         pressReturn()
-        try checkText("B\n")
-        editor.deleteBackward(nil)
         try checkText("B")
         try require(editor.isEditable && window.firstResponder === editor, "Send lost the pinned input seat")
         let successor = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }),
@@ -210,7 +208,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         try checkText("B+")
         try require(sent.map(\.text) == ["A"] && successor.text == "B+" && !successor.hasInterruptedSend,
                     "Acceptance or a duplicate press consumed the successor")
-        print("Send → B before redraw, duplicate click, native newline, live-owner review and later acceptance passed.")
+        print("Send → B before redraw, duplicate click and Return, live-owner review and later acceptance passed.")
 
         replace("A")
         let rejectButton = try await sendButton()
@@ -222,7 +220,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         try checkText("A\n\nBC")
         try require(draft.error != nil, "Missing rejection")
         pressReturn(repeating: true)
-        try checkText("A\n\nBC\n")
+        try checkText("A\n\nBC")
         try require(sent.map(\.text) == ["A", "A"], "Return retried the rejection")
         print("Send → B → reject → C on one event stack retained the prefix and caret.")
 
@@ -366,9 +364,8 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         type("N")
         try await settle(.failure(ReplayFailure(description: "retry after review")))
         pressReturn(repeating: true)
-        try checkText("R\n\nN\n")
+        try checkText("R\n\nN")
         try require(!draft.submitting, "Return retried recovered text")
-        editor.deleteBackward(nil)
         try await pressReplaySend(in: window)
         try await settle(.success(()))
         try require(sent.suffix(2).map(\.text) == ["R", "R\n\nN"], "Explicit retry used the wrong payload")

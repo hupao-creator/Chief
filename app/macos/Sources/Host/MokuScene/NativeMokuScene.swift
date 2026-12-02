@@ -73,6 +73,7 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
         .modifier(NativeSettingsTransition(state: state))
         .environment(\.nativeExecutionDockPlacement, state.executionDockPlacement)
         .environment(\.nativeCanvasInputRegions, state.canvasInputRegions)
+        .environment(\.nativeReadingInputCancellation, { state.dismissInputForEscape() })
         .onAppear { state.setWindowVisible(true) }
         .onDisappear { state.setWindowVisible(false) }
     }

@@ -121,7 +121,7 @@ struct NativeOnboardingSurface: View {
                             Text(panelStep == .report ? locale.text("开始使用 Chief", "Start using Chief") : locale.text("继续", "Continue"))
                             Image(systemName: "arrow.right")
                         }.font(.system(size: 12, weight: .medium)).frame(minWidth: 116, minHeight: 24)
-                    }.buttonStyle(.glass)
+                    }.buttonStyle(.glass).keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("onboarding-confirm-\(panelStep)")
                         .nativeSettingsAction("next", label: "Continue") { Task { await state.advance() } }
                         .disabled(!pageReady || !state.canAdvance)
@@ -255,7 +255,7 @@ struct NativeOnboardingSurface: View {
     @ViewBuilder private var configuration: some View {
         if panelStep == .moku {
             NativeMokuSettings(model: state.settings, harnesses: state.installed, locale: locale, focusRequest: 0, motion: mapMotion,
-                harnessSettings: { $0.editor(in: state.workspace) }, onCoordinatorFrame: { _, _ in }, presentation: .compact)
+                harnessSettings: { $0.editor(in: state.workspace) }, onCoordinatorFrame: { _, _ in }, onCloseRequest: {}, presentation: .compact)
         } else if let id = panelStep.settingID, let section = applicationSections.first(where: { $0.id == id }) {
             let saved = state.settings.savedSettings["pluginSettings"]?.arrayValue?.first(where: { $0["id"] == .text(id) })?["value"] ?? .null
             section.content(saved, state.settings.applicationValueBinding(id))

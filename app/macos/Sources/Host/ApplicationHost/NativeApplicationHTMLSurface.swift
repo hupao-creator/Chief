@@ -20,6 +20,7 @@ public struct NativeApplicationHTMLSurface: View {
     private let readDocument: @MainActor (ApplicationHTMLSource) async throws -> ApplicationHTMLDocument
     private let openExternal: @MainActor (URL) async throws -> Void
     private let onBack: () -> Void
+    private let onSettings: () -> Void
     private let onNativeNavigationChange: (Bool) -> Void
     private let onFailure: (ApplicationHTMLFailure) -> Void
     @Environment(\.nativeApplicationReadingPanel) private var panel
@@ -31,13 +32,13 @@ public struct NativeApplicationHTMLSurface: View {
                 suppressed: Bool, locale: JSONText = "zh-CN", zoomPreferencesURL: URL? = nil,
                 readDocument: @escaping @MainActor (ApplicationHTMLSource) async throws -> ApplicationHTMLDocument,
                 openExternal: @escaping @MainActor (URL) async throws -> Void,
-                onBack: @escaping () -> Void,
+                onBack: @escaping () -> Void, onSettings: @escaping () -> Void = {},
                 onNativeNavigationChange: @escaping (Bool) -> Void,
                 onFailure: @escaping (ApplicationHTMLFailure) -> Void) {
         self.source = source; self.thread = thread; self.theme = theme
         self.suppressed = suppressed; self.locale = locale; self.readDocument = readDocument
         self.zoomPreferencesURL = zoomPreferencesURL
-        self.openExternal = openExternal; self.onBack = onBack
+        self.openExternal = openExternal; self.onBack = onBack; self.onSettings = onSettings
         self.onNativeNavigationChange = onNativeNavigationChange; self.onFailure = onFailure
     }
 
@@ -45,7 +46,7 @@ public struct NativeApplicationHTMLSurface: View {
         HTMLDocumentSession(source: source, thread: thread, theme: theme, suppressed: suppressed, panel: panel,
             locale: locale, zoomPreferencesURL: zoomPreferencesURL, preloader: preloader,
             readDocument: readDocument, openExternal: openExternal, openLinkCard: openLinkCard,
-            onBack: { if closeLinkCard?() != true { onBack() } },
+            onBack: { if closeLinkCard?() != true { onBack() } }, onSettings: onSettings,
             onNativeNavigationChange: onNativeNavigationChange, onFailure: onFailure)
             .id(HTMLDocumentIdentity(thread: thread, plugin: source.pluginID, query: source.queryID, input: source.input))
     }
@@ -77,6 +78,7 @@ private struct HTMLDocumentSession: View {
     let openExternal: @MainActor (URL) async throws -> Void
     let openLinkCard: ((URL) -> Void)?
     let onBack: () -> Void
+    let onSettings: () -> Void
     let onNativeNavigationChange: (Bool) -> Void
     let onFailure: (ApplicationHTMLFailure) -> Void
     @State private var document: ApplicationHTMLDocument?
@@ -108,7 +110,13 @@ private struct HTMLDocumentSession: View {
                         if !hasRevealedDocument {
                             withAnimation(.easeOut(duration: 0.2)) { hasRevealedDocument = true }
                         }
-                    }, onFailure: fail, onPresentation: { hidden in
+                    }, onFailure: fail, onNavigation: { intent in
+                        guard !suppressed else { return }
+                        switch intent {
+                        case .back: onBack()
+                        case .settings: onSettings()
+                        }
+                    }, onPresentation: { hidden in
                         scrollHidden = hidden
                     }, onHover: { hovered = $0 }, onNavigationNotice: { navigationNotice = $0 })
                     .id(generation)
@@ -133,7 +141,8 @@ private struct HTMLDocumentSession: View {
             }
             if ready && !panel {
                 HTMLNavigationPortal(content: AnyView(navigation), collapsed: collapsed, suppressed: suppressed,
-                    zoomPreferencesURL: zoomPreferencesURL)
+                    zoomPreferencesURL: zoomPreferencesURL,
+                    onBack: onBack, onSettings: onSettings)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -150,6 +159,7 @@ private struct HTMLDocumentSession: View {
                 .accessibilityIdentifier("report.navigation-notice")
             }
         }
+        .nativeReadingEscape(perform: panel && !ready && !suppressed ? onBack : nil)
         .preference(key: NativeApplicationHTMLReadinessKey.self, value:
             NativeApplicationHTMLReadiness(source: readySource ?? source, thread: thread, generation: generation, ready: ready))
         .environment(\.colorScheme, theme == .dark ? .dark : .light)
@@ -196,6 +206,17 @@ private struct HTMLDocumentSession: View {
         .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(english ? "Window and back navigation" : "窗口与返回导航")
+        .onKeyPress(phases: .down) { press in
+            guard !suppressed else { return .ignored }
+            let modifiers = press.modifiers.intersection([.command, .control, .option, .shift])
+            if modifiers == .command && press.characters == "," {
+                onSettings(); return .handled
+            }
+            if modifiers.isEmpty && press.key == .escape || modifiers == .option && press.key == .leftArrow {
+                onBack(); return .handled
+            }
+            return .ignored
+        }
     }
 
     private var navigationButtonSize: CGSize {
@@ -217,6 +238,8 @@ private struct HTMLDocumentSession: View {
     }
 }
 
+private enum HTMLNavigationIntent: String { case back, settings }
+
 private typealias HTMLViewRepresentable = NSViewRepresentable
 
 @MainActor
@@ -235,6 +258,7 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
     let onLoading: () -> Void
     let onReady: (JSONText) -> Void
     let onFailure: (String) -> Void
+    let onNavigation: (HTMLNavigationIntent) -> Void
     let onPresentation: (Bool) -> Void
     let onHover: (Bool) -> Void
     let onNavigationNotice: (String) -> Void
@@ -552,6 +576,9 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
             if event == "presentation", Set(body.keys) == ["event", "hidden"],
                let hidden = body["hidden"] as? Bool {
                 input.onPresentation(hidden)
+            } else if event == "navigation", !input.suppressed, Set(body.keys) == ["event", "intent"],
+                      let name = body["intent"] as? String, let intent = HTMLNavigationIntent(rawValue: name) {
+                input.onNavigation(intent)
             }
         }
 
@@ -618,6 +645,26 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
                 }
               }, {capture: true, passive: true});
               scroll(document.scrollingElement); present();
+              setTimeout(() => window.addEventListener('keydown', event => {
+                if (!event.isTrusted || event.defaultPrevented || event.isComposing) return;
+                let intent;
+                if (event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.key === ',') intent = 'settings';
+                // Option-Left belongs to WebKit. A closed shadow root can hide an
+                // editable target even from composedPath and activeElement.
+                else if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.key === 'Escape') {
+                  const ownsEditing = element => element instanceof Element &&
+                    (element.isContentEditable || element.closest('input, textarea, select, dialog[open], [role="dialog"], [inert]'));
+                  const path = event.composedPath();
+                  let focused = document.activeElement;
+                  while (focused) {
+                    path.push(focused);
+                    focused = focused.shadowRoot?.activeElement;
+                  }
+                  if (path.some(ownsEditing) || document.querySelector('dialog:modal')) return;
+                  intent = 'back';
+                }
+                if (intent) { event.preventDefault(); send({event: 'navigation', intent}); }
+              }), 0);
             })();
             """#
         }
@@ -885,10 +932,12 @@ private struct HTMLNavigationPortal: NSViewRepresentable {
     let collapsed: Bool
     let suppressed: Bool
     let zoomPreferencesURL: URL?
+    let onBack: () -> Void
+    let onSettings: () -> Void
     func makeNSView(context: Context) -> HTMLNavigationAnchor { HTMLNavigationAnchor() }
     func updateNSView(_ view: HTMLNavigationAnchor, context: Context) {
         view.update(content: content, collapsed: collapsed, suppressed: suppressed,
-                    preferences: HTMLZoomPreferences.shared(at: zoomPreferencesURL))
+                    preferences: HTMLZoomPreferences.shared(at: zoomPreferencesURL), onBack: onBack, onSettings: onSettings)
     }
     static func dismantleNSView(_ view: HTMLNavigationAnchor, coordinator: ()) { view.release() }
 }
@@ -919,10 +968,11 @@ private final class HTMLNavigationAnchor: NSView {
     required init?(coder: NSCoder) { nil }
 
     func update(content: AnyView, collapsed: Bool, suppressed: Bool,
-                preferences: HTMLZoomPreferences) {
+                preferences: HTMLZoomPreferences, onBack: @escaping () -> Void, onSettings: @escaping () -> Void) {
         let changed = self.collapsed != collapsed
         self.collapsed = collapsed; self.suppressed = suppressed
-        portal.update(content: content, unavailable: collapsed || suppressed, preferences: preferences)
+        portal.update(content: content, unavailable: collapsed || suppressed, preferences: preferences,
+                      onBack: onBack, onSettings: onSettings)
         synchronize(animate: changed)
     }
     override func layout() { super.layout(); synchronize(animate: false) }
@@ -1035,6 +1085,8 @@ private final class HTMLNavigationViewport: NSView {
     private var generation = UUID()
     private var zoomLevel: Double = 0
     private var renderedSize = NSSize(width: -1, height: -1)
+    private var onBack: () -> Void = {}
+    private var onSettings: () -> Void = {}
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { !unavailable }
     var ownsFocus: Bool {
@@ -1060,9 +1112,11 @@ private final class HTMLNavigationViewport: NSView {
         return super.hitTest(point)
     }
 
-    func update(content: AnyView, unavailable: Bool, preferences: HTMLZoomPreferences) {
+    func update(content: AnyView, unavailable: Bool, preferences: HTMLZoomPreferences,
+                onBack: @escaping () -> Void, onSettings: @escaping () -> Void) {
         self.content = content; self.unavailable = unavailable
         self.preferences = preferences; self.zoomLevel = preferences.navigationLevel
+        self.onBack = onBack; self.onSettings = onSettings
         updateContents(force: true)
     }
 
@@ -1082,6 +1136,13 @@ private final class HTMLNavigationViewport: NSView {
     }
 
     override func mouseDown(with event: NSEvent) { if !unavailable { window?.makeFirstResponder(self) } }
+    override func keyDown(with event: NSEvent) {
+        guard !unavailable else { super.keyDown(with: event); return }
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command && event.charactersIgnoringModifiers == "," { onSettings() }
+        else if modifiers.isEmpty && event.keyCode == 53 || modifiers == .option && event.keyCode == 123 { onBack() }
+        else { super.keyDown(with: event) }
+    }
 
     @objc func chiefReloadFocusedWebContent(_ sender: Any?) { remount() }
     @objc func chiefResetFocusedWebContentZoom(_ sender: Any?) { setZoomLevel(0) }
@@ -1099,7 +1160,7 @@ private final class HTMLNavigationViewport: NSView {
     }
     func release() {
         content = AnyView(EmptyView()); hosting.rootView = content
-        preferences = nil
+        onBack = {}; onSettings = {}; preferences = nil
     }
 }
 

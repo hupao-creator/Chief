@@ -253,6 +253,10 @@ struct ThreadCardArchiveBadge<Content: View>: View {
             .buttonStyle(.plain)
             .focused($focused)
             .disabled(pending)
+            .onKeyPress(.return) {
+                if !pending { archive() }
+                return .handled
+            }
             .accessibilityLabel((locale.language.languageCode?.identifier == "en" ? "Archive conversation" : "归档会话"))
             .help((locale.language.languageCode?.identifier == "en" ? "Archive conversation" : "归档会话"))
         } else {

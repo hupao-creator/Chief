@@ -14,6 +14,7 @@ struct NativeComposerEditor: NSViewRepresentable {
     @Binding var selection: NSRange?
     @Binding var focused: Bool
     var focusRequest: FocusRequest?
+    var onFocusRequestAcquired: ((Int, NSTextView) -> Void)?
     var selectionRequest: NativeComposerSelectionRequest?
     var initialSelection: NSRange?
     var preservesSelection = false
@@ -24,7 +25,10 @@ struct NativeComposerEditor: NSViewRepresentable {
     var showsScroller: Bool
     var onState: ((NativeComposerEditorState) -> Void)?
     var onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
+    var onSubmit: () -> Void
+    var onEscape: (() -> Void)?
     var onTypingKey: ((NativeComposerTypingKey) -> Void)?
+    var submitOnReturn = false
     var emphasizedInsertionPoint = false
     var onPaste: (([NSItemProvider], NSRange) -> Void)? = nil
     var textInsets = EdgeInsets()
@@ -224,7 +228,7 @@ struct NativeComposerEditor: NSViewRepresentable {
             // The next native text event can precede SwiftUI's updateNSView.
             // Only its editable text is bound early. Actions need the new visit.
             parent.selectionRequest = nil; parent.focusRequest = nil
-            parent.onKeyDown = nil; parent.onState = nil
+            parent.onKeyDown = nil; parent.onSubmit = {}; parent.onEscape = nil; parent.onState = nil
             parent.onEditorHold = nil
             updateEditorHold(enabled: false)
             lastState = nil
@@ -291,6 +295,7 @@ struct NativeComposerEditor: NSViewRepresentable {
             // Respect AppKit's refusal and any later user focus change.
             appliedFocusRequest = request
             if window.firstResponder !== editor { window.makeFirstResponder(editor) }
+            if window.firstResponder === editor { parent.onFocusRequestAcquired?(request.key, editor) }
             schedulePublish()
         }
         func schedulePublish() {
@@ -326,24 +331,42 @@ struct NativeComposerEditor: NSViewRepresentable {
         func textDidEndEditing(_ notification: Notification) { publish() }
         func handle(_ event: NSEvent) -> Bool {
             guard !parent.unavailable, let editor, !editor.hasMarkedText() else { return false }
-            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            if modifiers == [.command], parent.vim != nil, [36, 76].contains(event.keyCode) {
-                guard !event.isARepeat else { return true }
-                publish(synchronizeText: true)
-                return parent.onKeyDown?(.init(key: .enter, command: true)) ?? false
-            }
-            guard modifiers.isEmpty else { return false }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let returnModifiers = flags.intersection([.command, .shift, .option, .control])
             let key: NativeComposerKeyEvent.Key
             switch event.keyCode {
             case 126: key = .up
             case 125: key = .down
             case 48: key = .tab
             case 53: key = .escape
-            case 36, 76: key = .enter
+            case 36, 76:
+                if parent.submitOnReturn, returnModifiers == .command {
+                    editor.insertText("\n", replacementRange: editor.selectedRange())
+                    return true
+                }
+                // Shift-Return and macOS Control/Option bindings remain native.
+                guard returnModifiers.isEmpty || returnModifiers == .command else { return false }
+                key = .enter
             default: return false
             }
-            publish()
-            if parent.onKeyDown?(.init(key: key)) == true { return true }
+            // Submit the editor's current storage even if a SwiftUI update is still pending.
+            publish(synchronizeText: key == .enter)
+            if parent.vim != nil {
+                if key == .enter && returnModifiers == .command {
+                    if !event.isARepeat { parent.onSubmit() }
+                    return true
+                }
+                guard returnModifiers.isEmpty else { return false }
+            }
+            if parent.onKeyDown?(.init(key: key, shift: flags.contains(.shift), command: flags.contains(.command),
+                option: flags.contains(.option), control: flags.contains(.control))) == true { return true }
+            if key == .enter {
+                guard parent.submitOnReturn || returnModifiers == .command else { return false }
+                guard !event.isARepeat else { return true }
+                parent.onSubmit()
+                return true
+            }
+            if key == .escape, let escape = parent.onEscape { escape(); return true }
             if key == .escape, let vim = parent.vim {
                 vim.leaveComposer(in: editor.window)
                 return true
@@ -434,19 +457,30 @@ struct NativeComposerEditor: NSViewRepresentable {
     }
     override func unmarkText() { editing { super.unmarkText() } }
     override func paste(_ sender: Any?) {
+        if !pasteClipboardAttachments() { super.paste(sender) }
+    }
+    private func pasteClipboardAttachments() -> Bool {
+        guard window?.firstResponder === self, isEditable, !hasMarkedText(), let pasteAttachments else { return false }
         let providers = NativeComposerPaste.attachmentProviders(from: .general)
-        if !hasMarkedText(), !providers.isEmpty, let pasteAttachments {
-            pasteAttachments(providers, selectedRange())
-        } else { super.paste(sender) }
+        guard !providers.isEmpty else { return false }
+        pasteAttachments(providers, selectedRange())
+        return true
+    }
+    private func handleAttachmentPaste(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard modifiers == .command || modifiers == .control,
+              event.charactersIgnoringModifiers?.lowercased() == "v" else { return false }
+        return pasteClipboardAttachments()
     }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, window?.firstResponder === self, [36, 76].contains(event.keyCode),
            event.modifierFlags.intersection([.command, .control, .option, .shift]) == [.command],
            handleKey?(event) == true { return true }
+        if event.type == .keyDown, handleAttachmentPaste(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
     override func keyDown(with event: NSEvent) {
-        if !hasMarkedText(), handleKey?(event) == true { return }
+        if handleAttachmentPaste(event) || (!hasMarkedText() && handleKey?(event) == true) { return }
         // Count the key here, before AppKit can fan it out into several IME edits.
         if let onTypingKey, let key = NativeComposerTypingKey(event) { onTypingKey(key) }
         super.keyDown(with: event)

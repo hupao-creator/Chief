@@ -78,6 +78,7 @@ struct NativeReportCollectionMembers: View {
             .padding(.top, closeAboveGrid ? closeClearance : 0)
             .overlay(alignment: .topLeading) {
                 NativeReadingPanelCloseButton(label: applicationText(locale, "关闭", "Close"), onClose: close)
+                    .keyboardShortcut(.cancelAction)
                     .padding(14)
             }
             .frame(width: layoutWidth, height: geometry.size.height / scale)

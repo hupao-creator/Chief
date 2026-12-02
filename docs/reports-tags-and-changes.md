@@ -28,7 +28,7 @@ A collection shows one Super Thread at a time and can turn pages automatically. 
 
 To browse all members, click the page count in the upper-right corner of the collection card. The cards start near the top of a rounded glass panel. Widen the window to see more cards side by side, or scroll down to see the rest. Click a Super Thread to read it. The reader expands from the card you chose and may show Chief’s skillet while the report loads.
 
-Click the reader’s upper-left arrow, **Back to Super Thread Collection**, to return to your place in the grid. You can read another member from there. The grid’s **Close** button stays in the upper-left corner as you scroll. In a narrow panel, the cards form one column below it. Click **Close** in the grid to return to Overview. Any regrouping caused by reading those members takes effect when you close the grid.
+Click the reader’s upper-left arrow, **Back to Super Thread Collection**, to return to your place in the grid. You can read another member from there. The grid’s **Close** button stays in the upper-left corner as you scroll. In a narrow panel, the cards form one column below it. Click **Close** or press **Esc** in the grid to return to Overview. Any regrouping caused by reading those members takes effect when you close the grid.
 
 Outside **Unread**, two or more Super Threads in your current view can share a collection once each has been idle for 30 minutes. The time starts when you close a report, or when it was created if you have never opened it. To open an unread report directly from its own card, choose [**Unread** in Overview](overview.md#find-unread-conversations).
 

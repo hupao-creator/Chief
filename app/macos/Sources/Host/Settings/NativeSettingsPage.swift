@@ -116,6 +116,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             .environment(\.nativeSettingsInteractionRefresh, navigation.interactions.refresh)
             .nativeSettingsTextEditing(onComposition: { model.draft.composing = $0 },
                                        onBlur: { model.draft.flushText() })
+            .background(NativeSettingsEscapeHandler { requestClose() })
             .background(SettingsNavigationInputObserver { keyboardNavigation = $0 })
             .onAppear {
                 model.draft.beginPageEditing()
@@ -137,6 +138,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             .onChange(of: navigation.section) { _, _ in
                 if navigation.section != "moku" { onCoordinatorFrame(nil, true) }
             }
+            .onExitCommand { requestClose() }
     }
 
     private func panel(width: CGFloat) -> some View {
@@ -279,7 +281,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                         harnessSettings: { request in
                             AnyView(harnessSettings(request).environment(\.nativeSettingsModelLabel, locale.text("Chief 模型", "Chief Model")))
                         }, controller: mokuController, onCoordinatorFrame: onCoordinatorFrame,
-                        presentation: .compact, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
+                        onCloseRequest: requestClose, presentation: .compact, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
                 } else if let application = activeApplications.first(where: { $0.id == activeSection }) {
                     applicationContent(application)
                 }
