@@ -256,7 +256,11 @@ service. Settings presents its own connection guidance where configuration
 requires the service.
 
 `desktop-preferences.json` stores the selected thread, last Overview space,
-each directory's last tag (including an explicit Running choice), onboarding and reading activity. The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Saved appearance and language fields are ignored on read and omitted
+each directory's last tag (including an explicit Running choice), onboarding and reading activity.
+Each client applies its edit to the current file under the profile directory lock.
+Report visits update the individual report record. [Desktop preferences](Sources/Core/README.md)
+
+The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Saved appearance and language fields are ignored on read and omitted
 from subsequent writes. A preexisting profile still establishes prior use unless
 the file explicitly marks onboarding as pending.
 

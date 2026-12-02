@@ -30,3 +30,32 @@ regression threshold or visible-frame/correctness gate is configured here.
 [Recorded results](RESULTS.md) and their source manifests describe only their
 identified builds. Baseline revisions must exist locally and be compatible with
 the same fixture. Do not pool them with external rendering/CI measurements.
+
+## Shared reading on window focus
+
+Run the optimized probe against 5,000 completed Agent tasks and ten directories.
+The workload selects a semantic tag. In `peer` mode a second preferences object
+acknowledges a new task version before every foreground event. In `stable` mode
+the saved receipts stay unchanged.
+
+```sh
+.build/overview-performance/candidate/probe shared-reading stable /private/tmp/focus-stable.json
+.build/overview-performance/candidate/probe shared-reading peer /private/tmp/focus-peer.json
+```
+
+Each fresh process warms up three times and retains 25 samples. `dispatchNs`
+times the foreground call. `convergenceNs` includes waiting for the total unread
+badge count to match the saved receipts. Each sample retains that observed count.
+A stale count fails the process after three seconds. Both timings use monotonic
+nanoseconds and measure model work. The mounted three-client replay covers the
+window, report and contended-writer interactions. [Shared reading replay](../../e2e/overview_shared_reading.py)
+
+The [paired raw samples](evidence/shared-reading-focus.json) compare
+`a06b8416` and `cfb461dc` on the same host. Five fresh processes per
+build and scenario give 125 measured foreground events. P95 uses the nearest
+rank across all samples. Both builds reached the expected badge count on every event.
+
+| Scenario | a06b8416 dispatch p95 | cfb461dc dispatch p95 | a06b8416 badge p95 | cfb461dc badge p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Stable focus | 0.102 ms | 0.049 ms | 0.103 ms | 0.050 ms |
+| Peer marked one task read | 4.786 ms | 0.075 ms | 4.788 ms | 4.047 ms |

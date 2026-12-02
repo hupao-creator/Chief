@@ -349,7 +349,10 @@ reader during return withdraws both groups from their current positions.
 [Native Report return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
 
 Selecting a chip reconciles against the admitted catalog and projects the selected
-membership into card slots. Full Report cover HTML is requested on mount and
+membership into card slots. Selecting the current folder, tag or Running preset
+clears pending navigation and reuses up-to-date card slots for that selection
+and browsing mode. A tag press still records the action. Explicit refresh and changes to the catalog,
+selection or presentation still reconcile. Full Report cover HTML is requested on mount and
 reused by revision and appearance. On a switch into a directory with several
 standalone Report cards, the plugin schedules browser mounts across main-loop
 turns so metadata and cached posters can enter with the card transition.
@@ -402,6 +405,11 @@ See the [mounted key replay](../../../../../demos/moku-landing/README.md#top-row
 The directory-wide selection includes Agent Threads awaiting classification. Its top button keeps its name and folder-wide unread count when
 a child is selected. A project directory named Inbox and a semantic tag named
 Inbox have distinct identities, icons and memberships.
+
+Chief Bar submissions from the folder, its selected semantic tag or a status
+preset carry the top folder's scope. Restoring a child tag uses that same folder.
+Inbox tags carry no folder hint. Directories the user attaches to the message
+take precedence when the Runtime assembles its workspace hint.
 
 The left column lists the selected directory's visible semantic tags in their
 existing order, followed by the built-in ⏳ Running and 🔖 Unread presets.
@@ -656,8 +664,17 @@ a completed execution in the Report's open sidecard can acknowledge that executi
 
 [Profile-local read receipts](NativeThreadReadHistory.swift) live in the desktop
 profile's `thread-reading/` directory. The client creates one immutable file
-per type, Thread ID and version. Revisiting that version is idempotent. A new
-revision or completed execution starts unread. The collection visit timer and
+per type, Thread ID and version. Revisiting that version is idempotent. On
+return to Overview, foreground focus, catalog snapshot, explicit refresh and
+selection of Unread, the workspace checks outstanding versions against shared
+receipts. Newly confirmed versions update the observed card bookmarks, all
+containing counts and the Unread membership. A browsing boundary checks the
+file identities of the receipt directory and the relevant reading preferences. When an input changes, a background read
+loads it. The window installs the result for the current catalog and rechecks
+the file identity before updating bookmarks and counts. A replacement during
+the read schedules another check. Unchanged inputs reuse the previous result.
+A new revision or completed execution starts unread
+even if a late reader acknowledges the preceding version. The collection visit timer and
 ranking keep their independent rules.
 
 The Unread preset intersects current unread versions with the browsing membership
@@ -670,6 +687,12 @@ Thread, independent of reading history and window size. Each card opens its
 own document. Receipt and catalog changes update the preset’s membership.
 When the selected space has no unread versions, the preset shows the localized
 empty message with the sleeping skillet.
+
+The [shared-profile replay](../../../../../tools/e2e/overview_shared_reading.py)
+opens two native clients and a cold third client against one isolated Runtime.
+It checks the persisted qualified report visit after a background Agent open,
+the mounted Unread cards and filter counts after a peer read, and the next
+completed execution of the same Agent.
 
 ## Viewed application collections
 
@@ -695,12 +718,18 @@ Opening a report and reading its uniquely associated Agent Threads share one
 visit. Ownership follows catalog Thread identity across execution changes and
 updates on rebinding. Ambiguous standalone Agent routes have no owner. With the
 reader admitted, focused, visible and connected, monotonic foreground seconds
-accumulate once across the visit. Covering or losing focus pauses the clock.
+accumulate once across the visit. Covering or losing focus pauses the clock
+immediately, including while another window holds the profile write lock.
 Qualification occurs at 25% of the report's full static body reading estimate,
 clamped to 5–45 seconds, inclusive. A second distinct visit with positive
 foreground time also qualifies if it begins less than 24 hours after the
 previous foreground visit closed. Page selection and report updates do not
 create visits. Each visit samples its estimate on open.
+
+Each open, qualification and close updates the report's current profile record
+under the [desktop preference lock](../../Core/README.md). Overlapping visits
+retain the most recent close and qualification times. A returning or
+refocused Overview reloads shared report reading activity for collection ranking.
 
 Qualification restores the default individual presentation. Under pressure the
 [budget](NativeOverviewCollectionBudget.swift) selects idle members first, then
