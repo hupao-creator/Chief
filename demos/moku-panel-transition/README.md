@@ -628,6 +628,8 @@ Live service latency is outside their scope.
 
 Add `--switch-executions` to the workspace capture command to replay the
 [related execution page turns](../../design/reading.md#report-and-execution-sidecards).
+The fixture waits for the first source's reply and generated title and emoji
+before seeding a second execution in that Thread.
 In the right-hand reader, window-addressed scroll events open an older run,
 return to the latest run, cross to a second source and come back. The replay
 checks each destination and its draft. With OpenCV and NumPy installed, the
