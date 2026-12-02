@@ -668,9 +668,11 @@ per type, Thread ID and version. Revisiting that version is idempotent. On
 return to Overview, foreground focus, catalog snapshot, explicit refresh and
 selection of Unread, the workspace checks outstanding versions against shared
 receipts. Newly confirmed versions update the observed card bookmarks, all
-containing counts and the Unread membership. If the receipt filenames and the
-window's outstanding versions are unchanged, a browsing boundary reuses the
-previous check. Ordinary view updates reuse cached receipt decisions.
+containing counts and the Unread membership. A browsing boundary checks the
+file identities of the receipt directory and the relevant reading preferences. When an input changes, a background read
+loads it. The window installs the result for the current catalog and rechecks
+the file identity before updating bookmarks and counts. A replacement during
+the read schedules another check. Unchanged inputs reuse the previous result.
 A new revision or completed execution starts unread
 even if a late reader acknowledges the preceding version. The collection visit timer and
 ranking keep their independent rules.

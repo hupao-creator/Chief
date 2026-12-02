@@ -476,10 +476,12 @@ public final class NativeWorkspacePresentation {
     }
 
     private func persistSelection(_ id: JSONText?) {
-        do {
-            if let id, JSONText(id.string) != id { throw PluginContractError("Thread identity cannot be stored as a native preference") }
-            try workspace.preferences.selectThread(id?.string)
-        } catch { workspace.report(error) }
+        workspace.preferences.whenWritable { [workspace] in
+            do {
+                if let id, JSONText(id.string) != id { throw PluginContractError("Thread identity cannot be stored as a native preference") }
+                try workspace.preferences.selectThread(id?.string)
+            } catch { workspace.report(error) }
+        }
     }
 
     private func resetNavigation() {

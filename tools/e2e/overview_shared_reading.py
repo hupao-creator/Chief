@@ -1,6 +1,8 @@
 """Exercise separate native windows on one isolated, populated profile."""
 from contextlib import ExitStack
+import fcntl
 import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -106,21 +108,45 @@ def journey(session, app, scope, report, agent, other, next_execution):
 
     with ExitStack() as stack:
         b = launch("B", stack)
+        # First-tag admission can select a child. This journey needs both the
+        # Plan and Build tasks in the parent folder before either client reads.
+        def select_folder(view):
+            view.request({"name": "filter.select", "filterId": folder(view.request())["id"]})
+            view.stable(lambda state: {agent, other, report["threadId"]} <= card_ids(state))
+
+        select_folder(b)
         observe(b, "B-before", 3)
         a = launch("A", stack)
+        select_folder(a)
         open_thread(a, report)
-        qualified = a.stable(lambda s: s["reading"]["foreground"] and
-                             s["reading"]["collectionEligibility"]["lastQualifiedAt"] is not None)
+        def qualified_report(state):
+            reading = state["reading"]
+            if not reading["sceneFocused"] or not reading["windowActive"]:
+                activate(a.session)
+                return False
+            return reading["foreground"] and reading["collectionEligibility"]["lastQualifiedAt"] is not None
+
+        qualified = a.stable(qualified_report)
         stage("A-qualified", a, qualified)
         a.request({"name": "overview.show"})
         observe(a, "A-closed-report", 2)
         saved = evidence["A-closed-report"]["preferences"]["applicationCollectionReading"][report_key]
         assert saved["lastClosedAt"] == saved["lastQualifiedAt"] and saved["staysCollected"] is False
 
-        # This older client writes the selected Agent without gaining foreground.
+        # A paused writer holds the same directory lock as DesktopPreferences.
+        # The older window must still finish navigating and answer a snapshot.
         b.reconnect()
-        background = open_thread(b, {"typeId": "agent", "threadId": other})
-        assert not background["reading"]["foreground"]
+        descriptor = os.open(session.profile, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            before = json.loads(prefs.read_text())
+            background = open_thread(b, {"typeId": "agent", "threadId": other})
+            assert not background["reading"]["foreground"]
+            stage("B-opened-while-writer-held", b, background)
+            assert json.loads(prefs.read_text()) == before and before.get("selectedThreadId") != other
+        finally:
+            os.close(descriptor)
+        wait_for(lambda: json.loads(prefs.read_text()), lambda state: state.get("selectedThreadId") == other, 20)
         stage("B-opened-other-agent", b, background)
         disk = evidence["B-opened-other-agent"]["preferences"]
         assert disk["selectedThreadId"] == other and disk["applicationCollectionReading"][report_key] == saved

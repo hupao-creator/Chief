@@ -20,9 +20,13 @@ public final class DesktopPreferences {
     @ObservationIgnored private let fileURL: URL
     @ObservationIgnored private var savedFile: (selection: NativeOverviewTagSelection?, info: stat)?
 
+    @ObservationIgnored private var writeAccess: Result<Void, Error>?
+    @ObservationIgnored private var queuedWrites: [@MainActor () -> Void] = []
+    var hasQueuedWrites: Bool { !queuedWrites.isEmpty }
+
     let threadReadHistory: NativeThreadReadHistory
 
-    private struct SavedState: Codable, Equatable {
+    private struct SavedState: Codable, Equatable, Sendable {
         // Unknown keys in earlier files, including the old UI overrides, are ignored.
         var selectedThreadId: String?
         var overviewSelection: NativeOverviewTagSelection?
@@ -54,7 +58,7 @@ public final class DesktopPreferences {
         threadReadHistory = NativeThreadReadHistory(profile: directory)
         fileURL = directory.appendingPathComponent("desktop-preferences.json")
         do {
-            guard let state = try readState() else { return }
+            guard let state = try Self.readState(at: fileURL) else { return }
             selectedThreadID = state.selectedThreadId
             overviewSelection = state.overviewSelection
             overviewDirectoryTags = state.overviewDirectoryTags
@@ -67,12 +71,15 @@ public final class DesktopPreferences {
         } catch { readError = error.localizedDescription }
     }
 
-    private func readState() throws -> SavedState? {
-        do {
-            return try JSONDecoder().decode(SavedState.self, from: Data(contentsOf: fileURL))
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return nil
-        }
+    private nonisolated static func readState(at url: URL) throws -> SavedState? {
+        do { return try JSONDecoder().decode(SavedState.self, from: Data(contentsOf: url)) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return nil }
+    }
+
+    nonisolated var stateURL: URL { fileURL }
+
+    nonisolated static func readApplicationCollectionReading(at url: URL) throws -> [String: ApplicationCollectionReading] {
+        try readState(at: url)?.applicationCollectionReading ?? [:]
     }
 
     public func recordApplicationReading(key: String, value: ApplicationCollectionReading) throws {
@@ -90,11 +97,7 @@ public final class DesktopPreferences {
         }
     }
 
-    func refreshApplicationReading() throws {
-        try installReading(readState()?.applicationCollectionReading ?? [:])
-    }
-
-    private func installReading(_ next: [String: ApplicationCollectionReading]) {
+    func installReading(_ next: [String: ApplicationCollectionReading]) {
         guard next != applicationCollectionReading else { return }
         applicationCollectionReading = next
         collectionReadingRevision &+= 1
@@ -139,20 +142,72 @@ public final class DesktopPreferences {
         overviewSelection = selection
     }
 
-    private func persist<Value>(_ edit: (inout SavedState) throws -> Value) throws -> Value {
+    /// Interactive callers keep event order if another client owns the profile.
+    /// A suspended peer can delay durability without suspending the main actor.
+    func whenWritable(_ action: @escaping @MainActor () -> Void) {
+        if writeAccess != nil { action(); return }
+        if hasQueuedWrites { queuedWrites.append(action); return }
+        do {
+            let handle = try openWriter()
+            if try Self.lockWriter(handle, wait: false) {
+                defer { try? handle.close() }
+                runWithWriteAccess(.success(()), actions: [action])
+            } else {
+                queuedWrites.append(action)
+                let waiter = Task.detached(priority: .userInitiated) {
+                    Result<Void, Error> { _ = try Self.lockWriter(handle, wait: true) }
+                }
+                Task {
+                    let access = await waiter.value
+                    defer { try? handle.close() }
+                    let actions = queuedWrites
+                    queuedWrites.removeAll()
+                    runWithWriteAccess(access, actions: actions)
+                }
+            }
+        } catch { runWithWriteAccess(.failure(error), actions: [action]) }
+    }
+
+    private func runWithWriteAccess(_ access: Result<Void, Error>, actions: [@MainActor () -> Void]) {
+        writeAccess = access
+        defer { writeAccess = nil }
+        for action in actions { action() }
+    }
+
+    private func openWriter() throws -> FileHandle {
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
-        // Rename replaces the preferences inode. The profile directory stays
-        // stable for the client's profile lease, including the very first write.
+        // Atomic replacement changes the preferences inode. The directory is
+        // stable for the lifetime of the native client profile lease.
         let fd = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer { close(fd) }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
+    private nonisolated static func lockWriter(_ handle: FileHandle, wait: Bool) throws -> Bool {
         let acquire: (Int32, Int32) -> Int32 = flock
-        while acquire(fd, LOCK_EX) != 0 {
+        while acquire(handle.fileDescriptor, wait ? LOCK_EX : LOCK_EX | LOCK_NB) != 0 {
+            if !wait && errno == EWOULDBLOCK { return false }
             if errno != EINTR { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         }
-        let previous = try readState()
+        return true
+    }
+
+    private func persist<Value>(_ edit: (inout SavedState) throws -> Value) throws -> Value {
+        if let writeAccess {
+            try writeAccess.get()
+            return try editFile(edit)
+        }
+        let handle = try openWriter()
+        defer { try? handle.close() }
+        _ = try Self.lockWriter(handle, wait: true)
+        return try editFile(edit)
+    }
+
+    private func editFile<Value>(_ edit: (inout SavedState) throws -> Value) throws -> Value {
+        let directory = fileURL.deletingLastPathComponent()
+        let previous = try Self.readState(at: fileURL)
         var state = previous ?? SavedState()
         let result = try edit(&state)
         if state != previous { try write(state, in: directory) }

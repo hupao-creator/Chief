@@ -197,9 +197,13 @@ public final class NativeOverviewWorkspaceModel {
     private var unreadMembership: NativeOverviewMembership? {
         selectedTopFilter.map { filterMembers[$0.selectionKey]! }
     }
-    @ObservationIgnored private var checkedReceiptNames: Set<String>?
+    @ObservationIgnored private var checkedReadingInputs = OverviewReadingInputs()
+    @ObservationIgnored private var receiptNames: Set<String> = []
+    @ObservationIgnored private var matchedReceiptNames = false
+    @ObservationIgnored private var sharedReadingTask: Task<Void, Never>?
+    @ObservationIgnored private var sharedReadingRequested = false
     @ObservationIgnored private var unreadVersions: [ApplicationThreadRef: JSONText] = [:] {
-        didSet { checkedReceiptNames = nil }
+        didSet { matchedReceiptNames = false }
     }
     @ObservationIgnored private var activeThreadIDs = Set<JSONText>()
     @ObservationIgnored private var globalApplicationIDs = Set<JSONText>()
@@ -245,11 +249,11 @@ public final class NativeOverviewWorkspaceModel {
         case .snapshot(_, let authority):
             acceptAuthority(authority)
             baselineTagHistory()
-            _ = refreshSharedReading()
             // Observer overflow replays the same authority's current catalog.
             // Refresh its content without invalidating an already issued filter
             // request or discarding the structural stages still in flight.
             reconcile(captureMutation: false)
+            _ = refreshSharedReading()
         case .mutation(_, _, let authority, let replayed):
             let hasBaseline = snapshotAuthority == authority && !workspace.catalog.changes.reset
             acceptAuthority(authority)
@@ -330,10 +334,10 @@ public final class NativeOverviewWorkspaceModel {
 
     /// Also useful after a host factory or plugin registry changes at startup.
     public func refresh() {
-        _ = refreshSharedReading()
         catalogGeneration = nil; membershipFacts = nil
         operationThreadID = nil; operationTranscript = nil; operationProjectionReady = false
         reconcile(captureMutation: false)
+        _ = refreshSharedReading()
     }
 
     /// Host observations can change card geometry without changing catalog membership.
@@ -448,10 +452,10 @@ public final class NativeOverviewWorkspaceModel {
         case .tag(let filter):
             selectTag(filter)
         case .status(.unread):
-            workspace.preferences.threadReadHistory.refreshRecentAgentReads()
-            let changed = refreshSharedBookmarks()
-            guard !browsingUnread || changed else { return }
+            let entering = !browsingUnread
             browsingUnread = true
+            let changed = refreshSharedReading()
+            guard entering || changed else { return }
             reconcile(captureMutation: false, refreshSelection: false)
         case .status(let status):
             if let directory = selectedDirectory {
@@ -550,20 +554,27 @@ public final class NativeOverviewWorkspaceModel {
         if let route, route.typeID == "agent" {
             reference = collectionReadingOwner(of: route)
         } else { reference = route }
-        guard applicationVisit?.reference != reference else { return }
-        recordApplicationClose(at: date, uptime: uptime)
-        if let reference { recordApplicationOpen(reference, at: date, uptime: uptime) }
+        guard applicationVisit?.reference != reference || workspace.preferences.hasQueuedWrites else { return }
+        workspace.preferences.whenWritable { [self] in
+            guard applicationVisit?.reference != reference else { return }
+            closeVisit(at: date, uptime: uptime)
+            if let reference { openVisit(reference, at: date, uptime: uptime) }
+        }
     }
 
     /// Repeated opens of the same reading owner do not reset foreground dwell.
     public func recordApplicationOpen(_ reference: ApplicationThreadRef, at date: Date = .now,
                                       uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        workspace.preferences.whenWritable { self.openVisit(reference, at: date, uptime: uptime) }
+    }
+
+    private func openVisit(_ reference: ApplicationThreadRef, at date: Date, uptime: TimeInterval) {
         guard applicationVisit?.reference != reference,
               let plugin = try? workspace.plugins.applications.requireThread(reference.typeID),
               plugin.overviewCollection != nil,
               let entry = try? workspace.catalog.applicationEntry(reference),
               let estimate = try? plugin.estimatedReadingSeconds(entry) else { return }
-        recordApplicationClose(at: date, uptime: uptime)
+        closeVisit(at: date, uptime: uptime)
         let now = date.timeIntervalSince1970
         applicationVisit = updateReading(reference) { evidence in
             NativeOverviewCollectionVisit(reference: reference, openedAt: now, estimate: estimate,
@@ -574,7 +585,12 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func recordApplicationClose(at date: Date = .now, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        updateApplicationReading(visible: false, uptime: uptime)
+        guard applicationVisit != nil || workspace.preferences.hasQueuedWrites else { return }
+        workspace.preferences.whenWritable { self.closeVisit(at: date, uptime: uptime) }
+    }
+
+    private func closeVisit(at date: Date, uptime: TimeInterval) {
+        advanceVisit(visible: false, uptime: uptime)
         guard let visit = applicationVisit else { return }
         applicationVisit = nil
         updateReading(visit.reference) { visit.close(at: date.timeIntervalSince1970, evidence: &$0) }
@@ -582,6 +598,11 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func updateApplicationReading(visible: Bool, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard applicationVisit != nil || workspace.preferences.hasQueuedWrites else { return }
+        workspace.preferences.whenWritable { self.advanceVisit(visible: visible, uptime: uptime) }
+    }
+
+    private func advanceVisit(visible: Bool, uptime: TimeInterval) {
         applicationReadDeadline?.cancel()
         applicationReadDeadline = nil
         guard var visit = applicationVisit else { return }
@@ -782,7 +803,7 @@ public final class NativeOverviewWorkspaceModel {
                     nextUnread[item.entry.ref] = try unreadApplicationVersion(item)
                 }
                 let changedUnread = nextUnread != unreadVersions
-                unreadVersions = nextUnread
+                if changedUnread { unreadVersions = nextUnread }
                 let nextFacts = NativeOverviewMembershipFacts(threads: catalogThreads, applications: nextApplications)
                 if membershipFacts != nextFacts {
                     rebuildMembership()
@@ -811,8 +832,10 @@ public final class NativeOverviewWorkspaceModel {
             if assigned != nil || selectedFilter?.id != nextFilter?.id { topTagStatus = .all }
             selectedFilter = nextFilter
             if let tagSelection, explicitSelection || snapshotAuthority != workspace.client.cachedSnapshotAuthority {
-                do { try workspace.preferences.selectOverviewSpace(tagSelection, explicit: explicitSelection) }
-                catch { workspace.report(error) }
+                workspace.preferences.whenWritable { [workspace] in
+                    do { try workspace.preferences.selectOverviewSpace(tagSelection, explicit: explicitSelection) }
+                    catch { workspace.report(error) }
+                }
             }
             guard presentationActive else {
                 presentationDirty = true
@@ -1117,26 +1140,89 @@ public final class NativeOverviewWorkspaceModel {
         selectedFilter = matchingFilter(tag: selectedTag, scope: selectedScope, kind: tagSelection?.kind)
     }
 
-    private func refreshSharedBookmarks() -> Bool {
-        let history = workspace.preferences.threadReadHistory
-        // A matching listing covers this window's outstanding versions until the catalog changes them.
-        guard !unreadVersions.isEmpty, let names = history.receiptNames(), names != checkedReceiptNames else { return false }
-        let confirmed = history.confirmedReads(in: unreadVersions, matching: names)
+    private func applyReceiptNames() -> Bool {
+        guard !matchedReceiptNames else { return false }
+        let confirmed = workspace.preferences.threadReadHistory.confirmedReads(in: unreadVersions, matching: receiptNames)
         for ref in confirmed { unreadVersions.removeValue(forKey: ref) }
-        checkedReceiptNames = names
+        matchedReceiptNames = true
         guard !confirmed.isEmpty else { return false }
         updateUnreadCounts()
         return true
     }
 
     private func refreshSharedReading() -> Bool {
-        let bookmarksChanged = refreshSharedBookmarks()
-        if browsingUnread { workspace.preferences.threadReadHistory.refreshRecentAgentReads() }
-        if !applicationsByRef.isEmpty {
-            do { try workspace.preferences.refreshApplicationReading() }
-            catch { workspace.report(error) }
+        let changed = applyReceiptNames()
+        requestSharedReading()
+        return browsingUnread ? changed : collectionRanksChanged
+    }
+
+    private func requestSharedReading() {
+        guard active else { return }
+        if sharedReadingTask != nil { sharedReadingRequested = true; return }
+        let history = workspace.preferences.threadReadHistory
+        var inputs = OverviewReadingInputs()
+        if !unreadVersions.isEmpty {
+            let file = OverviewReadingFile(history.directoryURL)
+            if file != checkedReadingInputs.receipts { inputs.receipts = file }
         }
-        return browsingUnread ? bookmarksChanged : collectionRanksChanged
+        if browsingUnread {
+            let file = OverviewReadingFile(history.recentReadsURL)
+            if file != checkedReadingInputs.visits { inputs.visits = file }
+        }
+        if !applicationsByRef.isEmpty {
+            let file = OverviewReadingFile(workspace.preferences.stateURL)
+            if file != checkedReadingInputs.preferences { inputs.preferences = file }
+        }
+        guard !inputs.isEmpty else { return }
+        let authority = snapshotAuthority, catalog = workspace.catalog.installGeneration
+        let work = Task.detached(priority: .userInitiated) { [inputs] in inputs.load() }
+        sharedReadingTask = Task { [weak self] in
+            let result = await work.value
+            guard let self, !Task.isCancelled, self.active else { return }
+            self.sharedReadingTask = nil
+            let requested = self.sharedReadingRequested
+            self.sharedReadingRequested = false
+            guard self.snapshotAuthority == authority, self.workspace.catalog.installGeneration == catalog else {
+                self.requestSharedReading()
+                return
+            }
+            let stale = self.installSharedReading(result, inputs: inputs)
+            if requested || stale { self.requestSharedReading() }
+        }
+    }
+
+    private func installSharedReading(_ result: OverviewSharedReading, inputs: OverviewReadingInputs) -> Bool {
+        var stale = false, changed = false
+        if let file = inputs.receipts {
+            if !file.isCurrent { stale = true }
+            else if case .success(let names) = result.names {
+                checkedReadingInputs.receipts = file
+                if receiptNames != names { receiptNames = names; matchedReceiptNames = false }
+                changed = applyReceiptNames() && browsingUnread
+            }
+        }
+        if let file = inputs.visits {
+            if !file.isCurrent { stale = true }
+            else if case .success(let values) = result.visits {
+                checkedReadingInputs.visits = file
+                workspace.preferences.threadReadHistory.installRecentAgentReads(values)
+            }
+        }
+        if let file = inputs.preferences {
+            if !file.isCurrent { stale = true }
+            else if let reading = result.reading {
+                do {
+                    workspace.preferences.installReading(try reading.get())
+                    checkedReadingInputs.preferences = file
+                    changed = changed || collectionRanksChanged
+                } catch { workspace.report(error) }
+            }
+        }
+        if changed {
+            if presentationActive && facts.overviewVisible { reconcile(captureMutation: true, refreshSelection: false) }
+            else { presentationDirty = true }
+        }
+        return stale
     }
 
     func containsGlobalThread(_ id: JSONText) -> Bool { globalThreadIDs.contains(id) }
@@ -1312,7 +1398,15 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func stop() async {
+        sharedReadingTask?.cancel()
+        sharedReadingTask = nil
         active = false
+        if workspace.preferences.hasQueuedWrites {
+            // Preserve the final ordered close before the visit is torn down.
+            await withCheckedContinuation { continuation in
+                workspace.preferences.whenWritable { continuation.resume() }
+            }
+        }
         collectionSources.removeAll(); collectionSelections.removeAll(); unsavedReading.removeAll()
         collectionReadingOwners.removeAll(); heldCollectionRanks.removeAll()
         applicationReadDeadline?.cancel(); applicationReadDeadline = nil

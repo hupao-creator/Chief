@@ -78,8 +78,62 @@ private func snapshot(count: Int) throws -> JSONValue {
         "elapsedMs": elapsed, "processCPUSeconds": cpuSeconds() - cpu]
 }
 
+/// Times focus dispatch and then waits for the observable badge to include the peer's receipt.
+@MainActor private func measureSharedReading(peer: Bool, output: URL) async throws {
+    let count = 5_000
+    let fixture = try Fixture()
+    let other = DesktopPreferences(directory: fixture.directory).threadReadHistory
+    func mark(_ index: Int) throws {
+        try other.markRead(.init(threadID: JSONText("card-\(index)"), typeID: "agent"),
+                           version: JSONText("execution-\(index)"))
+    }
+    func unreadCount() -> Int { fixture.model.filters.reduce(0) { $0 + $1.unreadCount } }
+    func awaitCount(_ expected: Int) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while unreadCount() != expected {
+            guard ContinuousClock.now < deadline, fixture.model.error == nil else {
+                throw Failure(message: "Expected \(expected) unread tasks, observed \(unreadCount())")
+            }
+            await Task.yield()
+        }
+    }
+
+    try mark(count - 1)
+    try fixture.install(snapshot(count: count))
+    guard let tag = fixture.model.filters.first?.children.first else { throw Failure(message: "Missing tag") }
+    fixture.model.selectRailChoice(.tag(tag))
+    try await awaitCount(count - 1)
+    let foreground = NativeOverviewPresentationFacts()
+    var background = foreground
+    background.focused = false
+    var dispatch: [UInt64] = [], convergence: [UInt64] = [], badges: [Int] = []
+    for i in 0..<28 {
+        fixture.model.setPresentation(background)
+        if peer { try mark(i) }
+        let start = DispatchTime.now().uptimeNanoseconds
+        fixture.model.setPresentation(foreground)
+        let returned = DispatchTime.now().uptimeNanoseconds
+        try await awaitCount(count - 1 - (peer ? i + 1 : 0))
+        let settled = DispatchTime.now().uptimeNanoseconds
+        if i >= 3 {
+            dispatch.append(returned - start)
+            convergence.append(settled - start)
+            badges.append(unreadCount())
+        }
+    }
+    let result: [String: Any] = ["scenario": peer ? "peer" : "stable", "count": count, "warmups": 3,
+                                "dispatchNs": dispatch, "convergenceNs": convergence, "unread": badges]
+    try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]).write(to: output)
+    await fixture.close()
+}
+
 @main struct OverviewPerformanceMain {
     @MainActor static func main() async throws {
+        let args = CommandLine.arguments
+        if args.count == 4, args[1] == "shared-reading", ["stable", "peer"].contains(args[2]) {
+            try await measureSharedReading(peer: args[2] == "peer", output: URL(fileURLWithPath: args[3]))
+            return
+        }
         guard CommandLine.arguments.count == 2 else { throw Failure(message: "Expected output JSON path") }
         let startedAt = ISO8601DateFormatter().string(from: Date())
         let initialThermalState = ProcessInfo.processInfo.thermalState.rawValue

@@ -242,8 +242,10 @@ with one isolated Runtime, a deterministic external peer and three native client
 One client qualifies a Super Thread visit. An older client opens an ordinary
 Agent, enters Unread after a peer reads a result, and refocuses after a second
 execution of the same Agent. A cold third client checks the saved visit and its
-collection eligibility. `shared-reading.json` records the client PIDs, mounted
-cards, folder and tag counts, and preferences.
+collection eligibility. The replay holds a peer writer's profile lock while the
+older client opens an Agent. It observes the mounted reader while the lock is
+held and the saved selection after release. `shared-reading.json` records client
+PIDs, mounted cards, folder and tag counts, and preferences.
 
 The implemented desktop scenarios require execution evidence before they can be
 called verified. Source inspection and a successful preparation do not certify

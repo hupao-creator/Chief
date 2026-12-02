@@ -116,8 +116,18 @@ enum NativeOnboardingStep: Int, CaseIterable {
         mountDock = finished; dockVisible = finished
     }
 
+    @ObservationIgnored private var waitingForAdmission = false
     func admitIfNeeded() {
-        guard !finished, !admitted, workspace.hasInitialContent else { return }
+        guard !finished, !admitted, !waitingForAdmission, workspace.hasInitialContent else { return }
+        waitingForAdmission = true
+        workspace.preferences.whenWritable { [self] in
+            waitingForAdmission = false
+            guard !finished, !admitted, workspace.hasInitialContent else { return }
+            admit()
+        }
+    }
+
+    private func admit() {
         do {
             let catalog = workspace.catalog
             // Switching the default Harness can archive the empty Chief shell
@@ -164,7 +174,11 @@ enum NativeOnboardingStep: Int, CaseIterable {
             try Task.checkCancellation()
             guard workspace.runtimeAvailable else { throw RuntimeError("UNAVAILABLE", locale.text("连接恢复后再继续。", "Reconnect before continuing.")) }
             if step == .report {
-                try workspace.preferences.setOnboardingCompleted(true)
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    workspace.preferences.whenWritable { [workspace] in
+                        continuation.resume(with: Result { try workspace.preferences.setOnboardingCompleted(true) })
+                    }
+                }
                 markHandoff(.saved)
                 settings.draft.reconcileFirstRunDiscovery = false
             }
