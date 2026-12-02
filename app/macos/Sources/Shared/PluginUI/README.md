@@ -438,13 +438,18 @@ explicit message links keep their message anchor. The four Harness adapters carr
 message-target presence independently of asynchronously resolved anchors.
 `ThreadConversation` owns this navigation policy; `HarnessMessageTimeline` owns
 initial placement and follows content/viewport geometry through scoped row loading,
-projection and Markdown layout. Native scrolling or reading scroll controls take
-over from automatic following; later content cannot pull an upward reader back.
-Returning to the running document or choosing “jump to latest” enables following
-again. The explicit jump animates to the bottom;
-ordinary following and initial positioning remain immediate. Growth during a jump
-is resolved at its end: the animation uses a fixed offset before restoring the
-bottom edge anchor. A new manual scroll takes ownership; hiding the reader invalidates the old completion. Explicit reading visits retain position ownership while their anchors
+projection and Markdown layout. During a native drag or deceleration, moving up
+into the document releases follow, even by 1 pt. A spring back from beyond the
+bottom keeps following while the viewport is at or past the end. Scrolling back
+down to within 1 pt of the bottom resumes follow. A stationary reader in history
+keeps their position as a reply finishes. The jump button appears at a bottom
+distance of 64 pt or more when the live reader allows it. Explicit reading scroll
+controls take ownership of the offset. Returning to the running document or
+choosing “Jump to latest” enables following again. Ordinary following and initial
+positioning are immediate. The explicit jump animates to a fixed offset and then
+aligns to the current bottom to include any growth during the animation. A new
+manual scroll takes ownership. Hiding the reader invalidates the old completion.
+Explicit reading visits retain position ownership while their anchors
 resolve, including when an inline historical execution stops pausing follow.
 Generic execution changes cannot supersede that visit. This does not change
 reading-stack motion or projection/resource ownership.
