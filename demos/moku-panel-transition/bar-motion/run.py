@@ -35,11 +35,17 @@ def reference(replay):
             ("threadID?.string ?? presentation?.executionKey", "threadID?.string"),
             ("state.dockCharacter = character", ""),
             ("if state.dockCharacter === character { state.dockCharacter = nil }", ""),
+            ("else { _ = state.dismissInputForEscape() }", "else { state.setInputOpen(false) }"),
+            ("onFocusRequestAcquired: state.composerDidAcquireFocus,", ""),
+            ("onEscape: escapeInput, onSend: send", "onSend: send"),
             ("NativeMokuDockIdentity(", "BaselineIdentity("), ("struct NativeMokuDockIdentity<", "struct BaselineIdentity<"),
             ("public struct NativeMokuDock:", "struct BaselineDock:"), ("private struct NativeMokuIdentityFlip<", "struct BaselineFlip<"),
             ("NativeMokuIdentityFlip(progress:", "BaselineFlip(progress:"),
         ]:
             source = source.replace(original, replacement)
+        if name == "NativeMokuDock":
+            # The replay changes routes directly and never dispatches keyboard shortcuts.
+            source += "\nprivate extension View { func nativeReadingEscape(perform: (() -> Void)?) -> Self { self } }\n"
         target = replay.root / (name + ".swift")
         target.write_text("@testable import ChiefUI\n" + source)
         paths.append(target)

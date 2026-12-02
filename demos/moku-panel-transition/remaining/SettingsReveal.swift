@@ -83,14 +83,70 @@ private struct SettingsPanel: View {
     }
 }
 
-@MainActor func settingsRevealVisit() async throws {
+private struct SettingsHandoffMark: View {
+    let scene: NativeMokuSceneState
+    var body: some View {
+        (scene.settingsOpen ? Color.green : Color.blue)
+            .frame(width: 6, height: 6).padding(8).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+@MainActor func settingsRevealVisit(recordReturn: Bool = false) async throws {
     let model = try await SettingsFixture(), scene = model.scene
     scene.setComposerContext(model.draft, opensInput: false, autofocus: false)
     let panel = try Panel(size: CGSize(width: 820, height: 640))
     defer { panel.close() }
-    panel.mount(SettingsPanel(fixture: model))
+    if recordReturn {
+        panel.mount(SettingsPanel(fixture: model).overlay(alignment: .topLeading) {
+            // Record modal retirement on the same display frame as the visible Bar.
+            SettingsHandoffMark(scene: scene)
+        })
+    } else {
+        panel.mount(SettingsPanel(fixture: model))
+    }
     let root = panel.contentView!
     try await until("Settings gear laid out") { model.gear != nil && scene.dockCharacter != nil }
+    func click(_ rect: CGRect) async throws {
+        let point = CGPoint(x: rect.midX, y: root.bounds.height - rect.midY)
+        for kind: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ReplayFailure("Missing Settings mouse event") }
+            NSApp.postEvent(event, atStart: false)
+            try await pause(25)
+        }
+    }
+    if recordReturn {
+        for (name, size) in [("short", CGSize(width: 820, height: 640)), ("tall", CGSize(width: 1280, height: 1060))] {
+            panel.setContentSize(size)
+            try await pause(400)
+            try await betweenBlinks()
+            let filter = try await panel.filter(), config = panel.configuration()
+            config.ignoreGlobalClipSingleWindow = true
+            try await savePNG(SCScreenshotManager.captureImage(contentFilter: filter, configuration: config), name + "-bar.png")
+            if name == "tall" {
+                panel.setContentSize(CGSize(width: 820, height: 640))
+                try await pause(200)
+            }
+            try await click(model.gear!)
+            try await until("Fully opened Settings") { scene.settingsExpanded && !scene.settingsTransitioning }
+            if name == "tall" {
+                panel.setContentSize(size)
+                try await until("Settings fitted the resized window") { scene.capsuleFrame.height >= 900 }
+            }
+            let movie = try await DockMovieCapture(window: panel, folder: name)
+            try await pause(180)
+            // Keep the character's normal blink out of this measurement of clipping.
+            try await betweenBlinks()
+            try await click(model.navigation.returnRect)
+            try await until("Returning Settings retired") { !scene.settingsOpen && !model.navigation.mounted }
+            try await pause(180)
+            try await movie.finish()
+            try FileManager.default.moveItem(at: movie.directory.appendingPathComponent("window.mp4"),
+                                             to: evidence.appendingPathComponent(name + "-return.mp4"))
+        }
+        return
+    }
     let filter = try await panel.filter()
     let config = panel.configuration()
     config.ignoreGlobalClipSingleWindow = true
@@ -102,16 +158,6 @@ private struct SettingsPanel: View {
     try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: sink.queue)
     try await stream.startCapture()
     var visits = [[String: Any]]()
-    func click(_ rect: CGRect) async throws {
-        let point = CGPoint(x: rect.midX, y: root.bounds.height - rect.midY)
-        for kind: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw ReplayFailure("Missing Settings mouse event") }
-            NSApp.postEvent(event, atStart: false)
-            try await pause(25)
-        }
-    }
     func hold(_ label: String, expanding: Bool) async throws {
         try await until("Installed " + label) { scene.settingsReveal?.active == true }
         try await pause(35)

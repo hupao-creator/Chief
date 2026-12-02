@@ -160,7 +160,9 @@ defines the erase scope and recovery. [The mounted reset replay](../../../../../
 drives the header and both sheet buttons.
 
 The scene blurs Overview and blocks pointer, keyboard and accessibility access
-until the capsule finishes returning. Super Thread covers and card text keep
+to the canvas until the capsule finishes returning. While Settings is open,
+the native Dock exposes the mounted form's own accessibility controls.
+Super Thread covers and card text keep
 their normal contrast beneath the animated workspace blur and shade, including
 the clear frames before expansion and at the end of the return.
 The [populated Overview replay](../../../../../tools/e2e/README.md#settings-over-a-populated-overview)
@@ -171,15 +173,18 @@ Incoming messages and interventions cannot replace Settings. On release, a
 pending intervention takes its ordinary priority over the retained composer.
 
 [NativeSettingsTransition](NativeSettingsTransition.swift) admits and retires
-the modal visit. The resident Dock submits its measured shell, glass, face and
-fixed-size page to [NativeSettingsReveal](NativeSettingsReveal.swift).
+the modal visit. The resident Dock fits the underlying Bar to the current viewport
+while the live page keeps its expanded layout. [NativeSettingsReveal](NativeSettingsReveal.swift)
+moves the resident material, page aperture and unscaled face on one spring.
+The eye seat converts the host's motion to its own layer coordinates. The
+charcoal fill, rim and shadow stay on the Bar through the frame that retires the page.
 The 420 ms smooth spring drives the shell while the live form fades in over
 220 ms or out over 120 ms. Redirecting an open or return uses the currently
 displayed bounds and keeps the same form, scroll position and editor. Viewport
 resize, inactivity and Reduce Motion settle the requested endpoint. Overview
 keeps its own SwiftUI blur and shade. The [mounted window replay](../../../../../demos/moku-panel-transition/remaining/README.md)
-samples the advancing shell during a real main-thread hold and operates the
-gear and close controls in an isolated visit.
+samples the advancing shell during a real main-thread hold. Its return recordings
+check the shell, both eyes and the modal handoff against the Bar before opening.
 
 The Settings menu item is enabled only for a loaded Overview. Direct
 presentation and semantic requests enforce the same boundary; reading and initial connection/recovery pages cannot open Settings or implicitly

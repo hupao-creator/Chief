@@ -24,6 +24,18 @@ extension EnvironmentValues {
     @Entry var nativeMokuHorizontalTravel: NativeMokuHorizontalTravelHandle? = nil
 }
 
+extension View {
+    /// AppKit can start an accessibility session after the nested host was mounted.
+    /// Preserve that host's active session when forwarding the workspace environment.
+    func nativeMokuHostEnvironment(_ inherited: EnvironmentValues) -> some View {
+        transformEnvironment(\.self) { values in
+            let accessible = values.accessibilityEnabled
+            values = inherited
+            values.accessibilityEnabled = accessible || inherited.accessibilityEnabled
+        }
+    }
+}
+
 /// Preserve the Dock's hosting root and update its observable content. Replacing
 /// rootView during an outer update can settle the shell's layout while its face
 /// is still animating in the previous coordinate space.
@@ -34,7 +46,7 @@ struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
     func makeNSView(context: Context) -> MokuHorizontalTravelView { MokuHorizontalTravelView() }
     func updateNSView(_ view: MokuHorizontalTravelView, context: Context) {
         view.updateContent(AnyView(content.environment(\.nativeMokuHorizontalTravel, view.handle)
-            .environment(\.self, context.environment)), transaction: context.transaction)
+            .nativeMokuHostEnvironment(context.environment)), transaction: context.transaction)
     }
     static func dismantleNSView(_ view: MokuHorizontalTravelView, coordinator: ()) { view.retire() }
 }
@@ -59,8 +71,9 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var hosting: NSHostingView<MokuHorizontalContent>?
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
-    let historyReveal = NativeMokuHistoryReveal()
-    let settingsReveal = NativeSettingsReveal()
+    let material = NativeMokuBarMaterial()
+    private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material)
+    private(set) lazy var settingsReveal = NativeSettingsReveal(material: material)
     let handle = NativeMokuHorizontalTravelHandle()
     private var hitRects: [CGRect] = []
     private var onSettled: ((NativeMokuHorizontalDestination) -> Void)?
@@ -115,7 +128,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
     func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState) {
         state.settingsReveal = settingsReveal
-        if let hosting { settingsReveal.update(seat, hosting: hosting, glass: historyReveal.glass, state: state) }
+        if let hosting { settingsReveal.update(seat, hosting: hosting, state: state) }
     }
 
     func configureHistory(_ seat: NativeMokuHistorySeat) {
@@ -232,6 +245,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     func retire() {
         settingsReveal.retire()
         historyReveal.retire()
+        material.detach()
         generation += 1; destination = nil; onSettled = nil; handle.view = nil
         heldLift = 0
         activeAxes.removeAll()

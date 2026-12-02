@@ -29,7 +29,7 @@ struct NativeSettingsPageSurface: NSViewRepresentable {
             .coordinateSpace(name: "workspace")
             .offset(x: -seat.minX, y: -seat.minY)
             .frame(width: seat.width, height: seat.height, alignment: .topLeading)
-            .environment(\.self, context.environment)
+            .nativeMokuHostEnvironment(context.environment)
         view.update(AnyView(page), transaction: context.transaction)
     }
 }

@@ -513,6 +513,10 @@ viewport-bounded centered surface with a 780-point preferred width and a
 panel uses the opaque adaptive Settings fill and a subtle border, without Liquid
 Glass. The resident eyes move into the header's reserved leading seat and track
 the Settings scroll offset.
+The [resident Bar material](NativeMokuBarMaterial.swift) fits its charcoal gradient,
+rim and shadow to the same moving contour through Settings, input and history.
+Closing Settings carries the eyes from the header into the current Bar seat,
+including after resizing the open window.
 The scene blurs and disables Overview, while the capsule and retained input
 visit stay mounted. Closing uses the Settings draft gate and restores the
 previous valid surface; pending interventions resume only after Settings exits.

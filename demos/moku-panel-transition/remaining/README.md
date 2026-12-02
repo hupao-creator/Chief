@@ -34,6 +34,25 @@ collector and executable fingerprints.
   separate the dark shell from the light backdrop throughout its 8% shade. The static white fixture
   backdrop separates the dark shell from other animation. The run retains the
   fully expanded image and measured close-button coordinates.
+- `settings-return` records two normal-speed closes through the mounted gear and
+  close button. One uses an 820 × 640-point window. The other opens at that size
+  and resizes to 1280 × 1060 before closing. Each has a reference image of the
+  idle Bar at the destination size. A corner marker changes color when Settings
+  releases the modal. Recording includes the frames on both sides of that change.
+  Run both commands on macOS with OpenCV and NumPy available to the analysis script.
+
+  ```sh
+  python3 demos/moku-panel-transition/remaining/run.py .build/settings-return settings-return
+  python3 demos/moku-panel-transition/remaining/check_settings_return.py .build/settings-return/settings-return
+  ```
+
+  The check measures every window frame at one pixel per point. Each return needs
+  a single dark shell, two eyes at least 13 points tall with four points of vertical
+  clearance, and at least eight distinct widths along the fold. The last compact
+  frames must match the reference bounds and eye center within three points and
+  its two charcoal samples within eight gray levels. Shell and eye position may
+  move by at most one point across modal release. The movies, per-frame CSV files
+  and `return.json` accompany the [Settings contract](../../../app/macos/Sources/Host/Settings/README.md).
 - `orbit-fade` mounts the production 168 × 44-point Dock entirely offscreen.
   Catalog fixtures start, interrupt, reverse, replace and complete executions.
   The replay advances the paused production clock by 25ms and renders the mounted orbit layers. Every visible
