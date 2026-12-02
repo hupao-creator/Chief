@@ -59,13 +59,17 @@ def check(folder):
                         for row in area], dtype=float)
         for name, end in [("started", "next-dispatch"), ("failed", None)]:
             t = events[name]
-            before = ink[np.flatnonzero(times < t - .045)[-1]]
+            before = ink[np.flatnonzero(times <= t - .085)[-1]]
             after = ink[np.flatnonzero(times < (events[end] - .045 if end else times[-1] + 1))[-1]]
             old = (before > 90) & (after < 20)
             new = (after > 90) & (before < 20)
             if min(old.sum(), new.sum()) < 10:
                 raise ValueError(f"Cannot distinguish {region} letters for {name}")
-            rows = ink[interval(t - .045, events[end] - .045 if end else times[-1] + 1)]
+            # A variable-rate movie holds a frame until the next presentation.
+            # Include the frame on screen at the left edge of the observation.
+            first = np.searchsorted(times, t - .045, side="right") - 1
+            last = np.searchsorted(times, events[end] - .045) if end else len(times)
+            rows = ink[first:last]
             a = rows[:, old].mean(axis=1) / before[old].mean()
             b = rows[:, new].mean(axis=1) / after[new].mean()
             key = f"{name}-{region}"
