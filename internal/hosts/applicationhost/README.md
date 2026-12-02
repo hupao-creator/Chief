@@ -89,6 +89,8 @@ BackgroundAgentDefinition.Create 接收独立 owner、DomainClient、SettingsRea
 
 Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工作并取消 generation，然后等待创建中的工作、participants 和领域操作排空；清历史只在成功停止后执行，保留 settings-retention collections，再创建新一代。
 
+启动失败时，清理携带本次启动的完成通道作为代次身份。宿主在停止锁内核对当前代次，只有匹配时才取消并排空该代。Bootstrap 关闭仍等待初始化结束，Runtime 的历史重置仍持有生命周期锁。
+
 共享后台 runner 的 native Handle 清理失败会保留失败状态；重复 Stop 不能把未确认关闭的资源报告为已排空，也不能允许启动下一代。
 
 后台配置解析与设置保存发生竞争时，runner 在本次批次内重新解析，不增加执行重试次数或进入失败退避。复用相同配置的空闲 session 也需要通过保存版本检查，避免发现期间刚保存的新配置被旧 key 掩盖。已准入批次、追加事件及该批次的重试仍保持原执行配置；后续新批次重新读取继承或独立配置。
@@ -160,6 +162,8 @@ do not acknowledge additional events or silently deliver a metadata-only row.
 - [Git](../../plugins/applications/git/README.md) stores observations for ordinary thread card extensions. It declares no Git thread type and is excluded from user enablement controls.
 
 ## Verification boundary
+
+[PBT-APPLICATION-START-GENERATION](lifecycle_property_test.go) 用参与者替身生成 1–5 次失败启动，再向已启动的后继重放 1–8 次旧代清理。属性核对原参与者收尾、后继接纳能力，以及正常 Stop 等待参与者和已接纳操作的行为。重放直接调用宿主的代次清理入口。
 
 No Application-host fixture producer or Swift-query correctness replay is
 configured in this source tree. [Runtime performance](../../../tools/verification/runtime-performance/README.md)

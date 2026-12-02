@@ -16,6 +16,7 @@
   {"id":"PBT-DISPATCH-PUBLICATION","suite":"go","engine":"rapid","package":"internal/services/dispatchconfig","test":"TestDispatchPublicationProperties","doc":"internal/services/dispatchconfig/README.md","cases":40},
   {"id":"PBT-DISPATCH-OPTIONS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestDispatchOptionsProperties","doc":"internal/services/dispatchconfig/README.md","cases":40},
   {"id":"PBT-RUNTIME-TAG-MEMBERSHIP","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestRetainTagMembershipProperties","doc":"internal/core/runtime/README.md","cases":30},
+  {"id":"PBT-APPLICATION-START-GENERATION","suite":"go","engine":"rapid","package":"internal/hosts/applicationhost","test":"TestFailedStartGenerationProperties","doc":"internal/hosts/applicationhost/README.md","cases":40},
   {"id":"PBT-RUNTIME-FACTORY-RESET","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestFactoryResetSettlementProperties","doc":"internal/core/runtime/README.md","cases":20},
   {"id":"PBT-RUNTIME-HISTORY-READ","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestHistoryReadDeadlineProperties","doc":"internal/core/runtime/README.md","cases":20},
   {"id":"PBT-RUNTIME-ADMISSION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestSendAdmissionProperties","doc":"internal/core/runtime/README.md","cases":100},
