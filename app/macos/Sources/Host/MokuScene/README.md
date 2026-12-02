@@ -138,7 +138,7 @@ The small downward reading-seat shift uses the existing native travel host,
 with a 420ms ease-in/ease-out curve rather than SwiftUI layout animation. Reader
 preparation cannot stall submitted travel frames. Both axes share sampled
 replacement geometry, completion fencing and moving-control hit protection;
-shell sizing and composer expansion remain owned by SwiftUI.
+SwiftUI measures the destination. The native host plays an admitted composer fold; direct resize and other layout changes use the placement transaction.
 Rapid replacement retains the current mark during travel. The same Harness
 reuses a settled or in-flight flip. Reopening during a return waits for the
 Harness mark to settle before the editor expands, even with the same draft.
@@ -600,9 +600,7 @@ control at its invisible destination.
 Switching columns can also change input width. The editor adopts that width
 once, inside its own geometry group, while the shell retains its existing size
 and vertical animation. The eyes and Harness mark flip in a single shell-local seat.
-The live glass, mark and editor share the shell's bottom-anchored SwiftUI
-layout through Landing, Overview and reader transitions. A busy main thread
-can delay shell layout. The complete Dock owns its
+SwiftUI measures the bottom-anchored destination through Landing, Overview and reader transitions. The native host plays admitted history and input folds after measurement. A busy main thread can delay destination layout and submission. The complete Dock owns its
 state and geometry within one hosting tree, including Settings height
 preferences and input hit regions.
 The hosting root stays fixed while observable content carries outer updates;

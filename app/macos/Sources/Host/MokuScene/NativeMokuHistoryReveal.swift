@@ -14,6 +14,7 @@ struct NativeMokuHistorySeat: Equatable {
     var viewport: CGSize
     var accessory: CGRect?
     var available: Bool
+    var opaque: Bool
 }
 
 @MainActor final class NativeMokuHistoryReveal {
@@ -95,7 +96,8 @@ struct NativeMokuHistorySeat: Equatable {
         let rect = paintSeat.convertToLayer(paintSeat.convert(seat.shell, from: hosting))
         tint.frame = rect
         tint.cornerRadius = radius(rect.size)
-        tint.opacity = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 0.97
+        materialHost.isHidden = seat.opaque
+        tint.opacity = seat.opaque ? 1 : 0.97
         rim.bounds = CGRect(origin: .zero, size: rect.size)
         line.bounds = rim.bounds
         line.path = outline(rect.size)

@@ -27,8 +27,8 @@ extension EnvironmentValues {
 /// Preserve the Dock's hosting root and update its observable content. Replacing
 /// rootView during an outer update can settle the shell's layout while its face
 /// is still animating in the previous coordinate space.
-/// The compositor owns column travel and the compact reading-seat descent;
-/// SwiftUI retains shell resizing, composer expansion and identity animation.
+/// The compositor moves the column and reading seat. History and Settings
+/// configure their own shell tracks on the same stable host.
 struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
     @ViewBuilder var content: Content
     func makeNSView(context: Context) -> MokuHorizontalTravelView { MokuHorizontalTravelView() }

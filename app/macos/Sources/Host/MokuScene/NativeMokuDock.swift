@@ -81,6 +81,7 @@ public struct NativeMokuDock: View {
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
+    @Environment(\.accessibilityReduceTransparency) private var opaqueCapsule
     @Environment(\.accessibilityReduceMotion) private var settingsReduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
@@ -584,7 +585,7 @@ public struct NativeMokuDock: View {
                         visit: conversationVisible ? state.conversation?.id : nil, inputExpanded: rowExpanded, reading: readingSeat,
                         shell: shellInHost, face: ordinaryFace,
                         viewport: geometry.size, accessory: accessory?.offsetBy(dx: -destination.offset, dy: 0),
-                        available: admitsShellMotion),
+                        available: admitsShellMotion, opaque: opaqueCapsule),
                     settings: (NativeSettingsSeat(shell: shellInHost, face: settingsFace, viewport: geometry.size,
                         mounted: state.settingsOpen, fitted: state.settingsFitted, expanded: state.settingsExpanded,
                         closing: state.settingsClosing, request: state.settingsTransitionRequest,
