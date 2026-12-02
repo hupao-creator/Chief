@@ -4,7 +4,9 @@
 
 Click a task card in Overview to read its conversation. If the reader takes a moment to open, Chief’s skillet appears in the reading panel until the conversation is ready. Each reply appears when the agent finishes that message, even if the run continues. When the run ends, the latest finished answer stays on the page. If the run also reports an error, you can read the error alongside the answer. Reopening the conversation brings back the same result. [Overview](overview.md)
 
-Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available. If you scroll up during a live run, use **Jump to latest** when it appears to return to new replies.
+During a live run, the reader keeps new replies in view while you're at the bottom. Scroll up to read earlier messages at your own pace. Scroll back to the bottom or click **Jump to latest** when it appears to follow new replies again.
+
+Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available.
 
 A Codex task continues normally when a command returns binary data. You can follow the agent’s next step in the same conversation.
 
@@ -25,6 +27,8 @@ If the agent asks a question or requests permission, respond to the prompt. The 
 When you ask Chief for a new Claude Code task, it normally uses your Claude thread permission setting. The initial setting is `auto`, which lets Claude Code review tool requests. You can ask for a specific mode, such as `acceptEdits`, when you create the task. If Claude Code reports that it started in a different mode after Chief requested `auto`, open the task conversation to see which mode it used.
 
 In an OpenCode task, the **auto** permission mode uses the task’s model to review approval requests. A routine project action can proceed once. If an action looks risky or the review cannot finish, open the task conversation, check the command or files, and choose whether to allow it. Choose **default** to answer every approval request yourself. OpenCode’s deny rules still block actions in either mode.
+
+When an OpenCode form in the task conversation asks for an email address, enter an address with one `@` and a dot inside the domain, such as `用户@example.com`. You can leave an optional email field untouched. If you clear an address you typed or one the form filled in, enter a valid replacement to enable **Submit**. The other required fields must also be complete.
 
 In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. You can send another message in the same conversation when the run ends.
 

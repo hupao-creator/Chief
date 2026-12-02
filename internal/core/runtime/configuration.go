@@ -59,8 +59,8 @@ func executionRole(owner string) string {
 	return owner
 }
 
-// WithConfigurationAdmission serializes the entire native admission against
-// settings saves. Its context makes nested snapshot preparation non-recursive.
+// WithConfigurationAdmission serializes native admission against settings changes.
+// Its context makes nested snapshot preparation non-recursive.
 func (r *Runtime) WithConfigurationAdmission(ctx context.Context, operation func(context.Context) error) error {
 	if err := r.begin(); err != nil {
 		return err
@@ -72,6 +72,20 @@ func (r *Runtime) WithConfigurationAdmission(ctx context.Context, operation func
 	}
 	defer unlock()
 	return operation(context.WithValue(ctx, configurationContextKey{}, r))
+}
+
+// A save tries the gate before validating so unconstrained writes run their
+// validators once, and a nested admission keeps its existing lease.
+func (r *Runtime) tryConfigurationLock(ctx context.Context) func() {
+	if ctx.Value(configurationContextKey{}) == r {
+		return func() {}
+	}
+	select {
+	case r.configurationGate <- struct{}{}:
+		return func() { <-r.configurationGate }
+	default:
+		return nil
+	}
 }
 func (r *Runtime) configurationLock(ctx context.Context) (func(), error) {
 	if err := ctx.Err(); err != nil {

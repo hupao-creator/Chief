@@ -96,7 +96,7 @@ struct NativeOverviewDirectoryTagCache {
 
 enum NativeOverviewSelection {
     static func key(_ text: String) -> String {
-        let normalized = text.precomposedStringWithCompatibilityMapping.localizedLowercase
+        let normalized = text.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "und"))
         return normalized.unicodeScalars.split(whereSeparator: { isJSWhitespace($0.value) })
             .map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
     }
@@ -364,20 +364,32 @@ enum NativeOverviewSelection {
         }
     }
 
-    static func resolve(_ selection: NativeOverviewTagSelection, redirects: JSONValue) -> NativeOverviewTagSelection? {
-        guard selection.kind == .semantic, let redirects = redirects.objectValue else { return selection }
+    static func resolve(_ selection: NativeOverviewTagSelection, redirects: JSONValue,
+                        hasExactMember: (JSONText) -> Bool) -> NativeOverviewTagSelection? {
+        guard selection.kind == .semantic, let redirects = redirects.objectValue, !redirects.isEmpty else { return selection }
+        func destination(_ key: String) -> JSONValue? {
+            if !selection.scope.isEmpty, let target = redirects[JSONText(selection.scope + "\u{0}" + key)] { return target }
+            return redirects[JSONText(key)]
+        }
         var tag = selection.tag
-        var seen = Set<String>()
-        while true {
-            let tagKey = key(tag)
-            let scopedKey = selection.scope.isEmpty ? tagKey : selection.scope + "\u{0}" + tagKey
-            guard let target = redirects[JSONText(scopedKey)] ?? redirects[JSONText(tagKey)] else { break }
-            if !seen.insert(scopedKey).inserted { break }
+        var seen = Set<JSONText>()
+        while seen.insert(JSONText(tag)).inserted {
+            var target = destination(key(tag))
+            // Go's older names retained BOM and collapsed NEL. A saved BOM
+            // spelling can redirect independently of its current filter key.
+            if tag.unicodeScalars.contains("\u{FEFF}") && !tag.unicodeScalars.contains("\u{85}") {
+                let legacy = tag.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "und"))
+                    .unicodeScalars.split(whereSeparator: { $0.properties.isWhitespace })
+                    .map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
+                if let historical = destination(legacy) { target = historical }
+                if target != nil && hasExactMember(JSONText(tag)) { break }
+            }
+            guard let target else { break }
             if target == .null { return nil }
             guard let name = target.stringValue else { break }
             tag = name
         }
-        return tag == selection.tag ? selection
+        return JSONText(tag) == JSONText(selection.tag) ? selection
             : .init(tag: tag, kind: selection.kind, scope: selection.scope)
     }
     static func candidates(threads: [HarnessThread], applications: [NativeOverviewApplicationEntry]) -> NativeOverviewCollection {
@@ -421,7 +433,7 @@ enum NativeOverviewSelection {
             for tag in thread.tags.map(\.string) {
                 let normalized = key(tag)
                 guard !normalized.isEmpty else { continue }
-                var existing = group.tags[normalized] ?? TagGroup(tag: tag, emoji: thread.tagEmojis[JSONText(tag)]!.string, members: [])
+                var existing = group.tags[normalized] ?? TagGroup(tag: tag, emoji: thread.tagEmojis[JSONText(tag)]?.string ?? SemanticTagLabel.fallbackEmoji, members: [])
                 existing.members.insert("thread:\(thread.id.string)")
                 group.tags[normalized] = existing
             }
@@ -439,7 +451,7 @@ enum NativeOverviewSelection {
             for tag in item.entry.tags.semanticTags.map(\.string) {
                 let normalized = key(tag)
                 guard !normalized.isEmpty else { continue }
-                var existing = group.tags[normalized] ?? TagGroup(tag: tag, emoji: item.entry.tags.tagEmojis[JSONText(tag)]!.string, members: [])
+                var existing = group.tags[normalized] ?? TagGroup(tag: tag, emoji: item.entry.tags.tagEmojis[JSONText(tag)]?.string ?? SemanticTagLabel.fallbackEmoji, members: [])
                 existing.members.insert(member)
                 group.tags[normalized] = existing
             }

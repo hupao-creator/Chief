@@ -10,10 +10,57 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/store"
 )
 
+type indexWrite struct {
+	hash string
+	keys []string
+}
+
 type recordIndex struct {
+	writes   map[string]indexWrite
 	records  store.RecordSnapshot
 	byRecord map[string][]string
 	byKey    map[string]map[string]struct{}
+}
+
+func (h *Host) recordIndex(collection, indexID string) *recordIndex {
+	if h.indexes == nil {
+		h.indexes = map[string]*recordIndex{}
+	}
+	id := collection + ":" + indexID
+	if h.indexes[id] == nil {
+		h.indexes[id] = &recordIndex{byRecord: map[string][]string{}, byKey: map[string]map[string]struct{}{}, writes: map[string]indexWrite{}}
+	}
+	return h.indexes[id]
+}
+
+// An admitted Report is already in hand at write or full-refresh time. Keep
+// its source keys with its exact hash so a subsequent tag edit does not have
+// to read unrelated document bodies to bring the reverse index up to date.
+func (r *recordReader) rememberTagBindings(definition plugin.ThreadTypeDefinition, record model.VersionedRecord) error {
+	collection, err := r.collection(definition.CollectionID)
+	if err != nil {
+		return err
+	}
+	id := definition.Tags.SourceIndex()
+	for _, index := range collection.Indexes {
+		if index.ID != id {
+			continue
+		}
+		keys, err := index.Keys(record.Value)
+		if err != nil {
+			return err
+		}
+		hash, found := r.tx.RecordHash(recordKey(definition.CollectionID, record.ID))
+		if !found {
+			return fmt.Errorf("source record not found: %s", record.ID)
+		}
+		h := r.host
+		h.indexMu.Lock()
+		defer h.indexMu.Unlock()
+		h.recordIndex(definition.CollectionID, id).writes[record.ID] = indexWrite{hash, keys}
+		return nil
+	}
+	return fmt.Errorf("unknown tag source index: %s", id)
 }
 
 func (r *recordReader) Count(collection string) (int, error) {
@@ -48,14 +95,7 @@ func (r *recordReader) LookupIDs(collection, indexID, key string) ([]string, err
 	h := r.host
 	h.indexMu.Lock()
 	defer h.indexMu.Unlock()
-	if h.indexes == nil {
-		h.indexes = map[string]*recordIndex{}
-	}
-	identity := collection + ":" + indexID
-	cache := h.indexes[identity]
-	if cache == nil {
-		cache = &recordIndex{byRecord: map[string][]string{}, byKey: map[string]map[string]struct{}{}}
-	}
+	cache := h.recordIndex(collection, indexID)
 	// Stage derivations before mutating the cache: a failed projector must not
 	// leave a half-applied index paired with its previous snapshot.
 	changed := map[string][]string{}
@@ -63,20 +103,27 @@ func (r *recordReader) LookupIDs(collection, indexID, key string) ([]string, err
 	records := snapshot.RecordPrefix(prefix)
 	for _, recordKey := range records.ChangedKeys(cache.records) {
 		id := strings.TrimPrefix(recordKey, prefix)
-		var record model.VersionedRecord
-		found, err := snapshot.Get(recordKey, &record)
-		if err != nil {
-			return nil, err
-		}
+		hash, found := snapshot.RecordHash(recordKey)
 		var keys []string
 		if found {
-			keys, err = index.Keys(record.Value)
-			if err != nil {
-				return nil, err
+			if write, ok := cache.writes[id]; ok && hash == write.hash {
+				keys = write.keys
+			} else {
+				var record model.VersionedRecord
+				if _, err := snapshot.Get(recordKey, &record); err != nil {
+					return nil, err
+				}
+				var err error
+				keys, err = index.Keys(record.Value)
+				if err != nil {
+					return nil, err
+				}
 			}
 			keys = slices.Clone(keys)
 			slices.Sort(keys)
 			keys = slices.Compact(keys)
+		} else {
+			delete(cache.writes, id)
 		}
 		changed[id] = keys
 	}
@@ -99,7 +146,6 @@ func (r *recordReader) LookupIDs(collection, indexID, key string) ([]string, err
 		}
 	}
 	cache.records = records
-	h.indexes[identity] = cache
 	ids := make([]string, 0, len(cache.byKey[key]))
 	for id := range cache.byKey[key] {
 		ids = append(ids, id)

@@ -408,6 +408,7 @@ func (r *Runtime) ClearHistory(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	r.tagThreads.clear()
 	r.pruneCancellationStates()
 
 	if r.config.Attachments != nil {
