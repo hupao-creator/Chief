@@ -29,7 +29,8 @@ struct OverviewTagPointerPress: NSViewRepresentable {
 
     static func dismantleNSView(_ view: PressView, coordinator: ()) { view.cancelPress() }
 
-    final class PressView: NSView {
+    class PressView: NSView {
+        var pressBounds: CGRect { bounds }
         weak var swipeRegions: NativeOverviewSwipeRegions?
         var enabled = true
         var onClick: () -> Void = {}
@@ -115,8 +116,9 @@ struct OverviewTagPointerPress: NSViewRepresentable {
         }
 
         private func contains(_ point: NSPoint) -> Bool {
-            let radius = min(bounds.width, bounds.height) / 2
-            return NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).contains(point)
+            let rect = pressBounds
+            let radius = min(rect.width, rect.height) / 2
+            return NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).contains(point)
         }
     }
 }

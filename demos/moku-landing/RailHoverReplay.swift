@@ -3,6 +3,7 @@ import CoreMedia
 import QuartzCore
 import ScreenCaptureKit
 import SwiftUI
+import Vision
 @testable import ChiefUI
 
 private struct HoverFailure: Error, CustomStringConvertible {
@@ -179,6 +180,7 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
     try stream.addStreamOutput(capture, type: .screen, sampleHandlerQueue: capture.queue)
     try await stream.startCapture()
     var events = [(name: String, time: Double)](), widths = [CGFloat]()
+    var holds = [String: ClosedRange<Double>]()
     do {
         try await Task.sleep(for: .milliseconds(250))
         for (name, index, dwell) in [("review", 1, 700), ("ui", 0, 700), ("long", 2, 700),
@@ -187,6 +189,18 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
             try move(to: index < 0 ? away : CGPoint(x: initial[index].midX, y: initial[index].midY))
             try await Task.sleep(for: .milliseconds(dwell))
             if dwell == 700 && index >= 0 { widths.append(measured[children[index].id]?.width ?? 0) }
+        }
+        // ScreenCaptureKit delivers on its own queue. Only frames strictly inside these
+        // main-thread holds can establish that the submitted glass still travels.
+        for (name, point) in [("busy-open", CGPoint(x: initial[2].midX, y: initial[2].midY)), ("busy-close", away)] {
+            events.append((name, CACurrentMediaTime()))
+            try move(to: point)
+            try await Task.sleep(for: .milliseconds(45))
+            CATransaction.flush()
+            let start = CACurrentMediaTime()
+            usleep(230_000)
+            holds[name] = start...CACurrentMediaTime()
+            try await Task.sleep(for: .milliseconds(500))
         }
         try await stream.stopCapture()
     } catch {
@@ -201,6 +215,8 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
     var trackingPhase = "", lastLeadingRowEdge: Double?
     var monotoneReversal = [String: Double]()
     var openingSamples = [String: [(time: Double, edge: Double)]]()
+    var heldEdges = [String: [Double]]()
+    var settledTitles = [String: CGImage]()
     let openingRow = ["review": 1, "ui": 0, "long": 2]
     let w = Int(roi.width), h = Int(roi.height)
     let framesDirectory = evidence.appendingPathComponent("rail-hover-frames", isDirectory: true)
@@ -217,6 +233,11 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
         }
         try png.write(to: url)
         let phase = events.last { $0.time <= frame.time }?.name ?? "compact"
+        if let row = openingRow[phase], row < 2 {
+            let title = CGRect(x: (initial[row].maxX - 1) * scale - roi.minX, y: (initial[row].midY - 15) * scale - roi.minY,
+                width: (cap - initial[row].width) * scale, height: 30 * scale)
+            settledTitles[phase] = image.cropping(to: title.integral)
+        }
         if trackingPhase != phase {
             trackingPhase = phase
             lastLeadingRowEdge = nil
@@ -226,6 +247,9 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
             do {
                 let ink = try rowInk(frame, roi: roi, centerY: initial[i].midY,
                                      leading: initial[i].minX, cap: cap, scale: scale)
+                if i == 2, holds[phase]?.contains(frame.time) == true {
+                    heldEdges[phase, default: []].append(ink.glassRight)
+                }
                 if openingRow[phase] == i {
                     openingSamples[phase, default: []].append((frame.time, ink.glassRight))
                     if let previous = lastLeadingRowEdge {
@@ -275,7 +299,25 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
     if (observedMotion.values.max() ?? 0) < 0.20 {
         failures.append("No opening has 200ms of observed intermediate motion: \(observedMotion)")
     }
+    var recognizedTitles = [String: String]()
+    for (phase, expected) in [("review", labels[1]), ("ui", labels[0])] {
+        if let image = settledTitles[phase] {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLanguages = ["zh-Hans"]
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            recognizedTitles[phase] = request.results?.compactMap { $0.topCandidates(1).first?.string }.joined()
+        }
+        if recognizedTitles[phase]?.contains(expected) != true {
+            failures.append("Incomplete settled title for \(phase): \(recognizedTitles[phase] ?? "missing")")
+        }
+    }
+    for (phase, sign) in [("busy-open", 1.0), ("busy-close", -1.0)] {
+        let edges = heldEdges[phase] ?? []
+        let travel = ((edges.last ?? 0) - (edges.first ?? 0)) * sign
+        if Set(edges).count < 3 || travel < 8 { failures.append("Missing compositor travel during \(phase): \(edges)") }
+    }
     let receipt: [String: Any] = ["observedIntermediateSeconds": observedMotion,"frames": samples, "fittedWidths": widths, "maximumDriftPoints": maxDrift,
+        "recognizedTitles": recognizedTitles, "mainThreadHolds": holds.mapValues { [$0.lowerBound, $0.upperBound] }, "heldGlassEdges": heldEdges,
         "expectedFittedWidths": fitted, "openingReversals": monotoneReversal,
         "events": events.map { ["name": $0.name, "time": $0.time] as [String: Any] }, "failures": failures,
         "status": failures.isEmpty ? "passed" : "failed", "scale": scale, "crop": NSStringFromRect(roi)]

@@ -3032,13 +3032,25 @@ private final class WheelSample: NSEvent {
             let absent = messages.values.filter { $0 != expected } + [
                 workspace.locale.text("在右半区上滑可查看全部状态", "Scroll up on the right to show all statuses"),
                 workspace.locale.text("在右半区下滑可查看全部状态", "Scroll down on the right to show all statuses")]
-            return try checkStatusText(in: url, expected: [expected], absent: absent).map(\.text)
+            // Vision can miss a dark caption at full-window scale. The mounted skillet
+            // locates a detailed second reading even when the recent list moves it.
+            guard let logo = logoImage("overview.status.empty.logo") else { throw ReplayError("Missing empty-state artwork") }
+            let frame = logo.convert(logo.bounds, to: nil)
+            let size = window.frame.size
+            let caption = CGRect(x: (size.width / 2 - frame.width) / size.width,
+                y: (frame.minY - frame.height / 2) / size.height,
+                width: 2 * frame.width / size.width, height: (frame.height / 2 + 2) / size.height)
+            return try checkStatusText(in: url, expected: [expected], absent: absent, detailRegion: caption).map(\.text)
         }
         func normalized(_ text: String) -> String {
             text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
         }
-        func checkStatusText(in url: URL, expected: [String], absent: [String] = [], region: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) throws -> [(text: String, frame: CGRect)] {
-            let lines = try recognizedLines(in: url, languages: workspace.locale == .chinese ? ["zh-Hans", "en-US"] : ["en-US"], region: region)
+        func checkStatusText(in url: URL, expected: [String], absent: [String] = [],
+                             region: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1),
+                             detailRegion: CGRect? = nil) throws -> [(text: String, frame: CGRect)] {
+            let languages = workspace.locale == .chinese ? ["zh-Hans", "en-US"] : ["en-US"]
+            var lines = try recognizedLines(in: url, languages: languages, region: region)
+            if let detailRegion { lines += try recognizedLines(in: url, languages: languages, region: detailRegion) }
             let actual = lines.map { normalized($0.text) }
             guard expected.allSatisfy({ text in actual.contains { $0.contains(normalized(text)) } }),
                   absent.allSatisfy({ text in !actual.contains { $0.contains(normalized(text)) } }) else {

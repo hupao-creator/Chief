@@ -298,6 +298,7 @@ public struct NativeOverviewChrome: View {
 
 struct OverviewTagUnreadBadge: View {
     let count: Int
+    static let rise = 3.5 * OverviewTagMetrics.tagScale
     private let scale = OverviewTagMetrics.tagScale
 
     var body: some View {
@@ -307,7 +308,7 @@ struct OverviewTagUnreadBadge: View {
             .padding(.horizontal, 4 * scale).frame(minWidth: 16 * scale, minHeight: 15 * scale)
             .background(Color(nsColor: .systemRed), in: Capsule())
             .fixedSize()
-            .padding(.trailing, 5 * scale).offset(y: -3.5 * scale)
+            .padding(.trailing, 5 * scale).offset(y: -Self.rise)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
@@ -463,14 +464,23 @@ struct OverviewTagButtonStyle: ButtonStyle {
     let glass: Glass
     let selected: Bool
     var emoji: String?
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(OverviewTagGlass(glass: glass, selected: selected, emoji: emoji))
+    }
+}
+
+struct OverviewTagGlass: ViewModifier {
+    let glass: Glass
+    let selected: Bool
+    let emoji: String?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    func makeBody(configuration: Configuration) -> some View {
+    func body(content: Content) -> some View {
         let opacity = contrast == .increased || reduceTransparency ? 0.82 : 0.56
         let tint = selected ? OverviewTagTint.color(for: emoji).opacity(opacity) : nil
-        return configuration.label
+        return content
             .foregroundStyle(.primary)
             .background {
                 if reduceTransparency {
