@@ -8,7 +8,7 @@ import sys
 import time
 import uuid
 
-from capture import DEMO, ROOT, Session, completed, declared_tools, find_tool, lease, native_lease, save, send, sha256, wait_for
+from capture import DEMO, ROOT, Session, completed, declared_tools, find_tool, lease, native_lease, save, send, sha256, thread_state, wait_for
 from collection import enable_agent
 
 sys.path.insert(0, str(ROOT / "tools/verification"))
@@ -78,6 +78,8 @@ def capture(runtime, output, scenarios):
         references.append(dict(threadId=thread, executionId=execution))
         extra = []
         if switching:
+            # A follow-up can steer an in-flight title request and close its stream.
+            wait_for(lambda: thread_state(session, thread), lambda row: peer.initial_result(1, row), 60)
             successor = send(session, thread, execution, "BENCH ITEM 01: E2E FOLLOWUP " + session.nonce)["executionId"]
             completed(session, thread, successor)
             neighbor = peer.receipts["bench_create_02"]["threadId"]
