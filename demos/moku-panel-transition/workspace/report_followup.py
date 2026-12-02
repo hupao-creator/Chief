@@ -27,6 +27,10 @@ def capture(runtime, output, scenarios):
     reference = {}
     try:
         workspace = Path(__file__).parent
+        if "list-return" in scenarios:
+            # Launch the recorder without activating the workspace it observes.
+            subprocess.run(["plutil", "-insert", "LSUIElement", "-bool", "YES",
+                            replay.application / "Contents/Info.plist"], check=True)
         replay.compile([workspace / "ReadingPanelClose.swift", workspace / "ReportFollowup.swift",
                         DEMO / "CollapseCapture.swift", DEMO / "ReplaySendButton.swift", workspace / "ReportIdentity.swift", workspace / "TagReturn.swift"])
         save(output / "build.json", {"captureHostSHA256": sha256(replay.executable), "runtimeSHA256": sha256(runtime),
@@ -85,11 +89,23 @@ def capture(runtime, output, scenarios):
             if item["ref"]["typeId"] == "report.document"], bool, 90)
         enable_agent(session, "report", False)
         for scenario in scenarios:
-            process = session.spawn([replay.executable, session.profile, reports[0]["ref"]["threadId"],
-                                     thread, execution, scenario], "report")
-            if process.wait(timeout=95):
-                raise RuntimeError((session.root / "report.txt").read_text()[-3000:])
-            shutil.copytree(replay.application.parent / scenario, output / scenario)
+            arguments = [session.profile, reports[0]["ref"]["threadId"], thread, execution, scenario]
+            log_path = session.root / "report.txt"
+            command = [replay.executable, *arguments]
+            if scenario == "list-return":
+                log_path = session.root / "list-return.log"
+                env = [flag for key, value in session.env.items() for flag in ("--env", f"{key}={value}")]
+                command = ["/usr/bin/open", "-g", "-n", "-W", "--stdout", log_path, "--stderr", log_path,
+                           *env, replay.application, "--args", *arguments]
+            process = session.spawn(command, "report")
+            status = process.wait(timeout=95)
+            recording = replay.application.parent / scenario
+            if recording.is_dir():
+                shutil.copytree(recording, output / scenario)
+            has_receipt = (recording / "observations.json").is_file() if scenario == "list-return" else recording.is_dir()
+            if status or not has_receipt:
+                diagnostic = log_path if log_path.is_file() else session.root / "report.txt"
+                raise RuntimeError(f"{scenario} exited {status}: {diagnostic.read_text()[-3000:]}")
     finally:
         cleanup = session.close()
         save(output / "cleanup.json", cleanup)
@@ -104,6 +120,7 @@ if __name__ == "__main__":
     parser.add_argument("--runtime", type=Path, default=ROOT / ".build/e2e/chief-runtime")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--identity", action="store_true", help="record Report entry, Close and interrupted Close")
+    mode.add_argument("--list-return", action="store_true", help="record Back from a selected execution to the related list")
     mode.add_argument("--tag-return", action="store_true", help="record Overview filters during Report Close and reopen")
     args = parser.parse_args()
     with lease(), native_lease():
@@ -112,4 +129,6 @@ if __name__ == "__main__":
             scenarios = ["tag-return", "tag-return-reduced"]
         elif args.identity:
             scenarios = ["identity", "identity-reduced"]
+        elif args.list_return:
+            scenarios = ["list-return"]
         capture(args.runtime.resolve(), args.output.resolve(), scenarios)

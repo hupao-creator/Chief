@@ -16,8 +16,9 @@ struct NativeMokuHorizontalDestination: Equatable {
     let reading: Bool
 }
 
-@MainActor final class NativeMokuHorizontalTravelHandle {
-    weak var view: MokuHorizontalTravelView?
+@MainActor @Observable final class NativeMokuHorizontalTravelHandle {
+    @ObservationIgnored weak var view: MokuHorizontalTravelView?
+    var compactShellPresented: Bool?
 }
 
 extension EnvironmentValues {
@@ -72,7 +73,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
     let material = NativeMokuBarMaterial()
-    private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material)
+    private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material, travel: handle)
     private(set) lazy var settingsReveal = NativeSettingsReveal(material: material)
     let handle = NativeMokuHorizontalTravelHandle()
     private var hitRects: [CGRect] = []

@@ -14,6 +14,10 @@ enum NativeMokuCapsuleLayout {
     static let cornerRadius: CGFloat = 29
     static let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
+    static func isCompact(_ size: CGSize) -> Bool {
+        size.width <= idleSize.width && size.height <= idleSize.height
+    }
+
     static func restingInset(forHeight height: CGFloat) -> CGFloat {
         max(24, min(36, height * 0.05))
     }

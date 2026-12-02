@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 
-def measure(movie, output, band, *, include_columns=False):
+def measure(movie, output, band, *, include_columns=False, lower_rim=False):
     stamps = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
         "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", movie]))["frames"]
     capture = cv2.VideoCapture(str(movie))
@@ -21,21 +21,24 @@ def measure(movie, output, band, *, include_columns=False):
             raise ValueError(f"Missing decoded frame {index}")
         height, width = image.shape[:2]
         x = width // 32 if include_columns else width // 4
-        top, bottom = band or (height - 200, height - 40)
+        top, bottom = band or ((height - 160, height - 22) if lower_rim else (height - 200, height - 40))
         strip = cv2.cvtColor(image[top:bottom, x:width - x], cv2.COLOR_BGR2GRAY)
-        boxes = cv2.connectedComponentsWithStats((strip < 18).astype("uint8"))[2][1:]
-        caps = [(left + x, w, top + y) for left, y, w, h, area in boxes
+        # The lower highlight separates the charcoal shell from the Report's dark
+        # backdrop and keeps its bottom edge visible throughout the fold.
+        mask = strip > 38 if lower_rim else strip < 18
+        boxes = cv2.connectedComponentsWithStats(mask.astype("uint8"))[2][1:]
+        caps = [(left + x, w, top + y + (h - 1 if lower_rim else 0)) for left, y, w, h, area in boxes
                 if width * .035 < w < width * .4 and 5 < h < 140 and area > w * 4]
         if len(caps) != 1:
-            raise ValueError(f"Expected a single dark glass cap in frame {index}, found {caps}")
-        left, w, cap_top = map(int, caps[0])
-        samples.append((index, float(stamp["best_effort_timestamp_time"]), left, w, left + (w - 1) / 2, cap_top))
+            raise ValueError(f"Expected a single glass cap in frame {index}, found {caps}")
+        left, w, edge = map(int, caps[0])
+        samples.append((index, float(stamp["best_effort_timestamp_time"]), left, w, left + (w - 1) / 2, edge))
     if not samples or capture.read()[0]:
         raise ValueError("Unmatched movie timestamps")
     capture.release()
     with output.open("w") as f:
         writer = csv.writer(f)
-        writer.writerow(["frame", "pts", "leftPx", "widthPx", "centerPx", "topPx"])
+        writer.writerow(["frame", "pts", "leftPx", "widthPx", "centerPx", "bottomPx" if lower_rim else "topPx"])
         writer.writerows(samples)
     return samples, width
 
@@ -95,9 +98,9 @@ def check(movie, output, band, cycles, reversal):
                 errors=errors)
 
 
-def column_return(widths, centers, tops, compact, resting, resting_top, pixels_per_point):
+def column_return(widths, centers, edges, compact, resting, resting_edge, pixels_per_point, *, related_list=False):
     widths, centers = np.asarray(widths), np.asarray(centers)
-    tops = np.asarray(tops, dtype=float)
+    edges = np.asarray(edges, dtype=float)
     tolerance = 2 * pixels_per_point
     opened, source = widths[0], centers[0]
     folding = widths > compact + tolerance
@@ -118,9 +121,19 @@ def column_return(widths, centers, tops, compact, resting, resting_top, pixels_p
         errors.append("shell regrew or left the column during the fold")
     if rebound[worst] > tolerance or len(set(travelling)) < 3:
         errors.append("compact shell did not travel directly to center")
+    result = dict(frames=len(widths), openWidthPx=int(opened), compactWidthPx=int(compact),
+                  intermediateWidths=len(set(middle_widths)), maxWidthStepPx=int(width_step),
+                  maxFoldCenterDriftPx=float(drift), maxRightwardReversalPx=float(rebound[worst]),
+                  reversalFrame=worst, errors=errors)
+    if related_list:
+        drift_y = float(max(abs(edges - resting_edge)))
+        if drift_y > tolerance:
+            errors.append("shell left the reading height on return to the list")
+        return dict(result, maxBottomDriftPx=drift_y)
     # At this window size the reading seat is 16pt lower than Overview.
     # Demand an actual corner frame, then measure each locked axis all the
     # way to its endpoint. Diagonal motion also has monotone x and y.
+    tops, resting_top = edges, resting_edge
     reading_top = resting_top + 16 * pixels_per_point
     arrived = np.flatnonzero((~folding) & (abs(centers - centers[-1]) <= 1))
     corner = None
@@ -144,18 +157,17 @@ def column_return(widths, centers, tops, compact, resting, resting_top, pixels_p
             errors.append("missing centered vertical lift")
     else:
         errors.append("missing horizontal-to-vertical corner")
-    return dict(frames=len(widths), openWidthPx=int(opened), compactWidthPx=int(compact),
-                intermediateWidths=len(set(middle_widths)), maxWidthStepPx=int(width_step),
-                maxFoldCenterDriftPx=float(drift), maxRightwardReversalPx=float(rebound[worst]),
-                reversalFrame=worst, corner=corner, errors=errors)
+    return dict(result, corner=corner)
 
 
-def check_column_return(movie, output, band):
-    samples, width = measure(movie, output, band, include_columns=True)
+def check_column_return(movie, output, band, *, related_list=False):
+    samples, width = measure(movie, output, band, include_columns=True, lower_rim=related_list)
     widths = [r[3] for r in samples]
-    # The dark cap sits just inside the 168pt resting capsule.
+    # The related-list recorder requests two pixels per point. Other recordings
+    # calibrate their scale with the dark cap inside the 168pt resting capsule.
+    scale = 2 if related_list else widths[-1] / 168
     return column_return(widths, [r[4] for r in samples], [r[5] for r in samples],
-                         widths[-1], (width - 1) / 2, samples[-1][5], widths[-1] / 168)
+                         widths[-1], (width - 1) / 2, samples[-1][5], scale, related_list=related_list)
 
 
 def check_report_send(movie, output, band):
@@ -186,10 +198,12 @@ if __name__ == "__main__":
     scenario.add_argument("--report-send", action="store_true", help="a finished Report execution turning to its successor")
     scenario.add_argument("--column-return", action="store_true",
                         help="one Close from a settled right-column editor to a centered compact Dock")
+    scenario.add_argument("--list-return", action="store_true",
+                        help="Back from a settled right-column editor to the related executions list")
     args = parser.parse_args()
     cv2.setNumThreads(1)
-    if args.column_return:
-        result = check_column_return(args.movie, args.output, args.band)
+    if args.column_return or args.list_return:
+        result = check_column_return(args.movie, args.output, args.band, related_list=args.list_return)
     elif args.report_send:
         result = check_report_send(args.movie, args.output, args.band)
     else:
