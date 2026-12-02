@@ -85,8 +85,6 @@ struct NativeMokuComposerInput: View {
     var cwd: JSONText = ""
     var disabled = false
     var awaitingContinuation = false
-    // A native Return can arrive on the settlement stack before SwiftUI
-    // refreshes the editor callback. Read the draft's live send barrier.
     private var submissionPending: Bool { draft.submitting || awaitingContinuation }
     var targetsThread = false
     var sidecardComposer: SidecardComposerRequest?
@@ -97,7 +95,6 @@ struct NativeMokuComposerInput: View {
     var automaticFocus = true
     var focusRequestKey = 0
     var suppressInitialFocus = false
-    var onFocusRequestAcquired: ((Int, NSTextView) -> Void)? = nil
     var maxHeight: CGFloat = 126
     var landing = false
     var compact = false
@@ -113,9 +110,9 @@ struct NativeMokuComposerInput: View {
     var onEditorStateChange: ((NativeComposerEditorState) -> Void)?
     var onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
     var onEditorSeatChange: ((CGFloat) -> Void)?
-    var onEscape: (() -> Void)?
     let onSend: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.nativeVimNavigation) private var vim
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Namespace private var composerSpace
     @State private var editorID = UUID()
@@ -231,17 +228,21 @@ struct NativeMokuComposerInput: View {
             focusEnabled: focusEnabled, automaticFocus: automaticFocus,
             focusRequestKey: focusRequestKey, focusContext: "moku-dock",
             suppressInitialFocus: suppressInitialFocus,
-            onFocusRequestAcquired: onFocusRequestAcquired,
             minHeight: compact ? 32 : (landing ? 76 : 58), maxHeight: compact ? max(32, maxHeight - 40) : maxHeight,
             fontSize: landing ? 16 : 14, lineHeight: landing ? 24 : 20,
             insets: .init(top: compact ? 6 : (landing ? 26 : 19), left: 6,
                          bottom: compact ? 6 : (landing ? 26 : 19), right: 6),
-            onSubmit: { if !actionsUnavailable && draft.canSubmit && (sidecardComposer?.ready ?? true) { onSend() } }, onEscape: onEscape,
             onFiles: importFiles, preparePaste: preparePaste,
             selectionRequest: selectionRequest, initialSelection: initialSelection, preservesSelection: true, onEditorStateChange: { state in
                 updateComposition(state.composing)
                 onEditorStateChange?(state)
-            }, onKeyDown: onKeyDown, onTypingKey: NativeMokuTypingSound.play, submitOnReturn: true,
+            }, onKeyDown: { event in
+                if vim != nil && event.key == .enter && event.command {
+                    if showsSend && sendEnabled { onSend() }
+                    return true
+                }
+                return onKeyDown?(event) ?? false
+            }, onTypingKey: NativeMokuTypingSound.play,
             emphasizedInsertionPoint: true, onEditorHold: onEditorHold)
             .help(editorHelp)
     }
@@ -263,12 +264,14 @@ struct NativeMokuComposerInput: View {
     }
     private var editorHelp: String {
         if sidecardComposer != nil {
-            return localize("描述当前网页选区；Return 发送，Shift+Return 换行，Esc 取消标注", "Describe the selected page area; Return sends, Shift+Return adds a line, Escape cancels annotation")
+            return localize("描述当前网页选区，然后点击发送", "Describe the selected area, then click Send")
         }
         return targetsThread
             ? localize("输入内容将直接发送给此 Thread", "Input is sent directly to this thread")
             : localize("输入内容将发送给 Chief", "Input is sent to Chief")
     }
+    private var showsSend: Bool { overviewAction == .send || (overviewAction == nil && hasInput) }
+    private var sendEnabled: Bool { !actionsUnavailable && draft.canSubmit && !readOnly && (sidecardComposer?.ready ?? true) }
     @ViewBuilder private var actions: some View {
         if overviewAction == nil && running && !targetsThread {
             stopMark.frame(width: 32, height: 32).accessibilityHidden(true)
@@ -276,9 +279,9 @@ struct NativeMokuComposerInput: View {
         }
         // The ordinary Overview Dock carries Stop through the fold. Its hit
         // target occupies this same seat when the editor is open.
-        let send = overviewAction == .send || (overviewAction == nil && hasInput)
+        let send = showsSend
         let stop = !send && (overviewAction == .stop || (overviewAction == nil && running && targetsThread))
-        let enabled = !actionsUnavailable && draft.canSubmit && !readOnly && (sidecardComposer?.ready ?? true)
+        let enabled = sendEnabled
         ZStack {
             NativeMokuLayerInk(opacity: send ? (enabled ? 1 : 0.3) : 0) {
                 NativeIcon(name: "ArrowUp", size: 16).frame(width: 32, height: 32)

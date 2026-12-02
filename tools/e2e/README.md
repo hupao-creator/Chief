@@ -252,7 +252,7 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-OVERVIEW-002` | Check the leading and trailing horizontal limits, open Settings at the trailing edge and return to the same position. | Twelve tagged tasks in the selected folder in the default suite, or mixed cards in the Collection suite. Leading, trailing, uncovered and start snapshots record the poses. | Mounted semantic controls and placement geometry. The [window replay](../../demos/moku-landing/README.md#nested-workspace-header-replay) also exercises native input routing and pointer hits. |
 | `E2E-OVERVIEW-004` | Select the folder’s Running tag, switch spaces and return. Choose Completed in a top-level Inbox tag. In the Collection suite, enter Studio’s first tag and click Studio again to view the whole folder. | Tagged project and Inbox tasks plus an untagged Inbox task in the supported suite, or tagged reports and tasks across two folders in the Collection suite. `overview-filters.json` records the Runtime scope and source references alongside the mounted pages. | Checks scoped membership, the available left buttons, the empty Running view and the remembered folder choice. The [untagged work replay](../../demos/moku-landing/README.md#untagged-running-work-and-tag-visibility) checks the running empty state, a live untagged card, first assignment and selection of tags with overlapping membership. |
 | `E2E-OVERVIEW-005` | Launch, select filters through mounted controls, relaunch the same isolated profile, fork tasks and classify them. | Three tagged project tasks with distinct tags, one tagged Inbox task and forks with inherited or empty tags. | Checks launch and folder defaults, preference restoration, empty-catalog and unavailable-space fallback, first-assignment selection, batch order, Settings focus and reclassification. |
-| `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu shortcuts, eye placement and the click target require native window observation. |
+| `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu activation, eye placement and the click target require native window observation. |
 | `E2E-READ-001` | Open the prepared Agent from Overview; observe its ready, nonempty mounted turn; deliver an external follow-up; observe its mounted successor; activate the first history entry; Back returns to the successor; Overview closes the reader | Fresh profile, real Codex directory, settled source reply; `creation.json`, scoped content, `ui-initial/current/history/return/overview.json`, `ui-events.jsonl` | Navigation callbacks, content acquisition and mounted turn identity; HTTP follow-up input, not composer submission. Semantic readiness is not proof of exact rendered pixels or text layout |
 | `E2E-SETTINGS-001` | Open Settings with Chief Agent selected and only Chief Agent, Auto-Categorization and Super Thread available; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
 | `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The Library and Studio fixtures contain eight and four tagged reports respectively. Each cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
@@ -573,7 +573,7 @@ owns resolution, profile compatibility and window appearance.
    first-run form mounted. Check that onboarding stays dark and keeps its setup step. On the Chief
    step, select Pi Agent and OpenCode in turn and check that each mark is
    legible against the black character. Settings should stay dark on the active tab. In each system
-   appearance, close Settings and reopen it using the Overview gear or the Settings keyboard shortcut.
+   appearance, close Settings and reopen it using the Overview gear or the Settings menu item.
    Check the dark background, header eyes and legible form labels. Open the
    Chief Model menu and choose an available model. Under Auto-Categorization,
    switch between Agent off and Configure separately. Check that the selected
@@ -984,10 +984,10 @@ events, frame samples and capture limitations. `E2E-READ-001` checks mounted
 navigation, while the window recording supplies the geometry evidence.
 
 To check a follow-up from an exact result, open the latest completed execution
-through its result link in a wide window with Execution folded. Press Return in
-the native editor to send a follow-up. While the successor is starting, begin composing the next
+through its result link in a wide window with Execution folded. Type a follow-up in
+the native editor and click Send. While the successor is starting, begin composing the next
 message and leave its marked text uncommitted until the right card shows the
-running execution. Commit the text. Record the window from before Return through
+running execution. Commit the text. Record the window from before Send through
 draft handoff. Compare the glass center and width on every frame. The center
 should move directly to the right card and the glass should narrow to fit it.
 Once the glass arrives, its center and width should hold through the change of input target. Repeat with Voice
@@ -1264,23 +1264,9 @@ HTTP submission is never substituted for Composer input. Keyboard Return, IME,
 attachments, other providers, historical/exact-execution input, steering during
 active output and recovery after uncertain admission are outside this scenario.
 
-### Chief Compose shortcut
+### Chief Compose input
 
-Use a development executable in a fresh isolated profile and hold the shared
-desktop lease. Start on a populated Overview with the Chief input collapsed.
-With the workspace key, press **⌘⇧B** and immediately type one character.
-Check that the focused native editor contains that character when the input
-ink appears, without a click or a second character. Record the shortcut and
-key timing, focused element, exact draft value and App revision. Repeat after
-reactivating the workspace and after restoring a minimized workspace.
-
-Open the input, close it with **⌘⇧B** and reopen it before the Dock finishes
-folding. Type a first character again and check that it joined the retained
-draft at the saved selection. Repeat after closing before the input first
-finishes opening. Also open with a mouse click, wait for the caret, then
-switch focus to an Overview filter and verify that the Dock leaves it there.
-Check that Escape and outside click still close the bottom input. A Compose
-shortcut sent while another app is foreground belongs to that app.
+Use a development executable in a fresh isolated profile and hold the shared desktop lease. On a populated Overview with input collapsed, choose **View → Compose**. Type a character when the native editor receives focus and verify its selection and draft. Press Return and verify that the editor adds a newline. Click outside, reopen through the capsule and check the retained draft. Repeat after reactivating the workspace and after restoring a minimized window. Record the menu action, responder, text, selection and build revision.
 
 For visible-caret latency, record three untyped Compose openings per build
 in a populated, key Overview window. Use the same window size, appearance,
@@ -1341,3 +1327,16 @@ python3 tools/e2e/product-rules/run.py OpenCodeEmail
 `TagCatalog` loads a legacy snapshot into a new workspace and applies a mutation to an open catalog. It checks the original Thread envelope, fallback icons, combined filter membership and saved tag selection. [Tag names and decoration](../../internal/services/taglabel/README.md)
 
 `OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The Chief Bar questionnaire exercises its own required-answer check. Both replays use isolated profiles and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)
+
+## Keyboard navigation
+
+On a macOS GUI host with Accessibility and input-posting permission, run the isolated product journey with the shared desktop lease:
+
+~~~
+python3 tools/e2e/build.py --go scripts/go.sh --with-app
+python3 tools/e2e/run.py run --suite vim-navigation --runtime .build/e2e/chief-runtime \
+  --app app/macos/.build/debug/Chief --output /private/tmp/chief-vim-evidence \
+  --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner vim-navigation
+~~~
+
+Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It records the key and AX transcript, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

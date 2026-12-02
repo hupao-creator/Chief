@@ -410,14 +410,6 @@ public final class NativeOverviewWorkspaceModel {
         selectTag(child ?? children.first ?? directory, unread: keepUnread)
     }
 
-    func stepTopFilter(forward: Bool) -> Bool {
-        guard let selectedTopFilter,
-              let current = filters.firstIndex(where: { $0.id == selectedTopFilter.id }) else { return false }
-        let next = current + (forward ? 1 : -1)
-        if filters.indices.contains(next) { selectTopFilter(filters[next]) }
-        return true
-    }
-
     public func selectTag(_ filter: NativeOverviewFilter?) { selectTag(filter, unread: false) }
 
     private func selectTag(_ filter: NativeOverviewFilter?, unread: Bool) {
@@ -425,6 +417,26 @@ public final class NativeOverviewWorkspaceModel {
         appendAction(["kind": .text("filter"), "tag": tag.isEmpty ? .null : .text(tag)])
         selectTagValue(tag, scope: filter?.scope ?? "",
                        kind: filter.map { $0.isDirectory ? .directory : .semantic }, unread: unread)
+    }
+
+    func navigateByKey(_ command: NativeVimCommand) -> Bool {
+        switch command {
+        case .top(let offset):
+            let current = selectedTopFilter.flatMap { selected in visibleFilters.firstIndex { $0.id == selected.id } }
+            let index = (current ?? (offset > 0 ? -1 : 0)) + offset
+            if visibleFilters.indices.contains(index) { selectTopFilter(visibleFilters[index]) }
+        case .filter(let offset):
+            let choices = railChoices
+            let current = choices.firstIndex { $0.id == selectedRailID }
+            let index = (current ?? (offset > 0 ? -1 : 0)) + offset
+            if choices.indices.contains(index) { selectRailChoice(choices[index]) }
+        case .pan(let direction):
+            if canvasState.canScroll, let viewport = canvasState.camera.viewport {
+                canvasState.camera.scroll(by: Double(direction) * max(1, viewport.width * 0.8))
+            }
+        default: return false
+        }
+        return true
     }
 
     func stepRail(up: Bool) -> Bool {

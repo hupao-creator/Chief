@@ -315,7 +315,7 @@ mouse-transparent capture panel must retain queued Talk through a click
 posted to a second, hidden window in the same replay process.
 Missing or fully occluded motion cannot establish a visual pass. These frames
 exercise synthetic routes and in-memory drafts without a Runtime or system input.
-After capture, the focused Agent editor sends via Return and commits a new
+After capture, the Agent composer sends through its Send button and commits a new
 draft through AppKit marked text. The fixture returns to Overview and rejects
 the earlier send. It checks the exact restored Agent draft and that Overview
 keeps its own draft and focus.
@@ -501,7 +501,7 @@ It delivers an input key while marked text is active, updates and commits the ma
 range through AppKit, and checks that composing callbacks, navigation and draft
 restoration add no requests. This exercises the native client callbacks without
 selecting a system IME or measuring speaker output. It delivers local AppKit key events, pastes through a private
-pasteboard, edits the text and submits through Return. The replay checks that
+pasteboard, edits the text and clicks Send. The replay checks that
 typing `@` opens no completion UI and that bare `@` and messages with and without
 `@` reach the submission callback as exact text parts. A reopened draft sends a saved catalog path as plain text. The replay
 feeds host metadata to the draft action used by the directory picker's
@@ -556,7 +556,7 @@ Two mounted native editors share a saved scope. While the first holds marked
 attachment, or selects the body and replaces it with `B` or the same `pin`.
 Each case runs with acceptance and rejection. The first editor commits `拼`
 and inserts `C` on the same event stack. Assertions cover native text, model,
-reopened draft, chips and the exact payload of the next explicit Return. An
+reopened draft, chips and the exact payload of the next explicit Send. An
 additional acceptance case finishes composition with AppKit’s `unmarkText`.
 Separate writer and reader processes share a temporary draft scope: the writer
 exits before admission, and each local recovery choice must yield the expected
@@ -592,11 +592,11 @@ replaces the saved destination. It runs the Go collector in another process
 and reads both files while the editor holds the move's attachment token.
 
 The [Super Thread follow-up scenario](ReportSendReplay.swift) mounts the Report
-sidecard and native editor, presses Return on a finished execution, and holds
+sidecard and native editor, clicks Send on a finished execution, and holds
 the Go response for at least 900ms. The new heading and a single inline
 connection label must land before the receipt. OCR locates the label below the
 submitted heading. The accepted reader must take over in the same visit. The
-replay also checks duplicate Return, continued typing, rejection and restoration,
+replay also checks duplicate Send, continued typing, rejection and restoration,
 and leaving before the reply. The document and source are fixtures. The accepted
 reader uses a Go-reduced Codex turn. AppKit captures the mounted pixels while
 Vision recognizes earlier frames off the main actor. Before the 50-second

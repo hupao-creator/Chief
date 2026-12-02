@@ -24,7 +24,6 @@ struct DemoApp: App {
         .commands {
             CommandGroup(replacing: .appTermination) {
                 Button(locale.text("退出演示", "Exit Demo")) { NSApp.terminate(nil) }
-                    .keyboardShortcut("q")
             }
         }
         .restorationBehavior(.disabled)

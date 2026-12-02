@@ -33,7 +33,6 @@ struct BrowserPageToolbar<AnnotationControl: View>: View {
                         .foregroundStyle(addressFocused ? palette.ink : Color.clear)
                         .focused($addressFocused).padding(.horizontal, 15)
                         .onSubmit { submitAddress() }
-                        .nativeOnExitCommand { addressFocused = false; addressError = "" }
                         .onChange(of: addressFocused) { _, focused in
                             if !focused { addressDraft = address; addressError = "" }
                         }

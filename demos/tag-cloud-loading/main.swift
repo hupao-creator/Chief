@@ -76,7 +76,7 @@ let menu = NSMenu()
 let applicationItem = NSMenuItem()
 menu.addItem(applicationItem)
 let applicationMenu = NSMenu()
-applicationMenu.addItem(withTitle: "退出光云预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+applicationMenu.addItem(withTitle: "退出光云预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
 applicationItem.submenu = applicationMenu
 app.mainMenu = menu
 

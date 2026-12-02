@@ -245,3 +245,7 @@ These transitions do not request editor focus.
 Source: [Report presentation](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReportSidecardPresentation.swift),
 [execution scroll](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReportExecutionScroll.swift),
 [Agent workspace](../app/macos/Sources/Host/Sidecards/NativeAgentThreadWorkspace.swift).
+
+## Keyboard navigation
+
+With keyboard navigation enabled, a Super Thread can temporarily show its related execution list over the current right pane. The report, a mounted source reader, and its composer keep their identity on a canceled Command hold. Committing a source uses the row’s fresh relations query to choose the latest available execution. Uppercase K/J traverse readable executions of that source in place. Escape returns to the references, then to the opening grid or Overview. The ordinary agent reader uses the same older/newer ordering as its history controls. See the [Overview contract](../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

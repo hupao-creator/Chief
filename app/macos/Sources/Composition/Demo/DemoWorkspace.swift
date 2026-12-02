@@ -17,6 +17,12 @@ private struct DemoCatalog {
             case .agent(let sample, _): sample.thread.id.string
             }
         }
+        var title: String {
+            switch self {
+            case .report(let report): report.snapshot.entry.title.string
+            case .agent(let sample, _): sample.thread.title.string
+            }
+        }
         var directory: JSONText {
             switch self {
             case .report(let report): report.source.thread.directoryTag
@@ -92,12 +98,13 @@ private struct DemoCatalog {
 public struct DemoWorkspace: View {
     @State private var catalog = Result { try DemoCatalog() }
     @State private var canvas = NativeOverviewCanvasState()
+    @State private var vimEnabled = false
+    @State private var reportSidecards = NativeReportSidecardPresentation()
     @State private var shell = DemoWorkspaceShell()
     @State private var directoryID: String?
     @State private var selection: [String: NativeOverviewRailChoice] = [:]
     @State private var reading: DemoCatalog.Card?
     @State private var reportExecution: ApplicationExecutionRef?
-    @State private var reportExecutionBack: (() -> Void)?
     @State private var sourceFrame: CGRect?
     @Environment(\.colorScheme) private var scheme
     private let locale = DesktopLocale.system
@@ -111,9 +118,44 @@ public struct DemoWorkspace: View {
             case .failure(let error): Text(error.localizedDescription).textSelection(.enabled)
             }
         }
+        .nativeVimWorkspace(enabled: vimEnabled, route: vimRoute,
+                            page: { vimPage }, perform: vimCommand)
+        .environment(\.nativeVimPreference, $vimEnabled)
+        .environment(\.nativeReportSidecards, reportSidecards)
         .coordinateSpace(name: "workspace")
         .environment(\.locale, Locale(identifier: locale.rawValue))
         .environment(\.nativeOfflineDraftEditing, true)
+    }
+
+    private var vimRoute: [String] {
+        let folder = directoryID ?? (try? catalog.get())?.filters.first?.id ?? ""
+        return [reading?.id ?? "", folder, selection[folder]?.id ?? "", String(describing: vimPage)]
+    }
+
+    private var vimPage: NativeVimPage {
+        guard !shell.scene.settingsOpen, !shell.motion.active else { return .inactive }
+        switch reading {
+        case .agent: return .thread
+        case .report:
+            if reportSidecards.active == .browser { return .inactive }
+            return reportSidecards.selectedExecution != nil && reportSidecards.active == .relatedExecutions ? .source : .report
+        case nil: return .overview
+        }
+    }
+    private func vimCommand(_ command: NativeVimCommand) -> Bool {
+        switch command {
+        case .compose:
+            guard vimPage != .report, shell.scene.inputInteractionReady else { return false }
+            shell.scene.beginComposing()
+        case .leaveEditor:
+            if !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+        case .back:
+            if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+            else if reading != nil { closeReader() }
+            else { return false }
+        default: return false
+        }
+        return true
     }
 
     private func workspace(_ catalog: DemoCatalog) -> some View {
@@ -129,7 +171,6 @@ public struct DemoWorkspace: View {
                 onPanelOutsideClick: closeReader, onClose: {
                     reading = nil
                     reportExecution = nil
-                    reportExecutionBack = nil
                     shell.showOverview()
                 }) {
                 if let folder = catalog.filters.first(where: { $0.id == directoryID }) ?? catalog.filters.first {
@@ -141,7 +182,7 @@ public struct DemoWorkspace: View {
         } dock: {
             NativeMokuDock(state: shell.scene, draft: shell.draft, cwd: detail?.thread.cwd ?? "",
                 threadID: detail?.thread.id, threadHarness: detail == nil ? nil : catalog.harness,
-                onThreadClose: reportExecutionBack ?? closeReader, mode: detail?.thread.observation.isExecutionActive == true ? .running : .idle,
+                mode: detail?.thread.observation.isExecutionActive == true ? .running : .idle,
                 running: detail?.thread.observation.isExecutionActive == true, disabled: true,
                 onSend: { _ in throw DemoThread.readOnly }, onCancel: {})
         } settings: {
@@ -176,7 +217,9 @@ public struct DemoWorkspace: View {
                 interactionPaused: shell.scene.interactionPaused || shell.motion.active,
                 inputRegions: shell.scene.canvasInputRegions) { item in
                 if let card = catalog.cards.first(where: { $0.id == item.id }) {
-                    cardView(card).environment(\.threadCardNativeDecorationsEnabled, true)
+                    cardView(card).nativeNumberTarget(.overview, id: item.id, title: card.title,
+                        available: { canvas.allowsActivation(cardID: item.id) }) { open(card) }
+                        .environment(\.threadCardNativeDecorationsEnabled, true)
                 }
             }
             .overlay {
@@ -200,6 +243,21 @@ public struct DemoWorkspace: View {
                     }, onSettings: shell.openSettings)
                     .opacity(reading == nil ? 1 : 0)
             }
+        }
+        .nativeVimCommands(.overview, active: reading == nil && !shell.scene.inputOpen) { command in
+            switch command {
+            case .top(let direction):
+                guard let i = catalog.filters.firstIndex(where: { $0.id == folder.id }) else { return false }
+                if catalog.filters.indices.contains(i + direction) { directoryID = catalog.filters[i + direction].id }
+            case .filter(let direction):
+                let choices = folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)]
+                let i = (choices.firstIndex { $0.id == choice?.id } ?? (direction > 0 ? -1 : 0)) + direction
+                if choices.indices.contains(i) { selection[folder.id] = choices[i] }
+            case .pan(let direction):
+                canvas.camera.scroll(by: Double(direction) * canvas.cardRegionInWindow.width * 0.8)
+            default: return false
+            }
+            return true
         }
         .nativeOverviewActivity(visible: reading == nil && !shell.scene.settingsOpen)
     }
@@ -246,13 +304,12 @@ public struct DemoWorkspace: View {
             }
             .modifier(NativeApplicationReadingPanel(enabled: true, onClose: closeReader))
             .environment(\.nativeApplicationReadingPanel, true)
-            .environment(\.nativeReportExecutionInputChanged, { reference, ready, back in
+            .environment(\.nativeReportExecutionInputChanged, { reference, ready in
                 guard reading?.id == card.id else { return }
                 let visible = reference == report.source.reference ? reference : nil
                 let admitted = visible != nil && ready
                 guard visible != reportExecution || admitted != shell.scene.inputAdmissionReady else { return }
                 reportExecution = visible
-                reportExecutionBack = visible == nil ? nil : back
                 shell.showReader(threadID: visible?.thread.threadID, inputReady: admitted)
             })
         }

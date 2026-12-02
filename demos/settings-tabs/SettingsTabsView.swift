@@ -93,9 +93,7 @@ struct SettingsTabsSurface: View {
         .coordinateSpace(name: "setup").ignoresSafeArea()
         .preferredColorScheme(fixture.setup.landing.dark ? .dark : .light)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
-        .background {
-            if fixture.open { NativeSettingsEscapeHandler { fixture.close() } }
-        }
+
         .background(SettingsNavigationInputObserver { keyboardNavigation = $0 })
         .nativeSettingsTextEditing(onComposition: { fixture.setup.coordination.draft.composing = $0 },
                                    onBlur: { fixture.setup.coordination.draft.flushText() })

@@ -20,7 +20,7 @@ bottom bar to compare Apple's patterns with the same swipe. The demo opens
 with Chief's generic feedback selected. AppKit provides no numeric strength control for these patterns.
 The bar counts swipe feedback requests after the system performer
 returns. For a comparison while stationary, rest one finger on the trackpad
-and press Command-T with your other hand. The test button shows a separate
+and click the test button with a mouse. The button shows a separate
 count for these manual requests. AppKit provides no hardware delivery receipt.
 
 The windowless replay sends synthetic AppKit phases directly to the

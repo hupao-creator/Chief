@@ -38,7 +38,6 @@ public final class NativeWorkspacePresentation {
     @ObservationIgnored private var executionDrafts: [ApplicationExecutionRef: NativeComposerDraft] = [:]
     private let executionContinuation: NativeExecutionContinuation
     private let mokuSubmission: NativeMokuSubmission
-    @ObservationIgnored private var reportInputBack: (() -> Void)?
     private struct ExecutionSendNavigation {
         let request: UUID
         let route: UUID
@@ -490,7 +489,7 @@ public final class NativeWorkspacePresentation {
         clearSidecardComposer()
         visibleReportDocument = nil
         reportSidecards = NativeReportSidecardPresentation()
-        reportExecution = nil; reportInputReady = false; reportInputBack = nil; executionSendNavigation = nil
+        reportExecution = nil; reportInputReady = false; executionSendNavigation = nil
         agentInputTarget = nil; agentInputOwner = nil
         readingEntranceAdmitted = false
         recordedRecentAgentRead = nil
@@ -699,22 +698,14 @@ public final class NativeWorkspacePresentation {
         threadExecutionReveal = nil
     }
 
-    func updateReportExecution(_ reference: ApplicationExecutionRef?, ready: Bool, onBack: (() -> Void)?, route: UUID) {
+    func updateReportExecution(_ reference: ApplicationExecutionRef?, ready: Bool, route: UUID) {
         guard navigationRouteID == route, selected?.typeID == "report.document" else { return }
-        reportInputBack = onBack
         if reportExecution == reference, reportInputReady == ready { return }
         let switchingExecution = reportExecution != nil && reference != nil && (reportExecution?.thread == reference?.thread || (reportInputReady && ready))
         reportExecution = reference; reportInputReady = ready
         recordVisibleBookmarks()
         configureDockInput(in: scene, autofocus: !switchingExecution, retainingOpenInput: switchingExecution)
         if reference != nil, ready { scene.setInputOpen(true) }
-    }
-
-    func closeReportExecutionInput() { reportInputBack?() }
-
-    func closeSuperThreadInput() {
-        if let reportInputBack { reportInputBack() }
-        else { showOverview() }
     }
 
     private func finishExecutionSendNavigation() {
@@ -865,7 +856,7 @@ public final class NativeWorkspacePresentation {
             inputAdmissionReady: (selected == nil || readingEntranceAdmitted)
                 && (selected?.typeID != "report.document" || (thread != nil && reportInputReady)),
             waitsForHarnessIdentity: thread != nil,
-            autofocus: autofocus && selected != nil, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
+            autofocus: autofocus && selected != nil && !workspace.preferences.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
         let continuing = threadExecutionReveal?.continues(to: readingTarget) == true
             && dockExecution?.executionID == readingTarget?.executionID
         if state.dockCovered || (previousGeneration != state.composerGeneration && !continuing) { threadExecutionReveal = nil }
@@ -1060,6 +1051,46 @@ public struct NativeWorkspaceView: View {
         return model.runtimeSurface
     }
 
+    private var vimPage: NativeVimPage {
+        let scene = presentation.scene
+        guard !scene.settingsOpen, !presentation.onboarding.blocksWorkspace, !model.stopping,
+              !presentation.messageMotion.active, !scene.conversationOpen,
+              !scene.dockInteractionVisible, presentation.moku.interaction == nil else { return .inactive }
+        if presentation.browsingCollection { return .members }
+        if let selected = presentation.selected {
+            guard presentation.readingEntranceAdmitted else { return .inactive }
+            if selected.typeID == "agent" { return .thread }
+            if selected.typeID == "report.document" {
+                if presentation.reportSidecards.active == .browser { return .inactive }
+                return presentation.reportSidecards.active == .relatedExecutions
+                    && presentation.reportSidecards.selectedExecution != nil ? .source : .report
+            }
+            return .inactive
+        }
+        return .overview
+    }
+
+    private func vimCommand(_ command: NativeVimCommand) -> Bool {
+        let scene = presentation.scene
+        switch command {
+        case .compose:
+            guard [.overview, .thread, .source].contains(vimPage), scene.dockRouteVisible,
+                  scene.inputInteractionReady, !scene.dockCovered else { return false }
+            scene.beginComposing()
+        case .leaveEditor:
+            if !scene.inputPinnedOpen { scene.setInputOpen(false) }
+        case .back:
+            if scene.inputOpen && !scene.inputPinnedOpen { scene.setInputOpen(false) }
+            else if vimPage == .members { presentation.showOverview() }
+            else if presentation.selected != nil { presentation.backFromReader() }
+            else { return false }
+        default:
+            guard vimPage == .overview, !scene.inputOpen else { return false }
+            return presentation.overview.navigateByKey(command)
+        }
+        return true
+    }
+
     public var body: some View {
         NativeOperationNotice(error: model.localizedOperationError,
             suppressed: presentation.scene.settingsOpen,
@@ -1070,6 +1101,12 @@ public struct NativeWorkspaceView: View {
                     && !presentation.browsingCollection && presentation.overview.showsStatusEmptyState
             })
         }
+        .nativeVimWorkspace(enabled: model.preferences.vimNavigationEnabled,
+            route: [presentation.navigationRouteID.uuidString, presentation.overview.sceneKey,
+                    String(describing: vimPage)], page: { vimPage }, perform: vimCommand)
+        .environment(\.nativeVimPreference, Binding(get: { model.preferences.vimNavigationEnabled }, set: { enabled in
+            do { try model.preferences.setVimNavigation(enabled) } catch { model.report(error) }
+        }))
         .environment(\.threadLocalSteers, presentation.localSteers)
         .environment(\.locale, Locale(identifier: model.locale.rawValue))
         .environment(\.nativeOfflineDraftEditing, model.hasInitialContent && !model.runtimeAvailable && !model.stopping)
@@ -1114,7 +1151,6 @@ public struct NativeWorkspaceView: View {
         } dock: {
             if presentation.onboarding.mountDock, let thread = model.catalog.moku {
                 let detail = presentation.dockThread
-                let reportExecution = presentation.reportExecution
                 let superThreadID = presentation.mokuSuperThreadID
                 let mokuSource = presentation.mokuSubmissionSource
                 let execution = presentation.dockExecution
@@ -1127,19 +1163,6 @@ public struct NativeWorkspaceView: View {
                     landing: detail == nil && superThreadID == nil && presentation.moku.landing,
                     threadID: detail?.id,
                     threadHarness: detail.flatMap { try? model.plugins.harnesses.require($0.harnessID) },
-                    onThreadClose: {
-                        if superThreadID != nil {
-                            guard presentation.navigationRouteID == routeID, presentation.mokuSuperThreadID == superThreadID,
-                                  !presentation.scene.dockCovered, !presentation.messageMotion.active else { return }
-                            presentation.closeSuperThreadInput()
-                            return
-                        }
-                        guard let detail, presentation.navigationRouteID == routeID,
-                              presentation.dockThreadID == detail.id, !presentation.scene.dockCovered,
-                              !presentation.messageMotion.active else { return }
-                        if reportExecution != nil { presentation.closeReportExecutionInput() }
-                        else { presentation.backFromReader() }
-                    },
                     sidecardComposer: sidecardComposer,
                     awaitingContinuation: presentation.awaitingExecutionContinuation,
                     mode: detailRunning.map { $0 ? .running : .idle } ?? presentation.moku.dockMode,
@@ -1245,13 +1268,6 @@ public struct NativeWorkspaceView: View {
                     landing: presentation.moku.landing,
                     chromeVisible: presentation.selected == nil,
                     readingMotion: presentation.messageMotion)
-                    .background {
-                        NativeOverviewTagSpaceKeys { forward in
-                            guard presentation.overviewNavigationAvailable, !presentation.scene.interactionPaused,
-                                  !presentation.moku.landing else { return false }
-                            return presentation.overview.stepTopFilter(forward: forward)
-                        }
-                    }
                     .environment(\.overviewSwipeActions, NativeOverviewSwipeActions(
                         regions: presentation.scene.swipeRegions,
                         available: { presentation.overviewNavigationAvailable },
@@ -1292,7 +1308,7 @@ public struct NativeWorkspaceView: View {
             presentation.applicationHost.detail(thread: selected, readingTarget: presentation.readingTarget,
                 environment: NativeApplicationDetailEnvironment(suppressed: applicationSuppressed,
                     contentTopInset: presentation.usesReadingPanel ? 60 : 74,
-                    onBack: { if presentation.navigationRouteID == routeID { presentation.backFromReader() } }, onSettings: { presentation.openSettings() },
+                    onBack: { if presentation.navigationRouteID == routeID { presentation.backFromReader() } },
                     onNativeNavigationChange: { if presentation.navigationRouteID == routeID { presentation.nativeApplicationNavigation = $0 } },
                     onNavigationChange: { if presentation.navigationRouteID == routeID { presentation.navigation = $0 } }))
                 .modifier(NativeApplicationReadingPanel(enabled: presentation.usesReadingPanel,
@@ -1309,8 +1325,8 @@ public struct NativeWorkspaceView: View {
                 }
                 .environment(\.nativeReportSidecards, presentation.reportSidecards)
                 .environment(\.nativeApplicationReadingPanel, presentation.usesReadingPanel)
-                .environment(\.nativeReportExecutionInputChanged, { reference, ready, onBack in
-                    presentation.updateReportExecution(reference, ready: ready, onBack: onBack, route: routeID)
+                .environment(\.nativeReportExecutionInputChanged, { reference, ready in
+                    presentation.updateReportExecution(reference, ready: ready, route: routeID)
                 })
                 .environment(\.nativeReadingNavigation, presentation.usesReadingPanel ? nil : presentation.readingNavigation)
                 .background {
@@ -1404,16 +1420,15 @@ public struct NativeWorkspaceCommands: Commands {
     public init(locale: DesktopLocale) { self.locale = locale }
     public var body: some Commands {
         CommandGroup(after: .sidebar) {
-            Button(locale.text("会话俯瞰", "Overview")) { presentation?.showOverview() }.keyboardShortcut("k")
+            Button(locale.text("会话俯瞰", "Overview")) { presentation?.showOverview() }
                 .disabled(presentation?.onboarding.blocksWorkspace == true)
             Button(locale.text("输入", "Compose")) { presentation?.scene.toggleInput(focusOnOpening: true) }
-                .keyboardShortcut("b", modifiers: [.command, .shift]).disabled(presentation?.onboarding.blocksWorkspace == true || presentation?.scene.dockRouteVisible != true || presentation?.scene.inputInteractionReady != true || presentation?.scene.settingsOpen == true)
+                .disabled(presentation?.onboarding.blocksWorkspace == true || presentation?.scene.dockRouteVisible != true || presentation?.scene.inputInteractionReady != true || presentation?.scene.settingsOpen == true)
             Button(presentation?.voiceDockControls.phase.menuTitle(locale) ?? VoicePhase.idle.menuTitle(locale)) {
                 guard let presentation else { return }
                 if presentation.voiceDockControls.phase == .idle { presentation.startVoice() }
                 else { presentation.voice.stop() }
             }
-            .keyboardShortcut("v", modifiers: [.command, .shift])
             .disabled(presentation == nil || (presentation?.voiceDockControls.phase == .idle && presentation?.canStartVoice != true)
                 || presentation?.voice.state == .stopping)
             if let presentation, presentation.voiceDockControls.phase.connected {
@@ -1423,7 +1438,7 @@ public struct NativeWorkspaceCommands: Commands {
             }
         }
         CommandGroup(replacing: .appSettings) {
-            Button(locale.text("设置…", "Settings…")) { presentation?.openSettings() }.keyboardShortcut(",")
+            Button(locale.text("设置…", "Settings…")) { presentation?.openSettings() }
                 .disabled(presentation?.canOpenSettings != true)
         }
     }

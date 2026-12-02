@@ -165,7 +165,7 @@ sidecard keeps its selection and width. A failed read or load exposes Retry.
 The Super Thread's selected associated execution uses a persistent composer
 without suppressing its document or sidecards; covering surfaces such as Settings
 still suppress them. The default document/list keeps Moku input closed and
-rejects expansion through the capsule, Compose shortcut/menu and scripted actions.
+rejects expansion through the capsule, Compose menu item and scripted actions.
 Surface suppression belongs to the Report route rather than its send context,
 which is revoked before the execution preference arrives.
 See the [Report admission contract](../../design/overview.md).

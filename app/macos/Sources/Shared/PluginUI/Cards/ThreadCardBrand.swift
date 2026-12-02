@@ -9,6 +9,7 @@ public extension EnvironmentValues {
 }
 
 public struct ThreadCardProviderStatus: View {
+    @Environment(\.nativeCardNumber) private var number
     public static let diameter: CGFloat = 44
     public static let cornerClearance: CGFloat = diameter + 8
     public let label: String
@@ -32,7 +33,10 @@ public struct ThreadCardProviderStatus: View {
     public var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Group {
-                if let emoji, !emoji.isEmpty { Text(emoji).font(.system(size: 21)).threadIdentityElement("emoji", detail: false, text: emoji) }
+                if let number {
+                    Text(verbatim: number).font(.system(size: 21).monospacedDigit())
+                        .foregroundStyle(NativePalette.overview.inkStrong.swiftUI)
+                } else if let emoji, !emoji.isEmpty { Text(emoji).font(.system(size: 21)).threadIdentityElement("emoji", detail: false, text: emoji) }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)
             if let terminal { TerminalBadge(terminal: terminal, tone: tone).id(terminal) }
@@ -249,10 +253,6 @@ struct ThreadCardArchiveBadge<Content: View>: View {
             .buttonStyle(.plain)
             .focused($focused)
             .disabled(pending)
-            .onKeyPress(.return) {
-                if !pending { archive() }
-                return .handled
-            }
             .accessibilityLabel((locale.language.languageCode?.identifier == "en" ? "Archive conversation" : "归档会话"))
             .help((locale.language.languageCode?.identifier == "en" ? "Archive conversation" : "归档会话"))
         } else {

@@ -36,7 +36,7 @@ struct NativeSettingsResetEye: NSViewRepresentable {
             tracking = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp, .keyDown]) { [weak self] event in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if event.type == .leftMouseUp || (event.type == .keyDown && event.keyCode == 53) {
+                    if event.type == .leftMouseUp || event.type == .keyDown {
                         self.cancelHold()
                     } else if event.type == .leftMouseDragged {
                         if event.window !== self.window || !self.inside(event.locationInWindow) { self.cancelHold() }

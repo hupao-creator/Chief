@@ -2,7 +2,7 @@
 
 ## Open Settings and save changes
 
-From **Overview**, click the **Settings** gear in the upper-right corner, press **⌘,**, or choose **Settings…** from the Chief menu. If you're reading a conversation or a Super Thread, press **⌘K** to return to Overview first.
+From **Overview**, click the **Settings** gear in the upper-right corner or choose **Settings…** from the Chief menu. If you're reading a conversation or a Super Thread, choose **View → Overview** first.
 
 Settings opens on **Chief Agent**, with Overview blurred behind it. If your Mac is set to reduce motion, the panel opens and closes immediately. Close Settings to save your agent changes and return to the same place on the canvas. If the panel stays open, check the message and complete any required choices. If a save error appears after the panel closes, reopen Settings and click **Retry saving**. If the saved settings changed elsewhere, choose **Keep my changes and retry** to apply your choices or **Discard draft and load latest settings** to use the saved ones.
 
@@ -49,3 +49,7 @@ To change Chief's appearance, open **System Settings → Appearance** on your Ma
 Chief uses Simplified Chinese when Chinese is first in your Mac's preferred languages. It uses English when English or any other language is first. To change the order, go to **System Settings → General → Language & Region** and check the labels in Chief after macOS applies the change.
 
 [Back to the product guide](README.md)
+
+## Turn on keyboard navigation
+
+On the **Chief** page, turn on **Vim keyboard navigation**. Return to Overview and hold **⌘** to see the numbers on visible cards. [Keyboard navigation](keyboard-navigation.md)

@@ -376,8 +376,6 @@ private struct SettingsSelectRepresentation: NSViewRepresentable {
         popup = panel
         owner.addChildWindow(panel, ordered: .above)
         panel.installShadow(in: viewport)
-        // A key panel gives Escape its own event.window, so the page-level
-        // NativeSettingsEscapeHandler leaves this picker cancellation alone.
         panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(menu)
         menu.focusActive()
         setAccessibilityExpanded(true); needsDisplay = true

@@ -228,12 +228,10 @@ private struct NativeOverviewWorkspaceCard: View {
     @State private var lifetime = PluginLifetime()
     @State private var error: String?
     @State private var archivePending = false
-    @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let completedOnly = model.statusFilter == .completed
         Group {
             switch model.snapshot(for: item) {
             case .harness(let snapshot):
@@ -254,11 +252,9 @@ private struct NativeOverviewWorkspaceCard: View {
                     .accessibilityLabel(thread.title.string)
                     .contentShape(RoundedRectangle(cornerRadius: 22))
                     .onTapGesture { open(thread.id) }
-                    .focusable()
-                    .focused($focused)
-                    .focusEffectDisabled()
-                    .onKeyPress(.return) { open(thread.id); return .handled }
-                    .onKeyPress(keys: [.leftArrow, .rightArrow], action: model.canvasState.scrollWithArrow)
+                    .nativeNumberTarget(.overview, id: item.id, title: thread.title.string, available: {
+                        !archivePending && model.canvasState.allowsActivation(cardID: item.id)
+                    }) { open(thread.id) }
                     .accessibilityAction(named: Text(model.workspace.locale.text("打开会话", "Open conversation"))) { open(thread.id) }
             case .application(let plugin, let snapshot):
                 applicationCard(plugin: plugin, snapshot: snapshot)
@@ -271,14 +267,6 @@ private struct NativeOverviewWorkspaceCard: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay {
-            if completedOnly && focused {
-                RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
-                    .strokeBorder(NativePalette.overview.accent.swiftUI, lineWidth: 2)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
         .background {
             if let request = model.readingSource, model.visibleCardID(for: request.member) == item.id,
                model.sourceCardID(for: request.member) == nil {
@@ -364,11 +352,15 @@ private struct NativeOverviewWorkspaceCard: View {
                     guard model.canvasState.allowsActivation(cardID: item.id) else { return }
                     provided.openExecution(reference)
                 })
-            return try AnyView(snapshot.card(context: context, openThread: {
+            let open = {
                 guard plugin.hasDetail, model.canvasState.allowsActivation(cardID: item.id) else { return }
                 callbacks.current.openApplication(snapshot.entry.ref, nil)
                 Task { await model.recordUserAction(kind: "open-thread", thread: snapshot.entry.ref) }
-            }).environment(\.threadCardCloudAnimationsEnabled,
+            }
+            return try AnyView(snapshot.card(context: context, openThread: open)
+                .nativeNumberTarget(.overview, id: item.id, title: snapshot.entry.title.string, available: {
+                    plugin.hasDetail && model.canvasState.allowsActivation(cardID: item.id)
+                }, open: open).environment(\.threadCardCloudAnimationsEnabled,
                 model.presentationActive && model.facts.focused && model.facts.overviewVisible
                     && model.facts.documentVisible && !model.facts.settingsOpen))
         } catch {

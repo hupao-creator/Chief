@@ -10,7 +10,7 @@ private final class ReportIdentityPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// The real workspace and native Return event run entirely in the replay's profile.
+/// The real workspace and native Send button run entirely in the replay's profile.
 @main @MainActor enum ReportFollowup {
     static func main() {
         let app = NSApplication.shared
@@ -93,10 +93,7 @@ private final class ReportIdentityPanel: NSPanel {
             host.dockExecution == source && host.dockInputAvailable && host.scene.inputOpen && host.scene.capsuleFrame.midX > 800
         }
         try await Task.sleep(for: .milliseconds(600))
-        guard let field = editor(in: view), panel.makeFirstResponder(field),
-              let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                  windowNumber: panel.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-                  isARepeat: false, keyCode: 36) else { throw PluginContractError("Missing native Report editor") }
+        guard let field = editor(in: view), panel.makeFirstResponder(field) else { throw PluginContractError("Missing native Report editor") }
         let prompt = "修复完成了吗"
         field.insertText(prompt, replacementRange: field.selectedRange())
         try await wait("Draft did not receive the prompt") { host.dockDraft.text == prompt }
@@ -110,8 +107,8 @@ private final class ReportIdentityPanel: NSPanel {
         }
         record("finished source")
         try await Task.sleep(for: .milliseconds(550))
-        field.keyDown(with: enter)
-        record("native Return")
+        try await pressReplaySend(in: panel)
+        record("native Send")
         try await wait("Missing accepted successor") { cards.selectedExecution != nil && cards.selectedExecution != source }
         record("receipt with catalog")
         try await wait("Successor input did not settle") {

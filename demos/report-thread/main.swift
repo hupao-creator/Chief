@@ -24,7 +24,6 @@ enum ReportRoute: Equatable {
     func navigate(_ next: ReportRoute) {
         withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.42)) { route = next }
     }
-    func back() { navigate(route.selection == nil ? .card : .report) }
 }
 
 private struct ReportDemo: View {
@@ -52,8 +51,6 @@ private struct ReportDemo: View {
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(state.dark ? .dark : .light)
         .modifier(NativeWorkspaceWindowSurface())
-        .nativeReadingEscape(perform: state.route.isOpen ? { state.back() } : nil)
-        .onExitCommand { state.back() }
     }
 
     private var backdrop: some View {
@@ -74,9 +71,9 @@ private struct ReportDemo: View {
                 .tracking(1.8).foregroundStyle(NativePalette.overview.muted.swiftUI).padding(.leading, 90)
             Spacer()
             HStack(spacing: 4) {
-                modeButton("卡片", route: .card, key: "1")
-                modeButton("展开", route: .report, key: "2")
-                modeButton("Execution", route: .execution(state.report.executions[0]), key: "3")
+                modeButton("卡片", route: .card)
+                modeButton("展开", route: .report)
+                modeButton("Execution", route: .execution(state.report.executions[0]))
             }.padding(4).background(.regularMaterial, in: Capsule())
             Button { state.dark.toggle() } label: {
                 Image(systemName: state.dark ? "sun.max" : "moon").frame(width: 32, height: 32)
@@ -85,13 +82,13 @@ private struct ReportDemo: View {
         }
     }
 
-    private func modeButton(_ label: String, route: ReportRoute, key: KeyEquivalent) -> some View {
+    private func modeButton(_ label: String, route: ReportRoute) -> some View {
         let selected = route.selection != nil ? state.route.selection != nil : state.route == route
         return Button { state.navigate(route) } label: {
             Text(label).font(NativeTypography.inter(size: 11, weight: selected ? 650 : 450))
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(selected ? NativePalette.thread.canvas.swiftUI : .clear, in: Capsule())
-        }.buttonStyle(.plain).keyboardShortcut(key, modifiers: .command)
+        }.buttonStyle(.plain)
             .foregroundStyle(NativePalette.thread.ink.swiftUI)
     }
 
@@ -322,7 +319,7 @@ private struct FixtureHarnessLogo: View {
         let menu = NSMenu()
         let appItem = NSMenuItem(); menu.addItem(appItem)
         let submenu = NSMenu(); appItem.submenu = submenu
-        submenu.addItem(withTitle: "退出 Report Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        submenu.addItem(withTitle: "退出 Report Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         NSApp.mainMenu = menu
         if CommandLine.arguments.contains("--capture") {
             Task {

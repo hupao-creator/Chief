@@ -216,7 +216,7 @@ private struct NativeApplicationHTMLCapabilityView: View {
                 locale: host.locale,
                 zoomPreferencesURL: host.workspace.client.storageDirectory.appendingPathComponent("native-html-zoom.json"),
                 readDocument: { try await host.htmlDocument(source: $0, ref: ref, owner: owner, lifetime: lifetime) },
-                openExternal: { url in try await host.navigation.openExternal(url) }, onBack: detail.onBack, onSettings: detail.onSettings,
+                openExternal: { url in try await host.navigation.openExternal(url) }, onBack: detail.onBack,
                 onNativeNavigationChange: detail.onNativeNavigationChange, onFailure: onFailure)
                 .environment(\.nativeHTMLPreloader, host.htmlPreloader)
         }

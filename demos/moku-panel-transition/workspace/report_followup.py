@@ -28,7 +28,7 @@ def capture(runtime, output, scenarios):
     try:
         workspace = Path(__file__).parent
         replay.compile([workspace / "ReadingPanelClose.swift", workspace / "ReportFollowup.swift",
-                        DEMO / "CollapseCapture.swift", workspace / "ReportIdentity.swift", workspace / "TagReturn.swift"])
+                        DEMO / "CollapseCapture.swift", DEMO / "ReplaySendButton.swift", workspace / "ReportIdentity.swift", workspace / "TagReturn.swift"])
         save(output / "build.json", {"captureHostSHA256": sha256(replay.executable), "runtimeSHA256": sha256(runtime),
             "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "productionDiff": subprocess.check_output(["git", "diff", "HEAD", "--", "app/macos/Sources"], cwd=ROOT, text=True)})

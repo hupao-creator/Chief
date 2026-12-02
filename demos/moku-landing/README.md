@@ -7,8 +7,8 @@
 python3 demos/moku-landing/build.py --open
 ```
 
-已有当前生产 Swift build 可加 `--skip-build`。按 Command-D 打开演示控制，
-Command-1/2/3/4 分别重置、演示成功、失败及归档。
+已有当前生产 Swift build 可加 `--skip-build`。从「演示」菜单打开「演示控制…」，
+或在同一菜单中选择重置、演示成功、演示失败或归档。
 独立 app 路径写入 `.build/moku-landing/app-path.txt`。
 预览不配置自动断言、截图验收或验证报告，也不启动 Runtime 或真实模型。
 
@@ -22,7 +22,7 @@ python3 demos/moku-landing/verify_header.py --tag-states --output .build/tag-sta
 
 The replay reads the empty Inbox message from a window capture, adds an untagged project run and checks that the first card and its folder arrive together. It then assigns the folder’s name as a semantic tag. It clicks the folder and its sole child, then selects six tags with equal and nested member sets. The evidence directory contains the three state screenshots and `tag-states.json`.
 
-## Top-row Tag Space shortcuts
+## Top-row Tag Space input
 
 Build the current Debug package and run the mounted workspace replay in a
 macOS graphical session with an input source that provides both brackets on
@@ -35,8 +35,8 @@ python3 demos/moku-landing/verify_header.py --tag-space-keys --output .build/tag
 
 An isolated catalog presents project folders, a remembered folder tag and
 an initially offscreen Inbox tag. The replay posts window-local AppKit
-key events and checks both directions, both ends, visibility of the selected
-Inbox chip, mounted cards, remembered folder selection, modifier matching,
+bracket key events and checks the selected space stays in place. It activates the mounted
+space controls in both directions, checking the Inbox chip, its cards, the remembered folder selection,
 native field-editor and Settings priority, and single or empty rows.
 `source.json` identifies the revision and `tag-space-keys.json` records the
 key codes and checked steps. Physical input, other input sources and IME
@@ -73,9 +73,7 @@ while a task enters and leaves a wide viewport, as the viewport crosses the
 three-column boundary, when scrolling remains necessary, and when it grows again.
 Those Collection checks set the mounted workspace’s layout size directly so a
 2064×1212pt viewport can be measured on a smaller display.
-With `--keyboard`, the replay scrolls a column with each arrow key and opens the
-focused card with Return. It records both distances and the card identity in
-`overview-keyboard.json`. Optional captures show the isolated workspace.
+With `--keyboard`, the replay focuses a card, posts arrows and Return, and records the unchanged camera offset and route in `overview-keyboard.json`. Optional captures show the isolated workspace.
 
 ### Mark a tag as read
 
@@ -170,9 +168,9 @@ python3 tools/e2e/build.py --go ./scripts/go.sh --with-app
 python3 demos/moku-landing/verify_conversation.py --output .build/chief-conversation
 ```
 
-Run the same command with `--send-refresh` and a fresh output directory to exercise delayed sends. The replay holds its private Runtime during Return and during a compact send followed immediately by a right-click. The window checks outgoing accessibility rows with admission held, after receipt, and after the loopback peer releases Talk. A temporarily unavailable staged file exercises draft restoration and an explicit retry. The replay measures the vertical offset between the native face and the attachment button while running, with the rejection visible and after the compact retry finishes. Their centers must agree within one point. After Escape the replay waits for the folded Compose button to settle under the pointer, then opens it with one click. The window measures bottom following as the first user bubble appears, then scrolls back and compares the reading offset across the delayed replies. The replay checks that the typing bubble appears at the left edge below the messages after the Chief run starts, follows the bottom, and disappears on completion while the earlier reading position holds. `conversation-typing.mp4` and `conversation-typing.png` show the running window, and `conversation-typing-finished.png` shows the final reply. The final public page checks the persisted row count, text, attachment names and identities.
+Run the same command with `--send-refresh` and a fresh output directory to exercise delayed sends. The replay holds its private Runtime during a Send click and during a compact send followed immediately by a right-click. The window checks outgoing accessibility rows with admission held, after receipt, and after the loopback peer releases Talk. A temporarily unavailable staged file exercises draft restoration and an explicit retry. The replay measures the vertical offset between the native face and the attachment button while running, with the rejection visible and after the compact retry finishes. Their centers must agree within one point. After closing the composer the replay waits for the folded Compose button to settle under the pointer, then opens it with one click. The window measures bottom following as the first user bubble appears, then scrolls back and compares the reading offset across the delayed replies. The replay checks that the typing bubble appears at the left edge below the messages after the Chief run starts, follows the bottom, and disappears on completion while the earlier reading position holds. `conversation-typing.mp4` and `conversation-typing.png` show the running window, and `conversation-typing-finished.png` shows the final reply. The final public page checks the persisted row count, text, attachment names and identities.
 
-The first native visit of the layout and restart replay checks previously submitted messages and keyboard focus, types a Chinese message that wraps in the mounted editor, stages a PNG from disk and sends with Return. It observes the accepted text and filename, two consecutive Talk replies, and the unsent draft after closing and reopening. A second App and Runtime process reopen the same profile. Both visits compare ordered accessibility labels, individual dates and public content reads. Window screenshots show the resting bubbles and the transcript during a held left swipe in dark and light appearances. The replay checks the reading position and inspects the right edge for individual times. Escape dismisses the panel with its draft intact.
+The first native visit of the layout and restart replay checks previously submitted messages and keyboard focus, types a Chinese message that wraps in the mounted editor, stages a PNG from disk and clicks Send. It observes the accepted text and filename, two consecutive Talk replies, and the unsent draft after closing and reopening. A second App and Runtime process reopen the same profile. Both visits compare ordered accessibility labels, individual dates and public content reads. Window screenshots show the resting bubbles and the transcript during a held left swipe in dark and light appearances. The replay checks the reading position and inspects the right edge for individual times. Closing the panel keeps its draft intact.
 
 The replay uses a 1100×800-point window and the application minimum of 860×600. Before sending, it measures the space above the date and below the last bubble in a short exchange with a started-task receipt at both sizes. Each visit then measures a longer exchange with one-line and four-line drafts in both windows. In the smaller window it scrolls the messages above the draft. The send and restart JSON receipts record the window margins, panel, list and editor heights, the attachment bubble’s height and the gaps for both a speaker change and consecutive replies. The `conversation-small-*.png` captures show the compact window with each draft. Text recognition checks that the latest reply and the draft’s last line are both visible in the four-line capture.
 
