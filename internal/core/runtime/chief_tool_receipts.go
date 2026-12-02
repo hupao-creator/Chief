@@ -49,6 +49,40 @@ func recordChiefToolTarget(ctx context.Context, tx *store.Tx, thread, execution,
 	return tx.Put("thread:"+owner.ID, owner)
 }
 
+// A created child exists as soon as its shell transaction commits, even if the
+// initial send never reaches native admission. Preserve that identity without
+// claiming the input was delivered.
+func recordChiefToolChild(ctx context.Context, tx *store.Tx, thread string) error {
+	ref, ok := model.ChiefToolTargetFrom(ctx)
+	if !ok {
+		return nil
+	}
+	var owner model.ThreadRecord
+	found, err := tx.Get("thread:"+ref.Owner, &owner)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errors.New("Chief tool receipt owner missing")
+	}
+	err = ref.Update(&owner, false, func(target *model.ChiefToolTarget) error {
+		if target.ThreadID != "" && target.ThreadID != thread {
+			return errors.New("Chief tool receipt target changed")
+		}
+		if target.Status == model.ToolAccepted || target.Status == model.ToolRejected {
+			return errors.New("Chief tool target already settled")
+		}
+		target.ThreadID = thread
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	owner.Revision++
+	owner.UpdatedAt = max(owner.UpdatedAt, time.Now().UnixMilli())
+	return tx.Put("thread:"+owner.ID, owner)
+}
+
 // Record the reserved execution before crossing into the native adapter. Only
 // Runtime's proven untouched ErrExecutionEnded path may change that reservation.
 func (r *Runtime) sendChiefToolTarget(ctx, sendCtx context.Context, owner *threadHandle, request plugin.SendRequest, started bool) error {

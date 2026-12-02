@@ -815,6 +815,9 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 		if err := tx.Put("thread:"+id, record); err != nil {
 			return err
 		}
+		if err := recordChiefToolChild(ctx, tx, id); err != nil {
+			return err
+		}
 		if err := r.threadEvents(tx, nil, &record); err != nil {
 			return err
 		}
@@ -1063,6 +1066,9 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 						if !tx.Has("thread:" + id) {
 							return errors.New("thread disappeared during input admission")
 						}
+						if err := recordChiefToolTarget(ctx, tx, id, executionID, model.ToolAccepted, started); err != nil {
+							return err
+						}
 						source := "application"
 						var data any = input
 						if direct, _ := ctx.Value(userThreadInputKey{}).(bool); direct {
@@ -1119,7 +1125,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			case "codex", "claude", "pi", "opencode":
 				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
 			}
-			err = owner.native.Send(sendCtx, request)
+			err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
 			if err != nil {
 				diagnostics.End(ctx, "harness.send", err)
 			}
@@ -1138,7 +1144,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 				if err == nil {
 					executionID, started = nextID, true
 					request.ExecutionID = nextID
-					err = owner.native.Send(sendCtx, request)
+					err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
 				}
 			}
 		}
