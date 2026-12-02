@@ -96,6 +96,7 @@ const resetUUID = "(?i:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 const resetHash = "[0-9a-f]{64}"
 
 var resetPreviewFile = regexp.MustCompile("^" + resetHash + `\.preview$`)
+var resetPreviewTemp = regexp.MustCompile(`^\.` + resetUUID + `\.tmp$`)
 
 // Select storage by its writer's namespace. Never enumerate workspace roots,
 // registry values, attachment source paths, external agent homes or siblings.
@@ -184,7 +185,7 @@ func resetPaths(root *os.Root, state string) ([]resetEntry, error) {
 					if filepath.Dir(name) == pluginGit && strings.EqualFold(item.Name(), "worktrees") {
 						return fmt.Errorf("Git worktree registry inside managed storage at %s", name)
 					}
-					if g.directory == "client-drafts" && name != path && (filepath.Dir(name) != path || !item.Type().IsRegular() || !resetPreviewFile.MatchString(item.Name())) {
+					if g.directory == "client-drafts" && name != path && (filepath.Dir(name) != path || !item.Type().IsRegular() || (!resetPreviewFile.MatchString(item.Name()) && !resetPreviewTemp.MatchString(item.Name()))) {
 						return fmt.Errorf("unexpected contents inside draft previews at %s", name)
 					}
 					// Each transfer or attachment bucket contains a single copy.
