@@ -34,7 +34,12 @@ final class NativeExecutionDockPlacement {
 
     private var column: Column?
     var frame: CGRect? { column?.frame }
-    func frame(in width: CGFloat) -> CGRect? { column?.frame(in: width) }
+    func frame(in width: CGFloat, for threadID: JSONText?) -> CGRect? {
+        // A Report column belongs to its reading route and can host several
+        // source Threads. Agent and continuation columns have a specific owner.
+        guard let threadID, self.threadID == nil || self.threadID == threadID else { return nil }
+        return column?.frame(in: width)
+    }
     private(set) var threadID: JSONText?
     private(set) var dragging = false
     private(set) var travelRevision = 0

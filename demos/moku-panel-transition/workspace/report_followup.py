@@ -8,7 +8,7 @@ import sys
 import time
 import uuid
 
-from capture import DEMO, ROOT, Session, completed, declared_tools, find_tool, lease, native_lease, save, sha256, wait_for
+from capture import DEMO, ROOT, Session, completed, declared_tools, find_tool, lease, native_lease, save, send, sha256, wait_for
 from collection import enable_agent
 
 sys.path.insert(0, str(ROOT / "tools/verification"))
@@ -24,11 +24,13 @@ def capture(runtime, output, scenarios):
 
     session = Session(runtime, output, uuid.uuid4().hex, log)
     replay = NativeReplay(ROOT, "ReportFollowup", "com.chief.replay.offscreen-report")
-    reference = {}
+    references = []
+    switching = "report-switch" in scenarios
     try:
         workspace = Path(__file__).parent
         replay.compile([workspace / "ReadingPanelClose.swift", workspace / "ReportFollowup.swift",
-                        DEMO / "CollapseCapture.swift", DEMO / "ReplaySendButton.swift", workspace / "ReportIdentity.swift", workspace / "TagReturn.swift"])
+                        DEMO / "CollapseCapture.swift", DEMO / "ReplaySendButton.swift", workspace / "ReportIdentity.swift", workspace / "TagReturn.swift",
+                        workspace / "ReportExecutionSwitch.swift", ROOT / "demos/execution-overscroll/ReplayWheel.swift"])
         save(output / "build.json", {"captureHostSHA256": sha256(replay.executable), "runtimeSHA256": sha256(runtime),
             "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "productionDiff": subprocess.check_output(["git", "diff", "HEAD", "--", "app/macos/Sources"], cwd=ROOT, text=True)})
@@ -36,7 +38,7 @@ def capture(runtime, output, scenarios):
         session.start()
         session.configure()
         peer = session.peer
-        peer.count = 1
+        peer.count = 2 if switching else 1
         peer.title = lambda _: "Review the Overview measurements"
         peer.body = lambda _: "The previous execution completed its review."
         respond = peer.respond
@@ -50,7 +52,7 @@ def capture(runtime, output, scenarios):
                     return peer.response_events("Report complete.", None)
                 args = {"title": "Overview measurements", "emoji": "📊", "shortDescription": "Read the source and follow up.",
                         "html": "<h1>Overview measurements</h1><p>The previous execution reviewed the Overview measurements. Its result is open in the right-hand column.</p>",
-                        "coverHTML": "<p>Overview measurements</p>", "relatedExecutions": [reference]}
+                        "coverHTML": "<p>Overview measurements</p>", "relatedExecutions": references}
                 return peer.response_events("", {"type": "function_call", "call_id": "report_measurements", "name": create[0],
                     "namespace": create[1], "arguments": json.dumps(args)})
             metadata = request.get("text", {}).get("format", {}).get("schema")
@@ -69,11 +71,19 @@ def capture(runtime, output, scenarios):
 
         peer.respond = report_response
         session.runtime.invoke("moku:submit", [{"input": {"parts": [{"kind": "text",
-            "text": "BENCHMARK CREATE 1 completed task. E2E " + session.nonce}]}}])
-        wait_for(lambda: peer.receipts, lambda refs: len(refs) == 1, 60)
+            "text": f"BENCHMARK CREATE {peer.count} completed tasks. E2E " + session.nonce}]}}])
+        wait_for(lambda: peer.receipts, lambda refs: len(refs) == peer.count, 60)
         thread = peer.receipts["bench_create_01"]["threadId"]
         execution = completed(session, thread)["observation"]["latestExecution"]["executionId"]
-        reference.update(threadId=thread, executionId=execution)
+        references.append(dict(threadId=thread, executionId=execution))
+        extra = []
+        if switching:
+            successor = send(session, thread, execution, "BENCH ITEM 01: E2E FOLLOWUP " + session.nonce)["executionId"]
+            completed(session, thread, successor)
+            neighbor = peer.receipts["bench_create_02"]["threadId"]
+            neighbor_run = completed(session, neighbor)["observation"]["latestExecution"]["executionId"]
+            references.append(dict(threadId=neighbor, executionId=neighbor_run))
+            extra = [successor, neighbor, neighbor_run]
         if "tag-return" in scenarios:
             peer.tagged_ids = {thread}
             enable_agent(session, "tag", True)
@@ -86,15 +96,19 @@ def capture(runtime, output, scenarios):
         enable_agent(session, "report", False)
         for scenario in scenarios:
             process = session.spawn([replay.executable, session.profile, reports[0]["ref"]["threadId"],
-                                     thread, execution, scenario], "report")
+                                     thread, execution, scenario, *extra], "report")
             if process.wait(timeout=95):
                 raise RuntimeError((session.root / "report.txt").read_text()[-3000:])
             shutil.copytree(replay.application.parent / scenario, output / scenario)
+            if scenario == "report-switch":
+                directory = output / scenario
+                subprocess.run([sys.executable, DEMO / "check_workspace_folds.py", directory / "window.mp4",
+                                directory / "positions.csv", "--report-switch"], check=True)
     finally:
         cleanup = session.close()
         save(output / "cleanup.json", cleanup)
         replay.close()
-        if not cleanup["ok"]:
+        if not cleanup["ok"] and sys.exc_info()[0] is None:
             raise RuntimeError(f"Isolated replay cleanup failed: {cleanup}")
 
 
@@ -104,11 +118,14 @@ if __name__ == "__main__":
     parser.add_argument("--runtime", type=Path, default=ROOT / ".build/e2e/chief-runtime")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--identity", action="store_true", help="record Report entry, Close and interrupted Close")
+    mode.add_argument("--switch-executions", action="store_true", help="page between runs and check the visible Chief Bar on every frame")
     mode.add_argument("--tag-return", action="store_true", help="record Overview filters during Report Close and reopen")
     args = parser.parse_args()
     with lease(), native_lease():
         scenarios = ["report-send"]
-        if args.tag_return:
+        if args.switch_executions:
+            scenarios = ["report-switch"]
+        elif args.tag_return:
             scenarios = ["tag-return", "tag-return-reduced"]
         elif args.identity:
             scenarios = ["identity", "identity-reduced"]

@@ -65,7 +65,11 @@ public final class NativeReportSidecardPresentation {
     // The previous execution still owns its draft until the new input is admitted.
     public private(set) var pageVisit = UUID()
     public private(set) var edgeDirection: NativeReportExecutionDirection?
-    public var composerExecution: ApplicationExecutionRef? { connection?.source ?? inputExecution }
+    public var composerExecution: ApplicationExecutionRef? {
+        // Reserve the selected column while its new reader is preparing.
+        // A settled reader owns its exact input, including an unavailable run.
+        connection?.source ?? (executionReady ? inputExecution : selectedExecution)
+    }
 
     public func beginConnection(request: UUID, from source: ApplicationExecutionRef, harness: String, text: String) {
         guard inputExecution == source, inputReady, executionReady, active == .relatedExecutions,

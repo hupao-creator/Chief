@@ -42,7 +42,8 @@ private final class ReportIdentityPanel: NSPanel {
     static func capture() async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
-        guard args.count == 6, let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
+        guard args.count == 6 || (args.count == 9 && args[5] == "report-switch"),
+              let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
             throw PluginContractError("Expected an isolated profile, Report, Thread and completed execution")
         }
         let profile = URL(fileURLWithPath: args[1])
@@ -74,6 +75,12 @@ private final class ReportIdentityPanel: NSPanel {
         try await wait("Initial catalog did not mount") { model.hasInitialContent && host.scene.overviewVisible }
         let report = ApplicationThreadRef(threadID: JSONText(args[2]), typeID: "report.document")
         let source = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[3]), typeID: "agent"), executionID: JSONText(args[4]))
+        if args.count == 9 {
+            let current = ApplicationExecutionRef(thread: source.thread, executionID: JSONText(args[6]))
+            let neighbor = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[7]), typeID: "agent"), executionID: JSONText(args[8]))
+            try await recordSwitches(window: panel, host: host, report: report, previous: source, current: current, neighbor: neighbor)
+            return
+        }
         if args[5].hasPrefix("tag-return") || args[5].hasPrefix("identity") {
             if args[5].hasPrefix("tag-return") {
                 try await recordTagReturn(window: panel, host: host, report: report, scenario: args[5])
