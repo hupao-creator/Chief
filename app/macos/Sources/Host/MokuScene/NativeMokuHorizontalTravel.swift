@@ -60,8 +60,8 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     @Environment(\.nativeMokuHorizontalTravel) private var handle
     func makeNSView(context: Context) -> NSView { NSView() }
     func updateNSView(_ view: NSView, context: Context) {
-        if let history { handle?.view?.configureHistory(history) }
-        if let settings { handle?.view?.configureSettings(settings.0, state: settings.1) }
+        let departure = history.flatMap { handle?.view?.configureHistory($0) }
+        if let settings { handle?.view?.configureSettings(settings.0, state: settings.1, openingFrom: departure) }
         handle?.view?.configure(destination: destination, hitRects: hitRects, onSettled: onSettled)
     }
 }
@@ -126,13 +126,13 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
         if surface.frame != frame { surface.frame = frame }
     }
 
-    func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState) {
+    func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState, openingFrom departure: NativeSettingsSeat.Pose?) {
         state.settingsReveal = settingsReveal
-        if let hosting { settingsReveal.update(seat, hosting: hosting, state: state) }
+        if let hosting { settingsReveal.update(seat, hosting: hosting, state: state, openingFrom: departure) }
     }
 
-    func configureHistory(_ seat: NativeMokuHistorySeat) {
-        if let hosting { historyReveal.update(seat, hosting: hosting) }
+    func configureHistory(_ seat: NativeMokuHistorySeat) -> NativeSettingsSeat.Pose? {
+        hosting.flatMap { historyReveal.update(seat, hosting: $0) }
     }
 
     func configure(destination next: NativeMokuHorizontalDestination, hitRects: [CGRect],

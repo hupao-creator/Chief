@@ -7,7 +7,7 @@ import ScreenCaptureKit
 import SwiftUI
 @testable import ChiefUI
 
-@MainActor @Observable private final class RouteState {
+@MainActor @Observable final class RouteState {
     let scene = NativeMokuSceneState()
     let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }))
     let settings = NativeSettingsModel(settings: .object([:]), revision: 0,
@@ -16,6 +16,7 @@ import SwiftUI
     var request: PublicInteraction?
     var responses: [HarnessRespondRequest] = []
     var replyKey: JSONText?
+    var running = false
     init() {
         scene.setComposerContext(draft, opensInput: false, autofocus: false)
     }
@@ -26,11 +27,12 @@ import SwiftUI
     }
 }
 
-private struct RoutePanel: View {
+struct RoutePanel: View {
     let model: RouteState
     var body: some View {
         NativeMokuScene(state: model.scene) { Color(white: 0.9) } dock: {
-            NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture", mode: .idle,
+            NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture",
+                mode: model.running ? .running : .idle, running: model.running,
                 replyKey: model.replyKey,
                 interaction: model.intervention.map { intervention in
                     AnyView(NativeMokuDockInteractionPanel(intervention: intervention, disabled: false) { response in

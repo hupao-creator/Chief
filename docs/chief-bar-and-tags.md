@@ -38,7 +38,7 @@ The chat panel stays dark in both Mac appearances. Type a follow-up in the field
 
 Click a project folder or an Inbox tag in the top row. The button you choose lights up and the cards below change. In the clip, clicking **股票行情** (stock prices) brings up a stock quote task. Clicking **天气预报** (weather forecast) brings back the weekend forecast.
 
-You can click a folder or tag while a compact reply or the Chief conversation is visible. The cards switch and the message stays visible. Click an empty part of Overview to dismiss it.
+You can click a folder or tag while a compact reply or the Chief conversation is visible. The cards switch and the message stays visible. Click an empty part of Overview to dismiss it. The bar folds back around Chief’s eyes.
 
 ![The pointer clicks the stock prices tag and then the weather forecast tag. The card changes to match each selection.](images/overview-top-tags.gif)
 

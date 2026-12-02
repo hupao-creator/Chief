@@ -6,30 +6,36 @@ import SwiftUI
 /// All frames use the Dock host's flipped coordinate space. The reader and
 /// composer already have their measured destination layout when a visit opens.
 struct NativeMokuHistorySeat: Equatable {
+    enum Row: Equatable {
+        case compact, input
+        case notice(CGSize)
+    }
     var visit: UUID?
-    var inputExpanded: Bool
+    var row: Row
     var reading: Bool
     var shell: CGRect
     var face: CGPoint
     var viewport: CGSize
-    var accessory: CGRect?
+    var outsideInk: [CGRect]
     var available: Bool
     var usesBarMaterial: Bool
     var opaque: Bool
     var hovered: Bool
+
+    var pose: NativeSettingsSeat.Pose { .init(shell: shell, face: face) }
 }
 
 @MainActor final class NativeMokuHistoryReveal {
     private let material: NativeMokuBarMaterial
     private let aperture = CALayer()
     private let opening = CALayer()
-    private let accessory = CALayer()
+    private let outsideInk = CAShapeLayer()
     private weak var content: CALayer?
     private weak var face: CALayer?
     weak var editorInk: NativeMokuInkMask.Surface?
     private weak var editorLayer: CALayer?
     private let editorAperture = CALayer()
-    private var departure: (shell: CGRect, face: CGPoint)?
+    private var departure: NativeSettingsSeat.Pose?
     private var previous: NativeMokuHistorySeat?
     private var sequence = 0
     private(set) var active = false
@@ -38,42 +44,43 @@ struct NativeMokuHistorySeat: Equatable {
     init(material: NativeMokuBarMaterial) {
         self.material = material
         aperture.addSublayer(opening)
-        aperture.addSublayer(accessory)
-        for layer in [opening, accessory] {
-            layer.backgroundColor = CGColor(gray: 0, alpha: 1)
-            layer.cornerCurve = .continuous
-        }
+        aperture.addSublayer(outsideInk)
+        opening.backgroundColor = CGColor(gray: 0, alpha: 1)
+        opening.cornerCurve = .continuous
     }
 
-    func update(_ next: NativeMokuHistorySeat, hosting: NSView) {
-        guard previous != next, let rendered = hosting.layer else { return }
+    func update(_ next: NativeMokuHistorySeat, hosting: NSView) -> NativeSettingsSeat.Pose? {
+        guard previous != next, let rendered = hosting.layer else { return nil }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         material.place(in: next.shell, hosting: hosting, enabled: next.usesBarMaterial, opaque: next.opaque, hovered: next.hovered)
         let old = previous
         previous = next
+        // The hosting layer also draws the voice orb, running dots and
+        // intervention panel. Their own entrances continue outside the shell.
+        if old?.outsideInk != next.outsideInk {
+            let path = CGMutablePath()
+            for rect in next.outsideInk { path.addRect(rect) }
+            outsideInk.path = path
+        }
         guard let old, old.available && next.available, old.viewport == next.viewport,
-              !old.shell.isEmpty, !next.shell.isEmpty, old.visit != next.visit || old.inputExpanded != next.inputExpanded || active && old.shell != next.shell else {
+              !old.shell.isEmpty, !next.shell.isEmpty, old.visit != next.visit || old.row != next.row || active && old.shell != next.shell else {
+            let handoff = old.flatMap { seat in
+                seat.available && !next.available && seat.viewport == next.viewport ? displayedPose(for: seat) : nil
+            }
             if active && (old?.viewport != next.viewport || !next.available) { stop() }
-            return
+            return handoff
         }
         // The previous track can still be on screen when Escape or another
         // secondary press arrives. Start the next leg at its displayed bounds.
-        let source = active ? opening.presentation()?.frame ?? old.shell : old.shell
-        var sourceFace = old.face
-        if active, let departure {
-            let width = old.shell.width - departure.shell.width
-            let height = old.shell.height - departure.shell.height
-            let t = abs(width) >= abs(height) && width != 0 ? (source.width - departure.shell.width) / width
-                : height != 0 ? (source.height - departure.shell.height) / height : 1
-            sourceFace = CGPoint(x: departure.face.x + (old.face.x - departure.face.x) * t,
-                                 y: departure.face.y + (old.face.y - departure.face.y) * t)
-        }
+        let pose = displayedPose(for: old)
+        let source = pose.shell
+        let sourceFace = pose.face
         stop()
-        guard source != next.shell else { return }
+        guard source != next.shell else { return nil }
 
-        departure = (source, sourceFace)
+        departure = pose
         let token = sequence
         let spring = Spring.smooth(duration: NativeMokuCapsuleLayout.overviewExpansionDuration)
         let duration = next.reading ? NativeReadingPageTiming.duration : max(NativeMokuCapsuleLayout.overviewExpansionDuration, spring.settlingDuration)
@@ -107,16 +114,11 @@ struct NativeMokuHistorySeat: Equatable {
             ("position", frames.map { CGPoint(x: $0.midX, y: $0.midY) }),
             ("cornerRadius", frames.map { min(NativeMokuCapsuleLayout.cornerRadius, $0.height / 2, $0.width / 2) })
         ])
-        if let orb = next.accessory {
-            accessory.frame = orb
-            accessory.cornerRadius = orb.height / 2
-            accessory.isHidden = false
-        } else { accessory.isHidden = true }
         rendered.mask = aperture
         material.animate(frames: frames, fittedTo: next.shell, hosting: hosting, animation: animation)
         // The eyes cross the attachment seat while the editor is already legible.
         // Reveal artwork to their right without delaying the text or the Send seat.
-        if next.inputExpanded, next.visit == nil, !next.reading,
+        if next.row == .input, next.visit == nil, !next.reading,
            let editor = editorInk {
             let layer = editor.fill
             let width = max(editor.bounds.width, next.shell.width)
@@ -142,6 +144,22 @@ struct NativeMokuHistorySeat: Equatable {
             ], additive: true)
         }
         CATransaction.commit()
+        return nil
+    }
+
+    func seat(in viewport: CGSize) -> NativeMokuHistorySeat? {
+        previous?.viewport == viewport ? previous : nil
+    }
+
+    private func displayedPose(for seat: NativeMokuHistorySeat) -> NativeSettingsSeat.Pose {
+        guard active, let departure else { return seat.pose }
+        guard let frame = opening.presentation()?.frame else { return departure }
+        let width = seat.shell.width - departure.shell.width
+        let height = seat.shell.height - departure.shell.height
+        let t = abs(width) >= abs(height) && width != 0 ? (frame.width - departure.shell.width) / width
+            : height != 0 ? (frame.height - departure.shell.height) / height : 1
+        return .init(shell: frame, face: CGPoint(x: departure.face.x + (seat.face.x - departure.face.x) * t,
+                                                 y: departure.face.y + (seat.face.y - departure.face.y) * t))
     }
 
     private func characterFace(in view: NSView) -> NSView? {

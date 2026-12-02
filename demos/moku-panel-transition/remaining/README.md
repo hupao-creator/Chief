@@ -12,6 +12,37 @@ current Debug product and mounts the production eye layers and Dock in isolated,
 non-key panels. Each visit records its PID, the foreground application and the
 collector and executable fingerprints.
 
+## Notice exits
+
+Record the production Dock in a 720 × 360-point Overview window and analyze
+the movies with Python, OpenCV and NumPy. Capture requests up to 120 samples
+per second so the recorder can accept consecutive display updates.
+
+```sh
+python3 demos/moku-panel-transition/remaining/run.py .build/notice-exits notice-exit
+python3 demos/moku-panel-transition/remaining/check_notice_exit.py .build/notice-exits/notice-exit
+```
+
+The fixture posts an outside click over a multiline Talk, lets a started dispatch
+reach its ten-second deadline, and opens the editor over each kind of notice.
+It also replaces Talk with a dispatch or a permission request, opens Settings,
+and redirects a folding notice into the editor or Settings. The operation data
+and permission request are local fixtures.
+
+The checker measures the shell and the resident eyes in every recorded frame.
+It requires eye pairs in at least 85% of frames and steps below 45 points on
+each axis. The three colored running dots must appear below the Bar during the
+expiry fold, and the permission panel must become visible during its fold.
+Each leg with a change
+in size needs at least six distinct sizes and no step of half its travel. A
+single-line Talk and the editor must fit the same shell. The outgoing lettering
+must pass through intermediate contrast at its original position. On entry to
+the editor, the old and new text must each fade through that seat with no
+overlap above 15% of their settled contrast. The movies and `notice-exit.json`
+retain the window images, bounds and contrast samples.
+
+## Other visits
+
 - `eyes` compares the compact expression layers with the original renderer at matched phases
   and during main-thread holds. It also holds the main thread across a three-expression
   reversal and an expression that overlaps a scheduled blink, and checks for distinct

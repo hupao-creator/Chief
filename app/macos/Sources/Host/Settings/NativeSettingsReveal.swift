@@ -40,7 +40,7 @@ struct NativeSettingsSeat: Equatable {
         aperture.cornerCurve = .continuous
     }
 
-    func update(_ next: NativeSettingsSeat, hosting: NSView, state: NativeMokuSceneState) {
+    func update(_ next: NativeSettingsSeat, hosting: NSView, state: NativeMokuSceneState, openingFrom departure: NativeSettingsSeat.Pose?) {
         let old = previous
         guard old != next else { return }
         previous = next
@@ -69,7 +69,7 @@ struct NativeSettingsSeat: Equatable {
            next.expanded || old.bar == next.bar { return }
         let oldLayout = destination ?? next
         let displayed = active ? displayedPose(in: oldLayout) : nil
-        let source = displayed ?? old?.pose ?? next.bar
+        let source = displayed ?? departure ?? old?.pose ?? next.bar
         let ink = page?.ink?.presentation()?.opacity ?? (next.expanded ? 0 : 1)
         let fill = page?.fill.presentation()?.opacity ?? (next.expanded ? 0 : 1)
         stop()

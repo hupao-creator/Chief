@@ -135,14 +135,15 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
     private let delegate: CollapseRecordingDelegate
     private var calibration: NSView?
 
-    init(window: NSWindow, folder: String, pixels: CGSize? = nil, codec: AVVideoCodecType = .h264, continuousSamples: Bool = false) async throws {
+    init(window: NSWindow, folder: String, pixels: CGSize? = nil, codec: AVVideoCodecType = .h264,
+         continuousSamples: Bool = false, framesPerSecond: Int32 = 60) async throws {
         directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(folder)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         delegate = CollapseRecordingDelegate()
         (stream, recording) = try await Self.prepareRecording(
             windowID: CGWindowID(window.windowNumber),
             pixels: pixels ?? CGSize(width: window.frame.width * 2, height: window.frame.height * 2),
-            url: directory.appendingPathComponent("window.mp4"), codec: codec, delegate: delegate)
+            url: directory.appendingPathComponent("window.mp4"), codec: codec, framesPerSecond: framesPerSecond, delegate: delegate)
         if continuousSamples, let content = window.contentView {
             // ScreenCaptureKit coalesces an unchanged window. Animate an unused
             // corner so both lanes have independent samples even after settling.
@@ -171,7 +172,8 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
 
     // ScreenCaptureKit can synchronously evaluate trust while attaching the movie output.
     @concurrent nonisolated private static func prepareRecording(
-        windowID: CGWindowID, pixels: CGSize, url: URL, codec: AVVideoCodecType, delegate: CollapseRecordingDelegate
+        windowID: CGWindowID, pixels: CGSize, url: URL, codec: AVVideoCodecType, framesPerSecond: Int32,
+        delegate: CollapseRecordingDelegate
     ) async throws -> sending (SCStream, SCRecordingOutput) {
         let shareable = try await SCShareableContent.currentProcess
         guard let ownWindow = shareable.windows.first(where: { $0.windowID == windowID }) else {
@@ -180,7 +182,7 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
         let config = SCStreamConfiguration()
         config.width = Int(pixels.width)
         config.height = Int(pixels.height)
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: framesPerSecond)
         config.showsCursor = false
         config.ignoreShadowsSingleWindow = true
         let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: ownWindow), configuration: config, delegate: nil)
