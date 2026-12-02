@@ -176,6 +176,9 @@ pending intervention takes its ordinary priority over the retained composer.
 the modal visit. The resident Dock fits the underlying Bar to the current viewport
 while the live page keeps its expanded layout. [NativeSettingsReveal](NativeSettingsReveal.swift)
 moves the resident material, page aperture and unscaled face on one spring.
+When a notice is on screen, the Bar keeps its layout while the form mounts.
+If the notice is already folding, Settings takes over at the displayed shell
+and eye positions when the form is fitted.
 The eye seat converts the host's motion to its own layer coordinates. The
 charcoal fill, rim and shadow stay on the Bar through the frame that retires the page.
 The 420 ms smooth spring drives the shell while the live form fades in over

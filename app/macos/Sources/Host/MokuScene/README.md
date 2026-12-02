@@ -446,7 +446,19 @@ is a maximum inside a flexible, leading-aligned document, so persistent scroller
 cannot expand it past the control row.
 
 
-Each compact notice keeps its live text and links under its own opacity mask. On replacement the outgoing view fades for 60ms. The incoming dispatch fades in over the next 60ms, or over 110ms for Talk. Only the incoming message accepts input.
+Each compact notice keeps its live text and links under its own opacity mask.
+On dismissal, expiry or replacement, the outgoing row holds its fitted size and
+fades for 60ms from the display transaction. It releases its text when the
+compositor finishes the fade. A replacement dispatch fades in over the next
+60ms, or over 110ms for Talk. Only the current message accepts input.
+
+The notice, compact Bar and editor share one Core Animation surface. The shell
+and eyes move from their displayed positions when a notice gives way to another
+row, including when the user opens input during a fold. A one-line Talk can
+give way to the editor at the same size. Its text fades before the input appears.
+Settings holds the displayed shell while its page is being fitted. The permission
+panel and running dots can appear outside the moving shell.
+[Notice exit replay](../../../../../demos/moku-panel-transition/remaining/README.md#notice-exits)
 
 The compact Talk shell adds 9 points above and below its measured content.
 Inline links include their own clearance within the text line. Short messages

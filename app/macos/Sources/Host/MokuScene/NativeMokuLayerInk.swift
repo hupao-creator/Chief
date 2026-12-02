@@ -11,11 +11,13 @@ struct NativeMokuInkMask: NSViewRepresentable {
     var easeOut = false
     var appearsFromClear = false
     var overviewEditor = false
+    var onFadeOut: (@MainActor () -> Void)?
     @Environment(\.nativeMokuHorizontalTravel) private var travel
 
     final class Surface: NSView {
         let fill = CALayer()
         private var target: Float?
+        private var generation = 0
 
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -39,19 +41,33 @@ struct NativeMokuInkMask: NSViewRepresentable {
             guard target != value else { return }
             let start = target == nil ? (mask.appearsFromClear ? 0 : value) : fill.presentation()?.opacity ?? target ?? value
             target = value
+            generation += 1
             CATransaction.begin()
             CATransaction.setDisableActions(true)
+            if value == 0, let onFadeOut = mask.onFadeOut {
+                let token = generation
+                CATransaction.setCompletionBlock { [weak self] in
+                    Task { @MainActor in
+                        if self?.generation == token { onFadeOut() }
+                    }
+                }
+            }
             fill.removeAnimation(forKey: "chief.ink")
             fill.opacity = value
             if start != value, mask.duration > 0 {
                 let fade = CABasicAnimation(keyPath: "opacity")
                 fade.fromValue = start
                 fade.toValue = value
-                fade.beginTime = fill.convertTime(CACurrentMediaTime(), from: nil) + mask.delay
+                // Mounting the next page can delay the display transaction. Start
+                // both the wait and fade when this animation reaches the compositor.
+                fade.beginTime = mask.delay
                 fade.fillMode = .backwards
                 fade.duration = mask.duration
                 fade.timingFunction = CAMediaTimingFunction(name: mask.easeOut ? .easeOut : .easeInEaseOut)
-                fill.add(fade, forKey: "chief.ink")
+                let sequence = CAAnimationGroup()
+                sequence.duration = mask.delay + mask.duration
+                sequence.animations = [fade]
+                fill.add(sequence, forKey: "chief.ink")
             }
             CATransaction.commit()
         }
@@ -94,7 +110,7 @@ struct NativeMokuMessageInk<Artwork: View>: View {
     @State private var entries: [Entry] = []
 
     var body: some View {
-        ZStack(alignment: .leading) {
+        ZStack(alignment: .bottom) {
             ForEach(entries) { entry in
                 let visible = entry.message == message
                 artwork(entry.message, entry.size)
@@ -102,28 +118,21 @@ struct NativeMokuMessageInk<Artwork: View>: View {
                     .mask {
                         NativeMokuInkMask(opacity: visible ? 1 : 0,
                             duration: visible && entry.message.dispatch == nil ? 0.11 : 0.060,
-                            delay: visible ? 0.060 : 0, appearsFromClear: true)
+                            delay: visible ? 0.060 : 0, appearsFromClear: true,
+                            onFadeOut: { entries.removeAll { $0.id == entry.id } })
                     }
                     .allowsHitTesting(visible)
                     .accessibilityHidden(!visible)
                     .transition(.identity)
             }
         }
-        .onChange(of: message, initial: true) { previous, next in
-            var pair = entries.filter { $0.message == previous || $0.message == next }
-            if let next, !pair.contains(where: { $0.message == next }) {
-                pair.append(Entry(id: UUID(), message: next, size: size))
+        .onChange(of: message, initial: true) { _, next in
+            if let next, !entries.contains(where: { $0.message == next }) {
+                entries.append(Entry(id: UUID(), message: next, size: size))
             }
-            entries = pair
         }
         .onChange(of: size) { _, size in
             if let index = entries.firstIndex(where: { $0.message == message }) { entries[index].size = size }
-        }
-        .task(id: message) {
-            do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
-            if entries.contains(where: { $0.message != message }) {
-                entries.removeAll { $0.message != message }
-            }
         }
     }
 }

@@ -7,7 +7,7 @@ import ScreenCaptureKit
 import SwiftUI
 @testable import ChiefUI
 
-@MainActor @Observable private final class RouteState {
+@MainActor @Observable final class RouteState {
     let scene = NativeMokuSceneState()
     let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }))
     let settings = NativeSettingsModel(settings: .object([:]), revision: 0,
@@ -16,6 +16,7 @@ import SwiftUI
     var request: PublicInteraction?
     var responses: [HarnessRespondRequest] = []
     var replyKey: JSONText?
+    var running = false
     init() {
         scene.setComposerContext(draft, opensInput: false, autofocus: false)
     }
@@ -26,11 +27,12 @@ import SwiftUI
     }
 }
 
-private struct RoutePanel: View {
+struct RoutePanel: View {
     let model: RouteState
     var body: some View {
         NativeMokuScene(state: model.scene) { Color(white: 0.9) } dock: {
-            NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture", mode: .idle,
+            NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture",
+                mode: model.running ? .running : .idle, running: model.running,
                 replyKey: model.replyKey,
                 interaction: model.intervention.map { intervention in
                     AnyView(NativeMokuDockInteractionPanel(intervention: intervention, disabled: false) { response in
@@ -127,8 +129,8 @@ private struct RoutePanel: View {
     let opener = try await button("moku-open-input", press: true)
     try check(opener.count == 1 && opener[0]["press"] == "0", "Open Chief input")
     // Deliver the first character once, before polling the responder.
-    func key(_ text: String, code: UInt16) {
-        panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+    func key(_ text: String, code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
+        panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
             context: nil, characters: text, charactersIgnoringModifiers: text.lowercased(),
             isARepeat: false, keyCode: code)!)
@@ -136,15 +138,14 @@ private struct RoutePanel: View {
     key("Z", code: 6)
     try await until("First key after intervention") { draft.text == "Z" && panel.firstResponder is NSTextView }
     let editor = panel.firstResponder as! NSTextView
-    key("\r", code: 36)
-    try await until("Return inserts a newline in the open input") { scene.inputOpen && draft.text == "Z\n" }
-    key("\u{1B}", code: 53)
-    try check(scene.inputOpen && draft.text == "Z\n", "Escape routed the composer away")
+    key("\r", code: 36, modifiers: .command)
+    try await until("Command-Return inserts a newline in the open input") { scene.inputOpen && draft.text == "Z\n" }
     editor.insertText("🌲字", replacementRange: editor.selectedRange())
     editor.setSelectedRange(NSRange(location: 2, length: 2))
     try record("first-key-selection", ["selection": NSStringFromRange(editor.selectedRange())])
 
-    scene.setInputOpen(false)
+    key("\u{1B}", code: 53)
+    try await until("Escape folded the input and preserved the draft") { !scene.inputOpen && draft.text == "Z\n🌲字" }
     try await pause(70)
     scene.toggleInput(focusOnOpening: true)
     try await until("Same editor on reversal") { panel.firstResponder === editor }

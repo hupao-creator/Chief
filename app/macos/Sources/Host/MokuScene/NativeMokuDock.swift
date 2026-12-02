@@ -452,7 +452,8 @@ public struct NativeMokuDock: View {
             let rowHeight = state.settingsFitted ? NativeMokuCapsuleLayout.idleSize.height : barHeight
             let readerLimit = CGSize(width: editorWidth, height: max(0,
                 min(maximumConversationHeight, dockViewport.height * 0.96, frame.height) - composerRowHeight))
-            let admitsShellMotion = !immediate && !state.settingsOpen && !state.dockCovered && displayedMessage == nil && readingInputAnimation == nil
+            let preparingSettings = state.settingsOpen && !state.settingsFitted && !state.settingsClosing
+            let admitsShellMotion = !immediate && (!state.dockCovered || preparingSettings) && readingInputAnimation == nil
             // Fit the underlying row even while the page is mounted. A resize or
             // a changed notification can give it a different seat on return.
             let conversationHeight = barShowsConversation ? min(conversationContentHeight, readerLimit.height) : 0
@@ -461,9 +462,17 @@ public struct NativeMokuDock: View {
             let barScale = landing && !rowExpanded && frame.width > 0 && frame.height > 0
                 ? min(NativeMokuCapsuleLayout.landingScale, frame.width / max(1, barSurface.width), frame.height / max(1, barSurface.height)) : 1
             let placedBar = barSurface.insetBy(dx: barSurface.width * (1 - barScale) / 2, dy: barSurface.height * (1 - barScale) / 2)
-            let surface = state.settingsFitted ? settingsFrame : barSurface
-            let placedSurface = state.settingsFitted ? settingsFrame : placedBar
-            let residentScale = state.settingsFitted ? 1 : barScale
+            // A Settings press can dismiss a notice before the page is fitted.
+            // Keep the previous layout while the page mounts. Any running fold
+            // can then hand Settings its displayed pose when the page is ready.
+            let departure = preparingSettings ? travelHost?.view?.historyReveal.seat(in: geometry.size) : nil
+            let row: NativeMokuHistorySeat.Row = if let departure { departure.row }
+                else if barMessage != nil { .notice(barSurface.size) }
+                else { rowExpanded ? .input : .compact }
+            let heldShell = departure?.shell.offsetBy(dx: placedBar.midX - geometry.size.width / 2, dy: 0)
+            let surface = state.settingsFitted ? settingsFrame : heldShell ?? barSurface
+            let placedSurface = state.settingsFitted ? settingsFrame : heldShell ?? placedBar
+            let residentScale = state.settingsFitted || heldShell != nil ? 1 : barScale
             let panel = NativeMokuCapsuleLayout.panel(in: viewport, above: placedSurface,
                                                      question: interactionIsQuestion)
             let accessory = voice?.phase.connected == true && !state.settingsOpen
@@ -484,9 +493,11 @@ public struct NativeMokuDock: View {
                 face: CGPoint(x: placedBar.minX + barCenter.x * barScale - destination.offset,
                               y: placedBar.minY + barCenter.y * barScale))
             let header = CGPoint(x: NativeSettingsHeaderLayout.faceCenter.x, y: NativeSettingsHeaderLayout.faceCenter.y - settingsHeaderScroll)
-            let faceCenter = state.settingsFitted ? header : barCenter
+            let faceCenter = state.settingsFitted ? header : departure.map {
+                CGPoint(x: $0.face.x - $0.shell.minX, y: $0.face.y - $0.shell.minY)
+            } ?? barCenter
             let pose = state.settingsFitted ? NativeSettingsSeat.Pose(shell: shellInHost,
-                face: CGPoint(x: shellInHost.minX + header.x, y: shellInHost.minY + header.y)) : bar
+                face: CGPoint(x: shellInHost.minX + header.x, y: shellInHost.minY + header.y)) : departure?.pose ?? bar
             ZStack(alignment: .topLeading) {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, faceCenter: faceCenter, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
@@ -520,10 +531,10 @@ public struct NativeMokuDock: View {
                     .transaction(value: conversationVisible) { transaction in
                         if travelHost != nil && admitsShellMotion { transaction.animation = nil }
                     }
-                    .transaction(value: rowExpanded) { transaction in
+                    .transaction(value: row) { transaction in
                         if travelHost != nil && admitsShellMotion { transaction.animation = nil }
                     }
-                    .animation(surfaceAnimation, value: placedSurface)
+                    .animation(departure == nil ? surfaceAnimation : nil, value: placedSurface)
                     // Keep the small reading-seat descent out of SwiftUI layout
                     // animation too: reader preparation must not stall its frames.
                     .geometryGroup()
@@ -556,9 +567,11 @@ public struct NativeMokuDock: View {
             .background {
                 NativeMokuHorizontalTravelCommand(destination: destination,
                     hitRects: hitRects, history: NativeMokuHistorySeat(
-                        visit: conversationVisible ? state.conversation?.id : nil, inputExpanded: rowExpanded, reading: readingSeat,
+                        visit: conversationVisible ? state.conversation?.id : nil, row: row, reading: readingSeat,
                         shell: shellInHost, face: pose.face,
-                        viewport: geometry.size, accessory: accessory?.offsetBy(dx: -destination.offset, dy: 0),
+                        viewport: geometry.size, outsideInk: [accessory, interaction == nil ? nil : panel,
+                            runningFeedback ? placedSurface.insetBy(dx: -Self.orbitPadding, dy: -Self.orbitPadding) : nil]
+                            .compactMap { $0?.offsetBy(dx: -destination.offset, dy: 0) },
                         available: admitsShellMotion, usesBarMaterial: usesBarMaterial,
                         opaque: opaqueCapsule || (state.settingsExpanded && !state.settingsTransitioning), hovered: hovered),
                     settings: (NativeSettingsSeat(pose: pose, bar: bar, viewport: geometry.size,
@@ -747,8 +760,7 @@ public struct NativeMokuDock: View {
         return Color.clear
         .frame(width: sizesRow ? nil : surface.width, height: sizesRow ? nil : surface.height)
         .overlay(alignment: .bottom) {
-            let dispatchOwnsSeat = displayedMessage?.dispatch != nil
-            let inkVisible = !dispatchOwnsSeat && (!shortEditorReveal || expanded)
+            let inkVisible = displayedMessage == nil && (!shortEditorReveal || expanded)
             NativeMokuLayerInk(opacity: inkVisible ? 1 : 0,
                 duration: shortEditorReveal ? (inkVisible ? 0.10 : 0.075) : 0.060,
                 delay: inkVisible ? (shortEditorReveal ? 0.16 : 0.060) : 0,
@@ -856,17 +868,6 @@ public struct NativeMokuDock: View {
                     .accessibilityHidden(state.settingsClosing)
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            let message = state.settingsOpen ? nil : displayedMessage
-            NativeMokuMessageInk(message: message, size: CGSize(width: messageWidth, height: rowHeight)) { notice, size in
-                rowMessage(notice, size: size)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, notice.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
-            }
-            .frame(height: rowHeight)
-            .allowsHitTesting(message != nil)
-            .accessibilityHidden(message == nil)
-        }
         .overlay(alignment: .bottomTrailing) {
             // Keep the footer layout alive across insertion and retirement.
             // Match the open editor’s trailing action, including multiline and two-row layouts.
@@ -907,6 +908,18 @@ public struct NativeMokuDock: View {
                 NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
             }
         }.clipShape(NativeMokuCapsuleLayout.shape)
+        // The native aperture clips the fading notice to the moving glass.
+        // Keep it out of the destination row's clip so a fold cannot crop it
+        // to the idle size on the first frame.
+        .background(alignment: .bottom) {
+            NativeMokuMessageInk(message: displayedMessage, size: CGSize(width: messageWidth, height: min(rowHeight, surface.height))) { notice, size in
+                rowMessage(notice, size: size)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, notice.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
+            }
+            .allowsHitTesting(displayedMessage != nil)
+            .accessibilityHidden(displayedMessage == nil)
+        }
         .overlay(alignment: .bottomLeading) {
             // The resident travels with the bottom row. Its local offset must
             // stay independent of the height of the shell opening above it.
