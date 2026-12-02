@@ -509,9 +509,11 @@ public final class NativeWorkspacePresentation {
     public func openSettings() {
         guard canOpenSettings else { workspace.settingsOpen = scene.settingsOpen; return }
         if !scene.settingsOpen || scene.settingsClosing {
-            workspace.settingsModel.draft.beginPageEditing()
-            settingsNavigation.visit = UUID()
-            settingsNavigation.section = NativeSettingsNavigation.defaultSection
+            workspace.settingsModel.draft.beginPageEditing(retainingEditors: scene.settingsOpen)
+            if !scene.settingsOpen {
+                settingsNavigation.visit = UUID()
+                settingsNavigation.section = NativeSettingsNavigation.defaultSection
+            }
         }
         NativeReadingPageMotion.cancelAll(); scene.openSettings()
     }

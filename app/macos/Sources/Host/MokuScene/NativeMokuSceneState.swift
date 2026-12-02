@@ -112,6 +112,8 @@ import ChiefPluginUI
     public private(set) var settingsClosing = false
     public private(set) var settingsTransitioning = false
     var settingsExpanded = false
+    var settingsFitted = false
+    @ObservationIgnored weak var settingsReveal: NativeSettingsReveal?
     private(set) var settingsTransitionRequest = 0
     @ObservationIgnored var settingsSettle: (() -> Void)?
     public private(set) var flightActive = false
@@ -453,7 +455,7 @@ import ChiefPluginUI
     func finishSettingsTransition() {
         settingsTransitioning = false
         guard settingsClosing else { return }
-        settingsClosing = false; settingsOpen = false
+        settingsClosing = false; settingsOpen = false; settingsFitted = false
         if dockInteractionVisible { cancelPendingTalkReading(); setInputOpen(false) }
         onSettingsOpenChange?(false)
     }

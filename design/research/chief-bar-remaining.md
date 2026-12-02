@@ -1,6 +1,6 @@
 # Chief Bar transition boundaries
 
-The production change is confined to the two resident eye layers. An unread
+This study records the compact-eye implementation before the running character moved to compositor playback. Its production change was confined to the two resident eye layers. An unread
 Chief reply, marking it read, or an intervention can change the compact face
 while the Bar, controls and decorations stand still. The original controller
 supplies the 420 ms Hermite trajectory. Each shape layer receives position,

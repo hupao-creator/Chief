@@ -35,6 +35,8 @@ struct VoiceDock: ViewModifier {
     let voice: VoiceDockControls?
     let scene: NativeMokuSceneState
     let pressArea: VoiceBarPress.Area?
+    @Environment(\.nativeMokuHorizontalTravel) private var dockTravel
+    @Environment(\.self) private var environment
     @Environment(\.locale) private var locale
     @State private var mounted = false
     @State private var separated = false
@@ -51,7 +53,16 @@ struct VoiceDock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { material.opacity(scene.settingsExpanded ? 0 : 1) }
+            .background {
+                Group {
+                    if let reveal = dockTravel?.view?.settingsReveal {
+                        NativeSettingsGlass(reveal: reveal) { material.environment(\.self, environment) }
+                    } else { material }
+                }
+                // The opaque page no longer samples the native glass at rest.
+                // Closing restores its material before the aperture contracts.
+                .opacity(scene.settingsExpanded && (!scene.settingsTransitioning || dockTravel?.view == nil) ? 0 : 1)
+            }
             .overlay { press }
             .overlay(alignment: .trailing) { orbButton }
             .accessibilityActions {
