@@ -246,6 +246,28 @@ Outgoing workspace context reads the Thread catalog only when a directory tag
 needs resolving. Explicit directory mentions and inputs without a directory tag
 do not load unrelated Thread histories.
 
+### Usage ledger
+
+Each Harness has its own account ledger. Native window readings supply the
+provider's percentages, units and reset information. Local generation and cost
+samples add per-model totals to windows with matching attribution. A monetary
+window accepts only positive costs.
+
+The sample's `observedAt` selects the newest retained cycle whose first reading
+is at or before that time. The cycle also respects its known closing time,
+inclusive. A later first reading takes precedence at that instant. A timestamp
+outside the retained intervals contributes no totals. Samples queued before
+any window was discovered may contribute to its first reading.
+
+The ledger retains the current cycle and up to three completed cycles per
+window, subject to file compaction. An empty completed cycle stays available
+for late samples and appears in the public history once it has model totals.
+A change of metering or attribution starts a fresh window history. Schema 2
+persists the readings, model totals, pending samples and up to 4,096 recent
+sample IDs across normal close and reopen. Redelivery of a retained ID leaves
+the totals unchanged. Historical aggregates carry no per-event timestamps for
+reconstructing an earlier allocation.
+
 ## Durable system notifications
 
 Ordinary Thread terminal transitions write a Moku outbox entry in the same SQLite
