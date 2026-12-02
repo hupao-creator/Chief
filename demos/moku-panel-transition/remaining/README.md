@@ -15,7 +15,7 @@ collector and executable fingerprints.
 - `eyes` compares the compact expression layers with the original renderer at matched phases
   and during main-thread holds. It also holds the main thread across a three-expression
   reversal and an expression that overlaps a scheduled blink, and checks for distinct
-  on-screen eye shapes while the display link sleeps.
+  on-screen eye shapes throughout each hold.
 - `routes` and `routes-reduced` mount a reply, permission and questionnaire
   controls. An external AX client restricted
   to the fixture's own PID presses the controls. Submit must report disabled for an unanswered required question, and pressing it must produce no response. After selection, Submit must report enabled and deliver the chosen answer. The visits check first-key

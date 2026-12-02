@@ -385,21 +385,18 @@ Entry and retirement apply a 550ms fade to the dots. Reversing a fade or replaci
 the current phase. Retiring dots keep their last contour until fully hidden.
 Pausing freezes both the eyes and the dots.
 
-[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 420ms. Ordinary expression changes take 420ms and running/thinking handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Same-segment text updates keep their current role. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
+[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 420ms. Ordinary expression changes take 420ms and running handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
 
-Static character targets are cached until their input changes. Core Animation plays the 320ms blink on the original 4.2-second wall-clock phase. Its path keyframes trace the original sine down to 9% height and back to open; corner radii use the original eye shape at each height. The display link stays asleep throughout an idle blink. The
+Static character targets are cached until their input changes. Core Animation plays the 320ms blink on the original 4.2-second wall-clock phase. Its path keyframes trace the original sine down to 9% height and back to open; corner radii use the original eye shape at each height. The
 [first-run handoff](../Onboarding/README.md) schedules a single blink on the
 mounted face and sets its next idle blink one full period later. App activation,
 scene state and the face's AppKit visibility govern that first blink.
-Losing eligibility clears it immediately, including
-while the display link sleeps. The next idle blink keeps its scheduled time.
+Losing eligibility clears it immediately. The next idle blink keeps its scheduled time.
 Hidden or inactive faces remove their tracks. A visible face rejoins the scheduled blink phase.
 Both eyes play position, tilt and rounded outline on Core Animation, including reversals,
 blinks that cross an expression change, and changes while other decorations are moving.
 The running cycle and the wall blink have different periods. A serial queue submits the
-combined lid contours ahead of each running blink. Streaming reasoning text and its arc
-still use AppKit display callbacks while their ink changes. The callbacks do not drive the
-eye or dot layers. The [Chief Bar replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+combined lid contours ahead of each running blink. The [Chief Bar replay](../../../../../demos/moku-panel-transition/remaining/README.md)
 checks rendered phases, visibility, real main-thread holds and the original responder.
 
 Talk and live transcript prose use semibold, centered layout.
@@ -422,13 +419,7 @@ names, call IDs and results. Completion, failure,
 interruption, waiting for input and runtime disconnect retire loading through
 the existing execution and surface ownership state.
 
-The public Harness foreground still supplies
-[MokuReasoningContent](../Moku/MokuReasoningContent.swift), identified by Thread,
-Harness, execution and foreground sequence with its UTF-16 source offset.
-Assistant/tool foreground changes, terminal states and disconnects retire that
-live projection. The Arc model, painter and layout exist; the Dock does not
-admit or paint their text. Ordinary Agent Thread readers own
-their trace rendering.
+Agent Thread readers render the Harness reasoning trace.
 
 ## Talk and dispatch
 
@@ -635,8 +626,7 @@ accepted Close suspends input hit testing/focus as the shell folds. The fitted D
 bottom moves down by up to 16pt, keeping at least
 12pt below it; Super Thread admits the expanded composer only for a selected
 associated Thread; Git retains its normal input policy in that same lower seat.
-Landing and Settings keep their existing positions. The bottom-anchored editor,
-reasoning envelope and hit regions still use the fitted surface. See the
+Landing and Settings keep their existing positions. The bottom-anchored editor and its hit regions use the fitted surface. See the
 [reading choreography](../../../../../design/reading.md).
 
 The same resident Dock remains mounted and interactive while an ordinary Agent

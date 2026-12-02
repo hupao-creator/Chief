@@ -3,9 +3,11 @@
 A compositor-driven mark in an unused corner keeps ScreenCaptureKit sampling the settled shell and the main-thread holds. The measurements exclude that corner.
 
 This native replay mounts two Dock seats in one nonactivating macOS window.
-The reference compiles the shell and identity sources from
-`909a57d84e23e231eaed583ca4ef89da873cdd67`. Both sides use the current
-workspace model, renderer dependencies and isolated offline conversation.
+The reference compiles the shell and identity from
+`909a57d84e23e231eaed583ca4ef89da873cdd67` with the resident character from
+`e94904475e145ff6f11f4ebc93664cff40b7aa0c`, the combination used for the
+original shell comparison. Both sides use the current
+workspace model and isolated offline conversation.
 The Harness visit uses the registered Codex mark.
 
 Use a graphical session with current-process ScreenCaptureKit recording.

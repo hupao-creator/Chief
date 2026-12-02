@@ -2,15 +2,10 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Semantic targets and source admission are separate. Covering a live thinking
-/// segment retires its painted glyphs without making a hidden reader consume text.
 struct NativeMokuCharacterInput: Equatable {
     var expression: MokuExpression
     var focus: Double
     var running: Bool
-    var reasoning: MokuReasoningContent?
-    var presentsReasoning: Bool
-    var executionKey: String?
     var capsuleSize: CGSize
     var cornerRadius: CGFloat
     var motion: Bool
@@ -18,7 +13,7 @@ struct NativeMokuCharacterInput: Equatable {
     var immediateOrbit = false
 
     func changesOnlyCompactExpression(from previous: Self?) -> Bool {
-        guard let previous, previous.expression != expression, focus == 0, !running, !presentsReasoning,
+        guard let previous, previous.expression != expression, focus == 0, !running,
               [.idle, .curious, .happy].contains(previous.expression),
               [.idle, .curious, .happy].contains(expression) else { return false }
         var sameExpression = self
@@ -53,11 +48,9 @@ extension MokuEye {
     }
 }
 
-/// Face and orbit use one visible-time clock. Only live reasoning text needs
-/// display callbacks to place newly admitted glyphs.
+/// Face and orbit share a visible-time clock for retargeting their layer animations.
 @MainActor final class NativeMokuCharacterMotion: NSObject {
     private(set) var input: NativeMokuCharacterInput?
-    private(set) var reasoningAnimation = MokuReasoningAnimation()
     private var frameClock = 0.0
     private var clockStarted: CFTimeInterval?
     var clock: Double { time(at: CACurrentMediaTime()) }
@@ -65,8 +58,6 @@ extension MokuEye {
         frameClock + (clockStarted.map { max(0, media - $0) * 1000 } ?? 0)
     }
     var pose: NativeMokuCharacterPose { sample(at: clock) }
-    private(set) var retiredGlyphs: [MokuReasoningGlyph] = []
-    private var arcSize = CGSize.zero
     private var from = NativeMokuCharacterPose(values: [:])
     private var velocity = NativeMokuCharacterPose(values: [:])
     private(set) var transitionAt = 0.0
@@ -86,7 +77,6 @@ extension MokuEye {
         return visibility(at: now) > 0 ? orbitGeometry?.sample(milliseconds: now - orbitStart).dots ?? [] : []
     }
     var orbitOpacity: Double { MokuRunningStory.smooth(visibility(at: clock)) }
-    private var lastWall = CACurrentMediaTime()
     private var preciseExpression = false
     private struct SeatState: Equatable {
         let bounds: CGRect
@@ -94,21 +84,13 @@ extension MokuEye {
     }
     private var faceState: SeatState?
     private var orbitState: SeatState?
-    private var replacementAt = -Double.infinity
-    private var replacementGlyphs: [MokuReasoningGlyph] = []
-    private var link: CADisplayLink?
-    private weak var linkView: NativeMokuCharacterCanvas?
     private weak var face: NativeMokuCharacterCanvas?
     private weak var decorations: NativeMokuCharacterCanvas?
-    private var retirementPending = false
     private var stationaryTarget: NativeMokuCharacterPose?
     private(set) var onboardingBlinkStart: Date?
     private var firstIdleBlink: Date?
-    var onReasoningRetired: (() -> Void)?
 
-    var paintedReasoningGlyphs: [MokuReasoningGlyph] { reasoningAnimation.glyphs + retiredGlyphs + replacementGlyphs }
     var isTransitioning: Bool { clock < transitionAt + duration }
-    var hasScheduledFrame: Bool { link?.isPaused == false && visible }
     private var visible: Bool {
         input?.motion == true
             && (face?.motionVisible == true || decorations?.motionVisible == true)
@@ -140,22 +122,6 @@ extension MokuEye {
             let after = sample(at: now + 0.01)
             return before.map { (after[$0] - before[$0]) / 0.01 }
         }
-        let wasThinking = previous?.presentsReasoning == true
-        let isThinking = next.presentsReasoning && next.reasoning != nil
-        if wasThinking && !isThinking {
-            retiredGlyphs = reasoningAnimation.glyphs
-            retirementPending = true
-        }
-        if isThinking { retirementPending = false }
-        if wasThinking && isThinking, let oldReasoning = reasoningAnimation.content,
-           let newReasoning = next.reasoning, !oldReasoning.sharesSegment(with: newReasoning) {
-            replacementGlyphs = reasoningAnimation.glyphs; replacementAt = clock
-        }
-        if previous?.executionKey != next.executionKey {
-            replacementGlyphs = []
-            // A new execution cannot restore a retired source from the old one.
-            if isThinking { retiredGlyphs = [] }
-        }
         if previous?.running != next.running {
             fadeFrom = visibility(at: now)
             fadeAt = now
@@ -177,13 +143,9 @@ extension MokuEye {
         }
         input = next
         stationaryTarget = nil
-        if isThinking { arcSize = next.capsuleSize }
-        let track = NativeMokuReasoningArcTrack(body: CGRect(origin: .zero, size: next.capsuleSize))
-        reasoningAnimation.configure(next.reasoning, length: track.length,
-                                     animated: isThinking)
         let changed = previous.map { old in
             old.expression != next.expression || old.focus != next.focus || old.running != next.running
-                || old.presentsReasoning != next.presentsReasoning || old.capsuleSize != next.capsuleSize
+                || old.capsuleSize != next.capsuleSize
                 || old.cornerRadius != next.cornerRadius
         } ?? true
         if changed {
@@ -191,7 +153,7 @@ extension MokuEye {
             velocity = previousVelocity ?? from.map { _ in 0 }
             transitionAt = now
             if let previous {
-                if previous.running != next.running || wasThinking != isThinking {
+                if previous.running != next.running {
                     duration = 550
                 } else if previous.focus != next.focus || previous.capsuleSize != next.capsuleSize {
                     duration = NativeMokuCapsuleLayout.overviewExpansionDuration * 1000
@@ -206,7 +168,6 @@ extension MokuEye {
             faceState = nil
             preciseExpression = next.changesOnlyCompactExpression(from: previous)
         }
-        decorations?.needsDisplay = true
         visibilityChanged()
     }
 
@@ -215,7 +176,7 @@ extension MokuEye {
     /// differently and needs separately sampled paths.
     private func expressionSlope() -> Double? {
         let destination = target(at: transitionAt + duration)
-        let keys = destination.values.keys.filter { $0.hasPrefix("l") || $0.hasPrefix("r") }
+        let keys = destination.values.keys
         guard let key = keys.max(by: { abs(destination[$0] - from[$0]) < abs(destination[$1] - from[$1]) }),
               abs(destination[key] - from[key]) > 0.000001 else { return nil }
         let slope = duration * velocity[key] / (destination[key] - from[key])
@@ -297,39 +258,6 @@ extension MokuEye {
                 }
             }
         }
-        guard active, let anchor = decorations ?? face else {
-            link?.isPaused = true
-            if input?.presentsReasoning != true, retirementPending {
-                retiredGlyphs = []; finishRetirement()
-            }
-            if face == nil && decorations == nil {
-                link?.invalidate(); link = nil; linkView = nil
-                retiredGlyphs = []; replacementGlyphs = []
-            }
-            decorations?.needsDisplay = true
-            return
-        }
-        if !isTransitioning && input?.presentsReasoning != true { retiredGlyphs = []; finishRetirement() }
-        if now - replacementAt >= 220 { replacementGlyphs = [] }
-        let moving = (input?.presentsReasoning == true && (reasoningAnimation.needsFrames || isTransitioning))
-            || retirementPending || !replacementGlyphs.isEmpty
-        guard moving else { link?.isPaused = true; return }
-        if linkView !== anchor {
-            link?.invalidate()
-            link = anchor.displayLink(target: self, selector: #selector(displayFrame(_:)))
-            link?.isPaused = true
-            linkView = anchor
-            link?.add(to: .main, forMode: .common)
-        }
-        if link?.isPaused != false { lastWall = media }
-        link?.isPaused = false
-    }
-
-    @objc private func displayFrame(_ displayLink: CADisplayLink) {
-        guard visible else { visibilityChanged(); return }
-        let media = CACurrentMediaTime()
-        advanceReasoning(milliseconds: max(0, min(64, (media - lastWall) * 1000)))
-        lastWall = media
     }
 
     /// Replay can advance an unmounted character by exact visible-time deltas.
@@ -338,25 +266,7 @@ extension MokuEye {
         frameClock += dt
         faceState = nil
         orbitState = nil
-        advanceReasoning(milliseconds: dt)
-    }
-
-    private func advanceReasoning(milliseconds dt: Double) {
-        if input?.presentsReasoning == true { reasoningAnimation.advance(milliseconds: dt) }
-        decorations?.needsDisplay = true
         visibilityChanged()
-    }
-
-    private func finishRetirement() {
-        guard retirementPending else { return }
-        retirementPending = false
-        // Configuration can run inside NSViewRepresentable.updateNSView. Let
-        // SwiftUI finish that update before releasing the reserved arc seat.
-        Task { @MainActor [weak self] in
-            await Task.yield()
-            guard let self, self.input?.presentsReasoning != true else { return }
-            self.onReasoningRetired?()
-        }
     }
 
     private func sample(at time: Double) -> NativeMokuCharacterPose {
@@ -372,14 +282,12 @@ extension MokuEye {
         guard let input else { return .init(values: [:]) }
         let running = input.running
         if !running, let stationaryTarget { return stationaryTarget }
-        let thinking = input.presentsReasoning && input.reasoning != nil
         var gaze = MokuRunningFrame.Eyes()
         if running {
             gaze = orbitGeometry?.sample(milliseconds: time - orbitStart).eyes ?? .init()
         }
         let eyes = NativeMokuCapsuleEyes.resolved(expression: running ? .idle : input.expression, focus: running ? 0 : input.focus)
-        var result = NativeMokuCharacterPose(values: ["arcAlpha": thinking ? 1 : 0,
-                                                       "arcGather": thinking ? 0 : 1, "arcReveal": thinking ? 1 : 0])
+        var result = NativeMokuCharacterPose(values: [:])
         for (side, eye) in [("l", eyes.left), ("r", eyes.right)] {
             let tracked = eye.tracking(gaze)
             result[side + "x"] = tracked.x; result[side + "y"] = tracked.y
@@ -390,23 +298,6 @@ extension MokuEye {
         return result
     }
 
-    func paintDecorations(in context: CGContext, bounds: CGRect) {
-        guard let input else { return }
-        let pose = self.pose
-        context.saveGState(); defer { context.restoreGState() }
-        let size = input.presentsReasoning ? input.capsuleSize : arcSize
-        let track = NativeMokuReasoningArcTrack(body: CGRect(x: bounds.midX - size.width / 2,
-            y: bounds.midY - size.height / 2, width: size.width, height: size.height))
-        let replacement = max(0, min(1, (clock - replacementAt) / 220))
-        let current = input.presentsReasoning ? reasoningAnimation.glyphs : retiredGlyphs
-        NativeMokuReasoningArcPainter.paint(glyphs: current, track: track, in: context, dark: input.dark,
-            opacity: pose["arcAlpha"] * (replacementGlyphs.isEmpty ? 1 : replacement),
-            gather: pose["arcGather"], reveal: pose["arcReveal"])
-        if !replacementGlyphs.isEmpty {
-            NativeMokuReasoningArcPainter.paint(glyphs: replacementGlyphs, track: track, in: context, dark: input.dark,
-                opacity: pose["arcAlpha"] * (1 - replacement), gather: pose["arcGather"], reveal: pose["arcReveal"])
-        }
-    }
 }
 
 enum NativeMokuCharacterSeat { case face, decorations }
@@ -474,9 +365,5 @@ struct NativeMokuCharacterSurface: NSViewRepresentable {
     }
     override func viewDidHide() { super.viewDidHide(); controller.visibilityChanged() }
     override func viewDidUnhide() { super.viewDidUnhide(); controller.visibilityChanged() }
-    override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); controller.visibilityChanged(); needsDisplay = true }
-    override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        if seat == .decorations { controller.paintDecorations(in: context, bounds: bounds) }
-    }
+    override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); controller.visibilityChanged() }
 }

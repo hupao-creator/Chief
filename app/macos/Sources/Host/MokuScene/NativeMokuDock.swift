@@ -63,7 +63,6 @@ public struct NativeMokuDock: View {
     public var landing: Bool
     public var mode: MokuCharacterMode
     public var running: Bool
-    public var reasoning: MokuReasoningContent?
     public var talk: String?
     public var replyKey: JSONText?
     public var disabled: Bool
@@ -114,18 +113,13 @@ public struct NativeMokuDock: View {
     @State private var linkedTalkHeight: CGFloat = NativeMokuTalkTypography.maximumHeight
     @State private var talkScrollbarStyle = NSScroller.preferredScrollerStyle
     @State private var character = NativeMokuCharacterMotion()
-    @State private var reasoningRequested = false
-    @State private var reasoningSeatReserved = false
-    @State private var reasoningReady = false
-    @State private var reasoningTransition = 0
-    @State private var retainedReasoningGlyphs: [MokuReasoningGlyph] = []
 
     public init(state: NativeMokuSceneState, draft: NativeComposerDraft, cwd: JSONText,
                 landing: Bool = false, threadID: JSONText? = nil,
                 threadHarness: AnyHarnessPlugin? = nil, onThreadClose: (() -> Void)? = nil,
                 sidecardComposer: SidecardComposerRequest? = nil,
                 awaitingContinuation: Bool = false,
-                mode: MokuCharacterMode = .idle, running: Bool = false, reasoning: MokuReasoningContent? = nil,
+                mode: MokuCharacterMode = .idle, running: Bool = false,
                 talk: String? = nil,
                 replyKey: JSONText? = nil, disabled: Bool = false,
                 interaction: AnyView? = nil, interactionIsQuestion: Bool = false,
@@ -137,7 +131,6 @@ public struct NativeMokuDock: View {
                 onCancel: @escaping () -> Void) {
         self.state = state; self.draft = draft; self.cwd = cwd; self.mode = mode; self.running = running
         self.awaitingContinuation = awaitingContinuation
-        self.reasoning = reasoning
         self.landing = landing
         self.threadID = threadID
         self.threadHarness = threadHarness; self.onThreadClose = onThreadClose
@@ -407,27 +400,9 @@ public struct NativeMokuDock: View {
             // retiring editor remains mounted. Open input owns its own controls.
             return (draft.submitting && draft.error == nil) || continuationPresenting || (!disabled && running && draft.error == nil)
         }
-        return running && (mode == .running || incomingReasoning != nil)
+        return running && mode == .running
             && !expanded && !inputPresent && interaction == nil
             && !disabled && (presentation?.workspace.runtimeAvailable ?? true)
-    }
-    private var incomingReasoning: MokuReasoningContent? {
-        guard threadID == nil, running else { return nil }
-        if let presentation { return presentation.reasoning }
-        return reasoning
-    }
-    private var reasoningEligible: Bool {
-        // Temporarily use the existing three-dot running expression for Moku's
-        // live reasoning. Keep the source projection and Arc implementation so
-        // this presentation choice does not change runtime or thread history.
-        false
-    }
-    private var reasoningGlyphs: [MokuReasoningGlyph] {
-        let incoming = incomingReasoning.map { $0.text.map { MokuReasoningGlyph(value: String($0), position: 0.5, opacity: 1) } }
-            ?? retainedReasoningGlyphs
-        // A FIFO may still paint an earlier, wider glyph after it leaves the
-        // latest tail; keep that envelope until its actual retirement ends.
-        return incoming + character.paintedReasoningGlyphs
     }
     private var eyeExpression: MokuExpression {
         if state.settingsOpen || state.inputOpen { return .focus }
@@ -436,6 +411,8 @@ public struct NativeMokuDock: View {
         if showsUnreadReply { return .happy }
         return .idle
     }
+    private static let orbitPadding: CGFloat = 32
+
     public var body: some View {
         GeometryReader { geometry in
             let viewport = state.dockViewport(in: geometry.size)
@@ -487,32 +464,23 @@ public struct NativeMokuDock: View {
             let surface = NativeMokuCapsuleLayout.surface(in: availableSurface, expanded: expanded,
                 height: state.settingsFitted ? settingsSize.height : rowHeight + conversationHeight,
                 centered: landing || state.settingsFitted)
-            let arcSize = NativeMokuCapsuleLayout.idleSurface(in: viewport).size
-            let arcBody = CGRect(x: surface.midX - arcSize.width / 2,
-                                 y: surface.maxY - rowHeight / 2 - arcSize.height / 2,
-                                 width: arcSize.width, height: arcSize.height)
-            // Scale the resident as one group so the eyes, orbit and thinking
-            // ink retain the ordinary capsule's proportions and shared clock.
             let residentScale = landing && !expanded && frame.width > 0 && frame.height > 0
                 ? min(NativeMokuCapsuleLayout.landingScale, frame.width / max(1, surface.width), frame.height / max(1, surface.height)) : 1
-            let placement = reasoningSeatReserved
-                ? NativeMokuReasoningPlacement.fit(surface: surface, arcBody: arcBody, viewport: viewport,
-                    glyphs: reasoningGlyphs, preferredScale: residentScale)
-                : NativeMokuReasoningPlacement(surface: surface.insetBy(dx: surface.width * (1 - residentScale) / 2,
-                    dy: surface.height * (1 - residentScale) / 2), scale: residentScale)
-            let panel = NativeMokuCapsuleLayout.panel(in: viewport, above: placement.surface,
+            let placedSurface = surface.insetBy(dx: surface.width * (1 - residentScale) / 2,
+                                                dy: surface.height * (1 - residentScale) / 2)
+            let panel = NativeMokuCapsuleLayout.panel(in: viewport, above: placedSurface,
                                                      question: interactionIsQuestion)
             let accessory = voice?.phase.connected == true && !state.settingsOpen
-                ? VoiceDock.hitFrame(placement.surface, scale: placement.scale) : nil
-            let hitRects = [placement.surface.insetBy(dx: -5, dy: -5)]
+                ? VoiceDock.hitFrame(placedSurface, scale: residentScale) : nil
+            let hitRects = [placedSurface.insetBy(dx: -5, dy: -5)]
                 + [accessory, interaction != nil && !state.settingsOpen ? panel : nil].compactMap { $0 }
-            let destination = NativeMokuHorizontalDestination(offset: placement.surface.midX - geometry.size.width / 2,
+            let destination = NativeMokuHorizontalDestination(offset: placedSurface.midX - geometry.size.width / 2,
                 verticalOffset: readingOffset,
                 frame: executionFrame, revision: executionPlacement?.travelRevision ?? 0, viewport: geometry.size,
                 dragging: executionPlacement?.dragging == true, inactive: immediate,
                 composer: state.composerGeneration, reading: readingSeat)
-            let shellInHost = placement.surface.offsetBy(dx: -destination.offset, dy: 0)
-            let ordinaryFace = historyFace(surface: surface, placed: placement, width: width, rowHeight: rowHeight,
+            let shellInHost = placedSurface.offsetBy(dx: -destination.offset, dy: 0)
+            let ordinaryFace = historyFace(surface: surface, placed: placedSurface, scale: residentScale, width: width, rowHeight: rowHeight,
                                            horizontalOffset: destination.offset)
             let settingsFace = state.settingsFitted
                 ? CGPoint(x: shellInHost.minX + NativeSettingsHeaderLayout.faceCenter.x,
@@ -521,7 +489,7 @@ public struct NativeMokuDock: View {
             ZStack(alignment: .topLeading) {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
-                    decorationPadding: placement.decorationPadding, settingsFrame: settingsFrame, viewport: geometry.size,
+                    settingsFrame: settingsFrame, viewport: geometry.size,
                     nativeShadow: admitsShellMotion && travelHost?.view != nil && accessory == nil,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
@@ -533,9 +501,9 @@ public struct NativeMokuDock: View {
                     // centre position as well as the shell height applies the
                     // destination row layout before its translation has moved,
                     // making retiring AppKit text jump vertically for a frame.
-                    .scaleEffect(placement.scale, anchor: .bottom)
+                    .scaleEffect(residentScale, anchor: .bottom)
                     .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottom)
-                    .offset(y: placement.surface.maxY - geometry.size.height - readingOffset)
+                    .offset(y: placedSurface.maxY - geometry.size.height - readingOffset)
                     // Fit the shell to the column on the Sidecard's fold clock
                     // while its native host travels to the new seat.
                     .animation(executionPlacement?.dragging == true ? nil
@@ -554,7 +522,7 @@ public struct NativeMokuDock: View {
                     .transaction(value: rowExpanded) { transaction in
                         if travelHost != nil && admitsShellMotion { transaction.animation = nil }
                     }
-                    .animation(surfaceAnimation, value: placement)
+                    .animation(surfaceAnimation, value: placedSurface)
                     // Keep the small reading-seat descent out of SwiftUI layout
                     // animation too: reader preparation must not stall its frames.
                     .geometryGroup()
@@ -614,7 +582,7 @@ public struct NativeMokuDock: View {
             .onPreferenceChange(NativeSettingsHeaderScrollKey.self) { offset in
                 settingsHeaderScroll = offset
             }
-            .onChange(of: HitLayout(surface: placement.surface, hitRects: hitRects), initial: true) { _, layout in
+            .onChange(of: HitLayout(surface: placedSurface, hitRects: hitRects), initial: true) { _, layout in
                 guard state.dockRouteVisible else {
                     state.dockHitRects = []
                     state.dockMentionHitRect = nil
@@ -664,42 +632,7 @@ public struct NativeMokuDock: View {
             talkScrollbarStyle = NSScroller.preferredScrollerStyle
         }
         .onChange(of: incomingTalk, initial: true) { _, message in state.receiveTalk(message) }
-        .onAppear {
-            state.dockCharacter = character
-            character.onReasoningRetired = {
-                guard !reasoningRequested else { return }
-                withAnimation(surfaceAnimation) { reasoningSeatReserved = false }
-                retainedReasoningGlyphs = []
-            }
-        }
-        .onChange(of: incomingReasoning, initial: true) { _, content in
-            if let content {
-                retainedReasoningGlyphs = content.text.map { .init(value: String($0), position: 0.5, opacity: 1) }
-            }
-        }
-        .onChange(of: reasoningEligible, initial: true) { _, eligible in
-            reasoningRequested = eligible
-            reasoningTransition += 1
-            let request = reasoningTransition
-            if eligible {
-                if reasoningSeatReserved && reasoningReady { return }
-                if reasoningSeatReserved { reasoningReady = true; return }
-                // Establish the space before revealing external ink. Fast reversals
-                // redirect the existing SwiftUI geometry rather than snapping home.
-                withAnimation(surfaceAnimation, completionCriteria: .removed) {
-                    reasoningSeatReserved = true
-                } completion: {
-                    guard request == reasoningTransition && reasoningRequested else { return }
-                    reasoningReady = true
-                }
-            } else {
-                let hadInk = reasoningReady
-                reasoningReady = false
-                if !hadInk {
-                    withAnimation(surfaceAnimation) { reasoningSeatReserved = false }
-                }
-            }
-        }
+        .onAppear { state.dockCharacter = character }
         .onChange(of: visibleTalk?.id, initial: true) { _, id in
             state.setTalkPresented(id != nil)
         }
@@ -744,9 +677,6 @@ public struct NativeMokuDock: View {
         .onDisappear {
             if state.dockCharacter === character { state.dockCharacter = nil }
             character.cancelOnboardingBlink()
-            character.onReasoningRetired = nil
-            reasoningRequested = false; reasoningReady = false; reasoningSeatReserved = false
-            reasoningTransition += 1; retainedReasoningGlyphs = []
             state.setTalkPresented(false)
             state.dockHitRects = []
             state.dockMentionHitRect = nil
@@ -795,17 +725,17 @@ public struct NativeMokuDock: View {
         var surface: CGRect
         var hitRects: [CGRect]
     }
-    private func historyFace(surface: CGRect, placed: NativeMokuReasoningPlacement, width: CGFloat,
+    private func historyFace(surface: CGRect, placed: CGRect, scale: CGFloat, width: CGFloat,
                              rowHeight: CGFloat, horizontalOffset: CGFloat) -> CGPoint {
         let local = faceSeatCenter(shell: surface.size, rowHeight: rowHeight, capsuleWidth: width,
             composerFraction: capsuleFraction, editorBottomInset: editorBottomInset,
             followsEditor: (inputPresent && displayedMessage == nil) || composerSeatHeld || continuationPresenting)
-        return CGPoint(x: placed.surface.minX + local.x * placed.scale - horizontalOffset,
-                       y: placed.surface.minY + local.y * placed.scale)
+        return CGPoint(x: placed.minX + local.x * scale - horizontalOffset,
+                       y: placed.minY + local.y * scale)
     }
 
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat, readerLimit: CGSize,
-                         decorationPadding: CGFloat, settingsFrame: CGRect, viewport: CGSize,
+                         settingsFrame: CGRect, viewport: CGSize,
                          nativeShadow: Bool, holdsMark: Bool) -> some View {
         let shortEditorReveal = ordinaryOverviewDock && !conversationVisible && state.conversation == nil
         let composerStop = ordinaryOverviewDock && composerVisible
@@ -831,8 +761,7 @@ public struct NativeMokuDock: View {
             capsuleWidth: width, composerFraction: capsuleFraction,
             editorBottomInset: editorBottomInset, followsEditor: followsEditor)
         let characterInput = NativeMokuCharacterInput(expression: eyeExpression, focus: expanded ? 1 : 0,
-            running: runningFeedback, reasoning: reasoningEligible ? incomingReasoning : nil,
-            presentsReasoning: reasoningEligible && reasoningReady, executionKey: threadID?.string ?? presentation?.executionKey,
+            running: runningFeedback,
             capsuleSize: CGSize(width: surface.width, height: rowHeight), cornerRadius: NativeMokuCapsuleLayout.cornerRadius,
             // Settings covers the Dock but keeps the face on screen in the page's
             // header, so its blink and expression keep their clock.
@@ -1026,8 +955,8 @@ public struct NativeMokuDock: View {
         .overlay(alignment: .bottom) {
             // Orbit ink lives outside the glass; never include it in the capsule clip.
             NativeMokuCharacterSurface(controller: character, input: characterInput, seat: .decorations)
-                .frame(width: surface.width + decorationPadding * 2, height: rowHeight + decorationPadding * 2)
-                .offset(y: decorationPadding)
+                .frame(width: surface.width + 2 * Self.orbitPadding, height: rowHeight + 2 * Self.orbitPadding)
+                .offset(y: Self.orbitPadding)
                 // Also hide the character's retiring ink as soon as detail owns
                 // input, including entry from running Moku and rapid replacement.
                 .opacity(inputSuppressesRunningFeedback ? 0 : 1)

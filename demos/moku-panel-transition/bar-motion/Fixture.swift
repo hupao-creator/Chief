@@ -59,7 +59,7 @@ struct Lane: View {
   var mode: Int
   var turned: Bool
   var eyes: some View {
-    NativeMokuBlinkingEyes(expression: .idle, focus: 0).frame(width: 58, height: 49)
+    ChiefUI.NativeMokuBlinkingEyes(expression: .idle, focus: 0).frame(width: 58, height: 49)
   }
   @ViewBuilder var logo: some View {
     if let harness = workspace.host.workspace.plugins.harnesses.modules.first(where: {

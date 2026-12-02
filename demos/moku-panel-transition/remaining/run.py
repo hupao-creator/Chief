@@ -51,17 +51,23 @@ def reference(replay):
     # Compile the original controller and eyes independently. Seeking changes
     # only the replay clock; production geometry and rasterization stay intact.
     paths = []
-    for name in ("NativeMokuCapsuleBlink", "NativeMokuRunningGeometry", "NativeMokuCharacterMotion"):
-        source = git("show", f"{BASE}:{SCENE}/{name}.swift").decode()
+    for name in ("MokuReasoningContent", "MokuReasoningText", "NativeMokuReasoningArc",
+                 "NativeMokuCapsuleBlink", "NativeMokuRunningGeometry", "NativeMokuCharacterMotion"):
+        directory = SCENE if name.startswith("Native") else "app/macos/Sources/Host/Moku"
+        source = git("show", f"{BASE}:{directory}/{name}.swift").decode()
         for symbol in ("NativeMokuRunningGeometry", "NativeMokuBlinkingEyes", "NativeMokuCapsuleBlinkTiming", "NativeMokuBlinkLayers",
-                       "NativeMokuCharacterPose", "NativeMokuCharacterMotion", "NativeMokuCharacterSeat",
+                       "NativeMokuCharacterInput", "NativeMokuCharacterPose", "NativeMokuCharacterMotion", "NativeMokuCharacterSeat",
                        "NativeMokuCharacterSurface", "NativeMokuCharacterCanvas"):
             source = source.replace(symbol, symbol.replace("NativeMoku", "Reference"))
         if name.endswith("Motion"):
-            start = source.index("struct NativeMokuCharacterInput")
-            source = source[:start] + source[source.index("struct ReferenceCharacterPose", start):]
             source += """
 extension ReferenceCharacterMotion {
+    func configure(_ input: NativeMokuCharacterInput) {
+        configure(ReferenceCharacterInput(expression: input.expression, focus: input.focus, running: input.running,
+            reasoning: nil, presentsReasoning: false, executionKey: nil, capsuleSize: input.capsuleSize,
+            cornerRadius: input.cornerRadius, motion: input.motion, dark: input.dark, immediateOrbit: input.immediateOrbit))
+    }
+
     func seek(milliseconds: Double) {
         clock = transitionAt + milliseconds
         pose = sample(at: clock)
