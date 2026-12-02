@@ -123,6 +123,14 @@ struct NativeMokuCapsuleEyes: Shape {
     }
 }
 
+enum NativeMokuCapsuleTint {
+    static let colors = [
+        NSColor(srgbRed: 0.075, green: 0.079, blue: 0.090, alpha: 1),
+        NSColor(srgbRed: 0.125, green: 0.130, blue: 0.149, alpha: 1),
+        NSColor(srgbRed: 0.195, green: 0.205, blue: 0.231, alpha: 1)
+    ]
+}
+
 /// The resident Bar and its intervention panel use the same material at their presented size.
 struct NativeMokuCapsuleGlass<Orb: View>: View {
     let interactive: Bool
@@ -162,9 +170,9 @@ struct NativeMokuCapsuleGlass<Orb: View>: View {
         // on the assembled glass so the compositor cannot wash out the Bar's tint.
         .overlay {
             shape.fill(LinearGradient(stops: [
-                .init(color: Color(red: 0.075, green: 0.079, blue: 0.090), location: 0),
-                .init(color: Color(red: 0.125, green: 0.130, blue: 0.149), location: 0.48),
-                .init(color: Color(red: 0.195, green: 0.205, blue: 0.231), location: 1),
+                .init(color: Color(nsColor: NativeMokuCapsuleTint.colors[0]), location: 0),
+                .init(color: Color(nsColor: NativeMokuCapsuleTint.colors[1]), location: 0.48),
+                .init(color: Color(nsColor: NativeMokuCapsuleTint.colors[2]), location: 1),
             ], startPoint: .top, endPoint: .bottom))
             .opacity(opaque ? 1 : 0.97 * strength)
             .overlay {

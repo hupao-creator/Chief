@@ -42,11 +42,13 @@ struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
 struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     let destination: NativeMokuHorizontalDestination
     let hitRects: [CGRect]
+    var history: NativeMokuHistorySeat? = nil
     var settings: (NativeSettingsSeat, NativeMokuSceneState)? = nil
     let onSettled: (NativeMokuHorizontalDestination) -> Void
     @Environment(\.nativeMokuHorizontalTravel) private var handle
     func makeNSView(context: Context) -> NSView { NSView() }
     func updateNSView(_ view: NSView, context: Context) {
+        if let history { handle?.view?.configureHistory(history) }
         if let settings { handle?.view?.configureSettings(settings.0, state: settings.1) }
         handle?.view?.configure(destination: destination, hitRects: hitRects, onSettled: onSettled)
     }
@@ -57,6 +59,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var hosting: NSHostingView<MokuHorizontalContent>?
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
+    let historyReveal = NativeMokuHistoryReveal()
     let settingsReveal = NativeSettingsReveal()
     let handle = NativeMokuHorizontalTravelHandle()
     private var hitRects: [CGRect] = []
@@ -112,7 +115,11 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
     func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState) {
         state.settingsReveal = settingsReveal
-        if let hosting { settingsReveal.update(seat, hosting: hosting, glass: settingsReveal.glass, state: state) }
+        if let hosting { settingsReveal.update(seat, hosting: hosting, glass: historyReveal.glass, state: state) }
+    }
+
+    func configureHistory(_ seat: NativeMokuHistorySeat) {
+        if let hosting { historyReveal.update(seat, hosting: hosting) }
     }
 
     func configure(destination next: NativeMokuHorizontalDestination, hitRects: [CGRect],
@@ -224,6 +231,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
     func retire() {
         settingsReveal.retire()
+        historyReveal.retire()
         generation += 1; destination = nil; onSettled = nil; handle.view = nil
         heldLift = 0
         activeAxes.removeAll()

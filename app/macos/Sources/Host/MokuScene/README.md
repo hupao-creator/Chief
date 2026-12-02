@@ -347,7 +347,11 @@ keeps the history subscription. A changed page, including a correction with
 unchanged row IDs, must fit again. A press during loading or fitting keeps the
 mounted idle reader and its subscription. Before that reader mounts, the
 press starts the latest-page read immediately. The Bar holds its current shape
-until the requested layout commits. Both paths use the same 420 ms expansion. A stationary latest reader
+until the requested layout commits. Both paths use the same 420 ms expansion.
+The reader holds its final line layout. A rounded aperture on the native host
+reveals the page while its charcoal shell and the resident eyes follow the
+same motion. The face can travel beyond the final compact clip during a fold.
+The ordinary shell keeps one live glass surface throughout the visit. Its inset highlight follows the presented outline at a fixed 0.8-point width, including during an interrupted return. The live editor stays at its destination while its ink appears. On Overview, the text and buttons share a short fade as the eyes clear the row. A stationary latest reader
 can also stay in its seat across a completed fold and prepare the compact
 shell for the next press.
 Empty pages, read failures and an offline page without a cached copy open
