@@ -144,17 +144,16 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
         .background(alignment: .topLeading) {
             NativeExecutionDockRegion(placement: executionPlacement,
                 active: executionInput != nil && !suppressed,
-                threadID: executionInput?.reference.thread.threadID,
                 onSettled: { inputChanged?(executionInput?.reference, executionInput?.ready == true, returnFromExecution) })
                 .destinationFrame(executionInput?.frame)
                 .allowsHitTesting(false)
         }
         .onPreferenceChange(NativeReportExecutionInputKey.self) { next in
-            let sameReadyColumn = executionInput?.ready == true && next?.ready == true && executionInput?.frame == next?.frame
+            let sameColumn = next != nil && executionInput?.frame == next?.frame
             executionInput = next
-            // A ready-to-ready handoff at the same seat publishes its new owner
-            // together with the native marker. Withdrawing input here folds the Dock.
-            if !sameReadyColumn { inputChanged?(next?.reference, false, returnFromExecution) }
+            // A new column waits for native travel. At the same column the
+            // existing marker publishes each reader's input as it becomes ready.
+            if !sameColumn { inputChanged?(next?.reference, false, returnFromExecution) }
         }
         .nativeVimCommands(.source, active: !suppressed && returning == nil) { command in
             guard case .back = command, let auxiliaryBack else { return false }

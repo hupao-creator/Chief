@@ -626,6 +626,17 @@ identifies the window geometry, peer, submission and readiness observations.
 These recordings measure native composition with deterministic responses.
 Live service latency is outside their scope.
 
+Add `--switch-executions` to the workspace capture command to replay the
+[related execution page turns](../../design/reading.md#report-and-execution-sidecards).
+In the right-hand reader, window-addressed scroll events open an older run,
+return to the latest run, cross to a second source and come back. The replay
+checks each destination and its draft. With OpenCV and NumPy installed, the
+command measures the center and span of the lower glass rim and the position
+of the upper edge in every encoded frame. The center and upper edge
+must stay within one pixel of their starting positions and the rim span
+within two pixels. The `report-switch` directory contains the window movie,
+visits and frame coordinates.
+
 The live steer scenario holds the HTTP handler and reads pixels from a mounted
 Codex turn. It compares the settled row across receipt and content updates.
 Both motion settings play the same transition before that settled sample.

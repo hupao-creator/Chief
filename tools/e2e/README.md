@@ -967,8 +967,10 @@ The Agent replay also captures both edges at 480 points wide with a long title b
 The Super Thread replay opens a related card and pages backward and forward within
 its Thread in single-card and multi-card reports. At the history boundary it skips a deleted source,
 crosses two Agent Threads from a short page, and checks the retained Report
-document and Back to related executions. Physical trackpad feel requires a
-hands-on check.
+document and Back to related executions. The [whole-window replay](../../demos/moku-panel-transition/README.md#host-receipt-replay)
+uses `--switch-executions` to check each destination's draft and measure
+Chief Bar's center, top and width throughout the four page turns. Physical
+trackpad feel requires a hands-on check.
 
 For the [composer geometry contract](../../design/composer.md#geometry-and-surfaces),
 record the isolated window during each selection. Check intermediate frames at

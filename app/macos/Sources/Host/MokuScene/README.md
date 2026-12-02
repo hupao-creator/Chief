@@ -733,9 +733,11 @@ See the [composer routing contract](../../../../../design/composer.md).
 Report execution details borrow that same Agent composer and native column
 placement. Exact-execution drafts are shared with Agent history/result readers
 for the same Thread/execution pair. The editor opens after its horizontal travel
-settles. Returning to the list, folding, Browser selection or departure
-restores Moku and retains the draft;
-editor Escape follows Report's auxiliary Back. Only the viewed current active
+settles. The Report route owns the column as its source Threads change. The
+expanded editor stays in that column while the incoming reader prepares its
+exact input. Returning to the list, folding, Browser selection or departure
+restores Moku and retains the draft. Escape in the editor invokes the Report’s
+auxiliary Back action. Only the viewed current active
 execution exposes Stop; historical input cannot stop a newer execution. The shared sender uses the existing expected-execution admission fence. An
 explicit pre-admission `EXECUTION_CHANGED` rejection takes the historical fork
 path once; uncertain writes are never automatically resent. A failed follow-up
