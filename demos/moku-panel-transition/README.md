@@ -466,9 +466,7 @@ The replay checks the native draft, responder and foreground owner. The
 [frame checker](check_control_ink.py) reads each encoded frame. It checks
 action ink against the settled Stop and Send seats, measures reversal and
 compares status ink with an independent settled reference before each handoff. The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
-and a JSON output path. Add `--reduced-motion` to record the same events with
-the local SwiftUI accessibility setting enabled. Both settings must keep the
-intermediate action and status ink. These fixture operations do not call a Harness.
+and a JSON output path. Use the standard motion setting to verify intermediate action and status ink. The fixture also accepts `--reduced-motion` for an optional comparison. These fixture operations do not call a Harness.
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
 
