@@ -660,7 +660,7 @@ and accessibility hit testing. Both directions of the horizontal-axis turn use t
 in its first half and reveals the new mark in its second half. Changing Harness
 flips to the new mark; changing Threads within the same Harness keeps it steady.
 Overview and Report/Git restore Moku's theme. Settings uses the resident eyes.
-Two resident artwork planes rotate around the center of the same seat. Core Animation shows only the viewer-facing side and keeps the mark centered during the 420 ms turn. Both marks share one animated angle. Reopening during the fold retains the Harness mark. Reopening during the
+Two resident artwork planes rotate around the center of the same seat. Core Animation shows only the viewer-facing side and keeps the mark centered during the 420 ms turn. A Report return waits for the outgoing mark even when its Overview card has no current frame. Both marks share one animated angle. Reopening during the fold retains the Harness mark. Reopening during the
 turn reverses the angle, so only the side facing the viewer can draw. A hidden side uses an
 identity transform to keep its coordinate space invertible. If a third Harness
 is requested mid-turn, its artwork takes the hidden seat once the turn lands.
