@@ -346,7 +346,7 @@ keeps the history subscription. A changed page, including a correction with
 unchanged row IDs, must fit again. A press during loading or fitting keeps the
 mounted idle reader and its subscription. Before that reader mounts, the
 press starts the latest-page read immediately. The Bar holds its current shape
-until the requested layout commits. Both paths use the same 420 ms expansion.
+until the requested layout commits. The native commit stage reads the mounted page’s fit directly from its layout preference, including when a scrolled reader is replaced during a fold. Both paths use the same 420 ms expansion.
 The reader holds its final line layout. A rounded aperture on the native host
 reveals the page while its charcoal shell and the resident eyes follow the
 same motion. The face can travel beyond the final compact clip during a fold.
