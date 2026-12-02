@@ -9,7 +9,7 @@ every five seconds. The project base directory is not used for a managed-worktre
 thread. It resolves each directory to its canonical
 Git worktree, deduplicates worktree status reads, and shares the complete state
 with every thread in that worktree. Subdirectories and symlinks resolve to the
-same identity; linked worktrees remain independent. Only worktrees referenced by
+same identity; linked worktrees remain independent. The directory inventory tracks task additions, moves and removals from the current store snapshot. Each distinct execution path is checked once per cycle, even when many tasks share it. A missing directory is checked again on the next cycle. Only worktrees referenced by
 current thread directories are observed. Directory changes, task deletion and
 confirmed missing/non-Git paths remove obsolete associations. There are no retained
 discovery seeds or automatic sibling-worktree scans.

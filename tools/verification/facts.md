@@ -101,6 +101,8 @@
 
 [成员网格打开与中间帧复核](../e2e/README.md#collection-member-opening)与 [PBT-COLLECTION-REGROUP](pbt/README.md) 分别覆盖挂载交互和生成的面板访问序列。回放核对卡片简介在中英文、明暗与窄网格下的可见行数、两条入口的系统点击、AXPress、阅读器往返帧、返回目标，以及关闭网格后再应用阅读晋升的判据。
 
+[工作树登记与归属](../../internal/services/workspaces/README.md#worktree-names)、[语义标签身份与装饰](../../internal/services/taglabel/README.md) 和 [OpenCode 表单](../../internal/plugins/harness/opencode/README.md) 的属性见 [PBT 清单](pbt/README.md)。桌面冷开、增量更新与邮箱提交条件见[本地产品规则回放](../e2e/README.md#catalog-and-opencode-form-rules)。
+
 ## 基建记录规则
 
 属性、场景和性能判据的记录要求及交付流程见 [AGENTS.md](../../AGENTS.md#文档驱动)。

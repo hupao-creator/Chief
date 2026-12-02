@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -122,13 +123,10 @@ func ParseCreateRequest(raw json.RawMessage) (CreateRequest, error) {
 	}
 	if value, present := o["cwd"]; present {
 		cwd, ok := value.(string)
-		if !ok {
+		if !ok || !filepath.IsAbs(cwd) || strings.ContainsRune(cwd, 0) || model.UTF16Length(cwd) > ThreadCreationCwdMaxCharacters {
 			return result, invalid
 		}
-		result.Cwd = strings.TrimFunc(cwd, mokuWhitespace)
-		if result.Cwd == "" || model.UTF16Length(result.Cwd) > ThreadCreationCwdMaxCharacters {
-			return result, invalid
-		}
+		result.Cwd = cwd
 	}
 	value, present := o["worktree"]
 	if !present {

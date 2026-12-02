@@ -75,6 +75,7 @@ type Runtime struct {
 	voice                     *voiceLease
 	serviceAdmissions         int
 	mokuHarnessChanging       bool
+	tagThreads                tagThreadIndex
 	threadCacheMu             sync.Mutex
 	threadCacheRevision       uint64
 	projectionMu              sync.Mutex

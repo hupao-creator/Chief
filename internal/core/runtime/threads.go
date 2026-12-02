@@ -1543,6 +1543,11 @@ func (r *Runtime) DeleteThread(ctx context.Context, id string) error {
 		if err := r.threadEvents(tx, &current, nil); err != nil {
 			return err
 		}
+		if !current.MokuHistory {
+			if err := r.applyTagSourceChanges(tx, nil, []model.ThreadRef{{TypeID: "agent", ThreadID: id}}); err != nil {
+				return err
+			}
+		}
 		ids := []string{}
 		for _, value := range tx.Order("threads") {
 			if value != id {
@@ -1567,10 +1572,6 @@ func (r *Runtime) DeleteThread(ctx context.Context, id string) error {
 	if r.config.Workspaces != nil && t.Worktree != nil {
 		_ = r.config.Workspaces.Unregister(cleanup, id, t.Worktree)
 	}
-	// Reports derive their directory labels from live source threads. Refresh
-	// after the delete commits so a Report referencing this thread drops the
-	// stale task-… label in the same session instead of after a restart.
-	_ = r.RefreshApplicationDirectoryTags(cleanup)
 	return nil
 }
 

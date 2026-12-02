@@ -271,7 +271,18 @@ workspace can supply remote billing evidence for model exclusion. Refresh
 replaces only the matching cwd/configuration-cwd/executable/environment/file-generation flight; obsolete
 results cannot publish. No disk snapshot or credentials enter UI/cache persistence.
 
-Form string defaults use the same model validator as public answers. External URLs use no-base WHATWG parsing, including nonfatal percent-encoding errors. An empty native form title displays “OpenCode request”; form/session identities remain required.
+Form string defaults use the same Core validator as public answers. In an
+OpenCode task conversation, the email field checks for one `@`, a nonempty
+local part, a dot inside the domain and no ECMAScript
+whitespace. A missing optional answer can be omitted. Clearing a previously
+entered address supplies an empty string and requires a valid replacement.
+The same format applies to default values. The adapter forwards the accepted
+text, including Unicode, under the native field key. Chief Bar checks that
+required answers are present and surfaces format errors returned by Runtime.
+
+External URLs use no-base WHATWG parsing, including nonfatal percent-encoding
+errors. An empty native form title displays “OpenCode request”. Form and session
+identities are required.
 
 This Harness does not advertise `ThreadCapabilities.FollowUpOnly`: its native
 input protocol has no proven atomic active-only condition. Lazy Moku notices

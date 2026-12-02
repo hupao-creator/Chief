@@ -28,6 +28,8 @@ When you ask Chief for a new Claude Code task, it normally uses your Claude thre
 
 In an OpenCode task, the **auto** permission mode uses the task’s model to review approval requests. A routine project action can proceed once. If an action looks risky or the review cannot finish, open the task conversation, check the command or files, and choose whether to allow it. Choose **default** to answer every approval request yourself. OpenCode’s deny rules still block actions in either mode.
 
+When an OpenCode form in the task conversation asks for an email address, enter an address with one `@` and a dot inside the domain, such as `用户@example.com`. You can leave an optional email field untouched. If you clear an address you typed or one the form filled in, enter a valid replacement to enable **Submit**. The other required fields must also be complete.
+
 In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. You can send another message in the same conversation when the run ends.
 
 To stop the current run, click **Stop this thread**. The button shares the **Send** position and appears when the run is active and the input box is empty. Keep any unsent draft you want before clearing the box. When the run stops, Chief receives a notification that you stopped it. You can send a new message to continue later. Closing the conversation or its **Execution** sidecard leaves the task running. [Watch a live run](sidecards.md#watch-a-run-in-progress)

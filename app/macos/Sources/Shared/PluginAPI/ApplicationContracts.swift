@@ -91,6 +91,7 @@ extension ApplicationThreadCatalogEntry where Value == JSONValue {
         let record = try ApplicationRecordReader(json, path: "application thread")
         let reference = try ApplicationRecordReader(record.require("ref"), path: "application thread.ref")
         let tags = try ApplicationRecordReader(record.require("tags"), path: "application thread.tags")
+        let names = SemanticTagLabel.names(tags.fields["semanticTags"])
         let presentations = try record.array("presentations").map { item in
             let value = try ApplicationRecordReader(item, path: "application thread.presentation")
             return try ApplicationThreadPresentation(id: value.text("id"), apiVersion: value.integer("apiVersion"),
@@ -102,7 +103,8 @@ extension ApplicationThreadCatalogEntry where Value == JSONValue {
         self.init(ref: try ApplicationThreadRef(threadID: reference.text("threadId"), typeID: reference.text("typeId")),
                   revision: try record.integer("revision"), createdAt: created, updatedAt: updated,
                   title: try record.text("title"), archived: try record.bool("archived"),
-                  tags: try ApplicationTagProjection(tags: tags.texts("tags"), semanticTags: tags.texts("semanticTags"), directoryTags: tags.texts("directoryTags"), tagEmojis: SemanticTagLabel.decodeEmojis(tags.require("tagEmojis"), names: tags.texts("semanticTags"))),
+                  tags: try ApplicationTagProjection(tags: SemanticTagLabel.names(tags.fields["tags"]), semanticTags: names,
+                                                     directoryTags: tags.texts("directoryTags"), tagEmojis: SemanticTagLabel.decodeEmojis(tags.fields["tagEmojis"], names: names)),
                   presentations: presentations, view: try record.require("view"),
                   scope: record.fields["scope"] == nil ? nil : try record.text("scope"))
     }

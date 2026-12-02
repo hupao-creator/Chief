@@ -170,7 +170,7 @@ func (*Service) Register(registry plugin.Registry) error {
 		return err
 	}
 	return registry.BackgroundAgent(plugin.BackgroundAgentDefinition{ID: "git.monitor", InstancePolicy: plugin.GlobalInstance, Requires: []plugin.CapabilityKey{plugin.OrdinaryTaskReadCapabilityKey, plugin.ApplicationProcessCapabilityKey, plugin.BackgroundEnvironmentCapabilityKey}, Create: func(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, error) {
-		tasks, err := plugin.Require[plugin.OrdinaryTaskReadCapability](ctx.Capabilities, plugin.OrdinaryTaskReadCapabilityKey)
+		tasks, err := plugin.Require[plugin.OrdinaryTaskDirectoryReader](ctx.Capabilities, plugin.OrdinaryTaskReadCapabilityKey)
 		if err != nil {
 			return nil, err
 		}
