@@ -2,7 +2,7 @@
 
 ## Send a request
 
-From **Overview**, click Chief's eyes to open **Type a message…**. The bar widens around its center, and the input and its buttons appear in place. If Chief is showing a dispatch message, the input box takes its place. You can start typing as the bar opens. The cursor shows where your text will go. Ask a question, describe a task for Chief to assign, or ask it to find work you already started. Say what you want back and which materials to use.
+From **Overview**, click Chief's eyes to open **Type a message…**. The bar widens around its center, and the input and its buttons appear in place. If a reply or **Thread started** notice is showing, its text fades as the bar fits the input box. You can start typing as the bar opens. The cursor shows where your text will go. Ask a question, describe a task for Chief to assign, or ask it to find work you already started. Say what you want back and which materials to use.
 
 Typing or pressing Delete in the open bar plays a keyboard click when your Mac has the matching Apple sounds and interface sound effects are enabled. To silence the clicks, turn off **Play user interface sound effects** in **System Settings → Sound**. Pasting text is quiet. Choosing an input method candidate adds no extra click. You can still type normally on Macs where the sounds are unavailable.
 
