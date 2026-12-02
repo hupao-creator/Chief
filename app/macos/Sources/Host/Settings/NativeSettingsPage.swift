@@ -54,7 +54,6 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     public let onClose: (CGRect) -> Void
     public var mokuController: MokuCharacterController?
     public var onCoordinatorFrame: (CGRect?, Bool) -> Void
-    @Environment(\.nativeVimPreference) private var vimPreference
     @Environment(\.requestFactoryReset) private var requestFactoryReset
     @State private var navigation: NativeSettingsNavigation
     @FocusState private var focusedTab: String?
@@ -165,13 +164,6 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                                     }.buttonStyle(.bordered).disabled(!model.runtimeAvailable)
                                 }
                             }.frame(maxWidth: NativeSettingsContentLayout.formWidth, alignment: .leading).id("notice")
-                        }
-                        if activeSection == "moku", let vimPreference {
-                            Toggle(locale.text("Vim 键盘导航", "Vim keyboard navigation"), isOn: vimPreference)
-                                .toggleStyle(.switch)
-                                .accessibilityIdentifier("settings-vim-navigation")
-                                .frame(maxWidth: NativeSettingsContentLayout.formWidth, alignment: .leading)
-                                .padding(.bottom, 12)
                         }
                         sectionBody(illustrationWidth: illustrationWidth)
                             .environment(\.nativeSettingsFormPage, true)

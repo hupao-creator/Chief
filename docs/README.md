@@ -16,7 +16,7 @@ To return to this guide from the app, choose **Help → Chief User Guide**.
 - Send a request to Chief, point it to a project folder, or find its replies and links to task results. [Working with Chief](working-with-moku.md)
 - Find a task, see what needs your attention, and hide work you no longer need on the canvas. [Overview](overview.md)
 - Read a result, answer a permission request, send a follow-up, or branch from an earlier run. [Agent conversations](task-conversations.md)
-- Open numbered cards, move through Tag Spaces and read earlier runs. [Navigate with the keyboard](keyboard-navigation.md)
+- If you already enabled Vim keyboard navigation, open numbered cards, move through Tag Spaces and read earlier runs. [Navigate with the keyboard](keyboard-navigation.md)
 - Watch a live run beside earlier messages, or mark up a web page and send feedback. [Sidecards](sidecards.md)
 
 ## Find related work

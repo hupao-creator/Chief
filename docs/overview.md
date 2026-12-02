@@ -84,4 +84,4 @@ When the workspace has no cards left, Chief opens its input box as the last card
 
 [Back to the product guide](README.md)
 
-To switch spaces or open a visible card by number, turn on [keyboard navigation](keyboard-navigation.md).
+If you already enabled keyboard navigation, you can switch spaces or open a visible card by number. [Keyboard navigation](keyboard-navigation.md)

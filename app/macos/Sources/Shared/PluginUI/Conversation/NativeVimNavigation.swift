@@ -195,7 +195,6 @@ public final class NativeVimNavigation {
 
 public extension EnvironmentValues {
     @Entry var nativeVimNavigation: NativeVimNavigation? = nil
-    @Entry var nativeVimPreference: Binding<Bool>? = nil
     @Entry var nativeCardNumber: String? = nil
 }
 
