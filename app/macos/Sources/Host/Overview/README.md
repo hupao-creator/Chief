@@ -718,7 +718,8 @@ Opening a report and reading its uniquely associated Agent Threads share one
 visit. Ownership follows catalog Thread identity across execution changes and
 updates on rebinding. Ambiguous standalone Agent routes have no owner. With the
 reader admitted, focused, visible and connected, monotonic foreground seconds
-accumulate once across the visit. Covering or losing focus pauses the clock.
+accumulate once across the visit. Covering or losing focus pauses the clock
+immediately, including while another window holds the profile write lock.
 Qualification occurs at 25% of the report's full static body reading estimate,
 clamped to 5–45 seconds, inclusive. A second distinct visit with positive
 foreground time also qualifies if it begins less than 24 hours after the

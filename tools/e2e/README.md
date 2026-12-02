@@ -244,7 +244,9 @@ Agent, enters Unread after a peer reads a result, and refocuses after a second
 execution of the same Agent. A cold third client checks the saved visit and its
 collection eligibility. The replay holds a peer writer's profile lock while the
 older client opens an Agent. It observes the mounted reader while the lock is
-held and the saved selection after release. `shared-reading.json` records client
+held and the saved selection after release. A report put in the background
+during another writer’s lock remains unqualified through the dwell interval
+and after the writer releases the lock. `shared-reading.json` records client
 PIDs, mounted cards, folder and tag counts, and preferences.
 
 The implemented desktop scenarios require execution evidence before they can be

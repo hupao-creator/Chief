@@ -585,6 +585,7 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func recordApplicationClose(at date: Date = .now, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        applicationReadDeadline?.cancel()
         guard applicationVisit != nil || workspace.preferences.hasQueuedWrites else { return }
         workspace.preferences.whenWritable { self.closeVisit(at: date, uptime: uptime) }
     }
@@ -598,6 +599,9 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func updateApplicationReading(visible: Bool, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        // Focus loss takes effect before an outstanding writer can release the
+        // profile. Its old foreground timer must never enqueue a later resume.
+        if !visible { applicationReadDeadline?.cancel() }
         guard applicationVisit != nil || workspace.preferences.hasQueuedWrites else { return }
         workspace.preferences.whenWritable { self.advanceVisit(visible: visible, uptime: uptime) }
     }
@@ -1398,6 +1402,7 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func stop() async {
+        applicationReadDeadline?.cancel()
         sharedReadingTask?.cancel()
         sharedReadingTask = nil
         active = false

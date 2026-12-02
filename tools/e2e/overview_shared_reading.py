@@ -1,10 +1,11 @@
 """Exercise separate native windows on one isolated, populated profile."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import fcntl
 import json
 import os
 from pathlib import Path
 import sys
+import time
 from types import SimpleNamespace
 import uuid
 
@@ -106,6 +107,24 @@ def journey(session, app, scope, report, agent, other, next_execution):
         view.request({"name": "overview.show"})
         view.stable(lambda s: s["page"] == "overview")
 
+    @contextmanager
+    def competing_writer():
+        descriptor = os.open(session.profile, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(descriptor)
+
+    def observe_paused_report(view):
+        # This short report has the five-second minimum dwell. Observe a full
+        # interval in the background, including any deferred deadline callback.
+        end = time.monotonic() + 6
+        while time.monotonic() < end:
+            reading = view.request()["reading"]
+            assert not reading["foreground"] and reading["collectionEligibility"]["lastQualifiedAt"] is None
+            time.sleep(0.2)
+
     with ExitStack() as stack:
         b = launch("B", stack)
         # First-tag admission can select a child. This journey needs both the
@@ -119,6 +138,16 @@ def journey(session, app, scope, report, agent, other, next_execution):
         a = launch("A", stack)
         select_folder(a)
         open_thread(a, report)
+        activate(a.session)
+        a.stable(lambda state: state["reading"]["foreground"])
+        with competing_writer():
+            activate(b.session)
+            a.stable(lambda state: not state["reading"]["foreground"])
+            observe_paused_report(a)
+        observe_paused_report(a)
+        stage("A-background-after-writer-release", a, a.request())
+        activate(a.session)
+
         def qualified_report(state):
             reading = state["reading"]
             if not reading["sceneFocused"] or not reading["windowActive"]:
@@ -136,16 +165,12 @@ def journey(session, app, scope, report, agent, other, next_execution):
         # A paused writer holds the same directory lock as DesktopPreferences.
         # The older window must still finish navigating and answer a snapshot.
         b.reconnect()
-        descriptor = os.open(session.profile, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX)
+        with competing_writer():
             before = json.loads(prefs.read_text())
             background = open_thread(b, {"typeId": "agent", "threadId": other})
             assert not background["reading"]["foreground"]
             stage("B-opened-while-writer-held", b, background)
             assert json.loads(prefs.read_text()) == before and before.get("selectedThreadId") != other
-        finally:
-            os.close(descriptor)
         wait_for(lambda: json.loads(prefs.read_text()), lambda state: state.get("selectedThreadId") == other, 20)
         stage("B-opened-other-agent", b, background)
         disk = evidence["B-opened-other-agent"]["preferences"]
