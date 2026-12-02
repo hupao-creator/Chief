@@ -56,7 +56,7 @@ private struct Preview: View {
                         // No asynchronously measured eye offset is fed back into a second animation.
                         .animation(.smooth(duration: 0.42, extraBounce: 0), value: mentions.isOpen)
                         .coordinateSpace(name: "native-moku-dock")
-                        .task { await mentions.load(enabled: true, using: { directories }) }
+                        .task(id: mentions.wantsCandidates ? mentions.completionVisit : 0) { await mentions.load(enabled: true, using: { directories }) }
                 }
             }
             VStack(alignment: .leading, spacing: 12) {

@@ -18,6 +18,7 @@
   {"id":"PBT-RUNTIME-TAG-MEMBERSHIP","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestRetainTagMembershipProperties","doc":"internal/core/runtime/README.md","cases":30},
   {"id":"PBT-APPLICATION-START-GENERATION","suite":"go","engine":"rapid","package":"internal/hosts/applicationhost","test":"TestFailedStartGenerationProperties","doc":"internal/hosts/applicationhost/README.md","cases":40},
   {"id":"PBT-RUNTIME-FACTORY-RESET","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestFactoryResetSettlementProperties","doc":"internal/core/runtime/README.md","cases":20},
+  {"id":"PBT-PROFILE-RESET-PREVIEWS","suite":"go","engine":"rapid","package":"internal/platform/profile","test":"TestFactoryResetPreviewPathsProperties","doc":"internal/platform/profile/README.md","cases":40},
   {"id":"PBT-RUNTIME-HISTORY-READ","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestHistoryReadDeadlineProperties","doc":"internal/core/runtime/README.md","cases":20},
   {"id":"PBT-RUNTIME-ADMISSION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestSendAdmissionProperties","doc":"internal/core/runtime/README.md","cases":100},
   {"id":"PBT-SETTINGS-REPEATED-SAVE","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRepeatedSettingsAdmissionProperties","doc":"internal/core/runtime/README.md","cases":20},

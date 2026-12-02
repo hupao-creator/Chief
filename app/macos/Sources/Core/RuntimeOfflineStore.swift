@@ -25,8 +25,8 @@ struct RuntimeOfflineStore: Sendable {
     }
 
     func saveState(_ value: JSONValue) throws { try write(value, key: "state") }
-    func saveContent(_ value: JSONValue, thread: JSONText, scope: RuntimeContentScope) throws {
-        try write(value, key: contentKey(thread: thread, scope: scope))
+    func saveContent(_ value: JSONValue, thread: JSONText, scope: RuntimeContentScope, sourceRevision: Int? = nil) throws {
+        try write(value, key: contentKey(thread: thread, scope: scope), sourceRevision: sourceRevision)
     }
 
     private func contentKey(thread: JSONText, scope: RuntimeContentScope) -> String {
@@ -43,10 +43,39 @@ struct RuntimeOfflineStore: Sendable {
         return value
     }
 
-    private func write(_ value: JSONValue, key: String) throws {
-        let data = try runtimeObject(["version": .integer(1), "hostID": .text(hostID), "value": value]).encodedData()
-        guard data.count <= RuntimeProtocol.maxResponseBytes + 1024 else { return }
+    private struct ContentHeader: Decodable {
+        let version: Int
+        let hostID: String
+        let sourceRevision: Int?
+    }
+
+    private func write(_ value: JSONValue, key: String, sourceRevision: Int? = nil) throws {
+        var fields: [String: JSONValue] = ["version": .integer(1), "hostID": .text(hostID), "value": value]
+        if let sourceRevision { fields["sourceRevision"] = .integer(sourceRevision) }
+        let data = try runtimeObject(fields).encodedData()
+        let limit = RuntimeProtocol.maxResponseBytes + 1024
+        guard data.count <= limit else { return }
         let file = directory.appendingPathComponent(key + ".json")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        // The data file gets a new inode on each atomic rename. All writers
+        // lock the stable reading directory through compare, replace and trim.
+        let descriptor = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(descriptor) }
+        while flock(descriptor, LOCK_EX) != 0 {
+            if errno != EINTR { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
+        if key != "state" {
+            do {
+                let previous = try RuntimePrivateFile.read(file, maximumBytes: limit)
+                if let header = try? JSONDecoder().decode(ContentHeader.self, from: previous),
+                   header.version == 1, header.hostID == hostID, let revision = header.sourceRevision,
+                   sourceRevision.map({ $0 > revision }) != true { return }
+            } catch CocoaError.fileReadNoSuchFile {
+                // First publication for this reading scope.
+            }
+        }
         try RuntimePrivateFile.write(data, to: file)
         try trim(keeping: file)
     }
@@ -75,6 +104,7 @@ struct RuntimeOfflineStore: Sendable {
 public struct RuntimeDraftStore: Sendable {
     private let file: URL
     private let scope: JSONText
+    private var previews: RuntimeDraftPreviews { RuntimeDraftPreviews(manifest: file) }
     private let storageDirectory: URL
 
     public struct Retained: Sendable {
@@ -92,7 +122,7 @@ public struct RuntimeDraftStore: Sendable {
     }
 
     public func load() throws -> JSONValue? {
-        try RuntimeAttachmentLease.withSharedOwnership(in: storageDirectory) { try readDocument(readEnvelope())?.value }
+        try RuntimeAttachmentLease.withSharedOwnership(in: storageDirectory) { try readDocument(readEnvelope()).map { previews.restore($0.value) } }
     }
 
     /// Read and pin under the same gate so another client's replacement of the
@@ -102,7 +132,7 @@ public struct RuntimeDraftStore: Sendable {
             let document = try readDocument(readEnvelope())
             let ids = document?.attachmentIDs ?? []
             let owner = try RuntimeAttachmentLease.ownerWhileLocked(in: storageDirectory, attachmentIDs: ids)
-            return Retained(value: document?.value, attachmentIDs: ids, owner: owner)
+            return Retained(value: document.map { previews.restore($0.value) }, attachmentIDs: ids, owner: owner)
         }
     }
 
@@ -173,8 +203,32 @@ public struct RuntimeDraftStore: Sendable {
     public func update(_ change: (JSONValue?) throws -> (JSONValue, [JSONText])?) throws {
         try RuntimeAttachmentLease.withExclusiveOwnership(in: storageDirectory) {
             let current = try readEnvelope()
-            if let (value, ids) = try change(readDocument(current)?.value) {
+            if let (value, ids) = try change(readDocument(current).map { previews.restore($0.value) }) {
                 try write(value, attachmentIDs: ids, replacing: current)
+            }
+        }
+    }
+
+    /// Only the editable body and its directory mentions change. Receipt fields,
+    /// pending attachments and collector ownership stay in the same CAS replacement.
+    public func updateEditor(text: JSONText, textEditID: UUID, directories: [JSONValue]?,
+                             expectedRevision: String, revision: String) throws {
+        try RuntimeAttachmentLease.withExclusiveOwnership(in: storageDirectory) {
+            let current = try readEnvelope()
+            guard let document = try readDocument(current), var fields = document.value.objectValue,
+                  fields["revision"]?.stringValue == expectedRevision else {
+                throw RuntimeError("DRAFT_CHANGED", "Another owner changed this draft. Reopen it to review the saved input.")
+            }
+            fields["text"] = .string(text)
+            fields["textEditID"] = .text(textEditID.uuidString)
+            fields["revision"] = .text(revision)
+            if let directories { fields["directories"] = .array(directories) }
+            let value = JSONValue.object(fields)
+            if previews.hasInlinePreviews(value) {
+                // Installed Alpha drafts migrate on their first successful edit.
+                try write(value, attachmentIDs: document.attachmentIDs, replacing: current)
+            } else {
+                try writeManifest(value, attachmentIDs: document.attachmentIDs, replacing: current)
             }
         }
     }
@@ -202,15 +256,15 @@ public struct RuntimeDraftStore: Sendable {
             guard let source = try readDocument(before) else {
                 throw RuntimeError("DRAFT_CHANGED", "The source draft changed before it could be moved")
             }
-            let merged = try merging(source.value, destination.readDocument(after)?.value)
+            let merged = try merging(previews.restore(source.value), destination.readDocument(after).map { destination.previews.restore($0.value) })
             let owner = try RuntimeAttachmentLease.ownerWhileLocked(in: storageDirectory, attachmentIDs: merged.attachmentIDs)
             pinned = owner
             let id = UUID()
-            try write(source.value, attachmentIDs: source.attachmentIDs, replacing: before, move: .outgoing(id, to: destination.scope))
+            try writeManifest(source.value, attachmentIDs: source.attachmentIDs, replacing: before, move: .outgoing(id, to: destination.scope))
             try destination.write(merged.value, attachmentIDs: merged.attachmentIDs, replacing: after, move: .incoming(id, from: scope))
             // A failed unlink is retried before the destination replaces its
             // receipt. Until then both the reader and collector retain safety.
-            try? FileManager.default.removeItem(at: file)
+            try? removeManifest()
             return (merged.result, owner)
         }
     }
@@ -220,6 +274,19 @@ public struct RuntimeDraftStore: Sendable {
     }
 
     private func write(_ value: JSONValue, attachmentIDs: [JSONText], replacing current: Document?, move: Move? = nil) throws {
+        // First make immutable bytes durable. Only a successful manifest replacement
+        // releases old references. A crash can leave an unreferenced private preview.
+        let compact = try previews.store(value)
+        try writeManifest(compact, attachmentIDs: attachmentIDs, replacing: current, move: move)
+        previews.prune(keeping: compact)
+    }
+
+    private func removeManifest() throws {
+        try FileManager.default.removeItem(at: file)
+        previews.prune(keeping: .null)
+    }
+
+    private func writeManifest(_ value: JSONValue, attachmentIDs: [JSONText], replacing current: Document?, move: Move? = nil) throws {
         // Runtime collectors strictly decode the v2 envelope. Only the opaque
         // native value carries the optional, crash-recoverable scope move.
         var stored = value
@@ -234,7 +301,7 @@ public struct RuntimeDraftStore: Sendable {
         if case let .incoming(id, previous) = current?.move {
             let source = RuntimeDraftStore(storageDirectory: storageDirectory, scope: previous)
             if try source.readEnvelope()?.move == .outgoing(id, to: scope) {
-                try FileManager.default.removeItem(at: source.file)
+                try source.removeManifest()
             }
         }
         try RuntimePrivateFile.write(data, to: file)
@@ -272,14 +339,22 @@ enum RuntimePrivateFile {
         return data
     }
 
-    static func write(_ data: Data, to file: URL) throws {
-        let directory = file.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700])
+    static func checkDirectory(_ directory: URL) throws {
         let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard values.isDirectory == true, values.isSymbolicLink != true else {
             throw RuntimeError("CLIENT_STORAGE_INVALID", "Client storage must be a private directory")
         }
+    }
+
+    static func prepareDirectory(_ directory: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try checkDirectory(directory)
+    }
+
+    static func write(_ data: Data, to file: URL) throws {
+        let directory = file.deletingLastPathComponent()
+        try prepareDirectory(directory)
         let temporary = directory.appendingPathComponent(".\(UUID().uuidString).tmp")
         defer { try? FileManager.default.removeItem(at: temporary) }
         let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]

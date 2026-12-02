@@ -8,7 +8,7 @@ Typing or pressing Delete in the open bar plays a keyboard click when your Mac h
 
 In a task conversation, the same input box shows the agent's icon and sends to that conversation. In a Super Thread, open a source conversation in **Related executions** before sending a follow-up. [Agent conversations](task-conversations.md) · [Super Threads](reports-tags-and-changes.md#see-the-work-behind-a-super-thread)
 
-The button at the right of the input box shows **Send** when your message is ready, even while Chief is working. Click it or press **Return** to send. When you send from the compact input, the bar folds back around Chief’s eyes. It expands again when Chief shows a reply or task update. When Chief is idle, an empty or whitespace-only draft leaves **Send** disabled. A ready file or a selected folder can be sent on its own.
+The button at the right of the input box shows **Send** when your message is ready, even while Chief is working. Click it or press **Return** to send. If a length message appears, shorten your text or split it across messages. Chief keeps your draft available to edit. When you send from the compact input, the bar folds back around Chief’s eyes. It expands again when Chief shows a reply or task update. When Chief is idle, an empty or whitespace-only draft leaves **Send** disabled. A ready file or a selected folder can be sent on its own.
 
 You can send your request while a task agent’s model list is unavailable. Chief can use the choices that agent last reported. If the agent rejects a model when the task starts, Chief receives the error and can choose how to continue.
 
@@ -16,7 +16,9 @@ When you ask what happened in an earlier task, Chief can consult that conversati
 
 When Chief's input is at the bottom of Overview, click outside it or press **Esc** to close it. Your unsent draft is there when you reopen the box. [Use Chief Bar for text, voice and chat](chief-bar-and-tags.md)
 
-When the bar is folded, watch the three dots beneath it while Chief thinks or uses a tool. They brighten in turn, lift off and circle the bar once as Chief’s eyes follow. The dots settle back into a row and Chief briefly squints before the sequence repeats. Switching tools keeps the rhythm. The dots fade out when the work ends. If Chief needs your permission or an answer, a request appears above the bar. For a question, fill in each required answer to enable **Submit**.
+When the bar is folded, watch the three dots beneath it while Chief thinks or uses a tool. They brighten in turn, lift off and circle the bar once as Chief’s eyes follow. The dots settle back into a row and Chief briefly squints before the sequence repeats. Switching tools keeps the rhythm. The dots fade out when the work ends.
+
+If Chief needs your permission or an answer, a request appears above the bar. For a question, fill in each required answer to enable **Submit**. If Claude asks you to confirm in a browser and there are no fields, choose **Decline** or **Cancel** above Chief Bar to close the request.
 
 To check your OpenCode account, ask Chief how much of your Go subscription is left or how much prepaid credit you have in Zen. You can keep your usual default model. For Zen, run `/connect` in OpenCode and choose your Console workspace in the browser. Chief can report the workspace's prepaid balance even if you have no Go subscription. With only an API key, Chief leaves the Zen balance unknown. [Connect OpenCode to a workspace](https://opencode.ai/docs/console/workspaces/#connect-opencode)
 
@@ -67,6 +69,8 @@ While Chief is working, a small gray bubble with three dots appears on the left 
 The panel opens with the end of the latest message in view above your draft, even on your first visit. A larger gap marks a change of speaker. A short exchange fits in a compact panel. Longer conversations can fill most of a small window, with the input at the bottom. Scroll up above the input to read earlier messages. Your place stays put as new replies arrive while you’re reading further up. At the top of a page, **Earlier messages** takes you further back. **Newer messages** at the bottom takes you forward.
 
 Use the input at the bottom to reply. A draft you started in the compact bar is already there. Press **Return** or click **Send**. Your message appears on the right as soon as you send it, and the panel stays open for Chief’s reply. You can also send from the compact bar and right-click it to see your message while Chief is working. You can switch folders and tags while the panel is open. Press **Esc** or click an empty part of Overview to close the panel and keep your draft.
+
+Use **⌘Z** to undo typing in the current draft and **⇧⌘Z** to redo it. If a send is rejected while you are typing in the same box, the earlier message returns above your draft. Press **⌘Z** to remove the newer text or **⇧⌘Z** to put it back.
 
 You can revisit these messages after restarting Chief in the same profile, including saved exchanges with a previous coordinating agent. A message can be recovered as long as Chief still has its conversation record. Clearing the history removes those exchanges. Messages you sent directly to a task stay in that task’s conversation.
 

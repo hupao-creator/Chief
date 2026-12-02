@@ -237,6 +237,11 @@ Hosts can set `placeholderLineLimit` independently of the multiline draft editor
 Moku uses one line with tail truncation and trailing editor clearance; the optional
 placeholder icon retains its fixed square seat when the text is compressed.
 
+The shared composer admits a text part up to 1,000,000 UTF-16 units after
+boundary trimming. A catalog path rendered as Chief text counts toward that
+part. Directory mentions and file parts are separate. An oversized draft
+remains editable and durable while Send and Return are unavailable.
+
 ## Harness transcript
 
 The five Harness plugins supply ordered semantic items to `ThreadTranscriptLayout`.
@@ -924,7 +929,12 @@ first editor can then commit its candidate once alongside those chips. If the
 second editor replaces the body, even with identical text, its edit survives
 as a separate paragraph above the committed candidate. Rejection also restores
 the submitted text above both edits. The caret stays with the committed text. A held
-Return or double-click cannot retry the previous send. Other composer callers
+Return or double-click cannot retry the previous send. Each native editor keeps
+its own undo history. Normal typing, equal text updates and selection changes
+retain AppKit’s edit groups. Replacing the editing buffer retires its old
+range-based actions. When a rejected send restores a prefix ahead of the
+focused editor’s typed successor, Undo removes that successor as one edit and
+Redo restores its text and selection. Other composer callers
 retain receipt-time clearing.
 
 Attachment paste shortcuts bind to the exact mounted native composer through a

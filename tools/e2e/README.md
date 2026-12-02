@@ -670,8 +670,10 @@ It rejects a linked worktree at the catalog path, a catalog backing an external
 worktree and an unexpected nested checkout before allowing a standalone clone
 to be removed. It also rejects
 a missing or mismatched confirmation, an occupied ownership port, a
-symlinked cache directory and unexpected transfer files. It retries after
-the obstruction is cleared. The output records the revision, local
+symlinked cache directory and unexpected transfer files. A foreign file in a
+draft preview directory must preserve both the thumbnail and an interrupted
+writer’s temporary file. After it is moved aside, a retry removes the entire
+managed preview directory and preserves the neighboring user file. The output records the revision, local
 observations and isolated profile. System-wide AX and physical input
 are separate boundaries.
 
@@ -1178,6 +1180,12 @@ are needed for this development-artifact protocol check. A GUI prerequisite
 failure stays nonzero. The workflow publishes evidence on failure as well as
 success and fails when expected artifacts are absent. This workflow is not part
 of `Complete coverage`, and its existence is not a claim of a hosted passing run.
+
+## Fieldless Claude questions in Chief Bar
+
+The [mounted composer interaction replay](composer-interaction/README.md) presses
+Decline and Cancel on separate fieldless Claude questions. Its temporary Runtime
+and deterministic stdio peer expose both the public execution and the native response.
 
 ## Composer system-input boundary
 

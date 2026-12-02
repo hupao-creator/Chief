@@ -191,6 +191,11 @@ struct NativeMokuComposerInput: View {
                     Task { await draft.checkPendingReceipt() }
                 }
             }
+            if draft.exceedsTextLimit {
+                Text(localize("每段文字最多 1,000,000 个 UTF-16 单元。请缩短后再发送。",
+                              "Shorten the message to 1,000,000 UTF-16 units or fewer to send."))
+                    .font(.system(size: 11)).foregroundStyle(.red).padding(.bottom, 10)
+            }
             if let error = draft.error {
                 Text(sidecardComposer == nil ? composerLocalized(error, locale: locale)
                     : NativePluginLocalization.localize(error, locale: locale))

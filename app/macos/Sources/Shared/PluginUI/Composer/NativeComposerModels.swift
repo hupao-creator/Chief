@@ -115,14 +115,8 @@ public struct NativeComposerSubmission: Sendable {
 
     public func input(knownDirectoryReferencesAsText: Bool) -> JSONValue {
         var parts: [JSONValue] = []
-        var body = NativeComposerSubmissionPolicy.trimmedText(JSONText(text)).codeUnits
-        // Older Chief drafts carry catalog paths as text. Explicit selections
-        // from either chooser travel as directory mentions.
-        for directory in directories where knownDirectoryReferencesAsText && directory.source == .catalog {
-            if !body.isEmpty { body.append(0x0A) }
-            body.append(contentsOf: directory.path.codeUnits)
-        }
-        if !body.isEmpty { parts.append(.object(["kind": .string("text"), "text": .string(JSONText(codeUnits: body))])) }
+        let body = NativeComposerSubmissionPolicy.textPart(text, directories: directories, knownDirectoryReferencesAsText: knownDirectoryReferencesAsText)
+        if !body.codeUnits.isEmpty { parts.append(.object(["kind": .string("text"), "text": .string(body)])) }
         for directory in directories where !knownDirectoryReferencesAsText || directory.source != .catalog {
             parts.append(.object([
                 "kind": .string("mention"), "name": .string(directory.name), "path": .string(directory.path), "pathType": .string("directory")
@@ -136,6 +130,34 @@ public struct NativeComposerSubmission: Sendable {
 }
 
 public enum NativeComposerSubmissionPolicy {
+    public static let maximumTextUnits = 1_000_000
+
+    public enum Destination: Sendable { case agent, chief, sidecard }
+
+    fileprivate static func textPart(_ text: String, directories: [NativeComposerDirectory],
+                                     knownDirectoryReferencesAsText: Bool) -> JSONText {
+        var body = trimmedText(JSONText(text)).codeUnits
+        // Older Chief drafts carry catalog paths as text. Explicit selections
+        // from either chooser travel as directory mentions.
+        for directory in directories where knownDirectoryReferencesAsText && directory.source == .catalog {
+            if !body.isEmpty { body.append(0x0A) }
+            body.append(contentsOf: directory.path.codeUnits)
+        }
+        return JSONText(codeUnits: body)
+    }
+
+    /// Count the same text part the command will send. The common short draft
+    /// fits even before trimming, so it needs no extra wire encoding for this check.
+    static func exceedsTextLimit(text: String, directories: [NativeComposerDirectory], destination: Destination) -> Bool {
+        guard destination != .sidecard else { return false }
+        var upperBound = text.utf16.count
+        if destination == .chief {
+            for directory in directories where directory.source == .catalog { upperBound += 1 + directory.path.codeUnits.count }
+        }
+        guard upperBound > maximumTextUnits else { return false }
+        return textPart(text, directories: directories, knownDirectoryReferencesAsText: destination == .chief).codeUnits.count > maximumTextUnits
+    }
+
     /// ECMAScript String.trim's exact WhiteSpace + LineTerminator set. Foundation
     /// whitespace also includes NEL and omits BOM, changing whether a draft sends.
     public static func trimmedText(_ text: String) -> String {
@@ -156,8 +178,10 @@ public enum NativeComposerSubmissionPolicy {
         default: false
         }
     }
-    public static func canSubmit(text: String, attachments: [NativeComposerAttachment], directories: [NativeComposerDirectory] = []) -> Bool {
-        !attachments.contains(where: \.pending)
+    public static func canSubmit(text: String, attachments: [NativeComposerAttachment], directories: [NativeComposerDirectory] = [],
+                                 destination: Destination = .agent) -> Bool {
+        !exceedsTextLimit(text: text, directories: directories, destination: destination)
+            && !attachments.contains(where: \.pending)
             && (!trimmedText(text).isEmpty
                 || !directories.isEmpty || attachments.contains { $0.attachment != nil })
     }

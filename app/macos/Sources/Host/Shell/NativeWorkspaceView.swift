@@ -131,7 +131,7 @@ public final class NativeWorkspacePresentation {
         executionContinuation = NativeExecutionContinuation(workspace: workspace)
         mokuSubmission = NativeMokuSubmission(workspace: workspace)
         draft = NativeComposerDraft(services: workspace.services.composer(receipts: mokuSubmission.receipts),
-            persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory, scope: "moku"))
+            persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory, scope: "moku"), destination: .chief)
         dockDraft = draft
         // Reload retains the current catalog. Restore the route before the
         // first hosting-view layout so it cannot briefly build an overview
@@ -794,7 +794,7 @@ public final class NativeWorkspacePresentation {
             if request != nil {
                 sidecardDraft = NativeComposerDraft(services: NativeComposerServices(stageFiles: { _, _ in
                     throw PluginContractError("Annotation descriptions accept text only.")
-                }, discardAttachments: { _ in }))
+                }, discardAttachments: { _ in }), destination: .sidecard)
             }
         }
         sidecardComposerThread = request == nil ? nil : thread
@@ -847,7 +847,7 @@ public final class NativeWorkspacePresentation {
             if superThreadDrafts[superThread] == nil {
                 superThreadDrafts[superThread] = NativeComposerDraft(services: workspace.services.composer(receipts: mokuSubmission.receipts),
                     persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory,
-                        scope: JSONText("super-thread-moku:\(superThread.string)")))
+                        scope: JSONText("super-thread-moku:\(superThread.string)")), destination: .chief)
             }
             normalDraft = superThreadDrafts[superThread]!
         } else { normalDraft = draft }

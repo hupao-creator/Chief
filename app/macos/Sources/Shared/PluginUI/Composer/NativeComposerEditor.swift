@@ -80,6 +80,7 @@ struct NativeComposerEditor: NSViewRepresentable {
         if let source = coordinator.continuedFrom, draft === source { return }
         if coordinator.parent.draft !== draft {
             coordinator.updateEditorHold(enabled: false)
+            coordinator.editor?.discardDraftUndo()
             coordinator.parent.draft?.editors.remove(coordinator)
             coordinator.continuedFrom = nil
         }
@@ -114,6 +115,7 @@ struct NativeComposerEditor: NSViewRepresentable {
             coordinator.lastModel = modelText
             if !editor.hasMarkedText(), !editor.string.utf16.elementsEqual(modelText.utf16) {
                 let oldSelection = editor.selectedRange()
+                editor.discardDraftUndo()
                 editor.string = modelText
                 replacedText = true
                 editor.setSelectedRange(coordinator.clamped(oldSelection))
@@ -238,11 +240,14 @@ struct NativeComposerEditor: NSViewRepresentable {
 
         /// Sends and receipts change the editing buffer between AppKit events.
         /// Install the projection before another native edit can publish stale text.
-        func applyDraft(_ draft: NativeComposerDraft) {
+        func applyDraft(_ draft: NativeComposerDraft, restoredPrefix: String? = nil, replacedTextIdentity: Bool = false) {
             guard parent.draft === draft, !parent.unavailable, parent.focusEnabled,
                   let editor, !editor.hasMarkedText() else { return }
             let old = editor.string as NSString, value = draft.inputText as NSString
-            guard !editor.string.utf16.elementsEqual(draft.inputText.utf16) else { return }
+            guard !editor.string.utf16.elementsEqual(draft.inputText.utf16) else {
+                if replacedTextIdentity { editor.discardDraftUndo() }
+                return
+            }
             let wasUpdating = updating
             updating = true
             var selection = editor.selectedRange()
@@ -251,9 +256,21 @@ struct NativeComposerEditor: NSViewRepresentable {
                     range: NSRange(location: offset, length: old.length)) == .orderedSame {
                 selection.location += offset
             }
+            // Capture the successor before replacing NSTextView's backing string. An IME
+            // commit may have already closed the native typing group for that suffix.
+            let undoPrefix = restoredPrefix.flatMap { prefix -> String? in
+                guard editor.window?.firstResponder === editor, !prefix.isEmpty, old.length > 0,
+                      draft.inputText.utf16.elementsEqual(NativeComposerDraftPersistence.Contents.recoveredText(
+                        submitted: prefix, next: old as String).utf16) else { return nil }
+                return prefix
+            }
+            editor.discardDraftUndo()
             lastModel = draft.inputText
             editor.string = draft.inputText
             editor.setSelectedRange(clamped(selection))
+            if let undoPrefix {
+                editor.registerDraftUndo(undoPrefix, selection: NSRange(location: undoPrefix.utf16.count, length: 0))
+            }
             // Invalidate native checking/completion for the previous buffer.
             editor.didChangeText()
             updating = wasUpdating
@@ -350,6 +367,35 @@ struct NativeComposerEditor: NSViewRepresentable {
 }
 
 @MainActor final class ComposerTextView: NativeCaretTextView {
+    // AppKit's native typing actions contain ranges in this editor's current body.
+    // An independent manager also keeps a draft replacement out of other fields' history.
+    private let draftUndo = UndoManager()
+    override var undoManager: UndoManager? { draftUndo }
+
+    @objc(undo:) private func undoDraft(_ sender: Any?) {
+        if draftUndo.canUndo { draftUndo.undo() }
+    }
+
+    @objc(redo:) private func redoDraft(_ sender: Any?) {
+        if draftUndo.canRedo { draftUndo.redo() }
+    }
+
+    func discardDraftUndo() {
+        breakUndoCoalescing()
+        draftUndo.removeAllActions()
+    }
+
+    /// A rejected send can move the complete edited successor after a restored
+    /// prefix. Keep that successor undoable as one edit in the new coordinates.
+    func registerDraftUndo(_ value: String, selection: NSRange) {
+        draftUndo.registerUndo(withTarget: self) { editor in
+            editor.registerDraftUndo(editor.string, selection: editor.selectedRange())
+            editor.string = value
+            editor.setSelectedRange(selection)
+            editor.didChangeText()
+        }
+    }
+
     var pasteOwnerID: UUID?
     var changed: ((Bool) -> Void)?
     var focusChanged: (() -> Void)?

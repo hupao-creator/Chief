@@ -40,15 +40,19 @@ When you open an agent card from Overview, you can start typing as soon as the c
 
 When the agent has switched branches in its task folder, send your next instruction here as usual. The same agent continues in that folder with your selected permissions. Chief keeps your edits and any Git operation in progress.
 
+In an agent follow-up, type `@` at the start of a word to find a known directory. Choose a result to add its folder above the draft, then keep typing where the `@` was. Press Escape to dismiss the suggestions.
+
+If a length message appears, shorten the text or split it across messages. Your draft stays in the box until you can send it.
+
 Click **+** to attach files or point the agent to a folder on your Mac. Command-click to select several items together. Their names or image previews appear above your draft. Supported attachments vary by agent. If the agent rejects an attachment, remove it and try a supported type or describe it in text. You can return to finish an unsent draft after opening a different conversation.
 
 When a follow-up appears in the conversation, click **Show full text** to see its attachments. Available images appear as thumbnails. Click a thumbnail to view the original in Quick Look, where you can open it in an app. Other files and images that Chief can't read appear by filename. Click **Collapse text** to return to the compact message.
 
 If Chief is still connected to a background service from before an update, your message appears when the agent records it.
 
-When you send from the latest finished result, the **Execution** sidecard opens for the new run. The input box moves beneath the sidecard and stays there as the run starts. You can keep reading the previous answer where you left off. Its work summary stays open or closed as you left it. You may see **Connecting to Codex** while the run starts. **Running** means Codex has started working on your message. You can fold the sidecard or switch to another one while you wait. When the new run finishes, its answer appears in the main reading area.
+When you send from the latest finished result, the **Execution** sidecard opens for the new run. When you resize the window, the input box follows its column and keeps your place in the draft. The input box moves beneath the sidecard and stays there as the run starts. You can keep reading the previous answer where you left off. Its work summary stays open or closed as you left it. You may see **Connecting to Codex** while the run starts. **Running** means Codex has started working on your message. You can fold the sidecard or switch to another one while you wait. When the new run finishes, its answer appears in the main reading area.
 
-You can start writing the next message while Chief confirms the previous send. When the input box switches to the new run, your next draft goes with it. If another window has already saved a draft for the new run, its text appears before yours. If the send is rejected, Chief puts the earlier message above your new text so you can review both before sending.
+You can start writing the next message while Chief confirms the previous send. When the input box switches to the new run, your next draft goes with it. If another window has already saved a draft for the new run, its text appears before yours. If the send is rejected, Chief puts the earlier message above your new text so you can review both before sending. While you are still editing that draft, **⌘Z** removes the newer text and **⇧⌘Z** restores it.
 
 If Chief says another window edited the draft and it stayed on the original result, the input box still belongs to that earlier run. Sending from there tries to start a separate conversation. To continue the latest run, copy any text you want to use, click **×** to return to Overview, and reopen the task’s card. You can then paste your text and send it. The saved draft stays with the earlier result.
 

@@ -1,5 +1,10 @@
 # OpenCode Go adapter
 
+One workspace directory request reads the native project and managed-worktree
+lists from one SQLite connection. Both the candidate paths and the exclusion
+policy use those lists. Each request rereads the database and configuration
+files so a newly added project or exclusion takes effect on the next lookup.
+
 Direct ordinary input retains `followUp` when `Send` targets an already active
 execution. Its existing `createdAt` is the captured submission time, not an
 acceptance or model-processing time. Before native I/O, `steerInputs` durably
