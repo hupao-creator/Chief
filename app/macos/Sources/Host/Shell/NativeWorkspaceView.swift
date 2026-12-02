@@ -435,6 +435,9 @@ public final class NativeWorkspacePresentation {
                   let target else { return nil }
             return overview.visibleCardID(for: target)
         }
+        // A missing Overview card still has to return the resident mark.
+        if target?.typeID != "agent" { await scene.waitForReturningEyes() }
+        guard !Task.isCancelled, navigationRouteID == route, selected == target else { return }
         // Reactivating Overview has already refreshed membership. A removed
         // card has no frame to prepare, even if the retained canvas still has
         // its old placement or another card now occupies the same position.
@@ -442,8 +445,6 @@ public final class NativeWorkspacePresentation {
             readingPanelSource = nil
             return
         }
-        if target?.typeID != "agent" { await scene.waitForReturningEyes() }
-        guard !Task.isCancelled, navigationRouteID == route, selected == target else { return }
         if readingCollectionMember {
             readingPanelSource = collectionPanel.memberFrame ?? readingPanelSource
             return
