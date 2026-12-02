@@ -1,6 +1,21 @@
 import AppKit
 import ScreenCaptureKit
 
+@MainActor private func scrollViewport(in window: ReaderWindow, at point: CGPoint, clip: NSClipView, to target: CGFloat) async throws {
+    // A direct clip change can snap back when AppKit begins the next contact.
+    try await postWheel(in: window, at: point, dy: 0, phase: .began)
+    for _ in 0..<120 {
+        let distance = clip.bounds.minY - target
+        if abs(distance) < 1 { break }
+        let delta = min(45, max(-45, Int(distance.rounded())))
+        try await postWheel(in: window, at: point, dy: delta, phase: .changed)
+    }
+    guard abs(clip.bounds.minY - target) < 1, window.reader.pull == nil else {
+        throw ReplayError(description: "Ordinary scrolling must reach \(target) without a pull (y \(clip.bounds.minY))")
+    }
+    try await postWheel(in: window, at: point, dy: 0, phase: .ended)
+}
+
 @MainActor func waitForRest(_ clip: NSClipView, top: Bool) async throws {
     let deadline = ContinuousClock.now + .seconds(3)
     var since: ContinuousClock.Instant?
@@ -29,10 +44,14 @@ import ScreenCaptureKit
         try await postWheel(in: window, at: point, dy: sign * dy, phase: phase, momentum: momentum)
         try checkHidden("phase \(phase.rawValue), momentum \(momentum), dy \(dy)")
     }
-    clip.scroll(to: CGPoint(x: clip.bounds.minX, y: edge + CGFloat(sign * 60)))
+    try await scrollViewport(in: window, at: point, clip: clip, to: (range.lowerBound + range.upperBound) / 2)
     try await wheel(0, .began)
-    try await wheel(60, .changed)
-    guard abs(clip.bounds.minY - edge) < 1 else { throw ReplayError(description: "Contact did not reach the edge") }
+    let distance = CGFloat(sign) * (clip.bounds.minY - edge)
+    guard distance > 1 else { throw ReplayError(description: "Arrival contact must begin inside the page (y \(clip.bounds.minY))") }
+    try await wheel(Int(distance.rounded()), .changed)
+    guard abs(clip.bounds.minY - edge) < 1 else {
+        throw ReplayError(description: "Contact did not reach the edge (y \(clip.bounds.minY), expected \(edge))")
+    }
     for _ in 0..<3 { try await wheel(18, .changed) }
     try await Task.sleep(for: .milliseconds(330))
     try checkHidden("held at the edge")
@@ -133,17 +152,8 @@ import ScreenCaptureKit
     func moveToEdge(_ index: Int, top: Bool) async throws {
         let clip = try viewport(index).contentView
         let edges = Reader.limits(of: clip)
-        let target = top ? edges.lowerBound : edges.upperBound
-        try await wheel(0, .began)
-        for _ in 0..<120 {
-            let difference = target - clip.bounds.minY
-            if abs(difference) < 1 { break }
-            let dy = Int(min(45, max(1, abs(difference).rounded())))
-            try await wheel(difference > 0 ? -dy : dy, .changed)
-        }
-        try require(abs(clip.bounds.minY - target) < 1 && window.reader.pull == nil,
-                    "Ordinary scrolling must reach the edge without a pull (\(clip.bounds.minY), expected \(target))")
-        try await wheel(0, .ended)
+        let point = CGPoint(x: window.contentLayoutRect.midX, y: window.contentLayoutRect.midY)
+        try await scrollViewport(in: window, at: point, clip: clip, to: top ? edges.lowerBound : edges.upperBound)
     }
     func shot(_ name: String) async throws {
         try await captureWindow(window, to: output.appendingPathComponent(name + ".png"))
