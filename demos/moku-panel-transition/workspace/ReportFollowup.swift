@@ -5,6 +5,11 @@ import ChiefPluginAPI
 import SwiftUI
 @testable import ChiefUI
 
+private final class ReportIdentityPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 /// The real workspace and native Return event run entirely in the replay's profile.
 @main @MainActor enum ReportFollowup {
     static func main() {
@@ -50,7 +55,8 @@ import SwiftUI
         let model = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: profile)),
             preferences: preferences, plugins: try NativePlugins.make())
         let host = NativeWorkspacePresentation(workspace: model)
-        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 1280, height: 820),
+        let panelType: NSPanel.Type = args[5].hasPrefix("identity") ? ReportIdentityPanel.self : NSPanel.self
+        let panel = panelType.init(contentRect: CGRect(x: 0, y: 0, width: 1280, height: 820),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         defer { panel.orderOut(nil) }
         panel.ignoresMouseEvents = true
