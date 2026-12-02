@@ -127,28 +127,32 @@ private struct RoutePanel: View {
     let opener = try await button("moku-open-input", press: true)
     try check(opener.count == 1 && opener[0]["press"] == "0", "Open Chief input")
     // Deliver the first character once, before polling the responder.
-    func key(_ text: String) {
+    func key(_ text: String, code: UInt16) {
         panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
             context: nil, characters: text, charactersIgnoringModifiers: text.lowercased(),
-            isARepeat: false, keyCode: 6)!)
+            isARepeat: false, keyCode: code)!)
     }
-    key("Z")
+    key("Z", code: 6)
     try await until("First key after intervention") { draft.text == "Z" && panel.firstResponder is NSTextView }
     let editor = panel.firstResponder as! NSTextView
+    key("\r", code: 36)
+    try await until("Return inserts a newline in the open input") { scene.inputOpen && draft.text == "Z\n" }
+    key("\u{1B}", code: 53)
+    try check(scene.inputOpen && draft.text == "Z\n", "Escape routed the composer away")
     editor.insertText("🌲字", replacementRange: editor.selectedRange())
-    editor.setSelectedRange(NSRange(location: 1, length: 2))
+    editor.setSelectedRange(NSRange(location: 2, length: 2))
     try record("first-key-selection", ["selection": NSStringFromRange(editor.selectedRange())])
 
     scene.setInputOpen(false)
     try await pause(70)
     scene.toggleInput(focusOnOpening: true)
     try await until("Same editor on reversal") { panel.firstResponder === editor }
-    try check(editor.selectedRange() == NSRange(location: 1, length: 2), "Reopening UTF-16 selection")
+    try check(editor.selectedRange() == NSRange(location: 2, length: 2), "Reopening UTF-16 selection")
     editor.setMarkedText("pin", selectedRange: .init(location: 3, length: 0), replacementRange: editor.selectedRange())
     try check(editor.hasMarkedText(), "Native marked text")
     editor.insertText("拼", replacementRange: .init(location: NSNotFound, length: 0))
-    try await until("Native commit after reversal") { !editor.hasMarkedText() && draft.text == "Z拼字" }
+    try await until("Native commit after reversal") { !editor.hasMarkedText() && draft.text == "Z\n拼字" }
     try record("reopen-marked-commit")
     scene.overviewVisible = false
     try await pause(85)
@@ -162,7 +166,7 @@ private struct RoutePanel: View {
     try record("route-away")
     scene.overviewVisible = true
     try await until("Host returned") { root.descendants(MokuHorizontalTravelView.self).count == 1 && !scene.dockHitRects.isEmpty }
-    try check(draft.text == "Z拼字", "Route draft")
+    try check(draft.text == "Z\n拼字", "Route draft")
     try record("route-return")
 
     scene.receiveTalk(.init(id: "bar-talk", text: "Ready for review"))
@@ -178,7 +182,7 @@ private struct RoutePanel: View {
     try await capture("settings-after-reversal")
     _ = try await button("settings-close", press: true)
     try await until("Settings closed") { !scene.settingsOpen }
-    try check(draft.text == "Z拼字" && (scene.talkPresentation.deadline == deadline || scene.talkPresentation.message == nil),
+    try check(draft.text == "Z\n拼字" && (scene.talkPresentation.deadline == deadline || scene.talkPresentation.message == nil),
               "Cover changed draft or extended Talk")
     try record("talk-settings-return")
 

@@ -22,7 +22,7 @@ private struct ReportSendSurface: View {
                 NativeReportDetail(props: props)
                     .environment(\.nativeReportSidecards, presentation.reportSidecards)
                     .onPreferenceChange(NativeReportExecutionInputKey.self) { input in
-                        presentation.updateReportExecution(input?.reference, ready: input?.ready == true, onBack: nil, route: route)
+                        presentation.updateReportExecution(input?.reference, ready: input?.ready == true, route: route)
                     }
                 NativeMokuComposerInput(draft: presentation.dockDraft, awaitingContinuation: presentation.awaitingExecutionContinuation, targetsThread: true,
                     automaticFocus: false, running: presentation.dockThread?.cancellationID != nil, onSend: onSend)
@@ -132,10 +132,7 @@ throws -> ApplicationThreadProps<NativeReportView> {
         let expected = "Connecting to " + harness
         let draft = presentation.dockDraft, prompt = "Report " + step
         try mode("hold")
-        guard let editor = editableText(in: view), panel.makeFirstResponder(editor),
-              let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                  windowNumber: panel.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-                  isARepeat: false, keyCode: 36) else { throw PluginContractError("Missing Report editor") }
+        guard let editor = editableText(in: view), panel.makeFirstResponder(editor) else { throw PluginContractError("Missing Report editor") }
         editor.selectAll(nil)
         editor.insertText(prompt, replacementRange: editor.selectedRange())
         let evidence = ProcessInfo.processInfo.environment["CHIEF_REPORT_REPLAY_EVIDENCE"].map { URL(fileURLWithPath: $0) }
@@ -187,9 +184,9 @@ throws -> ApplicationThreadProps<NativeReportView> {
         try require(try await sample("source-editor", capture(editorOnly: true)).contains(prompt),
                     "Source frame did not show the submitted input")
         start = .now
-        editor.keyDown(with: enter)
+        let submittedButton = try await pressReplaySend(in: panel)
         try require(draft.inputText.isEmpty && draft.submitting && cards.connection?.source == src,
-            "Return cleared the editor without publishing the connection")
+            "Send cleared the editor without publishing the connection")
         let page = cards.pageVisit
         try await observe(expected, stage: "turning")
         try await observe(expected, stage: "held", afterRemovalOf: "Previous result")
@@ -203,8 +200,8 @@ throws -> ApplicationThreadProps<NativeReportView> {
             && draft.submitting && draft.inputText.isEmpty && editor.string.isEmpty,
             "Connection feedback changed execution authority or retained the submitted text")
         editor.insertText("next", replacementRange: editor.selectedRange())
-        editor.keyDown(with: enter)
-        try require(sends == 1 && draft.text == "next", "Duplicate Return sent or consumed the next draft")
+        submittedButton.performClick(nil)
+        try require(sends == 1 && draft.text == "next", "Duplicate activation sent or consumed the next draft")
         if step == "leave" {
             presentation.open(src.thread)
             try await observe("Another conversation", stage: "left")

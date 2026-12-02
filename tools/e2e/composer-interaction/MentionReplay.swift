@@ -147,15 +147,13 @@ import SwiftUI
         input.keyDown(with: enter)
         sendButton()?.performClick(nil)
         try await Task.sleep(for: .milliseconds(70))
-        guard sent.isEmpty, draft.text == oversized else { throw NSError(domain: "Oversized draft dispatched or changed", code: 1) }
-        for correction in ["button", "return"] {
-            draft.inputText = correction
-            try await awaitState("Corrected draft did not enable Send") { sendButton()?.isEnabled == true && input.string == correction }
-            if correction == "button" { sendButton()?.performClick(nil) }
-            else { input.keyDown(with: enter) }
-            try await awaitState("Corrected draft did not dispatch via " + correction) { sent.last == correction && !draft.submitting }
-        }
-        guard sent == ["button", "return"] else { throw NSError(domain: "Unexpected corrected dispatch count", code: 1) }
+        guard sent.isEmpty, draft.text == oversized + "\n" else { throw NSError(domain: "Oversized draft dispatched or changed", code: 1) }
+        let correction = "corrected"
+        draft.inputText = correction
+        try await awaitState("Corrected draft did not enable Send") { sendButton()?.isEnabled == true && input.string == correction }
+        try await pressReplaySend(in: panel)
+        try await awaitState("Corrected draft did not dispatch") { sent.last == correction && !draft.submitting }
+        guard sent == [correction] else { throw NSError(domain: "Unexpected corrected dispatch count", code: 1) }
     }
-    print("Passed mounted Agent and Chief Send and Return at 1,000,001 UTF-16 units and after correction.")
+    print("Passed oversized Agent and Chief drafts, native newline, and Send after correction.")
 }

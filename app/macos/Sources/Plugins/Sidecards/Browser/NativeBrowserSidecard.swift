@@ -227,7 +227,6 @@ public final class BrowserSidecardPresentation {
         if session == nil || session?.terminated == true {
             session?.release()
             let next = BrowserWebSession(store: BrowserRunSessions.store(for: context.thread.id))
-            next.backToOverview = { [weak self] in self?.context.backToOverview() }
             next.translate = { [weak self] in self?.context.translate($0) ?? $0 }
             next.onAnnotation = { [weak self] annotation in
                 guard let self, !self.released else { throw CancellationError() }

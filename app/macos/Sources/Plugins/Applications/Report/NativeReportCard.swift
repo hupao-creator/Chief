@@ -26,7 +26,7 @@ import SwiftUI
     @State private var archiveFailure: String?
     private var locale: JSONText { props.context.locale }
     var body: some View {
-        card
+        numberedCard
             .overlay(alignment: .topTrailing) {
                 if showsArchiveAction {
                     Button { Task { await archive() } } label: {
@@ -58,13 +58,22 @@ import SwiftUI
         applicationText(locale, props.entry.archived ? "恢复 Super Thread" : "归档 Super Thread",
                         props.entry.archived ? "Restore Super Thread" : "Archive Super Thread")
     }
+    @ViewBuilder private var numberedCard: some View {
+        if memberSource != nil {
+            card.nativeNumberTarget(.members, id: props.entry.ref, title: props.entry.title.string,
+                available: { allowsActions() && !archivePending }, open: openCard)
+        } else { card }
+    }
+
+    private func openCard() {
+        guard allowsActions(), !archivePending else { return }
+        if let memberSource, let collectionPanel {
+            collectionPanel.openMember(props.entry.ref, source: memberSource, navigate: openThread)
+        } else { openThread() }
+    }
+
     private var card: some View {
-        Button {
-            guard allowsActions(), !archivePending else { return }
-            if let memberSource, let collectionPanel {
-                collectionPanel.openMember(props.entry.ref, source: memberSource, navigate: openThread)
-            } else { openThread() }
-        } label: {
+        Button(action: openCard) {
             GeometryReader { geometry in
                 VStack(spacing: 4) {
                     if showsCover && props.entry.view.hasCover {

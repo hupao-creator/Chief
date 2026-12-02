@@ -2,7 +2,7 @@
 
 ## Find a task by folder or tag
 
-Press **⌘K** to open **Overview**. Chief highlights your last folder or tag and shows its cards, even after you quit and reopen the app. On your first visit, or if that choice is unavailable when you reopen Chief, Overview selects the first available folder or Inbox tag in the top row. When a new task has a project folder, its folder appears in the top row as soon as its card appears. Click the folder to see its tasks, including those still waiting for a tag. Folders with the same name appear separately.
+Choose **View → Overview**. Chief highlights your last folder or tag and shows its cards, even after you quit and reopen the app. On your first visit, or if that choice is unavailable when you reopen Chief, Overview selects the first available folder or Inbox tag in the top row. When a new task has a project folder, its folder appears in the top row as soon as its card appears. Click the folder to see its tasks, including those still waiting for a tag. Folders with the same name appear separately.
 
 Tasks without a project folder belong to Inbox. Their tags appear in the same top row, each with an emoji and a name. Click a tag there to see its matching cards. If you have only Inbox conversations and none have tags yet, Overview shows **No running conversations** until a task starts. Its card appears as soon as it’s running.
 
@@ -54,7 +54,7 @@ Use the green window button to enter full screen. The wallpaper from that displa
 
 Right-click Chief Bar to read your conversation with Chief and reply. Scroll inside a long reply to read more. Click a run link in the compact bar or your conversation to open that result.
 
-When the cards extend beyond the right edge, swipe left or right with two fingers on a trackpad, or scroll horizontally with a mouse. With keyboard focus on a card, use the Left and Right Arrow keys to scroll. In the Inbox **Completed** view, an outline marks the task card with keyboard focus. Click a task card, or press Return on a focused task, to open it.
+When the cards extend beyond the right edge, swipe left or right with two fingers on a trackpad, or scroll horizontally with a mouse. In the Inbox **Completed** view, an outline marks the task card with keyboard focus. Click a task card to open it.
 
 Overview keeps your place when you close a conversation or Settings. If you widen the window or choose a filter so all the cards fit, Overview centers them. Horizontal scrolling leaves a fitting grid centered. If some columns are still offscreen, you can scroll to the last one.
 
@@ -76,7 +76,7 @@ Overview hides a task conversation if its latest run failed or Chief stopped it.
 
 ## Archive a conversation
 
-After you stop a task yourself, you can archive its conversation once it has no input waiting to send and no background work. Hover over the card and click the close icon that replaces the emoji. You can also focus **Archive conversation** and press Return. The card disappears from Overview and the saved conversation stays on your Mac. If archiving fails, the card shows an error and you can retry there. Overview and Settings have no restore list for archived conversations.
+After you stop a task yourself, you can archive its conversation once it has no input waiting to send and no background work. Hover over the card and click the close icon that replaces the emoji. The card disappears from Overview and the saved conversation stays on your Mac. If archiving fails, the card shows an error and you can retry there. Overview and Settings have no restore list for archived conversations.
 
 Super Threads have a separate archive action that also hides their source conversations. [Archive a Super Thread](reports-tags-and-changes.md#archive-a-super-thread)
 

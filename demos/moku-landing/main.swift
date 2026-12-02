@@ -98,11 +98,11 @@ private struct Failure: Error, CustomStringConvertible { let description: String
         .nativeWorkspaceWindowStyle().defaultLaunchBehavior(.presented).defaultSize(width: 1100, height: 720)
         .commands {
             CommandMenu("演示") {
-                Button("演示控制…") { delegate.showControls() }.keyboardShortcut("d")
-                Button("重置为空工作区") { delegate.fixture.reset() }.keyboardShortcut("1")
-                Button("演示首次成功派发") { delegate.fixture.simulate(.success) }.keyboardShortcut("2")
-                Button("演示创建前失败") { delegate.fixture.simulate(.failure) }.keyboardShortcut("3")
-                Button("归档全部会话") { delegate.fixture.archive() }.keyboardShortcut("4")
+                Button("演示控制…") { delegate.showControls() }
+                Button("重置为空工作区") { delegate.fixture.reset() }
+                Button("演示首次成功派发") { delegate.fixture.simulate(.success) }
+                Button("演示创建前失败") { delegate.fixture.simulate(.failure) }
+                Button("归档全部会话") { delegate.fixture.archive() }
             }
         }
     }

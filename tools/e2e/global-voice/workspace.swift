@@ -32,16 +32,19 @@ func wait<T>(seconds: Double = 10, _ block: () -> T?) -> T? {
     } while ProcessInfo.processInfo.systemUptime < until
     return nil
 }
-func find(_ id: String, in window: AXUIElement) -> AXUIElement? {
+func find(in window: AXUIElement, matching: (AXUIElement) -> Bool) -> AXUIElement? {
     var nodes = [window]
     var index = 0
     while index < nodes.count && index < 2500 {
         let node = nodes[index]
-        if attr(node, kAXIdentifierAttribute) as? String == id { return node }
+        if matching(node) { return node }
         nodes += attr(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
         index += 1
     }
     return nil
+}
+func find(_ id: String, in window: AXUIElement) -> AXUIElement? {
+    find(in: window) { attr($0, kAXIdentifierAttribute) as? String == id }
 }
 func frame(_ node: AXUIElement) -> CGRect? {
     guard let origin = attr(node, kAXPositionAttribute), CFGetTypeID(origin) == AXValueGetTypeID(),
@@ -130,20 +133,22 @@ let center = CGPoint(x: settled.midX, y: settled.midY)
 click(center)
 guard let _: Bool = wait({ value().contains("muted") || value().contains("静音") ? true : nil }) else { fail("Click did not mute the microphone.") }
 record(["step": "muted"])
-func command(_ key: CGKeyCode) {
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-          let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
-          let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {
-        fail("The target window cannot receive the keyboard shortcut.")
-    }
-    for event in [down, up] { event.flags = .maskCommand; event.postToPid(pid) }
-}
-command(0x2B) // Cmd+, opens Settings over Overview, covering the orb.
-guard let _: Bool = wait({
-    find("settings-close", in: window) != nil && find("voice-orb", in: window) == nil ? true : nil
+guard let settings: CGRect = wait({
+    find(in: window) { node in
+        guard attr(node, kAXRoleAttribute) as? String == kAXButtonRole else { return false }
+        return [kAXTitleAttribute, kAXDescriptionAttribute].contains { key in
+            guard let label = attr(node, key) as? String else { return false }
+            return label == "Settings" || label == "设置"
+        }
+    }.flatMap(frame)
+}) else { fail("The Overview Settings button was unavailable during the call.") }
+click(CGPoint(x: settings.midX, y: settings.midY))
+guard let close: CGRect = wait({
+    guard find("voice-orb", in: window) == nil else { return nil }
+    return find("settings-close", in: window).flatMap(frame)
 }) else { fail("Settings did not cover the muted call.") }
 record(["step": "openedSettings"])
-command(0x28) // Cmd+K returns to Overview.
+click(CGPoint(x: close.midX, y: close.midY))
 guard let navigated: CGRect = wait({
     guard find("settings-close", in: window) == nil, value().contains("muted") || value().contains("静音"),
           let bar = find("moku-capsule", in: window).flatMap(frame),

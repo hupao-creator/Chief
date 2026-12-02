@@ -28,7 +28,6 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     var captureError = ""
     var capturing = false
     var suppressed = true
-    @ObservationIgnored var backToOverview: (() -> Void)?
     @ObservationIgnored var translate: (String) -> String = { $0 }
     @ObservationIgnored var onAnnotation: ((BrowserPendingAnnotation) throws -> Void)?
     @ObservationIgnored weak var viewport: BrowserViewportNativeView?
@@ -68,7 +67,6 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
         webView.navigationDelegate = self; webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.underPageBackgroundColor = .clear
-        webView.onCancelAnnotation = { [weak self] in self?.cancelAnnotation() }
         webView.onReloadDocument = { [weak self] in self?.reloadFocusedDocument() }
         webView.onDocumentZoomChanged = { [weak self] in
             self?.refreshSelectionAfterResize()
@@ -80,11 +78,6 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
             webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.syncState() } },
             webView.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.syncState() } }
         ]
-        // DOM owns editing shortcuts, including shadow-tree inputs and native
-        // dialogs. Bridge only an unhandled navigation key from the isolated world.
-        webView.configuration.userContentController.add(BrowserNavigationMessages(session: self), contentWorld: .world(name: "ChiefBrowser"), name: "chiefBrowserNavigation")
-        webView.configuration.userContentController.addUserScript(WKUserScript(source: BrowserPageScripts.navigationKeys,
-            injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .world(name: "ChiefBrowser")))
     }
 
     func navigate(_ target: URL) {
@@ -321,12 +314,6 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
         }
         ready = documentResponseDisplayable && error == nil
     }
-    func handleNavigationKey() {
-        guard !released, !suppressed, pageDialog == nil, webView.window?.attachedSheet == nil else { return }
-        if annotating { cancelAnnotation(); return }
-        webView.window?.makeFirstResponder(nil)
-        backToOverview?()
-    }
     func localized(_ source: String) -> String {
         if source.hasPrefix("网页响应失败（HTTP "), source.hasSuffix("）") {
             let status = source.dropFirst("网页响应失败（HTTP ".count).dropLast()
@@ -420,19 +407,18 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
         guard !released, !suppressed, ready, !loading, !annotating, BrowserURL.absolute(url) != nil else { return }
         annotationID = UUID()
         annotating = true; comment = ""; captureError = ""; annotationGeneration += 1
-        webView.annotationActive = true
         if !suppressed { webView.focusDocument() }
         let token = annotationGeneration
         annotationTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let touchHint = try JSONValue.text(self.translate("轻点元素或拖动框选 · 再点批注按钮取消")).encodedData()
-                let mouseHint = try JSONValue.text(self.translate("点击元素或拖拽框选 · Esc 取消")).encodedData()
+                let mouseHint = try JSONValue.text(self.translate("点击元素或拖拽框选 · 再点批注按钮取消")).encodedData()
                 let raw = try await self.evaluateJSON("globalThis.__chiefAnnotationHints = {touch: \(String(decoding: touchHint, as: UTF8.self)), mouse: \(String(decoding: mouseHint, as: UTF8.self))}; return await (\(BrowserPageScripts.selection));")
                 guard self.currentAnnotation(token), raw != .null else { if self.currentAnnotation(token) { self.cancelAnnotation() }; return }
                 self.selection = try BrowserSelection(raw)
                 self.viewport?.refreshAnnotationGeometry()
-                // Escape/pagehide retires the resident composer's request too.
+                // Leaving the page retires the resident composer's request too.
                 _ = try await self.evaluateJSON("return await (globalThis.__chiefAnnotationClosed ?? null);")
                 if self.currentAnnotation(token) { self.cancelAnnotation() }
             } catch {
@@ -445,7 +431,7 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
         let wasAnnotating = annotating
         annotationGeneration += 1; annotationTask?.cancel(); annotationTask = nil; captureTask?.cancel(); captureTask = nil
         captureCompletion?.resume(throwing: CancellationError()); captureCompletion = nil
-        annotating = false; selection = nil; capturing = false; webView.annotationActive = false
+        annotating = false; selection = nil; capturing = false
         if !keepError { captureError = "" }
         viewport?.refreshAnnotationGeometry()
         if wasAnnotating, !released {
@@ -564,12 +550,10 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
         for (_, continuation) in abandoned { continuation.resume(throwing: CancellationError()) }
         activeSnapshot?.1.resume(throwing: CancellationError()); activeSnapshot = nil; snapshotBusy = false
         webView.stopLoading(); webView.navigationDelegate = nil; webView.uiDelegate = nil
-        webView.onCancelAnnotation = nil
         webView.onReloadDocument = nil; webView.onDocumentZoomChanged = nil
-        webView.configuration.userContentController.removeScriptMessageHandler(forName: "chiefBrowserNavigation", contentWorld: .world(name: "ChiefBrowser"))
         webView.configuration.userContentController.removeAllUserScripts()
         webView.removeFromSuperview(); viewport?.setSuppressed(true); viewport = nil
-        backToOverview = nil; onAnnotation = nil
+        onAnnotation = nil
     }
 }
 
@@ -601,10 +585,8 @@ private final class BrowserPageDialog {
 
 @MainActor
 final class BrowserWKWebView: WKWebView {
-    var onCancelAnnotation: (() -> Void)?
     var onReloadDocument: (() -> Void)?
     var onDocumentZoomChanged: (() -> Void)?
-    var annotationActive = false
     private(set) var documentZoomLevel: Double = 0
     private let zoomMemory: BrowserDocumentZoomMemory
 
@@ -644,22 +626,4 @@ final class BrowserWKWebView: WKWebView {
         window?.makeFirstResponder(self)
     }
 
-    override func keyDown(with event: NSEvent) {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let escape = event.keyCode == 53 && flags.intersection([.command, .control, .shift]).isEmpty
-        if escape && annotationActive { onCancelAnnotation?(); return }
-        super.keyDown(with: event)
-    }
-}
-
-/// The content controller owns this bridge, while the presentation owns the
-/// session. A weak link lets releasing the session retire WebKit completely.
-@MainActor
-private final class BrowserNavigationMessages: NSObject, WKScriptMessageHandler {
-    weak var session: BrowserWebSession?
-    init(session: BrowserWebSession) { self.session = session }
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "chiefBrowserNavigation", message.body as? String == "back" else { return }
-        session?.handleNavigationKey()
-    }
 }

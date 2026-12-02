@@ -2,7 +2,7 @@ import SwiftUI
 
 public enum InteractionQuestionStyle: Hashable, Sendable {
     /// Conversation/overview: Other becomes a focused single-row editor and
-    /// closes on Escape or an empty blur.
+    /// closes when discarded or when the empty editor loses focus.
     case compact
     /// Document questions use the thread theme's borderless 13-point choices.
     case detail
@@ -101,8 +101,15 @@ public struct InteractionQuestionField: View {
 
     @ViewBuilder private var otherAnswer: some View {
         if style != .form {
-            if answers.otherOpen(question) { editor(other: true) }
-            else {
+            if answers.otherOpen(question) {
+                HStack(spacing: 6) {
+                    editor(other: true)
+                    InteractionOtherAnswerCancel(label: text("放弃其他回答", "Discard other answer")) {
+                        answers.closeOther(question)
+                        editorFocused = false
+                    }
+                }
+            } else {
                 choice(label: text("其它…", "Other…"), description: nil, selected: false,
                        focusIndex: question.options.count, other: true) {
                     answers.toggleOther(question)
@@ -194,12 +201,6 @@ public struct InteractionQuestionField: View {
                     answers.closeOther(question)
                 }
             }
-            .onKeyPress(.escape) {
-                guard other && style != .form && !interactionDisabled else { return .ignored }
-                answers.closeOther(question)
-                editorFocused = false
-                return .handled
-            }
     }
 
     @ViewBuilder private func editorControl(other: Bool) -> some View {
@@ -252,6 +253,18 @@ public struct InteractionQuestionField: View {
     }
     private func text(_ zh: String, _ en: String) -> String {
         locale.language.languageCode?.identifier == "zh" ? zh : en
+    }
+}
+
+struct InteractionOtherAnswerCancel: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(label, systemImage: "xmark.circle", action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help(label)
     }
 }
 

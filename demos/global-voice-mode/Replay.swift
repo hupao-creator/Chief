@@ -152,7 +152,7 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
         _ = try await anchored("returned compact Bar", in: main) {
             abs($0.width - compact.width) < 2 && abs($0.midX - main.frame.midX) < 2
         }
-        try await playExample(in: main, model: model, usingShortcut: true)
+        try await playExample(in: main, model: model)
         let orb = try await wait("clickable speaking orb after return", seconds: 2) {
             guard model.voice.phase == .speaking, let rect = nativeRect("voice-orb", in: main),
                   hitView(at: CGPoint(x: rect.midX, y: rect.midY), in: main)?.identifier?.rawValue == "voice-orb"
@@ -288,9 +288,9 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
 
     private static func cancelPreparation(in window: NSWindow, model: Workspace) async throws {
         guard model.voice.phase == .connecting, !orbPresent(in: window) else {
-            throw ReplayFailure(description: "Expected preparation before ⇧⌘V: " + menuReport(model))
+            throw ReplayFailure(description: "Expected preparation before cancelling from the voice menu: " + menuReport(model))
         }
-        try voiceShortcut("V", code: 9, in: window, model: model)
+        try await voiceCommand("取消语音连接", model: model)
         let _: Bool = try await wait("cancelled preparation", seconds: 1, interval: .milliseconds(8)) {
             guard !orbPresent(in: window), model.voice.phase == .connecting || model.voice.phase == .idle else {
                 throw ReplayFailure(description: "Cancelling preparation exposed the voice orb or opened the call: " + menuReport(model))
@@ -364,13 +364,11 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
         guard newText.isEmpty else { throw ReplayFailure(description: "Spoken exchange added visible text: \(newText.sorted())") }
     }
 
-    @discardableResult private static func playExample(in window: NSWindow, model: Workspace,
-                                                       usingShortcut: Bool = false) async throws -> Set<String> {
+    @discardableResult private static func playExample(in window: NSWindow, model: Workspace) async throws -> Set<String> {
         // Keep typed draft and workspace text as the baseline throughout the spoken exchange.
         let textBefore = visibleText(in: window)
         guard !textBefore.isEmpty else { throw ReplayFailure(description: "Accessibility did not expose workspace text") }
-        if usingShortcut { try voiceShortcut("P", code: 35, in: window, model: model) }
-        else { try await voiceCommand("模拟说一句", model: model) }
+        try await voiceCommand("模拟说一句", model: model)
         var observed = Set<String>()
         do {
             let _: Bool = try await wait("sample reply is producing audio") {
@@ -379,7 +377,7 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
                 return model.voice.phase == .speaking && model.voice.isPlayingReply ? true : nil
             }
         } catch {
-            throw ReplayFailure(description: "\(error), shortcut=\(usingShortcut), observed=\(observed.sorted()): " + menuReport(model))
+            throw ReplayFailure(description: "\(error), observed=\(observed.sorted()): " + menuReport(model))
         }
         return textBefore
     }
@@ -394,15 +392,6 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
             "\($0.title) [\($0.isEnabled ? "enabled" : "disabled"), key=\($0.keyEquivalent), target=\(String(describing: $0.target)), action=\(String(describing: $0.action))]"
         } ?? []
         return "phase=\(model.voice.phase), menu bar=\(roots), voice items=\(commands)"
-    }
-
-    private static func voiceShortcut(_ key: String, code: UInt16, in window: NSWindow, model: Workspace) throws {
-        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-            context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code),
-              NSApp.mainMenu?.performKeyEquivalent(with: event) == true else {
-            throw ReplayFailure(description: "Main menu did not handle ⇧⌘\(key): " + menuReport(model))
-        }
     }
 
     private static func voiceCommand(_ title: String, model: Workspace) async throws {

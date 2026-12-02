@@ -36,7 +36,7 @@ To stop the current run, click **Stop this thread**. The button shares the **Sen
 
 ## Send a follow-up or attachment
 
-When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. Click **Send** or press Return to send your follow-up. Use Shift+Return for a new line. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
+When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. Press Return for a new line. Click **Send** when your follow-up is ready. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
 
 When the agent has switched branches in its task folder, send your next instruction here as usual. The same agent continues in that folder with your selected permissions. Chief keeps your edits and any Git operation in progress.
 

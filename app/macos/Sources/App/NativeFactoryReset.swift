@@ -11,7 +11,7 @@ enum NativeFactoryReset {
         alert.informativeText = locale.text(
             "Chief 将停止当前任务，永久清除本配置中的对话、超级线程、标签、设置、草稿、附件和传输副本，以及 Chief 保存的 Agent 会话、用量、命令、阅读记录和缓存。无法撤销。\n\n项目文件、任务工作目录、Git 工作树及外部 Agent 的账户和数据会保留。Chief 将重新启动并打开初始设置。",
             "Chief will stop current tasks and permanently erase this profile’s conversations, Super Threads, tags, settings, drafts, attachment and transfer copies. Chief’s saved agent sessions, usage records, command and reading history, and local caches will also be erased. This cannot be undone.\n\nProject files, task folders, Git worktrees, and external agents’ accounts and data will be kept. Chief will restart and open setup.")
-        alert.addButton(withTitle: locale.text("取消", "Cancel")).keyEquivalent = "\r"
+        alert.addButton(withTitle: locale.text("取消", "Cancel"))
         let erase = alert.addButton(withTitle: locale.text("抹掉并重新启动", "Erase and Restart"))
         erase.hasDestructiveAction = true
         erase.keyEquivalent = ""

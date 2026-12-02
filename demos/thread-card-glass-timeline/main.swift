@@ -169,7 +169,7 @@ let menu = NSMenu()
 let item = NSMenuItem()
 menu.addItem(item)
 let applicationMenu = NSMenu()
-applicationMenu.addItem(withTitle: "退出时间线预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+applicationMenu.addItem(withTitle: "退出时间线预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
 item.submenu = applicationMenu
 app.mainMenu = menu
 let size = NSSize(width: 1000, height: 820)

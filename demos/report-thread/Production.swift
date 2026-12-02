@@ -49,7 +49,7 @@ import ChiefHarnessClaude
             .init(ApplicationCapabilities.isolatedHTML, value: ApplicationIsolatedHTML { [weak self] source, failure in
                 NativeApplicationHTMLSurface(source: source, thread: reference, theme: .light, suppressed: false,
                     readDocument: { source in ApplicationHTMLDocument(html: JSONText(ReportDocument.html), contentRevision: source.contentRevision) },
-                    openExternal: { _ in }, onBack: { self?.motion.close() }, onSettings: {}, onNativeNavigationChange: { _ in }, onFailure: failure)
+                    openExternal: { _ in }, onBack: { self?.motion.close() }, onNativeNavigationChange: { _ in }, onFailure: failure)
             })
         ])
         let view = try! NativeReportView(json: .object([

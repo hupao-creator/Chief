@@ -37,7 +37,7 @@ def accessibility_client(replay, output, name, log_name):
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--capture", action="store_true", help="save images of the wide, narrow and four-column layouts")
-parser.add_argument("--keyboard", action="store_true", help="focus a card with system Accessibility and check arrow keys and Return")
+parser.add_argument("--keyboard", action="store_true", help="focus a card with system Accessibility and check that arrows and Return do not move the canvas or open the card")
 scenario = parser.add_mutually_exclusive_group()
 scenario.add_argument("--bar-swipe", action="store_true", help="run Chief Bar and scroll interactions entirely at actual size")
 scenario.add_argument("--conversation-opening", action="store_true", help="record Chief Bar opening and verify the native reading position")
@@ -47,7 +47,7 @@ parser.add_argument("--system-accessibility", action="store_true", help="verify 
 parser.add_argument("--profile-opening", action="store_true", help="sample the main thread during the first measured opening")
 scenario.add_argument("--talk-link", action="store_true", help="click execution links in Talk notifications and conversation history across and within tag spaces")
 scenario.add_argument("--tag-states", action="store_true", help="check untagged running work and select every assigned tag")
-scenario.add_argument("--tag-space-keys", action="store_true", help="switch top-row spaces with window-local bracket shortcuts")
+scenario.add_argument("--tag-space-keys", action="store_true", help="check top-row controls and unbound bracket keys")
 scenario.add_argument("--tag-read", action="store_true", help="check tag read receipts with window-local pointer input")
 scenario.add_argument("--unread-filter", action="store_true", help="exercise the native Unread preset and mark-as-read receipts")
 scenario.add_argument("--status-only", action="store_true", help="run the mounted folder and Inbox rail scenario, including full screen")
@@ -95,6 +95,7 @@ with lease() if release_reader else nullcontext(), native_lease():
             replay.compile(fixtures, extra_args=flags)
         else:
             fixtures = [source / name for name in ("NestedHeaderReplay.swift", "FilterFacePixels.swift", "ConversationOpeningMeasurement.swift")]
+            fixtures.append(repo / "demos/moku-panel-transition/ReplaySendButton.swift")
             if release_reader:
                 collectors = [*fixtures, Path(__file__), replay.isolation_source, repo / "tools/verification/native_replay.py"]
                 if args.system_accessibility:

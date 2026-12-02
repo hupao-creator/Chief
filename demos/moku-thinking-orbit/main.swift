@@ -129,7 +129,6 @@ private struct ThinkingDemoView: View {
             }.font(.system(size: 12))
             HStack {
                 TextField("替换为自己的演示文字…", text: $fixture.customText).textFieldStyle(.roundedBorder)
-                    .onSubmit { fixture.replace() }
                 Button("新段落") { fixture.replace() }
             }.font(.system(size: 12)).padding(.top, 12)
             Text(fixture.study == .electron
@@ -191,7 +190,7 @@ private struct ThinkingDemoView: View {
         self.window = window
         let menu = NSMenu()
         let app = NSMenuItem(); let submenu = NSMenu()
-        submenu.addItem(withTitle: "退出 Moku Thinking Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        submenu.addItem(withTitle: "退出 Moku Thinking Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         app.submenu = submenu; menu.addItem(app); NSApp.mainMenu = menu
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
 

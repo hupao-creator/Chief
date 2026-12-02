@@ -96,7 +96,7 @@ private struct DemoView: View {
                     HStack {
                         Text(report.emoji).font(.system(size: 32))
                         Spacer()
-                        Button("返回卡片") { model.reading = nil }.keyboardShortcut(.cancelAction)
+                        Button("返回卡片") { model.reading = nil }
                     }
                     Text(report.title).font(NativeTypography.inter(size: 26, weight: 620))
                     Text(report.summary).font(.system(size: 16)).lineSpacing(7)
@@ -148,7 +148,7 @@ private struct DemoView: View {
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate()
         let menu = NSMenu(), item = NSMenuItem(), submenu = NSMenu()
         menu.addItem(item); item.submenu = submenu
-        submenu.addItem(withTitle: "退出 Carousel Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        submenu.addItem(withTitle: "退出 Carousel Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         NSApp.mainMenu = menu
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

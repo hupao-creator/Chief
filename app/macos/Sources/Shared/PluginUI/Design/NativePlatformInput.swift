@@ -22,10 +22,4 @@ public extension View {
     func nativeBorderlessMenu() -> some View {
         menuStyle(.borderlessButton)
     }
-
-    /// Escape keeps the existing dismiss action with either native input system.
-    @ViewBuilder
-    func nativeOnExitCommand(perform action: (() -> Void)?) -> some View {
-        onExitCommand(perform: action)
-    }
 }

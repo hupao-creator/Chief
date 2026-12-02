@@ -105,6 +105,7 @@ struct NativeReportDetail: View {
     @State private var failure: String?
     @State private var localSidecards = NativeReportSidecardPresentation()
     @State private var entranceAdmitted = false
+    @Environment(\.nativeVimNavigation) private var vim
     @State private var referencesRevealed = false
     @State private var excerpts: [JSONText: String] = [:]
     @Environment(\.nativeReportSidecards) private var sharedSidecards
@@ -120,7 +121,9 @@ struct NativeReportDetail: View {
     var body: some View {
         let excerptSources = Set(references.compactMap { $0.preview?.excerpt }.filter { !$0.codeUnits.isEmpty })
         let excerptsReady = excerptSources.isSubset(of: excerpts.keys)
-        let excerptPreparation = expanded && !suppressed && returning == nil ? excerptSources : nil
+        let peeking = vim?.numbers == .sources && entranceAdmitted && sidecards.admitted && !suppressed && returning == nil
+        let transientList = peeking && (!expanded || selected != nil)
+        let excerptPreparation = (expanded || peeking) && !suppressed && returning == nil ? excerptSources : nil
         let listVisible = excerptsReady && referencesRevealed
         GeometryReader { geometry in
             let layout = NativeSidecardWorkspaceGeometry(size: geometry.size, open: expanded,
@@ -190,6 +193,13 @@ struct NativeReportDetail: View {
                 .accessibilityHidden(!expanded || suppressed)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(applicationText(locale, "关联执行", "Related executions"))
+            }
+            .overlay(alignment: .trailing) {
+                if transientList {
+                    referencesContent(visible: true)
+                        .frame(width: max(min(300, geometry.size.width), geometry.size.width * 0.34))
+                        .background(NativePalette.thread.surface.swiftUI, in: RoundedRectangle(cornerRadius: 22))
+                }
             }
             .animation(NativeSidecardTiming.foldAnimation, value: expanded)
             .animation(NativeSidecardTiming.foldAnimation, value: selected)
@@ -369,16 +379,24 @@ struct NativeReportDetail: View {
                             .foregroundStyle(.secondary).padding(12)
                     }
                     ForEach(references, id: \.reference) { item in
+                        let open = {
+                            guard !sidecards.retainingForReturn, !item.missing, opening == nil else { return }
+                            if !expanded { sidecards.open(.relatedExecutions) }
+                            guard sidecards.active == .relatedExecutions else { return }
+                            failure = nil
+                            opening = Opening(selection: sidecards.selectionID, reference: item.reference, edge: nil)
+                        }
                         NativeReportExecutionRow(item: item, locale: locale, logo: { id in
                             try props.context.capabilities.require(ApplicationCapabilities.executionReferencesUI).logo(id, 12)
                         },
                             relation: relations?.revision == props.entry.revision ? relations?.items.first(where: { $0.reference == item.reference }) : nil,
                             excerpt: item.preview.flatMap { excerpts[$0.excerpt] } ?? "",
-                            visible: visible) {
-                            guard !sidecards.retainingForReturn else { return }
-                            failure = nil
-                            opening = Opening(selection: sidecards.selectionID, reference: item.reference, edge: nil)
-                        }
+                            visible: visible, open: open)
+                        .nativeNumberTarget(.sources, id: item.reference, title: item.title.string, available: {
+                            visible && !item.missing && opening == nil && !sidecards.retainingForReturn
+                                && props.entry.view.relatedExecutions.contains(item.reference)
+                                && (relations?.items.first { $0.reference == item.reference }.map { $0.openingExecution != nil } ?? true)
+                        }, open: open)
                         .disabled(opening != nil)
                     }
                 }.padding(16)

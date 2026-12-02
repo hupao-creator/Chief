@@ -103,7 +103,7 @@ try:
     backend = build("receipt-peer")
     files = json.loads(subprocess.check_output([collector, "stage"], cwd=replay.workspace))
     (replay.workspace / "files.json").write_text(json.dumps(files))
-    replay.compile([source / "ReceiptReplay.swift", source / "SteerReaderReplay.swift", source / "ReportSendReplay.swift"], extra_args=["-package-name", "macos"])
+    replay.compile([source / "ReceiptReplay.swift", source / "SteerReaderReplay.swift", source / "ReportSendReplay.swift", source / "ReplaySendButton.swift"], extra_args=["-package-name", "macos"])
     with subprocess.Popen([backend], cwd=replay.workspace, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as peer:
         try:
             upstream = json.loads(peer.stdout.readline())
