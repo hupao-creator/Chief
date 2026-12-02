@@ -4,7 +4,9 @@
 
 Click a task card in Overview to read its conversation. If the reader takes a moment to open, Chief’s skillet appears in the reading panel until the conversation is ready. Each reply appears when the agent finishes that message, even if the run continues. When the run ends, the latest finished answer stays on the page. If the run also reports an error, you can read the error alongside the answer. Reopening the conversation brings back the same result. [Overview](overview.md)
 
-Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available. If you scroll up during a live run, use **Jump to latest** when it appears to return to new replies.
+During a live run, the reader keeps new replies in view while you're at the bottom. Scroll up to read earlier messages at your own pace. Scroll back to the bottom or click **Jump to latest** when it appears to follow new replies again.
+
+Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available.
 
 A Codex task continues normally when a command returns binary data. You can follow the agent’s next step in the same conversation.
 

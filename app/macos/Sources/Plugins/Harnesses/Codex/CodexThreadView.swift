@@ -55,7 +55,8 @@ public struct CodexThreadView: View {
                     prompt: turn.messages.first(where: { $0.role == "user" && !$0.isInternal })?.content ?? "",
                     // Manifests carry the selected reply; full state retains an aggregate answer.
                     answer: context.content == .manifest ? turn.answer : turn.lastReaderReply?.content ?? "", completedAt: turn.status == "completed" ? turn.finishedAt : nil,
-                    readable: ownIDs.contains(turn.executionId), isActive: turn.active), node: AnyView(turnView(turn, state: state)))
+                    readable: ownIDs.contains(turn.executionId), isActive: turn.active,
+                    status: PublicExecution.Status(rawValue: turn.status)), node: AnyView(turnView(turn, state: state)))
         } + supplementalRows(state)
         ThreadConversation(threadId: input.thread.id,
             title: agentDetail ? input.thread.title.string : codexDocumentTitle(input.thread, state: state), icon: codexDocumentEmoji(input.thread),

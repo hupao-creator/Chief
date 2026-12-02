@@ -20,9 +20,9 @@ Super Threads also open web links in a sidecard. To talk to an agent from a Supe
 
 1. In an agent conversation, open the web page and click **Annotate page**. Annotations are available for web addresses. Click an element or drag to select an area. Press **Esc** to cancel the selection.
 2. When **Describe the changes…** appears, write your feedback and press Return. Chief sends a screenshot of the selection with your comment to that agent conversation. If the agent is waiting on a question or permission request, answer it before sending.
-3. If the annotation comes back after a failed send or run, open the annotation count at the bottom of the sidecard. You can edit comments, preview screenshots, remove annotations, and add **Additional notes…**. Click **Send annotations** to try again, or **Send text only** if you want to retry without screenshots.
+3. If sending fails, or the run receiving your annotations fails or stops, open **Web page** in the same conversation. This also works if you returned to Overview and another run has since started. Click the annotation count to see your original screenshots and edit the comments. You can remove annotations and edit **Additional notes…**. Click **Send annotations** to retry, or **Send text only** to send the comments without screenshots.
 
-Pending annotations stay with the conversation if you close the sidecard or return to Overview. They last until you quit Chief.
+Recovered annotations appear alongside any newer draft. If more than 20 accumulate, each send takes the first 20 shown in the list. A completed run clears its own submitted batch. Pending annotations stay with this conversation until you quit Chief.
 
 The regular message box follows the run you're reading, so sending from an earlier run can start a branch. Annotations go to the conversation's current work. Closing the page or canceling annotation mode brings back the regular message box. [Branch from an earlier run](task-conversations.md#revisit-or-branch-from-an-earlier-run)
 

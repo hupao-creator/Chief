@@ -64,7 +64,7 @@ public struct ThreadTimelineReadingTarget: Hashable, Sendable {
     }
 }
 
-private struct TimelineGeometry: Equatable {
+struct TimelineGeometry: Equatable {
     let contentOffset: CGFloat
     let insetTop: CGFloat
     let height: CGFloat
@@ -74,6 +74,14 @@ private struct TimelineGeometry: Equatable {
     // scroll commands in the same coordinate space as their write target.
     var top: CGFloat { contentOffset + insetTop }
     var distance: CGFloat { max(0, height - top - viewport) }
+
+    func followsUserScroll(from previous: Self, wasFollowing: Bool) -> Bool {
+        // During bottom-edge recoil the raw offset decreases while the reader
+        // is still at the end. Only upward travel into the document releases follow.
+        if distance == 0 { return true }
+        if top < previous.top { return false }
+        return wasFollowing || (top > previous.top && distance <= 1)
+    }
 }
 
 @MainActor @Observable private final class TimelineViewport {
@@ -300,8 +308,7 @@ public struct HarnessMessageTimeline: View {
                         return
                     }
                     if userScrolling {
-                        if new.top < old.top { following = false }
-                        else if new.distance <= 1 { following = !followPaused }
+                        following = !followPaused && new.followsUserScroll(from: old, wasFollowing: following)
                     }
                     showLatest = new.distance >= 64
                     // Lazy content can settle its offset after its size. Keep

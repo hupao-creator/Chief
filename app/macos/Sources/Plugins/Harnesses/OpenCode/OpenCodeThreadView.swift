@@ -53,7 +53,7 @@ public struct OpenCodeThreadView: View {
             rows.append(.init(id: execution.executionID, createdAt: execution.startedAt,
                 execution: .init(id: execution.executionID, title: input.thread.executionTitles[execution.executionID]?.string, prompt: primary.first { $0.role == "user" && $0.raw["presentation"] != .text("internal") }?.text ?? "",
                     answer: primary.last(where: \.isReaderReply)?.text ?? "", completedAt: execution.status == .completed ? execution.finishedAt : nil,
-                    isActive: execution.status == .running || execution.status == .waitingForUser),
+                    isActive: execution.status == .running || execution.status == .waitingForUser, status: execution.status),
                 node: AnyView(row(execution.executionID, state: state))))
         }
         if openCodeTruncationPlacement(truncated: state.contentTruncated, presentation: context.presentation) == .surface {
