@@ -41,15 +41,17 @@ struct NativeMokuConversationPage: Sendable {
         let date: Date
         let text: String
         let attachments: [String]
+        let receipts: [NativeMokuTargetReceipt]
         let dispatch: NativeMokuDispatch?
         let failure: NativeMokuFailure?
         let content: NativeMessageText
 
         init(id: JSONText, fromUser: Bool, date: Date, text: String, attachments: [String], failure: NativeMokuFailure? = nil,
-             dispatch: NativeMokuDispatch? = nil) {
+             dispatch: NativeMokuDispatch? = nil, receipts: [NativeMokuTargetReceipt] = []) {
             self.id = id; self.fromUser = fromUser; self.date = date
             self.text = text; self.attachments = attachments
             self.dispatch = dispatch
+            self.receipts = receipts
             self.failure = failure; content = NativeMessageText(text)
         }
     }
@@ -79,9 +81,10 @@ struct NativeMokuConversationPage: Sendable {
                 guard let name = $0.stringValue else { throw invalid }
                 return name
             }
+            let receipts = (row["targetReceipts"]?.arrayValue ?? []).compactMap(NativeMokuTargetReceipt.init)
             return Message(id: id, fromUser: role == "user", date: Date(timeIntervalSince1970: Double(ms) / 1000),
                            text: text, attachments: files, failure: NativeMokuFailure(row),
-                           dispatch: row["dispatch"].flatMap(NativeMokuDispatch.init(conversation:)))
+                           dispatch: row["dispatch"].flatMap { NativeMokuDispatch(conversation: $0, receipt: receipts.first) }, receipts: receipts)
         }
         if case .string(let cursor) = value["before"] { before = cursor } else { before = nil }
     }

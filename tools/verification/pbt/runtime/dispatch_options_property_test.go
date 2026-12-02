@@ -181,7 +181,12 @@ func TestDispatchAdmissionProperties(t *testing.T) {
 		c, tool := openChiefTool(t, ctx, r, root, harnesses, &peer.injectedToolPeer, model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: "delegate"}}}, "create_thread")
 		defer c.Stop(ctx)
 		name := fmt.Sprintf("unpublished-%d", rapid.Uint32().Draw(t, "model"))
-		result, err := tool.Execute(ctx, plugin.ToolCall{Arguments: raw(map[string]any{"prompt": "work", "worktree": false, "cwd": root, "target": map[string]any{"opencode": map[string]any{"provider": "private", "model": name, "thinking": map[string]string{"mode": "fixed"}}}})})
+		call := plugin.ToolCall{DeliveryKey: "native-creation", Arguments: raw(map[string]any{"prompt": "work", "worktree": false, "cwd": root, "target": map[string]any{"opencode": map[string]any{"provider": "private", "model": name, "thinking": map[string]string{"mode": "fixed"}}}})}
+		result, err := tool.Execute(ctx, call)
+		replayed, replayErr := tool.Execute(ctx, call)
+		if string(result) != string(replayed) || fmt.Sprint(err) != fmt.Sprint(replayErr) {
+			t.Fatalf("child creation receipt changed on readback: %s %v, %s %v", result, err, replayed, replayErr)
+		}
 		if target.sends != 1 {
 			t.Fatalf("native sends=%d: %v", target.sends, err)
 		}
@@ -194,7 +199,25 @@ func TestDispatchAdmissionProperties(t *testing.T) {
 			t.Fatal(readErr)
 		}
 		id := ""
+		var receipt model.ChiefToolTarget
 		for _, record := range records {
+			if record.Moku {
+				for _, entry := range record.Transcript {
+					var row struct {
+						Name           string
+						TargetReceipts []model.ChiefToolTarget
+					}
+					if err := json.Unmarshal(entry, &row); err != nil {
+						t.Fatal(err)
+					}
+					if row.Name == "create_thread" {
+						if receipt.ReceiptID != "" || len(row.TargetReceipts) != 1 {
+							t.Fatal("expected one child creation receipt")
+						}
+						receipt = row.TargetReceipts[0]
+					}
+				}
+			}
 			if !record.Moku && record.HarnessID == "opencode" {
 				if id != "" {
 					t.Fatal("duplicate Thread")
@@ -204,6 +227,9 @@ func TestDispatchAdmissionProperties(t *testing.T) {
 		}
 		if id == "" {
 			t.Fatal("missing created Thread")
+		}
+		if receipt.ReceiptID == "" || receipt.ThreadID != id || (receipt.Status == model.ToolAccepted) == target.reject {
+			t.Fatalf("child association or acceptance changed: %+v", receipt)
 		}
 		if target.reject {
 			var caller *plugin.ToolCallError
