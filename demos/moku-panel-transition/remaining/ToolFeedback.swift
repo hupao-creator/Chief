@@ -64,11 +64,18 @@ private struct ToolFeedbackDock: View {
         try check(host.moku.error == nil, host.moku.error ?? "")
     }
 
+    func foregroundActivity() throws -> HarnessActivity? {
+        try workspace.catalog.moku.flatMap { thread in
+            try workspace.harnessHost.mokuPresentation(input: .init(thread: thread))?.activity
+        }
+    }
+
     func tool(_ name: String, sequence: Int) throws {
         let call = "call-\(sequence)"
         try deliver(.running, foreground: .object(["kind": .text("tool-call"), "sequence": .integer(sequence),
             "toolName": .text(name), "callId": .text(call)]))
-        try check(host.moku.activity?.body == .toolCall(callID: JSONText(call), toolName: JSONText(name)),
+        let activity = try foregroundActivity()
+        try check(activity?.body == .toolCall(callID: JSONText(call), toolName: JSONText(name)),
                   "Foreground lost the tool name or call ID")
     }
 
@@ -93,7 +100,7 @@ private struct ToolFeedbackDock: View {
         record("release main")
         record("pause")
         host.scene.setWindowVisible(false)
-        try await until("Hidden motion paused") { host.scene.dockCharacter?.input?.motion == false && host.scene.dockCharacter?.hasScheduledFrame == false }
+        try await until("Hidden motion paused") { host.scene.dockCharacter?.input?.motion == false }
         let held = host.scene.dockCharacter?.clock
         try await pause(750)
         try check(host.scene.dockCharacter?.clock == held, "Hidden time advanced the character")
@@ -144,7 +151,7 @@ private struct ToolFeedbackDock: View {
             if running { try tool("list_threads", sequence: revision + 1) }
             else { try deliver(.completed) }
             try await until("Updated compact expression") {
-                character.input?.running == running && (!running || character.input?.executionKey == host.moku.executionKey)
+                character.input?.running == running && workspace.catalog.moku?.observation.latestExecution?.executionID == executionID
             }
         }
         return
@@ -162,8 +169,7 @@ private struct ToolFeedbackDock: View {
         guard let seat = panel.contentView?.descendants(NativeMokuCharacterCanvas.self)
             .first(where: { $0.controller === character && $0.seat == .decorations }),
               let dots = seat.orbitLayers?.root.sublayers else { throw ReplayFailure("Missing mounted orbit") }
-        try check(dots.count == 3 && dots.allSatisfy { $0.animation(forKey: "moku.orbit") != nil } &&
-                  !character.hasScheduledFrame, "Independent running layers: " + name)
+        try check(dots.count == 3 && dots.allSatisfy { $0.animation(forKey: "moku.orbit") != nil }, "Independent running layers: " + name)
         try check(host.moku.dockMode == .running && host.scene.dockCharacter === character &&
                   character.input == firstInput && !character.isTransitioning, "Running face restarted: " + name)
         observed.append(name)
@@ -172,7 +178,8 @@ private struct ToolFeedbackDock: View {
     try tool("ask_thread", sequence: 2)
     try await continuous("second-tool")
     try deliver(.running, foreground: .object(["kind": .text("reasoning"), "sequence": .integer(3), "text": .text("Next")]))
-    try check(host.moku.reasoning != nil, "Reasoning source missing")
+    let activity = try foregroundActivity()
+    guard case .reasoning(let text, _) = activity?.body, text == "Next" else { throw ReplayFailure("Reasoning source missing") }
     try await continuous("reasoning")
     try deliver(.completed)
     try await until("Completion retires orbit") {

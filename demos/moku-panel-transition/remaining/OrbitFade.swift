@@ -15,7 +15,7 @@ import AppKit
 
     func capture(_ event: String, image: Bool) throws {
         guard let input = character.input else { throw ReplayFailure("Missing Dock input") }
-        try check(input.capsuleSize == CGSize(width: 168, height: 44) && !character.hasScheduledFrame,
+        try check(input.capsuleSize == CGSize(width: 168, height: 44) && !seat.motionVisible,
                   "Expected an offscreen compact Dock on the fixture clock")
         let dots = character.orbitDots, alpha = character.orbitOpacity
         let bitmap = CGContext(data: nil, width: Int(bounds.width), height: Int(bounds.height),

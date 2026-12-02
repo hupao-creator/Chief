@@ -14,14 +14,27 @@ sys.path.insert(0, str(ROOT))
 from tools.verification.native_replay import NativeReplay
 
 BASE = "909a57d84e23e231eaed583ca4ef89da873cdd67"
+CHARACTER_BASE = "e94904475e145ff6f11f4ebc93664cff40b7aa0c"
 
 
 def reference(replay):
     paths = []
-    for name in ["NativeMokuDock", "NativeMokuDockIdentity"]:
-        path = f"app/macos/Sources/Host/MokuScene/{name}.swift"
-        source = subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=ROOT, text=True)
+    shell = ["NativeMokuDock", "NativeMokuDockIdentity"]
+    character = ["NativeMokuCharacterMotion", "NativeMokuCapsuleBlink", "NativeMokuOrbitBlinks", "NativeMokuOrbitLayers",
+                 "NativeMokuRunningGeometry", "NativeMokuReasoningArc", "NativeMokuReasoningPlacement",
+                 "MokuReasoningContent", "MokuReasoningText"]
+    for name in shell + character:
+        revision = BASE if name in shell else CHARACTER_BASE
+        directory = "MokuScene" if name.startswith("Native") else "Moku"
+        path = f"app/macos/Sources/Host/{directory}/{name}.swift"
+        source = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True)
+        # The pinned Dock owned its own character. These fixture-only scenes do
+        # not supply reasoning text or use the host's diagnostic pointer.
         for original, replacement in [
+            ("if let presentation { return presentation.reasoning }", ""),
+            ("threadID?.string ?? presentation?.executionKey", "threadID?.string"),
+            ("state.dockCharacter = character", ""),
+            ("if state.dockCharacter === character { state.dockCharacter = nil }", ""),
             ("NativeMokuDockIdentity(", "BaselineIdentity("), ("struct NativeMokuDockIdentity<", "struct BaselineIdentity<"),
             ("public struct NativeMokuDock:", "struct BaselineDock:"), ("private struct NativeMokuIdentityFlip<", "struct BaselineFlip<"),
             ("NativeMokuIdentityFlip(progress:", "BaselineFlip(progress:"),
@@ -46,7 +59,7 @@ def main():
             inputs = reference(replay) + [HERE / "Fixture.swift", HERE / "Replay.swift", HERE.parent / "CollapseCapture.swift"]
             replay.compile(inputs, ["-package-name", "macos"])
             (out / "source.json").write_text(json.dumps({
-                "base": BASE, "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                "base": BASE, "characterBase": CHARACTER_BASE, "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
                 "collector": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
                 "executable": hashlib.sha256(replay.executable.read_bytes()).hexdigest()

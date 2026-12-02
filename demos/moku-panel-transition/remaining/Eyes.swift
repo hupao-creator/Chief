@@ -95,7 +95,7 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     showControl(false)
     func input(_ expression: MokuExpression) -> NativeMokuCharacterInput {
         NativeMokuCharacterInput(expression: expression, focus: 0, running: false,
-            presentsReasoning: false, capsuleSize: NativeMokuCapsuleLayout.idleSize, cornerRadius: 29, motion: true, dark: true)
+            capsuleSize: NativeMokuCapsuleLayout.idleSize, cornerRadius: 29, motion: true, dark: true)
     }
     func configure(_ expression: MokuExpression) {
         references.forEach { $0.configure(input(expression)) }
@@ -238,14 +238,14 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     configure(.idle)
     try await pause(115)
     configure(.happy)
-    let redirected = !product.hasScheduledFrame && eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
+    let redirected = eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
     try await hold("third-expression")
     try await until("Redirected mixed expression settled") { !product.isTransitioning }
     while !(0.12...0.22).contains(NativeMokuCapsuleBlinkTiming.window(at: .now).lowerBound.timeIntervalSinceNow) {
         try await pause(15)
     }
     configure(.idle)
-    let overlap = !product.hasScheduledFrame && eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
+    let overlap = eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
     try await hold("blink-overlap")
     try await stream.stopCapture()
     try save(heldFrames, "eye-holds.json")

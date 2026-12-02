@@ -69,19 +69,8 @@ public final class NativeMokuWorkspacePresentation {
     public private(set) var replyKey: JSONText?
     public private(set) var intervention: NativeMokuDockIntervention?
     public private(set) var activeOperation: NativeOverviewMokuOperation?
-    public private(set) var activity: HarnessActivity?
     public private(set) var error: String?
     public var interactionIsQuestion: Bool { intervention?.isQuestion == true }
-    public var executionKey: String? {
-        guard let thread = workspace.catalog.moku, let execution = thread.observation.latestExecution else { return nil }
-        return nativeMokuPresentationTuple([.string(thread.id), .string(thread.harnessID), .string(execution.executionID)])
-    }
-    /// Foreground reasoning is live execution content. A tool, answer,
-    /// terminal state or disconnect retires it immediately.
-    public var reasoning: MokuReasoningContent? {
-        workspace.runtimeAvailable && activeOperation == nil ? reasoningContent : nil
-    }
-    private var reasoningContent: MokuReasoningContent?
     public var interaction: AnyView? {
         guard let intervention else { return nil }
         return AnyView(NativeMokuDockInteractionPanel(intervention: intervention,
@@ -93,7 +82,7 @@ public final class NativeMokuWorkspacePresentation {
     }
 
     @ObservationIgnored private var previousThread: HarnessThread?
-    @ObservationIgnored private var harnessPresentation: HarnessMokuPresentation?
+    @ObservationIgnored private var harnessReply: HarnessMokuReply?
     @ObservationIgnored private var landingInitialized = false
 
     public init(workspace: NativeWorkspaceModel, overview: NativeOverviewWorkspaceModel) {
@@ -120,10 +109,10 @@ public final class NativeMokuWorkspacePresentation {
         if moku != previousThread || refreshHarness {
             previousThread = moku
             do {
-                harnessPresentation = try moku.flatMap { try workspace.harnessHost.mokuPresentation(input: .init(thread: $0)) }
+                harnessReply = try moku.flatMap { try workspace.harnessHost.mokuPresentation(input: .init(thread: $0))?.reply }
                 error = nil
             } catch {
-                harnessPresentation = nil
+                harnessReply = nil
                 self.error = error.localizedDescription
                 workspace.report(error)
             }
@@ -138,14 +127,6 @@ public final class NativeMokuWorkspacePresentation {
             guard let id = run["agentId"]?.stringValue else { return false }
             return id == "tag.agent" || id.hasPrefix("tag.agent.")
         }
-        activity = harnessPresentation?.activity.flatMap { value in
-            execution?.status == .running && value.executionID == execution?.executionID ? value : nil
-        }
-        if let moku, let activity, case .reasoning(let text, let offset) = activity.body {
-            reasoningContent = MokuReasoningContent(sourceText: text.string, sourceOffset: offset ?? 0,
-                segmentKey: nativeMokuPresentationTuple([.string(moku.id), .string(moku.harnessID),
-                    .string(activity.executionID), .integer(activity.sequence)]))
-        } else { reasoningContent = nil }
         let currentTranscript = execution.map { execution in
             (moku?.transcript?.arrayValue ?? []).filter { $0["executionId"] == .string(execution.executionID) }
         } ?? []
@@ -160,7 +141,7 @@ public final class NativeMokuWorkspacePresentation {
         }
         talkMessage = NativeMokuTalkMessage.latest(in: moku)
         talkID = talkMessage?.id; talk = talkMessage?.text
-        replyKey = moku.flatMap { thread in harnessPresentation?.reply.flatMap { value in
+        replyKey = moku.flatMap { thread in harnessReply.flatMap { value in
             let text = value.excerpt.string.replacingOccurrences(of: "[*_~`>#-]+", with: " ", options: .regularExpression)
             guard !Self.normalizeWhitespace(text).isEmpty else { return nil }
             return JSONText(nativeMokuPresentationTuple([.string(thread.id), .string(thread.harnessID), .string(value.id)]))
