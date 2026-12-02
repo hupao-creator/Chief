@@ -24,9 +24,19 @@ collector and executable fingerprints.
   interaction checks entirely beyond the desktop and records AppKit view
   bitmaps. These images document layout and do not measure composited glass.
 
+- `settings-reveal` clicks the real Overview gear and Settings close button,
+  verifies the composing draft gate, redirects a return without replacing the
+  form, resizes during return and reopens a short window with Reduce Motion.
+  `settings-holds.json` records WindowServer display and receipt times and
+  leading, center and trailing dark-pixel counts during separate 310 ms
+  main-thread holds. The two outer regions must show at least three different
+  counts, growing on open and falling on return. Pixels below 128/255 green
+  separate the dark shell from the light backdrop throughout its 8% shade. The static white fixture
+  backdrop separates the dark shell from other animation. The run retains the
+  fully expanded image and measured close-button coordinates.
 - `orbit-fade` mounts the production 168 × 44-point Dock entirely offscreen.
   Catalog fixtures start, interrupt, reverse, replace and complete executions.
-  The replay advances the production display-frame step by 25ms. Every visible
+  The replay advances the paused production clock by 25ms and renders the mounted orbit layers. Every visible
   sample must match the authored compact geometry, stay in phase with an
   uninterrupted peer and paint the three dots at their faded pulse opacity.
   The full-cycle visit checks the top of the lap, the landing row, the

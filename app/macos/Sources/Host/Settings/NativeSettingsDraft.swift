@@ -75,12 +75,14 @@ public final class NativeSettingsDraft {
         if textEdit || composing { schedule() } else { submit() }
     }
 
-    public func beginPageEditing() {
+    public func beginPageEditing(retainingEditors: Bool = false) {
         guard !retired, deferredBase == nil else { return }
         // ready includes a previous close's accepted write, even if its reply
         // has not arrived yet. New edits must not drain into that older write.
         deferredBase = ready
-        editorDrafts.reset()
+        // Reopening during return resumes the still-mounted form and its
+        // native editing identity at the new save boundary.
+        if !retainingEditors { editorDrafts.reset() }
     }
 
     public func validationError(_ field: String, locale: DesktopLocale) -> String? {

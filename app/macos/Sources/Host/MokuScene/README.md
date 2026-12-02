@@ -8,17 +8,11 @@ both interface languages, including their Accessibility labels.
 Question choices use the full visible rounded rectangle as their button hit
 shape, including padding and the empty space beside the answer text.
 
-Settings uses the SwiftUI [reveal overlay](../Settings/NativeSettingsTransition.swift)
-inside the persistent scene. Scene state retains Settings through return and
-reports its transition lifetime; the overlay owns animation completion and
-settling, without restoring the retired AppKit scene host.
-The Settings content suppresses inherited animation only for changes to the
-expanded state, so its final layout remains stable during the shell morph while
-subsequent child-owned animations retain their own transactions.
-A geometry group outside that transaction resolves the shell's animated page
-placement first. Closing therefore carries the fixed-size page with the shell
-instead of immediately centering its Map, title and form in the collapsed Dock's
-width. Compositing alone does not provide this layout boundary.
+[Settings](../Settings/README.md) occupies the resident Dock throughout an
+open or returning visit. The [native reveal](../Settings/NativeSettingsReveal.swift)
+moves the shell aperture, material, resident face and fitted page on the
+same compositor spring. SwiftUI owns the underlying Overview blur and the
+form's own controls. Closing keeps the live form until the return completes.
 
 Chief communicates through the Dock. Historical tool records stay in the audit. Current recognized operations drive the Bar. Talk links open ordinary Agent executions or the associated Super Thread. The current Chief Thread and retained coordinator sessions are unavailable as workspace readers.
 

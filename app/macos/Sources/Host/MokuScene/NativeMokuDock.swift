@@ -78,6 +78,7 @@ public struct NativeMokuDock: View {
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
+    @Environment(\.accessibilityReduceMotion) private var settingsReduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeMokuHorizontalTravel) private var travelHost
@@ -156,7 +157,7 @@ public struct NativeMokuDock: View {
     /// shell starts growing keeps the eyes from twitching down to the idle row
     /// before they travel to the panel.
     private var composerSeatHeld: Bool {
-        state.settingsOpen && !state.settingsExpanded
+        state.settingsOpen && !state.settingsFitted
             && (state.inputOpen || state.inputLeaving) && interaction == nil
     }
     private var composerMounted: Bool {
@@ -207,7 +208,7 @@ public struct NativeMokuDock: View {
     private var rowExpanded: Bool {
         (state.inputOpen && state.inputInteractionReady) || (continuationPresenting && !state.readingPanelReturning) || displayedMessage != nil
     }
-    private var expanded: Bool { state.settingsExpanded || rowExpanded }
+    private var expanded: Bool { state.settingsFitted || rowExpanded }
     private var capsuleFraction: CGFloat { expanded ? 1 : 0 }
     // The native replay supplies a sampling clock only for admitted reading input.
     var readingInputAnimation: Animation?
@@ -239,7 +240,7 @@ public struct NativeMokuDock: View {
     /// the shift returns to zero as the shell contracts.
     private func face(_ input: NativeMokuCharacterInput) -> some View {
         NativeMokuCharacterSurface(controller: character, input: input, seat: .face)
-            .scaleEffect(landing && expanded && !state.settingsExpanded ? NativeMokuCapsuleLayout.landingScale : 1)
+            .scaleEffect(landing && expanded && !state.settingsFitted ? NativeMokuCapsuleLayout.landingScale : 1)
             .frame(width: NativeMokuFaceLayout.canvas.width, height: NativeMokuFaceLayout.canvas.height)
             .frame(width: NativeMokuFaceLayout.seat.width, height: NativeMokuFaceLayout.seat.height)
             .allowsHitTesting(false).accessibilityHidden(true)
@@ -463,18 +464,20 @@ public struct NativeMokuDock: View {
             let messageWidth = displayedMessage?.dispatch != nil ? min(400, fittedFrame.width) : fittedFrame.width
             let frame = fittedFrame.insetBy(dx: displayedMessage?.dispatch != nil ? max(0, (fittedFrame.width - 400) / 2) : 0, dy: 0)
             let settingsSize = CGSize(width: min(780, max(0, viewport.width - 48)), height: min(settingsPreferredHeight, max(0, viewport.height - 48)))
-            let width = state.settingsExpanded ? settingsSize.width : frame.width
-            let rowHeight = rowExpanded && !state.settingsExpanded
+            let settingsFrame = CGRect(x: viewport.midX - settingsSize.width / 2, y: viewport.midY - settingsSize.height / 2,
+                                       width: settingsSize.width, height: settingsSize.height)
+            let width = state.settingsFitted ? settingsSize.width : frame.width
+            let rowHeight = rowExpanded && !state.settingsFitted
                 ? surfaceHeight(width: width) : NativeMokuCapsuleLayout.idleSize.height
             let readerLimit = CGSize(width: editorWidth, height: max(0,
                 min(maximumConversationHeight, dockViewport.height * 0.96, frame.height) - composerRowHeight))
             let conversationHeight = conversationVisible ? min(conversationContentHeight, readerLimit.height) : 0
             let availableSurface = CGRect(x: frame.midX - width / 2,
-                y: state.settingsExpanded ? viewport.minY : frame.minY,
-                width: width, height: state.settingsExpanded ? viewport.height : frame.height)
+                y: state.settingsFitted ? viewport.minY : frame.minY,
+                width: width, height: state.settingsFitted ? viewport.height : frame.height)
             let surface = NativeMokuCapsuleLayout.surface(in: availableSurface, expanded: expanded,
-                height: state.settingsExpanded ? settingsSize.height : rowHeight + conversationHeight,
-                centered: landing || state.settingsExpanded)
+                height: state.settingsFitted ? settingsSize.height : rowHeight + conversationHeight,
+                centered: landing || state.settingsFitted)
             let arcSize = NativeMokuCapsuleLayout.idleSurface(in: viewport).size
             let arcBody = CGRect(x: surface.midX - arcSize.width / 2,
                                  y: surface.maxY - rowHeight / 2 - arcSize.height / 2,
@@ -499,10 +502,17 @@ public struct NativeMokuDock: View {
                 frame: executionFrame, revision: executionPlacement?.travelRevision ?? 0, viewport: geometry.size,
                 dragging: executionPlacement?.dragging == true, inactive: immediate,
                 composer: state.composerGeneration, reading: readingSeat)
+            let shellInHost = placement.surface.offsetBy(dx: -destination.offset, dy: 0)
+            let ordinaryFace = dockFace(surface: surface, placed: placement, width: width, rowHeight: rowHeight,
+                                           horizontalOffset: destination.offset)
+            let settingsFace = state.settingsFitted
+                ? CGPoint(x: shellInHost.minX + NativeSettingsHeaderLayout.faceCenter.x,
+                          y: shellInHost.minY + NativeSettingsHeaderLayout.faceCenter.y - settingsHeaderScroll)
+                : ordinaryFace
             ZStack(alignment: .topLeading) {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
-                    decorationPadding: placement.decorationPadding, settingsSize: settingsSize,
+                    decorationPadding: placement.decorationPadding, settingsFrame: settingsFrame, viewport: geometry.size,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
                     .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { shellIsCompact = $0 })
@@ -522,6 +532,12 @@ public struct NativeMokuDock: View {
                         : NativeSidecardTiming.foldAnimation, value: executionFrame)
                     // Text and catalog revisions only move the shell when
                     // they actually change its fitted geometry.
+                    .transaction(value: state.settingsFitted) { transaction in
+                        if travelHost != nil {
+                            transaction.animation = nil
+                            transaction.disablesAnimations = true
+                        }
+                    }
                     .animation(surfaceAnimation, value: placement)
                     // Keep the small reading-seat descent out of SwiftUI layout
                     // animation too: reader preparation must not stall its frames.
@@ -555,6 +571,10 @@ public struct NativeMokuDock: View {
             .background {
                 NativeMokuHorizontalTravelCommand(destination: destination,
                     hitRects: hitRects,
+                    settings: (NativeSettingsSeat(shell: shellInHost, face: settingsFace, viewport: geometry.size,
+                        mounted: state.settingsOpen, fitted: state.settingsFitted, expanded: state.settingsExpanded,
+                        closing: state.settingsClosing, request: state.settingsTransitionRequest,
+                        animated: !immediate && !settingsReduceMotion), state),
                     onSettled: { arrived in
                         settledDestination = arrived
                         guard arrived.frame == requestedFrame,
@@ -755,8 +775,17 @@ public struct NativeMokuDock: View {
         var surface: CGRect
         var hitRects: [CGRect]
     }
+    private func dockFace(surface: CGRect, placed: NativeMokuReasoningPlacement, width: CGFloat,
+                             rowHeight: CGFloat, horizontalOffset: CGFloat) -> CGPoint {
+        let local = faceSeatCenter(shell: surface.size, rowHeight: rowHeight, capsuleWidth: width,
+            composerFraction: capsuleFraction, editorBottomInset: editorBottomInset,
+            followsEditor: (inputPresent && displayedMessage == nil) || composerSeatHeld || continuationPresenting)
+        return CGPoint(x: placed.surface.minX + local.x * placed.scale - horizontalOffset,
+                       y: placed.surface.minY + local.y * placed.scale)
+    }
+
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat, readerLimit: CGSize,
-                         decorationPadding: CGFloat, settingsSize: CGSize,
+                         decorationPadding: CGFloat, settingsFrame: CGRect, viewport: CGSize,
                          holdsMark: Bool) -> some View {
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
@@ -773,7 +802,7 @@ public struct NativeMokuDock: View {
                                               composerFraction: 1, editorBottomInset: editorBottomInset,
                                               followsEditor: false)
         // At extreme zoom the header scrolls inside the shell.
-        let faceShift = state.settingsExpanded
+        let faceShift = state.settingsFitted
             ? CGSize(width: NativeSettingsHeaderLayout.faceCenter.x - settledFace.x,
                      height: NativeSettingsHeaderLayout.faceCenter.y - settledFace.y - settingsHeaderScroll)
             : .zero
@@ -874,18 +903,18 @@ public struct NativeMokuDock: View {
         }
         .overlay(alignment: .top) {
             if state.settingsOpen {
-                settingsContent
-                    .frame(width: settingsSize.width, height: settingsSize.height)
-                    // Settle the page layout during the capsule morph without
-                    // suppressing animations initiated later by its children.
-                    .transaction(value: state.settingsExpanded) { $0.animation = nil }
-                    .compositingGroup()
-                    .opacity(state.settingsExpanded ? 1 : 0)
-                    .animation(.easeOut(duration: state.settingsClosing ? 0.12 : 0.22), value: state.settingsExpanded)
-                    // Resolve placement with the shell's animation, outside both
-                    // the faster ink fade and the page's discrete layout. Without
-                    // this boundary the page jumps to the collapsed Dock's origin.
-                    .geometryGroup()
+                Group {
+                    if let reveal = travelHost?.view?.settingsReveal {
+                        NativeSettingsPageSurface(content: settingsContent, seat: settingsFrame, viewport: viewport,
+                            reveal: reveal, expanded: state.settingsExpanded,
+                            onHeight: { settingsPreferredHeight = max(900, ceil($0)) },
+                            onHeaderScroll: { settingsHeaderScroll = $0 })
+                    } else {
+                        settingsContent.opacity(state.settingsExpanded ? 1 : 0)
+                    }
+                }
+                    .frame(width: settingsFrame.width, height: settingsFrame.height)
+                    .transaction(value: state.settingsFitted) { $0.animation = nil }
                     .disabled(state.settingsClosing)
                     .allowsHitTesting(!state.settingsClosing)
                     .accessibilityHidden(state.settingsClosing)
@@ -962,7 +991,7 @@ public struct NativeMokuDock: View {
             .frame(height: composerStop ? 2 * editorBottomInset : rowHeight)
         }
         .background {
-            if state.settingsOpen {
+            if state.settingsOpen && travelHost?.view == nil {
                 NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
             }
         }.clipShape(NativeMokuCapsuleLayout.shape)

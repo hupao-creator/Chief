@@ -170,10 +170,16 @@ Native menus and IME retain their Escape priority. The composer retains its draf
 Incoming messages and interventions cannot replace Settings. On release, a
 pending intervention takes its ordinary priority over the retained composer.
 
-`NativeSettingsTransition` owns the 420 ms capsule transition lifetime. The live
-page lays out at its final size; closing fades its ink before panel contraction. Reversals fence obsolete completions. Resize, inactivity and
-explicit settling retire the current animation without leaving the modal gate
-stuck. Opening and return both report transitioning to semantic callers.
+[NativeSettingsTransition](NativeSettingsTransition.swift) admits and retires
+the modal visit. The resident Dock submits its measured shell, glass, face and
+fixed-size page to [NativeSettingsReveal](NativeSettingsReveal.swift).
+The 420 ms smooth spring drives the shell while the live form fades in over
+220 ms or out over 120 ms. Redirecting an open or return uses the currently
+displayed bounds and keeps the same form, scroll position and editor. Viewport
+resize, inactivity and Reduce Motion settle the requested endpoint. Overview
+keeps its own SwiftUI blur and shade. The [mounted window replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+samples the advancing shell during a real main-thread hold and operates the
+gear and close controls in an isolated visit.
 
 The application menu and Cmd+, are enabled only for a loaded Overview. Direct
 presentation and semantic requests enforce the same boundary; reading and initial connection/recovery pages cannot open Settings or implicitly
