@@ -26,6 +26,9 @@ rules. A single large block is laid out as a unit. Streaming retains its own
 page admission policy. Measurement and admission state belong to the current
 view. Parse and content caches keep their own immutable input identities.
 
+A single rectangular background shades the table header across every column
+and fills the row's height when a heading wraps. Cell borders mark the columns.
+
 Code is unwrapped in a native horizontal code viewport. The viewport owns its
 scroller and intrinsic content width so the tail remains reachable; the outer
 page does not provide code scrolling. The document, native clip and copy action
