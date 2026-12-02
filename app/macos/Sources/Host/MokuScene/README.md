@@ -374,7 +374,7 @@ Earlier and newer controls are at the top and bottom of the list. The [Runtime s
 Each visible `create_thread` operation has one incoming status bubble. The mounted page updates that bubble when the admission receipt arrives. Reopening reads the saved outcome and requested configuration under the same audit ID. The compact Bar’s presentation deadline only affects the notice.
 
 The compact Bar samples the five stages in [MokuRunningStory](../Moku/MokuRunningStory.swift)
-on its visible display clock. The three 5-point dots pulse in turn for 2,800ms
+on one visible-time clock. The three 5-point dots pulse in turn for 2,800ms
 at 8-point spacing beneath the glass. Over 616ms they gather on the contour.
 One eased lap takes 3,000ms, with 3 points of clearance from the glass.
 The dots return to their row over 644ms. During the final 616ms the eyes
@@ -382,8 +382,9 @@ briefly squint and reopen, then the 7,676ms cycle repeats. A fresh direct
 Thread send starts at the lap. The eyes track the leading dot on the actual
 capsule contour during travel.
 [NativeMokuRunningGeometry](NativeMokuRunningGeometry.swift) retains the path
-for the admitted capsule size and radius. Entry and retirement apply a 550ms
-fade to the sampled ink. Reversing a fade or replacing a visible run preserves
+for the admitted capsule size and radius. Three resident shape layers repeat the authored
+positions, colors and pulse opacities on the compositor. The eye layers follow the same lap.
+Entry and retirement apply a 550ms fade to the dots. Reversing a fade or replacing a visible run preserves
 the current phase. Retiring dots keep their last contour until fully hidden.
 Pausing freezes both the eyes and the dots.
 
@@ -395,7 +396,14 @@ mounted face and sets its next idle blink one full period later. App activation,
 scene state and the face's AppKit visibility govern that first blink.
 Losing eligibility clears it immediately, including
 while the display link sleeps. The next idle blink keeps its scheduled time.
-Hidden or inactive faces remove the blink animation. A visible face rejoins its scheduled phase. A compact unread reply or intervention can submit the outline, position and tilt to those same layers between blinks. The logical clock samples the submitted leg when the destination changes. Overlapping blinks, coordinated shell or decoration movement, and changes of direction that require distinct component velocities use the display link through the final paint. Resuming starts a fresh wall-time interval. The native replay compares rendered phases, interrupted playback and the original responder in a window. [Chief Bar replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+Hidden or inactive faces remove their tracks. A visible face rejoins the scheduled blink phase.
+Both eyes play position, tilt and rounded outline on Core Animation, including reversals,
+blinks that cross an expression change, and changes while other decorations are moving.
+The running cycle and the wall blink have different periods. A serial queue submits the
+combined lid contours ahead of each running blink. Streaming reasoning text and its arc
+still use AppKit display callbacks while their ink changes. The callbacks do not drive the
+eye or dot layers. The [Chief Bar replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+checks rendered phases, visibility, real main-thread holds and the original responder.
 
 Talk and live transcript prose use semibold, centered layout.
 Symmetric 64-point insets reserve the eye seat without shifting text

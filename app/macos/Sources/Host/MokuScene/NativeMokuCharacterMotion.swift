@@ -43,41 +43,63 @@ struct NativeMokuCharacterPose {
     }
 }
 
-/// The face and decorations share one logical clock. An eye-only transition
-/// can run on the resident layers until a new role needs the display link.
+extension MokuEye {
+    func tracking(_ gaze: MokuRunningFrame.Eyes) -> Self {
+        var eye = self
+        eye.x += gaze.x * 0.12 / NativeMokuCapsuleEyes.eyeScale
+        eye.y = y * gaze.scaleY + gaze.y * 0.12 / NativeMokuCapsuleEyes.eyeScale
+        eye.h *= gaze.scaleY
+        return eye
+    }
+}
+
+/// Face and orbit use one visible-time clock. Only live reasoning text needs
+/// display callbacks to place newly admitted glyphs.
 @MainActor final class NativeMokuCharacterMotion: NSObject {
     private(set) var input: NativeMokuCharacterInput?
     private(set) var reasoningAnimation = MokuReasoningAnimation()
     private var frameClock = 0.0
-    private var expressionPlayback: (start: CFTimeInterval, bounds: CGRect)?
-    var clock: Double {
-        guard let playback = expressionPlayback else { return frameClock }
-        // Time spent settled must not become motion on the next handoff.
-        return min(transitionAt + duration, frameClock + max(0, CACurrentMediaTime() - playback.start) * 1000)
+    private var clockStarted: CFTimeInterval?
+    var clock: Double { time(at: CACurrentMediaTime()) }
+    private func time(at media: CFTimeInterval) -> Double {
+        frameClock + (clockStarted.map { max(0, media - $0) * 1000 } ?? 0)
     }
-    private var framePose = NativeMokuCharacterPose(values: [:])
-    var pose: NativeMokuCharacterPose { expressionPlayback == nil ? framePose : sample(at: clock) }
-    private(set) var frameCount = 0
+    var pose: NativeMokuCharacterPose { sample(at: clock) }
     private(set) var retiredGlyphs: [MokuReasoningGlyph] = []
     private var arcSize = CGSize.zero
     private var from = NativeMokuCharacterPose(values: [:])
     private var velocity = NativeMokuCharacterPose(values: [:])
-    private var transitionAt = 0.0
+    private(set) var transitionAt = 0.0
     private var duration = 0.0
     private var orbitGeometry: NativeMokuRunningGeometry?
-    private var orbitElapsed = 0.0
-    private var orbitVisibility = 0.0
-    private var orbitFrame: MokuRunningFrame?
-    var orbitDots: [MokuRunningFrame.Dot] { orbitFrame?.dots ?? [] }
-    var orbitOpacity: Double { MokuRunningStory.smooth(orbitVisibility) }
-    private var lastWall = ProcessInfo.processInfo.systemUptime
+    private var orbitSize = CGSize.zero
+    private var orbitRadius = 0.0
+    private var orbitCycle: NativeMokuOrbitCycle?
+    private var orbitStart = 0.0
+    private var fadeAt = 0.0
+    private var fadeFrom = 0.0
+    private func visibility(at time: Double) -> Double {
+        MokuRunningStory.clamp(fadeFrom + (input?.running == true ? 1 : -1) * (time - fadeAt) / 550)
+    }
+    var orbitDots: [MokuRunningFrame.Dot] {
+        let now = clock
+        return visibility(at: now) > 0 ? orbitGeometry?.sample(milliseconds: now - orbitStart).dots ?? [] : []
+    }
+    var orbitOpacity: Double { MokuRunningStory.smooth(visibility(at: clock)) }
+    private var lastWall = CACurrentMediaTime()
+    private var preciseExpression = false
+    private struct SeatState: Equatable {
+        let bounds: CGRect
+        let active: Bool
+    }
+    private var faceState: SeatState?
+    private var orbitState: SeatState?
     private var replacementAt = -Double.infinity
     private var replacementGlyphs: [MokuReasoningGlyph] = []
     private var link: CADisplayLink?
     private weak var linkView: NativeMokuCharacterCanvas?
     private weak var face: NativeMokuCharacterCanvas?
     private weak var decorations: NativeMokuCharacterCanvas?
-    private var wasVisible = false
     private var retirementPending = false
     private var stationaryTarget: NativeMokuCharacterPose?
     private(set) var onboardingBlinkStart: Date?
@@ -93,23 +115,29 @@ struct NativeMokuCharacterPose {
     }
 
     func attach(_ view: NativeMokuCharacterCanvas) {
-        if view.seat == .face { stopExpression(); face = view } else { decorations = view }
+        if view.seat == .face {
+            face?.blinkLayers?.stop()
+            face = view
+            faceState = nil
+        } else {
+            decorations = view
+            orbitState = nil
+        }
         visibilityChanged()
     }
     func detach(_ view: NativeMokuCharacterCanvas) {
-        if face === view { stopExpression(); face = nil }
-        if decorations === view { decorations = nil }
+        if face === view { face = nil; faceState = nil }
+        if decorations === view { decorations = nil; orbitState = nil }
         visibilityChanged()
     }
 
     func configure(_ next: NativeMokuCharacterInput) {
         guard input != next else { return }
         let previous = input
-        let eyesAlone = expressionPlayback != nil || !isTransitioning
-        stopExpression()
-        let previousPose = previous == nil ? nil : sample(at: clock)
+        let now = clock
+        let previousPose = previous == nil ? nil : sample(at: now)
         let previousVelocity = previousPose.map { before in
-            let after = sample(at: clock + 0.01)
+            let after = sample(at: now + 0.01)
             return before.map { (after[$0] - before[$0]) / 0.01 }
         }
         let wasThinking = previous?.presentsReasoning == true
@@ -128,13 +156,24 @@ struct NativeMokuCharacterPose {
             // A new execution cannot restore a retired source from the old one.
             if isThinking { retiredGlyphs = [] }
         }
-        if next.running, previous?.running != true || previous?.capsuleSize != next.capsuleSize
-            || previous?.cornerRadius != next.cornerRadius {
-            if orbitGeometry == nil && next.immediateOrbit {
-                orbitElapsed = MokuRunningStory.liftEnd * MokuRunningStory.beatMS
+        if previous?.running != next.running {
+            fadeFrom = visibility(at: now)
+            fadeAt = now
+            if next.running && fadeFrom == 0 {
+                orbitStart = now - (next.immediateOrbit ? MokuRunningStory.liftEnd * MokuRunningStory.beatMS : 0)
             }
-            orbitGeometry = NativeMokuRunningGeometry(size: next.capsuleSize, cornerRadius: next.cornerRadius)
-            if orbitVisibility > 0 { orbitFrame = orbitGeometry?.sample(milliseconds: orbitElapsed) }
+            orbitState = nil
+        }
+        if next.running, orbitGeometry == nil || previous?.capsuleSize != next.capsuleSize
+            || previous?.cornerRadius != next.cornerRadius || previous?.running != true {
+            let geometry = NativeMokuRunningGeometry(size: next.capsuleSize, cornerRadius: next.cornerRadius)
+            orbitGeometry = geometry
+            if orbitSize != next.capsuleSize || orbitRadius != next.cornerRadius {
+                orbitSize = next.capsuleSize
+                orbitRadius = next.cornerRadius
+                orbitCycle = nil
+            }
+            orbitState = nil
         }
         input = next
         stationaryTarget = nil
@@ -148,9 +187,9 @@ struct NativeMokuCharacterPose {
                 || old.cornerRadius != next.cornerRadius
         } ?? true
         if changed {
-            from = previousPose ?? target(at: clock)
+            from = previousPose ?? target(at: now)
             velocity = previousVelocity ?? from.map { _ in 0 }
-            transitionAt = clock
+            transitionAt = now
             if let previous {
                 if previous.running != next.running || wasThinking != isThinking {
                     duration = 550
@@ -163,19 +202,9 @@ struct NativeMokuCharacterPose {
                 duration = 0
             }
         }
-        framePose = sample(at: clock)
-        // Unread replies and interventions change only the two resident
-        // eyes. A moving shell, orbit or retiring decoration keeps the shared
-        // display clock, including when it interrupts one of these expressions.
-        if eyesAlone, orbitVisibility == 0, next.changesOnlyCompactExpression(from: previous), !retirementPending, replacementGlyphs.isEmpty,
-           next.motion, let face, face.motionVisible, !face.bounds.isEmpty, let slope = expressionSlope() {
-            if let start = face.blinkLayers?.playExpression(in: face.bounds,
-                ink: (next.dark ? NSColor.white : NSColor.black).cgColor,
-                firstBlink: onboardingBlinkStart ?? firstIdleBlink, duration: duration / 1000, slope: slope, pose: {
-                    sample(at: transitionAt + duration * $0)
-                }) {
-                expressionPlayback = (start, face.bounds)
-            }
+        if changed || previous?.dark != next.dark {
+            faceState = nil
+            preciseExpression = next.changesOnlyCompactExpression(from: previous)
         }
         decorations?.needsDisplay = true
         visibilityChanged()
@@ -183,7 +212,7 @@ struct NativeMokuCharacterPose {
 
     /// A common cubic can carry both eyes when their incoming velocity lies
     /// along the new path. A three-way interruption can turn each component
-    /// differently and continues on the shared display clock.
+    /// differently and needs separately sampled paths.
     private func expressionSlope() -> Double? {
         let destination = target(at: transitionAt + duration)
         let keys = destination.values.keys.filter { $0.hasPrefix("l") || $0.hasPrefix("r") }
@@ -194,21 +223,13 @@ struct NativeMokuCharacterPose {
             ? slope : nil
     }
 
-    private func stopExpression() {
-        guard expressionPlayback != nil else { return }
-        frameClock = clock
-        expressionPlayback = nil
-        framePose = sample(at: frameClock)
-        face?.blinkLayers?.stopExpression()
-    }
-
     private var canPlayOnboardingBlink: Bool {
         NSApp.isActive && input?.motion == true && face?.motionVisible == true
     }
 
     func scheduleOnboardingBlink(at start: Date) {
         guard firstIdleBlink == nil, canPlayOnboardingBlink else { return }
-        stopExpression()
+        faceState = nil
         onboardingBlinkStart = start
         firstIdleBlink = start.addingTimeInterval(NativeMokuCapsuleBlinkTiming.interval)
         visibilityChanged()
@@ -217,28 +238,66 @@ struct NativeMokuCharacterPose {
     func cancelOnboardingBlink() {
         guard onboardingBlinkStart != nil else { return }
         onboardingBlinkStart = nil
+        faceState = nil
         visibilityChanged()
     }
 
     func visibilityChanged() {
-        let now = Date.now
-        // Latch loss of the original face here. Its AppKit hide and unhide can both
-        // arrive before SwiftUI next configures the Dock.
-        if let start = onboardingBlinkStart,
-           !canPlayOnboardingBlink || now >= start.addingTimeInterval(NativeMokuCapsuleBlinkTiming.duration) {
-            onboardingBlinkStart = nil
-        }
+        let wall = Date.now
+        let media = CACurrentMediaTime()
+        let now = time(at: media)
         let active = visible
-        if let playback = expressionPlayback, !active || face?.motionVisible != true || face?.bounds != playback.bounds {
-            stopExpression()
+        if active != (clockStarted != nil) {
+            frameClock = now
+            clockStarted = active ? media : nil
         }
-        if expressionPlayback == nil, let input, let face {
-            face.blinkLayers?.update(left: pose.eye("l"), right: pose.eye("r"), bounds: face.bounds,
-                                    ink: (input.dark ? NSColor.white : NSColor.black).cgColor,
-                                    active: active && face.motionVisible, first: onboardingBlinkStart ?? firstIdleBlink)
+        if let start = onboardingBlinkStart,
+           !canPlayOnboardingBlink || wall >= start.addingTimeInterval(NativeMokuCapsuleBlinkTiming.duration) {
+            onboardingBlinkStart = nil
+            faceState = nil
         }
-        if active != wasVisible { lastWall = ProcessInfo.processInfo.systemUptime; wasVisible = active }
-        guard active, let anchor = face ?? decorations else {
+        if let input {
+            let visibility = visibility(at: now)
+            let playingOrbit = input.running || visibility > 0
+            if orbitCycle == nil, active, playingOrbit, let orbitGeometry {
+                orbitCycle = NativeMokuOrbitCycle(geometry: orbitGeometry)
+            }
+            if let face {
+                let state = SeatState(bounds: face.bounds, active: active && face.motionVisible && !face.bounds.isEmpty)
+                if faceState != state {
+                    faceState = state
+                    let ink = (input.dark ? NSColor.white : NSColor.black).cgColor
+                    let first = onboardingBlinkStart ?? firstIdleBlink
+                    face.blinkLayers?.stopMotion()
+                    if !state.active {
+                        let pose = sample(at: now)
+                        face.blinkLayers?.update(left: pose.eye("l"), right: pose.eye("r"), bounds: face.bounds,
+                                                 ink: ink, active: false, first: first)
+                    } else if preciseExpression, now < transitionAt + duration, let slope = expressionSlope(),
+                              face.blinkLayers?.playExpression(in: face.bounds, ink: ink, firstBlink: first,
+                                duration: duration / 1000, slope: slope, start: media + (transitionAt - now) / 1000,
+                                pose: { sample(at: transitionAt + duration * $0) }) != nil {
+                        // The common Hermite curve carries exact endpoint derivatives.
+                    } else {
+                        face.blinkLayers?.playMotion(in: face.bounds, ink: ink, firstBlink: first,
+                            cycle: input.running ? orbitCycle : nil, phase: now - orbitStart,
+                            media: media, wall: wall, duration: max(0, transitionAt + duration - now) / 1000,
+                            pose: { sample(at: now + $0 * 1000) })
+                    }
+                }
+            }
+            if let decorations {
+                let state = SeatState(bounds: decorations.bounds, active: active && decorations.motionVisible)
+                if orbitState != state {
+                    orbitState = state
+                    let dots = playingOrbit ? orbitGeometry?.sample(milliseconds: now - orbitStart).dots ?? [] : []
+                    decorations.orbitLayers?.update(center: CGPoint(x: state.bounds.midX, y: state.bounds.midY),
+                        dots: dots, visibility: visibility, running: input.running,
+                        cycle: state.active && playingOrbit ? orbitCycle : nil, phase: now - orbitStart, media: media)
+                }
+            }
+        }
+        guard active, let anchor = decorations ?? face else {
             link?.isPaused = true
             if input?.presentsReasoning != true, retirementPending {
                 retiredGlyphs = []; finishRetirement()
@@ -250,6 +309,11 @@ struct NativeMokuCharacterPose {
             decorations?.needsDisplay = true
             return
         }
+        if !isTransitioning && input?.presentsReasoning != true { retiredGlyphs = []; finishRetirement() }
+        if now - replacementAt >= 220 { replacementGlyphs = [] }
+        let moving = (input?.presentsReasoning == true && (reasoningAnimation.needsFrames || isTransitioning))
+            || retirementPending || !replacementGlyphs.isEmpty
+        guard moving else { link?.isPaused = true; return }
         if linkView !== anchor {
             link?.invalidate()
             link = anchor.displayLink(target: self, selector: #selector(displayFrame(_:)))
@@ -257,46 +321,29 @@ struct NativeMokuCharacterPose {
             linkView = anchor
             link?.add(to: .main, forMode: .common)
         }
-        let moving = input?.running == true || orbitVisibility > 0 || (expressionPlayback == nil && isTransitioning)
-            || (input?.presentsReasoning == true && reasoningAnimation.needsFrames)
-            || retirementPending || (!replacementGlyphs.isEmpty && clock - replacementAt < 220)
-        // Sleeping between role changes must not advance the next transition.
-        if moving && link?.isPaused != false { lastWall = ProcessInfo.processInfo.systemUptime }
-        link?.isPaused = !moving
+        if link?.isPaused != false { lastWall = media }
+        link?.isPaused = false
     }
 
     @objc private func displayFrame(_ displayLink: CADisplayLink) {
         guard visible else { visibilityChanged(); return }
-        guard expressionPlayback == nil else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        let dt = max(0, min(64, (now - lastWall) * 1000)); lastWall = now
-        advanceFrame(milliseconds: dt)
+        let media = CACurrentMediaTime()
+        advanceReasoning(milliseconds: max(0, min(64, (media - lastWall) * 1000)))
+        lastWall = media
     }
 
+    /// Replay can advance an unmounted character by exact visible-time deltas.
     func advanceFrame(milliseconds dt: Double) {
+        precondition(clockStarted == nil)
         frameClock += dt
-        if let orbitGeometry {
-            // A reversal retraces the fade from its presented opacity. The
-            // decoration clock belongs to visible ink, even after execution ends.
-            orbitVisibility = MokuRunningStory.clamp(orbitVisibility + (input?.running == true ? dt : -dt) / 550)
-            if input?.running == true || orbitVisibility > 0 {
-                orbitElapsed += dt
-                orbitFrame = orbitGeometry.sample(milliseconds: orbitElapsed)
-            } else {
-                orbitElapsed = 0
-                orbitFrame = nil
-                self.orbitGeometry = nil
-            }
-        }
+        faceState = nil
+        orbitState = nil
+        advanceReasoning(milliseconds: dt)
+    }
+
+    private func advanceReasoning(milliseconds dt: Double) {
         if input?.presentsReasoning == true { reasoningAnimation.advance(milliseconds: dt) }
-        framePose = sample(at: clock)
-        if !isTransitioning && input?.presentsReasoning != true {
-            retiredGlyphs = []; finishRetirement()
-        }
-        if clock - replacementAt >= 220 { replacementGlyphs = [] }
-        frameCount += 1
         decorations?.needsDisplay = true
-        // Submit the final open-eye / retired-ink frame before sleeping.
         visibilityChanged()
     }
 
@@ -328,18 +375,15 @@ struct NativeMokuCharacterPose {
         let thinking = input.presentsReasoning && input.reasoning != nil
         var gaze = MokuRunningFrame.Eyes()
         if running {
-            // Velocity sampling can look ahead during a handoff. Normal display frames
-            // share one story sample between the eyes and the three dots.
-            let frame = time == clock ? orbitFrame : nil
-            gaze = (frame ?? orbitGeometry?.sample(milliseconds: orbitElapsed + (time - clock)))?.eyes ?? .init()
+            gaze = orbitGeometry?.sample(milliseconds: time - orbitStart).eyes ?? .init()
         }
         let eyes = NativeMokuCapsuleEyes.resolved(expression: running ? .idle : input.expression, focus: running ? 0 : input.focus)
         var result = NativeMokuCharacterPose(values: ["arcAlpha": thinking ? 1 : 0,
                                                        "arcGather": thinking ? 0 : 1, "arcReveal": thinking ? 1 : 0])
         for (side, eye) in [("l", eyes.left), ("r", eyes.right)] {
-            result[side + "x"] = eye.x + gaze.x * 0.12 / 0.22
-            result[side + "y"] = eye.y * gaze.scaleY + gaze.y * 0.12 / 0.22
-            result[side + "w"] = eye.w; result[side + "h"] = eye.h * gaze.scaleY
+            let tracked = eye.tracking(gaze)
+            result[side + "x"] = tracked.x; result[side + "y"] = tracked.y
+            result[side + "w"] = eye.w; result[side + "h"] = tracked.h
             result[side + "r"] = eye.radius; result[side + "a"] = eye.rotation
         }
         if !running { stationaryTarget = result }
@@ -350,14 +394,6 @@ struct NativeMokuCharacterPose {
         guard let input else { return }
         let pose = self.pose
         context.saveGState(); defer { context.restoreGState() }
-        context.saveGState()
-        for dot in orbitDots {
-            context.setAlpha(orbitOpacity * dot.opacity)
-            context.setFillColor(dot.color.cgColor)
-            context.fillEllipse(in: CGRect(x: bounds.midX + dot.x - 2.5,
-                y: bounds.midY + dot.y - 2.5, width: 5, height: 5))
-        }
-        context.restoreGState()
         let size = input.presentsReasoning ? input.capsuleSize : arcSize
         let track = NativeMokuReasoningArcTrack(body: CGRect(x: bounds.midX - size.width / 2,
             y: bounds.midY - size.height / 2, width: size.width, height: size.height))
@@ -386,11 +422,11 @@ struct NativeMokuCharacterSurface: NSViewRepresentable {
     static func dismantleNSView(_ view: NativeMokuCharacterCanvas, coordinator: ()) { view.detach() }
 }
 
-/// Passive drawing seats share one controller. AppKit owns display pacing and
-/// stops its link when the view leaves the display; no fixed-rate sampler exists.
+/// Passive seats keep their own native ink at the two existing SwiftUI z-orders.
 @MainActor final class NativeMokuCharacterCanvas: NSView {
     let controller: NativeMokuCharacterMotion
     let seat: NativeMokuCharacterSeat
+    let orbitLayers: NativeMokuOrbitLayers?
     fileprivate let blinkLayers: NativeMokuBlinkLayers?
     private var observers: [NSObjectProtocol] = []
     override var isFlipped: Bool { true }
@@ -401,10 +437,14 @@ struct NativeMokuCharacterSurface: NSViewRepresentable {
     }
     init(controller: NativeMokuCharacterMotion, seat: NativeMokuCharacterSeat) {
         self.controller = controller; self.seat = seat
+        orbitLayers = seat == .decorations ? NativeMokuOrbitLayers() : nil
         blinkLayers = seat == .face ? NativeMokuBlinkLayers() : nil
         super.init(frame: .zero)
         wantsLayer = true; clipsToBounds = false; layer?.masksToBounds = false
-        if let layer { blinkLayers?.install(in: layer) }
+        if let layer {
+            blinkLayers?.install(in: layer)
+            if let orbitLayers { layer.addSublayer(orbitLayers.root) }
+        }
         setAccessibilityElement(false)
         controller.attach(self)
     }

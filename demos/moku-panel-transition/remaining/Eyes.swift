@@ -122,7 +122,6 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     try await betweenBlinks()
     configure(.curious)
     try await hold("permission")
-    try await stream.stopCapture()
     try save(heldFrames, "eye-holds.json")
     for hold in heldFrames {
         let rows = hold["frames"] as! [[Double]]
@@ -146,17 +145,11 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
             // Use only the submitted leg's clock anchor to synchronize the
             // independent old controller. It calculates its own geometry
             // and velocity before turning toward the new expression.
-            func anchor() throws -> Double {
-                guard let value = Mirror(reflecting: product).descendant("frameClock") as? Double else {
-                    throw ReplayFailure("Unavailable product clock anchor")
-                }
-                return value
-            }
             configure(.happy)
-            let first = try anchor()
+            let first = product.transitionAt
             try await pause(137)
             product.configure(input(expression))
-            let elapsed = try anchor() - first
+            let elapsed = product.transitionAt - first
             try check((100..<320).contains(elapsed), "Redirect happened outside the moving interval")
             redirectPhase = elapsed
             references.forEach { $0.seek(milliseconds: elapsed); $0.configure(input(expression)) }
@@ -239,18 +232,25 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     configure(.idle)
     try await pause(115)
     configure(.happy)
-    let redirectedOnLink = product.hasScheduledFrame && eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") == nil }
+    let redirected = !product.hasScheduledFrame && eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
+    try await hold("third-expression")
     try await until("Redirected mixed expression settled") { !product.isTransitioning }
-    while !(0.12...0.32).contains(NativeMokuCapsuleBlinkTiming.window(at: .now).lowerBound.timeIntervalSinceNow) {
+    while !(0.12...0.22).contains(NativeMokuCapsuleBlinkTiming.window(at: .now).lowerBound.timeIntervalSinceNow) {
         try await pause(15)
     }
     configure(.idle)
-    let retainedBlink = eyes[2].allSatisfy { $0.animation(forKey: "moku.blink") != nil && $0.animation(forKey: "moku.expression") == nil }
-    let sharedFrames = product.hasScheduledFrame
+    let overlap = !product.hasScheduledFrame && eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
+    try await hold("blink-overlap")
+    try await stream.stopCapture()
+    try save(heldFrames, "eye-holds.json")
     try await until("Blink-overlap expression settled") { !product.isTransitioning }
-    try save(["hiddenClock": hiddenClock, "pausedClock": pausedClock, "overlapKeptBlink": retainedBlink,
-              "overlapUsedDisplayLink": sharedFrames, "thirdExpressionUsedDisplayLink": redirectedOnLink,
-              "settled": !product.isTransitioning], "eye-lifecycle.json")
-    try check(retainedBlink && sharedFrames && redirectedOnLink, "Blink overlap and mixed redirects must share their display clock")
+    try save(["hiddenClock": hiddenClock, "pausedClock": pausedClock, "overlapOnLayers": overlap,
+              "thirdExpressionOnLayers": redirected, "settled": !product.isTransitioning], "eye-lifecycle.json")
+    for visit in heldFrames.suffix(2) {
+        let rows = visit["frames"] as! [[Double]]
+        try check(rows.count >= 3 && Set(rows.map { $0[4] }).count >= 3,
+                  "No independent optical motion during " + String(describing: visit["visit"]))
+    }
+    try check(redirected && overlap, "Blink overlap and mixed redirects require installed layer tracks")
     try check(samples.allSatisfy { ($0["sameSlotPeak"] as! Int) == 0 }, "Same-position eye phase raster mismatch")
 }

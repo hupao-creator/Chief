@@ -1,18 +1,8 @@
 import ChiefPluginUI
 import SwiftUI
 
-struct StartupSkilletEntrance {
-    static let duration = 0.80
-    let admittedAt = CACurrentMediaTime()
-    let loadingSince: TimeInterval
-
-    var progress: Double {
-        min(1, max(0, (CACurrentMediaTime() - admittedAt) / Self.duration))
-    }
-}
-
 extension EnvironmentValues {
-    @Entry var startupSkilletEntrance: StartupSkilletEntrance?
+    @Entry var startupSkilletEntrance: NativeSkilletArrival?
 }
 
 struct StartupSkilletChrome: ViewModifier {
@@ -20,9 +10,16 @@ struct StartupSkilletChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         TimelineView(.animation(paused: entrance == nil)) { _ in
-            content.opacity(smoothStep((entrance?.progress ?? 1) / 0.80))
+            let progress = entrance.map { (CACurrentMediaTime() - $0.admittedAt) / NativeSkilletArrival.duration } ?? 1
+            let t = min(1, max(0, progress / 0.80))
+            content.opacity(t * t * (3 - 2 * t))
         }
     }
+}
+
+private struct SkilletSeat: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = nextValue() ?? value }
 }
 
 public struct NativeOverviewStatusEmptyState: View {
@@ -33,8 +30,6 @@ public struct NativeOverviewStatusEmptyState: View {
     static let markHeight: CGFloat = 182
     @Environment(\.startupSkilletEntrance) private var entrance
     private let palette = NativePalette.overview
-    private let scale: CGFloat = 1.25
-    @Namespace private var viewportSpace
 
     public init(title: String) {
         self.init(title: title, recent: nil, recentInsets: EdgeInsets(), recentInteractive: true)
@@ -56,7 +51,7 @@ public struct NativeOverviewStatusEmptyState: View {
                                             / NativeOverviewRecentThreadList.rowHeight))
             if let recent, !recent.threads.isEmpty, width >= NativeOverviewRecentThreadList.minimumWidth, availableRows > 0 {
                 VStack(spacing: 0) {
-                    mark(in: viewport.size).frame(height: Self.markHeight)
+                    mark.frame(height: Self.markHeight)
                     NativeOverviewRecentThreadList(title: recent.title,
                         threads: Array(recent.threads.prefix(availableRows)), open: recent.open)
                         .frame(width: width)
@@ -69,98 +64,85 @@ public struct NativeOverviewStatusEmptyState: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, recentInsets.top)
                 .padding(.bottom, recentInsets.bottom)
-                .coordinateSpace(name: viewportSpace)
-            } else {
-                mark(in: viewport.size).coordinateSpace(name: viewportSpace)
+            } else { mark }
+        }
+        .backgroundPreferenceValue(SkilletSeat.self) { seat in
+            GeometryReader { viewport in
+                if let seat {
+                    NativeSkilletArtwork(presentation: .empty(seat: viewport[seat], arrival: entrance))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
         }
     }
 
-    private func mark(in size: CGSize) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-            let progress = entrance?.progress ?? 1
-            let sleep = smoothStep((progress - 0.45) / 0.50)
-            let phase = context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 3.6) * 2 * .pi / 3.6
-            VStack(spacing: 8) {
-                skillet(phase: phase, sleep: sleep, progress: progress, viewport: size)
-                Text(title)
-                    .font(NativeTypography.inter(size: 15, weight: 650))
-                    .foregroundStyle(palette.ink.swiftUI)
-                    .background {
-                        Capsule().fill(palette.surface.swiftUI)
-                            .padding(.horizontal, -8)
-                            .padding(.vertical, -3)
-                    }
-                    .opacity(sleep)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private var mark: some View {
+        VStack(spacing: 8) {
+            // The 160 transparent pixels on the left center the bowl within the 784 × 272 seat.
+            Color.clear.aspectRatio(784.0 / 272.0, contentMode: .fit)
+                .anchorPreference(key: SkilletSeat.self, value: .bounds) { $0 }
+                .frame(maxWidth: 245, maxHeight: 85)
+                .padding(.top, 31.25)
+            if let entrance {
+                statusTitle.hidden().overlay {
+                    SkilletTitleFade(start: entrance.admittedAt,
+                        content: statusTitle.padding(.horizontal, 8).padding(.vertical, 3))
+                        .padding(.horizontal, -8).padding(.vertical, -3)
+                }
+            } else { statusTitle }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityIdentifier("overview.status.empty")
         .allowsHitTesting(false)
     }
 
-    private func skillet(phase: Double, sleep: Double, progress: Double, viewport: CGSize) -> some View {
-        // The bowl is centered at x ≈ 232 in the 624 × 272 artwork. Reserve
-        // 160 transparent pixels on the left so its axis bisects the layout.
-        Color.clear
-            .aspectRatio(784.0 / 272.0, contentMode: .fit)
-            .overlay(alignment: .trailing) {
-                NativeOverviewIdleMark(identifier: "overview.status.empty.logo", scale: scale)
-                    .offset(y: sleep * scale * 1.6 * sin(phase))
-                    .opacity(progress == 1 ? 1 : 0)
+    private var statusTitle: some View {
+        Text(title)
+            .font(NativeTypography.inter(size: 15, weight: 650))
+            .foregroundStyle(palette.ink.swiftUI)
+            .background {
+                Capsule().fill(palette.surface.swiftUI).padding(.horizontal, -8).padding(.vertical, -3)
             }
-            .overlay {
-                GeometryReader { geometry in
-                    let unit = geometry.size.width / 196
-                    ForEach(0..<3) { index in
-                        let step = CGFloat(index)
-                        let drift = sin(phase - step * 0.7)
-                        Text(verbatim: "z")
-                            .font(.system(size: (11 + 2 * step) * unit, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.ink.swiftUI)
-                            .shadow(color: palette.surface.swiftUI, radius: unit)
-                            .rotationEffect(.degrees(-9))
-                            .position(x: (125 + step * 11 + drift) * unit,
-                                      y: (-1 - step * 6 - 2 * drift) * unit)
-                    }
-                    .opacity(sleep)
-                    if progress < 1, let entrance {
-                        settlingSkillet(entrance, phase: phase, geometry: geometry, viewport: viewport,
-                                        progress: progress, sleep: sleep)
-                    }
-                }
-            }
-            .frame(maxWidth: 196 * scale, maxHeight: 68 * scale)
-            .padding(.top, 25 * scale)
-            .accessibilityHidden(true)
-    }
-
-    private func settlingSkillet(_ entrance: StartupSkilletEntrance, phase: Double, geometry: GeometryProxy, viewport: CGSize,
-                                 progress: Double, sleep: Double) -> some View {
-        let frame = geometry.frame(in: .named(viewportSpace))
-        let source = CGPoint(x: viewport.width / 2 - frame.minX, y: viewport.height / 2 - frame.minY)
-        let sourceScale = min(1, viewport.width / 250, viewport.height / 152)
-        let targetScale = frame.width / 245
-        // In the toss canvas, the common idle sprite is centered 22.5 pt
-        // below its midpoint. Arrive at the live idle bob, including on resize.
-        let target = CGPoint(x: frame.width / 2, y: frame.height / 2 - 22.5 * targetScale
-            + sleep * scale * 1.6 * sin(phase))
-        let travel = smoothStep(progress / 0.84)
-        let size = sourceScale + (targetScale - sourceScale) * travel
-        return NativeTossedSkillet(elapsed: CACurrentMediaTime() - entrance.loadingSince,
-                                    motion: 1 - smoothStep(progress / 0.57),
-                                    tuck: smoothStep((progress - 0.08) / 0.47), sleep: sleep)
-            .frame(width: 250 * size, height: 152 * size)
-            .position(x: source.x + (target.x - source.x) * travel,
-                      y: source.y + (target.y - source.y) * travel)
     }
 }
 
-private func smoothStep(_ value: Double) -> Double {
-    let t = min(1, max(0, value))
-    return t * t * (3 - 2 * t)
+/// Keep SwiftUI's localized title, capsule, metrics and environment. Its admitted
+/// opacity follows the same absolute clock as the sleeping artwork.
+private struct SkilletTitleFade<Content: View>: NSViewRepresentable {
+    let start: TimeInterval
+    let content: Content
+    func makeNSView(context: Context) -> TitleSeat { TitleSeat(frame: .zero) }
+    func updateNSView(_ view: TitleSeat, context: Context) {
+        view.host.rootView = AnyView(content.environment(\.self, context.environment))
+        guard view.start != start, let layer = view.host.layer else { return }
+        view.start = start
+        guard CACurrentMediaTime() < start + NativeSkilletArrival.duration else { return }
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 0, 1, 1]
+        fade.keyTimes = [0, 0.45, 0.95, 1]
+        let linear = CAMediaTimingFunction(name: .linear)
+        fade.timingFunctions = [linear, CAMediaTimingFunction(controlPoints: 1 / 3, 0, 2 / 3, 1), linear]
+        fade.duration = NativeSkilletArrival.duration
+        fade.beginTime = layer.convertTime(start, from: nil)
+        layer.add(fade, forKey: "skilletTitle")
+    }
+
+    final class TitleSeat: NSView {
+        let host = NSHostingView(rootView: AnyView(EmptyView()))
+        var start: TimeInterval?
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            host.sizingOptions = []
+            host.safeAreaRegions = []
+            host.wantsLayer = true
+            addSubview(host)
+            setAccessibilityElement(false)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func layout() { super.layout(); host.frame = bounds }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
 }

@@ -268,7 +268,7 @@ The [Running, Unread and Completed empty states](NativeOverviewStatusPresentatio
 [sleeping Chief skillet](../../Shared/PluginUI/Resources/ChiefOverviewIdle.png)
 with its bowl on the title and viewport centerline and its handle extending fully
 to the right. They display the illustration at up to 195 × 85 pt directly on the
-canvas above the localized status title. The skillet gently bobs while three lowercase z’s drift above it. Each title is exposed to accessibility and the empty
+canvas above the localized status title. Core Animation plays the skillet’s bob and three drifting lowercase z’s. The startup handoff uses the same clock for the toss, the sleeping artwork and the title’s arrival. Each title is exposed to accessibility and the empty
 presentation passes input through to Overview.
 
 On direct admission from full-window loading, the empty status view takes the

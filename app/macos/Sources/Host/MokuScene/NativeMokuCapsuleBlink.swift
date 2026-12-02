@@ -63,22 +63,32 @@ enum NativeMokuCapsuleBlinkTiming {
     private let left = Eye()
     private let right = Eye()
 
+    private var orbitBlinks: NativeMokuOrbitBlinks?
+
     func install(in layer: CALayer) {
         layer.addSublayer(left.layer)
         layer.addSublayer(right.layer)
     }
-    func stop() { left.stop(); right.stop() }
+    func stop() {
+        stopMotion()
+        left.stop()
+        right.stop()
+    }
 
-    func stopExpression() {
-        left.layer.removeAnimation(forKey: "moku.expression")
-        right.layer.removeAnimation(forKey: "moku.expression")
+    func stopMotion() {
+        orbitBlinks?.stop()
+        orbitBlinks = nil
+        for eye in [left, right] {
+            eye.layer.removeAnimation(forKey: "moku.orbit.gaze")
+            eye.layer.removeAnimation(forKey: "moku.expression")
+        }
     }
 
     /// The open contours use the same coordinate system as the resident blink.
     /// Only submit this track between blinks, so two animations never draw the
     /// lid at the same time. The repeating blink stays on its original phase.
     func playExpression(in bounds: CGRect, ink: CGColor, firstBlink: Date?, duration: TimeInterval,
-                        slope: Double, pose: (Double) -> NativeMokuCharacterPose) -> CFTimeInterval? {
+                        slope: Double, start: CFTimeInterval, pose: (Double) -> NativeMokuCharacterPose) -> CFTimeInterval? {
         let now = Date.now
         let nextBlink = NativeMokuCapsuleBlinkTiming.window(at: now, first: firstBlink).lowerBound
         guard nextBlink.timeIntervalSince(now) > duration else { return nil }
@@ -107,7 +117,6 @@ enum NativeMokuCapsuleBlinkTiming {
         let leftTrack = left.expression(poses.map { $0.eye("l") }, times: times, curves: curves, in: bounds, duration: duration)
         let rightTrack = right.expression(poses.map { $0.eye("r") }, times: times, curves: curves, in: bounds, duration: duration)
         guard nextBlink.timeIntervalSinceNow > duration else { return nil }
-        let start = CACurrentMediaTime()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -117,6 +126,50 @@ enum NativeMokuCapsuleBlinkTiming {
             eye.layer.add(track, forKey: "moku.expression")
         }
         return start
+    }
+
+    /// Both eyes use the same media anchor as the dots. The finite handoff
+    /// goes on last so its incoming pose and velocity own the eyes until it ends.
+    func playMotion(in bounds: CGRect, ink: CGColor, firstBlink: Date?, cycle: NativeMokuOrbitCycle?,
+                    phase: Double, media: CFTimeInterval, wall: Date, duration: TimeInterval,
+                    pose: (Double) -> NativeMokuCharacterPose) {
+        let final = pose(duration)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        update(left: final.eye("l"), right: final.eye("r"), bounds: bounds, ink: ink,
+               active: cycle == nil, first: firstBlink)
+        if let cycle {
+            let base = NativeMokuCapsuleEyes.resolved(expression: .idle, focus: 0)
+            let period = NativeMokuOrbitCycle.milliseconds / 1000
+            let start = media - phase / 1000
+            for (eye, model) in [(left, base.left), (right, base.right)] {
+                let track = eye.expression(cycle.frames.map { model.tracking($0.eyes) },
+                                           in: bounds, duration: period)
+                track.repeatCount = .infinity
+                track.beginTime = eye.layer.convertTime(start, from: nil)
+                eye.layer.add(track, forKey: "moku.orbit.gaze")
+            }
+            let nextBlink = NativeMokuCapsuleBlinkTiming.window(at: wall, first: firstBlink).lowerBound
+            orbitBlinks = NativeMokuOrbitBlinks(layers: [left.layer, right.layer], eyes: [base.left, base.right],
+                scales: cycle.frames.map { $0.eyes.scaleY }, orbitStart: start,
+                nextBlink: media + nextBlink.timeIntervalSince(wall), handoffEnd: media + duration)
+        }
+        guard duration > 0 else { return }
+        let count = max(1, Int(ceil(duration * 200)))
+        let offsets = (0...count).map { duration * Double($0) / Double(count) }
+        let frames = offsets.map(pose)
+        let blinks = offsets.map { time -> Double in
+            let date = wall.addingTimeInterval(time)
+            let timing = NativeMokuCapsuleBlinkTiming.self
+            let window = timing.window(at: date, first: firstBlink)
+            return window.contains(date) ? timing.factor(progress: date.timeIntervalSince(window.lowerBound) / timing.duration) : 1
+        }
+        for (eye, side) in [(left, "l"), (right, "r")] {
+            let track = eye.expression(frames.map { $0.eye(side) }, blinks: blinks, in: bounds, duration: duration)
+            track.beginTime = eye.layer.convertTime(media, from: nil)
+            eye.layer.add(track, forKey: "moku.expression")
+        }
     }
 
     func update(left poseL: MokuEye, right poseR: MokuEye, bounds: CGRect, ink: CGColor, active: Bool, first: Date?) {
@@ -136,12 +189,12 @@ enum NativeMokuCapsuleBlinkTiming {
         private var scheduled = false
         private var first: Date?
         private let key = "moku.blink"
-        func expression(_ poses: [MokuEye], times: [Double], curves: [CAMediaTimingFunction],
+        func expression(_ poses: [MokuEye], times: [Double]? = nil, curves: [CAMediaTimingFunction]? = nil, blinks: [Double]? = nil,
                         in bounds: CGRect, duration: TimeInterval) -> CAAnimationGroup {
             func track(_ property: String, _ values: [Any]) -> CAKeyframeAnimation {
                 let animation = CAKeyframeAnimation(keyPath: property)
                 animation.values = values
-                animation.keyTimes = times.map { NSNumber(value: $0) }
+                animation.keyTimes = times?.map { NSNumber(value: $0) }
                 animation.timingFunctions = curves
                 animation.duration = duration
                 return animation
@@ -151,7 +204,7 @@ enum NativeMokuCapsuleBlinkTiming {
             group.animations = [
                 track("position", poses.map { CGPoint(x: bounds.midX + $0.x * scale, y: bounds.midY + $0.y * scale) }),
                 track("transform.rotation.z", poses.map { $0.rotation * .pi / 180 }),
-                track("path", poses.map { NativeMokuCapsuleEyes.contour($0, blink: 1).cgPath })
+                track("path", poses.indices.map { NativeMokuCapsuleEyes.contour(poses[$0], blink: blinks?[$0] ?? 1).cgPath })
             ]
             group.duration = duration
             return group
