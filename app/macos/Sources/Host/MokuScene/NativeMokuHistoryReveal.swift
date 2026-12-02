@@ -15,6 +15,7 @@ struct NativeMokuHistorySeat: Equatable {
     var accessory: CGRect?
     var available: Bool
     var opaque: Bool
+    var hovered: Bool
 }
 
 @MainActor final class NativeMokuHistoryReveal {
@@ -23,6 +24,7 @@ struct NativeMokuHistorySeat: Equatable {
     }
     private let materialHost = NSHostingView(rootView: HistoryBackdrop())
     private let materialSeat = HistoryMaterialSeat()
+    private let shadow = NativeMokuHoverShadow.Shadow()
     private let paintSeat = HistoryMaterialSeat()
     private let tint = CAGradientLayer()
     private let rim = CAGradientLayer()
@@ -81,14 +83,24 @@ struct NativeMokuHistorySeat: Equatable {
     private func placeMaterial(_ seat: NativeMokuHistorySeat, hosting: NSView) {
         guard seat.available, seat.accessory == nil, !seat.shell.isEmpty,
               let parent = hosting.superview else {
+            shadow.removeFromSuperview()
             materialSeat.removeFromSuperview()
             glass?.isHidden = false
             return
         }
         if materialSeat.superview !== parent {
             parent.addSubview(materialSeat, positioned: .below, relativeTo: hosting)
+            parent.addSubview(shadow, positioned: .below, relativeTo: materialSeat)
         }
         glass?.isHidden = true
+        shadow.frame = hosting.frame
+        let shadowRect = shadow.convertToLayer(shadow.convert(seat.shell, from: hosting))
+        if shadow.shell != shadowRect {
+            shadow.shell = shadowRect
+            shadow.needsLayout = true
+            shadow.layoutSubtreeIfNeeded()
+        }
+        shadow.setRadius(seat.hovered ? 17 : 13)
         materialSeat.frame = hosting.frame
         paintSeat.frame = materialSeat.bounds
         let frame = materialSeat.convert(seat.shell, from: hosting)
@@ -204,6 +216,9 @@ struct NativeMokuHistorySeat: Equatable {
             let sizes = poses.map(\.size)
             let geometry: [(String, [Any])] = [("bounds.size", sizes), ("cornerRadius", sizes.map(radius)),
                 ("position", poses.map { CGPoint(x: $0.midX, y: $0.midY) })]
+            let shadowOutline = frames.map { NativeMokuHoverShadow.Shadow.outline(shadow.convertToLayer(shadow.convert($0, from: hosting))) }
+            animate(shadow.caster, [("shadowPath", shadowOutline)])
+            animate(shadow.outside, [("path", shadowOutline.map(shadow.outsidePath))])
             animate(tint, geometry)
             animate(materialClip, geometry)
             animate(rim, [("bounds.size", sizes)])
@@ -236,7 +251,7 @@ struct NativeMokuHistorySeat: Equatable {
             editorAperture.bounds = CGRect(x: 0, y: 0, width: width, height: editor.bounds.height)
             editorAperture.backgroundColor = CGColor(gray: 1, alpha: 1)
             let positions = progress.map { p in
-                let x = interpolate(sourceFace.x, next.face.x, p) + 19
+                let x = interpolate(sourceFace.x, next.face.x, p) + 14
                 return CGPoint(x: x - next.shell.minX, y: 0)
             }
             editorAperture.position = positions.last ?? .zero
@@ -271,7 +286,7 @@ struct NativeMokuHistorySeat: Equatable {
         active = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for layer in [tint, rim, line, materialClip] { layer.removeAnimation(forKey: key) }
+        for layer in [tint, rim, line, materialClip, shadow.caster, shadow.outside] { layer.removeAnimation(forKey: key) }
         materialHost.layer?.removeAnimation(forKey: key)
         if editorLayer?.mask === editorAperture { editorLayer?.mask = nil }
         editorAperture.removeAnimation(forKey: key)
@@ -284,6 +299,7 @@ struct NativeMokuHistorySeat: Equatable {
 
     func retire() {
         stop()
+        shadow.removeFromSuperview()
         materialSeat.removeFromSuperview()
         glass?.isHidden = false
         previous = nil

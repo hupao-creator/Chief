@@ -522,6 +522,7 @@ public struct NativeMokuDock: View {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
                     decorationPadding: placement.decorationPadding, settingsFrame: settingsFrame, viewport: geometry.size,
+                    nativeShadow: admitsShellMotion && travelHost?.view != nil && accessory == nil,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
                     .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { shellIsCompact = $0 })
@@ -589,7 +590,7 @@ public struct NativeMokuDock: View {
                         visit: conversationVisible ? state.conversation?.id : nil, inputExpanded: rowExpanded, reading: readingSeat,
                         shell: shellInHost, face: ordinaryFace,
                         viewport: geometry.size, accessory: accessory?.offsetBy(dx: -destination.offset, dy: 0),
-                        available: admitsShellMotion, opaque: opaqueCapsule),
+                        available: admitsShellMotion, opaque: opaqueCapsule, hovered: hovered),
                     settings: (NativeSettingsSeat(shell: shellInHost, face: settingsFace, viewport: geometry.size,
                         mounted: state.settingsOpen, fitted: state.settingsFitted, expanded: state.settingsExpanded,
                         closing: state.settingsClosing, request: state.settingsTransitionRequest,
@@ -805,7 +806,7 @@ public struct NativeMokuDock: View {
 
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat, readerLimit: CGSize,
                          decorationPadding: CGFloat, settingsFrame: CGRect, viewport: CGSize,
-                         holdsMark: Bool) -> some View {
+                         nativeShadow: Bool, holdsMark: Bool) -> some View {
         let shortEditorReveal = ordinaryOverviewDock && !conversationVisible && state.conversation == nil
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
@@ -1034,7 +1035,9 @@ public struct NativeMokuDock: View {
                 .allowsHitTesting(false)
         }
         .contentShape(NativeMokuCapsuleLayout.shape).onHover(perform: updateHover)
-        .background { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
+        .background {
+            if !nativeShadow { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
+        }
         .nativeCanvasNavigationRegion()
         // In detail, only Dock focus may use this close route. A window-sized
         // fallback would race the reader's nested history/Sidecard cancellation.

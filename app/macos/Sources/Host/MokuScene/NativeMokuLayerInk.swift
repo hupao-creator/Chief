@@ -126,8 +126,9 @@ struct NativeMokuHoverShadow: NSViewRepresentable {
     let hovered: Bool
 
     final class Shadow: NSView {
-        private let caster = CALayer()
-        private let outside = CAShapeLayer()
+        let caster = CALayer()
+        let outside = CAShapeLayer()
+        var shell: CGRect?
         private var target: CGFloat?
 
         override init(frame: NSRect) {
@@ -149,16 +150,22 @@ struct NativeMokuHoverShadow: NSViewRepresentable {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             caster.frame = bounds
-            let outline = Path(roundedRect: caster.bounds, cornerRadius: NativeMokuCapsuleLayout.cornerRadius,
-                               style: .continuous).cgPath
+            let rect = shell ?? caster.bounds
+            let outline = Self.outline(rect)
             caster.shadowPath = outline
-            // Glass lives on its own backing surface. Only paint outside its rim.
-            let path = CGMutablePath()
-            path.addRect(caster.bounds.insetBy(dx: -64, dy: -64))
-            path.addPath(outline)
             outside.frame = caster.bounds
-            outside.path = path
+            outside.path = outsidePath(outline)
             CATransaction.commit()
+        }
+        static func outline(_ rect: CGRect) -> CGPath {
+            Path(roundedRect: rect, cornerRadius: NativeMokuCapsuleLayout.cornerRadius, style: .continuous).cgPath
+        }
+        func outsidePath(_ outline: CGPath) -> CGPath {
+            // The material and its highlight own every pixel inside the shell.
+            let path = CGMutablePath()
+            path.addRect(bounds.insetBy(dx: -64, dy: -64))
+            path.addPath(outline)
+            return path
         }
         func setRadius(_ radius: CGFloat) {
             guard target != radius else { return }
