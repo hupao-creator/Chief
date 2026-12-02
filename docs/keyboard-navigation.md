@@ -1,6 +1,6 @@
 # Navigate Chief with the keyboard
 
-Open **Settings → Chief** and turn on **Vim keyboard navigation**. It starts off. Return to Overview and hold **⌘** by itself for a moment. The emoji on each visible card you can open changes to a number. Keep holding **⌘** and type the number or click the card. Release **⌘** to put the emoji back and stay where you are.
+Vim keyboard navigation is off by default. If you already enabled it in this profile, hold **⌘** by itself for a moment in Overview. The emoji on each visible card you can open changes to a number. Keep holding **⌘** and type the number or click the card. Release **⌘** to put the emoji back and stay where you are.
 
 ## Open a card or a collection
 

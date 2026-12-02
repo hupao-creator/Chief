@@ -1,4 +1,5 @@
 """Drive the isolated foreground Chief window through actual macOS keyboard and AX input."""
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import select
@@ -6,6 +7,7 @@ import subprocess
 import time
 
 from adapter import wait_for
+from collection import activate
 from lifecycle import Blocked
 from reading.public import content
 from report import save
@@ -17,9 +19,43 @@ def journey(desktop, executable, reports, thread, initial, latest):
     driver = session.root / "vim-keyboard"
     subprocess.run(["xcrun", "swiftc", "-warnings-as-errors", Path(__file__).with_name("vim_keyboard.swift"),
                     "-o", driver], check=True, timeout=60)
-    bundle = executable.parents[2]
+    with keyboard(session, executable, driver) as input_event:
+        select_library(desktop, input_event)
+        prefs = session.profile / "desktop-preferences.json"
+        assert "vimNavigationEnabled" not in json.loads(prefs.read_text())
+        input_event("hold")
+        try:
+            assert not numbered_labels(input_event), "Numbers appeared with the default preference"
+        finally:
+            input_event("release")
+        desktop.request({"name": "settings.open"})
+        desktop.stable(lambda s: s["page"] == "settings")
+        nodes = wait_for(lambda: input_event("dump"),
+                         lambda nodes: any(n["id"] == "settings-close" for n in nodes), 8)
+        assert not any(n["id"] == "settings-vim-navigation" or
+                       n["title"] in ("Vim 键盘导航", "Vim keyboard navigation") for n in nodes), nodes
+        desktop.request({"name": "settings.close"})
+        desktop.stable(lambda s: s["page"] == "overview")
 
-    log = output / "vim-driver.log"
+    desktop.close()
+    launch_args = session.app.args
+    session.stop(session.app, "app")
+    socket = session.root / "ui.sock"
+    socket.unlink(missing_ok=True)
+    # Exercise the preference written by an older Chief install in this isolated profile.
+    save(prefs, {**json.loads(prefs.read_text()), "vimNavigationEnabled": True})
+    session.app = session.spawn(launch_args, "app")
+    wait_for(socket.exists, bool, 40)
+    activate(session)
+    desktop.reconnect()
+    with keyboard(session, executable, driver) as input_event:
+        exercise(desktop, reports, thread, initial, latest, input_event)
+
+
+@contextmanager
+def keyboard(session, executable, driver):
+    bundle = executable.parents[2]
+    log = session.output / f"vim-driver-{session.app.pid}.log"
     with log.open("w") as errors, subprocess.Popen([driver, str(session.app.pid), bundle, session.nonce],
              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, text=True) as process:
         def input_event(operation, *values):
@@ -28,8 +64,8 @@ def journey(desktop, executable, reports, thread, initial, latest):
             if not select.select([process.stdout], [], [], 8)[0]:
                 raise TimeoutError("No reply from the isolated keyboard driver")
             response = process.stdout.readline()
-            with (output / "vim-input.jsonl").open("a") as trace:
-                trace.write(json.dumps({"atNS": time.monotonic_ns(), "operation": operation,
+            with (session.output / "vim-input.jsonl").open("a") as trace:
+                trace.write(json.dumps({"atNS": time.monotonic_ns(), "pid": session.app.pid, "operation": operation,
                                         "args": values, "output": response}) + "\n")
             if not response:
                 message = log.read_text().strip()
@@ -39,7 +75,7 @@ def journey(desktop, executable, reports, thread, initial, latest):
             return json.loads(response)
 
         try:
-            exercise(desktop, reports, thread, initial, latest, input_event)
+            yield input_event
         finally:
             process.stdin.close()
             try:
@@ -48,15 +84,34 @@ def journey(desktop, executable, reports, thread, initial, latest):
                 process.kill()
 
 
+def numbered_labels(input_event):
+    return {item["id"].removeprefix("vim-number-"): item["title"] for item in input_event("list")
+            if item["id"].startswith("vim-number-")}
+
+
+def select_library(desktop, input_event):
+    overview = desktop.stable(lambda s: s["page"] == "overview" and s["overview"]["filters"])
+    library = str(desktop.session.peer.collection_projects[0].resolve())
+    folders = [f for f in overview["overview"]["filters"] if f["kind"] == "directory"]
+    library_id = next(f["id"] for f in folders if f["scope"] == library)
+    if overview["selectedFilterId"] != library_id:
+        desktop.request({"name": "filter.select", "filterId": library_id})
+    overview = desktop.stable(lambda s: s["page"] == "overview"
+                              and s["selectedFilterId"] == library_id and s["overview"]["mountedCardIds"]
+                              and not s["overview"]["layingOut"] and s["overview"]["stage"] is None)
+    wait_for(lambda: input_event("window-focused"), bool, 8)
+    return overview, folders, library_id
+
+
 def exercise(desktop, reports, thread, initial, latest, input_event):
     session = desktop.session
     output = session.output
 
     def labels():
-        return {item["id"].removeprefix("vim-number-"): item["title"] for item in input_event("list")
-                if item["id"].startswith("vim-number-")}
+        return numbered_labels(input_event)
 
     def hold(count=1):
+        wait_for(lambda: input_event("window-focused"), bool, 8)
         input_event("hold")
         try:
             values = wait_for(labels, lambda value: len(value) >= count, 7)
@@ -86,25 +141,7 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
         return any(c["role"] == "turn" and c["value"].get("executionId") == execution
                    and c["value"].get("state") == "ready" for c in state["reading"]["controls"])
 
-    overview = page("overview")
-    library = str(session.peer.collection_projects[0].resolve())
-    folders = [f for f in overview["overview"]["filters"] if f["kind"] == "directory"]
-    library_id = next(f["id"] for f in folders if f["scope"] == library)
-    desktop.request({"name": "filter.select", "filterId": library_id})
-    page("overview")
-    input_event("hold")
-    time.sleep(.55)
-    assert not labels(), "Numbers appeared with the default preference"
-    release()
-    desktop.request({"name": "settings.open"})
-    page("settings")
-    wait_for(lambda: input_event("list"), lambda nodes: any(n["id"] == "settings-vim-navigation" for n in nodes), 8)
-    input_event("press", "settings-vim-navigation")
-    prefs = session.profile / "desktop-preferences.json"
-    wait_for(lambda: json.loads(prefs.read_text()), lambda p: p.get("vimNavigationEnabled") is True, 5)
-    desktop.request({"name": "settings.close"})
-    overview = desktop.stable(lambda s: s["page"] == "overview" and s["reading"]["windowActive"]
-                              and not s["overview"]["layingOut"] and s["overview"]["stage"] is None)
+    overview, folders, library_id = select_library(desktop, input_event)
     initial_numbers = hold()
     release()
     assert initial_numbers

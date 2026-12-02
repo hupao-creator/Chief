@@ -115,10 +115,6 @@ public final class DesktopPreferences {
         selectedThreadID = value
     }
 
-    public func setVimNavigation(_ enabled: Bool) throws {
-        try persist { $0.vimNavigationEnabled = enabled }
-    }
-
     public func setOnboardingCompleted(_ completed: Bool) throws {
         try persist { $0.onboardingCompleted = completed }
         onboardingCompleted = completed

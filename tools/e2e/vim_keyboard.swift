@@ -37,7 +37,7 @@ func inspect(_ press: String?, dump: Bool = false) {
         if role == kAXButtonRole && !value.isEmpty && value.allSatisfy({ $0.isASCII && $0.isNumber }) {
             id = "vim-number-" + value
         }
-        if dump || id.hasPrefix("vim-number-") || id == "settings-vim-navigation" || id == "sidecard-toggle-report-executions" {
+        if dump || id.hasPrefix("vim-number-") || id == "sidecard-toggle-report-executions" {
             let title = [kAXDescriptionAttribute, kAXTitleAttribute, kAXValueAttribute].compactMap {
                 attribute(node, $0) as? String
             }.first { !$0.isEmpty } ?? ""
@@ -88,6 +88,7 @@ while let line = readLine() {
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
     }
     switch op {
+    case "window-focused": print(attribute(owner, kAXFocusedWindowAttribute) == nil ? "false" : "true")
     case "list": inspect(nil)
     case "dump": inspect(nil, dump: true)
     case "editor":

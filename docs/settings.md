@@ -51,7 +51,3 @@ To change Chief's appearance, open **System Settings → Appearance** on your Ma
 Chief uses Simplified Chinese when Chinese is first in your Mac's preferred languages. It uses English when English or any other language is first. To change the order, go to **System Settings → General → Language & Region** and check the labels in Chief after macOS applies the change.
 
 [Back to the product guide](README.md)
-
-## Turn on keyboard navigation
-
-On the **Chief** page, turn on **Vim keyboard navigation**. Return to Overview and hold **⌘** to see the numbers on visible cards. [Keyboard navigation](keyboard-navigation.md)

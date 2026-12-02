@@ -1104,9 +1104,6 @@ public struct NativeWorkspaceView: View {
         .nativeVimWorkspace(enabled: model.preferences.vimNavigationEnabled,
             route: [presentation.navigationRouteID.uuidString, presentation.overview.sceneKey,
                     String(describing: vimPage)], page: { vimPage }, perform: vimCommand)
-        .environment(\.nativeVimPreference, Binding(get: { model.preferences.vimNavigationEnabled }, set: { enabled in
-            do { try model.preferences.setVimNavigation(enabled) } catch { model.report(error) }
-        }))
         .environment(\.threadLocalSteers, presentation.localSteers)
         .environment(\.locale, Locale(identifier: model.locale.rawValue))
         .environment(\.nativeOfflineDraftEditing, model.hasInitialContent && !model.runtimeAvailable && !model.stopping)
