@@ -927,6 +927,8 @@ the submitted text above both edits. The caret stays with the committed text. A 
 Return or double-click cannot retry the previous send. Other composer callers
 retain receipt-time clearing.
 
+The shared editor advertises file drops only while it can accept attachments. The native text area and its SwiftUI padding both stage a dropped file as an attachment. Retained editors withdraw their drop destination when disabled. The device picker and the folded Overview drop use the same import operation to stage local files and add folder references.
+
 Attachment paste shortcuts bind to the exact mounted native composer through a
 shared editor identity. Common window ancestry and overlapping geometry cannot
 authorize a retained/covered composer to paste into its draft. Provider decoding

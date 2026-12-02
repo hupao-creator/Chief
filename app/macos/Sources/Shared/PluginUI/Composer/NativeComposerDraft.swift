@@ -278,7 +278,19 @@ public final class NativeComposerDraft {
         defer { finishImport(operation) }
         do {
             let urls = try await services.chooseItems(cwd, lifetime)
-            guard !urls.isEmpty, !isDisposed, !operation.retired else { return }
+            await importDeviceItems(urls, operation: operation)
+        } catch { if !operation.retired { record(error) } }
+    }
+
+    public func importDeviceItems(_ urls: [URL]) async {
+        guard !urls.isEmpty, let operation = beginImport(count: nil) else { return }
+        defer { finishImport(operation) }
+        await importDeviceItems(urls, operation: operation)
+    }
+
+    private func importDeviceItems(_ urls: [URL], operation: AttachmentImport) async {
+        guard !urls.isEmpty, !isDisposed, !operation.retired else { return }
+        do {
             let remainingFiles = Self.maximumAttachments - reservedAttachmentCount
             var files: [NativeComposerFile] = []
             var folders: [NativeComposerDirectory] = []
