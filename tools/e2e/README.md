@@ -670,8 +670,10 @@ It rejects a linked worktree at the catalog path, a catalog backing an external
 worktree and an unexpected nested checkout before allowing a standalone clone
 to be removed. It also rejects
 a missing or mismatched confirmation, an occupied ownership port, a
-symlinked cache directory and unexpected transfer files. It retries after
-the obstruction is cleared. The output records the revision, local
+symlinked cache directory and unexpected transfer files. A foreign file in a
+draft preview directory must preserve both the thumbnail and an interrupted
+writer’s temporary file. After it is moved aside, a retry removes the entire
+managed preview directory and preserves the neighboring user file. The output records the revision, local
 observations and isolated profile. System-wide AX and physical input
 are separate boundaries.
 
