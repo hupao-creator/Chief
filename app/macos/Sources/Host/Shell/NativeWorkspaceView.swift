@@ -1076,7 +1076,7 @@ public struct NativeWorkspaceView: View {
         case .compose:
             guard [.overview, .thread, .source].contains(vimPage), scene.dockRouteVisible,
                   scene.inputInteractionReady, !scene.dockCovered else { return false }
-            if scene.inputOpen { scene.focusOpenComposer() } else { scene.toggleInput(focusOnOpening: true) }
+            scene.beginComposing()
         case .leaveEditor:
             if !scene.inputPinnedOpen { scene.setInputOpen(false) }
         case .back:

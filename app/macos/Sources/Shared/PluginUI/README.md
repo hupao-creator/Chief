@@ -1676,3 +1676,7 @@ checkmark, native button keyboard behavior and accessibility selection. The
 Settings panel's opaque background is independent of these small glass controls. Harness advanced options retain their native disclosure and expand the label’s
 hit shape over trailing row space with a 32-point minimum height. Expansion stays
 local to the editor and never changes retained field values or saves by itself.
+
+## Numbered navigation
+
+[NativeVimNavigation](Conversation/NativeVimNavigation.swift) scopes the command hold and reading commands to the key workspace window. [NativeVimTargets](Conversation/NativeVimTargets.swift) registers window-coordinate regions and their existing open actions. A number temporarily occupies the card or source emoji seat. Editors, marked text, sheets and embedded web inputs retain their native input handling. The opt-in composer maps Command–Return to its enabled Send action. Ordinary Return inserts a line break.

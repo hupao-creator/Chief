@@ -1000,3 +1000,11 @@ checks their exact fit, narrows the window by 1pt and then widens it from
 the trailing edge. Wheel, trackpad and momentum samples leave fitting cards centered.
 The optional keyboard check focuses a card through system accessibility and observes the camera and route after unbound arrow and Return events. Physical device performance needs separate evidence.
 [Desktop scenarios](../../../../../tools/e2e/README.md) · [Window replay](../../../../../demos/moku-landing/README.md#nested-workspace-header-replay)
+
+## Vim keyboard navigation
+
+The desktop preference enables a per-window AppKit event monitor. A bare Command hold of 300 ms snapshots the visible actionable regions of the current page, ordered by their top edge and then their left edge. One hold uses one fixed-width number map. Each choice rechecks its identity, availability and visibility before calling the card’s existing open action. Releasing Command, changing route or key window, scrolling, Escape, and unrelated Command chords end the hold. Number previews do not call open or mark a card read.
+
+Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. Uppercase H/L select adjacent entries of the top Tag Space strip. K/J select adjacent entries of the left rail. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
+
+The shared window monitor and mounted region views live in [ChiefPluginUI](../../Shared/PluginUI/Conversation/NativeVimNavigation.swift). [E2E-VIM-001](../../../../../tools/e2e/README.md#keyboard-navigation) exercises the opt-in switch, visible numbering, collection return and Super Thread source selection in an isolated product window.

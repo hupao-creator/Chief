@@ -577,8 +577,11 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
                 (document.head || root).append(style);
               }
               const editing = () => {
-                const el = document.activeElement;
-                return !!el && (el.isContentEditable || el.matches('input, textarea, select, iframe, object, embed'));
+                if (document.querySelector('dialog:modal')) return true;
+                let el = document.activeElement;
+                while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+                return !!el && (el.isContentEditable || el.localName.includes('-')
+                  || el.matches('input, textarea, select, iframe, object, embed, [role="textbox"], [role="combobox"]'));
               };
               const publishEditor = () => send({event: 'editing', value: editing()});
               document.addEventListener('focusin', publishEditor, true);

@@ -170,6 +170,7 @@ public final class NativeVimNavigation {
             default: return false
             }
         } else {
+            guard [.thread, .report, .source].contains(page) else { return false }
             switch text {
             case "J": command = .history(1)
             case "K": command = .history(-1)

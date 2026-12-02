@@ -467,3 +467,7 @@ conflict/error recovery, other preferences or model-selection effectiveness.
 Mounted-control automation invokes the production callback, not a JSON mutation.
 Run receipts establish measured status; a source-level scenario definition or
 successful non-GUI preparation does not establish a desktop pass.
+
+## Vim keyboard navigation
+
+The Chief section exposes the current desktop profile’s Vim keyboard navigation switch. It persists immediately in desktop preferences and defaults to off when absent in an existing profile. The switch is independent of Runtime agent settings. See the [user guide](../../../../../docs/keyboard-navigation.md).

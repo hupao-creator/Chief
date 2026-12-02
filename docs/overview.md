@@ -83,3 +83,5 @@ Super Threads have a separate archive action that also hides their source conver
 When the workspace has no cards left, Chief opens its input box as the last card fades away.
 
 [Back to the product guide](README.md)
+
+To switch spaces or open a visible card by number, turn on [keyboard navigation](keyboard-navigation.md).

@@ -827,3 +827,5 @@ benchmarks. A scenario definition is not evidence that a particular commit ran.
 ### Chief failure replies
 
 The compact Talk surface and the incoming conversation balloon share the failure content and resend action. A warning symbol leads the full localized reason. Resend or its receipt sits at the trailing edge, beside the wrapping text. The compact glass fits the measured row height. The compact failure has no expiry timer and follows Talk’s replacement and dismissal behavior. Reading history preserves the original request, failure and later replies. Resend passes the failure identity directly to the coordinator and leaves the composer draft alone. Ordinary task errors remain in the task reader.
+
+When Vim keyboard navigation is on, opening a reader leaves reading commands available. The explicit compose command focuses the current editor. Command–Return uses the same availability and action as the Send button. Plain Return inserts a newline. After marked text and completion have handled Escape, leaving the editor keeps its draft and folds an unpinned bar.

@@ -21,6 +21,7 @@ class Peer(Provider):
         self.tagged_ids = set()
         self.tag_names = {}
         self.report_sources = {}
+        self.related_source = None
         self.request_context = threading.local()
         super().__init__(directory, 1)
 
@@ -104,6 +105,8 @@ class Peer(Provider):
                                 "shortDescription": "Collection budget fixture", "html": "<p>Review</p>",
                                 "coverHTML": "<div>Review</div>", "relatedExecutions": [
                                     {"threadId": thread, "executionId": self.report_sources[thread]}]}
+                        if self.related_source and self.related_source[0] == thread:
+                            args["relatedExecutions"].append(self.related_source[1])
                         return self.response_events("", {"type": "function_call", "call_id": call_id,
                             "name": create[0], "namespace": create[1], "arguments": json.dumps(args)})
                     return self.response_events("Reports complete.", None)

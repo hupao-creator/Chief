@@ -1327,3 +1327,16 @@ python3 tools/e2e/product-rules/run.py OpenCodeEmail
 `TagCatalog` loads a legacy snapshot into a new workspace and applies a mutation to an open catalog. It checks the original Thread envelope, fallback icons, combined filter membership and saved tag selection. [Tag names and decoration](../../internal/services/taglabel/README.md)
 
 `OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The Chief Bar questionnaire exercises its own required-answer check. Both replays use isolated profiles and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)
+
+## Keyboard navigation
+
+On a macOS GUI host with Accessibility and input-posting permission, run the isolated product journey with the shared desktop lease:
+
+~~~
+python3 tools/e2e/build.py --go scripts/go.sh --with-app
+python3 tools/e2e/run.py run --suite vim-navigation --runtime .build/e2e/chief-runtime \
+  --app app/macos/.build/debug/Chief --output /private/tmp/chief-vim-evidence \
+  --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner vim-navigation
+~~~
+
+Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It records the key and AX transcript, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

@@ -219,6 +219,10 @@ import ChiefPluginUI
             focusOpenComposer()
         }
     }
+    public func beginComposing() {
+        if inputOpen { focusOpenComposer() }
+        else { toggleInput(focusOnOpening: true) }
+    }
     func focusOpenComposer() {
         guard inputOpen, inputInteractionReady, dockRouteVisible, !dockCovered else { return }
         let key = nextComposerFocusKey()

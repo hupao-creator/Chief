@@ -73,3 +73,5 @@ If you see **Check the conversation for this interrupted send**, use **Check pre
 If Chief says a branch was created but the message didn't send, choose what to keep and continue in that branch. If you see **Finish previous receipt cleanup**, click it before trying to send again.
 
 [Back to the product guide](README.md)
+
+With keyboard navigation enabled, **K** opens the previous run and **J** opens the next. [Keyboard navigation](keyboard-navigation.md#move-around-and-write)

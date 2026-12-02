@@ -25,7 +25,7 @@ mentions. Import/submission/unavailable gates still apply. Historical input has
 no authority to stop a newer execution. The Overview editor gives Send priority whenever its draft can submit. Its single
 trailing seat otherwise shows Stop for a running Chief or disabled Send when idle. Stop is cancellation, without pause/resume semantics.
 
-Agent detail keeps its editor pinned and uses the panel Close control for navigation. Text editing, IME composition and candidate selection belong to the focused control. Return inserts a newline in the draft. The Send button submits committed input. A blank
+Agent detail keeps its editor pinned and uses the panel Close control for navigation. Text editing, IME composition and candidate selection belong to the focused control. Return inserts a newline in the draft. The Send button submits committed input. With Vim keyboard navigation enabled, Command–Return invokes the same enabled Send action and Escape leaves the draft in place. A blank
 panel-margin click closes detail only after a completed press. Reader,
 Sidecards, capsule and directory candidates keep their normal actions. Press
 ownership survives AppKit committing marked text or dismissing a popup.

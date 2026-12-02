@@ -118,13 +118,18 @@ public struct DemoWorkspace: View {
             case .failure(let error): Text(error.localizedDescription).textSelection(.enabled)
             }
         }
-        .nativeVimWorkspace(enabled: vimEnabled, route: [reading?.id ?? "", directoryID ?? "", String(describing: vimPage)],
+        .nativeVimWorkspace(enabled: vimEnabled, route: vimRoute,
                             page: { vimPage }, perform: vimCommand)
         .environment(\.nativeVimPreference, $vimEnabled)
         .environment(\.nativeReportSidecards, reportSidecards)
         .coordinateSpace(name: "workspace")
         .environment(\.locale, Locale(identifier: locale.rawValue))
         .environment(\.nativeOfflineDraftEditing, true)
+    }
+
+    private var vimRoute: [String] {
+        let folder = directoryID ?? (try? catalog.get())?.filters.first?.id ?? ""
+        return [reading?.id ?? "", folder, selection[folder]?.id ?? "", String(describing: vimPage)]
     }
 
     private var vimPage: NativeVimPage {
@@ -141,8 +146,9 @@ public struct DemoWorkspace: View {
         switch command {
         case .compose:
             guard vimPage != .report, shell.scene.inputInteractionReady else { return false }
-            shell.scene.toggleInput(focusOnOpening: true)
-        case .leaveEditor: shell.scene.setInputOpen(false)
+            shell.scene.beginComposing()
+        case .leaveEditor:
+            if !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
         case .back:
             if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
             else if reading != nil { closeReader() }
