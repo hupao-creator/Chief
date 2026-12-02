@@ -1,5 +1,7 @@
 # Chief Bar shell and identity playback
 
+A compositor-driven mark in an unused corner keeps ScreenCaptureKit sampling the settled shell and the main-thread holds. The measurements exclude that corner.
+
 This native replay mounts two Dock seats in one nonactivating macOS window.
 The reference compiles the shell and identity sources from
 `909a57d84e23e231eaed583ca4ef89da873cdd67`. Both sides use the current

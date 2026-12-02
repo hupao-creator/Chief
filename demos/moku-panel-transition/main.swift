@@ -446,7 +446,7 @@ private struct Controls: View {
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         model.scene.toggleInput(focusOnOpening: true)
         try await Task.sleep(for: .milliseconds(700))
-        let movie = try await DockMovieCapture(window: panel, folder: model.reducedMotion ? "control-ink-reduced" : "control-ink")
+        let movie = try await DockMovieCapture(window: panel, folder: model.reducedMotion ? "control-ink-reduced" : "control-ink", continuousSamples: true)
         let start = CACurrentMediaTime()
         var events: [[String: Any]] = []
         func mark(_ event: String) {

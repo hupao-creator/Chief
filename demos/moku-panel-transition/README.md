@@ -460,7 +460,7 @@ Run the preview executable with `--capture-overview --english --control-ink`
 under the shared desktop and performance leases. A nonactivating panel records
 its own production Dock. The fixture inserts ten characters through the native
 editor, clears the draft, reverses a Send reveal after 55 ms, folds the editor
-and delivers pending, started and failed dispatch projections. The movie and
+and delivers pending, started and failed dispatch projections. A small animated mark outside the measured areas keeps the native capture sampling between changes. The movie and
 event times are written to `control-ink` beside the disposable bundle.
 The replay checks the native draft, responder and foreground owner. The
 [frame checker](check_control_ink.py) reads each encoded frame. It checks

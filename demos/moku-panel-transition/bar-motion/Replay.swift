@@ -36,7 +36,7 @@ struct Paired: View {
     func pause(_ ms: Int) async throws { try await Task.sleep(for: .milliseconds(ms)) }
     try await pause(1000)
     let recorder = try await DockMovieCapture(
-      window: window, folder: "samples", pixels: .init(width: 2300, height: 960))
+      window: window, folder: "samples", pixels: .init(width: 2300, height: 960), continuousSamples: true)
     let start = CACurrentMediaTime()
     var events = [[String: Any]]()
     func record(_ label: String) {
