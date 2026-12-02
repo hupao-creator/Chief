@@ -494,7 +494,10 @@ private struct Controls: View {
         }
         mark("dispatching")
         dispatch("first", nil)
-        try await pause(700)
+        // The first notice expands the shell. Capture the pending label at its
+        // settled pixel position before measuring a change inside the same seat.
+        let spring = Spring.smooth(duration: NativeMokuCapsuleLayout.overviewExpansionDuration)
+        try await Task.sleep(for: .seconds(spring.settlingDuration + 0.25))
         mark("started")
         dispatch("first", .object(["ok": .bool(true), "threadId": .text("fixture")]))
         try await pause(400)
