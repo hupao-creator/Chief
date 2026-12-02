@@ -13,8 +13,10 @@ public struct ThreadConversationExecution: Hashable, Sendable {
     public let readable: Bool
     /// Exact-execution activity from the Harness manifest, independent of the catalog.
     public let isActive: Bool
-    public init(id: JSONText, title: String? = nil, prompt: String, answer: String, completedAt: Double? = nil, readable: Bool = true, isActive: Bool = false) {
+    public let status: PublicExecution.Status?
+    public init(id: JSONText, title: String? = nil, prompt: String, answer: String, completedAt: Double? = nil, readable: Bool = true, isActive: Bool = false, status: PublicExecution.Status? = nil) {
         self.id = id; self.title = title; self.prompt = prompt; self.answer = answer; self.completedAt = completedAt; self.readable = readable; self.isActive = isActive
+        self.status = status
     }
 }
 
@@ -382,8 +384,13 @@ public struct ThreadConversation: View {
         }
     }
     private var index: ThreadConversationIndex {
-        ThreadConversationIndex(executionIDs: rows.compactMap { $0.execution?.id },
-                                hasInheritedHistory: rows.contains { $0.history || $0.execution?.readable == false })
+        var statuses: [JSONText: PublicExecution.Status] = [:]
+        for row in rows where !row.history {
+            if let execution = row.execution, execution.readable { statuses[execution.id] = execution.status }
+        }
+        return ThreadConversationIndex(executionIDs: rows.compactMap { $0.execution?.id },
+            hasInheritedHistory: rows.contains { $0.history || $0.execution?.readable == false },
+            threadID: threadId, executionStatuses: statuses)
     }
     private var readingLayout: some View {
         GeometryReader { bounds in
