@@ -647,8 +647,14 @@ On a disposable desktop, change its picture during the session. Check that
 Overview keeps the original until the next entry. With two distinct desktop
 pictures, repeat entry on each display and move the full-screen Space between
 them. The other display must never show the captured picture. Also test a
-desktop for which macOS supplies no readable still, and a picture in the user’s
-protected Desktop folder. Entering full screen must leave folder access unrequested. Sample unobstructed canvas
+desktop for which macOS supplies no readable still. For a shareable picture in
+Desktop, Documents or Downloads, enter full screen with a fresh app identity.
+Check that the solid canvas and **Use Desktop Picture…** appear without a folder
+access prompt. Check the solid canvas after canceling and after choosing a different file.
+Select the named wallpaper and check its landmarks immediately and after exiting
+and re-entering full screen. Relaunch the workspace under the same identity
+and repeat entry to check the saved approval. Relaunch Demo and check that it offers the picker again.
+Sample unobstructed fallback canvas
 near the edges in sRGB against `#E9E7DF` (light) or `#20211F` (dark).
 Record the revision, artifact, display setup, input, sample locations and
 observed routes. Retain image evidence only from shareable test desktops.

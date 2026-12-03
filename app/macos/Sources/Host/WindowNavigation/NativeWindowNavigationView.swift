@@ -28,9 +28,11 @@ public extension View {
 /// region over the content-hosted back button.
 public struct NativeWorkspaceWindowSurface: ViewModifier {
     @State private var isFullScreen = false
-    @State private var wallpaper = NativeDesktopWallpaperSession()
+    @State private var wallpaper: NativeDesktopWallpaperSession
 
-    public init() {}
+    public init(remembersWallpaperAccess: Bool = false) {
+        _wallpaper = State(initialValue: NativeDesktopWallpaperSession(remembersAccess: remembersWallpaperAccess))
+    }
 
     public func body(content: Content) -> some View {
         content
@@ -41,6 +43,15 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
+                }
+            }
+            .overlayPreferenceValue(OverviewWallpaperPreference.self) { overview in
+                if isFullScreen && overview && wallpaper.canSelectWallpaper {
+                    Button(DesktopLocale.system.text("使用桌面壁纸…", "Use Desktop Picture…"), action: wallpaper.chooseWallpaper)
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("overview.choose-wallpaper")
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
             }
             .background {

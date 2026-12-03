@@ -354,7 +354,7 @@ struct WorkspaceWindow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .disabled(session.busy)
-        .modifier(NativeWorkspaceWindowSurface())
+        .modifier(NativeWorkspaceWindowSurface(remembersWallpaperAccess: true))
         .environment(\.locale, Locale(identifier: session.locale.rawValue))
         .onAppear { session.refreshSystemLocale(); session.start() }
         .onReceive(UserDefaults.standard.publisher(for: \.preferredInterfaceLanguages).receive(on: RunLoop.main)) { _ in

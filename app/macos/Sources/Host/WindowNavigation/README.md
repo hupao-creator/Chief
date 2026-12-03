@@ -41,10 +41,14 @@ On `willEnterFullScreen`, the attached window supplies its screen to
 switches Spaces. A serial background decoder accepts a regular file on a local
 internal volume up to 64 MiB and disables cloud file materialization during the
 read. The supplied URL determines the source location, including custom folders on
-local internal volumes. The window screens both the supplied and resolved path.
-It conservatively skips the user’s Desktop, Documents, Downloads, Library,
-Trash and Photos or Music libraries because file readability metadata does
-not establish consent to open protected content.
+local internal volumes. Automatic reads screen both the supplied and resolved path. Desktop, Documents
+and Downloads pictures are eligible through the full-screen Overview's **Use
+Desktop Picture…** file chooser. The selection must match the captured URL.
+The decoder holds single-file access only for the read, rejects symlink traversal
+on that open, and applies the same volume, file and decode limits. The workspace
+remembers the last approved file per display in a read-only security-scoped
+bookmark in the app’s local defaults. Demo keeps its bookmarks in window memory.
+The decoder skips the user’s Library, Trash, Photos libraries and Music libraries.
 Raster sources up to 100 megapixels are eligible. ImageIO prepares one
 oriented still, bounded by the display’s longer pixel dimension and 4096 pixels.
 The window draws the image at full opacity using the reported scaling, clipping

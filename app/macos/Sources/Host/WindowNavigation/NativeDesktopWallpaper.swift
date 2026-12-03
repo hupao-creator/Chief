@@ -6,14 +6,32 @@ import UniformTypeIdentifiers
 /// Owned by one window. The original desktop Space is still current at willEnterFullScreen.
 @MainActor @Observable
 final class NativeDesktopWallpaperSession {
+    private struct Source {
+        let url: URL
+        let display: CGDirectDisplayID
+        let scale: CGFloat
+        let pixelLimit: Int
+        let scaling: NSImageScaling
+        let clips: Bool
+        let fill: Color?
+    }
+
     private var image: NativeDesktopWallpaper?
-    private var sourceDisplay: CGDirectDisplayID?
+    private var source: Source?
     private var windowDisplay: CGDirectDisplayID?
+    private var needsSelection = false
+    private let remembersAccess: Bool
+    @ObservationIgnored private var bookmarks: [CGDirectDisplayID: Data] = [:]
     @ObservationIgnored private var load: Task<Void, Never>?
+    @ObservationIgnored private var panel: NSOpenPanel?
+
+    init(remembersAccess: Bool = false) { self.remembersAccess = remembersAccess }
 
     var visibleImage: NativeDesktopWallpaper? {
-        sourceDisplay == windowDisplay ? image : nil
+        source?.display == windowDisplay ? image : nil
     }
+
+    var canSelectWallpaper: Bool { needsSelection && source?.display == windowDisplay }
 
     func updateDisplay(_ screen: NSScreen?) {
         windowDisplay = screen?.cgDirectDisplayID
@@ -24,54 +42,138 @@ final class NativeDesktopWallpaperSession {
         updateDisplay(screen)
         guard let screen, let windowDisplay, let url = NSWorkspace.shared.desktopImageURL(for: screen),
               url.isFileURL, ["", "localhost"].contains(url.host(percentEncoded: false) ?? "") else { return }
-        sourceDisplay = windowDisplay
         let options = NSWorkspace.shared.desktopImageOptions(for: screen)
         let scaling = (options?[.imageScaling] as? NSNumber).flatMap { NSImageScaling(rawValue: $0.uintValue) }
-        let clips = (options?[.allowClipping] as? NSNumber)?.boolValue ?? false
-        let fill = (options?[.fillColor] as? NSColor)?.usingColorSpace(.sRGB)
         let scale = screen.backingScaleFactor
-        let pixelLimit = min(4096, Int(ceil(max(screen.frame.width, screen.frame.height) * scale)))
+        let source = Source(url: url, display: windowDisplay, scale: scale,
+            pixelLimit: min(4096, Int(ceil(max(screen.frame.width, screen.frame.height) * scale))),
+            scaling: scaling ?? .scaleProportionallyUpOrDown,
+            clips: (options?[.allowClipping] as? NSNumber)?.boolValue ?? false,
+            fill: (options?[.fillColor] as? NSColor)?.usingColorSpace(.sRGB).map(Color.init(nsColor:)))
+        self.source = source
+        read(source)
+    }
+
+    private func read(_ source: Source, selected: URL? = nil) {
+        let key = "Chief.fullScreenWallpaper.\(source.display)"
+        let bookmark = bookmarks[source.display] ?? (remembersAccess ? UserDefaults.standard.data(forKey: key) : nil)
+        load?.cancel()
         load = Task { [weak self] in
-            guard let pixels = await WallpaperDecoder.shared.read(url, pixelLimit: pixelLimit),
-                  !Task.isCancelled else { return }
-            self?.image = NativeDesktopWallpaper(pixels: pixels.thumbnail,
-                naturalSize: CGSize(width: pixels.sourceSize.width / scale, height: pixels.sourceSize.height / scale),
-                scaling: scaling ?? .scaleProportionallyUpOrDown, clips: clips, fill: fill.map(Color.init(nsColor:)))
+            let result = await WallpaperDecoder.shared.read(source.url, selected: selected, bookmark: bookmark,
+                pixelLimit: source.pixelLimit)
+            guard let self, !Task.isCancelled else { return }
+            needsSelection = false
+            switch result {
+            case .selectionRequired:
+                needsSelection = true
+            case .unavailable:
+                break
+            case .image(let pixels, let renewedBookmark):
+                image = NativeDesktopWallpaper(pixels: pixels.thumbnail,
+                    naturalSize: CGSize(width: pixels.sourceSize.width / source.scale, height: pixels.sourceSize.height / source.scale),
+                    scaling: source.scaling, clips: source.clips, fill: source.fill)
+                if let renewedBookmark {
+                    bookmarks[source.display] = renewedBookmark
+                    if remembersAccess { UserDefaults.standard.set(renewedBookmark, forKey: key) }
+                }
+            }
+        }
+    }
+
+    func chooseWallpaper() {
+        guard canSelectWallpaper, let source, let window = NSApp.keyWindow,
+              window.screen?.cgDirectDisplayID == source.display, panel == nil else { return }
+        let picker = NSOpenPanel()
+        let locale = DesktopLocale.system
+        let name = source.url.lastPathComponent
+        picker.message = locale.text("选择“\(name)”以使用当前桌面壁纸。", "Select “\(name)” to use your current desktop picture.")
+        picker.directoryURL = source.url.deletingLastPathComponent()
+        picker.nameFieldStringValue = name
+        picker.allowedContentTypes = [.image]
+        picker.allowsMultipleSelection = false
+        picker.canChooseDirectories = false
+        self.panel = picker
+        picker.beginSheetModal(for: window) { [weak self] response in
+            guard let self, self.panel === picker else { return }
+            self.panel = nil
+            guard response == .OK, let selected = picker.url, self.canSelectWallpaper else { return }
+            guard selected.standardizedFileURL.path == source.url.standardizedFileURL.path else {
+                let alert = NSAlert()
+                alert.messageText = locale.text("请选择当前桌面壁纸", "Choose the current desktop picture")
+                alert.informativeText = source.url.lastPathComponent
+                alert.beginSheetModal(for: window)
+                return
+            }
+            self.read(source, selected: selected)
         }
     }
 
     func end() {
+        let picker = panel
+        panel = nil
+        picker?.cancel(nil)
         load?.cancel()
         load = nil
         image = nil
-        sourceDisplay = nil
+        source = nil
+        needsSelection = false
     }
 }
 
 private actor WallpaperDecoder {
     static let shared = WallpaperDecoder()
 
+    enum Result {
+        case image(Pixels, Data?)
+        case selectionRequired
+        case unavailable
+    }
+
     struct Pixels {
         let thumbnail: CGImage
         let sourceSize: CGSize
     }
 
-    func read(_ url: URL, pixelLimit: Int) -> Pixels? {
+    func read(_ url: URL, selected: URL?, bookmark: Data?, pixelLimit: Int) -> Result {
         // Keep cloud placeholders offline throughout this synchronous read on the worker thread.
         let policy = IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
         let previous = getiopolicy_np(policy, IOPOL_SCOPE_THREAD)
         guard !Task.isCancelled, previous >= 0,
-              setiopolicy_np(policy, IOPOL_SCOPE_THREAD, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0 else { return nil }
+              setiopolicy_np(policy, IOPOL_SCOPE_THREAD, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0 else { return .unavailable }
         defer { _ = setiopolicy_np(policy, IOPOL_SCOPE_THREAD, previous) }
 
-        guard !Self.isPrivacySensitive(url), let resolved = realpath(url.path, nil) else { return nil }
-        defer { free(resolved) }
-        let fileURL = URL(fileURLWithFileSystemRepresentation: resolved, isDirectory: false, relativeTo: nil)
-        guard !Self.isPrivacySensitive(fileURL),
-              let attributes = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey, .volumeIsInternalKey]),
+        switch Self.location(of: url) {
+        case .excluded:
+            return .unavailable
+        case .automatic:
+            guard let resolved = realpath(url.path, nil) else { return .unavailable }
+            defer { free(resolved) }
+            let file = URL(fileURLWithFileSystemRepresentation: resolved, isDirectory: false, relativeTo: nil)
+            guard Self.location(of: file) == .automatic, let pixels = decode(file, pixelLimit: pixelLimit) else { return .unavailable }
+            return .image(pixels, nil)
+        case .userSelected:
+            var stale = false
+            let approved = selected ?? bookmark.flatMap {
+                try? URL(resolvingBookmarkData: $0, options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                    relativeTo: nil, bookmarkDataIsStale: &stale)
+            }
+            guard let approved, approved.standardizedFileURL.path == url.standardizedFileURL.path,
+                  approved.startAccessingSecurityScopedResource() else { return .selectionRequired }
+            defer { approved.stopAccessingSecurityScopedResource() }
+            guard let pixels = decode(approved, pixelLimit: pixelLimit) else {
+                return selected == nil ? .selectionRequired : .unavailable
+            }
+            let renewed = selected != nil || stale
+                ? try? approved.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess]) : nil
+            return .image(pixels, renewed)
+        }
+    }
+
+    private func decode(_ fileURL: URL, pixelLimit: Int) -> Pixels? {
+        guard let attributes = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey, .volumeIsInternalKey]),
               attributes.isRegularFile == true, attributes.volumeIsLocal == true,
               attributes.volumeIsInternal == true else { return nil }
-        let fd = open(resolved, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW_ANY)
+        let fd = open(fileURL.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW_ANY)
         guard fd >= 0 else { return nil }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var info = stat()
@@ -104,21 +206,24 @@ private actor WallpaperDecoder {
 
     // Readability metadata also succeeds for TCC-protected files. Opening one can
     // prompt for folder access and block the decoder across full-screen sessions.
-    private static func isPrivacySensitive(_ file: URL) -> Bool {
+    private enum Location { case automatic, userSelected, excluded }
+
+    private static func location(of file: URL) -> Location {
         var path = file.standardizedFileURL.path.lowercased()
         // The writable volume can also be addressed below its APFS mount point.
         let dataVolume = "/system/volumes/data"
         if path.hasPrefix(dataVolume + "/") { path.removeFirst(dataVolume.count) }
         if path.split(separator: "/").contains(where: { $0.hasSuffix(".photoslibrary") || $0.hasSuffix(".musiclibrary") }) {
-            return true
+            return .excluded
         }
-        let directories: [FileManager.SearchPathDirectory] = [.desktopDirectory, .documentDirectory,
-            .downloadsDirectory, .libraryDirectory, .trashDirectory]
-        return directories.contains { directory in
+        func inside(_ directory: FileManager.SearchPathDirectory) -> Bool {
             FileManager.default.urls(for: directory, in: .userDomainMask).contains {
                 path.hasPrefix($0.standardizedFileURL.path.lowercased() + "/")
             }
         }
+        if inside(.libraryDirectory) || inside(.trashDirectory) { return .excluded }
+        if inside(.desktopDirectory) || inside(.documentDirectory) || inside(.downloadsDirectory) { return .userSelected }
+        return .automatic
     }
 }
 
