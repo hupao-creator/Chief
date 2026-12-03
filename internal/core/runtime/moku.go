@@ -19,7 +19,22 @@ func (r *Runtime) SubscribeUserThreadActions(ctx context.Context, listener func(
 	return r.lifecycle.Subscribe(ctx, plugin.LifecycleScope{{Sources: []string{"user"}, Types: []string{"thread.input-accepted", "thread.interrupt-acknowledged"}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}}}, listener)
 }
 
+type threadCommitListener struct {
+	callback func(model.ThreadRecord)
+	mokuOnly bool
+}
+
 func (r *Runtime) OnThreadCommitted(listener func(model.ThreadRecord)) func() {
+	return r.subscribeThreadCommits(threadCommitListener{callback: listener})
+}
+
+// OnMokuThreadCommitted follows the current Chief role across thread replacements.
+// The durable outbox delivers ordinary Thread terminal events separately.
+func (r *Runtime) OnMokuThreadCommitted(listener func(model.ThreadRecord)) func() {
+	return r.subscribeThreadCommits(threadCommitListener{callback: listener, mokuOnly: true})
+}
+
+func (r *Runtime) subscribeThreadCommits(listener threadCommitListener) func() {
 	r.mu.Lock()
 	r.nextListener++
 	id := r.nextListener
@@ -29,9 +44,12 @@ func (r *Runtime) OnThreadCommitted(listener func(model.ThreadRecord)) func() {
 }
 func (r *Runtime) notifyThread(thread model.ThreadRecord) {
 	r.mu.Lock()
-	listeners := make([]func(model.ThreadRecord), 0, len(r.threadListeners))
-	for _, f := range r.threadListeners {
-		listeners = append(listeners, f)
+	var listeners []func(model.ThreadRecord)
+	for _, listener := range r.threadListeners {
+		if listener.mokuOnly && (!thread.Moku || thread.MokuHistory) {
+			continue
+		}
+		listeners = append(listeners, listener.callback)
 	}
 	r.mu.Unlock()
 	if len(listeners) == 0 {

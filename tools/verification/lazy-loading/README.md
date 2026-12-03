@@ -1,6 +1,6 @@
 # Lazy loading measurements
 
-These component workloads exercise three production boundaries. Compare the
+These component workloads exercise production projection and reading boundaries. Compare the
 same collectors on the two revisions. Record source and binary hashes, macOS
 and toolchain versions, and retain every sample. Directional timings have no
 calibrated threshold.
@@ -31,6 +31,17 @@ calibrated threshold.
   the call, including any concurrent publication. A separate OpenCode database
   checks five ordered results as a project is added, excluded by a managed
   symlink, made eligible again and removed. [Runtime](../../../internal/core/runtime/README.md)
+- Run the directory fixture with `-moku-list` to exercise the Runtime read
+  and [Moku list response](directories/list.go) on the same 256 long histories.
+  Each fresh process reads one result, repeats three times and follows its
+  cursor. Subsequent reads observe insertion outside the order, renaming,
+  updated background status and semantic tag filtering, archive, malformed
+  replacement and deletion. Check every returned row, count, total, cursor
+  and error against the seeded data. Compare the complete JSON responses
+  across builds. Samples include process allocations, allocation count and
+  wall time for the Runtime read and list serialization. Background publication
+  can overlap. Tool audit writes and provider transport are outside this
+  workload. [Moku](../../../internal/services/moku/README.md)
 - The [OpenCode workload](renderer/main.go) projects one saved history with 128
   completed executions, each with an 8 KiB tool result and a settled reply. It
   requests Overview, manifest, latest turn, historical turn, full historical
@@ -48,10 +59,14 @@ python3 tools/verification/lazy-loading/native.py --output /private/tmp/chief-la
 ./scripts/go.sh build -trimpath -o /private/tmp/chief-directories ./tools/verification/lazy-loading/directories
 ./scripts/go.sh build -trimpath -o /private/tmp/chief-renderer ./tools/verification/lazy-loading/renderer
 GOMAXPROCS=2 /private/tmp/chief-directories
+GOMAXPROCS=2 /private/tmp/chief-directories -moku-list
 GOMAXPROCS=2 /private/tmp/chief-renderer
 ```
 
 For an older product, compile the same Swift collector against that revision's
 built modules. For Go, pass a `-overlay` JSON file mapping each changed
 production Go file's absolute path to the corresponding `git show REV:path`
-contents. Alternate baseline/candidate process order between pairs.
+contents. For the Moku list collector on revisions that take full Thread
+records, map `directories/list.go` to a copy that calls `rt.Threads()` in
+place of `rt.OrdinaryThreadSummaries(ctx)`. Keep the request, serializer,
+fixture and checks identical. Alternate baseline/candidate process order between pairs.

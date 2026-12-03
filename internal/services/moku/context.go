@@ -265,7 +265,7 @@ func (c *Coordinator) sendContext(ctx context.Context, input model.AgentInput, d
 		if entry, ok := c.dispatchEntry(applied.AppliedSettings); ok {
 			native = append(native, entry)
 		}
-		entries, err := c.withWorkspaceHint(mergeContext(applications, native, live), input, directoryTag, directoryScopeID)
+		entries, err := c.withWorkspaceHint(ctx, mergeContext(applications, native, live), input, directoryTag, directoryScopeID)
 		if err != nil {
 			return nil, err
 		}
@@ -279,7 +279,7 @@ func (c *Coordinator) sendContext(ctx context.Context, input model.AgentInput, d
 	}
 }
 
-func (c *Coordinator) withWorkspaceHint(entries []plugin.ContextEntry, input model.AgentInput, directoryTag, directoryScopeID *string) ([]plugin.ContextEntry, error) {
+func (c *Coordinator) withWorkspaceHint(ctx context.Context, entries []plugin.ContextEntry, input model.AgentInput, directoryTag, directoryScopeID *string) ([]plugin.ContextEntry, error) {
 	directories := []string{}
 	seen := map[string]bool{}
 	mentioned := false
@@ -298,13 +298,13 @@ func (c *Coordinator) withWorkspaceHint(entries []plugin.ContextEntry, input mod
 		scope := *directoryScopeID
 		// Explicit directory mentions already carry the complete hint. Only a
 		// directory tag needs the Thread catalog to resolve matching workspaces.
-		records, err := c.config.Threads()
+		records, err := c.config.OrdinaryThreadSummaries(ctx)
 		if err != nil {
 			return nil, err
 		}
 		sort.SliceStable(records, func(i, j int) bool { return records[i].UpdatedAt > records[j].UpdatedAt })
 		for _, record := range records {
-			if record.Moku || record.MokuHistory || directorytag.Scope(record.Cwd) != scope {
+			if directorytag.Scope(record.Cwd) != scope {
 				continue
 			}
 			cwd := record.Cwd

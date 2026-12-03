@@ -56,6 +56,7 @@ type Configuration struct {
 	Harnesses                map[string]plugin.Harness
 	ReadSessionConfiguration func() (SessionConfiguration, error)
 	Settings                 func() (model.Settings, int64, error)
+	OrdinaryThreadSummaries  func(context.Context) ([]model.OrdinaryThreadSummary, error)
 	Threads                  func() ([]model.ThreadRecord, error)
 	Thread                   func(string) (model.ThreadRecord, error)
 	UpdateThread             func(context.Context, string, func(*model.ThreadRecord) error) error
