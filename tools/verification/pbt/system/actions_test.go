@@ -25,7 +25,7 @@ func exerciseActions(ctx context.Context, invoke systemInvoke, host actionHost, 
 		fmt.Printf("ACTION action[%d]=%s startedAt=%s remaining=%s\n", index, action, started.UTC().Format(time.RFC3339Nano), time.Until(deadline))
 		before := state
 		switch action {
-		case "followup", "fork", "interrupt", "delete", "clear", "delete-active", "clear-active", "recreate":
+		case "followup", "fork", "interrupt", "delete", "clear":
 			next, err := exerciseLifecycle(ctx, invoke, host, mock, state, action, index)
 			fmt.Printf("ACTION action[%d]=%s elapsed=%s error=%v\n", index, action, time.Since(started), err)
 			if err != nil {

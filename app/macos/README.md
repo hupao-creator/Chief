@@ -365,9 +365,9 @@ See [Overview collection ownership](Sources/Host/Overview/README.md#viewed-appli
 and the [production fixture](../../demos/super-thread-carousel/README.md).
 
 Production targets build with `xcrun swift build --package-path app/macos`.
-The package has one dedicated PBT target, `ChiefProperties`, containing only
-Overview generated geometry/state properties and their minimal fixture support.
-`make pbt-native` runs geometry, collection budgets and deferred regrouping; `make pbt-native-state` opts into mounted state
-convergence. Run native checks serially; see the [Overview property contracts](Sources/Host/Overview/README.md#property-boundaries).
-There are no ordinary unit-test targets. `make check` runs static/build checks
-and PBT; see the [PBT guide](../../tools/verification/pbt/README.md).
+The `ChiefProperties` target contains the native property tests. `make pbt-native`
+checks [Overview geometry, collection budgets and deferred regrouping](Sources/Host/Overview/README.md#property-boundaries)
+and [timeline scroll following](Sources/Shared/PluginUI/README.md#reading-and-execution-disclosure).
+`make pbt-native-state` exercises mounted Overview convergence and
+Harness settings in a graphical session. Run native checks serially.
+`make check` runs static checks, builds and the routine properties. [PBT guide](../../tools/verification/pbt/README.md)

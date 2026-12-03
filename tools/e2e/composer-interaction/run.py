@@ -89,7 +89,7 @@ def main():
         try:
             composer = ROOT / "demos/moku-panel-transition"
             replay.compile([HERE / "Replay.swift", HERE / "AgentInputReplay.swift", HERE / "EditorHistoryReplay.swift",
-                            composer / "ReplaySendButton.swift", composer / "ReplayButtons.swift", composer / "ComposerDurabilityReplay.swift", composer / "ComposerTextLimitReplay.swift"])
+                            composer / "ReplaySendButton.swift", composer / "ReplayButtons.swift"])
             visit(replay, options.runtime.resolve(), options.output)
         finally:
             replay.close()

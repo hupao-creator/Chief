@@ -216,9 +216,9 @@ immutable reads, and [lifecycle.go](lifecycle.go) owns events, work and receipts
 uses Rapid to generate 1–80 transactions of 1–8 puts/deletes across overlapping
 ASCII, Unicode and 1,010-byte prefixes, 20 key suffixes and integer values.
 The independent model is a plain map of committed values. For each generated
-transaction, `Keys`/`Count` must match exact prefix selection; `ChangedKeys` in
-both directions must match value additions/removals/changes; `PrefixEqual` must
-agree with an empty diff. A randomly selected retained snapshot must preserve its
+transaction, `Keys` and `Count` must match exact prefix selection.
+`ChangedKeys` in both directions must match value additions, removals and
+changes. A randomly selected retained snapshot must preserve its
 old values despite subsequent writes. These are the immutable read/prefix/diff
 contracts implemented by `snapshot.go` and the persistent index in `index.go`.
 

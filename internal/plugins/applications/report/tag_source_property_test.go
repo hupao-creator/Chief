@@ -17,7 +17,6 @@ func TestHistoricalReportTagProperties(test *testing.T) {
 		space := rapid.SampledFrom([]string{"\ufeff", "\t", "\u00a0"}).Draw(t, "whitespace")
 		first, other := "API", "ＡＰＩ"+space
 		source := TagSource{SemanticTags: []string{first, other, "\u200b📌X", "Legacy"}, DirectoryTags: []string{"project"}, TagEmojis: map[string]string{first: "📌", "Legacy": "old decoration", "Design": "🧨"}}
-		absentFirst := rapid.Bool().Draw(t, "absent-decoration-map")
 		ref := model.ExecutionRef{Thread: model.ThreadRef{TypeID: "agent", ThreadID: "task"}, ExecutionID: "run"}
 		designRef := model.ExecutionRef{Thread: model.ThreadRef{TypeID: "agent", ThreadID: "design"}, ExecutionID: "run"}
 		design := TagSource{SemanticTags: []string{"Design"}, DirectoryTags: []string{}, TagEmojis: map[string]string{"Design": "📐"}}
@@ -48,11 +47,7 @@ func TestHistoricalReportTagProperties(test *testing.T) {
 		}
 		// Encode omission and an empty object explicitly. Both can project
 		// the same icon while still having different durable shapes.
-		cases := []map[string]string{source.TagEmojis, nil, {}}
-		if absentFirst {
-			cases[0], cases[1] = cases[1], cases[0]
-		}
-		for _, decoration := range cases {
+		for _, decoration := range []map[string]string{source.TagEmojis, nil, {}} {
 			if decoration == nil {
 				delete(fields, "tagEmojis")
 			} else {

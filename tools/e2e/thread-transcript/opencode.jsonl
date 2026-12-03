@@ -19,5 +19,5 @@
 {"sample":"done","when":"success"}
 {"history":[{"type":"assistant","id":"m1","time":{"created":1,"completed":5},"content":[{"type":"text","text":"First note"}]},{"type":"assistant","id":"work","time":{"created":1,"completed":5},"content":[{"type":"reasoning","text":"check once"},{"type":"tool","id":"call","name":"inspect","state":{"status":"error","input":{},"error":{"message":"tool diagnostic"}}}]},{"type":"assistant","id":"m2","time":{"created":1,"completed":5},"content":[{"type":"text","text":"# Result\n\nUse **café**."}]}],"when":"success"}
 {"history":[{"type":"assistant","id":"m1","time":{"created":1,"completed":5},"content":[{"type":"text","text":"First note"}]},{"type":"assistant","id":"work","time":{"created":1,"completed":5},"content":[{"type":"reasoning","text":"check once"},{"type":"tool","id":"call","name":"inspect","state":{"status":"error","input":{},"error":{"message":"tool diagnostic"}}}]},{"type":"assistant","id":"m2","time":{"created":1,"completed":5},"content":[{"type":"text","text":"# Result\n\nUse **café**."}]}],"when":"success"}
-{"sample":"reopen","when":"success"}
+{"sample":"reconciled","when":"success"}
 {"sample":"failed","when":"failure"}

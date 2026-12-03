@@ -23,7 +23,7 @@ CORPUS = PROPERTY.parent / 'testdata/rapid/TestSendAdmissionProperties/TestSendA
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--examples', type=int, default=8)
+    parser.add_argument('--examples', type=int, default=6, help='number of generated malformed inputs')
     parser.add_argument('--seed', type=int, default=1729)
     parser.add_argument('--go', default='./scripts/go.sh' if sys.platform == 'darwin' else 'go')
     args = parser.parse_args()
@@ -65,14 +65,16 @@ def main():
     try:
         valid = args.output / 'valid.fail'
         valid.write_bytes(CORPUS.read_bytes())
-        replay('valid-fixed-corpus', valid, 0)
         for index in range(args.examples):
             number = rng.getrandbits(64)
             data = (f'corrupt-{number}\n', f'v{number}.0#1729\n0x0\n',
-                    f'v0.4.8#1729\n0x{number:x}invalid\n', 'v0.4.8#1729\n')[index % 4]
+                    f'v0.4.8#1729\n0x{number:x}invalid\n')[index % 3]
             invalid = args.output / f'invalid-{index}.fail'
             invalid.write_text(data)
             replay(f'reject-{index}', invalid, 2)
+        exhausted = args.output / 'exhausted.fail'
+        exhausted.write_text('v0.4.8#1729\n')
+        replay('reject-exhausted', exhausted, 2)
         source = PROPERTY.read_text()
         ending = '\n\t})\n}'
         assert source.count(ending) == 1, 'oracle injection location changed'

@@ -22,7 +22,7 @@ selects only these entries and requires evidence that they actually ran.
 | --- | --- | --- |
 | PBT-GIT-RANKING-BUDGET | [Git worktree statistics](../../../internal/plugins/applications/git/README.md). Generate tracked path and line counts and a sequence of observations during a stalled metadata lookup. | Cancelling the first observation releases its caller. Later observations retain the numstat totals and omit file rows until the worker drains. The next ranking reads the real file. Controlling metadata completion isolates an OS stall that an ordinary working directory cannot reliably reproduce. |
 | PBT-WORKSPACE-OBSERVATION | [Workspace settings reads](../../../internal/services/workspaces/README.md#continuing-a-task). Issue and reuse an ordinary directory observation, then change the owner, path, manager, release state or reset generation. | A matching observation resolves the original path. Released, reset and foreign observations are rejected. |
-| PBT-UNPUBLISHED-WORKTREE | [Worktree allocation](../../../internal/services/workspaces/README.md#worktree-names). A real post-checkout hook captures the registry before proof publication. Reopen each of those two registry states twice through ordinary startup without a matching Thread, then retry the name. | A matching saved Thread resumes the original checkout. An unpublished registration preserves the owner evidence, denies writes and reserves its name. Directory identity, detached commit and tracked and untracked edits survive the retry. |
+| PBT-UNPUBLISHED-WORKTREE | [Worktree allocation](../../../internal/services/workspaces/README.md#worktree-names). A real post-checkout hook captures the registry before proof publication. Reopen each registry through Runtime’s startup recovery without a Thread, then retry the name. | A matching saved Thread resumes the original checkout. An unpublished registration preserves the owner evidence, denies writes and reserves its name. Directory identity, detached commit and tracked and untracked edits survive the retry. |
 | PBT-TAG-IDENTITY | [Tag identity](../../../internal/services/taglabel/README.md). Vary equivalent spellings, restore colliding legacy IDs, then race two classification writes at one revision. | Equivalent names share a slot. A fifth distinct name fits, a sixth is rejected, and both legacy members retain their assignments. A stale writer retries against the new revision. |
 | PBT-MOKU-TAG-FILTER | [Chief task listing](../../../internal/services/moku/README.md#tools-and-creation). Query the published task listing with equivalent Unicode spellings. | The result includes both legacy members, with each matching task counted once. |
 | PBT-GIT-MONITOR-RECEIPTS | [Git monitoring](../../../internal/plugins/applications/git/README.md). Restart the real monitor over an isolated Git repository for 1–4 unchanged observations, then change a file. | SQLite keeps its revision across unchanged polls and publishes the changed worktree. One explicitly identified command retains its replay result and rejects conflicting input. The poll-completion observer synchronizes the real participant and host independently of the five-second sleep. |
@@ -116,14 +116,14 @@ python3 tools/verification/pbt/run.py --property PBT-MOKU-QUEUE --race --cases 3
 python3 tools/verification/pbt/run.py --list
 ```
 
-`make pbt` and `make check` use routine Go properties, native geometry, the collection budget and deferred regrouping.
+`make pbt` and `make check` use routine Go properties, native timeline follow, geometry, the collection budget and deferred regrouping.
 Mounted state and system properties are opt-in. Run Swift builds/properties
 serially. The system suite requires macOS, a native executable (not the npm
 JavaScript launcher), `sandbox-exec` and loopback listeners. It uses isolated
 profiles/configuration and a scripted model provider; it does not read user
 conversations or contact a real model service.
 
-Rapid defaults to seed 1 and 100 cases per property. Stream storage runs 30 cases, worktree removal runs 5 and the system property runs 3. Swift geometry and collection budgets
+Rapid defaults to seed 1 and 100 cases per property. Stream storage runs 30 cases, worktree removal runs 5 and the system property runs 3. Swift timeline follow, geometry and collection budgets
 default to 480 seeds, deferred regrouping to 64, mounted Overview and Harness settings to 8 each plus corpus. `--cases` (1–10000),
 `--seed` (nonzero UInt64), `CHIEF_PBT_CASES` and `CHIEF_PBT_SEED` control
 generated budgets. `--timeout` defaults to 600s per property including compilation;
@@ -203,8 +203,9 @@ Source/build success alone does not establish coverage. Record actual results
 with the tested commit in the delivery record.
 
 `python3 tools/verification/pbt/verify.py --output /tmp/replay-cli-evidence`
-checks the real runner with generated malformed/version/word/exhausted inputs,
-the Runtime admission corpus, and a temporary Go overlay that injects an oracle
-failure after the real property. Removing the overlay proves that same input
-passes the unchanged property. This CLI e2e verifies replay plumbing; it does not
+replays six generated inputs with malformed headers, unsupported versions or
+invalid words, plus one valid header with its input exhausted. It runs the
+Runtime admission corpus with a temporary Go overlay that injects an oracle
+failure, then replays the same corpus without the overlay to witness the pass
+and the three generated cases that follow. This CLI e2e verifies replay plumbing; it does not
 add a Runtime property or ordinary example tests, nor certify every counterexample.

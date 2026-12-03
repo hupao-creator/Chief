@@ -136,8 +136,11 @@ mechanics only. GUI capture/signing and physical noise calibration are separate
 capabilities; unavailable experiments must be reported as unrun.
 
 The portable verifier records its actual generated CLI groups, seed and exit
-status in `verification.json`; it does not measure product performance or
-calibrate thresholds. Native optical UX and foreground Overview judgments require
+status in `verification.json`. It exercises each distinct scroll range and
+offset in its generated workload. Duplicate-field and nonfinite JSON samples
+each alter one field of an otherwise passing campaign. An attempt to collect a
+different revision into an existing campaign must preserve its recorded bytes.
+Native optical UX and foreground Overview judgments require
 their own valid signed/captured campaigns. Noise or uncertainty in an A/A campaign
 blocks judgment just as it does in an A/B campaign.
 

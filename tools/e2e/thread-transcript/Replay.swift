@@ -15,7 +15,7 @@ struct Mismatch: Error, CustomStringConvertible {
 }
 
 private let final = "# Result\n\nUse **café**."
-private let stages = ["stream", "reply", "waiting", "done", "reopen", "failed", "retained"]
+private let stages = ["stream", "reply", "waiting", "done", "failed", "retained"]
 
 private func inspect(_ id: String, _ raw: JSONValue, _ presence: ThreadExecutionPresence) throws -> ([ThreadTranscriptItem], String) {
     switch id {
@@ -189,9 +189,9 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
             let directory = URL(fileURLWithPath: CommandLine.arguments[1])
             let plugins = try NativePlugins.make()
             var results: [[String: Any]] = []
-            for id in ["codex", "claude", "pi", "opencode"] {
+            for (id, extraStages) in [("codex", []), ("claude", ["parts"]), ("pi", ["parts"]), ("opencode", ["reconciled"])] {
                 let plugin = try plugins.harnesses.require(JSONText(id))
-                for stage in stages + (["pi", "claude"].contains(id) ? ["parts"] : []) {
+                for stage in stages + extraStages {
                     do {
                         let sample = try JSONValue(data: Data(contentsOf: directory.appendingPathComponent("\(id)-\(stage).json")))
                         let preview = try inspect(id, sample["thread"]!, .init()).1

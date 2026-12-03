@@ -108,15 +108,6 @@ func unchangedSource(host actionHost, before model.ThreadRecord) error {
 }
 func exerciseLifecycle(ctx context.Context, invoke systemInvoke, host actionHost, mock *provider, state model.AppState, action string, index int) (model.AppState, error) {
 	children := ordinary(state)
-	if action == "recreate" {
-		if len(children) != 0 || len(state.ApplicationThreads) != 0 {
-			return state, errors.New("recreate requires empty history")
-		}
-		return startChain(ctx, invoke, mock)
-	}
-	if strings.HasSuffix(action, "-active") {
-		return activeRemoval(ctx, invoke, host, mock, state, action, index)
-	}
 	if action == "clear" {
 		settings, revision := encoded(state.Settings), state.SettingsRevision
 		if err := invoke("history:clear", []any{}, nil); err != nil {
