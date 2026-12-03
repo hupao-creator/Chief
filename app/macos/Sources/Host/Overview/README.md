@@ -456,6 +456,8 @@ The pointer can enter a rail button up to 12pt beyond its current horizontal edg
 Unselected buttons expand on hover and collapse on exit. The [rail surface](OverviewRailSurface.swift)
 submits a zero-bounce Core Animation spring with the Chief Bar’s 420ms perceptual duration.
 The live glass, title reveal and fade, and unread badge travel together while the main thread is busy.
+When selection moves with the pointer over the canvas, the incoming tinted capsule grows
+and the outgoing capsule shrinks around its fading title. Both keep their leading glyph still.
 AppKit lays out the initial glass normally. When expansion changes, the rail fits the live glass
 after the enclosing SwiftUI update returns and submits its layer geometry with the title and badge.
 A later fit or removal supersedes a pending transition.

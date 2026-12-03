@@ -34,6 +34,7 @@ struct OverviewRailSurface: NSViewRepresentable {
     }
 
     final class RailView: OverviewTagPointerPress.PressView {
+        private let selectedGlass = NSHostingView(rootView: AnyView(EmptyView()))
         private let glass = NSHostingView(rootView: AnyView(EmptyView()))
         private let titleClip = FlippedView()
         private let badgeSeat = FlippedView()
@@ -66,7 +67,7 @@ struct OverviewRailSurface: NSViewRepresentable {
             super.init(frame: frame)
             wantsLayer = true
             clipsToBounds = false
-            for host in [glass, titleHost, badgeHost] {
+            for host in [glass, selectedGlass, titleHost, badgeHost] {
                 host.sizingOptions = []
                 host.safeAreaRegions = []
                 host.wantsLayer = true
@@ -76,6 +77,7 @@ struct OverviewRailSurface: NSViewRepresentable {
                 seat.clipsToBounds = false
             }
             addSubview(glass)
+            addSubview(selectedGlass)
             addSubview(titleClip)
             addSubview(badgeSeat)
             titleClip.addSubview(titleHost)
@@ -129,10 +131,19 @@ struct OverviewRailSurface: NSViewRepresentable {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             defer { CATransaction.commit() }
+            if style?.emoji != nextStyle.emoji || style?.scheme != nextStyle.scheme ||
+                style?.contrast != nextStyle.contrast || style?.opaque != nextStyle.opaque {
+                // Switching native tint may replace the material's backing layers. Give each
+                // appearance a stable host so selection preserves the submitted edge animations.
+                for (host, tinted) in [(glass, false), (selectedGlass, true)] {
+                    host.rootView = AnyView(GlassEffectContainer {
+                        Color.clear.modifier(OverviewTagGlass(glass: .clear, selected: tinted, emoji: control.emoji))
+                    }.environment(\.self, environment))
+                }
+            }
+            glass.alphaValue = control.selected ? 0 : 1
+            selectedGlass.alphaValue = control.selected ? 1 : 0
             if style != nextStyle {
-                glass.rootView = AnyView(GlassEffectContainer {
-                    Color.clear.modifier(OverviewTagGlass(glass: .clear, selected: control.selected, emoji: control.emoji))
-                }.environment(\.self, environment))
                 titleHost.rootView = AnyView(OverviewTagTitle(title: control.title)
                     .modifier(OverviewCanvasLabelEdge()).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .environment(\.self, environment))
@@ -187,7 +198,8 @@ struct OverviewRailSurface: NSViewRepresentable {
             }
             let target = expanded ? width : diameter
 
-            fitGlass(to: target, animated: animated)
+            fitGlass(glass, to: target, animated: animated)
+            fitGlass(selectedGlass, to: target, animated: animated)
             badgeSeat.frame = CGRect(x: inset, y: -inset, width: width, height: diameter + 2 * inset)
             badgeHost.frame = badgeSeat.bounds
 
@@ -201,22 +213,22 @@ struct OverviewRailSurface: NSViewRepresentable {
             transition(aperture, "opacity", from: CGFloat(fromOpacity), to: CGFloat(aperture.opacity), animated: animated)
         }
 
-        private func fitGlass(to target: CGFloat, animated: Bool) {
+        private func fitGlass(_ host: NSView, to target: CGFloat, animated: Bool) {
             var previous = [ObjectIdentifier: (width: CGFloat, x: CGFloat)]()
             if animated {
-                visitGlass { layer in
+                visitGlass(host) { layer in
                     let displayed = layer.presentation() ?? layer
                     previous[ObjectIdentifier(layer)] = (displayed.bounds.width, displayed.position.x)
                 }
             }
-            glass.frame = CGRect(x: inset, y: 0, width: target, height: diameter)
+            host.frame = CGRect(x: inset, y: 0, width: target, height: diameter)
             if animated {
-                glass.layoutSubtreeIfNeeded()
-                glass.displayIfNeeded()
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
             }
-            // Keep one live, interactive material. AppKit owns its final layout. Animate only
+            // AppKit owns the material layout. Animate only
             // public layer geometry that actually moved, including the native rim and backdrop.
-            visitGlass { layer in
+            visitGlass(host) { layer in
                 let endWidth = layer.bounds.width, endX = layer.position.x
                 let old = previous[ObjectIdentifier(layer)]
                 transition(layer, "bounds.size.width", from: old?.width ?? endWidth, to: endWidth, animated: animated)
@@ -224,12 +236,12 @@ struct OverviewRailSurface: NSViewRepresentable {
             }
         }
 
-        private func visitGlass(_ body: (CALayer) -> Void) {
+        private func visitGlass(_ host: NSView, _ body: (CALayer) -> Void) {
             func visit(_ layer: CALayer) {
                 body(layer)
                 for child in layer.sublayers ?? [] { visit(child) }
             }
-            if let layer = glass.layer { visit(layer) }
+            if let layer = host.layer { visit(layer) }
         }
 
         private func transition(_ layer: CALayer, _ property: String, from: CGFloat, to: CGFloat, animated: Bool) {
