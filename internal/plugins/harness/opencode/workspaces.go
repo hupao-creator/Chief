@@ -55,14 +55,6 @@ func nativeDirectories(ctx context.Context, env map[string]string) ([]string, []
 	}
 	return list(directories), list(managed), ctx.Err()
 }
-func DiscoverWorkspaceDirectories(ctx context.Context, env map[string]string) ([]string, error) {
-	directories, _, err := nativeDirectories(ctx, inheritedEnvironment(env))
-	return directories, err
-}
-func WorkspaceDirectoryPolicy(ctx context.Context, env map[string]string) (plugin.DirectoryPolicy, error) {
-	_, policy, err := workspaceDirectories(ctx, inheritedEnvironment(env))
-	return policy, err
-}
 func workspaceDirectories(ctx context.Context, env map[string]string) ([]string, plugin.DirectoryPolicy, error) {
 	directories, managed, err := nativeDirectories(ctx, env)
 	if err != nil {

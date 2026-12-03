@@ -155,7 +155,7 @@ struct Comparison: View {
     private func sample(_ style: BadgeStyle, _ harness: PreviewHarness) -> some View {
         let plugin = harness.plugin
         let name = plugin.descriptor.displayName.string
-        let brand = ThreadCardHarnessBrand(brandKey: plugin.descriptor.id.string, label: name, logoSource: plugin.logoSource)
+        let brand = ThreadCardHarnessBrand(label: name, logoSource: plugin.logoSource)
         let identity = ThreadCardIdentityView(title: "梳理工作区导航", harness: brand,
             model: harness == .claude ? "Claude Sonnet" : "GPT-6", effort: "High",
             runtime: .init(startedAt: 0, endedAt: 84_000),

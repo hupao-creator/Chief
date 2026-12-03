@@ -14,7 +14,6 @@ public struct NativeMokuDockIntervention: Equatable, Sendable {
     public let executionID: JSONText
     public let threadTitle: String
     public let request: PublicInteraction
-    public let questions: [InteractionQuestionSpec]
     public let submitActionID: JSONText?
     public var isQuestion: Bool { request.kind == .question }
     var actions: [PublicInteractionAction] {
@@ -62,9 +61,6 @@ public final class NativeMokuWorkspacePresentation {
     public private(set) var running = false
     public private(set) var sessionIdle = true
     public private(set) var landing = false
-    public private(set) var tagAgentRunning = false
-    public private(set) var talk: String?
-    public private(set) var talkID: JSONText?
     public private(set) var talkMessage: NativeMokuTalkMessage?
     public private(set) var replyKey: JSONText?
     public private(set) var intervention: NativeMokuDockIntervention?
@@ -123,10 +119,6 @@ public final class NativeMokuWorkspacePresentation {
         executionRunning = execution.map { $0.status == .running } ?? fallbackRunning
         running = moku?.pendingInput == true || executionRunning
         sessionIdle = moku?.pendingInput != true && !(execution.map { $0.status == .running || $0.status == .waitingForUser } ?? fallbackRunning)
-        tagAgentRunning = workspace.catalog.agentRuns.contains { run in
-            guard let id = run["agentId"]?.stringValue else { return false }
-            return id == "tag.agent" || id.hasPrefix("tag.agent.")
-        }
         let currentTranscript = execution.map { execution in
             (moku?.transcript?.arrayValue ?? []).filter { $0["executionId"] == .string(execution.executionID) }
         } ?? []
@@ -140,7 +132,6 @@ public final class NativeMokuWorkspacePresentation {
             return operation
         }
         talkMessage = NativeMokuTalkMessage.latest(in: moku)
-        talkID = talkMessage?.id; talk = talkMessage?.text
         replyKey = moku.flatMap { thread in harnessReply.flatMap { value in
             let text = value.excerpt.string.replacingOccurrences(of: "[*_~`>#-]+", with: " ", options: .regularExpression)
             guard !Self.normalizeWhitespace(text).isEmpty else { return nil }
@@ -200,10 +191,9 @@ public final class NativeMokuWorkspacePresentation {
         for interaction in execution.interactions where !interaction.actions.isEmpty {
             let submit = interaction.kind == .question ? interaction.actions.first { $0.intent == .submit } : nil
             if interaction.kind == .question && !interaction.questions.isEmpty && submit == nil { continue }
-            let questions = submit == nil ? [] : PublicInteractionQuestionnaire.specs(for: interaction)
             let intervention = NativeMokuDockIntervention(threadID: thread.id, harnessID: thread.harnessID,
                 executionID: execution.executionID, threadTitle: thread.title.string, request: interaction,
-                questions: questions, submitActionID: submit?.id)
+                submitActionID: submit?.id)
             if !intervention.actions.isEmpty { return intervention }
         }
         return nil

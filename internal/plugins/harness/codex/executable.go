@@ -114,14 +114,8 @@ func ResolveExecutableTarget(ctx context.Context, cwd, configured string, env []
 // remains owned by the requesting context and is drained before this returns.
 var codexVersions = struct {
 	sync.Mutex
-	entries map[string]struct {
-		value string
-		at    time.Time
-	}
-}{entries: map[string]struct {
-	value string
-	at    time.Time
-}{}}
+	entries map[string]string
+}{entries: map[string]string{}}
 
 func ReadCodexVersion(ctx context.Context, executable string, env []string) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -134,7 +128,7 @@ func ReadCodexVersion(ctx context.Context, executable string, env []string) (str
 	// Version is immutable for this binary/environment fingerprint. Catalog TTL
 	// expiry must not force a new version subprocess for an unchanged client.
 	if exists {
-		return cached.value, nil
+		return cached, nil
 	}
 	output, err := ceProcessOutput(ctx, executable, []string{"--version"}, env, "", 5*time.Second, 64*1024)
 	if err != nil {
@@ -148,10 +142,7 @@ func ReadCodexVersion(ctx context.Context, executable string, env []string) (str
 		if len(codexVersions.entries) >= 64 {
 			clear(codexVersions.entries)
 		}
-		codexVersions.entries[key] = struct {
-			value string
-			at    time.Time
-		}{output, time.Now()}
+		codexVersions.entries[key] = output
 		codexVersions.Unlock()
 	}
 	return output, nil

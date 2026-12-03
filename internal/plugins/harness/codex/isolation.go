@@ -17,7 +17,6 @@ type PreparedLaunch struct {
 	Environment     []string
 	ConfigOverrides []string
 	Dispose         func() error
-	Home            string
 	AuthSource      *LaunchOptions
 }
 
@@ -115,7 +114,7 @@ func PrepareIsolatedLaunch(ctx context.Context, executable string, env []string,
 	}
 	quoted, _ := json.Marshal(catalogPath)
 	complete = true
-	return PreparedLaunch{Environment: ceEnvironmentList(values), ConfigOverrides: []string{"model_catalog_json=" + string(quoted), `cli_auth_credentials_store="ephemeral"`}, Dispose: dispose, Home: directory,
+	return PreparedLaunch{Environment: ceEnvironmentList(values), ConfigOverrides: []string{"model_catalog_json=" + string(quoted), `cli_auth_credentials_store="ephemeral"`}, Dispose: dispose,
 		AuthSource: &LaunchOptions{Executable: executable, Cwd: cwd, Environment: env}}, nil
 }
 

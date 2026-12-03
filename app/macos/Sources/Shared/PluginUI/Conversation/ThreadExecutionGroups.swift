@@ -7,38 +7,6 @@ public enum ThreadExecutionMembership: Sendable, Equatable {
     case source(startID: JSONText)
 }
 
-public protocol ThreadExecutionSourceIdentity {
-    var id: JSONText { get }
-}
-
-public func bindThreadExecutionSource<Source>(
-    rows: [ThreadDetailRow], source: [Source], id: (Source) -> JSONText,
-    isExecution: (Source) -> Bool
-) -> [ThreadDetailRow] {
-    var sourceIDs = Set<JSONText>()
-    var runIDs: [JSONText: JSONText] = [:]
-    var start: JSONText?
-    for item in source {
-        let itemID = id(item)
-        sourceIDs.insert(itemID)
-        guard isExecution(item) else { start = nil; continue }
-        if start == nil { start = itemID }
-        runIDs[itemID] = start
-    }
-    return rows.map { row in
-        guard sourceIDs.contains(row.id) else { return row }
-        return ThreadDetailRow(id: row.id, kind: row.kind, node: row.node,
-                               execution: runIDs[row.id].map { .source(startID: $0) },
-                               executionSummary: row.executionSummary, finalReply: row.finalReply)
-    }
-}
-
-public func bindThreadExecutionSource<Source: ThreadExecutionSourceIdentity>(
-    rows: [ThreadDetailRow], source: [Source], isExecution: (Source) -> Bool
-) -> [ThreadDetailRow] {
-    bindThreadExecutionSource(rows: rows, source: source, id: { $0.id }, isExecution: isExecution)
-}
-
 public enum ThreadExecutionRowRun {
     case row(ThreadDetailRow)
     case execution(id: JSONText, rows: [ThreadDetailRow])

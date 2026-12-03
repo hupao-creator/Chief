@@ -19,7 +19,6 @@ enum NativeMokuSettingsMotion {
     struct Handoff: Equatable, Sendable {
         var approachY: CGFloat
         var receipt: Transform
-        var eyes: CGPoint
     }
 
     struct Mark: Equatable, Sendable {
@@ -34,7 +33,6 @@ enum NativeMokuSettingsMotion {
 
     struct Feedback: Equatable, Sendable {
         var body: Transform
-        var eyes: CGPoint
         var target: Transform
         var targetOpacity: Double
         var engine: Mark
@@ -46,12 +44,10 @@ enum NativeMokuSettingsMotion {
         let progress = cubicProgress(normalized(elapsedMilliseconds), x1: 0.42, x2: 0.58)
         let sign: CGFloat = direction == 0 ? 0 : direction > 0 ? 1 : -1
         let receipt = interpolated(receiptFrames, at: progress)
-        let eyes = interpolatedEyes(eyeFrames, at: normalized(elapsedMilliseconds))
         return Handoff(approachY: interpolated(liftFrames, at: progress),
             receipt: Transform(x: receipt.x * sign, y: receipt.y,
                 rotationDegrees: receipt.rotationDegrees * Double(sign),
-                scaleX: receipt.scaleX, scaleY: receipt.scaleY),
-            eyes: CGPoint(x: eyes.x * sign, y: eyes.y))
+                scaleX: receipt.scaleX, scaleY: receipt.scaleY))
     }
 
     /// CSS animation-timing-function applies within each keyframe interval,
@@ -92,17 +88,14 @@ enum NativeMokuSettingsMotion {
 
     /// `gazeX` is clamp((target centerX - coordinator centerX) / 4, -32, 32).
     /// Body and engine transforms remain in coordinator CSS units; the target
-    /// transform is in the unscaled dispatch icon's CSS units. Eye values are
-    /// 640-unit viewBox offsets, sampled with the canvas' segment smoothstep.
+    /// transform is in the unscaled dispatch icon's CSS units.
     static func feedback(enabled: Bool, gazeX: CGFloat, elapsedMilliseconds: Double) -> Feedback {
         let time = min(1, max(0, elapsedMilliseconds / feedbackDurationMilliseconds(enabled: enabled)))
         let progress = cubicProgress(time, x1: 0.42, x2: 0.58)
         var body = interpolated(enabled ? enabledBodyFrames : disabledBodyFrames, at: progress)
         body.x *= gazeX / 9
         body.rotationDegrees *= Double(gazeX) / 6
-        var eyes = interpolatedEyes(enabled ? enabledEyeFrames : disabledEyeFrames, at: time)
-        eyes.x *= gazeX
-        return Feedback(body: body, eyes: eyes,
+        return Feedback(body: body,
             target: interpolated(enabled ? enabledTargetFrames : disabledTargetFrames, at: progress),
             targetOpacity: enabled ? 1 : Double(interpolated(disabledTargetOpacityFrames, at: progress)),
             engine: interpolated(enabled ? enabledConfirmationFrames : disabledConfirmationFrames, at: progress))
@@ -230,12 +223,6 @@ enum NativeMokuSettingsMotion {
     private static func interpolated(_ frames: [(Double, CGFloat)], at progress: Double) -> CGFloat {
         let (a, b, amount) = interval(frames, at: progress)
         return a + (b - a) * amount
-    }
-
-    private static func interpolatedEyes(_ frames: [(Double, CGPoint)], at progress: Double) -> CGPoint {
-        let (a, b, local) = interval(frames, at: progress)
-        let amount = local * local * (3 - 2 * local)
-        return CGPoint(x: a.x + (b.x - a.x) * amount, y: a.y + (b.y - a.y) * amount)
     }
 
     private static func interpolated(_ frames: [(Double, Transform)], at progress: Double,

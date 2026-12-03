@@ -2,28 +2,12 @@ import Foundation
 import ChiefCore
 import SwiftUI
 
-public struct HarnessThreadCapabilities: Hashable, Sendable {
-    public enum ToolMode: String, Hashable, Sendable { case extend, exclusive }
-    public let instructions: Bool
-    public let threadContext: Bool
-    public let sendContext: Bool
-    public let toolModes: [ToolMode]
-    public init(instructions: Bool, threadContext: Bool, sendContext: Bool, toolModes: [ToolMode]) {
-        self.instructions = instructions; self.threadContext = threadContext
-        self.sendContext = sendContext; self.toolModes = toolModes
-    }
-    public var canHostMoku: Bool {
-        instructions && threadContext && sendContext && toolModes.contains(.exclusive)
-    }
-}
-
 public struct HarnessPluginDescriptor: Hashable, Sendable {
     public let id: JSONText
     public let displayName: JSONText
-    public let threadCapabilities: HarnessThreadCapabilities
     public let installationGuide: URL?
-    public init(id: JSONText, displayName: JSONText, threadCapabilities: HarnessThreadCapabilities, installationGuide: URL? = nil) {
-        self.id = id; self.displayName = displayName; self.threadCapabilities = threadCapabilities
+    public init(id: JSONText, displayName: JSONText, installationGuide: URL? = nil) {
+        self.id = id; self.displayName = displayName
         self.installationGuide = installationGuide
     }
 }
@@ -78,15 +62,6 @@ public struct HarnessOverviewProjection<Overview> {
         self.init(envelope: HarnessOverviewEnvelope(footprint: footprint, structureKey: structureKey, excerpt: excerpt), view: view)
     }
 }
-public struct HarnessExecutionTokenUsage: Hashable, Sendable {
-    public let value: JSONText
-    public let count: Double
-    public let suffix: JSONText
-    public init(value: JSONText, count: Double, suffix: JSONText) {
-        self.value = value; self.count = count; self.suffix = suffix
-    }
-}
-
 /// A bounded Overview-eligible agent message and timing for one exact execution.
 public struct HarnessExecutionPreview: Hashable, Sendable {
     public let startedAt: Double
@@ -160,7 +135,6 @@ public protocol HarnessPlugin {
     /// Keep that interpretation in the owning Harness, independent of mounted UI.
     func settingsPresentationIssue(_ presentation: SettingsPresentation) -> String?
     func projectOverview(input: HarnessThreadInput, availableColumns: Int) throws -> HarnessOverviewProjection<Overview>
-    func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage?
     func executionPreview(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionPreview?
     func readingPrefetchScopes(input: HarnessThreadInput) -> [HarnessContentScope]
     func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation?
@@ -181,7 +155,6 @@ extension HarnessPlugin {
     public func settingsPresentationIssue(_ presentation: SettingsPresentation) -> String? { nil }
     public func readingPrefetchScopes(input: HarnessThreadInput) -> [HarnessContentScope] { [] }
     public var translations: HarnessTranslationCatalog { [:] }
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? { nil }
     public func executionPreview(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionPreview? {
         guard let execution = thread.observation.latestExecution, execution.executionID == executionID else { return nil }
         return try .init(startedAt: execution.startedAt, finishedAt: execution.finishedAt,

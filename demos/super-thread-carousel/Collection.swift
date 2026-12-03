@@ -68,14 +68,10 @@ struct CollectionProjection {
 struct CarouselSelection {
     private(set) var id: String
     init(first: String) { id = first }
-    mutating func select(_ id: String) { self.id = id }
     mutating func step(_ direction: Int, members: [ReportSample]) {
         guard !members.isEmpty else { return }
         let index = members.firstIndex { $0.id == id } ?? 0
         id = members[(index + direction % members.count + members.count) % members.count].id
-    }
-    mutating func reconcile(members: [ReportSample]) {
-        if !members.contains(where: { $0.id == id }), let first = members.first { id = first.id }
     }
 }
 

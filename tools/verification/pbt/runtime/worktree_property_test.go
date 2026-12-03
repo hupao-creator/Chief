@@ -157,7 +157,7 @@ func TestRemoveWorktreeProperties(t *testing.T) {
 		git(cwd, "restore", "tracked")
 		marker := rapid.SampledFrom([]string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"}).Draw(t, "operation")
 		write(filepath.Join(admin, marker), mainHead+"\n")
-		_, err = manager.AdmitThread(ctx, child.Record)
+		err = manager.AdmitThread(ctx, child.Record)
 		check(err)
 		data, err := os.ReadFile(filepath.Join(admin, marker))
 		check(err)

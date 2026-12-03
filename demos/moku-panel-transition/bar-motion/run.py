@@ -33,6 +33,7 @@ def reference(replay):
         for original, replacement in [
             ("if let presentation { return presentation.reasoning }", ""),
             ("threadID?.string ?? presentation?.executionKey", "threadID?.string"),
+            ("state.dockViewport(in: geometry.size)", "CGRect(origin: .zero, size: geometry.size)"),
             ("state.dockCharacter = character", ""),
             ("if state.dockCharacter === character { state.dockCharacter = nil }", ""),
             ("else { _ = state.dismissInputForEscape() }", "else { state.setInputOpen(false) }"),

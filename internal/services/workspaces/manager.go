@@ -19,7 +19,6 @@ import (
 )
 
 type Paths struct{ MokuCwd, TemporaryRoot, RegistryPath string }
-type Config = Paths
 type Manager struct {
 	paths            Paths
 	mu               sync.Mutex
@@ -45,8 +44,8 @@ type Preparation struct {
 	WorktreeNameNotice   string
 }
 type Validation struct {
-	Kind, Cwd, HeadOID, RepositoryIdentity string
-	HeadRef                                string
+	Cwd, HeadOID, RepositoryIdentity string
+	HeadRef                          string
 }
 type AuthorizationRequest struct {
 	OwnerThreadID, BaseCwd                                   string
@@ -105,7 +104,7 @@ func (m *Manager) usable() error {
 	return nil
 }
 func validation(s snapshot) Validation {
-	return Validation{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef}
+	return Validation{Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef}
 }
 func requestFor(t model.ThreadRecord) AuthorizationRequest {
 	return AuthorizationRequest{OwnerThreadID: t.ID, BaseCwd: t.Cwd, Worktree: *t.Worktree}
@@ -437,18 +436,6 @@ func (m *Manager) ValidateManaged(ctx context.Context, r AuthorizationRequest) (
 	s, _, err := m.inspectOwned(ctx, r, "observe")
 	return validation(s), err
 }
-func (m *Manager) Admit(ctx context.Context, r AuthorizationRequest) (Validation, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	s, p, err := m.inspectOwned(ctx, r, "admit")
-	if err != nil {
-		return Validation{}, err
-	}
-	if err = m.advance(ctx, r, s, p); err != nil {
-		return Validation{}, err
-	}
-	return validation(s), nil
-}
 func (m *Manager) AuthorizeWrite(ctx context.Context, r AuthorizationRequest) (plugin.ManagedWorkspaceGrant, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -499,14 +486,21 @@ func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapsho
 	}
 	return err
 }
-func (m *Manager) AdmitThread(ctx context.Context, t model.ThreadRecord) (Validation, error) {
+func (m *Manager) AdmitThread(ctx context.Context, t model.ThreadRecord) error {
 	if err := m.validatePaths(ctx, t); err != nil {
-		return Validation{}, err
+		return err
 	}
 	if t.Worktree == nil {
-		return Validation{Cwd: t.Cwd}, nil
+		return nil
 	}
-	return m.Admit(ctx, requestFor(t))
+	r := requestFor(t)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, previous, err := m.inspectOwned(ctx, r, "admit")
+	if err != nil {
+		return err
+	}
+	return m.advance(ctx, r, s, previous)
 }
 func (m *Manager) Grant(ctx context.Context, t model.ThreadRecord) (plugin.ManagedWorkspaceGrant, error) {
 	if t.Worktree == nil {

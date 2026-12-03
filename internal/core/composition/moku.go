@@ -15,11 +15,11 @@ import (
 	"github.com/hupao-creator/Chief/internal/services/moku"
 )
 
-func (b *Bootstrap) mokuConfiguration(cwd, data string) moku.Configuration {
+func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 	r := b.runtime
 	config := moku.Configuration{
 		DispatchOptions: r.DispatchOptions, SubscribeDispatchOptions: r.SubscribeDispatchOptions, SteerDispatchOptions: r.SteerDispatchOptions,
-		Workspace: cwd, DataDir: data, Harnesses: b.harnesses,
+		Workspace: cwd, Harnesses: b.harnesses,
 		HarnessEnabled: func(id string) bool { return b.disabled[id] == "" }, IsDeleting: r.IsDeleting,
 		WithSettingsAdmission: r.WithConfigurationAdmission, PrepareSettings: r.PrepareSettings,
 		GrepThreads: r.GrepThreads, OrdinaryThreadSummaries: r.OrdinaryThreadSummaries,
@@ -46,7 +46,7 @@ func (b *Bootstrap) mokuConfiguration(cwd, data string) moku.Configuration {
 			result, err := r.CreateThread(ctx, core.CreateThreadRequest{ResolveSettings: request.ResolveSettings, HarnessID: request.HarnessID, Input: request.Input, Cwd: request.Cwd, Settings: request.Settings, Worktree: request.Worktree})
 			return moku.CreatedThread{Record: result.Record, Execution: result.Execution, Acknowledgement: result.Acknowledgement, WorktreeName: result.WorktreeName, WorktreeNameAdjusted: result.WorktreeNameAdjusted, WorktreeNameNotice: result.WorktreeNameNotice}, err
 		},
-		SendThread: r.SendThread, AskThread: r.ReadThread, InterruptThread: r.InterruptThread, InterruptThreadFromMokuTool: r.InterruptThreadFromMokuTool, InterruptThreadTarget: r.InterruptThreadTarget, ClaimThreadInput: r.ClaimThreadInput, RespondThread: r.RespondThread,
+		SendThread: r.SendThread, AskThread: r.ReadThread, InterruptThreadFromMokuTool: r.InterruptThreadFromMokuTool, InterruptThreadTarget: r.InterruptThreadTarget, ClaimThreadInput: r.ClaimThreadInput, RespondThread: r.RespondThread,
 		CanonicalizeInput:  b.attachments.CanonicalizeInput,
 		RetainInput:        b.attachments.RetainInput,
 		SuperThreadContext: b.superThreadContext,

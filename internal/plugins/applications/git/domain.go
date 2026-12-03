@@ -169,7 +169,7 @@ func (*Service) Register(registry plugin.Registry) error {
 	}}); err != nil {
 		return err
 	}
-	return registry.BackgroundAgent(plugin.BackgroundAgentDefinition{ID: "git.monitor", InstancePolicy: plugin.GlobalInstance, Requires: []plugin.CapabilityKey{plugin.OrdinaryTaskReadCapabilityKey, plugin.ApplicationProcessCapabilityKey, plugin.BackgroundEnvironmentCapabilityKey}, Create: func(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, error) {
+	return registry.BackgroundAgent(plugin.BackgroundAgentDefinition{ID: "git.monitor", InstancePolicy: plugin.GlobalInstance, Requires: []plugin.CapabilityKey{plugin.OrdinaryTaskReadCapabilityKey, plugin.ApplicationProcessCapabilityKey}, Create: func(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, error) {
 		tasks, err := plugin.Require[plugin.OrdinaryTaskDirectoryReader](ctx.Capabilities, plugin.OrdinaryTaskReadCapabilityKey)
 		if err != nil {
 			return nil, err
@@ -178,11 +178,7 @@ func (*Service) Register(registry plugin.Registry) error {
 		if err != nil {
 			return nil, err
 		}
-		environment, err := plugin.Require[plugin.BackgroundEnvironmentCapability](ctx.Capabilities, plugin.BackgroundEnvironmentCapabilityKey)
-		if err != nil {
-			return nil, err
-		}
-		return &monitor{domain: ctx.Domain, tasks: tasks, process: p, client: c, environment: environment}, nil
+		return &monitor{domain: ctx.Domain, tasks: tasks, process: p, client: c}, nil
 	}})
 }
 func marshal(value any) json.RawMessage {

@@ -1038,13 +1038,13 @@ for one individually oversized zoom tier; no card or execution is retained.
 
 The native overview retains offscreen cards and the overview behind a reading
 page. `ThreadCardAnimationVisibility` reports their actual viewport/page visibility
-independently of the cloud-animation switch. A running duration suspends its
+independently of the card-decoration animation switch. A running duration suspends its
 one-second task while that visibility is false or the scene is in the background;
 on return it immediately samples wall time. Completed Agent cards use the same
 visibility gate for a relative time label. The label uses the latest execution’s
 finish timestamp once pending input and background work are clear. It wakes at
 the next elapsed minute, hour or day boundary, with days as the largest unit.
-Disabled cloud effects do not stop a visible duration. Outside
+A visible duration keeps ticking while card decorations are paused. Outside
 the overview, omitting the visibility environment keeps the ordinary visible
 behavior; an inactive but still visible window can continue showing elapsed time.
 Derived-work scans, permission attention and running-tool spinners pause for
@@ -1080,12 +1080,11 @@ the same window and local width changes retain the current visual identity.
 One title transition consumes the latest pending value at each completed beat;
 new titles do not cancel its wait, so sustained updates cannot starve display. Hiding, backgrounding or detaching cancels that owner and settles the latest title. Cancelling an active transition replaces only its stateless animated text leaf,
 so an in-flight fade-in is retired even when its model phase is already settled;
-the transition owner and card keep their identity. Disabling cloud effects does
-not freeze text content. The [motion contract](../../../../../design/motion.md)
+the transition owner and card keep their identity. Text updates continue while card decorations are paused. The [motion contract](../../../../../design/motion.md)
 describes Collection member opening and card removal. Native framework defaults
 and external Report HTML/CSS remain renderer-owned.
 
-Window visibility, detachment, cancellation and explicit pause are separate lifecycle controls. Reduce Transparency fallbacks, contrast and accessibility labels are independently owned by the relevant views. [NativeCloudLoading.swift](Design/NativeCloudLoading.swift) and [NativeCloudField.swift](Design/NativeCloudField.swift) share the loading field and pause at zero visibility/intensity.
+Window visibility, detachment, cancellation and explicit pause are separate lifecycle controls. Reduce Transparency fallbacks, contrast and accessibility labels are independently owned by the relevant views. Plugins can render a custom [loading field](Design/NativeCloudLoading.swift) with a caller-supplied [palette](Design/NativeCloudField.swift). Zero intensity releases its drawing timeline, and the caller can pause its motion.
 
 ### Native Overview decorations
 

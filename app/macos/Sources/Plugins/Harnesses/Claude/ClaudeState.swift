@@ -185,7 +185,6 @@ func claudeValidateTimelineReferences(_ timeline: [JSONValue], activities: [JSON
     }
 }
 extension ClaudeTurn {
-    var assistantText: String { timeline.filter { $0.claudeKind == "assistant" }.map { $0.claudeID("content").string }.joined() }
     var lastAssistantText: String {
         for item in timeline.reversed() where item.claudeKind == "assistant" {
             let id = item.claudeID("messageId")

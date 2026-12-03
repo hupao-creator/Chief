@@ -461,7 +461,7 @@ func (h *threadHandle) Accept(ctx context.Context, project func(string) (json.Ra
 	if cancellation.cancelling || cancellation.pending() {
 		return "", errors.New("thread input admission is pending or cancelling")
 	}
-	releaseService, err := h.runtime.beginServiceAdmission(false)
+	releaseService, err := h.runtime.beginServiceAdmission()
 	if err != nil {
 		return "", err
 	}
@@ -505,7 +505,7 @@ func (h *threadHandle) Accept(ctx context.Context, project func(string) (json.Ra
 		return "", err
 	}
 	if h.runtime.config.Workspaces != nil {
-		if _, err := h.runtime.config.Workspaces.AdmitThread(ctx, t); err != nil {
+		if err := h.runtime.config.Workspaces.AdmitThread(ctx, t); err != nil {
 			return "", err
 		}
 	}
@@ -713,7 +713,7 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 		return CreatedThread{}, fmt.Errorf("harness %s cannot participate in %s", request.HarnessID, role)
 	}
 	// Reject a fenced creation before allocating its workspace or durable shell.
-	releaseService, err := r.beginServiceAdmission(false)
+	releaseService, err := r.beginServiceAdmission()
 	if err != nil {
 		return CreatedThread{}, err
 	}
@@ -752,15 +752,12 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 					cwd, err = os.MkdirTemp(filepath.Join(r.config.DataDir, "workspaces"), "thread-")
 				}
 			}
-			if err != nil {
-				return CreatedThread{}, err
-			}
 		}
 	} else {
 		cwd, err = validateCwd(cwd)
-		if err != nil {
-			return CreatedThread{}, err
-		}
+	}
+	if err != nil {
+		return CreatedThread{}, err
 	}
 	if request.Worktree != nil && request.Worktree.Enabled != nil && *request.Worktree.Enabled {
 		if request.Cwd == "" {
@@ -828,7 +825,7 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	}
 	durable = true
 	published()
-	r.refreshScopeAgents(ctx)
+	r.refreshScopeAgents()
 	created := func(record model.ThreadRecord, execution SendResult, ack json.RawMessage) CreatedThread {
 		result := CreatedThread{Record: record, Execution: execution, Acknowledgement: ack}
 		if preparation != nil {
@@ -932,7 +929,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 		return SendResult{}, errors.New("Chief history is read-only")
 	}
 	if r.config.Workspaces != nil {
-		if _, err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
+		if err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
 			return SendResult{}, err
 		}
 		if t.Worktree != nil {
@@ -1010,7 +1007,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			return SendResult{}, err
 		}
 	}
-	releaseService, err := r.beginServiceAdmission(!started)
+	releaseService, err := r.beginServiceAdmission()
 	if err != nil {
 		unlockAdmission()
 		return SendResult{}, err
@@ -1203,7 +1200,7 @@ func (r *Runtime) renewSendAdmission(ctx context.Context, owner *threadHandle, a
 	if cancellation.cancelling {
 		return "", model.NewError("EXECUTION_CANCELLING", "The observed execution is being stopped")
 	}
-	releaseService, err := r.beginServiceAdmission(false)
+	releaseService, err := r.beginServiceAdmission()
 	if err != nil {
 		return "", err
 	}
@@ -1252,7 +1249,7 @@ func (r *Runtime) admitMokuExecution(ctx context.Context, owner *threadHandle, t
 	if !thread.Moku {
 		return nil
 	}
-	err := r.checkMokuSendConfiguration(thread)
+	err := r.checkMokuSendConfiguration()
 	if err == nil {
 		if owner.admitNewExecution == nil {
 			err = plugin.ErrMokuConfigurationPending
@@ -1264,22 +1261,6 @@ func (r *Runtime) admitMokuExecution(ctx context.Context, owner *threadHandle, t
 		return &plugin.MokuAdmissionRejectedError{Cause: err}
 	}
 	return err
-}
-
-func (r *Runtime) checkMokuSendConfiguration(thread model.ThreadRecord) error {
-	if !thread.Moku {
-		return nil
-	}
-	change, err := r.MokuConfigurationChange(thread.HarnessID)
-	if err != nil {
-		return err
-	}
-	if change.Applied != nil && change.Pending {
-		// The old execution may finish after the coordinator prepares its
-		// follow-up. Return before reserving a successor with that old profile.
-		return plugin.ErrMokuConfigurationPending
-	}
-	return nil
 }
 
 func (r *Runtime) settleSendFailure(owner *threadHandle, id string, cause error) {

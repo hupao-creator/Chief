@@ -3,7 +3,6 @@
 #include <mach/mach_time.h>
 #include <sys/event.h>
 #include <sys/proc_info.h>
-#include <errno.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -14,7 +13,6 @@ int bench_process(int pid, BenchProcess *r) {
     struct rusage_info_v4 usage = {0};
     if (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) != sizeof(info) ||
         proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&usage) != 0) {
-        r->error = errno;
         return -1;
     }
     r->ppid = info.pbi_ppid;
@@ -23,13 +21,11 @@ int bench_process(int pid, BenchProcess *r) {
     // nanosecond observation clock. They differ on Apple Silicon.
     mach_timebase_info_data_t timebase;
     if (mach_timebase_info(&timebase) != KERN_SUCCESS || timebase.denom == 0) {
-        r->error = EIO;
         return -1;
     }
     __uint128_t user_ns = (__uint128_t)usage.ri_user_time * timebase.numer / timebase.denom;
     __uint128_t system_ns = (__uint128_t)usage.ri_system_time * timebase.numer / timebase.denom;
     if (user_ns + system_ns > UINT64_MAX) {
-        r->error = EOVERFLOW;
         return -1;
     }
     r->user_ns = (uint64_t)user_ns;

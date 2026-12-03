@@ -122,10 +122,9 @@ not this channel's delivery count.
 outcomes, and an optional exact observed record. A local fact wakes matching
 routes rather than enumerating all active scoped consumers. Its initial revision,
 coalescing, unsubscribe and store-close behavior match `Subscribe`.
-`Snapshot.EventRevision()` changes only for event writes or deletions;
-`LifecycleRevision()` also includes work and outcome changes. Consumers can skip
-unrelated commits by comparing these markers within the same open store. They
-are initialized to the durable revision on reopen and are not persistent cursors.
+`Snapshot.LifecycleRevision()` changes for event, work and outcome writes or
+deletions. Consumers compare it within the same open store to skip unrelated
+commits. Reopening initializes this in-memory marker to the durable revision.
 
 `Flush` is a queue barrier. The store has no deferred non-durable publication or
 automatic token-stream debounce: an owning runtime may collect observations
@@ -184,9 +183,8 @@ effect still requires its own idempotency mechanism.
 `Snapshot.Events`, `Pending`, `Work`, and paged `History` support restart recovery
 and consumer processing. Events sort by creation time and then ID. Scope, type
 and source indexes select streams before reading event bodies; returned event
-data remains detached from the immutable index. `NewEvents` compares selected
-streams against a previous snapshot; long-lived live subscriptions use
-`EventReader` to retain only those streams and seen identities.
+data remains detached from the immutable index. Long-lived live subscriptions
+use `EventReader` to retain only their selected streams and seen identities.
 
 Pending queries exclude acknowledged events. Long-lived consumers use
 `PendingReader` to retain their unacknowledged selection and reconcile only

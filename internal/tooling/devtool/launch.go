@@ -20,29 +20,15 @@ import (
 // next launch starts with an empty database, settings and runtime metadata.
 // The previous directory is kept next to it as "<name>.previous".
 func FreshDevelopmentData() (string, error) {
-	return FreshDevelopmentDataWithObserver(nil)
-}
-
-// FreshDevelopmentDataWithObserver observes the same production rotation after
-// its final writer scan and before its first directory mutation. All admission,
-// client and runtime guards remain held. The observer must not mutate profile
-// data; returning an error aborts rotation and releases every guard.
-func FreshDevelopmentDataWithObserver(beforeRotation func() error) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	product, err := ProductConfiguration("development")
-	if err != nil {
-		return "", err
-	}
-	return rotateDevelopmentDataWithObserver(profile.DefaultDataDirectory(filepath.Join(home, "Library/Application Support"), product.DataDirectoryName), beforeRotation)
-}
-
-func rotateDevelopmentDataWithObserver(directory string, beforeRotation func() error) (string, error) {
+	product, _ := ProductConfiguration("development")
+	directory := profile.DefaultDataDirectory(filepath.Join(home, "Library/Application Support"), product.DataDirectoryName)
 	previous := directory + ".previous"
 	rotated := false
-	err := profile.WithClientMaintenance([]string{directory, previous}, func(profiles []profile.Profile) error {
+	err = profile.WithClientMaintenance([]string{directory, previous}, func(profiles []profile.Profile) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := rejectNativeClientWriters(ctx, directory, previous); err != nil {
@@ -55,15 +41,6 @@ func rotateDevelopmentDataWithObserver(directory string, beforeRotation func() e
 			return err
 		}
 		p, backup := profiles[0], profiles[1]
-		beforeMutation := func() error {
-			if err := rejectNativeClientWriters(ctx, directory, previous); err != nil {
-				return err
-			}
-			if beforeRotation != nil {
-				return beforeRotation()
-			}
-			return nil
-		}
 		rename := func() error {
 			if err := os.Rename(directory, previous); err != nil {
 				return fmt.Errorf("rotate development data: %w", err)
@@ -76,7 +53,7 @@ func rotateDevelopmentDataWithObserver(directory string, beforeRotation func() e
 				// Runtime startup also prepares directories before ownership.
 				// Rename cannot replace its populated metadata directory; never
 				// RemoveAll a destination that appeared after this missing check.
-				if err := beforeMutation(); err != nil {
+				if err := rejectNativeClientWriters(ctx, directory, previous); err != nil {
 					return err
 				}
 				return rename()
@@ -84,7 +61,7 @@ func rotateDevelopmentDataWithObserver(directory string, beforeRotation func() e
 				return err
 			}
 			replace := func() error {
-				if err := beforeMutation(); err != nil {
+				if err := rejectNativeClientWriters(ctx, directory, previous); err != nil {
 					return err
 				}
 				if err := os.RemoveAll(previous); err != nil {
@@ -125,10 +102,10 @@ func withFreshRuntimeGuard(p profile.Profile, operation func() error) error {
 
 // LaunchDevelopment waits for a one-shot readiness receipt outside protected
 // checkouts. Only the temporary open observer is stopped; the app stays running.
-func LaunchDevelopment(ctx context.Context, application string) (int, error) {
+func LaunchDevelopment(ctx context.Context, application string) error {
 	directory, err := os.MkdirTemp("", "chief-native-launch-")
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer os.RemoveAll(directory)
 	receipt := filepath.Join(directory, "ready.json")
@@ -136,7 +113,7 @@ func LaunchDevelopment(ctx context.Context, application string) (int, error) {
 	var launchError bytes.Buffer
 	cmd.Stderr = &launchError
 	if err = cmd.Start(); err != nil {
-		return 0, err
+		return err
 	}
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait() }()
@@ -156,12 +133,12 @@ func LaunchDevelopment(ctx context.Context, application string) (int, error) {
 	for {
 		select {
 		case <-ctx.Done():
-			return 0, fmt.Errorf("native application launch interrupted: %w", ctx.Err())
+			return fmt.Errorf("native application launch interrupted: %w", ctx.Err())
 		case err := <-exited:
 			reaped = true
-			return 0, fmt.Errorf("native application exited during startup (%v): %s", err, strings.TrimSpace(launchError.String()))
+			return fmt.Errorf("native application exited during startup (%v): %s", err, strings.TrimSpace(launchError.String()))
 		case <-deadline.C:
-			return 0, errors.New("native application did not finish startup within 30 seconds")
+			return errors.New("native application did not finish startup within 30 seconds")
 		case <-ticker.C:
 			if pid == 0 {
 				data, readErr := os.ReadFile(receipt)
@@ -175,18 +152,18 @@ func LaunchDevelopment(ctx context.Context, application string) (int, error) {
 			}
 			if pid > 1 {
 				if syscall.Kill(pid, 0) != nil {
-					return 0, fmt.Errorf("native application %d exited during startup", pid)
+					return fmt.Errorf("native application %d exited during startup", pid)
 				}
 				if time.Since(readyAt) >= 3*time.Second {
 					fmt.Printf("Native application running (PID %d)\n", pid)
-					return pid, nil
+					return nil
 				}
 			}
 		}
 	}
 }
 func applicationRunning(ctx context.Context, application string) (bool, error) {
-	out, err := run(ctx, "", nil, "/bin/ps", "-axo", "command=")
+	out, err := run(ctx, "", "/bin/ps", "-axo", "command=")
 	if err != nil {
 		return false, err
 	}
@@ -255,7 +232,7 @@ func Install(ctx context.Context, source, destination string) (string, error) {
 		}
 	}()
 	candidate, previous := filepath.Join(staging, product.AppName), filepath.Join(staging, "previous.app")
-	if _, err = run(ctx, "", nil, "/usr/bin/ditto", source, candidate); err != nil {
+	if _, err = run(ctx, "", "/usr/bin/ditto", source, candidate); err != nil {
 		return "", err
 	}
 	if _, err = VerifySignature(ctx, candidate, product.BundleIdentifier, ""); err != nil {

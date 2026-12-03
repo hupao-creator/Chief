@@ -28,8 +28,8 @@ struct HistoricalResidentTransition {
         readingCycle += 1
     }
 
-    mutating func settle(role: HistoricalResidentRole, time: Double, elapsed: Double = 0) {
-        self.role = role; start = time; duration = 0; enteredAt = time - elapsed
+    mutating func settle(role: HistoricalResidentRole, time: Double) {
+        self.role = role; start = time; duration = 0; enteredAt = time
         readingAt = enteredAt; readingPrepared = false; readingCycle = 0
     }
 
@@ -64,7 +64,6 @@ struct HistoricalResidentTransition {
         channel("dotAlpha", 0.73, 0.22)
         channel("dotRed", 0.8, 0.32); channel("dotGreen", 0.8, 0.32); channel("dotBlue", 0.8, 0.32)
         channel("dotRadius", 0.86, 0.3); channel("dotStroke", 0.85, 0.3)
-        channel("replyAlpha", 0.95, 0.64)
         if role == .reasoning {
             channel("arcAlpha", 0.83, 0.33); channel("arcReveal", 0.94, 0.36)
             channel("arcGather", 0.96, 0.28); channel("arcOffset", 0.9, 0.25)
@@ -94,7 +93,7 @@ struct HistoricalResidentTransition {
         } else {
             channel("arcGather", 0.5)
             channel("arcAlpha", 0.63, 0.22); channel("arcReveal", 0.62, 0.16); channel("arcOffset", 0.62)
-            if role == .tool || role == .reply {
+            if role == .tool {
                 channel("arcGroupSpan", 0.56, 0, 0)
                 channel("arcCenter", 0.56, 0, atan2(target["dotY"] - 300, target["dotX"] - 320) * 180 / .pi)
                 channel("arcRadius", 0.56, 0, hypot(target["dotX"] - 320, target["dotY"] - 300) * 0.35)
@@ -140,7 +139,6 @@ struct HistoricalResidentTransition {
         } else if role != .running && role != .reasoning {
             channel("toolAlpha", 0.45); channel("toolReveal", 0.42); channel("toolX", 0.45, 0, 258)
         }
-        if role == .reply { look = CGPoint(x: result["dotX"], y: result["dotY"]) }
         let attention = historicalResidentPulse(p, 0, 0.27, 0.9)
         let glanceX = max(-54, min(54, (look.x - 320) * 0.24))
         let glanceY = max(-38, min(48, (look.y - 255) * 0.2))
@@ -148,7 +146,7 @@ struct HistoricalResidentTransition {
             result[side + "x"] += glanceX * attention; result[side + "y"] += glanceY * attention
             result[side + "w"] += 1.2 * attention
         }
-        let blinkStrength = role == .reply || role == .idle ? 0.7 : 0.42
+        let blinkStrength = role == .idle ? 0.7 : 0.42
         result["lid"] = historicalResidentMix(from["lid"], 1, historicalResidentPhase(p, 0, 0.5))
             - blinkStrength * historicalResidentPulse(p, 0.03, 0.17, 0.35)
         let follow = historicalResidentPulse(p, 0.1, 0.45, 1)

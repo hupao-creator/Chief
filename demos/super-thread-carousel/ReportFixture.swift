@@ -75,8 +75,7 @@ struct ProductionCard: View {
     let fixture: ReportFixture
     let open: () -> Void
     var body: some View {
-        NativeReportCard(props: fixture.props,
-            projection: .init(previewText: fixture.props.entry.view.shortDescription, relatedThreadCount: 2), openThread: open)
+        NativeReportCard(props: fixture.props, openThread: open)
             .frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height * 2 + NativeGeometry.overviewCardGap)
     }
 }

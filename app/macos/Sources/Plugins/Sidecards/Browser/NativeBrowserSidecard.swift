@@ -171,7 +171,6 @@ public final class BrowserSidecardPresentation {
     var detailsExpanded = false
     var selectedAnnotationID: UUID?
     var preview = false
-    var annotationError = ""
     var released = false
     @ObservationIgnored private var contextGeneration = 0
 
@@ -207,14 +206,12 @@ public final class BrowserSidecardPresentation {
             contextGeneration += 1
             session?.release(); session = nil
             draft = BrowserRunSessions.annotationDraft(for: next)
-            annotationError = ""
             selectedAnnotationID = nil; preview = false; detailsExpanded = false
         }
         context = next
         if next.expanded, session == nil, let requestedURL { open(requestedURL) }
         if !next.expanded || next.suppressed || next.executionDisabled {
             session?.cancelAnnotation()
-            annotationError = ""
         }
         // Immediate native visibility is also applied before SwiftUI reconciliation.
         session?.setSuppressed(nativeHidden)
@@ -223,7 +220,6 @@ public final class BrowserSidecardPresentation {
 
     func open(_ url: URL) {
         requestedURL = url
-        annotationError = ""
         if session == nil || session?.terminated == true {
             session?.release()
             let next = BrowserWebSession(store: BrowserRunSessions.store(for: context.thread.id))

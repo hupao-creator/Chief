@@ -115,7 +115,6 @@ import ChiefPluginUI
     @ObservationIgnored weak var settingsReveal: NativeSettingsReveal?
     private(set) var settingsTransitionRequest = 0
     @ObservationIgnored var settingsSettle: (() -> Void)?
-    public private(set) var flightActive = false
     public private(set) var readReplies: Set<JSONText> = []
     struct TalkReadingOrigin {
         enum Phase: String { case locating, reading }
@@ -149,11 +148,7 @@ import ChiefPluginUI
     public var disabled = false {
         didSet { if disabled { cancelConversationPreparation() } }
     }
-    private(set) var dockVisibleViewport: CGRect?
     public var onSettingsOpenChange: ((Bool) -> Void)?
-    public var onFlightActiveChange: ((Bool) -> Void)?
-    @ObservationIgnored var command: ((Command) -> Void)?
-    @ObservationIgnored var hostOwner: UUID?
     @ObservationIgnored var capsuleTask: Task<Void, Never>?
     @ObservationIgnored var retainedText = ""
     @ObservationIgnored var retainedAttachments: [NativeComposerAttachment] = []
@@ -163,11 +158,6 @@ import ChiefPluginUI
     @ObservationIgnored var retainedSelection: NSRange?
     @ObservationIgnored private var retainedSelectionText: String?
     @ObservationIgnored var capsuleSealed = false
-    @ObservationIgnored var coordinatorFrame: CGRect?
-    /// The normal-flow operation notice can scroll the shell without resizing
-    /// its viewport. Fixed descendants compensate imperatively, without a new
-    /// SwiftUI update while the enclosing clip view is publishing its bounds.
-    @ObservationIgnored public private(set) var shellScrollOffset = CGPoint.zero
     public private(set) var windowVisible = false
     @ObservationIgnored var dockHitRects: [CGRect] = []
     @ObservationIgnored var dockMentionHitRect: CGRect?
@@ -178,7 +168,6 @@ import ChiefPluginUI
     @ObservationIgnored private var replyReadOrder: [JSONText]
     @ObservationIgnored private let replyReadFileURL: URL?
 
-    enum Command { case settings(Bool), coordinator(CGRect?, Bool), position, visibility, shellScroll, settle }
     public init(replyReadFileURL: URL? = nil,
                 readingPanelMotion: NativeReadingPageMotion? = nil) {
         self.readingPanelMotion = readingPanelMotion
@@ -191,14 +180,13 @@ import ChiefPluginUI
         }.suffix(256))
         readReplies = Set(replyReadOrder)
     }
-    public var dockCovered: Bool { settingsOpen || flightActive }
+    public var dockCovered: Bool { settingsOpen }
     /// The resident Dock is available in Overview and ordinary Agent reading.
-    /// Settings and flights own their own surfaces.
     public var dockContentVisible: Bool {
         windowVisible && !dockCovered && (dockRouteVisible || inputOpen || dockInteractionVisible)
     }
-    public var interactionPaused: Bool { settingsOpen || flightActive || inputOpen }
-    public var canOpenSettings: Bool { overviewVisible && !flightActive }
+    public var interactionPaused: Bool { settingsOpen || inputOpen }
+    public var canOpenSettings: Bool { overviewVisible }
 
     /// Entrance belongs to the scene, so remounting or uncovering the Dock
     /// cannot reopen input over the resident character or a waiting notification.
@@ -274,7 +262,6 @@ import ChiefPluginUI
         }
         retainDraft(draft)
         setInputOpen(opensInput)
-        command?(.position)
     }
     func retireInputIdentity(generation: UUID) {
         // Reopening the same reader during its fold retains the draft and
@@ -334,7 +321,7 @@ import ChiefPluginUI
             cancelPendingTalkReading()
             retiringInput = nil; capsuleSealed = false; inputOpen = true
         }
-        else if inputOpen {
+        else {
             retiringInput = conversation.map(RetiringInput.conversation) ?? .composer
             inputOpen = false
             let foldDuration = readingPanelVisible ? NativeReadingPageTiming.duration : NativeMokuCapsuleLayout.overviewExpansionDuration
@@ -344,7 +331,6 @@ import ChiefPluginUI
                 self.retiringInput = nil
             }
         }
-        command?(.position)
     }
 
     /// Outside clicks leave bottom-Dock input mode; landing keeps its composer open.
@@ -399,7 +385,6 @@ import ChiefPluginUI
         settingsTransitioning = settingsSettle != nil
         settingsTransitionRequest += 1
         onSettingsOpenChange?(true)
-        command?(.settings(true))
     }
     public func closeSettings() {
         guard settingsOpen, !settingsClosing else { return }
@@ -408,20 +393,11 @@ import ChiefPluginUI
         settingsTransitionRequest += 1
         if settingsSettle == nil { finishSettingsTransition() }
     }
-    public func setCoordinatorFrame(_ rect: CGRect?, pending: Bool) {
-        coordinatorFrame = rect
-        command?(.coordinator(rect, pending))
-    }
-    public func setShellScrollOffset(_ offset: CGPoint) {
-        guard offset.x.isFinite, offset.y.isFinite, shellScrollOffset != offset else { return }
-        shellScrollOffset = offset
-        command?(.shellScroll)
-    }
-    public func settle() { settingsSettle?(); command?(.settle) }
+    public func settle() { settingsSettle?() }
     func setDockInteractionVisible(_ value: Bool, question: Bool) {
         if value { cancelConversationPreparation() }
         if value && !settingsOpen { talkPresentation.setPresented(false); cancelPendingTalkReading() }
-        dockInteractionVisible = value; dockInteractionIsQuestion = question; command?(.position)
+        dockInteractionVisible = value; dockInteractionIsQuestion = question
     }
     public func markReplyRead(_ key: JSONText) {
         guard !readReplies.contains(key) else { return }
@@ -450,8 +426,5 @@ import ChiefPluginUI
             talkPresentation.setPresented(false)
         }
         windowVisible = value
-    }
-    func dockViewport(in size: CGSize) -> CGRect {
-        dockVisibleViewport ?? CGRect(origin: .zero, size: size)
     }
 }

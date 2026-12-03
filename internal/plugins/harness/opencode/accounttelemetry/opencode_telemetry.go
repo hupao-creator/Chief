@@ -19,11 +19,6 @@ const goUsageURL = "https://opencode.ai/zen/go/v1/usage"
 const goUsageSource = "OpenCode Go GET /zen/go/v1/usage"
 const goPricesURL = "https://models.dev/api.json"
 
-type GoUsage struct {
-	Subscription string          `json:"subscription"`
-	Telemetry    json.RawMessage `json:"telemetry"`
-}
-
 func unavailableGo(note, availability string, now time.Time) json.RawMessage {
 	return jsonValue(object{"source": goUsageSource, "observedAt": now.UnixMilli(), "availability": availability, "plan": nil, "limitReached": nil, "windows": []any{}, "note": note})
 }
@@ -69,13 +64,13 @@ func NormalizeOpenCodeGoTelemetry(payload any, attribution []string, now time.Ti
 	return jsonValue(object{"source": goUsageSource, "observedAt": now.UnixMilli(), "availability": "available", "plan": nil, "limitReached": nil, "windows": windows, "note": "These are server-reported Go subscription windows for the selected credential. The usage endpoint alone does not expose the plan, Zen balance or paid-overflow setting; any separate Console facts are identified by their own source. Exhausted subscription windows do not establish exhaustion of free models or Zen balance; local generation costs are not an account balance."})
 }
 
-// ReadOpenCodeGoUsage never forwards a native secret until the effective provider
+// readOpenCodeGoUsage never forwards a native secret until the effective provider
 // endpoint is verified. Only the official EntitlementError establishes absence.
-func ReadOpenCodeGoUsage(ctx context.Context, host ClientOptions, baseURL, apiKey string) (GoUsage, error) {
+func readOpenCodeGoUsage(ctx context.Context, host ClientOptions, baseURL, apiKey string) (json.RawMessage, error) {
 	host = normalizeOptions(host)
-	unknown := func(note, status string) GoUsage { return GoUsage{"unknown", unavailableGo(note, status, host.Now())} }
+	unknown := func(note, status string) json.RawMessage { return unavailableGo(note, status, host.Now()) }
 	if err := ctx.Err(); err != nil {
-		return GoUsage{}, err
+		return nil, err
 	}
 	if !OfficialOpenCodeGoEndpoint(baseURL, true) {
 		return unknown("The effective native provider endpoint is not OpenCode Go. No Go credential was forwarded.", "unknown"), nil
@@ -85,27 +80,18 @@ func ReadOpenCodeGoUsage(ctx context.Context, host ClientOptions, baseURL, apiKe
 	}
 	status, payload, err := readJSON(ctx, host, goUsageURL, apiKey, 10*time.Second)
 	if ctx.Err() != nil {
-		return GoUsage{}, ctx.Err()
+		return nil, ctx.Err()
 	}
 	if err != nil {
 		return unknown("OpenCode Go usage request failed, timed out, or returned an invalid response. Account capacity remains unknown.", "error"), nil
 	}
 	if status == httpForbidden && text(record(record(payload)["error"])["type"]) == "EntitlementError" {
-		return GoUsage{"absent", unavailableGo("The selected credential has no OpenCode Go subscription entitlement. This does not report Zen balance or unlimited capacity.", "not_applicable", host.Now())}, nil
+		return unavailableGo("The selected credential has no OpenCode Go subscription entitlement. This does not report Zen balance or unlimited capacity.", "not_applicable", host.Now()), nil
 	}
 	if status < 200 || status >= 300 {
 		return unknown(fmt.Sprintf("OpenCode Go usage endpoint returned HTTP %d. Account capacity remains unknown.", status), "error"), nil
 	}
-	telemetry := NormalizeOpenCodeGoTelemetry(payload, OpenCodeGoAttributionKeys(apiKey), host.Now())
-	var value struct {
-		Availability string `json:"availability"`
-	}
-	_ = json.Unmarshal(telemetry, &value)
-	subscription := "unknown"
-	if value.Availability == "available" {
-		subscription = "present"
-	}
-	return GoUsage{subscription, telemetry}, nil
+	return NormalizeOpenCodeGoTelemetry(payload, OpenCodeGoAttributionKeys(apiKey), host.Now()), nil
 }
 
 const httpForbidden = 403
@@ -128,15 +114,14 @@ func ReadOpenCodeGoTelemetry(ctx context.Context, host ClientOptions, baseURL, a
 }
 func (reader *goTelemetryReader) read(ctx context.Context, baseURL, key string) (json.RawMessage, error) {
 	if !OfficialOpenCodeGoEndpoint(baseURL, true) || strings.TrimSpace(key) == "" || strings.TrimSpace(key) == "public" {
-		usage, err := ReadOpenCodeGoUsage(ctx, reader.host, baseURL, key)
-		return usage.Telemetry, err
+		return readOpenCodeGoUsage(ctx, reader.host, baseURL, key)
 	}
-	var usage GoUsage
+	var usage json.RawMessage
 	var prices goPrices
 	var usageErr, pricesErr error
 	var workers sync.WaitGroup
 	workers.Add(2)
-	go func() { defer workers.Done(); usage, usageErr = ReadOpenCodeGoUsage(ctx, reader.host, baseURL, key) }()
+	go func() { defer workers.Done(); usage, usageErr = readOpenCodeGoUsage(ctx, reader.host, baseURL, key) }()
 	go func() { defer workers.Done(); prices, pricesErr = reader.prices.read(ctx, reader.host) }()
 	workers.Wait()
 	if err := ctx.Err(); err != nil {
@@ -149,7 +134,7 @@ func (reader *goTelemetryReader) read(ctx context.Context, baseURL, key string) 
 		return nil, pricesErr
 	}
 	var snapshot object
-	if err := json.Unmarshal(usage.Telemetry, &snapshot); err != nil {
+	if err := json.Unmarshal(usage, &snapshot); err != nil {
 		return nil, err
 	}
 	snapshot["note"] = strings.Join([]string{text(snapshot["note"]), goBillingContext(prices)}, "\n")

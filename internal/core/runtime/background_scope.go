@@ -55,12 +55,7 @@ type boundConsumer struct {
 	owner plugin.BackgroundAgentRef
 }
 
-func (c boundConsumer) ServiceDraining() bool {
-	state, ok := c.LifecycleConsumer.(interface{ ServiceDraining() bool })
-	return ok && state.ServiceDraining()
-}
-
-func (c boundConsumer) Subscribe(ctx context.Context, listener func(plugin.LifecycleNotification), observe *plugin.PrivateSessionRef) (func(), error) {
+func (c boundConsumer) Subscribe(ctx context.Context, listener func(), observe *plugin.PrivateSessionRef) (func(), error) {
 	if observe != nil && (observe.Owner.PluginID != c.owner.PluginID || observe.Owner.AgentID != c.owner.AgentID || observe.Owner.Binding != c.owner.Binding) {
 		return nil, errors.New("cannot observe another background instance's session")
 	}

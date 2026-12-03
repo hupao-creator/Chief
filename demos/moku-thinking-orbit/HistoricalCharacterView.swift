@@ -22,8 +22,6 @@ struct HistoricalCharacterView: NSViewRepresentable {
     private var observers: [NSObjectProtocol] = []
     private var motion = true
     private var stopped = false
-    private(set) var frameCount = 0
-    var hasScheduledFrame: Bool { timer != nil }
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
     override init(frame: NSRect) {
@@ -41,10 +39,7 @@ struct HistoricalCharacterView: NSViewRepresentable {
 
     func configure(role: HistoricalResidentRole, content: HistoricalReasoningContent, motion: Bool) {
         self.motion = motion
-        animation.update(role: role, scope: "thinking-history", text: content.text, toolName: "read_file",
-            now: ProcessInfo.processInfo.systemUptime * 1000, active: visible,
-            sourceText: content.sourceText, sourceOffset: content.sourceOffset,
-            segmentKey: content.segmentKey, options: content.options)
+        animation.update(role: role, reasoning: content, now: ProcessInfo.processInfo.systemUptime * 1000, active: visible)
         needsDisplay = true
         updateVisibility()
     }
@@ -94,7 +89,6 @@ struct HistoricalCharacterView: NSViewRepresentable {
     }
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        frameCount += 1
         // Convert the original 640-unit paint sink back to its 400×310 study.
         // Scale the entire reference uniformly, including text and the safe eye bounds.
         let scale = min(bounds.width / 400, bounds.height / 310)

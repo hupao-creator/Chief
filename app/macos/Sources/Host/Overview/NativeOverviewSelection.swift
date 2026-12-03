@@ -2,7 +2,6 @@ import Darwin
 import Foundation
 import ChiefCore
 import ChiefPluginAPI
-import ChiefPluginUI
 
 public struct NativeOverviewTagSelection: Codable, Equatable, Sendable {
     public let tag: String
@@ -23,9 +22,6 @@ struct NativeOverviewApplicationEntry: Sendable {
     let visible: Bool
     let directoryOnly: Bool
     let coveredExecutions: [ApplicationExecutionRef]
-    init(json: JSONValue) throws {
-        try self.init(entry: .init(json: json))
-    }
     init(entry: ApplicationThreadCatalogEntry<JSONValue>) throws {
         self.entry = entry
         guard let presentation = entry.presentations.first(where: { $0.id == JSONText("mokusei.overview") }) else {

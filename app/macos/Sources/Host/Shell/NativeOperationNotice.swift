@@ -3,13 +3,12 @@ import SwiftUI
 public struct NativeOperationNotice<Content: View>: View {
     private let error: String?
     private let suppressed: Bool
-    private let onScroll: ((CGPoint) -> Void)?
     private let onDismiss: () -> Void
     private let content: Content
     @Environment(\.locale) private var locale
-    public init(error: String?, suppressed: Bool = false, onScroll: ((CGPoint) -> Void)? = nil,
+    public init(error: String?, suppressed: Bool = false,
                 onDismiss: @escaping () -> Void, @ViewBuilder content: () -> Content) {
-        self.error = error; self.suppressed = suppressed; self.onScroll = onScroll
+        self.error = error; self.suppressed = suppressed
         self.onDismiss = onDismiss; self.content = content()
     }
     public var body: some View {
@@ -24,6 +23,5 @@ public struct NativeOperationNotice<Content: View>: View {
                 .accessibilityIdentifier("operation-notice")
             }
         }
-        .onAppear { onScroll?(.zero) }
     }
 }

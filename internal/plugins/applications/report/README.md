@@ -114,8 +114,6 @@ Scope, evidence integrity, permissions, batch steering, references and write
 receipts remain agent/runtime responsibilities. Complete raw HTML and isolated
 page execution remain tool/reader contracts. Safe-area geometry and live light/dark
 theme adaptation remain host integration requirements. Report does not inject application-output-language or tool-field language rules.
-The shared runner requires the background environment capability for session
-lifecycle; Report does not read its output locale.
 
 A settings save that races configuration discovery causes re-resolution within
 the same batch attempt, without failure backoff. Existing idle-session reuse

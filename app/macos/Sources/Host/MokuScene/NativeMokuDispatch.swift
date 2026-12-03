@@ -1,19 +1,15 @@
 import Foundation
 import ChiefCore
-import ChiefPluginAPI
 
 /// Only public create_thread audit facts. Requested options describe the target;
 /// a successful result acknowledges a started Thread, never completed work.
 public struct NativeMokuDispatch: Equatable, Sendable {
     public enum Phase: Sendable { case dispatching, started, created, notCalled, uncertain, failed }
     public let harnessID: JSONText
-    public let prompt: String?
     public let model: String?
     public let thinking: String?
-    public let provider: String?
     public let phase: Phase
     public let threadID: String?
-    public let error: String?
 
     init?(operation: JSONValue, executionIsActive: Bool) {
         guard operation["name"]?.stringValue == "create_thread" else { return nil }
@@ -28,8 +24,8 @@ public struct NativeMokuDispatch: Equatable, Sendable {
             "Chief execution was interrupted during restart"
         ].contains(reason ?? "")
         self.init(target: arguments?["target"], pending: !completed && executionIsActive, startedID: startedID,
-                  status: receipt?["status"]?.stringValue ?? (interrupted ? "uncertain" : nil), child: Self.text(receipt?["threadId"]),
-                  prompt: arguments?["prompt"]?.stringValue, error: reason)
+                  status: receipt?["status"]?.stringValue ?? (interrupted ? "uncertain" : nil),
+                  child: Self.text(receipt?["threadId"]))
     }
 
     init?(conversation value: JSONValue, receipt: NativeMokuTargetReceipt?) {
@@ -37,15 +33,13 @@ public struct NativeMokuDispatch: Equatable, Sendable {
                   startedID: Self.text(value["startedThreadId"]), status: value["status"]?.stringValue, child: receipt?.threadID)
     }
 
-    private init?(target: JSONValue?, pending: Bool, startedID: String?, status: String?, child: String?, prompt: String? = nil, error: String? = nil) {
+    private init?(target: JSONValue?, pending: Bool, startedID: String?, status: String?, child: String?) {
         guard let target = target?.objectValue, target.count == 1, let selected = target.first,
               selected.value.objectValue != nil, Self.text(.string(selected.key)) != nil else { return nil }
         harnessID = selected.key
         let options = selected.value
-        self.prompt = prompt
         // Use the selected target's public fields without inventing defaults.
         model = Self.text(options["model"])
-        provider = Self.text(options["provider"])
         if let mode = Self.text(options["thinking"]?["mode"]) {
             thinking = mode == "effort" ? Self.text(options["thinking"]?["effort"]) : mode
         } else { thinking = nil }
@@ -56,7 +50,6 @@ public struct NativeMokuDispatch: Equatable, Sendable {
         else if status == "not-called" { phase = .notCalled }
         else { phase = .failed }
         threadID = startedID ?? child
-        self.error = phase == .failed ? error : nil
     }
 
     public func sentence(chinese: Bool) -> String {

@@ -109,7 +109,7 @@ func compact(v any) string {
 }
 func confirmationSchema(schema Map) bool { return stConfirmationSchema(schema) }
 
-func EncodeInteractionResponse(method string, p, interaction, response Map) (Map, string, error) {
+func EncodeInteractionResponse(p, interaction, response Map) (Map, string, error) {
 	a := str(response["actionId"])
 	valid := false
 	for _, v := range arr(interaction["actions"]) {

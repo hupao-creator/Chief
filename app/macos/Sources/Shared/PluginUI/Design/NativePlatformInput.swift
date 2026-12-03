@@ -8,12 +8,6 @@ import AppKit
         return [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
                 .otherMouseDown, .otherMouseUp].contains(event.type)
     }
-
-    public static func copyText(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
-
 }
 
 public extension View {

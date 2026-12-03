@@ -34,7 +34,6 @@ enum NativeOnboardingStep: Int, CaseIterable {
     @ObservationIgnored private(set) var handoffTimes: [HandoffPhase: UInt64] = [:]
     func markHandoff(_ phase: HandoffPhase) { handoffTimes[phase] = DispatchTime.now().uptimeNanoseconds }
 
-    var panelFrame = CGRect.zero
     var blocksWorkspace: Bool { !finished }
     var settings: NativeSettingsModel { workspace.settingsModel }
     var locale: DesktopLocale { workspace.locale }

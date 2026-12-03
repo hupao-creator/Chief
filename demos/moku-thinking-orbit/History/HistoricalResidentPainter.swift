@@ -13,10 +13,8 @@ struct HistoricalResidentContent {
 /// CoreText and CoreGraphics replace Canvas2D while retaining its authored
 /// 400 × 310 study-stage placement inside the 640-unit character surface.
 @MainActor enum HistoricalResidentPainter {
-    private static let bodyPath = MokuGeometry.path(MokuGeometry.buildShape(.circle, layout: .mark), tension: 0.82)
     private static let textFont = NSFont.systemFont(ofSize: 10)
     private static let toolFont = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
-    private static let replyFont = NSFont.systemFont(ofSize: 48.57)
     private final class CachedLine {
         let value: CTLine
         init(_ value: CTLine) { self.value = value }
@@ -42,15 +40,14 @@ struct HistoricalResidentContent {
         return result
     }
     private static func text(_ value: String, context: CGContext, font: NSFont,
-                             x: Double, y: Double, centered: Bool = false, middle: Bool = false) {
+                             x: Double, y: Double, centered: Bool = false) {
         let text = line(value, font: font)
         let width = CTLineGetTypographicBounds(text, nil, nil, nil)
         context.saveGState()
         context.translateBy(x: x - (centered ? width / 2 : 0), y: y)
         context.scaleBy(x: 1, y: -1)
         context.textMatrix = .identity
-        // Canvas's middle baseline is the midpoint of the font's em box.
-        context.textPosition = CGPoint(x: 0, y: middle ? -(font.ascender + font.descender) / 2 : 0)
+        context.textPosition = .zero
         CTLineDraw(text, context)
         context.restoreGState()
     }
@@ -63,8 +60,7 @@ struct HistoricalResidentContent {
     }
 
     static func paint(in context: CGContext, pose: HistoricalResidentPose, content: HistoricalResidentContent,
-                      blink: Double = 1, body: Bool = true, token: Bool = true, decorationOpacity: Double = 1,
-                      material: MokuBodyMaterial? = nil) {
+                      blink: Double) {
         let p = pose
         context.saveGState()
         context.scaleBy(x: 1 / 0.35, y: 1 / 0.35)
@@ -74,21 +70,19 @@ struct HistoricalResidentContent {
         context.translateBy(x: p["x"], y: p["y"])
         context.translateBy(x: 320, y: 300); context.rotate(by: p["angle"] * .pi / 180)
         context.scaleBy(x: p["sx"], y: p["sy"]); context.translateBy(x: -320, y: -300)
-        if body { MokuBodyMaterial.fill(bodyPath, in: context, material: material) }
+        MokuBodyMaterial.fill(MokuGeometry.bodyPath, in: context, material: nil)
         context.setFillColor(MokuGeometry.eyeColor.cgColor)
-        if body {
-            for side in ["l", "r"] {
-                context.saveGState()
-                context.translateBy(x: p[side + "x"], y: p[side + "y"])
-                context.rotate(by: p[side + "a"] * .pi / 180)
-                let w = max(1, p[side + "w"]), h = max(2, p[side + "h"] * blink * historicalResidentClamp(p["lid"]))
-                context.addPath(CGPath(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h),
-                                       cornerWidth: min(w, h) / 2, cornerHeight: min(w, h) / 2, transform: nil))
-                context.fillPath(); context.restoreGState()
-            }
+        for side in ["l", "r"] {
+            context.saveGState()
+            context.translateBy(x: p[side + "x"], y: p[side + "y"])
+            context.rotate(by: p[side + "a"] * .pi / 180)
+            let w = max(1, p[side + "w"]), h = max(2, p[side + "h"] * blink * historicalResidentClamp(p["lid"]))
+            context.addPath(CGPath(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h),
+                                   cornerWidth: min(w, h) / 2, cornerHeight: min(w, h) / 2, transform: nil))
+            context.fillPath(); context.restoreGState()
         }
         context.restoreGState()
-        if token && p["dotAlpha"] > 0.001 {
+        if p["dotAlpha"] > 0.001 {
             context.saveGState()
             context.translateBy(x: 88, y: 55); context.scaleBy(x: 0.35, y: 0.35)
             context.translateBy(x: p["x"], y: p["y"])
@@ -99,11 +93,6 @@ struct HistoricalResidentContent {
                 context.setStrokeColor(MokuGeometry.eyeColor.cgColor); context.setLineWidth(p["dotStroke"])
                 context.drawPath(using: .fillStroke)
             } else { context.fillPath() }
-            if p["replyAlpha"] > 0.001 {
-                context.setAlpha(historicalResidentClamp(p["dotAlpha"]) * historicalResidentClamp(p["replyAlpha"]))
-                context.setFillColor(NSColor.white.cgColor)
-                text("1", context: context, font: replyFont, x: p["dotX"] - 1.43, y: p["dotY"] - 2.86, centered: true, middle: true)
-            }
             context.restoreGState()
         }
         context.saveGState()
@@ -112,7 +101,7 @@ struct HistoricalResidentContent {
         for index in 0...2 {
             let key = "d\(index)"
             if p[key + "a"] <= 0.001 { continue }
-            context.setAlpha(historicalResidentClamp(p[key + "a"]) * decorationOpacity)
+            context.setAlpha(historicalResidentClamp(p[key + "a"]))
             context.setFillColor(color(p[key + "r"], p[key + "g"], p[key + "b"]))
             circle(context, x: p[key + "x"], y: p[key + "y"], radius: MokuRunningStory.dotRadius * max(0.05, p[key + "s"]))
             context.fillPath()
@@ -120,7 +109,7 @@ struct HistoricalResidentContent {
         context.restoreGState()
         if p["arcAlpha"] > 0.001 {
             context.saveGState()
-            let alpha = historicalResidentClamp(p["arcAlpha"]) * 0.7 * decorationOpacity
+            let alpha = historicalResidentClamp(p["arcAlpha"]) * 0.7
             context.translateBy(x: p["x"] * 0.35, y: p["y"] * 0.35 + p["arcOffset"])
             for glyph in content.glyphs {
                 let group = min(2, Int(floor(glyph.position * 3)))
@@ -147,7 +136,7 @@ struct HistoricalResidentContent {
         }
         if p["toolAlpha"] > 0.001 {
             context.saveGState()
-            context.setAlpha(historicalResidentClamp(p["toolAlpha"]) * decorationOpacity)
+            context.setAlpha(historicalResidentClamp(p["toolAlpha"]))
             context.translateBy(x: p["x"] * 0.35, y: p["y"] * 0.35 + p["toolOffset"])
             var name = content.toolName
             if measure(name, font: toolFont) > 108 {

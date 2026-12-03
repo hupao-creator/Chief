@@ -1,9 +1,7 @@
 // Restored from b478a1f0e; Electron design provenance and adaptations: ../README.md.
-@testable import ChiefUI
 import Foundation
 
 public enum HistoricalResidentStreamStyle: String, Sendable {
-    case direct
     case glide
     case soft
 }
@@ -15,7 +13,7 @@ struct HistoricalResidentGlyph: Sendable {
 }
 
 /// Source-position FIFO shared by the resident's circular and straight text.
-/// Source offsets count UTF-16 code units, matching JavaScript string offsets.
+/// Compare source prefixes by UTF-16 code unit, matching JavaScript string offsets.
 struct HistoricalResidentText: Sendable {
     private struct Glyph: Sendable {
         var value: String
@@ -23,9 +21,8 @@ struct HistoricalResidentText: Sendable {
     }
 
     private var input = ""
-    private var inputOffset = 0
     private var segment: String?
-    private var mode: HistoricalResidentStreamStyle = .direct
+    private var mode: HistoricalResidentStreamStyle = .glide
     private var pending = [String]()
     private var glyphs = [Glyph]()
     private var boundaries = [0.0]
@@ -39,45 +36,28 @@ struct HistoricalResidentText: Sendable {
     init() {}
 
     mutating func update(
-        text: String,
-        sourceText: String? = nil,
-        sourceOffset: Int = 0,
-        segmentKey: String,
+        content: HistoricalReasoningContent,
         mode: HistoricalResidentStreamStyle,
         length: Double,
         now: Double,
         measure: (String) -> Double
     ) {
-        let nextInput = sourceText ?? text
-        let sameSegment = segment.map { $0.utf16.elementsEqual(segmentKey.utf16) } ?? false
+        let nextInput = content.sourceText
+        let sameSegment = segment.map { $0.utf16.elementsEqual(content.segmentKey.utf16) } ?? false
         if sameSegment && nextInput.utf16.elementsEqual(input.utf16)
-            && sourceOffset == inputOffset && mode == self.mode && length == self.length {
+            && mode == self.mode && length == self.length {
             return
         }
 
-        let end = inputOffset + (input as NSString).length
-        let nextEnd = sourceOffset + (nextInput as NSString).length
-        let overlapStart = max(sourceOffset, inputOffset)
-        let overlapEnd = min(end, nextEnd)
-        let continuous = sourceOffset <= end && nextEnd >= end && Self.sameSlice(
-            input, from: overlapStart - inputOffset, to: overlapEnd - inputOffset,
-            nextInput, from: overlapStart - sourceOffset, to: overlapEnd - sourceOffset
-        )
-        let reset = !sameSegment || !continuous
-        let resume = self.mode == .direct && mode != .direct
-        let latest = text.map(String.init)
+        let end = input.utf16.count
+        let reset = !sameSegment || !nextInput.utf16.starts(with: input.utf16)
+        let latest = content.text.map(String.init)
         latestCount = latest.count
         self.length = length
         target = (length + min(length, latest.reduce(0) { $0 + measure($1) + 1.3 })) / 2
         self.mode = mode
 
-        if mode == .direct || (resume && !reset) {
-            pending = []
-            glyphs = latest.map { Glyph(value: $0, born: -.infinity) }
-            trailingSpace = nextInput.unicodeScalars.last.map(Self.isWhitespace) ?? false
-            measureGlyphs(measure)
-            offset = target
-        } else if reset {
+        if reset {
             pending = []
             glyphs = []
             width = 0
@@ -88,17 +68,15 @@ struct HistoricalResidentText: Sendable {
             offset = max(width, (length + width) / 2)
             feed(now: now, measure: measure)
         } else {
-            append((nextInput as NSString).substring(from: end - sourceOffset))
+            append((nextInput as NSString).substring(from: end))
             feed(now: now, measure: measure)
         }
 
         input = nextInput
-        inputOffset = sourceOffset
-        segment = segmentKey
+        segment = content.segmentKey
     }
 
     mutating func advance(dt: Double, now: Double, measure: (String) -> Double) {
-        guard mode != .direct else { return }
         let obsolete = max(0, min(glyphs.count, glyphs.count + pending.count - latestCount))
         let destination = obsolete > 0 ? min(target, width - boundaries[1]) : target
         let distance = destination - offset
@@ -172,16 +150,6 @@ struct HistoricalResidentText: Sendable {
         } else {
             pending.append(contentsOf: Self.trimWhitespace(addition, fromStart: true).map(String.init))
         }
-    }
-
-    /// String equality in the source compares code units, not canonical Unicode forms.
-    private static func sameSlice(
-        _ lhs: String, from lhsStart: Int, to lhsEnd: Int,
-        _ rhs: String, from rhsStart: Int, to rhsEnd: Int
-    ) -> Bool {
-        let left = lhs.utf16.dropFirst(lhsStart).prefix(lhsEnd - lhsStart)
-        let right = rhs.utf16.dropFirst(rhsStart).prefix(rhsEnd - rhsStart)
-        return left.elementsEqual(right)
     }
 
     /// ECMAScript's whitespace set differs from Foundation's whitespace classes.

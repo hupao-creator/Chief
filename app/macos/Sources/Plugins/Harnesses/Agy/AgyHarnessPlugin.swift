@@ -12,7 +12,6 @@ public struct AgyOverview {
 public struct AgyHarnessPlugin: HarnessPlugin {
     public init() {}
     public let descriptor = HarnessPluginDescriptor(id: "agy", displayName: "Antigravity",
-        threadCapabilities: .init(instructions: false, threadContext: false, sendContext: true, toolModes: []),
         installationGuide: URL(string: "https://antigravity.google/docs/getting-started?tab=cli"))
     private static let artwork: (image: NSImage, source: String) = {
         guard let url = NativeResources.bundle.url(forResource: "Antigravity", withExtension: "png"),
@@ -71,7 +70,7 @@ public struct AgyHarnessPlugin: HarnessPlugin {
                              openThread: @escaping () -> Void) -> some View {
         let execution = input.thread.observation.latestExecution
         return HarnessThreadCard(identity: .init(title: input.thread.title.string,
-            harness: .init(brandKey: "agy", label: "Antigravity", logoSource: logoSource),
+            harness: .init(label: "Antigravity", logoSource: logoSource),
             model: input.thread.settings["model"]?.stringValue, runtime: execution.map { .init(startedAt: $0.startedAt, endedAt: $0.finishedAt) },
             excerpt: projection.excerpt), presentation: projection.card, status: threadCardStatus(input.thread.observation),
             completedAt: execution?.finishedAt, emoji: nil, harnessLogo: AnyView(logo(size: 12)),

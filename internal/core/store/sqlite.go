@@ -191,7 +191,6 @@ func (d *database) readMeta(data *snapshotData) error {
 		return ErrInvalidState
 	}
 	data.revision = uint64(s.Integer(1))
-	data.eventRevision = data.revision
 	data.lifecycleRevision = data.revision
 	row, err = s.Step()
 	if err != nil {

@@ -83,7 +83,7 @@ enum NativeStreamingPageMetrics {
         for (index, block) in blocks.enumerated() {
             let previous = index > 0 ? blocks[index - 1] : precedingBlock
             total += headingTopPadding(for: block, previous: previous, compact: compact, fontSize: fontSize)
-            total += height(of: block, width: width, fontSize: fontSize, compact: compact)
+            total += height(of: block, width: width, fontSize: fontSize)
             if index < blocks.count - 1 || !isFinal {
                 total += bottomMargin(block, fontSize: fontSize, compact: compact)
             }
@@ -91,7 +91,7 @@ enum NativeStreamingPageMetrics {
         return total
     }
 
-    static func height(of block: MarkdownBlock, width: CGFloat, fontSize: CGFloat, compact: Bool) -> CGFloat {
+    static func height(of block: MarkdownBlock, width: CGFloat, fontSize: CGFloat) -> CGFloat {
         switch block {
         case .paragraph(let spans):
             return textHeight(spans, width: width, fontSize: fontSize, weight: 400,

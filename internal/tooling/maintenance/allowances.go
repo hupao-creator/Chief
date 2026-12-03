@@ -24,12 +24,10 @@ type AllowanceOptions struct {
 	CodePath   string
 	DocsPath   string
 	VerifiedAt string
-	HTTP       *http.Client
 }
 type AllowanceResult struct {
-	Output   string `json:"output"`
-	Revision string `json:"revision"`
-	Models   int    `json:"models"`
+	Revision string
+	Models   int
 }
 type MonthlyAllowance struct {
 	Go     float64 `json:"go"`
@@ -155,15 +153,11 @@ func UpdateAllowances(ctx context.Context, options AllowanceOptions) (AllowanceR
 	if options.CodePath != "" && ref == "dev" {
 		return AllowanceResult{}, errors.New("local source fixtures require a pinned commit SHA")
 	}
-	client := options.HTTP
-	if client == nil {
-		client = &http.Client{}
+	client := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errors.New("official source redirects are disabled")
+		},
 	}
-	copy := *client
-	copy.CheckRedirect = func(*http.Request, []*http.Request) error {
-		return errors.New("official source redirects are disabled")
-	}
-	client = &copy
 	read := func(url string) ([]byte, error) {
 		bounded, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
@@ -270,5 +264,5 @@ func UpdateAllowances(ctx context.Context, options AllowanceOptions) (AllowanceR
 	if err = maintenanceAtomicWrite(output, append(body, '\n')); err != nil {
 		return AllowanceResult{}, err
 	}
-	return AllowanceResult{Output: output, Revision: revision, Models: len(snapshot.Models)}, nil
+	return AllowanceResult{Revision: revision, Models: len(snapshot.Models)}, nil
 }

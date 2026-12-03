@@ -224,7 +224,7 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 		reader.committedAt = committedAt
 		reader.commandID = commandID
 		reader.source = source
-		output, e := definition.Reduce(model.CloneRaw(input), plugin.TransactionContext{Owner: domainOwner(owner), Records: reader, Capabilities: h.snapshotCapabilities(snap, definition.Requires, reader.IssueScope), CommandID: commandID, CommittedAt: committedAt, AllocateID: func(localKey string) string { return stableID(commandID, localKey) }})
+		output, e := definition.Reduce(model.CloneRaw(input), plugin.TransactionContext{Owner: domainOwner(owner), Records: reader, Capabilities: h.snapshotCapabilities(snap, definition.Requires, reader.IssueScope), AllocateID: func(localKey string) string { return stableID(commandID, localKey) }})
 		if e != nil {
 			return e
 		}

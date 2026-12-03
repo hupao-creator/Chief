@@ -4,17 +4,18 @@ import ChiefPluginAPI
 
 struct BrowserSelection {
     let value: JSONValue
-    let rect: CGRect
-    let viewport: CGSize
     init(_ value: JSONValue) throws {
         guard let kind = value["kind"]?.stringValue, ["element", "region"].contains(kind),
               let rectangle = value["rect"], let viewport = value["viewport"] else { throw PluginContractError("无效的网页选区") }
-        func number(_ object: JSONValue, _ key: String, positive: Bool = false) throws -> Double {
+        func validateDimension(_ object: JSONValue, _ key: String, positive: Bool = false) throws {
             guard let n = object[key]?.numberValue, n.isFinite, n >= 0, n <= 100_000, !positive || n > 0 else { throw PluginContractError("无效的网页选区尺寸") }
-            return n
         }
-        rect = try CGRect(x: number(rectangle, "x"), y: number(rectangle, "y"), width: number(rectangle, "width", positive: true), height: number(rectangle, "height", positive: true))
-        self.viewport = try CGSize(width: number(viewport, "width", positive: true), height: number(viewport, "height", positive: true))
+        try validateDimension(rectangle, "x")
+        try validateDimension(rectangle, "y")
+        for key in ["width", "height"] {
+            try validateDimension(rectangle, key, positive: true)
+            try validateDimension(viewport, key, positive: true)
+        }
         guard ["scrollX", "scrollY"].allSatisfy({ viewport[$0]?.numberValue?.isFinite == true }) else { throw PluginContractError("无效的网页滚动位置") }
         if let selector = value["selector"]?.stringValue, selector.utf16.count > 4096 { throw PluginContractError("网页选择器过长") }
         if let text = value["text"]?.stringValue, text.utf16.count > 4000 { throw PluginContractError("网页选区文本过长") }

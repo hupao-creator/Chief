@@ -32,8 +32,6 @@ public struct NativeOverviewContentRect: Codable, Equatable, Sendable {
         self.width = width
         self.height = height
     }
-
-    public static let zero = Self(left: 0, top: 0, width: 0, height: 0)
 }
 
 public struct NativeOverviewViewport: Equatable, Sendable {

@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import Observation
-import ChiefPluginAPI
 import ChiefPluginUI
 
 /// The page and programmatic navigation share the same section and close gate.
