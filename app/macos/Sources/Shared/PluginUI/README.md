@@ -1377,14 +1377,16 @@ is added. Readers derive their available width/height from the inset viewport.
 
 ### Thread document spacing
 
-`HarnessMessageTimeline` uses one vertical document inset for both ends, including
+`HarnessMessageTimeline` uses one base vertical document inset for both ends, including
 history/unavailable pages and execution presentations. The inset selection uses
 explicit `contentTopInset` (12pt for Agent detail and execution), otherwise
 94pt under reading navigation, or 24/28/44pt for widths >=1024 / <=540 / between.
 Despite its name, the explicit top override applies to both document edges.
-The streaming Markdown page capacity subtracts this inset twice from the current
-viewport height; resize, sidebar changes and content growth use the same layout
-proposal rather than a cached height.
+The Super Thread related execution adds 20pt at the top and the reading panel's
+22pt bottom clearance at the bottom, inside the document. The timeline measures
+the full scrollable height, including these insets, for edge gestures and following
+new content. Streaming Markdown page capacity subtracts the document's actual
+top and bottom insets from the current viewport height.
 
 Measure spacing from the **layout bounds**, not emoji/font ink: at scroll start,
 from the viewport top to the first document element (normally the heading emoji);
@@ -1418,7 +1420,8 @@ scrolling, launcher and dismissal ownership remain unchanged. Report uses the
 balanced viewport argument with an 8pt top inset; its related-execution reader
 retains its own page-stack spacing.
 
-No mounted viewport correctness replay is configured in this source tree.
+The [mounted related-execution replay](../../../../../demos/execution-overscroll/README.md#super-thread-关联执行回放)
+measures its scrollable bottom clearance.
 
 The later live Sidecard alignment was reviewed against the source geometry and
 checked with Swift parsing and lint; its rendered scroll limits and interactions

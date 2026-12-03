@@ -241,6 +241,17 @@ private struct ReportDocument: NSViewRepresentable {
         for top in [false, true] {
             try await checkEdgeDwell(in: window, scroll: long, top: top)
             observations.append(["scenario": "\(top ? "top" : "bottom") dwell rejects arrival, inertia and an early fresh contact"])
+            if !top && !singleSource {
+                guard let row = reader.markers.allObjects.first(where: {
+                    $0.id == runs[3].id && $0.enclosingScrollView === long
+                }) else { throw ReplayError(description: "Missing final row layout") }
+                let clip = long.contentView
+                let gap = row.convert(row.bounds, to: nil).minY - clip.convert(clip.bounds, to: nil).minY
+                observations.append(["scenario": "related execution bottom clearance", "gapPt": gap,
+                                     "offset": clip.bounds.minY, "bottom": Reader.limits(of: clip).upperBound])
+                try await captureWindow(window, to: evidence.appendingPathComponent("report-bottom.png"))
+                try require(abs(gap - 34) <= 1, "Expected 34pt after the final execution row, measured \(gap)pt")
+            }
         }
         try await armRapidPull(in: window, scroll: long, top: true, target: 0)
         observations.append(["scenario": "rapid outward pull at the top opens the previous run in this Thread"])

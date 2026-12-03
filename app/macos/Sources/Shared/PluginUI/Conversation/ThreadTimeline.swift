@@ -245,6 +245,10 @@ public struct HarnessMessageTimeline: View {
         let visible = visibleRows
         ScrollViewReader { proxy in
             GeometryReader { bounds in
+                let inset = readingVerticalInset(bounds.size.width)
+                let topInset = inset + (relatedExecution ? 20 : 0)
+                // The related reader scrolls the panel's bottom clearance with its document.
+                let bottomInset = inset + (relatedExecution ? NativeGeometry.readingPanelBottomInset : 0)
                 NativeScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id(TimelineEdge.top)
@@ -286,11 +290,11 @@ public struct HarnessMessageTimeline: View {
                     }
                     .nativeThreadDocumentMargins(standard: bounds.size.width <= 540 ? 18 : 32,
                                                 viewportWidth: bounds.size.width)
-                    .padding(.vertical, readingVerticalInset(bounds.size.width))
-                    .padding(.top, relatedExecution ? 20 : 0)
+                    .padding(.top, topInset)
+                    .padding(.bottom, bottomInset)
                     .frame(maxWidth: .infinity)
                     .coordinateSpace(name: "thread-timeline-content")
-                    .environment(\.nativeReadingPageCapacity, readingPageCapacity(bounds.size))
+                    .environment(\.nativeReadingPageCapacity, max(0, bounds.size.height - topInset - bottomInset))
                     .nativeVimCommands(relatedExecution ? .source : .thread, active: !suspended && vimReaderActive) { command in
                         guard case let .scroll(movement) = command else { return false }
                         let maximum = max(0, geometry.height - geometry.viewport)
@@ -512,13 +516,6 @@ public struct HarnessMessageTimeline: View {
         withTransaction(transaction) { position.scrollTo(edge: .bottom) }
     }
     private func localize(_ value: String) -> String { NativePluginLocalization.localize(value, locale: locale) }
-
-    /// One page is the content height actually visible under the timeline's
-    /// symmetric document insets. A taller page would not be visible as a
-    /// whole when it flushes; resizing must update padding and capacity together.
-    private func readingPageCapacity(_ size: CGSize) -> CGFloat {
-        max(0, size.height - 2 * readingVerticalInset(size.width))
-    }
 
     private func readingVerticalInset(_ width: CGFloat) -> CGFloat {
         contentTopInset ?? (readingNavigation != nil ? 94 : width >= 1024 ? 24 : width <= 540 ? 28 : 44)

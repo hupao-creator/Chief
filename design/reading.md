@@ -174,8 +174,12 @@ and the Sidecard aperture together. A selected execution waits for
 scoped content and Markdown readiness, then fades one retained host over 200ms.
 Hidden controls/accessibility cannot act. Streaming/retry does not replay the
 entrance; unavailable/error content admits as readable content.
-The referenced execution timeline adds 20pt of top padding inside its scrolling
-document. The floating Back control stays anchored to the sidecard viewport.
+The referenced execution timeline adds 20pt above its standard document inset
+and 22pt below it, both inside the scrollable document. The bottom clearance
+uses the same spacing as the ordinary execution Sidecard's fixed bottom chrome.
+At the scroll limit this leaves 34pt below the final row with the standard
+12pt inset. Short executions stay top aligned. The floating Back control stays
+anchored to the sidecard viewport.
 
 In a related reader, the same gentle or brisk pull at the top or bottom previews the previous or
 next readable execution in the displayed Thread’s contents. This works even

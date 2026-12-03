@@ -946,6 +946,12 @@ same timeline fixture using its standard document padding. The heading starts
 the start. The padding travels with the document, and the Back button and
 left-hand Report stay in place throughout.
 
+The [related-list fixture replay](../../demos/execution-overscroll/README.md#super-thread-关联执行回放)
+also opens a long execution from the mounted list and scrolls to rest at the
+bottom. It measures 34pt of document clearance below the final row, within 1pt,
+and captures the window at rest. The short execution must fit without vertical
+scroll travel and still support the edge gesture.
+
 To check the [Dock return](../../design/composer.md#geometry-and-surfaces), type a
 draft beneath the selected execution. Record the window while clicking the
 upper-left **Close Super Thread** on the report. Measure the center and width
