@@ -322,6 +322,11 @@ keeps its own draft and focus.
 
 ### Overview filters on Report Close
 
+The offscreen Agent and Report recorders declare `LSUIElement` in their signed
+temporary bundles. LaunchServices registers them as accessory apps on startup.
+The recordings check that the same application owns the foreground at the end
+and that the recorder itself stayed inactive.
+
 Build the runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`.
 The replay uses standard motion. It tags a completed Inbox task, creates a Super Thread and opens
 its related list in a 1280 × 820 pt native workspace. It presses the Report’s

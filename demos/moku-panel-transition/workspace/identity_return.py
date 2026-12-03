@@ -25,7 +25,7 @@ def capture(output):
             print(json.dumps({"event": event, **details}), file=stream)
 
     session = Session(runtime, output, uuid.uuid4().hex, log)
-    replay = NativeReplay(ROOT, "IdentityReturn", "com.chief.replay.identity-return")
+    replay = NativeReplay(ROOT, "IdentityReturn", "com.chief.replay.identity-return", accessory=True)
     try:
         replay.compile([Path(__file__).with_name("ReadingPanelClose.swift"), Path(__file__).with_name("IdentityReturn.swift"), DEMO / "CollapseCapture.swift"])
         save(output / "build.json", {**build, "captureHostSHA256": sha256(replay.executable)})

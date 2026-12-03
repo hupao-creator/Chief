@@ -85,7 +85,7 @@ def capture(runtime, output, scenarios):
             print(json.dumps({"event": event, **details}), file=events)
 
     session = Session(runtime, output, uuid.uuid4().hex, log)
-    replay = NativeReplay(ROOT, "ReportFollowup", "com.chief.replay.offscreen-report")
+    replay = NativeReplay(ROOT, "ReportFollowup", "com.chief.replay.offscreen-report", accessory=True)
     reference = {}
     try:
         workspace = Path(__file__).parent

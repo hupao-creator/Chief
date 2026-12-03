@@ -2,6 +2,27 @@ import AppKit
 import ChiefPluginAPI
 @testable import ChiefPluginUI
 
+/// Watch the recording app as well as the foreground owner: a transient
+/// activation can return focus before the final owner comparison.
+@MainActor final class ReadingReplayForeground: NSObject {
+    private let owner: pid_t?
+    private var activated = false
+    var unchanged: Bool {
+        owner != nil && !activated && owner == NSWorkspace.shared.frontmostApplication?.processIdentifier
+    }
+
+    init(watching app: NSApplication) {
+        owner = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        super.init()
+        activated = app.activationPolicy() != .accessory || app.isActive
+            || owner == ProcessInfo.processInfo.processIdentifier
+        NotificationCenter.default.addObserver(self, selector: #selector(didActivate(_:)),
+            name: NSApplication.didBecomeActiveNotification, object: app)
+    }
+
+    @objc private func didActivate(_ notification: Notification) { activated = true }
+}
+
 @MainActor func pressReadingPanelClose(in window: NSWindow, identifier: String) throws {
     func anchor(_ view: NSView) -> NSView? {
         if view.identifier?.rawValue == identifier { return view }

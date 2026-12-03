@@ -14,9 +14,9 @@ private final class ReportReplayPanel: NSPanel {
 @main @MainActor enum ReportFollowup {
     static func main() {
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        let foreground = ReadingReplayForeground(watching: app)
         Task {
-            do { try await capture() }
+            do { try await capture(foreground: foreground) }
             catch { print("Report follow-up failed:", error); exit(1) }
             app.terminate(nil)
         }
@@ -39,7 +39,7 @@ private final class ReportReplayPanel: NSPanel {
         return nil
     }
 
-    static func capture() async throws {
+    static func capture(foreground: ReadingReplayForeground) async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
         guard args.count == 6, let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
@@ -49,7 +49,6 @@ private final class ReportReplayPanel: NSPanel {
         guard profile.lastPathComponent == "profile", profile.deletingLastPathComponent().lastPathComponent.hasPrefix("me2e-") else {
             throw PluginContractError("Expected a private e2e workspace")
         }
-        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let preferences = DesktopPreferences(directory: profile)
         try preferences.setOnboardingCompleted(true)
         let model = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: profile)),
@@ -85,7 +84,7 @@ private final class ReportReplayPanel: NSPanel {
             default:
                 throw PluginContractError("Unknown Report scenario " + args[5])
             }
-            guard foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier else {
+            guard foreground.unchanged else {
                 throw PluginContractError("Foreground application changed")
             }
             return
@@ -124,7 +123,7 @@ private final class ReportReplayPanel: NSPanel {
         try await Task.sleep(for: .seconds(1))
         record("result settled")
         try await movie.finish()
-        let sameForeground = foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let sameForeground = foreground.unchanged
         let observations: [String: Any] = ["foregroundUnchanged": sameForeground, "reportStayedOpen": host.selected == report,
             "points": [panel.frame.width, panel.frame.height], "backingScale": panel.backingScaleFactor, "events": events,
             "windowFrame": [panel.frame.minX, panel.frame.minY, panel.frame.width, panel.frame.height]]

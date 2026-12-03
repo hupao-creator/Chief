@@ -14,9 +14,9 @@ import SwiftUI
 
     static func main() {
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        let foreground = ReadingReplayForeground(watching: app)
         Task {
-            do { try await capture() }
+            do { try await capture(foreground: foreground) }
             catch { print("Identity return failed:", error); exit(1) }
             app.terminate(nil)
         }
@@ -39,7 +39,7 @@ import SwiftUI
         return nil
     }
 
-    static func capture() async throws {
+    static func capture(foreground: ReadingReplayForeground) async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
         guard args.count == 3, let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
@@ -49,7 +49,6 @@ import SwiftUI
         guard profile.lastPathComponent == "profile", profile.deletingLastPathComponent().lastPathComponent.hasPrefix("me2e-") else {
             throw PluginContractError("Expected an isolated e2e profile")
         }
-        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let preferences = DesktopPreferences(directory: profile)
         try preferences.setOnboardingCompleted(true)
         let model = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: profile)),
@@ -111,7 +110,7 @@ import SwiftUI
             }
             func saveObservations(failure: String? = nil) throws {
                 var result: [String: Any] = ["events": events, "foregroundUnchanged":
-                    foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                    foreground.unchanged,
                     "scenePoints": [view.frame.width, view.frame.height], "backingScale": panel.backingScaleFactor]
                 if let failure { result["failure"] = failure }
                 try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
@@ -156,7 +155,7 @@ import SwiftUI
             }
             try await movie.finish()
             let resting = scene.capsuleFrame
-            let sameForeground = foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let sameForeground = foreground.unchanged
             guard sameForeground, resting.width == 168, abs(resting.midX - view.bounds.midX) < 1,
                   host.dockDraft !== draft, host.dockDraft.text.isEmpty else {
                 let failure = "Overview handoff: foreground unchanged=\(sameForeground), frame=\(resting), "
