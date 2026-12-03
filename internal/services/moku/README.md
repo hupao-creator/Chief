@@ -5,11 +5,11 @@ Chief is the assistant’s display and prompt identity. The implementation uses
 
 [coordinator.go](coordinator.go) owns Moku's conversation, admission queue, saved/applied execution configuration and native handle. [ports.go](ports.go) declares injected Runtime capabilities. Ordinary tasks remain Runtime-owned; Moku coordinates them through admitted tools and lifecycle facts.
 
-Startup recovery prepares native configuration without reserving the settings
-admission gate. Runtime verifies the captured source and settings revision before
-applying it, so slow catalog discovery does not block a prompt save and a newer
-edit wins a recovery race. User input retains the full admission gate through
-native acknowledgment; recovery itself never submits a task.
+Startup restores the owner of surviving work. An idle conversation keeps its
+saved owner until the next eligible input. Recovery runs outside the settings
+admission gate. Runtime verifies the captured source and settings revision
+before applying a configuration. User input retains the admission gate through
+its admission callback. Historical input has a separate native delivery receipt.
 The coordinator's serial queue observes cancellation while waiting, so abandoned
 inputs release their claims before a slow owner finishes.
 Cancellation of a waiter does not interrupt the admitted owner.
@@ -27,6 +27,27 @@ settings, instructions and context once when Core confirms that no input was
 consumed. This covers typed, lifecycle-event and durable outbox inputs. An exact
 native `ErrExecutionEnded` can provide that guarantee; wrapped or uncertain
 native failures cannot authorize replay or clear an uncertain outbox attempt.
+
+## Changing the coordinating Harness
+
+The first effective input for a replacement owner can carry recent admitted
+user messages, successful Talk replies, and settled `create_thread` and
+`send_to_thread` facts. The Runtime reads the host transcript of the retained
+Chief owners in conversation order. A complete user row without an execution
+ID or a saved resend payload is the admitted user record in older Alpha
+profiles. A host startup failure carries its saved resend payload and no
+execution ID. Its input stays with the failed owner. Dispatch outcomes keep the target and
+execution identities where known. An interrupted legacy operation can have an
+unknown outcome. These records describe prior work and authorize no new action.
+
+The conversation reader, original attachment ownership, tool receipts and
+pending interactions keep their existing owner identities. The new owner starts
+with an empty native session on a cross-Harness switch, including a switch
+back. It receives attachment names from earlier messages. The current request
+uses its own retained files, directory hints, report-source lookup and exclusive
+tools. Clearing Chief history also removes previous owners from the handoff.
+[Wire contract](../../core/plugin/README.md#role-history-on-a-native-input) ·
+[Runtime property](../../../tools/verification/pbt/runtime/role_handoff_property_test.go)
 
 ## Tools and creation
 

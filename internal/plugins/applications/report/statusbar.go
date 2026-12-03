@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"sort"
 
+	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
 
@@ -18,6 +20,9 @@ type Statusbar struct {
 }
 
 func registerStatusbarQuery(registry plugin.Registry) error {
+	if err := registerHandoffReferences(registry); err != nil {
+		return err
+	}
 	return registry.Query(plugin.QueryDefinition{
 		Operation: operation("report.statusbar", typedContract[struct{}]("report.statusbar.input", nil, nil), typedContract[Statusbar]("report.statusbar.output", []string{"scope", "revision", "unassignedThreads"}, nil)),
 		Audience:  plugin.QueryAudience{Background: true},
@@ -60,4 +65,65 @@ func registerStatusbarQuery(registry plugin.Registry) error {
 			return json.Marshal(status)
 		},
 	})
+}
+
+// Resolve saved document references through the binding index of this exact
+// snapshot. The Thread index finds candidates; only a matching execution in
+// both the actual report and this slot's delivered events proves a reference.
+type handoffReferenceInput struct {
+	Executions []model.ExecutionRef `json:"executions"`
+}
+
+func registerHandoffReferences(registry plugin.Registry) error {
+	input := typedContract[handoffReferenceInput]("report.handoff-references.input", []string{"executions"}, func(v *handoffReferenceInput) error {
+		if len(v.Executions) > 2*plugin.RoleHistoryLimit {
+			return errors.New("too many Report history references")
+		}
+		return nil
+	})
+	return registry.Query(plugin.QueryDefinition{Operation: operation("report.handoff-references", input, typedContract[[]plugin.RoleDocumentRef]("report.handoff-references.output", nil, nil)), Audience: plugin.QueryAudience{Background: true}, Read: func(raw json.RawMessage, ctx plugin.ReadContext) (json.RawMessage, error) {
+		scope, err := reportScope(ctx.Owner)
+		if err != nil {
+			return nil, err
+		}
+		var input handoffReferenceInput
+		if err := model.Unmarshal(raw, &input); err != nil {
+			return nil, err
+		}
+		refs := []plugin.RoleDocumentRef{}
+		seen := map[string]bool{}
+		delivered := map[model.ExecutionRef]bool{}
+		for _, source := range input.Executions {
+			delivered[source] = true
+		}
+		for i := len(input.Executions) - 1; i >= 0 && len(refs) < 8; i-- {
+			ids, err := ctx.Records.LookupIDs(CollectionID, bindingIndex, input.Executions[i].Thread.ThreadID)
+			if err != nil {
+				return nil, err
+			}
+			for _, id := range ids {
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+				record, value, err := requireRecord(id, ctx.Records)
+				if err != nil {
+					return nil, err
+				}
+				if value.Scope != scope {
+					continue
+				}
+				for _, source := range value.RelatedExecutions {
+					if delivered[source] {
+						refs = append(refs, plugin.RoleDocumentRef{ID: id, Revision: record.Revision, ThreadID: source.Thread.ThreadID, ExecutionID: source.ExecutionID})
+						break
+					}
+				}
+				if len(refs) == 8 {
+					break
+				}
+			}
+		}
+		return json.Marshal(refs)
+	}})
 }

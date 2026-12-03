@@ -307,6 +307,22 @@ history and cannot substitute for successful-execution evidence.
 
 ## Coordination state lifetime
 
+Chief's active owner and each directory's Super Thread private slot have
+independent handoff generations. SQLite stores the pending transition with
+the owner replacement, the attempted native write with its unique attempt ID,
+and any confirmed Report event IDs with the matching generation. The old
+Chief owner keeps its transcript, file access and tool receipts. Tag reads
+the current scoped statusbar on each admitted batch. History clearing removes
+the continuation records in the same transaction as the sessions.
+[Chief conversation](../../services/moku/README.md#changing-the-coordinating-harness) · [Report evidence](../../plugins/applications/report/README.md#evidence-across-harness-switches)
+
+Cold native open checks the persisted account and storage fingerprint, including
+recovery of a running execution or pending approval. A missing Alpha fingerprint
+with retained native state also requires a fresh binding. When the old account
+is unavailable, a foreground execution with no independent native background
+work can settle locally as interrupted. An outstanding independent background
+process keeps its original owner for cleanup. [Recovery property](../../../tools/verification/pbt/runtime/handoff_delivery_property_test.go)
+
 Command locks count both holders and waiters. Only the final lease release
 removes a lock, so deleting a thread cannot split concurrent callers across two
 command gates. Cancellation gates retain live-session identity and pending send claims;

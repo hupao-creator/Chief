@@ -262,7 +262,19 @@ func TestMokuConversationProperties(t *testing.T) {
 		fresh, err := other.EnsureMokuThread(ctx, "fixture", nil, dir)
 		check(err)
 		verify(other, fresh.ID, nil)
-		reset, err := r.ReplaceConfiguredMokuThread(ctx, chief.ID, core.MokuConfiguration{HarnessID: "fixture", Cwd: dir, Unapplied: true})
+		configuration := core.MokuConfiguration{HarnessID: "fixture", Cwd: dir, Unapplied: true}
+		// The peer still has a running execution in this reopened image.
+		// Clearing must first stop that exact owner, preserving its dialogue.
+		if _, err := r.ReplaceConfiguredMokuThread(ctx, chief.ID, configuration); err == nil {
+			t.Fatal("reset replaced a running Chief")
+		}
+		stopped, err := r.InterruptThreadTarget(ctx, chief.ID, restored.CancellationID)
+		check(err)
+		if stopped.Status != model.CancellationCancelled {
+			t.Fatalf("reset did not stop the restored owner: %s", stopped.Status)
+		}
+		verify(r, chief.ID, want)
+		reset, err := r.ReplaceConfiguredMokuThread(ctx, chief.ID, configuration)
 		check(err)
 		verify(r, reset.ID, nil)
 	})

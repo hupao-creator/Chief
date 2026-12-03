@@ -41,6 +41,11 @@ can span calls: move members, delete an empty tag, create a better category, and
 redistribute. Each call is atomic; the whole multi-call reorganization is resumable.
 Before finishing, the agent reads status again and checks complete active coverage.
 
+On a Harness switch, the first classification batch in the replacement native
+session uses this same snapshot and revision. A rename, archive or reassignment
+is reflected by the next capture. Historical titles, event bodies and report
+evidence stay outside Tag’s input. Active batch steering keeps its bound agent.
+
 ## Archive boundary
 
 An archived Thread retains its name/emoji decoration as a historical snapshot,

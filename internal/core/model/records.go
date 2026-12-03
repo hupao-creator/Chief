@@ -67,6 +67,12 @@ type ThreadRecord struct {
 	UserInterruptedExecutionID string `json:"userInterruptedExecutionId,omitempty"`
 }
 
+// Even a failed first launch can leave user messages and retained attachments
+// on a Chief with no native session state.
+func (t *ThreadRecord) IsEmptyChiefShell() bool {
+	return t.Moku && IsNull(t.SessionState) && len(t.Transcript) == 0
+}
+
 func (t *ThreadRecord) SetSemanticTags(tags []string, emojis map[string]string) {
 	if len(t.Tags) > 0 && len(tags) == 0 {
 		t.HadSemanticTag = true

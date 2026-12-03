@@ -1,4 +1,9 @@
 [
+  {"id":"PBT-ROLE-HISTORY-BUDGET","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleHistoryBudgetProperties","doc":"internal/core/plugin/README.md","cases":30},
+  {"id":"PBT-ROLE-HANDOFF-DELIVERY","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleHandoffDeliveryProperties","doc":"internal/plugins/applications/report/README.md","cases":12},
+  {"id":"PBT-ROLE-OWNER-RECOVERY","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleOwnerRecoveryProperties","doc":"internal/core/runtime/README.md","cases":8},
+  {"id":"PBT-CHIEF-HARNESS-HANDOFF","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestChiefHarnessHandoffProperties","doc":"internal/services/moku/README.md","cases":12},
+  {"id":"PBT-SCOPED-HARNESS-HANDOFF","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestScopedHarnessHandoffProperties","doc":"internal/plugins/applications/report/README.md","cases":8},
   {"id":"PBT-WORKSPACE-OBSERVATION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestWorkspaceObservationProperties","doc":"internal/services/workspaces/README.md","cases":20},
   {"id":"PBT-UNPUBLISHED-WORKTREE","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestUnpublishedWorktreeProperties","doc":"internal/services/workspaces/README.md","cases":4},
   {"id":"PBT-TAG-IDENTITY","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestTagIdentityProperties","doc":"internal/plugins/applications/tag/README.md","cases":30},

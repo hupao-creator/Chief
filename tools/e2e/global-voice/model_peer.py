@@ -17,6 +17,8 @@ class Model(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         request = json.loads(self.rfile.read(size))
+        if self.server.observe is not None:
+            self.server.observe(request)
         messages = request["messages"]
         # Read the private sentence and available tool from the harness's real model
         # request. The fixture has no reference to Chief or the media client.
@@ -44,8 +46,9 @@ class Model(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def model_peer(directory, harness):
+def model_peer(directory, harness, observe=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
+        server.observe = observe
         endpoint = f"http://127.0.0.1:{server.server_port}/v1"
         if harness == "pi":
             directory.mkdir()

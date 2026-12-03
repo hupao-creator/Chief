@@ -15,6 +15,7 @@ import (
 
 type configurationContextKey struct{}
 type MokuConfiguration struct {
+	NativeIdentity   string
 	HarnessID        string
 	Settings         json.RawMessage
 	Cwd              string
@@ -120,6 +121,7 @@ func (r *Runtime) ReadMokuConfiguration() (MokuConfiguration, error) {
 		return MokuConfiguration{}, err
 	}
 	var saved struct {
+		NativeIdentity   string         `json:"nativeIdentity"`
 		Settings         model.Settings `json:"settings"`
 		SettingsRevision int64          `json:"settingsRevision"`
 	}
@@ -132,7 +134,7 @@ func (r *Runtime) ReadMokuConfiguration() (MokuConfiguration, error) {
 	} else {
 		unapplied = true
 	}
-	return MokuConfiguration{HarnessID: thread.HarnessID, Settings: thread.Settings, Cwd: thread.Cwd, AppliedSettings: settings, SettingsRevision: revision, Unapplied: unapplied}, nil
+	return MokuConfiguration{NativeIdentity: saved.NativeIdentity, HarnessID: thread.HarnessID, Settings: thread.Settings, Cwd: thread.Cwd, AppliedSettings: settings, SettingsRevision: revision, Unapplied: unapplied}, nil
 }
 
 // Reject a new Chief execution if its running host still has an older profile.

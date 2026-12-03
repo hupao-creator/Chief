@@ -148,6 +148,39 @@ are covered at the persisted-profile boundary. Mounted controls are exercised
 by E2E-SETTINGS-002.
 [Runtime contract](../../internal/core/runtime/README.md#background-execution-permissions)
 
+## Role handoff on the native model wire
+
+Build the Runtime from the checkout under test. On macOS with Codex, Pi,
+OpenCode and Claude Code on PATH, run the headless replay with a new output directory.
+
+```sh
+mkdir -p .build/e2e
+./scripts/go.sh build -o .build/e2e/chief-runtime ./cmd/chief-runtime
+python3 tools/e2e/role-handoff/run.py --runtime .build/e2e/chief-runtime \
+  --output output/e2e/role-handoff
+```
+
+The replay takes the shared performance lease and starts a disposable SQLite
+profile. It submits a different message for each step of Codex → Pi →
+OpenCode → Claude → Codex, including provider switches inside the same Pi
+and OpenCode homes. The second provider has its own loopback endpoint and uses
+the same model name. The replay then changes only the Codex model and submits
+another request after restarting the disposable Runtime with another Codex home.
+It also rotates the isolated provider's custom credential in that home.
+The model edit reuses the owner and supplies just the new user request to the
+current turn. The different home gets a fresh owner and bounded history. The four
+installed CLIs connect to deterministic loopback model endpoints with synthetic
+credentials. Each endpoint checks that previous messages occur once in user
+content and that instruction and tool channels contain none of the markers.
+The replay also reads the target owner's durable delivery receipt.
+`result.json` records the source and binary identities, CLI versions, owners,
+executions and observed marker counts. The isolated Runtime log is saved beside it.
+
+This replay exercises Chief through the public command interface. The scoped
+Runtime properties cover Tag, Report, delivery faults, restart and history
+clearing. Live provider inference and the macOS interface have separate
+verification boundaries. [Input contract](../../internal/core/plugin/README.md#role-history-on-a-native-input) · [Property map](../verification/pbt/README.md#contract-map)
+
 ## Claude thread permission selection
 
 For a live headless replay, use a signed-in Pi coordinator and Claude Code on

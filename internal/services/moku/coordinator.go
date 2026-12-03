@@ -218,10 +218,9 @@ func (c *Coordinator) Start(ctx context.Context, start plugin.RuntimeStartContex
 				return
 			}
 			defer c.queue.Unlock()
-			// Startup recovery has no user input to admit. Let discovery run
-			// outside the admission gate; Runtime fences the resulting settings
-			// before configuring a session. A concurrent edit wins that race.
-			_, _ = c.ensurePrepared(ctx)
+			// Only surviving work needs native recovery. A dormant Chief keeps
+			// its existing owner until it receives its next eligible input.
+			_, _ = c.ensurePrepared(ctx, false)
 		})
 	}
 	return nil
@@ -607,9 +606,21 @@ func (c *Coordinator) Respond(ctx context.Context, response model.RespondRequest
 	}
 	defer c.queue.Unlock()
 	return c.admitSettings(ctx, func(ctx context.Context) error {
-		record, err := c.ensure(ctx)
+		current, err := c.current()
 		if err != nil {
 			return err
+		}
+		exe := current.Observation.LatestExecution
+		if response.OwnerThreadID != "" && response.OwnerThreadID != current.ID || exe == nil || exe.Status != "waiting-for-user" || response.ExecutionID != "" && response.ExecutionID != exe.ExecutionID {
+			return model.NewError("INTERACTION_STALE", "This Chief interaction is no longer pending")
+		}
+		response.ExecutionID = exe.ExecutionID
+		record, err := c.ensurePrepared(ctx, false)
+		if err != nil {
+			return err
+		}
+		if record.ID != current.ID {
+			return model.NewError("INTERACTION_STALE", "This Chief interaction is no longer pending")
 		}
 		if c.config.RespondThread == nil {
 			return errors.New("Chief interaction response unavailable")
@@ -624,10 +635,10 @@ func (c *Coordinator) admitSettings(ctx context.Context, operation func(context.
 	return operation(ctx)
 }
 func (c *Coordinator) ensure(ctx context.Context) (record model.ThreadRecord, err error) {
-	err = c.admitSettings(ctx, func(ctx context.Context) error { record, err = c.ensurePrepared(ctx); return err })
+	err = c.admitSettings(ctx, func(ctx context.Context) error { record, err = c.ensurePrepared(ctx, true); return err })
 	return
 }
-func (c *Coordinator) ensurePrepared(ctx context.Context) (model.ThreadRecord, error) {
+func (c *Coordinator) ensurePrepared(ctx context.Context, prepareIdle bool) (model.ThreadRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return model.ThreadRecord{}, err
 	}
@@ -636,6 +647,9 @@ func (c *Coordinator) ensurePrepared(ctx context.Context) (model.ThreadRecord, e
 		return model.ThreadRecord{}, err
 	}
 	current, currentErr := c.current()
+	if !prepareIdle && (currentErr != nil || !live(current)) {
+		return current, currentErr
+	}
 	if (currentErr != nil || !live(current)) && c.config.PrepareSettings != nil {
 		settings, revision, err = c.config.PrepareSettings(ctx)
 		if err != nil {
@@ -668,21 +682,30 @@ func (c *Coordinator) ensurePrepared(ctx context.Context) (model.ThreadRecord, e
 		c.installConfiguration(current, configuration)
 		applied = &configuration
 	}
-	if !live(current) && applied != nil && (applied.Unapplied || !sameMokuSettings(applied.AppliedSettings, settings)) {
+	identityChanged := false
+	preference := settings.Moku.HostHarnessPreference
+	if !live(current) && applied != nil && !applied.Unapplied && (preference == "" || preference == "auto" || preference == current.HarnessID) {
+		identity, err := plugin.NativeRoleIdentity(ctx, c.config.Harnesses[current.HarnessID], current.Cwd, current.Settings)
+		if err != nil {
+			return current, err
+		}
+		identityChanged = identity != applied.NativeIdentity
+	}
+	if !live(current) && applied != nil && (applied.Unapplied || identityChanged || !sameMokuSettings(applied.AppliedSettings, settings)) {
 		profileChanged := applied.Unapplied || !reflect.DeepEqual(applied.AppliedSettings.Moku.ExecutionHarnesses[current.HarnessID], settings.Moku.ExecutionHarnesses[current.HarnessID])
-		resolveHost := applied.Unapplied || profileChanged || settings.Moku.HostHarnessPreference == "auto" || settings.Moku.HostHarnessPreference != applied.AppliedSettings.Moku.HostHarnessPreference
-		configuration := SessionConfiguration{HarnessID: current.HarnessID, Settings: current.Settings, AppliedSettings: settings, SettingsRevision: revision, Cwd: current.Cwd}
+		resolveHost := applied.Unapplied || identityChanged || profileChanged || settings.Moku.HostHarnessPreference == "auto" || settings.Moku.HostHarnessPreference != applied.AppliedSettings.Moku.HostHarnessPreference
+		configuration := SessionConfiguration{NativeIdentity: applied.NativeIdentity, HarnessID: current.HarnessID, Settings: current.Settings, AppliedSettings: settings, SettingsRevision: revision, Cwd: current.Cwd}
 		if resolveHost {
 			resolved, resolveErr := c.resolveHost(ctx, settings, revision, current.HarnessID)
 			if resolveErr != nil {
 				return current, resolveErr
 			}
 			configuration = resolved
-			if configuration.HarnessID == current.HarnessID && !profileChanged {
+			if configuration.HarnessID == current.HarnessID && configuration.NativeIdentity == applied.NativeIdentity && !profileChanged {
 				configuration.Settings = current.Settings
 			}
 		}
-		if configuration.HarnessID != current.HarnessID {
+		if configuration.HarnessID != current.HarnessID || configuration.NativeIdentity != applied.NativeIdentity && (!applied.Unapplied || !current.IsEmptyChiefShell()) {
 			// A queued terminal notification must not lose its reply when this owner is archived.
 			if err := c.restoreFailure(ctx, current); err != nil {
 				return current, err
@@ -712,6 +735,9 @@ func (c *Coordinator) ensurePrepared(ctx context.Context) (model.ThreadRecord, e
 				current = latest
 				if live(current) {
 					return current, errors.New("Chief configuration changed while native work became active; retry after that work settles")
+				}
+				if configuration.NativeIdentity != applied.NativeIdentity && (!applied.Unapplied || !current.IsEmptyChiefShell()) {
+					return c.ensurePrepared(ctx, prepareIdle)
 				}
 				if profileChanged {
 					resolved, resolveErr := c.resolveHost(ctx, settings, revision, current.HarnessID)
@@ -762,6 +788,12 @@ func (c *Coordinator) ensurePrepared(ctx context.Context) (model.ThreadRecord, e
 			return c.validateTargetAdmission(ctx, ownerID, capturedSettings)
 		}, Instructions: instructions, ContextEntries: entries, Tools: &plugin.ToolInjection{Mode: "exclusive", Bindings: tools}}
 		if err = c.config.OpenSession(ctx, current.ID, injection); err != nil {
+			if prepareIdle && live(current) && errors.Is(err, plugin.ErrRoleNativeOwnerChanged) {
+				latest, readErr := c.current()
+				if readErr == nil && latest.ID == current.ID && !live(latest) {
+					return c.ensurePrepared(ctx, true)
+				}
+			}
 			return current, hostUnavailable{err, "startup"}
 		}
 
@@ -847,19 +879,24 @@ func (c *Coordinator) resolveHost(ctx context.Context, settings model.Settings, 
 			failures = append(failures, err)
 			continue
 		}
-		request := plugin.ResolveSettingsRequest{Merged: defaults, Cwd: c.config.Workspace}
+		var previous *model.SessionRecord
+		var previousIdentity string
 		if id == current {
 			if record, readErr := c.current(); readErr == nil && record.HarnessID == id {
-				request.Existing = record.Settings
-				request.SessionState = record.SessionState
+				previous = &record.SessionRecord
+				c.mu.Lock()
+				if c.applied != nil {
+					previousIdentity = c.applied.NativeIdentity
+				}
+				c.mu.Unlock()
 			}
 		}
-		resolved, err := h.Settings().ResolveThread(ctx, request)
+		resolved, identity, err := plugin.ResolveRoleSettings(ctx, h, c.config.Workspace, defaults, previous, previousIdentity)
 		if err != nil {
 			failures = append(failures, err)
 			continue
 		}
-		return SessionConfiguration{HarnessID: id, Settings: resolved, AppliedSettings: settings, SettingsRevision: revision, Cwd: c.config.Workspace}, nil
+		return SessionConfiguration{NativeIdentity: identity, HarnessID: id, Settings: resolved, AppliedSettings: settings, SettingsRevision: revision, Cwd: c.config.Workspace}, nil
 	}
 	return SessionConfiguration{}, hostUnavailable{errors.Join(append([]error{errors.New("Chief 没有可用的 Host Harness")}, failures...)...), "host"}
 }

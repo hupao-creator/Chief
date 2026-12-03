@@ -18,7 +18,7 @@ Open **Settings → General**. Changes take effect immediately. Chief remembers 
 
 ## Choose who coordinates and who can take tasks
 
-On the **Chief Agent** tab, choose the coordinating agent in the top row and at least one agent it can assign tasks to in the bottom row. Dashed lines connect Chief to the agents it can assign work to. Use **Chief Model** to choose the coordinating agent’s model. Before switching the coordinating agent, finish work that's running, waiting for a response, or waiting to send. Switching to a different agent starts a new Chief session. You can still read the saved messages from the previous agent by right-clicking Chief Bar in Overview.
+On the **Chief Agent** tab, choose the coordinating agent in the top row and at least one agent it can assign tasks to in the bottom row. Dashed lines connect Chief to the agents it can assign work to. Use **Chief Model** to choose the coordinating agent’s model. Before switching the coordinating agent, finish work that's running, waiting for a response, or waiting to send. Close Settings, then send your next request in Chief Bar. The new agent can use recent messages you sent, Chief’s replies and the recorded outcomes of tasks Chief assigned. Right-click Chief Bar in Overview to read the saved conversation across agents.
 
 You can change a ready agent’s settings while Chief checks the others. Close Settings, then reopen **Chief Agent** to see the saved model and reasoning choice or variant. If an agent check fails, click **Retry** to check again.
 
@@ -47,6 +47,8 @@ Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up S
 - **Use Chief** uses Chief's agent and model settings for future work.
 - **Configure separately** opens with the role’s saved choices, or Chief’s choices the first time. You can edit them while the list of models updates. If a refresh fails, use **Retry** in the form. Chief keeps the separate choices when you switch modes.
 - **Agent off** appears on **Super Thread** and pauses automatic report generation. Chief keeps your reports and saved choices. Pending work resumes when you turn the agent back on.
+
+The next batch of work for each folder uses the agent you saved. Tag Agent sees the folder’s current titles and tags. Super Thread Agent can pick up recent completed work it already received for that folder, even if it has yet to write a report about it. Inbox has its own tags and report sources.
 
 Both roles use automatic approval where their agent supports it. Pi Agent uses its native permission behavior.
 

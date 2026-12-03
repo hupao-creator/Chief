@@ -143,6 +143,10 @@ func (r *Runtime) Invoke(ctx context.Context, channel string, args []json.RawMes
 			return nil, errors.New("Chief history is read-only")
 		}
 		if thread.Moku {
+			response.OwnerThreadID = thread.ID
+			if response.ExecutionID == "" && thread.Observation.LatestExecution != nil {
+				response.ExecutionID = thread.Observation.LatestExecution.ExecutionID
+			}
 			r.mu.Lock()
 			moku := r.config.Moku
 			r.mu.Unlock()

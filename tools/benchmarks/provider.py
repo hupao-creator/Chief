@@ -63,6 +63,7 @@ class Provider:
         self.directory, self.count = directory, count
         self.model, self.effort = None, None
         self.receipts, self.failures, self.cancellations = {}, [], []
+        self.expected_bearer = "fixture-only"
         self.request_count = 0
         self.streams = {}
         self.stopping = threading.Event()
@@ -82,7 +83,7 @@ class Provider:
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
                     if (self.path != "/v1/responses" or not 0 < length <= 8 * 1024 * 1024
-                            or self.headers.get("Authorization") != "Bearer fixture-only"):
+                            or self.headers.get("Authorization") != "Bearer " + owner.expected_bearer):
                         raise ValueError("unexpected provider request")
                     request = json.loads(self.rfile.read(length))
                     control=find_tool(declared_tools(request),'create_thread') is not None

@@ -26,16 +26,16 @@ func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 		Settings: r.Settings, Threads: r.Threads, Thread: r.Thread, UpdateThread: r.UpdateThread,
 		ReadSessionConfiguration: func() (moku.SessionConfiguration, error) {
 			value, err := r.ReadMokuConfiguration()
-			return moku.SessionConfiguration{Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision, Cwd: value.Cwd}, err
+			return moku.SessionConfiguration{NativeIdentity: value.NativeIdentity, Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision, Cwd: value.Cwd}, err
 		},
 		EnsureSession: func(ctx context.Context, value moku.SessionConfiguration) (model.ThreadRecord, error) {
-			return r.EnsureConfiguredMokuThread(ctx, core.MokuConfiguration{Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, Cwd: value.Cwd, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision})
+			return r.EnsureConfiguredMokuThread(ctx, core.MokuConfiguration{NativeIdentity: value.NativeIdentity, Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, Cwd: value.Cwd, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision})
 		},
 		ReplaceSession: func(ctx context.Context, id string, value moku.SessionConfiguration) (model.ThreadRecord, error) {
-			return r.ReplaceConfiguredMokuThread(ctx, id, core.MokuConfiguration{Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, Cwd: value.Cwd, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision, PreserveHistory: value.PreserveHistory})
+			return r.ReplaceConfiguredMokuThread(ctx, id, core.MokuConfiguration{NativeIdentity: value.NativeIdentity, Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, Cwd: value.Cwd, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision, PreserveHistory: value.PreserveHistory})
 		},
 		ConfigureSession: func(ctx context.Context, id string, revision int64, value moku.SessionConfiguration) error {
-			return r.ConfigureMokuThread(ctx, id, revision, value.HarnessID, value.Settings, value.AppliedSettings, value.SettingsRevision, value.Cwd)
+			return r.ConfigureMokuThread(ctx, id, revision, value.HarnessID, value.Settings, value.AppliedSettings, value.SettingsRevision, value.Cwd, value.NativeIdentity)
 		},
 		OpenSession: r.OpenMokuThread, CloseSession: r.CloseMokuThread, SendSession: r.SendMokuThread,
 		PendingDeliveries: r.ReadyMokuDeliveries, SendDelivery: r.SendMokuDelivery,

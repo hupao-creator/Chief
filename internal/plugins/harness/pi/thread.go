@@ -490,6 +490,9 @@ func prepareInput(ctx context.Context, request plugin.SendRequest) (PromptInput,
 	for _, entry := range request.ContextEntries {
 		contextPieces = append(contextPieces, entry.Content)
 	}
+	if text := request.Handoff.Text(); text != "" {
+		contextPieces = append(contextPieces, text)
+	}
 	message := strings.Join(append(contextPieces, pieces...), "\n\n")
 	if strings.HasPrefix(strings.TrimSpace(strings.Join(pieces, "\n\n")), "/") {
 		return PromptInput{}, "", errors.New("Pi slash commands unsupported in Threads; send a natural-language task")
@@ -650,12 +653,12 @@ func (h *threadHandle) Send(ctx context.Context, request plugin.SendRequest) err
 	if err == nil {
 		input.Steer = steering
 		if steering {
-			nativeAccepted, err = reservation.submit(ctx, input)
+			nativeAccepted, err = reservation.submitInput(ctx, input, request.Delivery)
 			if err == nil && request.Admitted != nil {
 				err = request.Admitted()
 			}
 		} else {
-			err = rpc.Prompt(ctx, input)
+			err = rpc.promptInput(ctx, input, request.Delivery)
 		}
 		if err == nil {
 			stopAcceptance()

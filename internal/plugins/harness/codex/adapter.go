@@ -89,7 +89,23 @@ func (a *Adapter) catalogSource(ctx context.Context, cwd, configured string, rou
 func (a *Adapter) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "codex", DisplayName: "Codex", Roles: plugin.StandardHarnessRoles(), ThreadCapabilities: plugin.ThreadCapabilities{FollowUpOnly: true, Instructions: true, ThreadContext: true, SendContext: true, ToolModes: []string{"extend", "exclusive"}}}
 }
-func (a *Adapter) DefaultSettings() json.RawMessage         { return json.RawMessage(`{"threadSettings":{}}`) }
+func (a *Adapter) DefaultSettings() json.RawMessage { return json.RawMessage(`{"threadSettings":{}}`) }
+func (a *Adapter) RoleSessionIdentity(ctx context.Context, _ string, settings json.RawMessage) (string, error) {
+	values, err := a.environment(ctx)
+	if err != nil {
+		return "", err
+	}
+	env := ceEnvironment(values)
+	home := ceCodexHome(env)
+	files := []string{filepath.Join(home, "auth.json"), filepath.Join(home, "config.toml")}
+	// Native keyring storage may change without an auth.json. Invalidate
+	// conservatively on a changed login keychain generation in that case.
+	if _, err := os.Stat(files[0]); errors.Is(err, os.ErrNotExist) {
+		db := filepath.Join(env["HOME"], "Library", "Keychains", "login.keychain-db")
+		files = append(files, db, db+"-wal")
+	}
+	return discovery.RoleNamespace(env, home, discovery.RoleRoute{Executable: csString(rawMap(settings)["executablePath"])}, files...), nil
+}
 func (a *Adapter) Settings() plugin.HarnessSettings         { return a.settings }
 func (a *Adapter) SessionState() plugin.SessionStateAdapter { return NewSessionStateAdapter() }
 func (a *Adapter) Metadata() plugin.ThreadMetadataAdapter   { return plugin.GeneratedThreadMetadata{} }
@@ -494,7 +510,7 @@ func (h *Handle) Send(ctx context.Context, request plugin.SendRequest) error {
 	if request.FollowUpOnly && active == "" {
 		return plugin.ErrFollowUpUnavailable
 	}
-	input, err := WireInput(withContext(request.Input, request.ContextEntries))
+	input, err := WireInput(withContext(request.Handoff.UserInput(request.Input), request.ContextEntries))
 	if err != nil {
 		return err
 	}
@@ -528,7 +544,7 @@ func (h *Handle) Send(ctx context.Context, request plugin.SendRequest) error {
 		if err != nil {
 			return err
 		}
-		if err = native.Steer(ctx, input); err != nil {
+		if err = native.steerInput(ctx, context.WithoutCancel(ctx), input, request.Delivery); err != nil {
 			h.mu.Lock()
 			next := RejectFollowUp(h.state, active, err.Error(), now(), uid())
 			if errors.Is(err, errSteerNotAdmitted) {
@@ -594,6 +610,7 @@ func (h *Handle) Send(ctx context.Context, request plugin.SendRequest) error {
 	}
 	if err = h.ensureNative(ctx, &options); err == nil {
 		native := h.native
+		options.Delivery = request.Delivery
 		err = native.Start(ctx, options, request.ExecutionID, input, func(event Map) {
 			h.receiveFrom(native, event)
 		})

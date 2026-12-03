@@ -33,6 +33,7 @@ type CreatedThread struct {
 type SessionConfiguration struct {
 	// Unapplied creates a readable empty shell without claiming an applied native configuration.
 	Unapplied        bool
+	NativeIdentity   string
 	HarnessID        string
 	Settings         json.RawMessage
 	AppliedSettings  model.Settings
