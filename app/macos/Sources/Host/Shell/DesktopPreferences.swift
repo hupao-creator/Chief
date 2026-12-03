@@ -11,7 +11,6 @@ public final class DesktopPreferences {
     private(set) var overviewSelection: NativeOverviewTagSelection?
     private(set) var overviewRunningDirectories: Set<String> = []
     private(set) var overviewDirectoryTags: [String: String] = [:]
-    public private(set) var applicationLastOpened: [String: Double] = [:]
     public private(set) var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
     @ObservationIgnored private(set) var collectionReadingRevision: UInt64 = 0
     public private(set) var general = NativeGeneralPreferences()
@@ -80,7 +79,6 @@ public final class DesktopPreferences {
             overviewSelection = state.overviewSelection
             overviewDirectoryTags = state.overviewDirectoryTags
             overviewRunningDirectories = state.overviewRunningDirectories
-            applicationLastOpened = state.applicationLastOpened
             applicationCollectionReading = state.applicationCollectionReading
             // A valid preexisting file establishes prior use unless setup was pending.
             onboardingCompleted = state.onboardingCompleted ?? true

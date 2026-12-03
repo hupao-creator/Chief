@@ -43,7 +43,6 @@ import SwiftUI
     private var settledSequence = 0
     private var sequence = 0
     private var hostID: String?
-    private var inFlight = false
     private var visible = true
     private var hadDispatchTargets = false
     @ObservationIgnored private var handoffTask: Task<Void, Never>?
@@ -52,10 +51,10 @@ import SwiftUI
 
     static var now: Double { ProcessInfo.processInfo.systemUptime * 1000 }
     var pendingFeedback: Bool { latestFeedback.map { $0.sequence != settledSequence } ?? false }
-    private var ready: Bool { hostID != nil && driverID == hostID && handoff == nil && !inFlight }
+    private var ready: Bool { hostID != nil && driverID == hostID && handoff == nil }
 
-    func configure(hostID: String?, inFlight: Bool) {
-        self.hostID = hostID; self.inFlight = inFlight
+    func configure(hostID: String?) {
+        self.hostID = hostID
         if handoff?.hostID != hostID {
             handoffTask?.cancel(); handoffTask = nil; handoff = nil; driverID = hostID
         }

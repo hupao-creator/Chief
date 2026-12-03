@@ -1,7 +1,7 @@
 # Lazy loading measurements on macOS
 
-The largest avoided cost in this workload is opening the directory picker on a
-populated catalog. The reader also reaches both the current and historical
+On the measured revisions, the largest saving came from opening the directory
+picker on a populated catalog. The reader also reaches both the current and historical
 document sooner. Plugin registration and OpenCode manifest projection can skip
 work that their consumers never request.
 
@@ -12,7 +12,7 @@ set uses five fresh processes on each side, baseline group first. Go uses
 fresh adjacent pairs in alternating order, four pairs for directories and six
 for OpenCode. Builds and observations used the project's exclusive leases.
 The tables give medians. No sample was discarded. These are component timings
-with no calibrated UX budget. [Reproduction commands](README.md) ·
+with no calibrated UX budget. [Native and OpenCode workloads](README.md) ·
 [Source, collector and executable hashes](evidence/subjects.json)
 
 ## Registration and reading
@@ -71,7 +71,7 @@ results contained 1, 2 and 1 directories respectively. Discovery and policy
 callbacks still run per request. The amounts measure cumulative process
 allocation during each call and include concurrent publication where applicable.
 The workload does not time SQLite open, catalog publication or a real Harness
-CLI scan. [Runtime samples](evidence/runtime.jsonl) · [Catalog ownership](../../../internal/core/runtime/README.md)
+CLI scan. [Runtime samples](evidence/runtime.jsonl) · [Measured directory collector](https://github.com/hupao-creator/Chief/blob/dac48e309cf248957564b1f10810a5081161a590/tools/verification/lazy-loading/directories/main.go)
 
 Four additional pairs exercised replacement under the same Thread ID using
 the extended directory collector. Moving one Thread produced two directories
@@ -79,7 +79,7 @@ in 0.985 ms (baseline 203.556 ms). Replacing its record with invalid data
 returned an error on both sides. Repair restored one directory in 0.972 ms
 (baseline 204.457 ms). Every process also checked pre-cancelled discovery.
 The source hashes distinguish this collector from the first directory series.
-[Refresh samples](evidence/directory-refresh.jsonl)
+[Refresh samples](evidence/directory-refresh.jsonl) · [Measured refresh collector](https://github.com/hupao-creator/Chief/blob/5fb548937bc2078b5cd8f6053d66bedcc930cb3d/tools/verification/lazy-loading/directories/main.go)
 
 ## OpenCode projections
 
@@ -134,7 +134,7 @@ full-detail median by 0.006 ms in this sample. [Runtime samples](evidence/runtim
   foreground-window run contributed AX observations.
 - The Store snapshot property passed 100 generated cases at seed 20261122.
   It exercises the immutable snapshot and its prefix/diff queries. The
-  directory workload separately checks the Runtime cache hit and miss path.
+  directory workload separately checked the Runtime cache hit and miss path.
   [Property inventory](../pbt/README.md)
 - The commit hook ran architecture and registration checks, gofmt and
   `go vet ./...`. The project e2e builder produced the Runtime and Swift

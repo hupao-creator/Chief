@@ -26,8 +26,7 @@ final class DemoWorkspaceShell {
         settings = NativeSettingsModel(settings: .object(["moku": .object([
             "hostHarnessPreference": .text("codex"), "targetHarnessIds": .array([.text("codex")])])]),
             revision: 1, save: { .saved(settings: $0, revision: $1 + 1) },
-            loadInstallations: { .object(["codex": .object(["status": .text("installed")])]) },
-            installHarness: { _ in throw DemoThread.readOnly })
+            loadInstallations: { .object(["codex": .object(["status": .text("installed")])]) })
         let codex: JSONValue = .object(["key": .text("harness:codex"), "enabled": .bool(true),
             "harnessRoles": .array(["agent", "moku", "tag.settings", "report.settings"].map(JSONValue.text))])
         settings.receive(snapshot: .object(["plugins": .array([codex])]), runtimeAvailable: true)
@@ -79,8 +78,7 @@ final class DemoWorkspaceShell {
                     return try session.harnessSettings(section: request.section, executionSnapshot: request.executionSnapshot,
                         settingsFormPage: true, value: request.value.wrappedValue, host: nil, change: { request.value.wrappedValue = $0 })
                 } catch { return AnyView(Text(error.localizedDescription)) }
-            }, onClose: { [scene] _ in scene.closeSettings() }, mokuController: scene.settingsCharacter,
-            onCoordinatorFrame: { [scene] frame, pending in scene.setCoordinatorFrame(frame, pending: pending) })
+            }, onClose: { [scene] _ in scene.closeSettings() }, mokuController: scene.settingsCharacter)
     }
 
     private static let codexPresentation: JSONValue = .object([

@@ -243,7 +243,8 @@ extension RuntimeClient {
         // outlive a stream or saved-source replacement.
         if connection == nil { try await start() }
         var uncertain = false
-        for attempt in 0...1 {
+        var retried = false
+        while true {
             if uncertain && (closed || explicitlyStopped || connection == nil) { throw RuntimeError.uncertain(receiptID) }
             try assertOpen()
             if explicitlyStopped { throw RuntimeError("SERVICE_STOPPING", "Runtime service was stopped") }
@@ -268,9 +269,10 @@ extension RuntimeClient {
                     throw failure
                 }
                 if failure?.kind != .requestRejected || failure?.code == "RESPONSE_TOO_LARGE" { uncertain = true }
-                guard attempt == 0, !closed, !explicitlyStopped, retryable(error) else {
+                guard !retried, !closed, !explicitlyStopped, retryable(error) else {
                     if uncertain { throw RuntimeError.uncertain(receiptID) }; throw error
                 }
+                retried = true
                 let refreshed = try? await manager.status()
                 if generation != expected || connection?.epoch != owner.epoch { continue }
                 guard let refreshed else {
@@ -279,7 +281,6 @@ extension RuntimeClient {
                 connection = try connectionWithAttachmentLease(refreshed)
             }
         }
-        throw RuntimeError.uncertain(receiptID)
     }
 
     private func retryable(_ error: Error) -> Bool {

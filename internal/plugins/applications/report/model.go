@@ -68,22 +68,6 @@ type Summary struct {
 	TagCount           int    `json:"tagCount"`
 	Archived           bool   `json:"archived"`
 }
-type Content struct {
-	CoverHTML         string               `json:"coverHTML"`
-	CoverRevision     string               `json:"coverRevision"`
-	Emoji             string               `json:"emoji"`
-	ShortDescription  string               `json:"shortDescription"`
-	ID                string               `json:"id"`
-	Revision          int64                `json:"revision"`
-	CreatedAt         int64                `json:"createdAt"`
-	UpdatedAt         int64                `json:"updatedAt"`
-	Title             string               `json:"title"`
-	Archived          bool                 `json:"archived"`
-	HTML              string               `json:"html"`
-	ContentRevision   string               `json:"contentRevision"`
-	RelatedExecutions []model.ExecutionRef `json:"relatedExecutions"`
-	model.TagProjection
-}
 type CreateInput struct {
 	CoverHTML         string               `json:"coverHTML"`
 	Emoji             string               `json:"emoji"`

@@ -189,10 +189,7 @@ Foundation's account home (or `CFFIXED_USER_HOME`) and `ChiefDataDirectoryName`
 (or the previous plist field on an older running executable),
 rather than shell `HOME`; a live candidate whose
 profile cannot be inspected causes rotation to fail closed. The scan runs
-again under all locks before any directory is removed or renamed. The optional
-`FreshDevelopmentDataWithObserver` callback observes that final boundary while
-the locks remain held; returning an error leaves both profiles unchanged.
-The normal CLI does not install an observer. See the [profile lease contract](../../../internal/platform/profile/README.md).
+again under all locks before any directory is removed or renamed. See the [profile lease contract](../../../internal/platform/profile/README.md).
 
 Finite build and packaging commands own their process groups. Cancellation and
 leader exit run descendant cleanup while holding the build lease. An artifact
@@ -267,7 +264,7 @@ HTTP destination.
 
 ## Resource validation
 
-The packaging tool preserves Swift resource bundles, checks for both appearance variants of the loading GIF, validates
+The packaging tool preserves Swift resource bundles, checks the skillet animation artwork and cloud Metal library, validates
 fonts and icon geometry, checks architecture and dynamic dependencies, and removes nonportable
 SwiftPM rpaths. Release packaging strips the Swift linker's debug map from the
 staged executable before signing. The UI looks up resources relative to the

@@ -48,7 +48,7 @@ func Smoke(ctx context.Context, repo, application, channel, report string) error
 	if !slices.Contains(deps, voiceFrameworkDependency) {
 		return fmt.Errorf("missing embedded voice framework linkage")
 	}
-	entitlements, err := run(ctx, repo, nil, "/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", application)
+	entitlements, err := run(ctx, repo, "/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", application)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func Smoke(ctx context.Context, repo, application, channel, report string) error
 			return fmt.Errorf("unexpected legacy Node artifact %s", path)
 		}
 	}
-	out, err := run(ctx, repo, nil, "/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(application, "Contents/Info.plist"))
+	out, err := run(ctx, repo, "/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(application, "Contents/Info.plist"))
 	if err != nil {
 		return err
 	}

@@ -116,8 +116,6 @@ public final class NativeWorkspaceModel {
                 }
             }, loadInstallations: { [weak self] in
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installations")
-            }, installHarness: { [weak self] id in
-                guard let self else { throw CancellationError() }; _ = try await self.invoke("harness:install", args: [.text(id)])
             }, loadInstallation: { [weak self] id in
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installation", args: [.text(id)])
             })

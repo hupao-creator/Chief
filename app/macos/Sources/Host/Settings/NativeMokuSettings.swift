@@ -11,10 +11,6 @@ import SwiftUI
     let motion: NativeMokuSettingsAnimationState
     let harnessSettings: (NativeHarnessSettingsRequest) -> AnyView
     var controller: MokuCharacterController?
-    var onCoordinatorFrame: (CGRect?, Bool) -> Void
-    enum Presentation { case settings, compact }
-    // Compact panels keep the same map and character without group explanations.
-    var presentation = Presentation.settings
     var showsRoutingGuidance = false
     var illustrationWidth: CGFloat? = nil
     private struct DispatchGeometry: Equatable {
@@ -31,9 +27,6 @@ import SwiftUI
     @Environment(\.nativeSettingsInteractionScope) private var interactionScope
     @FocusState private var focusedHost: String?
 
-    // Settings uses the compact map too; routing visibility belongs to the
-    // page's explicit opt-in, independently of the map presentation.
-    private var includesRoutingGuidance: Bool { presentation == .settings || showsRoutingGuidance }
     private var formWidth: CGFloat? { illustrationWidth.map { _ in NativeSettingsContentLayout.formWidth } }
     private var moku: JSONValue { model.draft.value["moku"] ?? .object([:]) }
     private var selectedHost: String? {
@@ -75,42 +68,21 @@ import SwiftUI
 
     var body: some View {
         VStack(alignment: illustrationWidth == nil ? .leading : .center, spacing: 0) {
-            if presentation == .compact {
-                coordinationContent.padding(.bottom, 20)
-            } else {
-                SettingsGroup {
-                    SettingsRow(label: locale.text("协调与派发", "Coordination and dispatch"), description: locale.text("上方选择负责协调的 Agent，下方选择它可以派发任务的 Harness。", "Choose the coordinating Agent above and the Harnesses it may dispatch to below."), stacked: true) {
-                        coordinationContent
-                    }
-                }
-            }
+            coordinationContent.padding(.bottom, 20)
             configuration.frame(maxWidth: formWidth, alignment: .leading)
         }
         .environment(\.nativeSettingsGroupBottomSpacing, 8)
-        .environment(\.nativeSettingsRowVerticalPadding, includesRoutingGuidance ? 12 : 15)
+        .environment(\.nativeSettingsRowVerticalPadding, showsRoutingGuidance ? 12 : 15)
         .background(NativeSettingsWindowVisibility { motion.setVisible($0) })
-        .onDisappear { motion.setVisible(false); onCoordinatorFrame(nil, true) }
+        .onDisappear { motion.setVisible(false) }
         .onAppear {
             motion.setVisible(true)
             presentedInstallations = model.installations
-            motion.configure(hostID: host?.descriptor.id.string, inFlight: model.mokuInFlight)
-            reportCoordinator()
+            motion.configure(hostID: host?.descriptor.id.string)
         }
-        .onChange(of: model.installations) { _, value in
-            // Flight freezes an existing seat, never the initial empty/error
-            // roster: discovery may finish after the character has departed.
-            if !model.mokuInFlight || !presentedInstallations.values.contains(where: { $0.status == .installed }) {
-                presentedInstallations = value
-            }
-        }
-        .onChange(of: model.mokuInFlight) { _, inFlight in
-            if !inFlight { presentedInstallations = model.installations }
-            motion.configure(hostID: host?.descriptor.id.string, inFlight: inFlight)
-        }
-        .onChange(of: rosterPending) { _, _ in reportCoordinator() }
-        .onChange(of: host?.descriptor.id) { _, new in
-            motion.configure(hostID: new?.string, inFlight: model.mokuInFlight)
-            if new == nil { onCoordinatorFrame(nil, true) }
+        .onChange(of: model.installations) { _, value in presentedInstallations = value }
+        .onChange(of: host?.descriptor.id) { _, hostID in
+            motion.configure(hostID: hostID?.string)
         }
     }
 
@@ -125,7 +97,7 @@ import SwiftUI
                     savedValue: model.savedSettings["moku"]?["executionHarnesses"]?[host.descriptor.id.string] ?? .null,
                     value: model.harnessValueBinding(host.descriptor.id.string, execution: true)))
                     .environment(\.nativeSettingsInteractionScope, "moku." + host.descriptor.id.string)
-                    .environment(\.nativeSettingsBeforeAdvanced, includesRoutingGuidance ? AnyView(routingGuidance.environment(\.nativeSettingsInteractionScope, interactionScope)) : nil)
+                    .environment(\.nativeSettingsBeforeAdvanced, showsRoutingGuidance ? AnyView(routingGuidance.environment(\.nativeSettingsInteractionScope, interactionScope)) : nil)
             } else if rosterReady, !rosterPending, selectedHost.flatMap({ model.installations[$0]?.status }) == .checking {
                 NativeSettingsNotice(message: locale.text("正在读取所选 Agent 配置…", "Loading the selected Agent configuration…"))
             } else if rosterReady, !rosterPending, !pickable.isEmpty,
@@ -134,7 +106,7 @@ import SwiftUI
                     ? locale.text("当前值不可用，请选择", "The current value is unavailable. Please choose one.")
                     : locale.text("当前 Chief provider 值不可用，请重新选择。", "The selected Chief provider is unavailable. Please choose another."), error: selectedHost != nil)
             }
-            if includesRoutingGuidance, !(rosterReady && !rosterPending && host != nil) {
+            if showsRoutingGuidance, !(rosterReady && !rosterPending && host != nil) {
                 routingGuidance
             }
         }
@@ -231,7 +203,7 @@ import SwiftUI
                         let id = harness.descriptor.id.string
                         let x = hostX(index, count: hosts.count, width: geometry.size.width)
                         let selected = host?.descriptor.id == harness.descriptor.id
-                        NativeHarnessSettingsIcon(harness: harness, state: model.installationState(id), transparent: true,
+                        NativeHarnessSettingsIcon(harness: harness,
                                                   hostSlot: true, hideLogo: selected) { selectHost(harness) }
                             .accessibilityIdentifier("moku-host-" + id)
                             .nativeSettingsAction("host." + id, label: harness.descriptor.displayName.string, selected: selected) { selectHost(harness) }
@@ -249,7 +221,7 @@ import SwiftUI
                     ForEach(Array(dispatchTargets.enumerated()), id: \.element.descriptor.id) { index, harness in
                         let id = harness.descriptor.id.string
                         let feedback = feedbackSample(target: id, now: now)
-                        NativeHarnessSettingsIcon(harness: harness, state: model.installationState(id), transparent: true,
+                        NativeHarnessSettingsIcon(harness: harness,
                                                   preservesDisabledOpacity: true, logoTransform: feedback?.target ?? .init(),
                                                   logoOpacity: feedback?.targetOpacity ?? 1) { toggleTarget(id) }
                             .nativeSettingsAction("target." + id, label: harness.descriptor.displayName.string, selected: selectedTargets.contains(id)) { toggleTarget(id) }
@@ -272,11 +244,7 @@ import SwiftUI
             .onGeometryChange(for: DispatchGeometry.self) { map in
                 DispatchGeometry(frame: map.frame(in: .global), width: map.size.width)
             } action: { dispatchGeometry = $0 }
-        }.frame(height: 246).overlay {
-            if presentation == .settings {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(NativePalette.settings.inputBorder.swiftUI)
-            }
-        }
+        }.frame(height: 246)
     }
 
     private func coordinator(_ host: AnyHarnessPlugin, sourceX: CGFloat, now: Double) -> some View {
@@ -286,8 +254,7 @@ import SwiftUI
         let idle = motion.idleStartedAt.map { NativeMokuSettingsMotion.idle(elapsedMilliseconds: now - $0) }
         let previous = motion.handoff?.previousID.flatMap { id in harnesses.first { $0.descriptor.id.string == id } }
         return ZStack {
-            MokuCharacterView(mode: .idle, motionActive: !model.mokuInFlight, scope: "settings", identity: "moku", controller: controller,
-                              usesResident: false, eyeMotion: motion.handoff?.eyeMotion ?? motion.feedback?.eyeMotion)
+            MokuCharacterView(controller: controller, eyeMotion: motion.handoff?.eyeMotion ?? motion.feedback?.eyeMotion)
                 .frame(width: 122.4, height: 122.4)
             NativeMokuEngineHandoff(current: host, previous: previous, elapsedMilliseconds: motion.handoff.map { now - $0.startedAt } ?? 1050)
                 .scaleEffect(feedback?.engine.scale ?? 1).opacity(feedback?.engine.opacity ?? 1)
@@ -296,10 +263,9 @@ import SwiftUI
             .modifier(NativeMokuSettingsTransform(pose: feedback?.body ?? idle ?? .init()))
             .modifier(NativeMokuSettingsTransform(pose: handoff?.receipt ?? .init()))
             .offset(y: (handoff?.approachY ?? 0) * 1.7)
-            .opacity(model.mokuInFlight ? 0 : 1)
             .background(GeometryReader { seat in
-                Color.clear.onAppear { coordinatorFrame = seat.frame(in: .global); reportCoordinator() }
-                    .onChange(of: seat.frame(in: .global)) { _, rect in coordinatorFrame = rect; reportCoordinator() }
+                Color.clear.onAppear { coordinatorFrame = seat.frame(in: .global) }
+                    .onChange(of: seat.frame(in: .global)) { _, rect in coordinatorFrame = rect }
             }).position(x: sourceX, y: 71).allowsHitTesting(false)
             .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.72), value: sourceX)
     }
@@ -361,9 +327,6 @@ import SwiftUI
         let gaze = index.map { (dispatchGeometry.globalX(targetX($0, count: dispatchTargets.count, width: dispatchGeometry.width)) - coordinatorFrame.midX) / 4 } ?? 0
         motion.requestFeedback(targetID: id, enabled: !selected, gazeX: coordinatorFrame.isEmpty ? 0 : gaze)
         changeMoku("targetHarnessIds", .array((selected ? targets.filter { $0 != id } : targets + [id]).map(JSONValue.text)))
-    }
-    private func reportCoordinator() {
-        onCoordinatorFrame(!rosterReady || host == nil || coordinatorFrame.isEmpty ? nil : coordinatorFrame, rosterPending)
     }
     private func navigateHost(current: String, key: KeyEquivalent) {
         let supported = hosts

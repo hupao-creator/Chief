@@ -32,8 +32,7 @@ import SwiftUI
         }
         model = NativeSettingsModel(settings: settings, revision: 0,
             save: { value, revision in .saved(settings: value, revision: revision + 1) },
-            loadInstallations: { .object(Dictionary(uniqueKeysWithValues: ids.map { ($0, .object(["status": .text("installed")])) })) },
-            installHarness: { _ in })
+            loadInstallations: { .object(Dictionary(uniqueKeysWithValues: ids.map { ($0, .object(["status": .text("installed")])) })) })
         workspace.settingsModel = model
         let chief = try HarnessThread(id: "chief", harnessID: "codex", revision: 1, sessionState: .null,
             observation: .init(latestExecution: nil), cwd: "/fixture", settings: .object([:]), createdAt: 1,

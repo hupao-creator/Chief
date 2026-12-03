@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A point-space light field shaded by Metal, shared by cards and tag glass.
+/// A Metal-shaded light field with caller-controlled palette, intensity, and animation.
 public struct NativeCloudLoading: View, @MainActor Animatable {
     public let palette: NativeCloudPalette
     public var intensity: Double
@@ -13,7 +13,7 @@ public struct NativeCloudLoading: View, @MainActor Animatable {
         self.motionSpeed = motionSpeed
     }
 
-    // Animate light energy itself so the tag glass samples the fading field.
+    // Interpolate light energy inside the shader so the field fades smoothly.
     public var animatableData: Double {
         get { intensity }
         set { intensity = newValue }
@@ -47,10 +47,10 @@ public struct NativeCloudLoading: View, @MainActor Animatable {
     }
 }
 
-struct NativeCloudMetalField: View {
+private struct NativeCloudMetalField: View {
     let lights: NativeCloudLights
     // Retain the precompiled library so SwiftUI caches its compiled functions.
-    static let libraryURL = NativeResources.bundle.url(forResource: "CloudLoading-\(NativeResources.platform)", withExtension: "metallib")!
+    private static let libraryURL = NativeResources.bundle.url(forResource: "CloudLoading-\(NativeResources.platform)", withExtension: "metallib")!
     private static let library = ShaderLibrary(url: libraryURL)
 
     var body: some View {

@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+/// Visual bounds of a layer-driven panel. AppKit coordinate conversion alone
+/// reports its layout destination while the compositor is still travelling.
+@MainActor protocol NativeReadingPresentedFrame: AnyObject {
+    func presentedFrame(in view: NSView?) -> CGRect
+}
+
 /// A noninteractive native frame anchor lets mounted replay/diagnostics measure
 /// the panel rather than the union of its synthesized accessibility children.
 public struct NativeReadingPanelFrame: NSViewRepresentable {

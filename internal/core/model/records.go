@@ -74,6 +74,18 @@ func (t *ThreadRecord) SetSemanticTags(tags []string, emojis map[string]string) 
 	t.Tags, t.TagEmojis = tags, emojis
 }
 
+// OrdinaryThreadSummary contains the catalog fields used by Moku's listing and
+// workspace hints. The caller owns Tags.
+type OrdinaryThreadSummary struct {
+	ID        string
+	Title     string
+	Cwd       string
+	UpdatedAt int64
+	Tags      []string
+	Status    string
+	Archived  bool
+}
+
 type ThreadRef struct {
 	ThreadID string `json:"threadId"`
 	TypeID   string `json:"typeId"`
@@ -152,8 +164,4 @@ type AgentInput struct {
 	Parts        []AgentInputPart `json:"parts"`
 	Annotations  json.RawMessage  `json:"annotations,omitempty"`
 	Presentation string           `json:"presentation,omitempty"`
-}
-type KnownDirectory struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
 }

@@ -86,7 +86,7 @@ func (p nativeClientProcess) dataDirectory(ctx context.Context) (string, error) 
 	}
 	contents := filepath.Dir(filepath.Dir(p.executable))
 	if filepath.Base(filepath.Dir(p.executable)) == "MacOS" && filepath.Base(contents) == "Contents" {
-		data, err := run(ctx, "", nil, "/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(contents, "Info.plist"))
+		data, err := run(ctx, "", "/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(contents, "Info.plist"))
 		if err != nil {
 			return "", err
 		}

@@ -14,11 +14,25 @@ import (
 
 var talkLineBreak = regexp.MustCompile(`\r\n|[\n\r\v\f\x{85}\x{2028}\x{2029}]`)
 
+func (c *Coordinator) accountUsageReader(id string) plugin.AccountUsageReader {
+	if c.config.HarnessEnabled != nil && !c.config.HarnessEnabled(id) {
+		return nil
+	}
+	reader, _ := c.config.Harnesses[id].(plugin.AccountUsageReader)
+	return reader
+}
+
 func (c *Coordinator) tools(owner string, description ThreadCreationDescription) []plugin.ToolBinding {
 	c.mu.Lock()
 	generation := c.generation
 	c.mu.Unlock()
-	bindings := ToolSchemas(description)
+	var usageHarnessIDs []string
+	for _, id := range c.harnessOrder() {
+		if c.accountUsageReader(id) != nil {
+			usageHarnessIDs = append(usageHarnessIDs, id)
+		}
+	}
+	bindings := ToolSchemas(description, usageHarnessIDs)
 	for index := range bindings {
 		binding := bindings[index]
 		validate := newToolJSONValidator(binding.InputSchema)
@@ -139,6 +153,13 @@ func (c *Coordinator) executeTool(ctx context.Context, name string, raw json.Raw
 	}
 	encode := func(value any) (json.RawMessage, error) { return json.Marshal(value) }
 	switch name {
+	case "read_account_usage":
+		id, _ := object["harnessId"].(string)
+		reader := c.accountUsageReader(id)
+		if reader == nil {
+			return nil, plugin.CallerError(fmt.Errorf("Account usage is unavailable for Harness %q", id))
+		}
+		return reader.ReadAccountUsage(ctx, c.config.Workspace)
 	case "grep_threads":
 		if c.config.GrepThreads == nil {
 			return nil, errors.New("grep_threads unavailable")
@@ -149,17 +170,11 @@ func (c *Coordinator) executeTool(ctx context.Context, name string, raw json.Raw
 		}
 		return encode(value)
 	case "list_threads":
-		records, err := c.config.Threads()
+		threads, err := c.config.OrdinaryThreadSummaries(ctx)
 		if err != nil {
 			return nil, err
 		}
-		ordinary := []model.ThreadRecord{}
-		for _, record := range records {
-			if !record.Moku && !record.MokuHistory {
-				ordinary = append(ordinary, record)
-			}
-		}
-		return ListThreads(ordinary, raw)
+		return ListThreads(threads, raw)
 	case "create_thread":
 		target, err := ParseCreateRequest(raw)
 		if err != nil {

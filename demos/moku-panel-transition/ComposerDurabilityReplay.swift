@@ -86,7 +86,7 @@ private func expect(_ condition: Bool, _ message: String) throws {
     let pending = NativeComposerDraftPersistence.Pending(id: command, original: changed)
     let nextRevision = UUID().uuidString
     try first.save(.empty, pending: pending, expectedRevision: retryRevision, revision: nextRevision)
-    try first.saveEditor(text: "next", textEditID: UUID(), directories: nil, expectedRevision: nextRevision, revision: UUID().uuidString)
+    try first.saveEditor(text: "next", textEditID: UUID(), expectedRevision: nextRevision, revision: UUID().uuidString)
     let handoff = try first.loadRetainingAttachments()
     try expect(handoff.snapshot?.pending?.original.attachments.first?.preview?.data == replacement.preview?.data,
                "Editing the successor lost the pending send's preview or ownership")

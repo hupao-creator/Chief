@@ -78,11 +78,12 @@ func New(host plugin.HostContext) *Adapter {
 			}
 			return StartAppServer(probeCtx, prepared)
 		}
-		var cacheUpdatedAt time.Time
+		source := catalogSource{factory: open, identity: identity, current: current}
 		if !routing {
-			cacheUpdatedAt = matchingNativeCatalogWrite(home, target.Version)
+			source.currentCache = func() nativeCatalogStamp { return matchingNativeCatalogStamp(home, target.Version) }
+			source.cacheStamp = source.currentCache()
 		}
-		return catalogSource{factory: open, identity: identity, current: current, cacheUpdatedAt: cacheUpdatedAt}, nil
+		return source, nil
 	}
 	return a
 }
@@ -229,20 +230,6 @@ func (a *Adapter) Close() error {
 		errs = append(errs, h.Close())
 	}
 	return errors.Join(errs...)
-}
-func (a *Adapter) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, error) {
-	env, e := a.environment(ctx)
-	if e != nil {
-		return nil, e
-	}
-	return DiscoverWorkspaceDirectories(ctx, env)
-}
-func (a *Adapter) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
-	env, e := a.environment(ctx)
-	if e != nil {
-		return plugin.DirectoryPolicy{}, e
-	}
-	return plugin.DirectoryPolicy{ExcludedRoots: WorkspaceExcludedRoots(env), Excludes: ExcludesWorkspaceDirectory}, nil
 }
 func raw(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 func rawMap(b json.RawMessage) Map {
@@ -823,7 +810,7 @@ func (h *Handle) Interrupt(ctx context.Context) error {
 	// Preserve the existing terminal execution's identity and finish timestamp.
 	return h.commit(ctx, ClearNativeActivity(RetireBackgroundTerminals(h.state, now()), now()))
 }
-func (h *Handle) Respond(ctx context.Context, r model.RespondRequest) error {
+func (h *Handle) Respond(_ context.Context, r model.RespondRequest) error {
 	h.mu.Lock()
 	if r.ExecutionID != "" && str(LatestTurn(h.state)["executionId"]) != r.ExecutionID {
 		h.mu.Unlock()
@@ -876,7 +863,7 @@ func (h *Handle) Respond(ctx context.Context, r model.RespondRequest) error {
 		}
 		answers[id] = value
 	}
-	return native.RespondExecution(ctx, r.ExecutionID, str(interaction["id"]), Map{"actionId": r.ActionID, "answers": answers})
+	return native.RespondExecution(r.ExecutionID, str(interaction["id"]), Map{"actionId": r.ActionID, "answers": answers})
 }
 func (h *Handle) CompletedReply(id string) (string, bool) {
 	h.mu.Lock()
@@ -1325,22 +1312,6 @@ func nativeAccountForConfig(ctx context.Context, s *AppServer, config Map, env [
 	return HasNativeSubscription(ctx, s)
 }
 
-func (a *Adapter) ModelCatalog(ctx context.Context, r plugin.SettingsRequest) (json.RawMessage, error) {
-	s, e := a.server(ctx, r.Cwd, "", "", "")
-	if e != nil {
-		return nil, e
-	}
-	defer s.Close()
-	models, e := ListModels(ctx, s)
-	if e != nil {
-		return nil, e
-	}
-	nativeAccount, e := a.usesNativeAccount(ctx, s, r.Cwd)
-	if e != nil {
-		return nil, e
-	}
-	return catalogReferences(models, nativeAccount), nil
-}
 func catalogReferences(models []Map, nativeAccount bool) json.RawMessage {
 	entries := []any{}
 	for _, m := range models {

@@ -2,18 +2,20 @@
 
 [Harness definitions](harness.go) describe the execution boundary; concrete implementations are composed in [bootstrap.go](../composition/bootstrap.go). Plugins receive scoped capabilities and do not import Runtime or the database implementation.
 
-`plugin.Harness` 必须提供 Descriptor、DefaultSettings、Detect、Settings、SessionState、Metadata 和 Open。可选功能使用独立接口，包括 Installer、Forker、PromptCompleter、AvailabilityProbe、ModelCatalogSource、WorkspaceDiscoverer、Extension；未实现的能力不能以空成功响应冒充支持。
+`plugin.Harness` 必须提供 Descriptor、DefaultSettings、Detect、Settings、SessionState、Metadata 和 Open。可选功能使用独立接口，包括 Installer、Forker、PromptCompleter、AvailabilityProbe、Extension；未实现的能力不能以空成功响应冒充支持。
 
 `HarnessDescriptor.Roles` 声明插件可参与的角色。普通派发使用 `agent`，Chief Host 使用 `moku`，后台角色使用应用自己的执行设置绑定 ID。内部角色还需要独占执行与注入能力。Runtime 将有效角色发布在 `state:load` 的 `plugins[].harnessRoles`，供客户端绘图和配置选择使用。[Harness 接入](../../plugins/harness/README.md)
 
 `OpenContext` 将会话限定到一个 Thread：
 
 - `ReadThread` 返回会话快照。
-- `SessionState.Read/Commit` 是原生状态的唯一发布入口。Commit 在返回前完成宿主定义的投影与持久化边界。
+- `SessionState.Read/Commit` 是原生状态的唯一发布入口。Commit 返回时，原生状态和公共投影均已持久化。所有者重送完全相同的快照时沿用现有版本。[Runtime 的快照契约](../runtime/README.md#repeated-harness-snapshots)
 - `ExecutionAdmission.Accept` 为插件主动产生的执行分配身份并先完成工作目录和状态准入。
 - `MetadataStore` 使用独立 revision 的 CAS，不与流式 session revision 混用。
 - `PublishActivity` 提供有序、短暂的前台活动；它不取代持久化状态。
 - `Injection` 携带 instructions、context、seed 和 tool bindings。ToolBinding 通过 `Execute(ctx, ToolCall)` 返回 JSON；取消必须沿 context 传播。
+
+后台私有会话失败时，宿主可从实现 `BackgroundRetrySchedule` 的状态适配器读取最近执行的供应商额度恢复时间（Unix 毫秒）。该时间属于原生持久状态和后台调度。公开执行和阅读器投影保留既有字段。
 
 Handle.Send 接收 `SendRequest`。存在 `Admitted` 回调时，适配器在本次输入持久保留后调用一次；新执行在 native dispatch 前准入，follow-up 可等待原生接受后确认，避免把被拒绝的 steering 标记为已送达；旧输入的流式更新不能为新 steering 输入代办准入。Interrupt 和 Close 必须撤销接纳并排空本 Handle 的 native 工作和子进程。
 
@@ -48,13 +50,12 @@ Boolean input; `BackgroundExecutionEnabled` treats omitted values as enabled, an
 admission. A disabled execution binding does not disable its application reader
 or remove retained settings and history.
 
-The Overview capability exposes only `ReadClients`; it grants no filter-selection authority. Tag does not request it. [tag_statusbar.go](tag_statusbar.go) defines its scoped title-only status and revision-fenced mutation contract, alongside the semantic-tag read/write capabilities.
+[tag_statusbar.go](tag_statusbar.go) defines the scoped title-only Tag status and revision-fenced mutation contract, alongside the semantic-tag read/write capabilities.
 
 `OrdinaryTaskInventorySnapshotCapability` supplies only IDs and titles of
 unarchived ordinary Threads in a trusted directory scope. It has no execution,
 history or write API. Report's background-only wake snapshot combines it with
-record binding lookups from the same host snapshot, without acquiring the broad
-runtime task-read capability or exposing a task-enumeration tool to the model.
+record binding lookups from the same host snapshot, without exposing a task-enumeration tool to the model.
 
 ## Other plugin categories
 
@@ -120,6 +121,11 @@ only a nonempty list. Each native snapshot retains its own evidence; ordinary
 model validation may use enumeration data without asserting remote completeness.
 Moku routing also accepts successful nonempty native enumeration under the current
 policy; source evidence remains informational, not an admission prerequisite.
+
+`AccountUsageReader` lets a Harness handle an explicit Chief account-usage query.
+The call receives the execution’s context and Chief workspace directory. The
+returned JSON enters the tool transcript, so the adapter must select only the
+quota fields intended for Chief. [Tool contract](../../services/moku/README.md#tools-and-creation)
 
 `MokuMessageTelemetrySource` supplies account evidence scoped to an outgoing
 message. Its send-time read must validate local identity and keep remote I/O

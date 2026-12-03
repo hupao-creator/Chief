@@ -54,14 +54,6 @@ func (sessionStateAdapter) ProjectRenderer(raw json.RawMessage, scope model.Rend
 	return json.Marshal(ProjectRenderer(state, Map{"kind": scope.Kind, "key": scope.Key}))
 }
 
-func (sessionStateAdapter) ReadContext(raw json.RawMessage) (json.RawMessage, error) {
-	state, err := stDecodeRaw(raw)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(state["turns"])
-}
-
 func (sessionStateAdapter) ResolveExecution(raw json.RawMessage, id string) (*model.PublicExecution, error) {
 	state, err := stDecodeRaw(raw)
 	if err != nil {

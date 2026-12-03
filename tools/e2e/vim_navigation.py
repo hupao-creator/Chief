@@ -15,7 +15,6 @@ from report import save
 
 def journey(desktop, executable, reports, thread, initial, latest):
     session = desktop.session
-    output = session.output
     driver = session.root / "vim-keyboard"
     subprocess.run(["xcrun", "swiftc", "-warnings-as-errors", Path(__file__).with_name("vim_keyboard.swift"),
                     "-o", driver], check=True, timeout=60)

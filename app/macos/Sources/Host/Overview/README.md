@@ -104,10 +104,10 @@ fixture hosts feed the same store and layout state machine.
 
 Each card retains separate Equatable shell and semantic boundaries outside its
 spatial frame. The shell keeps a neutral palette surface;
-the semantic wrapper observes its current item, including completion. Geometry, motion,
+the semantic wrapper observes the current card projection. Geometry, motion,
 visibility, viewport, locale, decorative policy, activation and explicit
 renderer/state identities still invalidate the appropriate wrappers. Completion
-changes reach the badge through the semantic wrapper's observed item.
+changes reach the badge through the Harness projection.
 
 Slots are keyed by structural identity, including footprint and internal
 structure, rather than thread ID alone. Leaving the current collection or
@@ -342,7 +342,11 @@ the recency time. Missing visit times leave the Thread out of Recently read.
 The top row and left rail stay mounted behind Agent and Report readers. When a
 panel begins its return to Overview, both filter groups approach
 their resting positions together, traveling 16pt inward from the left and top
-over the duration of the panel return.
+over the duration of the panel return. Their [live control hosts](NativeOverviewChromeTravel.swift)
+submit layer translations with the retained parent’s media start and timing curve.
+Each host admits pointer input over the controls and leaves the canvas exposed in the gaps.
+The retained parent supplies the fade for both groups while reading closes input.
+The rail’s keyboard button preserves the glyph’s intensity throughout that fade.
 They regain input and accessibility when Overview owns the route. Reopening the
 reader during return withdraws both groups from their current positions.
 [Native Report return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
@@ -451,7 +455,17 @@ can expand to the window midpoint so localized status names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
-Unselected buttons expand on hover and collapse on exit. Both transitions use the Chief Bar’s 420ms smooth Overview capsule animation with zero extra bounce.
+Unselected buttons expand on hover and collapse on exit. The [rail surface](OverviewRailSurface.swift)
+submits a zero-bounce Core Animation spring with the Chief Bar’s 420ms perceptual duration.
+The live glass, title reveal and fade, and unread badge travel together while the main thread is busy.
+When selection moves with the pointer over the canvas, the incoming tinted capsule grows
+and the outgoing capsule shrinks around its fading title. Both keep their leading glyph still.
+During travel, the moving capsule clips the native highlight to its rounded edge.
+At rest, the glass draws its full rim.
+AppKit lays out the initial glass normally. When expansion changes, the rail fits the live glass
+after the enclosing SwiftUI update returns and submits its layer geometry with the title and badge.
+A later fit or removal supersedes a pending transition.
+A reversal starts from the displayed width. Pointer presses use the presented capsule boundary.
 
 Project directories and Inbox tags use native regular interactive Liquid Glass
 and system primary foreground in the top row. Each top capsule receives its
@@ -555,7 +569,7 @@ Mounted geometry properties do not exercise this handoff.
 ## Agent reading panels
 
 Reading entry shares the 420ms emphasized panel curve with tag-chrome withdrawal
-and the resident Dock. The tag controls slide upward over the canvas.
+and the resident Dock. The top controls move toward the top edge and the left controls move toward the leading edge.
 See the [reading choreography](../../../../../design/reading.md)
 for secondary Sidecard admission and cancellation.
 
@@ -588,11 +602,9 @@ lifecycle paths are outside the generated Overview property domain.
 Opening an Agent Thread captures its displayed card frame from the stable layout
 and live camera transform. The shared reading stack expands that shell into an
 opaque panel with equal horizontal margins, while retaining the Overview camera
-and cards beneath it. The retained Filters and Settings chrome slides upward by
-its full height and fades out over 200ms without scaling its labels or changing
-card positions, including in the narrow two-row layout. Closing reverses the
-same transition; interrupted openings retarget the mounted chrome. Hidden chrome
-remains excluded from hit testing and accessibility.
+and cards beneath it. The [filter groups](#tags-and-filter-transitions) share the
+parent fade, including in the narrow two-row layout. Their labels keep their
+scale and the cards retain their positions.
 The production conversation content fades in unchanged; title, emoji and author
 have no separate morph. Closing refreshes the source position after viewport
 changes when available. Direct/restored entries without an eligible card use a

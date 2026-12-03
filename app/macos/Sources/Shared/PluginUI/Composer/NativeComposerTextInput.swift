@@ -14,30 +14,6 @@ public struct NativeComposerEditorState: Equatable, Sendable {
         lhs.text.utf16.elementsEqual(rhs.text.utf16) && lhs.selection == rhs.selection
             && lhs.focused == rhs.focused && lhs.composing == rhs.composing
     }
-    public init(text: String, selection: NSRange, focused: Bool, composing: Bool) {
-        self.text = text; self.selection = selection; self.focused = focused; self.composing = composing
-    }
-}
-
-public struct NativeComposerSelectionRequest: Equatable, Sendable {
-    public let id: UUID
-    public let range: NSRange
-    public let focus: Bool
-    public init(id: UUID = UUID(), range: NSRange, focus: Bool = true) {
-        self.id = id; self.range = range; self.focus = focus
-    }
-}
-
-public struct NativeComposerKeyEvent: Sendable {
-    public enum Key: Sendable { case up, down, enter, tab, escape }
-    public let key: Key
-    public let shift: Bool
-    public let command: Bool
-    public let option: Bool
-    public let control: Bool
-    public init(key: Key, shift: Bool = false, command: Bool = false, option: Bool = false, control: Bool = false) {
-        self.key = key; self.shift = shift; self.command = command; self.option = option; self.control = control
-    }
 }
 
 /// SwiftUI multiline editor shared by Moku and conversation sidecards.
@@ -60,14 +36,13 @@ public struct NativeComposerTextInput: View {
     private let fontSize: CGFloat
     private let lineHeight: CGFloat
     private let insets: NativeComposerInsets
-    private let selectionRequest: NativeComposerSelectionRequest?
     private let initialSelection: NSRange?
     private let preservesSelection: Bool
     private let onFiles: (([NativeComposerFile]) async -> Void)?
     private let preparePaste: (() -> NativeComposerPastePreparation?)?
     private let onFocusChange: ((Bool) -> Void)?
     private let onEditorStateChange: ((NativeComposerEditorState) -> Void)?
-    private let onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
+    private let onCommandReturn: (() -> Void)?
     private let onTypingKey: ((NativeComposerTypingKey) -> Void)?
     private let emphasizedInsertionPoint: Bool
     private let onEditorHold: (() -> Void)?
@@ -88,10 +63,9 @@ public struct NativeComposerTextInput: View {
                 insets: NativeComposerInsets = NativeComposerInsets(top: 15, left: 16, bottom: 8, right: 16),
                 onFiles: (([NativeComposerFile]) async -> Void)? = nil,
                 preparePaste: (() -> NativeComposerPastePreparation?)? = nil, onFocusChange: ((Bool) -> Void)? = nil,
-                selectionRequest: NativeComposerSelectionRequest? = nil,
                 initialSelection: NSRange? = nil, preservesSelection: Bool = false,
                 onEditorStateChange: ((NativeComposerEditorState) -> Void)? = nil,
-                onKeyDown: ((NativeComposerKeyEvent) -> Bool)? = nil,
+                onCommandReturn: (() -> Void)? = nil,
                 onTypingKey: ((NativeComposerTypingKey) -> Void)? = nil,
                 emphasizedInsertionPoint: Bool = false,
                 onEditorHold: (() -> Void)? = nil) {
@@ -104,11 +78,10 @@ public struct NativeComposerTextInput: View {
         self.suppressInitialFocus = suppressInitialFocus
         self.minHeight = minHeight; self.maxHeight = max(minHeight, maxHeight)
         self.fontSize = fontSize; self.lineHeight = lineHeight; self.insets = insets
-        self.selectionRequest = selectionRequest
         self.initialSelection = initialSelection
         self.preservesSelection = preservesSelection
         self.onFiles = onFiles; self.preparePaste = preparePaste; self.onFocusChange = onFocusChange
-        self.onEditorStateChange = onEditorStateChange; self.onKeyDown = onKeyDown
+        self.onEditorStateChange = onEditorStateChange; self.onCommandReturn = onCommandReturn
         self.onTypingKey = onTypingKey
         self.emphasizedInsertionPoint = emphasizedInsertionPoint
         self.onEditorHold = onEditorHold
@@ -120,9 +93,9 @@ public struct NativeComposerTextInput: View {
         NativeComposerEditor(value: $value, draft: draft, selection: $selection, focused: $focused,
             focusRequest: focusRequestKey > 0 || automaticFocus && !suppressInitialFocus
                 ? .init(key: focusRequestKey, context: focusContext) : nil,
-            selectionRequest: selectionRequest, initialSelection: initialSelection, preservesSelection: preservesSelection, focusEnabled: focusEnabled, unavailable: unavailable,
+            initialSelection: initialSelection, preservesSelection: preservesSelection, focusEnabled: focusEnabled, unavailable: unavailable,
             fontSize: fontSize, spacing: spacing, showsScroller: measuredHeight > maxHeight,
-            onState: onEditorStateChange, onKeyDown: onKeyDown,
+            onState: onEditorStateChange, onCommandReturn: onCommandReturn,
             onTypingKey: onTypingKey, emphasizedInsertionPoint: emphasizedInsertionPoint,
             onPaste: nativePaste, textInsets: emphasizedInsertionPoint ? editorInsets : EdgeInsets(),
             onEditorHold: onEditorHold)

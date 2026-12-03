@@ -30,7 +30,7 @@ CommandDefinition 分成 Plan 和 Reduce：
 1. 宿主验证 input、调用者 audience 和后台 batch fence。
 2. Plan 在一次已提交 snapshot 上读取记录，并返回 `Records.Scope` 或 snapshot capability 发出的 MutationScope。空 record ID 表示整 collection，覆盖插入/删除导致的 membership 变化。
 3. 宿主验证每个 scope token 确实由本次 planner 发出，且全部已读取依赖都被声明。
-4. Reduce 在同一 SQLite 写入事务内运行，使用限定到这些 scope 的 RecordsWriter。任何未规划的读取或写入被拒绝。Reduce 不执行 I/O、不读取当前时钟、不生成随机数；使用固定 `CommittedAt` 与 `AllocateID(localKey)`。
+4. Reduce 在同一 SQLite 写入事务内运行，使用限定到这些 scope 的 RecordsWriter。任何未规划的读取或写入被拒绝。Reduce 不执行 I/O、不读取当前时钟、不生成随机数，通过 `AllocateID(localKey)` 获取稳定 ID。宿主为记录变更与命令回执写入同一提交时间。
 5. 输出验证、record writes、顺序、collection revision、entity lifecycle facts 和 receipt 一次提交；错误整体回滚。
 
 `Put` 的 ExpectedRevision 为 nil 表示必须不存在，非 nil 表示精确 CAS；TouchUpdatedAt=false 保留业务时间。宿主独立增加 record revision。业务命令不得直接改写 conversation session；只能由 Core 使用 Conversation 扩展嵌入已授权会话。
@@ -46,6 +46,10 @@ snapshot 为准。索引读取与 List 一样需要 collection scope，不扩展
 查询、Plan 与 Reduce 的 context 携带宿主复制的 `Owner`（BackgroundAgentRef）；用户调用为零值。后台 DomainClient 的 owner 不来自 input。scope 型应用使用该身份约束自己的记录读写；任务 snapshot 的 `Scope` 由 Runtime 解析，应用不自行访问文件系统来决定归属。
 
 后台命令的 options 带 `RequestID` 和 `BatchWriteContext{ConsumerID,BatchID,InvocationID}`。宿主检查 agent namespace 和当前活动 batch，按该 batch 的 invocation 保留原子结果。相同调用重放得到同一结果；复用身份但改变参数失败。不同 batch 不共享幂等身份。
+
+声明 `reconcile` 的后台命令可以在无 batch 的单次观察中省略 RequestID。宿主仍为
+新记录与事件分配调用身份，并原子保存 reducer 的业务改动。调用方需要重试结果时必须
+提供稳定 RequestID，已有和新的带 ID 回执均可重放。工作树轮询使用单次观察。
 
 ### 查询、投影和线程扩展
 
@@ -73,7 +77,7 @@ ordering 仅在增删或顺序变化时生成。精确 source hash 缓存每条�
 
 设置校验如声明了运行时能力，宿主会告知 Runtime 在配置准入门内执行校验。只依赖提交内容的设置项可以在 Chief 正在准入时完成同值保存。
 
-能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot、只读 overview context 和受控 process。
+能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot 和受控 process。
 
 BackgroundAgentDefinition 必须显式声明 Global 或 PerDirectoryScope。Runtime 的 DirectoryScopes 只提供持久目录身份与名称；Host 根据注册定义派生稳定实例 ID。目录在 task 生命周期事务中记录，来源删除或事件类型不会影响恢复。
 
@@ -97,7 +101,7 @@ Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工
 
 新批次遇到不属于自己的遗留执行时，先通过原有配置完成清理。冷启动原生 Open 自行结算了旧执行，也不代表新批次已经选好配置；清理后仍重新解析。Interrupt 后仍有后台工作时，必须等待 Close 排空后才能开始新批次。关闭时持久化原生状态产生的 session revision 变化同样只触发重新解析，不消耗业务重试。
 
-批次取消仍保留原生 Handle 的清理、回执与执行身份；真实失败仍按原有次数上限与退避重试。
+批次取消保留原生 Handle 的清理、回执与执行身份。一般执行失败按三次预算与退避重试。
 
 开发包的[本地诊断](../../platform/diagnostics/README.md)按每次已准入的后台批次尝试记录结果。
 成功保存下次尝试时间后记为 `retry_scheduled`，耗尽尝试并成功结算失败后记为
@@ -107,6 +111,11 @@ Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工
 后台批次与工具读取 lifecycle 历史时，每一页开始前检查调用取消。已进入的单页读取仍由无 context 的 snapshot 能力完成；取消后不再继续读取后续页。
 
 ### Lifecycle batch delivery
+
+已接纳执行的原生私有状态若提供有效的额度恢复时间，同一 consumer 原子保存下次尝试时间并退还这次额度失败占用的尝试次数。
+下次尝试距原生失败至少十秒，且须达到供应商给出的绝对时间。等待保留该批次的原始执行配置、事件和回执。
+在失败已持久化但等待尚未保存时重启，可用原执行 ID 恢复此步骤。同一 consumer 收到的新事件保留在自己的队列中；
+其他 consumer 独立运行，后续新批次采用新保存的角色设置。
 
 Runtime records lifecycle facts in the same store transaction as the business
 change. Execution status facts carry that execution's `PublicExecution` snapshot

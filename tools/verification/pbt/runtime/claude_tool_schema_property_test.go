@@ -23,8 +23,16 @@ func TestClaudeToolSchemaProperties(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		var usageReaders []string
+		if rapid.Bool().Draw(t, "usage-reader-enabled") {
+			usageReaders = []string{"agy"}
+		}
 		var create *jsonschema.Schema
-		for _, tool := range moku.ToolSchemas(description) {
+		var usageAdvertised bool
+		for _, tool := range moku.ToolSchemas(description, usageReaders) {
+			if tool.Name == "read_account_usage" {
+				usageAdvertised = true
+			}
 			schema, err := claude.ToolSchema(tool.InputSchema)
 			if err != nil {
 				t.Fatal(err)
@@ -50,6 +58,9 @@ func TestClaudeToolSchemaProperties(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+		}
+		if usageAdvertised != (len(usageReaders) > 0) {
+			t.Fatal("account usage tool did not match the available readers")
 		}
 		if create == nil {
 			t.Fatal("missing create_thread")

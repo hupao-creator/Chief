@@ -101,9 +101,7 @@ struct ProductionReportPreview: View {
             prepareParent: { await Task.yield() }, onClose: { fixture.open = false }) {
             ZStack(alignment: .topLeading) {
                 Color(white: 0.14)
-                NativeReportCard(props: fixture.props,
-                    projection: .init(previewText: fixture.props.entry.view.shortDescription, relatedThreadCount: fixture.sample.executions.count),
-                    openThread: { fixture.openReport() })
+                NativeReportCard(props: fixture.props, openThread: { fixture.openReport() })
                 .frame(width: cardWidth, height: cardHeight)
                 .background(NativePalette.overview.surface.swiftUI)
                 .clipShape(RoundedRectangle(cornerRadius: 22))

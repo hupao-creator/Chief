@@ -79,7 +79,7 @@ struct CardSizePreview: View {
     }
 
     private var card: some View {
-        let brand = ThreadCardHarnessBrand(brandKey: plugin.descriptor.id.string, label: plugin.descriptor.displayName.string,
+        let brand = ThreadCardHarnessBrand(label: plugin.descriptor.displayName.string,
                                           logoSource: plugin.logoSource)
         let identity = ThreadCardIdentityView(title: "添加 Tag Space 左右切换快捷键", harness: brand, model: "gpt-6.2-sol",
             effort: "high", runtime: .init(startedAt: 0, endedAt: 266_000),

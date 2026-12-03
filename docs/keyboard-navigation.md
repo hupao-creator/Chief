@@ -29,4 +29,4 @@ Uppercase letters below use **Shift**. Press **?** outside a text field to see t
 | Conversation, report or source | **gg** / **G** | Go to the beginning or end of the text. |
 | Overview, conversation or source | **i** | Place the cursor in the available composer. |
 | Composer | **Return** / **⌘ Return** | Insert a new line / send the draft when Send is available. |
-| Composer | **Esc** | Finish editing and keep the draft. A text-input candidate or suggestion gets the first Escape. |
+| Composer | **Esc** | Finish editing and keep the draft. If your input method is showing candidates, the first Escape dismisses them. |

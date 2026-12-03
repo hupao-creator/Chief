@@ -2,8 +2,6 @@ package git
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"sort"
 	"sync"
@@ -14,7 +12,6 @@ import (
 )
 
 type monitor struct {
-	environment plugin.BackgroundEnvironmentCapability
 	domain      plugin.DomainClient
 	tasks       plugin.OrdinaryTaskDirectoryReader
 	process     plugin.ApplicationProcessCapability
@@ -171,10 +168,6 @@ func (m *monitor) cycle(ctx context.Context) error {
 	if len(activities) == 0 && len(input.Observations) == 0 {
 		return nil
 	}
-	var nonce [16]byte
-	if _, err := rand.Read(nonce[:]); err != nil {
-		return err
-	}
-	_, err = m.domain.Execute(ctx, "git.sync", marshal(input), plugin.DomainCommandOptions{RequestID: hex.EncodeToString(nonce[:])})
+	_, err = m.domain.Execute(ctx, "git.sync", marshal(input), plugin.DomainCommandOptions{})
 	return err
 }

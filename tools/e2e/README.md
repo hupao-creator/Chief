@@ -13,6 +13,67 @@ content reads establish prerequisites and independent result evidence. Runtime
 invariants belong to PBT. Benchmarks own general UX timing, resource use and
 visual-performance measurements.
 
+## Codex isolated plugin cache
+
+On macOS, run the installed native Codex executable against a local Git
+marketplace with networking denied. Supply the native binary path. The replay
+creates its own homes and uses the shared host lease.
+
+```sh
+python3 tools/e2e/codex-plugin-cache/run.py /absolute/path/to/codex
+```
+
+An ordinary app-server must fetch the fixture checkout. The production isolated
+launch must report the plugin feature disabled and leave a fresh thread home
+without a checkout. Reopening the home with an existing checkout and a saved
+history marker must preserve both. The replay observes each fixed isolated
+launch for eight seconds and checks its Git trace after server closure.
+It opens no model turns.
+[Launch contract](../../internal/plugins/harness/codex/README.md#settings-tools-and-execution)
+
+## Chief Bar startup layout
+
+Build the development bundle with `make dev ARGS='--no-open'` on macOS.
+Open the workspace with the following local replay, passing a fresh output directory.
+
+```sh
+python3 tools/e2e/bar_layout.py --app 'app/macos/dist/Chief Native Dev.app' --output .build/bar-startup
+```
+
+The replay launches a private copy in the background with a fresh profile and completed
+onboarding. The native PID receipt, the signed executable UUID and its Runtime connection
+and Overview geometry events identify the visit. `layout.json` retains any SwiftUI
+reentrant hosting-layout diagnostics and the matching application frames. A Bar material
+layout warning, an unattributable warning or missing readiness evidence fails the visit.
+The [Settings return replay](../../demos/moku-panel-transition/remaining/README.md)
+checks the shell, eyes and gradient through a fold at two window sizes.
+
+## Development command diagnostics
+
+Build the signed development bundle, then run the headless replay on macOS.
+
+```sh
+make dev ARGS='--no-open'
+python3 tools/e2e/dev-diagnostics/run.py --app 'app/macos/dist/Chief Native Dev.app'
+```
+
+The [replay](dev-diagnostics/run.py) sends authenticated loopback requests to
+two isolated profiles using the same Runtime executable, once inside its
+development bundle and once as a standalone copy. It checks HTTP outcomes and
+reads the macOS unified log for the two process IDs. The traced state read
+must reach the Host and complete. Invalid JSON, an incomplete command envelope
+and an oversized request must end before invocation with the corresponding
+failure label. An invalid untraced read must emit a single failure with a fresh
+trace. A successful untraced poll, an unauthorized request, an unknown
+route and the standalone process must leave no command events. Output identifies
+the package revision, executable and collector hashes, and observed phases.
+
+The same replay starts the packaged native exit helper with a stale epoch and
+checks that the live Runtime still serves reads. Separate invocations use an
+unusable profile directory and invalid discovery metadata. Their failure phases
+are checked in the native category by helper PID.
+[Development diagnostics](../../internal/platform/diagnostics/README.md)
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)
@@ -27,6 +88,17 @@ python3 tools/e2e/agy/run.py --runtime .build/go/chief-runtime
 To also exercise the production macOS Settings and reader, build `xcrun swift build --package-path app/macos --product Chief` and append `--desktop app/macos/.build/debug/Chief` to the Python command in a graphical session. The runner opens that executable with the disposable profile and holds the shared host and desktop verification leases. With Screen Recording access, append `--capture COLLECTOR DIRECTORY` to save the three Settings pages, the Overview card and the Thread reader with the native benchmark collector.
 
 A separate runtime with a controlled PATH first checks a missing executable, another ACP identity and an old Antigravity version. The coordinator then receives the published Antigravity model choices through `moku:submit` and calls the injected `create_thread` tool with a non-default native model. The replay checks its receipt, the exact task reply and a same-session recall. After a Runtime restart it reads both turns by execution ID, resumes the native session, approves one temporary marker file and denies another. Stop interrupts an in-flight prompt. An injected provider error must settle as failed. The coordinator must receive terminal notifications for the completed, stopped and failed executions. The replay rejects explicit AGY role settings and execution catalog requests through the public API. Between restarts it seeds obsolete Chief, Tag and retained Super Thread preferences and a stale Antigravity sign-in method in the stopped disposable store. Reopening must preserve eligible profiles, role switches, AGY defaults, the selected target and the existing conversation. With the desktop option, the mounted Chief Host row, dispatch row and both independent role pickers must match the declared roles of installed agents. The replay enables Antigravity in the dispatch row and waits for the saved selection before submitting. After restart the reader must show a mounted, ready turn with visible rows. Output identifies the source revision, dirty state, executables' SHA-256, CLI version and model. Real Google account access, physical Settings/approval gestures and visual layout have separate verification boundaries. [Adapter contract](../../internal/plugins/harness/agy/README.md)
+
+## Antigravity account usage
+
+With a native Codex CLI on the executable search path, build the Runtime with its source receipt and run the replay in a fresh evidence directory.
+
+```sh
+python3 tools/e2e/build.py --go ./scripts/go.sh
+python3 tools/e2e/agy/usage.py --runtime .build/e2e/chief-runtime --output /tmp/agy-usage-evidence
+```
+
+The replay submits Chief messages through `moku:submit` with Codex as the coordinator and its sole dispatch target. A deterministic Responses peer invokes `read_account_usage` and sends the result through `talk`. A scripted `agy` supplies independent account snapshots from a private executable directory. The public conversation must show the two remaining percentages and the available reset time, then only the new pool after an account switch. CLI failure must yield unknown capacity and an old version must produce upgrade guidance after the version check alone. The executable records each invocation so startup and an unrelated greeting can be checked for unsolicited queries. The evidence directory records the source and binary identity, CLI calls, tool results and public replies. Live Google account access and model-generated wording require separate evidence. [Antigravity adapter](../../internal/plugins/harness/agy/README.md)
 
 ## Global voice
 
@@ -537,6 +609,9 @@ session is available. Built-in enumeration covers local discovery and target
 admission. Provider execution and real account state need separate evidence.
 [Catalog identity contract](../../internal/plugins/harness/opencode/README.md).
 
+The [OpenCode HTTP and watcher replay](../verification/local-http/README.md#opencode-catalog-and-file-watchers)
+exercises per-directory refresh and observes the installed engine's file watchers.
+
 ### System appearance and language
 
 Use a private profile and a disposable macOS session for system-wide setting
@@ -741,7 +816,7 @@ an isolated connected workspace. `E2E-SETTINGS-001` exercises preset persistence
 
 In an isolated workspace, send a Talk message with links to two different runs. Click one execution capsule in the compact bar. Check that the reader starts at the cited run’s heading, including when the task has since run again. Close the reader and right-click Chief Bar. Click the other link in the saved message and check its run independently. Repeat from another tag and from a Super Thread whose related card cites a different execution. After a fresh notification hides at one minute, follow the link from conversation history again. An invalid URL stays readable. A deleted Thread shows an unavailable notice. A missing run in an existing Thread opens the unavailable historical page.
 
-The [mounted two-surface replay](../../demos/moku-landing/README.md#talk-execution-links) uses window-addressed mouse events, an isolated catalog and cached execution content. It checks full visibility for a short multiline reply and the scroll-to-link path for a saved report above the current submission limit. The [live conversation replay](../../demos/moku-landing/verify_conversation.py) checks native Return, public dialogue and restart against a private Runtime and loopback provider. Its `--failure-resend` scenario clicks Resend in both the compact Bar and history, checks the saved request and reply, reopens the profile, and attempts to reuse each consumed failure.
+The [mounted two-surface replay](../../demos/moku-landing/README.md#talk-execution-links) uses window-addressed mouse events, an isolated catalog and cached execution content. It checks full visibility for a short multiline reply and the scroll-to-link path for a saved report above the current submission limit. The [live conversation replay](../../demos/moku-landing/verify_conversation.py) clicks Send in the native window and compares the visible messages with the public Runtime page before and after restart. The loopback provider starts a task so the replay can check that its receipt appears only in the Runtime page. Its `--failure-resend` scenario clicks Resend in both the compact Bar and history, checks the saved request and reply, reopens the profile, and attempts to reuse each consumed failure.
 
 The same mounted replay checks [message web links](../../app/macos/Sources/Host/MokuScene/README.md#talk-execution-links) in a compact reply and in sent and received bubbles. It compares displayed text, accessible web capsule labels, appearance selection and exact link handoffs. It checks that dragging selects the capsules without dispatching a link and that punctuation and unsupported syntax stay visible. The callback observes the system-open request inside the replay window. Browser launch and page loading are outside this fixture.
 
@@ -918,6 +993,7 @@ to verify the same geometry in both documents.
 Run `python3 demos/moku-panel-transition/workspace/composer_focus.py /private/tmp/chief-agent-focus` with a new output directory on macOS.
 The replay builds the current workspace and holds two private Codex tasks in their first execution with a loopback provider.
 It clicks the visible cards and Close controls in a mounted workspace, types through the window's first responder, clicks back into the editor, revisits the first draft and opens Compose on Overview.
+In the second Agent draft, pressing Return after a literal `@` must insert a newline and leave the folder selection empty.
 A second offscreen panel receives a key while the workspace is hidden and its scene is inactive. On return the next key must reach the original Agent draft.
 The panels use window-local AppKit events and stay outside system key-window arbitration. System activation and physical input methods require separate evidence.
 The output includes the build receipts, observed drafts in `focus.txt` and owned-process cleanup. [Composer focus ownership](../../design/composer.md#route-input-and-focus)

@@ -247,20 +247,27 @@ func (c *client) initialize() (initialization, error) {
 	}
 	// Older releases restrict model access to a short list of editor identities.
 	versionText := strings.TrimPrefix(info.Agent.Version, "agy_acp_server_")
-	parts := strings.Split(strings.TrimPrefix(versionText, "v"), ".")
-	var version []uint64
-	for _, part := range parts {
-		n, err := strconv.ParseUint(part, 10, 32)
-		if err != nil {
-			break
-		}
-		version = append(version, n)
-	}
-	if len(parts) != 3 || len(version) != 3 || slices.Compare(version, []uint64{1, 5, 1}) < 0 {
+	if !versionAtLeast(versionText, [3]uint64{1, 5, 1}) {
 		return info, errors.New("Chief requires a stable Antigravity CLI version 1.5.1 or later")
 	}
 	c.canClose = info.Caps.Sessions.Close != nil
 	return info, nil
+}
+
+func versionAtLeast(text string, minimum [3]uint64) bool {
+	parts := strings.Split(strings.TrimPrefix(text, "v"), ".")
+	var version [3]uint64
+	if len(parts) != len(version) {
+		return false
+	}
+	for i, part := range parts {
+		n, err := strconv.ParseUint(part, 10, 32)
+		if err != nil {
+			return false
+		}
+		version[i] = n
+	}
+	return slices.Compare(version[:], minimum[:]) >= 0
 }
 
 func (c *client) session(info initialization, cwd, sessionID string) (catalog, error) {

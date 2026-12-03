@@ -31,7 +31,7 @@ struct SetupConfigurationPanel: View {
                 profileFields(Binding(get: { fixture.hostProfiles[fixture.host]! }, set: {
                     fixture.hostProfiles[fixture.host] = $0
                 }), agent: fixture.host).padding(.top, 12)
-            ) }, onCoordinatorFrame: { _, _ in }, presentation: .compact)
+            ) })
             .environment(\.nativeSettingsFormPage, true)
             .environment(\.nativeSettingsInteractions, fixture.mapInteractions)
             .environment(\.nativeSettingsInteractionContext, fixture.mapContext)
@@ -87,7 +87,7 @@ struct SetupConfigurationPanel: View {
                         .glassEffectID("\(prefix)-\(agent.id)", in: selection)
                     }
                     .buttonStyle(.plain)
-                    .setupControl("\(prefix)-\(agent.id)", fixture: fixture)
+                    .accessibilityIdentifier("\(prefix)-\(agent.id)")
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityLabel("\(agent.name)\(selected ? "，已选择" : "")")
                 }
@@ -103,7 +103,7 @@ struct SetupConfigurationPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("模型").font(.system(size: 11)).foregroundStyle(secondaryInk)
                 NativeModelSelector(value: model, options: models, accessibilityLabel: "模型")
-                    .setupControl("profile-model", fixture: fixture)
+                    .accessibilityIdentifier("profile-model")
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("推理强度").font(.system(size: 11)).foregroundStyle(secondaryInk)
@@ -112,7 +112,7 @@ struct SetupConfigurationPanel: View {
                     options: ["低", "适中", "高"].map { .init(id: JSONText($0), label: $0) },
                     presentation: .reasoning, model: .init(value: model, options: models, label: "模型"),
                     accessibilityLabel: "推理强度")
-                    .setupControl("profile-effort", fixture: fixture)
+                    .accessibilityIdentifier("profile-effort")
             }.frame(width: 150)
         }
     }
@@ -127,7 +127,7 @@ struct SetupConfigurationPanel: View {
             .modifier(SetupChoiceGlass(selected: selected))
             .glassEffectID(id, in: selection)
         }
-        .buttonStyle(.plain).setupControl(id, fixture: fixture)
+        .buttonStyle(.plain).accessibilityIdentifier(id)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -151,13 +151,5 @@ private struct SetupChoiceGlass: ViewModifier {
             .overlay {
                 Capsule().strokeBorder(selected ? Color.primary.opacity(contrast == .increased ? 0.9 : 0.35) : .clear, lineWidth: 1)
             }
-    }
-}
-
-extension View {
-    @MainActor func setupControl(_ id: String, fixture: SetupFixture) -> some View {
-        accessibilityIdentifier(id)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("setup")) } action: { fixture.controlFrames[id] = $0 }
-            .onDisappear { fixture.controlFrames.removeValue(forKey: id) }
     }
 }

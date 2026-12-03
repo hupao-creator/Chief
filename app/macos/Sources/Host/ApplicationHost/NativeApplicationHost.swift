@@ -88,7 +88,7 @@ public final class NativeApplicationHost {
         return harness?["enabled"] != .bool(false)
             && (harness?["unavailableReason"] == nil || harness?["unavailableReason"] == .null)
     }
-    func canExecute(_ owner: JSONText, entry: ApplicationThreadCatalogEntry<JSONValue>) -> Bool {
+    func canExecute(_ owner: JSONText) -> Bool {
         workspace.runtimeAvailable && isEnabled(owner)
     }
     var theme: PluginTheme { workspace.effectiveTheme }
@@ -146,13 +146,13 @@ public final class NativeApplicationHost {
         try viewLifetime.checkCancellation(); try callLifetime.checkCancellation()
         let current = try entry(ref)
         guard try workspace.plugins.applications.requireThread(ref.typeID).ownerPluginID == owner,
-              canExecute(owner, entry: current) else { throw PluginContractError("Application conversation cannot be initialized") }
+              canExecute(owner) else { throw PluginContractError("Application conversation cannot be initialized") }
         guard try conversation(current) != nil else { throw PluginContractError("Application thread has no conversation extension") }
         _ = try await invokePrepared("application:initialize-conversation", args: [ref.json]) {
             try viewLifetime.checkCancellation(); try callLifetime.checkCancellation()
             let latest = try self.entry(ref)
             guard try self.workspace.plugins.applications.requireThread(ref.typeID).ownerPluginID == owner,
-                  self.canExecute(owner, entry: latest), try self.conversation(latest) != nil else {
+                  self.canExecute(owner), try self.conversation(latest) != nil else {
                 throw PluginContractError("Application conversation authority changed")
             }
         }

@@ -64,7 +64,7 @@ func Check(root string) error {
 			}
 			return nil
 		}
-		if relative == "package.json" || relative == "pnpm-lock.yaml" || relative == "pnpm-workspace.yaml" || entry.Name() == "package.json" || entry.Name() == "tsconfig.json" {
+		if relative == "pnpm-lock.yaml" || relative == "pnpm-workspace.yaml" || entry.Name() == "package.json" || entry.Name() == "tsconfig.json" {
 			failures = append(failures, fmt.Errorf("Node build manifest remains: %s", relative))
 		}
 		ext := filepath.Ext(relative)
@@ -78,7 +78,7 @@ func Check(root string) error {
 		if ext != ".go" {
 			return nil
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly|parser.ParseComments)
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
 			return err
 		}

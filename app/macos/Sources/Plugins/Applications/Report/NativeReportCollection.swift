@@ -388,8 +388,6 @@ struct NativeReportCollectionBody: View {
         ZStack {
             ForEach(props.filter { $0.entry.ref == selected || $0.entry.ref == outgoingID }, id: \.entry.ref) { member in
                 NativeReportCard(props: member,
-                    projection: .init(previewText: member.entry.view.shortDescription,
-                                      relatedThreadCount: member.entry.view.relatedExecutions.count),
                     openThread: { openThread(member.entry.ref) }, showsCover: false,
                     allowsActions: { allowsActions(member.entry.ref) })
                     .mask {

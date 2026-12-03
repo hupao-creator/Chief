@@ -12,6 +12,14 @@ current turn fields rather than timeline snapshots; diffs are not retained in
 this reader state. The current turn decoder accepts version 2 with entity references. Fork history resolves the
 referenced entities into its separate read-only inline shape.
 
+Claude batches streamed `content_block_delta` frames for 50 ms. An intervening
+non-delta frame flushes a pending prefix, and a terminal outcome commits the
+settled turn. Frames such as `system/hook_progress` and `diff_update` can leave
+the canonical snapshot unchanged. The [Runtime's snapshot contract](../../../core/runtime/README.md#repeated-harness-snapshots)
+preserves the durable revision when that snapshot is submitted again. The
+[SQLite replay](../../../../tools/verification/runtime-performance/claude-writes/README.md)
+measures WAL traffic from a deterministic Claude stdio peer in a fresh profile.
+
 Native message IDs and thinking-block indexes delimit reasoning paragraphs.
 The parser reconciles text and thinking by native message ID and block index. An authoritative full block replaces its streamed prefix in place, including corrections received after a tool starts. Only the first nonempty chunk of a new thinking block inserts a blank line, respecting
 existing newlines. Streamed and completed-message-only input share this rule;
@@ -141,6 +149,11 @@ therefore wait for the next independently triggered input and travel with its
 system context, even while this Harness is running. An explicit follow-up-only
 Send returns `ErrFollowUpUnavailable` before retaining or dispatching anything;
 ordinary inputs keep their existing behavior.
+
+A follow-up enters the turn history when Claude has reserved its input
+boundary. If the run finishes before then, the send returns its admission
+error. The thread retains the original result and its accepted prompts.
+A later send can start a new execution on the same thread.
 
 `search.go` supplies completed-execution public passages with their execution IDs
 for Moku grep. Existing index text joins the same passages, preserving its prior

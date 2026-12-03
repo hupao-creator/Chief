@@ -128,16 +128,12 @@ private struct GitRecord {
 
 struct NativeGitRepository: Identifiable, Hashable, Sendable {
     let id: JSONText
-    let root: JSONText
-    let branch: JSONText?
     let available: Bool
     let directories: [JSONText]
     let view: NativeGitView
     init(_ json: JSONValue) throws {
         let r = try GitRecord(json, "Git repository", keys: ["id", "snapshot", "sync", "available", "directories"])
         id = try r.text("id", minimum: 1, maximum: 256)
-        let snapshot = try NativeGitSnapshot(r.require("snapshot"))
-        root = snapshot.root; branch = snapshot.branch
         available = try r.bool("available")
         directories = try r.array("directories").map { raw in
             guard case .string(let cwd) = raw else { throw PluginContractError("Invalid Git source directory") }; return cwd

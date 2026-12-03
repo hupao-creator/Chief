@@ -100,8 +100,8 @@ type HostContext struct {
 type SessionStore interface {
 	// Read returns a detached snapshot. A caller must not mutate shared authority.
 	Read() json.RawMessage
-	// Commit snapshots its argument, then projects and durably publishes that exact
-	// version through the host's single state-commit path.
+	// Commit snapshots its argument and returns once that state and its public
+	// observation are durable. Repeating an already committed snapshot is idempotent.
 	Commit(context.Context, json.RawMessage) error
 }
 type MetadataSnapshot struct {
@@ -261,10 +261,10 @@ type Injection struct {
 	Tools             *ToolInjection
 }
 
-// ThreadReadingLength counts readable conversation text across the retained
-// history. Only the count crosses the background-agent boundary.
-type ThreadReadingLength interface {
-	ReadableCharacters(json.RawMessage) (int, error)
+// BackgroundRetrySchedule exposes the latest execution's native retry deadline
+// to its private background owner without changing the public execution schema.
+type BackgroundRetrySchedule interface {
+	BackgroundRetryAt(json.RawMessage) (int64, error)
 }
 
 // SessionStateAdapter read projections may run concurrently across independent
@@ -273,7 +273,6 @@ type ThreadReadingLength interface {
 type SessionStateAdapter interface {
 	Project(state json.RawMessage) (model.PublicObservation, error)
 	ProjectRenderer(state json.RawMessage, scope model.RendererScope) (json.RawMessage, error)
-	ReadContext(state json.RawMessage) (json.RawMessage, error)
 	ResolveExecution(state json.RawMessage, executionID string) (*model.PublicExecution, error)
 	Settle(SettleRequest) (json.RawMessage, error)
 }
@@ -384,32 +383,6 @@ type PromptOutput struct {
 	Text  string          `json:"text,omitempty"`
 	Value json.RawMessage `json:"value,omitempty"`
 }
-type WorkspaceDiscoverer interface {
-	DiscoverWorkspaceDirectories(context.Context) ([]string, error)
-}
-type WorkspacePolicy interface {
-	WorkspaceDirectoryPolicy(context.Context) (DirectoryPolicy, error)
-}
-
-// WorkspaceDirectorySource supplies candidates and their exclusions from one
-// discovery pass. Its results belong to the current request.
-type WorkspaceDirectorySource interface {
-	WorkspaceDirectories(context.Context) ([]string, DirectoryPolicy, error)
-}
-type DirectoryPolicy struct {
-	ExcludedRoots []string
-	Excludes      func(string) bool
-}
-type ModelCatalogSource interface {
-	ModelCatalog(context.Context, SettingsRequest) (json.RawMessage, error)
-}
-
-// CachedModelCatalogSource is an advisory snapshot: cold reads must not wait
-// for native catalog or account I/O. Full ModelCatalog remains authoritative.
-type CachedModelCatalogSource interface {
-	CachedModelCatalog(context.Context, SettingsRequest) (json.RawMessage, error)
-}
-
 type MokuContextContributor interface {
 	MokuContext(context.Context, string, SettingsRequest, TelemetryLedger) (string, error)
 }
@@ -419,4 +392,10 @@ type MokuContextContributor interface {
 type MokuMessageTelemetrySource interface {
 	MokuContextContributor
 	MokuMessageTelemetry(context.Context, SettingsRequest, TelemetryLedger) (string, error)
+}
+
+// AccountUsageReader reads current native account quota on request. Its result
+// is returned to Chief and retained in the calling execution's tool transcript.
+type AccountUsageReader interface {
+	ReadAccountUsage(ctx context.Context, cwd string) (json.RawMessage, error)
 }

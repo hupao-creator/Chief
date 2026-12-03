@@ -73,7 +73,8 @@ def run(binary, output, send_refresh, failure_resend=False):
         )
     attachment = "界面标注.png"
     try:
-        replay.compile([HERE / "NestedHeaderReplay.swift", HERE / "FilterFacePixels.swift", HERE / "ConversationOpeningMeasurement.swift"])
+        replay.compile([HERE / "NestedHeaderReplay.swift", HERE / "FilterFacePixels.swift", HERE / "ConversationOpeningMeasurement.swift",
+                        ROOT / "demos/moku-panel-transition/ReplaySendButton.swift"])
         save(output / "source.json", {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip(),
              "changes": subprocess.check_output(["git", "status", "--porcelain"], text=True, cwd=ROOT).splitlines(),
              "appSHA256": sha256(replay.executable)})
@@ -82,8 +83,7 @@ def run(binary, output, send_refresh, failure_resend=False):
         session.start()
         session.configure()
         peer = session.peer
-        save(session.root / "conversation.json", {"messages": messages, "attachment": attachment,
-             "draft": "我再核对一下小窗口。", "dispatchConfiguration": f"{peer.model} · {peer.effort}"})
+        save(session.root / "conversation.json", {"messages": messages, "attachment": attachment, "draft": "我再核对一下小窗口。"})
         peer.title = lambda _: "核对窗口截图"
         original = peer.respond
         called = set()
@@ -130,6 +130,9 @@ def run(binary, output, send_refresh, failure_resend=False):
         history = [messages[0], "Thread started", *messages[1:]]
         initial = wait_for(page, lambda rows: [m["text"] for m in rows] == history[:3], 50)
         save(output / "previous-messages.json", initial)
+        child = initial[1]["dispatch"]["startedThreadId"]
+        if not any(r.get("threadId") == child and r["status"] == "accepted" for r in initial[1]["targetReceipts"]):
+            raise AssertionError("Expected an accepted first input for the new task in the Runtime page")
         if send_refresh:
             try:
                 status = replay.run(["--live-conversation", session.profile, "--send-refresh", session.process.pid], timeout=95)

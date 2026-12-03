@@ -63,8 +63,8 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 		timeout = 7500 * time.Millisecond
 	}
 	type source struct {
-		id, label string
-		collect   func(context.Context) (string, error)
+		label   string
+		collect func(context.Context) (string, error)
 	}
 	sources := []source{}
 	ids := make([]string, 0, len(c.config.Harnesses))
@@ -86,7 +86,7 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 		if c.config.Ledger != nil {
 			ledger = c.config.Ledger(id)
 		}
-		sources = append(sources, source{id: id, label: harness.Descriptor().DisplayName + " (" + id + ")", collect: func(ctx context.Context) (string, error) {
+		sources = append(sources, source{label: harness.Descriptor().DisplayName + " (" + id + ")", collect: func(ctx context.Context) (string, error) {
 			request := plugin.SettingsRequest{Settings: mergedSettings(settings, id, false), Cwd: c.config.Workspace}
 			if entryID == messageTelemetry {
 				return live.MokuMessageTelemetry(ctx, request, ledger)
@@ -105,7 +105,6 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 	outputs := make([]chan result, len(sources))
 	for index, source := range sources {
 		output := make(chan result, 1)
-		outputs[index] = output
 		contributionCtx, cancel := context.WithTimeout(ctx, timeout)
 		if !c.launch(func(context.Context) {
 			result := result{}
@@ -124,13 +123,12 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 		}
 		// A separate bounded waiter returns on timeout even if an adapter ignores
 		// cancellation; the underlying operation remains tracked for shutdown.
-		original := output
 		bounded := make(chan result, 1)
 		outputs[index] = bounded
 		go func() {
 			defer cancel()
 			select {
-			case value := <-original:
+			case value := <-output:
 				bounded <- value
 			case <-contributionCtx.Done():
 				bounded <- result{err: contributionCtx.Err()}
@@ -265,7 +263,7 @@ func (c *Coordinator) sendContext(ctx context.Context, input model.AgentInput, d
 		if entry, ok := c.dispatchEntry(applied.AppliedSettings); ok {
 			native = append(native, entry)
 		}
-		entries, err := c.withWorkspaceHint(mergeContext(applications, native, live), input, directoryTag, directoryScopeID)
+		entries, err := c.withWorkspaceHint(ctx, mergeContext(applications, native, live), input, directoryTag, directoryScopeID)
 		if err != nil {
 			return nil, err
 		}
@@ -279,7 +277,7 @@ func (c *Coordinator) sendContext(ctx context.Context, input model.AgentInput, d
 	}
 }
 
-func (c *Coordinator) withWorkspaceHint(entries []plugin.ContextEntry, input model.AgentInput, directoryTag, directoryScopeID *string) ([]plugin.ContextEntry, error) {
+func (c *Coordinator) withWorkspaceHint(ctx context.Context, entries []plugin.ContextEntry, input model.AgentInput, directoryTag, directoryScopeID *string) ([]plugin.ContextEntry, error) {
 	directories := []string{}
 	seen := map[string]bool{}
 	mentioned := false
@@ -298,13 +296,13 @@ func (c *Coordinator) withWorkspaceHint(entries []plugin.ContextEntry, input mod
 		scope := *directoryScopeID
 		// Explicit directory mentions already carry the complete hint. Only a
 		// directory tag needs the Thread catalog to resolve matching workspaces.
-		records, err := c.config.Threads()
+		records, err := c.config.OrdinaryThreadSummaries(ctx)
 		if err != nil {
 			return nil, err
 		}
 		sort.SliceStable(records, func(i, j int) bool { return records[i].UpdatedAt > records[j].UpdatedAt })
 		for _, record := range records {
-			if record.Moku || record.MokuHistory || directorytag.Scope(record.Cwd) != scope {
+			if directorytag.Scope(record.Cwd) != scope {
 				continue
 			}
 			cwd := record.Cwd

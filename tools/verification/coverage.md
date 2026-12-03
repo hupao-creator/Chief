@@ -8,8 +8,8 @@
 AsciiDoc、README、文本运行说明/生产 prompt、证据文本及 LICENSE，包含隐藏 `.agents/`
 和 `CLAUDE.md` 符号链接：共 **197** 个范围标识，其中 **190** 项自有/适用文档、
 **7** 项第三方原文/生成数据。范围标识数量不是当前文件数量。
-当前表覆盖 **148** 个文档候选，其中下表 **141** 项为自有/适用入口，另列 **7** 项第三方输入。
-其中 **24** 项当前入口不在固定审计输入中。**73** 个没有独立当前文件的输入标识
+当前表覆盖 **147** 个文档候选，其中下表 **140** 项为自有/适用入口，另列 **7** 项第三方输入。
+其中 **24** 项当前入口不在固定审计输入中。**74** 个没有独立当前文件的输入标识
 逐项映射到当前事实所有者；日志接口类标识明确映射到现有能力边界，不声明日志实现。
 
 第三方依赖源码、SwiftPM/Go 缓存、构建输出、图片/字体二进制、JSON/CSV 原始采样和
@@ -57,13 +57,12 @@ README/入口核对。资源来源说明属于自有文档；法律原文与生�
 | [app/macos/build/README.md](../../app/macos/build/README.md) | 打包/签名/显式 alpha 发布与日志后启动边界静态核对；[bundle.go](../../internal/tooling/devtool/bundle.go)、[alpha.go](../../internal/tooling/devtool/alpha.go)、[launch.go](../../internal/tooling/devtool/launch.go) | 限源码与引用；不认证 DMG 分发、Gatekeeper、权限保持或首次启动 |
 | [app/macos/build/alpha-installation.txt](../../app/macos/build/alpha-installation.txt) | alpha 安装说明与隔离渠道核对；[alpha.go](../../internal/tooling/devtool/alpha.go)、[common.go](../../internal/tooling/devtool/common.go) | 安装/更新操作说明，不代表已在接收者 Mac 验收或系统权限已授予 |
 | [app/macos/build/SOURCES.md](../../app/macos/build/SOURCES.md) | 主路径/符号/约束静态核对；[generate-app-icon.swift](../../app/macos/build/generate-app-icon.swift) | 限源码与引用；异常/竞态/环境行为未经动态认证 |
-| [demos/README.md](../../demos/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/thread-card-cloud/build.py)、[build.py](../../demos/tag-cloud-loading/build.py)、[build.py](../../demos/thread-card-glass-timeline/build.py) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
+| [demos/README.md](../../demos/README.md) | 构建输入/参数/组件归属核对；[运行徽章比较构建入口](../../demos/running-emoji-badge/build.py) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/execution-handoff/README.md](../../demos/execution-handoff/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/execution-handoff/build.py)、[main.swift](../../demos/execution-handoff/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/landing-setup/README.md](../../demos/landing-setup/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/landing-setup/build.py)、[main.swift](../../demos/landing-setup/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/moku-gradient-material/README.md](../../demos/moku-gradient-material/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/moku-gradient-material/build.py)、[main.swift](../../demos/moku-gradient-material/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/moku-landing/README.md](../../demos/moku-landing/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/moku-landing/build.py)、[main.swift](../../demos/moku-landing/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
-| [demos/moku-mention-transition/README.md](../../demos/moku-mention-transition/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/moku-mention-transition/build.py)、[main.swift](../../demos/moku-mention-transition/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
-| [demos/moku-panel-transition/README.md](../../demos/moku-panel-transition/README.md) | [发送回执回放](../../demos/moku-panel-transition/PendingSendReplay.swift)在生产 Dock 中输入，核对编辑器、发送内容与临时磁盘草稿 | 本地 AppKit 鼠标事件、Return、组字与同目录补全，合成回执和独立进程重开；系统输入源、全局鼠标路由及 Runtime 交付另验 |
+| [demos/moku-panel-transition/README.md](../../demos/moku-panel-transition/README.md) | [发送回执回放](../../demos/moku-panel-transition/PendingSendReplay.swift)在生产 Dock 中输入，核对编辑器、发送内容与临时磁盘草稿 | 本地 AppKit 鼠标事件、Return、组字与同目录重选，合成回执和独立进程重开；系统输入源、全局鼠标路由及 Runtime 交付另验 |
 | [Agent entrance replay](../../demos/moku-panel-transition/README.md#agent-entrance-replay) | [原生捕获](../../demos/moku-panel-transition/AgentEntranceCapture.swift)和[逐帧判定](../../demos/moku-panel-transition/check_frames.py)检查标题起点、收起宽度、首次可见 ink 与第一响应者 | 隔离窗口短、长标题与快速反转，含生产速度焦点采样。真实 Runtime 和系统输入另验。 |
 | [demos/moku-thinking-orbit/README.md](../../demos/moku-thinking-orbit/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/moku-thinking-orbit/build.py)、[main.swift](../../demos/moku-thinking-orbit/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/report-thread/README.md](../../demos/report-thread/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/report-thread/build.py)、[main.swift](../../demos/report-thread/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
@@ -73,7 +72,6 @@ README/入口核对。资源来源说明属于自有文档；法律原文与生�
 | [demos/tag-filter-morph/README.md](../../demos/tag-filter-morph/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/tag-filter-morph/build.py)、[main.swift](../../demos/tag-filter-morph/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/tag-glass-morph/README.md](../../demos/tag-glass-morph/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/tag-glass-morph/build.py)、[main.swift](../../demos/tag-glass-morph/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/tag-selection-preview/README.md](../../demos/tag-selection-preview/README.md) | 构建输入/参数/组件归属核对；[index.html](../../demos/tag-selection-preview/index.html) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
-| [demos/thread-card-cloud/README.md](../../demos/thread-card-cloud/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/thread-card-cloud/build.py)、[main.swift](../../demos/thread-card-cloud/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [demos/thread-panel-transition/README.md](../../demos/thread-panel-transition/README.md) | 构建输入/参数/组件归属核对；[build.py](../../demos/thread-panel-transition/build.py)、[main.swift](../../demos/thread-panel-transition/main.swift) | 未重建/启动；独立 fixture 无 Runtime/e2e 验收证明 |
 | [design/composer.md](../../design/composer.md) | 主路径/符号/约束静态核对；[NativeWorkspaceView.swift](../../app/macos/Sources/Host/Shell/NativeWorkspaceView.swift)、[NativeMokuSceneState.swift](../../app/macos/Sources/Host/MokuScene/NativeMokuSceneState.swift)、[NativeMokuDock.swift](../../app/macos/Sources/Host/MokuScene/NativeMokuDock.swift) | 限源码与引用；异常/竞态/环境行为未经动态认证 |
 | [design/markdown.md](../../design/markdown.md) | 主路径/符号/约束静态核对；[Package.swift](../../app/macos/Package.swift)、[NativeMarkdownView.swift](../../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownView.swift)、[NativeMarkdownText.swift](../../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownText.swift) | 限源码与引用；异常/竞态/环境行为未经动态认证 |
@@ -178,6 +176,7 @@ README/入口核对。资源来源说明属于自有文档；法律原文与生�
 | --- | --- | --- |
 | `app/macos/build/layout-logging.md` | [app/macos/build/README.md](../../app/macos/build/README.md)、[业务证据边界](../../internal/README.md#business-evidence) | 无 layout/performance 日志实现；启动 PID 回执及退出 helper 独立存在 |
 | `demos/execution-handoff/validation.md` | [demos/execution-handoff/README.md](../../demos/execution-handoff/README.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
+| `demos/moku-mention-transition/README.md` | [输入与草稿](../../design/composer.md)、[输入回放](../e2e/composer-interaction/README.md) | 编辑器接受字面 `@`，文件夹选择归附件入口 |
 | `demos/moku-panel-transition/evidence/validation.md` | [demos/moku-panel-transition/README.md](../../demos/moku-panel-transition/README.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
 | `demos/super-thread-carousel/collection-expansion-validation.md` | [demos/super-thread-carousel/README.md](../../demos/super-thread-carousel/README.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
 | `demos/super-thread-carousel/collection-panel-validation.md` | [demos/super-thread-carousel/README.md](../../demos/super-thread-carousel/README.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
@@ -243,7 +242,7 @@ README/入口核对。资源来源说明属于自有文档；法律原文与生�
 | `design/thread-overview-isolation.md` | [design/reading.md](../../design/reading.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
 | `design/thread-scroll-observation.md` | [design/reading.md](../../design/reading.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
 | `design/thread-transition-latency.md` | [design/reading.md](../../design/reading.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
-| [internal/platform/diagnostics/README.md](../../internal/platform/diagnostics/README.md) | [打包与诊断边界](../../app/macos/build/README.md#development-and-watching-main)、[实现](../../internal/platform/diagnostics/diagnostics.go) | [本地无界面核对](../../internal/platform/diagnostics/README.md#local-verification)覆盖连接、跨进程关联、字段约束和渠道门禁；产品交互和外部服务覆盖另验 |
+| [internal/platform/diagnostics/README.md](../../internal/platform/diagnostics/README.md) | [打包与诊断边界](../../app/macos/build/README.md#development-and-watching-main)、[实现](../../internal/platform/diagnostics/diagnostics.go) | [命令回放](../e2e/README.md#development-command-diagnostics)核对 Runtime trace、拒绝原因、公开字段、独立进程静默及原生退出助手的结果；[跨进程关联](../../internal/platform/diagnostics/README.md#local-verification)、产品交互和外部服务另验 |
 | `internal/plugins/harness/codex/t3-discovery.md` | [internal/services/moku/catalog-evidence.md](../../internal/services/moku/catalog-evidence.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
 | `internal/plugins/harness/pi/catalog-receipts.md` | [internal/plugins/harness/pi/README.md](../../internal/plugins/harness/pi/README.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |
 | `internal/services/moku/t3-native-discovery.md` | [internal/services/moku/catalog-evidence.md](../../internal/services/moku/catalog-evidence.md) | 约束归属/引用核对；不沿用输入文档的运行通过声明 |

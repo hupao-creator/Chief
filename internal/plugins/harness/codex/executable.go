@@ -1,13 +1,9 @@
 package codex
 
 import (
-	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,8 +16,6 @@ import (
 	"time"
 
 	"github.com/hupao-creator/Chief/internal/platform/discovery"
-	"github.com/hupao-creator/Chief/internal/platform/sqlite"
-	"github.com/pelletier/go-toml/v2"
 )
 
 type ExecutableTarget struct {
@@ -114,14 +108,8 @@ func ResolveExecutableTarget(ctx context.Context, cwd, configured string, env []
 // remains owned by the requesting context and is drained before this returns.
 var codexVersions = struct {
 	sync.Mutex
-	entries map[string]struct {
-		value string
-		at    time.Time
-	}
-}{entries: map[string]struct {
-	value string
-	at    time.Time
-}{}}
+	entries map[string]string
+}{entries: map[string]string{}}
 
 func ReadCodexVersion(ctx context.Context, executable string, env []string) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -134,7 +122,7 @@ func ReadCodexVersion(ctx context.Context, executable string, env []string) (str
 	// Version is immutable for this binary/environment fingerprint. Catalog TTL
 	// expiry must not force a new version subprocess for an unchanged client.
 	if exists {
-		return cached.value, nil
+		return cached, nil
 	}
 	output, err := ceProcessOutput(ctx, executable, []string{"--version"}, env, "", 5*time.Second, 64*1024)
 	if err != nil {
@@ -148,10 +136,7 @@ func ReadCodexVersion(ctx context.Context, executable string, env []string) (str
 		if len(codexVersions.entries) >= 64 {
 			clear(codexVersions.entries)
 		}
-		codexVersions.entries[key] = struct {
-			value string
-			at    time.Time
-		}{output, time.Now()}
+		codexVersions.entries[key] = output
 		codexVersions.Unlock()
 	}
 	return output, nil
@@ -414,120 +399,6 @@ func ceCompareVersion(a, b *codexVersion) int {
 	return 0
 }
 
-// Workspace discovery reads historical paths; it never opens a native session.
-// SQLite is opened read-only and closed before continuing discovery. JSONL
-// remains the independent historical fallback.
-func DiscoverWorkspaceDirectories(ctx context.Context, env []string) ([]string, error) {
-	values := ceEnvironment(env)
-	root := ceCodexHome(values)
-	sqliteRoot := values["CODEX_SQLITE_HOME"]
-	if sqliteRoot == "" {
-		sqliteRoot = root
-	}
-	if data, err := os.ReadFile(filepath.Join(root, "config.toml")); err == nil {
-		configuration := Map{}
-		if toml.Unmarshal(data, &configuration) == nil {
-			if configured, ok := configuration["sqlite_home"].(string); ok {
-				sqliteRoot = configured
-			}
-		}
-	}
-	sqliteRoot, _ = filepath.Abs(sqliteRoot)
-	entries, _ := os.ReadDir(sqliteRoot)
-	pattern := regexp.MustCompile(`^state_(\d+)\.sqlite$`)
-	files := []string{}
-	for _, entry := range entries {
-		if !entry.IsDir() && pattern.MatchString(entry.Name()) {
-			files = append(files, entry.Name())
-		}
-	}
-	sort.Slice(files, func(i, j int) bool {
-		a := pattern.FindStringSubmatch(files[i])[1]
-		b := pattern.FindStringSubmatch(files[j])[1]
-		return ceCompareNumeric(a, b) > 0
-	})
-	directories := []string{}
-	add := func(path string) {
-		if path != "" && !csContains(directories, path) {
-			directories = append(directories, path)
-		}
-	}
-	for _, name := range files {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		database, err := sqlite.Open(filepath.Join(sqliteRoot, name), true)
-		if err != nil {
-			continue
-		}
-		rows, err := database.Query("SELECT DISTINCT cwd FROM threads")
-		closeErr := database.Close()
-		if err != nil || closeErr != nil {
-			continue
-		}
-		for _, row := range rows {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			add(csString(row["cwd"]))
-		}
-		break
-	}
-	for _, directory := range []string{"sessions", "archived_sessions"} {
-		base := filepath.Join(root, directory)
-		err := filepath.WalkDir(base, func(path string, entry os.DirEntry, err error) error {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if err != nil {
-				return nil
-			}
-			relative, _ := filepath.Rel(base, path)
-			depth := strings.Count(relative, string(filepath.Separator))
-			if entry.IsDir() {
-				if depth > 3 {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(path, ".jsonl") {
-				return nil
-			}
-			file, err := os.Open(path)
-			if err != nil {
-				return nil
-			}
-			defer file.Close()
-			scanner := bufio.NewScanner(io.LimitReader(file, 2*1024*1024))
-			scanner.Buffer(make([]byte, 64*1024), 1024*1024)
-			for scanner.Scan() {
-				row := Map{}
-				if json.Unmarshal(scanner.Bytes(), &row) == nil && row["type"] == "session_meta" {
-					payload, _ := csRecord(row["payload"])
-					add(csString(payload["cwd"]))
-					break
-				}
-			}
-			return nil
-		})
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-	}
-	return directories, ctx.Err()
-}
-func WorkspaceExcludedRoots(env []string) []string {
-	return []string{filepath.Join(ceCodexHome(ceEnvironment(env)), "worktrees")}
-}
-func ExcludesWorkspaceDirectory(path string) bool {
-	parts := strings.FieldsFunc(filepath.Clean(path), func(r rune) bool { return r == '/' || r == '\\' })
-	for i := 0; i+1 < len(parts); i++ {
-		if parts[i] == ".codex" && parts[i+1] == "worktrees" {
-			return true
-		}
-	}
-	return false
-}
 func ceCodexHome(environment map[string]string) string {
 	root := strings.TrimSpace(environment["CODEX_HOME"])
 	if root == "" {

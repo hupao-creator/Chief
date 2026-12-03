@@ -47,7 +47,6 @@ type ToolBridge struct {
 	order                     []string
 	pending                   map[string]context.CancelFunc
 	call                      func(context.Context, string, string, string, string, json.RawMessage) (json.RawMessage, error)
-	ctx                       context.Context
 	cancel                    context.CancelFunc
 	closed                    bool
 	workers                   sync.WaitGroup
@@ -61,7 +60,7 @@ func NewToolBridge(bindings []plugin.ToolBinding, call func(context.Context, str
 		return nil, e
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	t := &ToolBridge{token: base64.RawURLEncoding.EncodeToString(b), tools: map[string]plugin.ToolBinding{}, pending: map[string]context.CancelFunc{}, call: call, ctx: ctx, cancel: cancel}
+	t := &ToolBridge{token: base64.RawURLEncoding.EncodeToString(b), tools: map[string]plugin.ToolBinding{}, pending: map[string]context.CancelFunc{}, call: call, cancel: cancel}
 	for _, tool := range bindings {
 		if tool.Name == "" || tool.Execute == nil || t.tools[tool.Name].Execute != nil {
 			cancel()

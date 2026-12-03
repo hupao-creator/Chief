@@ -42,7 +42,6 @@ type Options struct {
 	Profile     profile.Profile
 	Environment map[string]string
 	Headless    bool
-	Overview    *transport.OverviewBroker
 }
 type Bootstrap struct {
 	dispatchWorkers   sync.WaitGroup
@@ -79,9 +78,6 @@ func New(options Options) *Bootstrap {
 			copy[k] = v
 		}
 		options.Environment = copy
-	}
-	if options.Overview == nil {
-		options.Overview = transport.NewOverviewBroker(10 * time.Second)
 	}
 	return &Bootstrap{options: options, initialized: make(chan struct{}), harnesses: map[string]plugin.Harness{}, disabled: map[string]string{}, enabled: map[string]bool{}, ledgers: map[string]*moku.TelemetryLedger{}, diagnostics: map[uint64]func(string){}}
 }
@@ -270,7 +266,7 @@ func (b *Bootstrap) open(ctx context.Context) error {
 	sort.Slice(catalog, func(i, j int) bool { return catalog[i].Key < catalog[j].Key })
 	b.attachments = attachments.NewWithClientStorage(filepath.Join(stateRoot, "attachments"), data)
 	manager := workspaces.New(workspaces.Paths{MokuCwd: mokuCwd, TemporaryRoot: temporary, RegistryPath: filepath.Join(stateRoot, "managed-worktrees.json")})
-	runtimeConfig := core.Config{Store: b.store, Harnesses: b.harnesses, DataDir: stateRoot, DefaultCwd: defaultCwd, Attachments: b.attachments, Contexts: b.contexts, Plugins: catalog, Workspaces: manager, DisabledHarnesses: b.disabled, RefreshEnvironment: b.resolver.Refresh, ExtraCapabilities: map[string]any{plugin.OverviewControlCapabilityKey.ID: overviewControl{broker: b.options.Overview}}}
+	runtimeConfig := core.Config{Store: b.store, Harnesses: b.harnesses, DataDir: stateRoot, DefaultCwd: defaultCwd, Attachments: b.attachments, Contexts: b.contexts, Plugins: catalog, Workspaces: manager, DisabledHarnesses: b.disabled, RefreshEnvironment: b.resolver.Refresh}
 	runtimeConfig.TelemetryLedger = b.ledger
 	runtimeConfig.ProcessFactory = b.processes.ForCwd
 	runtimeConfig.Diagnostic = b.publishDiagnostic
@@ -290,7 +286,7 @@ func (b *Bootstrap) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	config := b.mokuConfiguration(mokuCwd, stateRoot)
+	config := b.mokuConfiguration(mokuCwd)
 	config.RunVoice = (voice.Relay{Codex: b.harnesses["codex"].(*codex.Adapter), TemporaryRoot: temporary}).Run
 	b.coordinator, err = moku.New(config)
 	if err != nil {
@@ -353,7 +349,6 @@ func (b *Bootstrap) Close(ctx context.Context) error {
 		b.startupCancel()
 	}
 	b.mu.Unlock()
-	b.options.Overview.Close()
 	b.initOnce.Do(func() { b.initErr = context.Canceled; close(b.initialized) })
 	b.closeOnce.Do(func() {
 		<-b.initialized

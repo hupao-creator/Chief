@@ -85,7 +85,7 @@ public extension NativeWorkspacePresentation {
         })
         return .object([
             "page": .text(interactionPage), "mounted": .bool(interactionReady && pageMounted),
-            "transitioning": .bool(openingCollectionMember || collectionPanel.transitioning || messageMotion.active || scene.flightActive || scene.settingsTransitioning
+            "transitioning": .bool(openingCollectionMember || collectionPanel.transitioning || messageMotion.active || scene.settingsTransitioning
                 || (onboarding.blocksWorkspace && onboarding.step == .landing)),
             "onboarding": .object(["step": .integer(onboarding.step.rawValue), "canContinue": .bool(onboarding.canAdvance),
                 "editorReady": .bool(onboarding.editorReady), "admitted": .bool(onboarding.admitted),

@@ -14,6 +14,7 @@ To return to this guide from the app, choose **Help → Chief User Guide**.
 
 - See how to use Chief Bar to type, speak or open chat and switch the cards in view. [Use Chief Bar and switch tags](chief-bar-and-tags.md)
 - Send a request to Chief, point it to a project folder, or find its replies and links to task results. [Working with Chief](working-with-moku.md)
+- Ask how much Antigravity quota remains, check an OpenCode balance, or compare Codex token use. [Check account usage](working-with-moku.md#check-account-usage)
 - Find a task, see what needs your attention, and hide work you no longer need on the canvas. [Overview](overview.md)
 - Read a result, answer a permission request, send a follow-up, or branch from an earlier run. [Agent conversations](task-conversations.md)
 - Enable Vim navigation to open numbered cards, move through Tag Spaces and read earlier runs. [Navigate with the keyboard](keyboard-navigation.md)

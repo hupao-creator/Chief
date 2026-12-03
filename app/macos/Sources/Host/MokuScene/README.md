@@ -45,7 +45,7 @@ owners and their verification entries. Each replay exercises a subset.
 | Agent card, history, continuation, Super Thread related execution, Browser annotation, Git, unselected Report | Reader travel, identity flip and input admission have separate owners. Drag/resize fits the current column directly. Annotation uses the cancel seat. Git follows ordinary Chief routing. Unselected Report suppresses input. | [Reader and column visits](../../../../../demos/moku-panel-transition/README.md#agent-entrance-replay) · [Report workspace](../../../../../demos/moku-panel-transition/README.md#host-receipt-replay) |
 | Idle, unread/read reply, active execution, tool/reasoning, permission, completion, failure and interruption | The character controller retargets expression, color, blink and orbit. Consecutive tool updates keep the orbit clock. Input suppresses outside ink. | [Orbit and projected tools](../../../../../demos/moku-panel-transition/remaining/README.md) |
 | Compact pointer enter/leave, keyboard and accessibility focus | Hover shadow and Stop square ease locally. Focus can reveal Stop independently. Its target follows the live seat. | [Overview and system input](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) |
-| Editing, whitespace, IME, file import, submit readiness, offline and receipt recovery | The trailing glyphs and enabled Send opacity change in place. Control ownership switches on the input event. Text, caret, marked range and selection update immediately. Chips, suggestions and recovery rows take their measured space. The selected directory row changes tint. | [Input and action replay](../../../../../demos/moku-panel-transition/README.md#chief-input-replay) · [Pending sends](../../../../../demos/moku-panel-transition/README.md#pending-send-replay) |
+| Editing, whitespace, IME, file import, submit readiness, offline and receipt recovery | The trailing glyphs and enabled Send opacity change in place. Control ownership switches on the input event. Text, caret, marked range and selection update immediately. Chips and recovery rows take their measured space. | [Input and action replay](../../../../../demos/moku-panel-transition/README.md#chief-input-replay) · [Pending sends](../../../../../demos/moku-panel-transition/README.md#pending-send-replay) |
 | Talk, replacement, expiry and Compose over a notice | The shell fits the message. Talk ink fades while native text layout and scrolling update at their reading width. Opening input consumes a presented notice. | [Overview window](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) |
 | Dispatching, started, failed and superseding operation | The status seat fades through clear. The operation owns its deadline, configuration, Harness mark and 48-point trailing reservation. | [Control ink recording](../../../../../demos/moku-panel-transition/README.md#control-ink-recording) |
 | Settings command, close, reopen, short viewport | Shell and face travel to the page header, glass yields to the system background and page ink fades. Settings owns the save gate. | [Settings](../Settings/README.md) |
@@ -123,7 +123,7 @@ over-count selection before adding any of its items. For host-enabled drafts, th
 menu on the same button offers host files and host directory references.
 The composer remains dark in both macOS appearances. A native chooser keeps
 its Escape and Cancel behavior. Cancelling adds no chips and leaves the draft
-available. The editor treats `@` as ordinary text. The send route appends
+available. The editor treats `@` as ordinary text. The Chief send route appends
 saved catalog directory chips to the message as plain paths. Explicit directory
 selections from either chooser retain their structured form across draft restoration. An earlier run with no generated title uses its stored instruction, including literal directory mentions. Receipt lookup uses
 the saved command ID. Chief's delegation tools take text prompts. When a
@@ -168,10 +168,7 @@ shared strip's local managed-file URLs and independent preview/remove actions.
 No current e2e evidence is supplied for Quick Look focus or pointer behavior.
 
 The identity seat retains the last open editor position while the composer
-retires. Each time the editor opens, it measures the reserved eye seat relative to its own bottom edge. The eyes stay level with the attachment button when the draft wraps or a send error appears and clears. In Agent input, directory completion stays above the same bottom-anchored native editor.
-Its measured height changes the shell without replacing the editor or its
-selection owner through entry, exit and rapid reversal. The pending-send replay
-selects the same directory in two consecutive drafts using Return.
+retires. Each time the editor opens, it measures the reserved eye seat relative to its own bottom edge. The eyes stay level with the attachment button when the draft wraps or a send error appears and clears.
 
 From the empty Landing through the first Thread card and ordinary Overview
 folds, the eyes occupy one fixed-size seat inside the shell. Moving or scaling
@@ -198,7 +195,7 @@ A secondary click on the Overview Bar during a conversation fold can request a n
 `inputLeaving` keeps the ordinary closing editor mounted for the 420ms fold to retain
 its selection. Returning from an Agent conversation to Overview closes the reading
 panel's input gate while the workspace still owns the outgoing draft. The
-composer and its directory suggestions hide at that point. The accepted close starts a 420ms ease-out fold in the reading column.
+composer hides at that point. The accepted close starts a 420ms ease-out fold in the reading column.
 The Harness mark stays upright until the presented glass is compact and column travel
 has settled. The stationary bar then flips to the eyes over 420ms. Agent panel
 travel overlaps the fold. The Dock keeps its reading position through the
@@ -265,7 +262,7 @@ labels and sends the corresponding public interaction and action IDs with no
 answers. Regular questionnaires keep their required fields and permission
 requests keep their own actions.
 
-Agent directory completion opens above the editor within the same capsule. The editor stays seated at the bottom and scrolling suggestions are clipped to their own area. On macOS, native paste/drop imports files. The Dock has no Moku context menu on right-click or Control-click. An accepted send consumes only its submitted draft revision; failure retains it.
+On macOS, native paste/drop imports files. The Dock has no Moku context menu on right-click or Control-click. An accepted send consumes only its submitted draft revision; failure retains it.
 
 [NativeMokuSubmission](../Shell/NativeMokuSubmission.swift) retains one logical
 Moku submission through admission, receipt recovery and persisted draft
@@ -355,7 +352,7 @@ On the newest page, a live running Chief execution shows a small incoming balloo
 
 Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. An outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
 
-Each visible `create_thread` operation has one incoming status bubble. The mounted page updates that bubble when the admission receipt arrives. Reopening reads the saved outcome and requested configuration under the same audit ID. The compact Bar’s presentation deadline only affects the notice.
+The compact Bar shows task creation notices. The [conversation reader](NativeMokuConversation.swift) filters the structured `dispatch` rows from live and cached pages before grouping messages or laying out bubbles. The scroll view reports the resulting document height for both sizing the Dock and admitting the fitted reader. Page controls remain available when a page contains only dispatches. The Runtime retains the operation and its first-input receipt.
 
 The compact Bar samples the five stages in [MokuRunningStory](../Moku/MokuRunningStory.swift)
 on one visible-time clock. The three 5-point dots pulse in turn for 2,800ms
@@ -478,8 +475,7 @@ unconfirmed or unattempted dispatch. Older completed successes use the saved
 `ok` and `threadId`. The 400×58-point notification keeps the selected
 configuration and contracts for narrow viewports.
 
-[Receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation
-show each target's delivery status. Selecting a known accepted target opens
+For follow-ups to existing Threads, [receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation show each target’s delivery status. Selecting a known accepted target opens
 its execution. A known ordinary Thread with an unconfirmed input can be
 opened from its receipt. **Copy receipt** copies the receipt, Thread and
 execution identifiers that are available.
@@ -527,6 +523,9 @@ Glass. The resident eyes move into the header's reserved leading seat and track
 the Settings scroll offset.
 The [resident Bar material](NativeMokuBarMaterial.swift) fits its charcoal gradient,
 rim and shadow to the same moving contour through Settings, input and history.
+The representable updates the material frame and invalidates the shadow path.
+AppKit lays out the views in its scheduled pass. The [packaged startup replay](../../../../../tools/e2e/README.md#chief-bar-startup-layout)
+checks SwiftUI layout diagnostics on the first hydrated Overview.
 Closing Settings carries the eyes from the header into the current Bar seat,
 including after resizing the open window.
 The scene blurs and disables Overview, while the capsule and retained input
@@ -683,19 +682,17 @@ while the editor finishes composing text for the next message. The source reader
 while the receipt identifies the accepted execution and the catalog and index
 determine where its live reader belongs. Failure retires
 the provisional opening. A later card choice or reading visit owns its selection.
-Navigation resets retained editor ink, selection and completion ownership before
+Navigation resets retained editor ink and selection before
 admitting the replacement draft. Returning to Overview or Git restores the existing Moku send route.
 An unselected Super Thread keeps the resident Moku capsule compact and denies
 input expansion. No Overview card send entrance is added.
 
 Agent detail pins the composer open across sends and outside clicks. An ordinary click in the blank panel margin closes
-that detail on the first completed press; clicking inside the reader, Sidecards,
-capsule or directory candidates retains their normal interaction.
+that detail on the first completed press. The reader, Sidecards and capsule handle
+clicks within their own bounds.
 
-IME marked text, directory completion, native menus, sheets, popovers and explicit
-control cancellation retain priority. Escape closes directory completion first;
-in Agent detail an outside press also dismisses completion first without folding
-the editor or closing the reader. Native transient/IME-owned presses are recorded
+IME marked text, native menus, sheets, popovers and explicit
+control cancellation retain priority. Native transient/IME-owned presses are recorded
 before delivery so mouse-up cannot close the reading panel after AppKit commits a
 mark or removes a popup. The window-sharing indicator can stay visible while
 the reader handles a blank-margin click. Only

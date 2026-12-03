@@ -33,11 +33,11 @@ type bundleProvenance struct {
 }
 
 func bundleSource(ctx context.Context, repo string) (commit string, dirty bool, err error) {
-	out, err := run(ctx, repo, nil, "/usr/bin/git", "rev-parse", "HEAD")
+	out, err := run(ctx, repo, "/usr/bin/git", "rev-parse", "HEAD")
 	if err != nil {
 		return "", false, err
 	}
-	status, err := run(ctx, repo, nil, "/usr/bin/git", "status", "--porcelain")
+	status, err := run(ctx, repo, "/usr/bin/git", "status", "--porcelain")
 	return strings.TrimSpace(out), strings.TrimSpace(status) != "", err
 }
 
@@ -277,7 +277,7 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 			embedded = true
 		}
 		if !portableRPath(path) {
-			if _, err = run(ctx, repo, nil, "/usr/bin/install_name_tool", "-delete_rpath", path, executable); err != nil {
+			if _, err = run(ctx, repo, "/usr/bin/install_name_tool", "-delete_rpath", path, executable); err != nil {
 				return "", err
 			}
 		}
@@ -288,7 +288,7 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 	if opts.Configuration == "release" {
 		// The linker's debug map contains absolute paths to the builder's object files.
 		// Keep the original build product for symbolication and strip only the staged copy.
-		if _, err = run(ctx, repo, nil, "/usr/bin/strip", "-S", executable); err != nil {
+		if _, err = run(ctx, repo, "/usr/bin/strip", "-S", executable); err != nil {
 			return "", err
 		}
 	}
@@ -300,7 +300,7 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 	}
 	// Copy the resource bundle declared by the native package, rather than
 	// stale bundles left by targets that no longer own resources.
-	if _, err = run(ctx, repo, nil, "/usr/bin/ditto", filepath.Join(directory, uiResourceBundle), filepath.Join(resources, uiResourceBundle)); err != nil {
+	if _, err = run(ctx, repo, "/usr/bin/ditto", filepath.Join(directory, uiResourceBundle), filepath.Join(resources, uiResourceBundle)); err != nil {
 		return "", err
 	}
 	if err = os.WriteFile(filepath.Join(app, "Contents/Info.plist"), []byte(infoPlist(version, provenance.BuildVersion, provenance.ReleaseVersion, product)), 0644); err != nil {
@@ -312,10 +312,10 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 	if err = validatePackagedResources(app); err != nil {
 		return "", err
 	}
-	if _, err = run(ctx, repo, nil, "/usr/bin/plutil", "-lint", filepath.Join(app, "Contents/Info.plist")); err != nil {
+	if _, err = run(ctx, repo, "/usr/bin/plutil", "-lint", filepath.Join(app, "Contents/Info.plist")); err != nil {
 		return "", err
 	}
-	if _, err = run(ctx, repo, nil, "/usr/bin/xattr", "-cr", app); err != nil {
+	if _, err = run(ctx, repo, "/usr/bin/xattr", "-cr", app); err != nil {
 		return "", err
 	}
 	fmt.Printf("Signing native %s bundle with %s\n", opts.Channel, identity.Name)
@@ -354,12 +354,12 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 	archive := "-"
 	if opts.Zip {
 		archive = filepath.Join(staging, product.AppName+".zip")
-		if _, err = run(ctx, repo, nil, "/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive); err != nil {
+		if _, err = run(ctx, repo, "/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive); err != nil {
 			return "", err
 		}
 	}
 	destination := filepath.Join(output, product.AppName)
-	if _, err = run(ctx, repo, nil, publisher, filepath.Join(output, ".native-publish.lock"), app, destination, archive, filepath.Join(output, product.AppName+".zip")); err != nil {
+	if _, err = run(ctx, repo, publisher, filepath.Join(output, ".native-publish.lock"), app, destination, archive, filepath.Join(output, product.AppName+".zip")); err != nil {
 		return "", err
 	}
 	fmt.Println("Verified native bundle:", destination)
@@ -368,6 +368,6 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 
 func buildBundlePublisher(ctx context.Context, repo, directory string) (string, error) {
 	publisher := filepath.Join(directory, "publish-bundle")
-	_, err := run(ctx, repo, nil, "/usr/bin/xcrun", "clang", "-arch", "arm64", "-Os", "-Wall", "-Wextra", "-Werror", filepath.Join(repo, "app/macos/build/publish-bundle.c"), "-o", publisher)
+	_, err := run(ctx, repo, "/usr/bin/xcrun", "clang", "-arch", "arm64", "-Os", "-Wall", "-Wextra", "-Werror", filepath.Join(repo, "app/macos/build/publish-bundle.c"), "-o", publisher)
 	return publisher, err
 }
