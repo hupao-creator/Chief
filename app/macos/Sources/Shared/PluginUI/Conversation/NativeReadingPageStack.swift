@@ -13,14 +13,26 @@ public final class NativeReadingPageMotion {
     public var active: Bool { phase != .idle }
     /// The outgoing reader still owns its draft while its parent prepares and returns.
     public var isReturning: Bool { phase == .preparingClose || phase == .closing }
-    // The retained parent lives in a separate NSHostingView. Its overlays sample
-    // this command even if AppKit replaces the root view between display ticks.
-    public struct ParentTravel {
+    // The retained parent and both filter hosts join one media-time curve.
+    public struct ParentTravel: Equatable, Sendable {
         let start: TimeInterval
         let duration: TimeInterval
         let from: CGFloat
         public let returning: Bool
         let emphasized: Bool
+
+        /// Apply the same normalized visibility to a layer property in its own units.
+        public func animate(_ layer: CALayer, keyPath: String, visible: CGFloat, covered: CGFloat) {
+            let animation = CABasicAnimation(keyPath: keyPath)
+            animation.fromValue = covered + (visible - covered) * from
+            animation.toValue = returning ? visible : covered
+            animation.beginTime = layer.convertTime(start, from: nil)
+            animation.duration = duration
+            animation.timingFunction = emphasized ? NativeReadingPageTiming.emphasizedOpening
+                : NativeReadingPageTiming.replacementTimingFunction
+            animation.fillMode = .backwards
+            layer.add(animation, forKey: keyPath)
+        }
 
         public func visibility(at time: TimeInterval) -> CGFloat {
             let elapsed = duration > 0 ? (time - start) / duration : 1
@@ -29,10 +41,13 @@ public final class NativeReadingPageMotion {
             return from + ((returning ? 1 : 0) - from) * fraction
         }
     }
+    @ObservationIgnored weak var backdropLayer: CALayer?
     public fileprivate(set) var parentTravel: ParentTravel?
     fileprivate func moveParent(returning: Bool, duration: TimeInterval, emphasized: Bool = false) {
         let start = CACurrentMediaTime()
-        let from = parentTravel?.visibility(at: start) ?? (returning ? 0 : 1)
+        let from = parentTravel.map { previous in
+            backdropLayer?.presentation().map { CGFloat($0.opacity) } ?? previous.visibility(at: start)
+        } ?? (returning ? 0 : 1)
         parentTravel = ParentTravel(start: start, duration: duration, from: from,
                                     returning: returning, emphasized: emphasized)
     }
@@ -73,6 +88,8 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
     public var onPanelOutsideClick: (() -> Void)?
     private let parent: Parent
     private let front: Front
+
+    private var usesLayerBackdrop: Bool { panel && isolatesParent && stationaryParent && axis == .horizontal }
 
     private var animatesTravel: Bool {
         enabled && (!requiresPanelSource || panelSource?() != nil)
@@ -203,21 +220,26 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
 
     private func readingLayers(in size: CGSize, geometryContext: NativeReadingPageGeometry.Context,
                                openingOrClosing: Bool, panelBounds: CGRect) -> some View {
-        ZStack {
+        let depth = usesLayerBackdrop ? 0 : progress
+        return ZStack {
             Group {
                 if isolatesParent {
                     // Keep the source host available through title handoff;
                     // settled panels need only the existing window material.
                     NativeReadingParentSurface(frozen: panel && open && panelContentReady && !motion.active
                         && motion.parentTravel == nil && panelIdentity?.pending != true,
-                        content: parent)
+                        motion: motion, visibility: usesLayerBackdrop ? 1 - progress : 1,
+                        travel: usesLayerBackdrop ? motion.parentTravel : nil,
+                        finished: { command in
+                            if motion.phase == .idle && motion.parentTravel == command { motion.parentTravel = nil }
+                        }, content: parent)
                 } else { parent }
             }
-                .overlay { Color.black.opacity(axis == .horizontal ? 0.14 * progress : 0).allowsHitTesting(false) }
-                .blur(radius: panel ? 5 * progress : axis == .horizontal && focusBlur && motion.active ? 16 * progress : 0)
+                .overlay { Color.black.opacity(axis == .horizontal ? 0.14 * depth : 0).allowsHitTesting(false) }
+                .blur(radius: panel ? 5 * depth : axis == .horizontal && focusBlur && motion.active ? 16 * progress : 0)
                 .offset(x: stationaryParent || axis == .vertical ? 0 : -0.25 * size.width * progress * direction,
                         y: stationaryParent || axis == .horizontal ? 0 : -size.height * progress * direction)
-                .opacity(panel ? 1 - (isolatesParent ? 1 : 0.78) * progress : open && !openingOrClosing ? 0 : 1)
+                .opacity(panel ? 1 - (isolatesParent ? 1 : 0.78) * depth : open && !openingOrClosing ? 0 : 1)
                 .allowsHitTesting(!open && enabled)
                 .disabled(open && (axis == .horizontal || progress == 1 && !openingOrClosing))
                 .accessibilityHidden(open)
@@ -331,7 +353,10 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            if retreat { motion.moveParent(returning: false, duration: duration) }
+            if retreat {
+                motion.moveParent(returning: false, duration: duration)
+                if usesLayerBackdrop { progress = 1 }
+            }
             else { motion.parentTravel = nil; progress = open ? 1 : 0 }
             panelTransition = nil
             historyTravel = nil
@@ -340,7 +365,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             reportReturnStartedAt = nil
             motion.phase = .idle
         }
-        if retreat {
+        if retreat && !usesLayerBackdrop {
             // Reopening restores the live reader immediately. Keep its partially
             // revealed parent drawable until the backdrop and filters retreat.
             withAnimation(curve, completionCriteria: .removed) { progress = 1 } completion: {
@@ -417,12 +442,13 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             panelTransition = NativeReadingPanelTransition(generation: generation, closing: closing,
                 duration: travelDuration, emphasized: !closing && emphasizedOpening, thread: threadPanelMotion,
                 report: reportPanelMotion && panelContentReady, fadeInPlace: fadeInPlace)
-            // The backdrop uses SwiftUI progress. Report surfaces share the
-            // monotonic return start above and animate their native carriers;
-            // native completion still owns this route generation.
-            withAnimation(!closing && emphasizedOpening
-                ? .timingCurve(0.76, 0, 0.24, 1, duration: duration) : .timingCurve(0.42, 0, 0.58, 1, duration: travelDuration)) {
+            if usesLayerBackdrop {
                 progress = closing ? 0 : 1
+            } else {
+                withAnimation(!closing && emphasizedOpening
+                    ? .timingCurve(0.76, 0, 0.24, 1, duration: duration) : .timingCurve(0.42, 0, 0.58, 1, duration: travelDuration)) {
+                    progress = closing ? 0 : 1
+                }
             }
             return
         }

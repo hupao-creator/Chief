@@ -342,7 +342,9 @@ the recency time. Missing visit times leave the Thread out of Recently read.
 The top row and left rail stay mounted behind Agent and Report readers. When a
 panel begins its return to Overview, both filter groups approach
 their resting positions together, traveling 16pt inward from the left and top
-over the duration of the panel return.
+over the duration of the panel return. Their [live control hosts](NativeOverviewChromeTravel.swift)
+submit layer translations with the retained parent’s media start and timing curve.
+Each host admits pointer input over the controls and leaves the canvas exposed in the gaps.
 They regain input and accessibility when Overview owns the route. Reopening the
 reader during return withdraws both groups from their current positions.
 [Native Report return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
@@ -555,7 +557,7 @@ Mounted geometry properties do not exercise this handoff.
 ## Agent reading panels
 
 Reading entry shares the 420ms emphasized panel curve with tag-chrome withdrawal
-and the resident Dock. The tag controls slide upward over the canvas.
+and the resident Dock. The top controls move toward the top edge and the left controls move toward the leading edge.
 See the [reading choreography](../../../../../design/reading.md)
 for secondary Sidecard admission and cancellation.
 
@@ -588,11 +590,9 @@ lifecycle paths are outside the generated Overview property domain.
 Opening an Agent Thread captures its displayed card frame from the stable layout
 and live camera transform. The shared reading stack expands that shell into an
 opaque panel with equal horizontal margins, while retaining the Overview camera
-and cards beneath it. The retained Filters and Settings chrome slides upward by
-its full height and fades out over 200ms without scaling its labels or changing
-card positions, including in the narrow two-row layout. Closing reverses the
-same transition; interrupted openings retarget the mounted chrome. Hidden chrome
-remains excluded from hit testing and accessibility.
+and cards beneath it. The [filter groups](#tags-and-filter-transitions) share the
+parent fade, including in the narrow two-row layout. Their labels keep their
+scale and the cards retain their positions.
 The production conversation content fades in unchanged; title, emoji and author
 have no separate morph. Closing refreshes the source position after viewport
 changes when available. Direct/restored entries without an eligible card use a

@@ -26,6 +26,7 @@ struct NativeOverviewTagRail: View {
         ViewThatFits(in: .vertical) {
             buttons.fixedSize(horizontal: false, vertical: true)
             ScrollView(.vertical) { buttons.padding(.vertical, 4) }
+                .modifier(OverviewChromeHitRegion())
                 .scrollIndicators(.automatic)
                 .fixedSize(horizontal: true, vertical: false)
         }
@@ -58,6 +59,7 @@ struct NativeOverviewTagRail: View {
                     case .completed: (strings.completedOnly, "🏁")
                     }
                     button(choice, title: title, emoji: emoji, group: .status)
+                        .modifier(OverviewChromeHitRegion())
                         .accessibilityLabel(Text(title))
                 }
             }

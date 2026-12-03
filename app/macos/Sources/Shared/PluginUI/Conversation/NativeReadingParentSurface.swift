@@ -1,4 +1,6 @@
 import AppKit
+import CoreImage
+import QuartzCore
 import SwiftUI
 
 /// Retain the parent's state without drawing its cards behind a settled panel.
@@ -6,10 +8,16 @@ import SwiftUI
 /// resumes this same native host with the latest layout.
 struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
     let frozen: Bool
+    let motion: NativeReadingPageMotion
+    let visibility: CGFloat
+    let travel: NativeReadingPageMotion.ParentTravel?
+    let finished: @MainActor (NativeReadingPageMotion.ParentTravel) -> Void
     let content: Content
 
     func makeNSView(context: Context) -> NativeReadingParentView { NativeReadingParentView() }
     func updateNSView(_ view: NativeReadingParentView, context: Context) {
+        motion.backdropLayer = travel == nil ? nil : view.surface.layer
+        view.present(visibility: visibility, travel: travel, finished: finished)
         view.update(content: AnyView(content.environment(\.self, context.environment)), frozen: frozen)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NativeReadingParentView, context: Context) -> CGSize? {
@@ -20,6 +28,12 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
 }
 
 @MainActor final class NativeReadingParentView: NSView {
+    fileprivate let surface = NSView()
+    private let shade = CALayer()
+    private let blur = CIFilter(name: "CIGaussianBlur")!
+    private let radiusKey = "filters.readingBlur.inputRadius"
+    private var lastVisibility: CGFloat?
+    private var submitted: NativeReadingPageMotion.ParentTravel?
     private let hosting = NSHostingView(rootView: AnyView(EmptyView()))
     private var freezeRequested = false
     private var hideScheduled = false
@@ -32,9 +46,45 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
         // The workspace already supplies full-content bounds. A nested host
         // must not inset and clip its canvas again below the window titlebar.
         hosting.safeAreaRegions = []
-        addSubview(hosting)
+        surface.wantsLayer = true
+        surface.layerUsesCoreImageFilters = true
+        addSubview(surface)
+        surface.addSubview(hosting)
+        shade.backgroundColor = CGColor(gray: 0, alpha: 1)
+        shade.opacity = 0
+        shade.zPosition = 1
+        surface.layer?.addSublayer(shade)
+        blur.name = "readingBlur"
     }
     required init?(coder: NSCoder) { nil }
+
+    func present(visibility: CGFloat, travel: NativeReadingPageMotion.ParentTravel?,
+                 finished: @escaping @MainActor (NativeReadingPageMotion.ParentTravel) -> Void) {
+        guard visibility != lastVisibility || travel != submitted, let layer = surface.layer else { return }
+        lastVisibility = visibility
+        submitted = travel
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        layer.removeAnimation(forKey: "opacity")
+        shade.removeAnimation(forKey: "opacity")
+        layer.removeAnimation(forKey: radiusKey)
+        layer.opacity = Float(visibility)
+        shade.opacity = Float(0.14 * (1 - visibility))
+        // Keep the expensive group filter off the live, interactive Overview.
+        guard let travel else { layer.filters = nil; return }
+        blur.setValue(5 * (1 - visibility), forKey: kCIInputRadiusKey)
+        layer.filters = [blur]
+        CATransaction.setCompletionBlock {
+            Task { @MainActor [weak self] in
+                guard let self, !retired, submitted == travel else { return }
+                finished(travel)
+            }
+        }
+        travel.animate(layer, keyPath: "opacity", visible: 1, covered: 0)
+        travel.animate(layer, keyPath: radiusKey, visible: 0, covered: 5)
+        travel.animate(shade, keyPath: "opacity", visible: 0, covered: 0.14)
+    }
 
     func update(content: AnyView, frozen: Bool) {
         freezeRequested = frozen
@@ -53,7 +103,7 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
             }
         } else {
             hosting.rootView = content
-            hosting.frame = bounds
+            fitContent()
             hosting.isHidden = false
         }
     }
@@ -62,9 +112,18 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
         super.layout()
         // The hidden tree keeps its last viewport until return preparation.
         if !freezeRequested && !hosting.isHidden {
-            hosting.frame = bounds
+            fitContent()
         }
     }
+    private func fitContent() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        surface.frame = bounds
+        hosting.frame = surface.bounds
+        shade.frame = surface.bounds
+        CATransaction.commit()
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard !freezeRequested else { return nil }
         return super.hitTest(point)

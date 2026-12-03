@@ -136,9 +136,12 @@ generation and cancellation ownership; a late completion cannot close a replacem
 to coalesce hidden display work while retaining native controls and authoritative
 state reception. Its opt-in `isolatesParent` surface keeps that state in a
 separate native host. Once a panel settles and its live heading owns the identity
-ink, it hides the live host without capturing a bitmap. The parent fades fully
-out during panel travel, exposing the window's existing ultra-thin material;
-no Overview cards remain behind a settled reading panel. Resizing leaves the
+ink, it hides the live host without capturing a bitmap. During travel the
+[retained Overview surface](Conversation/NativeReadingParentSurface.swift) submits
+Core Animation tracks for its opacity, a black shade reaching 14% opacity, and a
+Gaussian blur reaching 5 points. The parent fades fully out, exposing the window’s
+existing ultra-thin material. The displayed parent opacity supplies the starting
+visibility when a return reverses. The settled host releases its blur filter. Resizing leaves the
 hidden card tree's viewport unchanged. Return preparation unhides the same host,
 applies the latest environment and viewport, and waits for the existing canvas
 receipt before sampling the destination. Return travel fades the refreshed cards

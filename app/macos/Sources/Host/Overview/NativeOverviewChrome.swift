@@ -216,6 +216,7 @@ public struct NativeOverviewChrome: View {
         }
         .frame(height: OverviewTagMetrics.chipHeight)
         .overviewTagAnchor("__scroll__")
+        .modifier(OverviewChromeHitRegion())
         .padding(.horizontal, OverviewTagMetrics.barInset)
     }
 
@@ -279,6 +280,7 @@ public struct NativeOverviewChrome: View {
         }
         .buttonStyle(OverviewChromeIconStyle(settingsAnchor: settingsAnchor,
                                             onSettingsFrameChange: onSettingsFrameChange))
+        .modifier(OverviewChromeHitRegion())
         .glassEffectID(name, in: actionGlass)
         .glassEffectTransition(.matchedGeometry)
         .help(title).accessibilityLabel(title)

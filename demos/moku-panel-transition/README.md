@@ -327,8 +327,11 @@ The replay runs with normal motion and again with Reduce Motion enabled in the
 replay window. It tags a completed Inbox task, creates a Super Thread and opens
 its related list in a 1280 × 820 pt native workspace. It presses the Report’s
 Close button, returns to Overview, then interrupts another Close by reopening
-the same Report through the workspace. The mounted filter actions must stay
-unavailable during that return and reappear after the final Close.
+the same Report through the workspace. At rest, native window hit testing must reach
+the top tag and left status button through their separate chrome hosts and pass a
+Report card’s center through to the canvas. During the interrupted return, neither
+filter receives the pointer and its mounted actions stay unavailable. Both filters
+regain input after Close.
 
 ```sh
 python3 demos/moku-panel-transition/workspace/report_followup.py --tag-return /private/tmp/report-tags
