@@ -61,7 +61,7 @@ enum NativeMarkdownCellMetrics {
         spans.reduce(0) { $0 + $1.text.utf8.count + ($1.link?.utf8.count ?? 0) + ($1.image?.utf8.count ?? 0) + ($1.title?.utf8.count ?? 0) + ($1.anchor?.utf8.count ?? 0) }
     }
 
-    static func measure(_ spans: [MarkdownSpan], weight: CGFloat) -> Metrics {
+    static func measure(_ spans: [MarkdownSpan], weight: CGFloat, characterWidths: NativeLineWidthCache) -> Metrics {
         let key = Key(spans: spans, weight: weight)
         if let result = cache[key] { return result }
         let text = NSMutableAttributedString(string: "")
@@ -71,7 +71,7 @@ enum NativeMarkdownCellMetrics {
                 : NativeTypography.interPlatformFont(size: 12, weight: span.strong ? 700 : weight)
             text.append(NSAttributedString(string: span.text, attributes: [.font: font]))
             for character in Set(span.text) where !character.isNewline {
-                minimum = max(minimum, (String(character) as NSString).size(withAttributes: [.font: font]).width)
+                minimum = max(minimum, characterWidths.width(String(character), font: font))
             }
         }
         let padding = CGFloat(spans.filter(\.code).count) * MarkdownCodePaddingCell.horizontalWidth * 2

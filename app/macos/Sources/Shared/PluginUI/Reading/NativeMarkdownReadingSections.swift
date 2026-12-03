@@ -7,6 +7,7 @@ struct MarkdownReadingSections: View {
     static let blocksPerSection = 12
     let blocks: [MarkdownBlock]
     let options: MarkdownViewOptions
+    let revision: UUID
     @State private var readingWidth: CGFloat?
 
     var body: some View {
@@ -20,7 +21,7 @@ struct MarkdownReadingSections: View {
                 if start == 0 {
                     content
                 } else if let readingWidth {
-                    DeferredMarkdownSection(content: content, width: readingWidth)
+                    DeferredMarkdownSection(content: content, width: readingWidth, revision: revision)
                 }
             }
         }
@@ -33,23 +34,24 @@ struct MarkdownReadingSections: View {
 private struct DeferredMarkdownSection: View {
     let content: MarkdownContent
     let width: CGFloat
-    @State private var admitted = false
+    let revision: UUID
+    // Once this section is admitted, its native content owns measurement for the visit.
+    @State private var estimate: MarkdownSectionEstimateCache? = MarkdownSectionEstimateCache()
 
     var body: some View {
-        if admitted {
-            content
-        } else {
+        if let estimate {
             Color.clear
-                .frame(height: NativeStreamingPageMetrics.estimatedHeight(of: content.blocks, width: width,
-                    fontSize: content.options.fontSize, precedingBlock: content.precedingBlock, isFinal: content.isFinal))
+                .frame(height: estimate.height(of: content, revision: revision, width: width))
                 .accessibilityHidden(true)
                 .onGeometryChange(for: Bool.self) { geometry in
                     guard let viewport = geometry.bounds(of: .scrollView(axis: .vertical)) else { return true }
                     let nearby = viewport.insetBy(dx: 0, dy: -viewport.height)
                     return nearby.intersects(CGRect(origin: .zero, size: geometry.size))
                 } action: { nearby in
-                    if nearby { admitted = true }
+                    if nearby { self.estimate = nil }
                 }
+        } else {
+            content
         }
     }
 }
