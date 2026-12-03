@@ -356,7 +356,9 @@ directory on a macOS desktop with Screen Recording access.
 python3 demos/moku-panel-transition/workspace/report_followup.py --sidecard-fold /private/tmp/report-sidecards
 ```
 
-The nonactivating workspace opens a Super Thread with one completed source.
+The nonactivating workspace opens a Super Thread with one completed source through
+the mounted Overview's `thread.open` action. `sidecard-fold/entry.json` records its
+card geometry and the responder chain under the projected center.
 A link in its mounted WebKit document opens the Browser. During that split the replay
 checks the six-point divider hit strip and presses it at its displayed location.
 A 12 pt leftward drag must settle there with the same displacement. The document

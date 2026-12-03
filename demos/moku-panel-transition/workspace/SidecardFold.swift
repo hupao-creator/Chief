@@ -23,11 +23,21 @@ extension ReportFollowup {
         let browser = "report-link-card-frame"
         let cardID = report.threadID.string
         try await wait("Report card never became interactive") {
-            host.canvas.visibleFrame(for: cardID) != nil && host.canvas.allowsActivation(cardID: cardID)
+            host.interactionActions.contains("thread.open") && host.canvas.visibleFrame(for: cardID) != nil
+                && host.canvas.allowsActivation(cardID: cardID)
         }
         guard let card = host.canvas.visibleFrame(for: cardID) else { throw PluginContractError("Missing Report card") }
-        clickReplayWindow(window, at: CGPoint(x: card.midX, y: root.bounds.height - card.midY))
-        try await wait("Report card did not open") { host.selected == report }
+        let center = CGPoint(x: card.midX, y: root.bounds.height - card.midY)
+        var hit = root.hitTest(root.superview?.convert(center, from: nil) ?? center)
+        var responderViews = [String]()
+        while let view = hit {
+            responderViews.append(String(describing: type(of: view)))
+            hit = view.superview
+        }
+        // A projected card can intersect the viewport with its center outside it.
+        // The normal semantic action resolves this Report in the current Overview.
+        try host.performInteraction(.openThread(report))
+        try await wait("The Overview Report action did not open its selected card") { host.selected == report }
         let cards = host.reportSidecards
         try await wait("Related executions never admitted") { cards.active == .relatedExecutions }
         try await Task.sleep(for: .milliseconds(500))
@@ -37,6 +47,11 @@ extension ReportFollowup {
 
         let referenceDocumentWidth = document.bounds.width
         let movie = try await DockMovieCapture(window: window, folder: "sidecard-fold")
+        let entry: [String: Any] = ["action": "thread.open", "cardID": cardID, "projectedFrame": NSStringFromRect(card),
+            "centerInWindow": NSStringFromPoint(center), "windowBounds": NSStringFromRect(root.bounds),
+            "centerHitViewChain": responderViews]
+        try JSONSerialization.data(withJSONObject: entry, options: [.prettyPrinted, .sortedKeys])
+            .write(to: movie.directory.appendingPathComponent("entry.json"))
         let started = CACurrentMediaTime()
         var events = [[String: Any]]()
         func record(_ name: String) {
