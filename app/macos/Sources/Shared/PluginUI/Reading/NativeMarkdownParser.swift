@@ -240,8 +240,11 @@ enum MarkdownParser {
     private static let footnoteReference = try! NSRegularExpression(pattern: #"\[\^([^\]\s]+)\]"#)
     private static let whitespace = try! NSRegularExpression(pattern: "[ \t\r\n\u{000C}]+")
     private static let footnoteDefinition = try! NSRegularExpression(pattern: #"^([ \t]*(?:(?:>[ \t]*)|(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+))*)\[\^([^\]\s]+)\]:[ \t]*(.*)$"#)
+    private static let emailLocal = #"[A-Z0-9.!#$%&'*+/=?^_`{|}~-]"#
+    // An email can only win at the start of its local-part run, or immediately
+    // after the previous match (\G). Never retry the same long word from each offset.
     private static let autolinkExpression = try! NSRegularExpression(
-        pattern: #"(?i)(?:https?://|www\.)[^\s<>]+|[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?)+"#)
+        pattern: #"(?i)(?:https?://|www\.)[^\s<>]+|(?:\G|(?<!\#(emailLocal)))\#(emailLocal)++@[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?)+"#)
 
     private static func collapsedWhitespace(_ text: String) -> String {
         whitespace.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " ")
@@ -258,14 +261,9 @@ enum MarkdownParser {
         let ns = text as NSString
         var result: [MarkdownSpan] = []; var cursor = 0
         for match in autolinkExpression.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            var range = match.range
-            var candidate = ns.substring(with: range)
-            // GFM excludes trailing sentence punctuation and unmatched parentheses.
-            while let last = candidate.last, ".,:;!?*_'\"".contains(last)
-                || (last == ")" && candidate.filter({ $0 == ")" }).count > candidate.filter({ $0 == "(" }).count) {
-                candidate.removeLast(); range.length -= 1
-            }
+            let candidate = trimmedAutolink(ns.substring(with: match.range))
             guard !candidate.isEmpty else { continue }
+            let range = NSRange(location: match.range.location, length: candidate.utf16.count)
             if range.location > cursor {
                 var plain = style; plain.text = ns.substring(with: NSRange(location: cursor, length: range.location - cursor)); result.append(plain)
             }
@@ -277,6 +275,24 @@ enum MarkdownParser {
         }
         if cursor < ns.length { var plain = style; plain.text = ns.substring(from: cursor); result.append(plain) }
         return result
+    }
+
+    private static func trimmedAutolink(_ source: String) -> String {
+        var candidate = source[...]
+        var excessClosers: Int?
+        while let last = candidate.last {
+            if last == ")" {
+                if excessClosers == nil {
+                    excessClosers = candidate.reduce(0) { $0 + ($1 == ")" ? 1 : $1 == "(" ? -1 : 0) }
+                }
+                guard let count = excessClosers, count > 0 else { break }
+                excessClosers = count - 1
+            } else if !".,:;!?*_'\"".contains(last) {
+                break
+            }
+            candidate.removeLast()
+        }
+        return String(candidate)
     }
 
     private static let bareURLStart = try! NSRegularExpression(pattern: #"(?i)https?://|www\."#)
@@ -299,9 +315,7 @@ enum MarkdownParser {
                     cursor = NSMaxRange(start.range); continue
                 }
                 cursor = NSMaxRange(match.range); coveredEnd = cursor
-                var candidate = raw.substring(with: match.range)
-                while let last = candidate.last, ".,:;!?*_'\"".contains(last)
-                    || (last == ")" && candidate.filter({ $0 == ")" }).count > candidate.filter({ $0 == "(" }).count) { candidate.removeLast() }
+                let candidate = trimmedAutolink(raw.substring(with: match.range))
                 guard !candidate.isEmpty else { continue }
                 let range = NSRange(location: match.range.location, length: candidate.utf16.count)
                 let label = unescapedURLLabel(candidate).map { "\\[]*_`~|".contains($0) ? "\\" + String($0) : String($0) }.joined()
@@ -381,6 +395,20 @@ enum MarkdownParser {
             let prefix = line.substring(with: match.range(at: 1))
             let id = normalizedID(line.substring(with: match.range(at: 2)))
             var body = [line.substring(with: match.range(at: 3))]
+            var bodyParser: MarkdownSourceMap.FootnoteBody?
+            func extendsParagraph(_ candidate: String) -> Bool {
+                if bodyParser == nil {
+                    bodyParser = MarkdownSourceMap.FootnoteBody()
+                    for line in body { bodyParser?.append(line) }
+                }
+                bodyParser?.append(candidate)
+                if bodyParser?.continuesParagraph == true { return true }
+                let source = (body + [candidate]).joined(separator: "\n")
+                let document = Document(parsing: source, options: [.disableSmartOpts])
+                guard let paragraph = Array(document.children).last as? Paragraph,
+                      let range = paragraph.range else { return false }
+                return range.lowerBound.line <= body.count && range.upperBound.line == body.count + 1
+            }
             let quoteCount = prefix.filter { $0 == ">" }.count
             let afterQuotes = prefix.split(separator: ">", omittingEmptySubsequences: false).last.map(String.init) ?? prefix
             let listMarker = afterQuotes.range(of: #"[-+*]|[0-9]{1,9}[.)]"#, options: .regularExpression)
@@ -404,16 +432,17 @@ enum MarkdownParser {
             while index < lines.count {
                 guard let reduced = continuation(lines[index]) else { break }
                 if reduced.hasPrefix("    ") || reduced.hasPrefix("\t") {
-                    body.append(String(reduced.dropFirst(reduced.hasPrefix("\t") ? 1 : 4)))
+                    let content = String(reduced.dropFirst(reduced.hasPrefix("\t") ? 1 : 4))
+                    bodyParser?.append(content)
+                    body.append(content)
                     lines[index] = ""; index += 1
                 } else if reduced.isEmpty, index + 1 < lines.count,
                           let next = continuation(lines[index + 1]), next.hasPrefix("    ") || next.hasPrefix("\t") {
+                    bodyParser?.append("")
                     body.append(""); lines[index] = ""; index += 1
                 } else if !reduced.isEmpty,
                           footnoteDefinition.firstMatch(in: reduced, range: NSRange(reduced.startIndex..., in: reduced)) == nil,
-                          let paragraph = Array(Document(parsing: (body + [reduced]).joined(separator: "\n"), options: [.disableSmartOpts]).children).last as? Paragraph,
-                          let range = paragraph.range, range.lowerBound.line <= body.count,
-                          range.upperBound.line == body.count + 1 {
+                          extendsParagraph(reduced) {
                     body.append(reduced); lines[index] = ""; index += 1
                 } else { break }
             }
