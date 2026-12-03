@@ -45,11 +45,11 @@ package.
 | Boundary | Interface and complexity it owns | Diagnostic events |
 | --- | --- | --- |
 | [Daemon and profile](../daemon/service.go) · [Profile](../profile/profile.go) | `Serve` and `Acquire` own canonical-profile exclusivity, launch and publication ordering, cooperative revocation and joined cleanup. | Ownership failure, bootstrap, ready, drain and exit. |
-| [Transport and receipts](../transport/executor.go) · [Receipt lookup](../transport/receipt_query.go) · [Content](../transport/content.go) | Invoking a channel hides HTTP admission, detached durable write execution, deduplication and outcome lookup. Content subscriptions hide revisioned publication and bounded delivery. Depends on the host port and profile. | Known command received/invoked/outcome, traced receipt lookups and terminal content publication failures, including backpressure and size limits. |
+| [Transport](../transport/server.go) · [Command execution](../transport/executor.go) · [Receipt lookup](../transport/receipt_query.go) · [Content](../transport/content.go) | Invoking a channel hides HTTP admission, detached durable write execution, deduplication and outcome lookup. Content subscriptions hide revisioned publication and bounded delivery. Depends on the host port and profile. | Known command receipt, admission rejection, actual invocation and response outcome, traced receipt lookups and terminal content publication failures, including backpressure and size limits. |
 | [Store](../../core/store/store.go) · [SQLite commit](../../core/store/sqlite.go) · [Lifecycle index](../../core/store/lifecycle_index.go) | `Update` and `Snapshot` hide serialized durable commits, immutable published snapshots and lifecycle indexing. System SQLite is the persistence dependency. | Lifecycle validation and SQLite commit failures. |
 | [Runtime](../../core/runtime/threads.go) · [Projection](../../core/runtime/publisher_incremental.go) · [Settings](../../core/runtime/settings.go) | Command callers receive execution admission and public projections. Runtime owns concurrency fences, workspace and attachment ownership, execution acknowledgements, settings CAS and incremental projection. Its operating contract spans multiple capabilities. | Send admission/native dispatch, missing acknowledgements, projection failures, settings transitions and semantic-tag changes. |
 | [Chief coordinator](../../services/moku/coordinator.go) · [Thread search](../../services/threadsearch/grep.go) | `Submit` hides serialized Chief ownership, resolved context, configuration admission and native handoff. `Grep` hides bounded retrieval across authoritative Harness text. | Chief input admission and context failure, and a retrieval outcome. |
-| [Harness port](../../core/plugin/harness.go) · [Codex](../../plugins/harness/codex/adapter.go) · [Claude](../../plugins/harness/claude/harness.go) · [Pi](../../plugins/harness/pi/adapter.go) · [OpenCode](../../plugins/harness/opencode/thread.go) | The common `Open` and `Handle.Send` operations hide four native protocols, state translation, process ownership and recovery. Native engines own their provider authentication, models and execution. | Shared dispatch/admission and discovery boundaries, outside native payloads. |
+| [Harness port](../../core/plugin/harness.go) · [Codex](../../plugins/harness/codex/adapter.go) · [Claude](../../plugins/harness/claude/harness.go) · [Pi](../../plugins/harness/pi/adapter.go) · [OpenCode](../../plugins/harness/opencode/thread.go) · [Antigravity](../../plugins/harness/agy/thread.go) | The common `Open` and `Handle.Send` operations hide five native protocols, state translation, process ownership and recovery. Native engines own their provider authentication, models and execution. | Dispatch attempts identify the built-in Harness. Follow-up deferral, successor reservation and failed native sends share the admission trace. |
 | [Workspaces](../../services/workspaces/manager.go) · [Attachments](../../services/attachments/repository.go) · [Dispatch configuration](../../services/dispatchconfig/configuration.go) | Prepare or retain calls hide Git worktree proofs/rollback, attachment staging/ownership and versioned provider acquisition. Dependencies are Git, the profile filesystem and Store respectively. | Worktree validation/rollback, file staging/retention and publication/fallback. |
 | [Application Host](../../hosts/applicationhost/operations.go) · [Background Runner](../../plugins/applications/background/runner.go) · [Report](../../plugins/applications/report/domain.go) · [Tag](../../core/runtime/tags.go) · [Git](../../plugins/applications/git/monitor.go) | Domain commands and background behaviors hide scoped capability checks, transaction receipts, batch recovery, references or tag effects. Git owns bounded external process reconciliation. | Traced domain commands, batch attempts and their persisted retry or settlement outcomes, Tag mutation, and Git polling failure transitions. |
 | [Context Host](../../hosts/contexthost/collect.go) · [Artificial Analysis](../../plugins/contexts/artificialanalysis/source.go) · [Discovery](../discovery/cache.go) | Collection and cache reads hide contribution policy, timeout/fallback, bounded coalescing and stale publications. Artificial Analysis is an external evaluation data source. | Collection/fallback, traced acquisition and actual discovery probe results. |
@@ -80,7 +80,17 @@ from recurring maintenance.
 
 ## Local verification
 
-Build a development package with `make dev ARGS='--no-open'`. A headless
+For a launch that times out before the window is ready, filter for
+`workspace.startup` in the native category. The startup trace covers profile
+admission, workspace preparation and writing the launcher's one-shot PID
+receipt. The [workspace lifecycle](../../../app/macos/README.md) defines each
+stage. For a rejected Runtime command, filter for the request's `trace=`
+digest. A `received` event followed by `invalid_request` or
+`request_too_large` without `invoking` locates the rejection before the Host
+ran the command.
+
+Run the [command diagnostics replay](../../../tools/e2e/README.md#development-command-diagnostics)
+on macOS to exercise a packaged Runtime and its standalone control. A separate headless
 check can use an isolated Runtime profile and a Swift client linked against
 ChiefCore. Match native and Runtime trace digests for a request and verify
 that the log contains only the documented event fields. Check channel gating

@@ -280,6 +280,15 @@ before retaining any profile-local state. Fresh rotation uses the same
 cross-process admission and lifetime locks; offline preferences and drafts
 therefore remain protected independently of the runtime service's ownership.
 
+In the development bundle, `workspace.startup` records failures while reading
+launch options, admitting the profile, recovering a pending reset or preparing
+the workspace. A maintenance lock refusal during initial admission emits
+`profile_maintenance`. Once the session has a model and presentation it emits
+`workspace_prepared`. Launches requesting a PID receipt then emit
+`receipt_written` or `receipt_failed` on the same trace. Runtime connection
+and the launcher's three-second survival check finish independently.
+[Development diagnostics](../../internal/platform/diagnostics/README.md)
+
 Quit remains available during Reload and never requires successful runtime cleanup. It gives local cleanup up to three seconds before requesting process exit; a second Quit skips pending application/drain waits while admitting the Runtime cleanup helper. The epoch-fenced exit helper continues cooperative service cleanup. Workspace teardown releases local clients even when service shutdown reports an error. Reopening waits for a retiring service and starts a fresh owner without clearing saved data.
 Quit revokes the pending Reload's publication identity before cancelling it.
 The retiring presentation's resource cleanup remains tracked until it drains;

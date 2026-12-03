@@ -95,6 +95,15 @@ form preflight passes typed native values through the internal response handoff.
 
 Commands validate their execution/interaction identity before mutation. A follow-up whose reserved execution ended before input was retained may reserve a successor once. A dispatched failure is not automatically resent or used to rewrite an already terminal execution. Cancellation is fenced to its admitted execution, so a late interrupt cannot cancel a successor.
 
+In [development diagnostics](../../platform/diagnostics/README.md), each dispatch
+attempt identifies its built-in Harness. An exact untouched-input rejection emits
+`harness.send execution_ended` or `harness.send follow_up_unavailable`. A
+verified successor reservation emits `runtime.thread_send successor_reserved`
+before its own dispatch. When the send worker or its admission gate returns
+`ErrMokuIdle` for a lazy follow-up, the admission phase is `follow_up_deferred`.
+The terminal `runtime.thread_send` phase describes admission. A subsequent
+`harness.send` failure can occur after the caller receives its acknowledgement.
+
 Direct execution readers can supply `expectedExecutionId` on follow-up. The
 Runtime compares it with the authoritative latest execution after native-owner
 recovery, under the existing cancellation/admission gate. A mismatch returns

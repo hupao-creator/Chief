@@ -37,24 +37,10 @@ func newCommandExecutor(host Host, path string, ctx context.Context) (*commandEx
 	close(done)
 	return &commandExecutor{accepting: true, drained: done, host: host, receipts: receipts, context: ctx}, nil
 }
-func (e *commandExecutor) execute(ctx context.Context, channel string, raw []byte) (result Result, returned error) {
+func (e *commandExecutor) execute(ctx context.Context, channel string, raw []byte) (Result, error) {
 	var request commandRequest
 	if err := json.Unmarshal(raw, &request); err != nil || request.Args == nil || len(request.Args) > 32 || !commandIDPattern.MatchString(request.CommandID) {
 		return Result{}, model.NewError("INVALID_REQUEST", "A valid commandId and args array are required")
-	}
-	if model.IsCommandChannel(channel) && !model.IsReadOnlyChannel(channel) {
-		ctx = diagnostics.EnsureTrace(ctx)
-	}
-	traced := model.IsCommandChannel(channel) && diagnostics.Traced(ctx)
-	if traced {
-		diagnostics.Event(ctx, channel, "received")
-		defer func() {
-			if result.Error != nil {
-				diagnostics.Event(ctx, channel, diagnosticCommandFailure(result.Error.Code))
-			} else {
-				diagnostics.End(ctx, channel, returned)
-			}
-		}()
 	}
 	e.mu.Lock()
 	if !e.accepting {
@@ -100,7 +86,7 @@ func (e *commandExecutor) execute(ctx context.Context, channel string, raw []byt
 			callContext = model.WithFollowUpCommand(callContext, request.CommandID)
 		}
 		callContext = diagnostics.CopyTrace(callContext, ctx)
-		if traced {
+		if diagnostics.Traced(ctx) && model.IsCommandChannel(channel) {
 			diagnostics.Event(callContext, channel, "invoking")
 		}
 		return e.host.Invoke(callContext, channel, request.Args)
@@ -108,7 +94,9 @@ func (e *commandExecutor) execute(ctx context.Context, channel string, raw []byt
 	if model.IsReadOnlyChannel(channel) {
 		value, err := run()
 		if err != nil {
-			return resultFailure(err), nil
+			// The Host has answered. Keep its wire result and the original cause
+			// so a canceled read remains HTTP 200 and diagnostics can classify it.
+			return resultFailure(err), err
 		}
 		return resultSuccess(value), nil
 	}
@@ -131,18 +119,6 @@ func (e *commandExecutor) execute(ctx context.Context, channel string, raw []byt
 	hash.Write([]byte{0})
 	hash.Write(args)
 	return e.receipts.Execute(ctx, request.CommandID, hex.EncodeToString(hash.Sum(nil)), run)
-}
-func diagnosticCommandFailure(code string) string {
-	switch code {
-	case "COMMAND_OUTCOME_INDETERMINATE", "COMMAND_OUTCOME_UNCERTAIN":
-		return "outcome_uncertain"
-	case "SERVICE_STOPPING", "SERVICE_DRAINING":
-		return "service_stopping"
-	case "INVALID_REQUEST":
-		return "invalid_request"
-	default:
-		return "rejected"
-	}
 }
 
 func (e *commandExecutor) revoke() { e.mu.Lock(); e.accepting = false; e.mu.Unlock() }

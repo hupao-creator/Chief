@@ -135,11 +135,26 @@ func (s *Server) broadcast(event any) {
 	}
 }
 func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	var diagnosticChannel string
+	reply := func(status int, result Result, err error) {
+		if err != nil && result.Error == nil {
+			result = resultFailure(err)
+		}
+		failure := s.send(w, status, result)
+		if failure == nil {
+			failure = result.Error
+		}
+		ctx := r.Context()
+		reportFailure := failure != nil && !errors.Is(err, context.Canceled)
+		if diagnosticChannel != "" && (reportFailure || diagnostics.Traced(ctx)) {
+			diagnostics.Event(diagnostics.EnsureTrace(ctx), diagnosticChannel, diagnosticCommandPhase(failure, err))
+		}
+	}
 	// Keep panics confined to their request. Durable write panics are recorded by
 	// ReceiptStore; malformed host read responses cannot kill the HTTP server.
 	defer func() {
 		if recover() != nil {
-			s.send(w, http.StatusInternalServerError, resultFailure(model.NewError("COMMAND_FAILED", "Runtime request failed")))
+			reply(http.StatusInternalServerError, Result{}, model.NewError("COMMAND_FAILED", "Runtime request failed"))
 		}
 	}()
 	expected := []byte("Bearer " + s.Connection.Token)
@@ -158,14 +173,34 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.send(w, 409, resultFailure(model.NewError("STALE_EPOCH", "Runtime service instance has changed")))
 		return
 	}
+	path := r.URL.EscapedPath()
+	channel := ""
+	if strings.HasPrefix(path, "/invoke/") {
+		encoded := strings.TrimPrefix(path, "/invoke/")
+		if !strings.Contains(encoded, "/") {
+			channel, _ = url.PathUnescape(encoded)
+		}
+	}
+	// Only protocol-owned POST routes can supply a public operation label.
+	// Establish the trace before admission so rejected requests keep their caller's digest.
+	if r.Method == http.MethodPost && r.URL.RawQuery == "" && model.IsCommandChannel(channel) {
+		diagnosticChannel = channel
+		token := r.Header.Get(diagnostics.TraceHeader)
+		if token != "" || !model.IsReadOnlyChannel(channel) {
+			ctx := diagnostics.WithTrace(r.Context(), token)
+			if diagnostics.Traced(ctx) {
+				r = r.WithContext(ctx)
+				diagnostics.Event(ctx, channel, "received")
+			}
+		}
+	}
 	if lease := r.Header.Get("X-Mokusei-Attachment-Lease"); lease != "" {
 		if !model.ValidClientAttachmentLease(lease) {
-			s.send(w, 400, resultFailure(model.NewError("INVALID_ATTACHMENT_LEASE", "Invalid client attachment lease")))
+			reply(400, Result{}, model.NewError("INVALID_ATTACHMENT_LEASE", "Invalid client attachment lease"))
 			return
 		}
 		r = r.WithContext(model.WithClientAttachmentLease(r.Context(), lease))
 	}
-	path := r.URL.EscapedPath()
 	if r.URL.RawQuery != "" {
 		s.send(w, 404, resultFailure(model.NewError("UNKNOWN_COMMAND", "Unknown runtime command")))
 		return
@@ -211,7 +246,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.isAccepting() {
-		s.send(w, 503, resultFailure(model.NewError("SERVICE_STOPPING", "Runtime is stopping")))
+		reply(503, Result{}, model.NewError("SERVICE_STOPPING", "Runtime is stopping"))
 		return
 	}
 	if s.serveFiles(w, r) {
@@ -224,15 +259,8 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	overviewEndpoint := path == "/overview/context" || path == "/overview/ack" || path == "/overview/claim"
 	contentEndpoint := path == "/thread-content/subscription"
 	voiceEndpoint := path == "/voice/global"
-	channel := ""
-	if strings.HasPrefix(path, "/invoke/") {
-		encoded := strings.TrimPrefix(path, "/invoke/")
-		if !strings.Contains(encoded, "/") {
-			channel, _ = url.PathUnescape(encoded)
-		}
-	}
 	if r.Method != http.MethodPost || (!voiceEndpoint && !overviewEndpoint && !contentEndpoint && (channel == "" || !s.host.HasChannel(channel))) {
-		s.send(w, 404, resultFailure(model.NewError("UNKNOWN_COMMAND", "Unknown runtime command")))
+		reply(404, Result{}, model.NewError("UNKNOWN_COMMAND", "Unknown runtime command"))
 		return
 	}
 	// Session controls release content and maintain the renderer lease. Slow
@@ -245,7 +273,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if *active >= maximum {
 		s.mu.Unlock()
-		s.send(w, 503, resultFailure(model.NewError("CAPACITY_EXHAUSTED", "Runtime request capacity reached")))
+		reply(503, Result{}, model.NewError("CAPACITY_EXHAUSTED", "Runtime request capacity reached"))
 		return
 	}
 	*active++
@@ -267,14 +295,14 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := s.readBody(r, limit, &reserved)
 	if err != nil {
-		s.send(w, 400, resultFailure(err))
+		reply(400, Result{}, err)
 		return
 	}
 	if !s.isAccepting() {
-		s.send(w, 503, resultFailure(model.NewError("SERVICE_STOPPING", "Runtime is stopping")))
+		reply(503, Result{}, model.NewError("SERVICE_STOPPING", "Runtime is stopping"))
 		return
 	}
-	if trace := r.Header.Get(diagnostics.TraceHeader); trace != "" || voiceEndpoint {
+	if trace := r.Header.Get(diagnostics.TraceHeader); channel == "" && (trace != "" || voiceEndpoint) {
 		r = r.WithContext(diagnostics.WithTrace(r.Context(), trace))
 	}
 	if voiceEndpoint {
@@ -300,27 +328,68 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.commands.execute(r.Context(), channel, body)
-	if err != nil {
-		s.send(w, 400, resultFailure(err))
-		return
+	status := http.StatusOK
+	if err != nil && result.Error == nil {
+		status = http.StatusBadRequest
 	}
-	s.send(w, 200, result)
+	reply(status, result, err)
 }
-func (s *Server) send(w http.ResponseWriter, status int, value any) {
-	body, err := json.Marshal(value)
-	if err != nil {
-		status = 500
-		body, _ = json.Marshal(resultFailure(model.NewError("INVALID_RESPONSE", "Runtime response could not be serialized")))
+func diagnosticCommandPhase(failure *Failure, cause error) string {
+	switch {
+	case failure == nil:
+		return "completed"
+	case errors.Is(cause, context.Canceled):
+		return "canceled"
+	case errors.Is(cause, context.DeadlineExceeded):
+		return "timed_out"
 	}
-	if len(body) > MaxResponseBytes {
+	switch failure.Code {
+	case "COMMAND_OUTCOME_INDETERMINATE", "COMMAND_OUTCOME_UNCERTAIN":
+		return "outcome_uncertain"
+	case "SERVICE_STOPPING", "SERVICE_DRAINING":
+		return "service_stopping"
+	case "CAPACITY_EXHAUSTED", "RECEIPT_CAPACITY_EXCEEDED":
+		return "capacity_exhausted"
+	case "REQUEST_TOO_LARGE":
+		return "request_too_large"
+	case "RESPONSE_TOO_LARGE":
+		return "response_too_large"
+	case "COMMAND_ID_REUSED":
+		return "command_id_reused"
+	case "RECEIPT_STORAGE_FAILED":
+		return "receipt_storage_failed"
+	case "INVALID_RESPONSE":
+		return "invalid_response"
+	case "COMMAND_FAILED":
+		return "failed"
+	case "INVALID_REQUEST", "INVALID_ATTACHMENT_LEASE", "INVALID_COMMAND_ID", "COMMAND_ID_EXPIRED":
+		return "invalid_request"
+	default:
+		return "rejected"
+	}
+}
+
+// send returns the wire error only when the response itself has to be replaced.
+func (s *Server) send(w http.ResponseWriter, status int, value any) *Failure {
+	body, err := json.Marshal(value)
+	var replacement Result
+	switch {
+	case err != nil:
+		status = 500
+		replacement = resultFailure(model.NewError("INVALID_RESPONSE", "Runtime response could not be serialized"))
+	case len(body) > MaxResponseBytes:
 		status = 413
-		body, _ = json.Marshal(resultFailure(model.NewError("RESPONSE_TOO_LARGE", "Runtime response exceeds the transport limit")))
+		replacement = resultFailure(model.NewError("RESPONSE_TOO_LARGE", "Runtime response exceeds the transport limit"))
+	}
+	if replacement.Error != nil {
+		body, _ = json.Marshal(replacement)
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
+	return replacement.Error
 }
 func (s *Server) readBody(r *http.Request, limit int, reserved *int64) ([]byte, error) {
 	reserve := func(n int64) error {

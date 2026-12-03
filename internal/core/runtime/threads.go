@@ -907,10 +907,16 @@ func (r *Runtime) sendLocked(ctx context.Context, id string, input model.AgentIn
 	return r.sendLockedAdmitted(ctx, id, input, injection, nil, nil)
 }
 func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection, entries []plugin.ContextEntry, onAdmitted func(SendResult) error) (_ SendResult, returned error) {
-	ctx = diagnostics.EnsureTrace(ctx)
-	diagnostics.Event(ctx, "runtime.thread_send", "admitting")
-	defer func() { diagnostics.End(ctx, "runtime.thread_send", returned) }()
-	ctx, releaseClaim, err := r.claimSend(ctx, id)
+	traceCtx := diagnostics.EnsureTrace(ctx)
+	diagnostics.Event(traceCtx, "runtime.thread_send", "admitting")
+	defer func() {
+		if returned == plugin.ErrMokuIdle {
+			diagnostics.Event(traceCtx, "runtime.thread_send", "follow_up_deferred")
+		} else {
+			diagnostics.End(traceCtx, "runtime.thread_send", returned)
+		}
+	}()
+	ctx, releaseClaim, err := r.claimSend(traceCtx, id)
 	if err != nil {
 		return SendResult{}, err
 	}
@@ -1115,20 +1121,29 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			delete(owner.sendCancels, admission)
 			owner.mu.Unlock()
 		}()
+		dispatch := func() error {
+			diagnostics.Event(ctx, "runtime.thread_send", "native_send")
+			switch t.HarnessID {
+			case "codex", "claude", "pi", "opencode", "agy":
+				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
+			}
+			err := r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
+			switch {
+			case err == plugin.ErrExecutionEnded:
+				diagnostics.Event(ctx, "harness.send", "execution_ended")
+			case err == plugin.ErrFollowUpUnavailable:
+				diagnostics.Event(ctx, "harness.send", "follow_up_unavailable")
+			case err != nil:
+				diagnostics.End(ctx, "harness.send", err)
+			}
+			return err
+		}
 		var err error
 		if attempt, ok := ctx.Value(mokuDeliveryAttemptKey{}).(func() error); ok {
 			err = attempt()
 		}
 		if err == nil {
-			diagnostics.Event(ctx, "runtime.thread_send", "native_send")
-			switch t.HarnessID {
-			case "codex", "claude", "pi", "opencode":
-				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
-			}
-			err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
-			if err != nil {
-				diagnostics.End(ctx, "harness.send", err)
-			}
+			err = dispatch()
 		}
 		// Only an untouched, unadmitted input may move to a new reservation.
 		// Exact equality deliberately excludes joined failures.
@@ -1144,7 +1159,8 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 				if err == nil {
 					executionID, started = nextID, true
 					request.ExecutionID = nextID
-					err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
+					diagnostics.Event(ctx, "runtime.thread_send", "successor_reserved")
+					err = dispatch()
 				}
 			}
 		}

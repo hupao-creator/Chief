@@ -125,7 +125,8 @@ def run(output):
             subprocess.run([ROOT / "scripts/go.sh", "build", "-o", runtime, "./cmd/chief-runtime"], cwd=ROOT, check=True)
             check_maintenance(work, runtime, env)
             replay.compile([*sorted((ROOT / "app/macos/Sources/App").glob("*.swift")),
-                            Path(__file__).with_name("FactoryResetReplay.swift")], ["-DCHIEF_WORKSPACE_LIFECYCLE_REPLAY"])
+                            Path(__file__).with_name("FactoryResetReplay.swift")],
+                           ["-DCHIEF_WORKSPACE_LIFECYCLE_REPLAY", "-package-name", "macos"])
             profile.mkdir(mode=0o700)
             (profile / "mokusei-go-state-v1").mkdir()
             (profile / "desktop-preferences.json").write_text('{"onboardingCompleted":true}')

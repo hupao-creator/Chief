@@ -13,6 +13,27 @@ content reads establish prerequisites and independent result evidence. Runtime
 invariants belong to PBT. Benchmarks own general UX timing, resource use and
 visual-performance measurements.
 
+## Development command diagnostics
+
+Build the signed development bundle, then run the headless replay on macOS.
+
+```sh
+make dev ARGS='--no-open'
+python3 tools/e2e/dev-diagnostics/run.py --app 'app/macos/dist/Chief Native Dev.app'
+```
+
+The [replay](dev-diagnostics/run.py) sends authenticated loopback requests to
+two isolated profiles using the same Runtime executable, once inside its
+development bundle and once as a standalone copy. It checks HTTP outcomes and
+reads the macOS unified log for the two process IDs. The traced state read
+must reach the Host and complete. Invalid JSON, an incomplete command envelope
+and an oversized request must end before invocation with the corresponding
+failure label. An invalid untraced read must emit a single failure with a fresh
+trace. A successful untraced poll, an unauthorized request, an unknown
+route and the standalone process must leave no command events. Output identifies
+the package revision, executable and collector hashes, and observed phases.
+[Development diagnostics](../../internal/platform/diagnostics/README.md)
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)
