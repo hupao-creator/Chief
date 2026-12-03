@@ -14,7 +14,10 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-type repository struct{ Root, CommonDirectory, StagingRoot string }
+type repository struct {
+	Root, CommonDirectory, StagingRoot string
+	worktrees                          worktreeList
+}
 
 const stagingSuffix = "-chief-worktrees"
 const legacyStagingSuffix = "-mokusei-worktrees"
@@ -91,47 +94,66 @@ func slug(s string) string {
 	}
 	return s
 }
-func repositoryContext(ctx context.Context, cwd string) (repository, error) {
-	var r repository
-	root, err := runGit(ctx, cwd, "rev-parse", "--show-toplevel")
+func repositoryPaths(ctx context.Context, cwd string) (root, common string, err error) {
+	// Git may return the common directory relative to its working directory.
+	dir, err := canonical(cwd)
 	if err != nil {
-		return r, err
+		return "", "", err
 	}
-	r.Root, err = canonical(root)
+	paths, err := runGit(ctx, dir, "rev-parse", "--show-toplevel", "--git-common-dir")
 	if err != nil {
-		return r, err
+		return "", "", err
 	}
-	common, err := runGit(ctx, r.Root, "rev-parse", "--git-common-dir")
-	if err != nil {
-		return r, err
+	top, shared, ok := strings.Cut(paths, "\n")
+	if !ok || top == "" || shared == "" {
+		return "", "", errors.New("cannot identify Git checkout and common directory")
 	}
-	r.CommonDirectory, err = canonical(resolve(r.Root, common))
-	if err != nil {
-		return r, err
-	}
-	entries, err := runGit(ctx, r.Root, "worktree", "list", "--porcelain", "-z")
-	if err != nil {
-		return r, err
-	}
-	main := ""
-	for _, part := range strings.Split(entries, "\x00") {
-		if strings.HasPrefix(part, "worktree ") {
-			main, err = canonical(strings.TrimPrefix(part, "worktree "))
-			break
+	// rev-parse has no NUL-delimited form. Read the fields independently when
+	// either path contains a newline, so a path can never supply a separator.
+	if strings.ContainsRune(shared, '\n') {
+		top, err = runGit(ctx, dir, "rev-parse", "--show-toplevel")
+		if err != nil {
+			return "", "", err
+		}
+		shared, err = runGit(ctx, dir, "rev-parse", "--git-common-dir")
+		if err != nil {
+			return "", "", err
 		}
 	}
+	root, err = canonical(top)
+	if err != nil {
+		return "", "", err
+	}
+	common, err = canonical(resolve(dir, shared))
+	return root, common, err
+}
+
+func repositoryContext(ctx context.Context, cwd string) (repository, error) {
+	var r repository
+	var err error
+	r.Root, r.CommonDirectory, err = repositoryPaths(ctx, cwd)
 	if err != nil {
 		return r, err
 	}
-	if main == "" {
+	r.worktrees, err = listWorktrees(ctx, r.Root)
+	if err != nil {
+		return r, err
+	}
+	if len(r.worktrees) == 0 {
 		return r, errors.New("Git main checkout cannot be resolved")
 	}
-	top, e := runGit(ctx, main, "rev-parse", "--show-toplevel")
-	if e == nil {
-		top, e = canonical(top)
+	main, err := canonical(r.worktrees[0])
+	if err != nil {
+		return r, err
 	}
-	if e != nil || top != main {
-		main = r.Root
+	if main != r.Root {
+		top, e := runGit(ctx, main, "rev-parse", "--show-toplevel")
+		if e == nil {
+			top, e = canonical(top)
+		}
+		if e != nil || top != main {
+			main = r.Root
+		}
 	}
 	current := r.Root
 	super := ""
@@ -155,14 +177,27 @@ func repositoryContext(ctx context.Context, cwd string) (repository, error) {
 	}
 	return r, ctx.Err()
 }
-func registered(ctx context.Context, base, root string) (bool, error) {
+
+type worktreeList []string
+
+func listWorktrees(ctx context.Context, base string) (worktreeList, error) {
 	out, err := runGit(ctx, base, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	var paths worktreeList
+	for field := range strings.SplitSeq(out, "\x00") {
+		if path, ok := strings.CutPrefix(field, "worktree "); ok {
+			paths = append(paths, path)
+		}
+	}
+	return paths, nil
+}
+
+func (paths worktreeList) registered(root string) (bool, error) {
 	found := false
-	for _, e := range strings.Split(out, "\x00") {
-		if strings.HasPrefix(e, "worktree ") && filepath.Clean(strings.TrimPrefix(e, "worktree ")) == filepath.Clean(root) {
+	for _, path := range paths {
+		if filepath.Clean(path) == filepath.Clean(root) {
 			if found {
 				return false, fmt.Errorf("multiple Git registrations name %s; retained", root)
 			}
@@ -171,8 +206,9 @@ func registered(ctx context.Context, base, root string) (bool, error) {
 	}
 	return found, nil
 }
-func assertRegistered(ctx context.Context, base, root string) error {
-	yes, err := registered(ctx, base, root)
+
+func (paths worktreeList) assertRegistered(root string) error {
+	yes, err := paths.registered(root)
 	if err != nil {
 		return err
 	}
@@ -180,6 +216,22 @@ func assertRegistered(ctx context.Context, base, root string) error {
 		return fmt.Errorf("Git metadata does not bind worktree: %s", root)
 	}
 	return nil
+}
+
+func registered(ctx context.Context, base, root string) (bool, error) {
+	paths, err := listWorktrees(ctx, base)
+	if err != nil {
+		return false, err
+	}
+	return paths.registered(root)
+}
+
+func assertRegistered(ctx context.Context, base, root string) error {
+	paths, err := listWorktrees(ctx, base)
+	if err != nil {
+		return err
+	}
+	return paths.assertRegistered(root)
 }
 func detachedHEAD(ctx context.Context, root, expected string) (string, error) {
 	name, err := runGit(ctx, root, "rev-parse", "--abbrev-ref", "HEAD")
@@ -250,16 +302,16 @@ func inspectCheckout(ctx context.Context, baseCwd string, worktree model.Worktre
 	if err != nil {
 		return s, err
 	}
-	existing, err := repositoryContext(ctx, cwd)
+	root, common, err := repositoryPaths(ctx, cwd)
 	if err != nil {
 		return s, err
 	}
-	if base.CommonDirectory != existing.CommonDirectory || base.Root == existing.Root {
+	if base.CommonDirectory != common || base.Root == root {
 		return s, errors.New("managed worktree differs from base repository or points to base checkout")
 	}
 	stagingPath := base.StagingRoot
 	legacyStagingPath := strings.TrimSuffix(stagingPath, stagingSuffix) + legacyStagingSuffix
-	if filepath.Dir(existing.Root) == legacyStagingPath {
+	if filepath.Dir(root) == legacyStagingPath {
 		stagingPath = legacyStagingPath
 	}
 	if err = privateDirectory(stagingPath); err != nil {
@@ -269,32 +321,34 @@ func inspectCheckout(ctx context.Context, baseCwd string, worktree model.Worktre
 	if err != nil {
 		return s, err
 	}
-	if filepath.Dir(existing.Root) != staging || !within(existing.Root, cwd) {
+	if filepath.Dir(root) != staging || !within(root, cwd) {
 		return s, errors.New("worktree is outside private staging root")
 	}
-	s.Root = existing.Root
+	s.Root = root
 	s.ExecutionCwd = cwd
 	s.BaseRoot = base.Root
 	s.StagingRoot = staging
-	s.CommonDirectory = existing.CommonDirectory
+	s.CommonDirectory = common
 	if s.Identity, err = directoryID(s.Root); err != nil {
 		return s, err
 	}
-	s.HeadOID, err = runGit(ctx, s.Root, "rev-parse", "--verify", "HEAD^{commit}")
+	if err = base.worktrees.assertRegistered(s.Root); err != nil {
+		return s, err
+	}
+	metadataAndHead, err := runGit(ctx, s.Root, "rev-parse", "--git-dir", "--verify", "HEAD^{commit}")
 	if err != nil {
 		return s, err
 	}
+	// Git prints the verified commit last. The directory itself can contain a newline.
+	separator := strings.LastIndexByte(metadataAndHead, '\n')
+	if separator < 1 || !oidPattern.MatchString(metadataAndHead[separator+1:]) {
+		return s, errors.New("cannot identify managed checkout Git directory and HEAD")
+	}
+	s.HeadOID = metadataAndHead[separator+1:]
 	if expectedHead != "" && s.HeadOID != expectedHead {
 		return s, fmt.Errorf("worktree HEAD changed (expected %s, actual %s)", expectedHead, s.HeadOID)
 	}
-	if err = assertRegistered(ctx, base.Root, s.Root); err != nil {
-		return s, err
-	}
-	value, err := runGit(ctx, s.Root, "rev-parse", "--git-dir")
-	if err != nil {
-		return s, err
-	}
-	s.GitDirectory, err = canonical(resolve(s.Root, value))
+	s.GitDirectory, err = canonical(resolve(s.Root, metadataAndHead[:separator]))
 	if err != nil {
 		return s, err
 	}

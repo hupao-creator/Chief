@@ -15,8 +15,11 @@ An ordinary send or native session reopen validates the owning Thread, repositor
 private staging directory, checkout registration, metadata backlinks and filesystem
 identities. HEAD can become attached after initial admission. Inspection reads the
 current commit and symbolic ref without changing the checkout, index, refs or
-pending operation. The Harness receives the execution cwd and a note that the
-Agent is already working in the prepared worktree.
+pending operation. Each ownership snapshot uses one fresh Git worktree listing
+to locate the main checkout and verify the execution checkout’s unique
+registration. A subsequent ownership check reads Git again. The Harness receives
+the execution cwd and a note that the Agent is already working in the prepared
+worktree.
 Creation and removal retain their detached-HEAD checks.
 
 Codex workspace-write turns can receive additional writable paths for the private
