@@ -603,6 +603,10 @@ public struct NativeOverviewCanvas<Content: View>: View {
             guard layoutToken == token else { throw CancellationError() }
             let startedAt = ProcessInfo.processInfo.systemUptime
             for id in Array(cardMotions.keys) { cardMotions[id]?.start = startedAt }
+            #if OVERVIEW_MOTION_DEMO
+            NotificationCenter.default.post(name: .init("OverviewDemoMotionStart"), object: nil,
+                userInfo: ["time": startedAt, "scene": sceneKey])
+            #endif
             try await waitForMotion(0.39)
         } else {
             var longest = 0.0
