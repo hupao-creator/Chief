@@ -99,19 +99,21 @@ private func catalog(moved: Bool, created: Double) throws -> JSONValue {
     let top = model.visibleFilters
     guard let workFolder = top.first(where: { $0.isDirectory && $0.scope == chief }),
           let personalFolder = top.first(where: { $0.isDirectory && $0.scope == other }),
+          let workTag = workFolder.children.first(where: { $0.tag == "共享" }),
+          let personalTag = personalFolder.children.first(where: { $0.tag == "共享" }),
           let stockTag = top.first(where: { !$0.isDirectory && $0.scope == "inbox" && $0.tag == "股票行情" }) else {
-        throw Failure(description: "Missing top-level Chief folders or 股票行情 tag")
+        throw Failure(description: "Missing Chief folder, scoped 共享 tag or Inbox 股票行情 tag")
     }
     // Sample the standalone selector before mounting any Report browser.
     model.setCollectionWindowSize(size)
     var selectionMs = [Double](), geometryMs = [Double]()
     for _ in 0..<12 {
-        model.selectTag(stockTag)
+        model.selectTopFilter(stockTag)
         let start = ProcessInfo.processInfo.systemUptime
-        model.selectTag(workFolder)
+        model.selectTopFilter(workFolder)
         selectionMs.append((ProcessInfo.processInfo.systemUptime - start) * 1000)
     }
-    model.selectTag(stockTag)
+    model.selectTopFilter(stockTag)
     let panel = NSPanel(contentRect: .init(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
     var buttons = [String: CGRect]()
@@ -130,6 +132,11 @@ private func catalog(moved: Bool, created: Double) throws -> JSONValue {
     let canvas = model.canvasState
     let stock: Set<String> = ["stock"]
     let crowded = Set((0..<5).map { "agent-\($0)" } + (0..<reportCount).map { "report-\($0)" })
+    func selected(_ top: NativeOverviewFilter, tag: NativeOverviewFilter) -> Bool {
+        let rail = top.isDirectory ? tag.id : NativeOverviewStatusFilter.all.rawValue
+        return (model.selectedDirectory ?? model.selectedFilter)?.id == top.id
+            && model.selectedFilter?.id == tag.id && model.selectedRailID == rail
+    }
     func settled(_ ids: Set<String>) -> Bool {
         Set(canvas.presentedPlacements.map(\.id)) == ids && canvas.mountedCardIDs == ids
             && !canvas.isLayingOut && ids.allSatisfy { canvas.allowsActivation(cardID: $0) }
@@ -157,13 +164,13 @@ private func catalog(moved: Bool, created: Double) throws -> JSONValue {
         return start
     }
     for cycle in 0..<4 {
-        for (target, ids) in [(workFolder, crowded), (stockTag, stock)] {
+        for (target, tag, ids) in [(workFolder, workTag, crowded), (stockTag, stockTag, stock)] {
             let before = queries
             let start = try press(target)
             func ms() -> Double { (ProcessInfo.processInfo.systemUptime - start) * 1000 }
             let dispatch = ms()
-            try await waitUntil("selection") { model.selectedFilter?.id == target.id }
-            let selected = ms()
+            try await waitUntil("selection of \(target.id) / \(tag.id)") { selected(target, tag: tag) }
+            let selectedMs = ms()
             try await waitUntil("placements") { Set(canvas.presentedPlacements.map(\.id)) == ids }
             let placed = ms()
             try await waitUntil("settle") { settled(ids) }
@@ -185,22 +192,23 @@ private func catalog(moved: Bool, created: Double) throws -> JSONValue {
                 }
             }
             try await Task.sleep(for: .milliseconds(300))
-            rows.append(["cycle": cycle, "scope": target.scope, "filterID": target.id, "dispatchMs": dispatch, "selectedMs": selected,
+            rows.append(["cycle": cycle, "scope": target.scope, "filterID": target.id, "selectedFilterID": model.selectedFilter?.id as Any,
+                "selectedRailID": model.selectedRailID as Any, "dispatchMs": dispatch, "selectedMs": selectedMs,
                 "canvasWidth": viewport.width, "placedMs": placed, "settledMs": ready, "coversAndSettledMs": covers, "coverQueries": queries - before])
         }
     }
     _ = try press(workFolder)
     try await waitUntil("interrupted layout") { canvas.isLayingOut && Set(canvas.presentedPlacements.map(\.id)) == crowded }
     _ = try press(stockTag)
-    try await waitUntil("rapid return accepted") { model.selectedFilter?.id == stockTag.id }
+    try await waitUntil("rapid return accepted") { selected(stockTag, tag: stockTag) }
     try await Task.sleep(for: .milliseconds(40))
     _ = try press(personalFolder)
-    try await waitUntil("same-name selection accepted") { model.selectedFilter?.id == personalFolder.id }
+    try await waitUntil("same-name selection accepted") { selected(personalFolder, tag: personalTag) }
     try await waitUntil("rapid final membership") { settled(["personal"]) }
     try install(moved: true)
     try await waitUntil("updated selection") { settled(["agent-0", "personal"]) }
     _ = try press(workFolder)
-    try await waitUntil("revisited scope") { settled(crowded.subtracting(["agent-0"])) }
+    try await waitUntil("revisited scope") { selected(workFolder, tag: workTag) && settled(crowded.subtracting(["agent-0"])) }
     try await waitUntil("revisited covers") { readyBrowsers(in: view).count == reportCount }
     var headings = Set<String>()
     for browser in readyBrowsers(in: view) {
