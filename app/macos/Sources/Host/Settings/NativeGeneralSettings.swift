@@ -48,8 +48,8 @@ struct NativeGeneralSettings: View {
                 NativeSettingsToggle(value: $preferences.vimNavigationEnabled).nativeSettingsControl("vimNavigation")
             }
             NativeSettingsRow(label: locale.text("全屏壁纸", "Full-screen wallpaper"),
-                description: locale.text("在全屏总览中使用当前显示器的桌面壁纸。开启时，macOS 可能会请求访问壁纸所在文件夹。",
-                    "Use this display’s desktop picture in full-screen Overview. When you turn this on, macOS may ask to access the folder containing the picture.")) {
+                description: locale.text("在全屏的总览和 Thread 阅读面板背后显示当前显示器的桌面壁纸。开启时，macOS 可能会请求访问壁纸所在文件夹。",
+                    "Show this display’s desktop picture behind Overview and thread panels in full screen. When you turn this on, macOS may ask to access the folder containing the picture.")) {
                 NativeSettingsToggle(value: $preferences.fullScreenWallpaperEnabled).nativeSettingsControl("fullScreenWallpaper")
             }
         }

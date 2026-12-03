@@ -13,11 +13,11 @@ struct NativeSettingsBackdrop<Content: View>: View {
 
     var body: some View {
         Surface(expanded: expanded, modal: modal, animated: animated,
-            content: content.onPreferenceChange(OverviewWallpaperPreference.self) { wallpaper = $0 })
+            content: content.onPreferenceChange(WorkspaceWallpaperPreference.self) { wallpaper = $0 })
             .allowsHitTesting(!modal)
             .accessibilityHidden(modal)
             // Full-screen wallpaper is owned by the window, outside this hosting view.
-            .preference(key: OverviewWallpaperPreference.self, value: wallpaper)
+            .preference(key: WorkspaceWallpaperPreference.self, value: wallpaper)
     }
 }
 

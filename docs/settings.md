@@ -14,7 +14,7 @@ Open **Settings → General**. Changes take effect immediately. Chief remembers 
 
 - **Interface theme** starts on **Follow System**. Choose **Light** or **Dark** to give Chief its own appearance. You can see the change in Settings and Overview. Chief Bar, its conversation and the first-run setup keep their dark design.
 - **Vim navigation** starts off. Turn it on, close Settings and hold **⌘** in Overview to see numbers on the cards you can open. [Navigate with the keyboard](keyboard-navigation.md)
-- **Full-screen wallpaper** starts off. Turn it on to use the desktop picture from the display that contains Chief. If macOS asks for access to the picture’s folder, choose **Allow**. Close Settings and enter full screen to see the picture between the cards. Turning it off restores the plain background. [Use Overview in full screen](overview.md)
+- **Full-screen wallpaper** starts off. Turn it on to use the desktop picture from the display that contains Chief. If macOS asks for access to the picture’s folder, choose **Allow**. Close Settings and enter full screen to see the picture between cards and around an open thread. Turning it off restores the plain background. [Use Overview in full screen](overview.md)
 
 ## Choose who coordinates and who can take tasks
 

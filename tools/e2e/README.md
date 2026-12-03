@@ -742,9 +742,12 @@ desktop with a known, shareable static picture in a custom local folder, open
 Overview on that display. In a fresh profile verify the solid full-screen background and both General switches off. Exit full screen and enable Full-screen wallpaper in General.
 Compare the windowed material with native full screen after entry settles.
 Check the picture’s landmarks, original colors, crop and letterbox color in exposed canvas
-and check filter and empty-state text in both appearances. Open a reader and
-Settings, then return to Overview and check that the same picture reappears.
-Exit full screen and check that the windowed material returns.
+and check filter and empty-state text in both appearances. Open an Agent card, close it,
+then open a different Thread and a Super Thread. Check the same landmarks in
+exposed margins during opening, reading and closing. Check that text and controls
+remain readable on the panel. Open Settings from Overview and check that the
+picture returns on dismissal. Repeat the reader visits with the switch off to check
+the solid full-screen margins, and in a regular window to check the window material.
 
 On a disposable desktop, change its picture during the session. Check that
 Overview keeps the original until the next entry. With two distinct desktop
