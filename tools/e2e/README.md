@@ -31,6 +31,23 @@ launch for eight seconds and checks its Git trace after server closure.
 It opens no model turns.
 [Launch contract](../../internal/plugins/harness/codex/README.md#settings-tools-and-execution)
 
+## Chief Bar startup layout
+
+Build the development bundle with `make dev ARGS='--no-open'` on macOS.
+Open the workspace with the following local replay, passing a fresh output directory.
+
+```sh
+python3 tools/e2e/bar_layout.py --app 'app/macos/dist/Chief Native Dev.app' --output .build/bar-startup
+```
+
+The replay launches a private copy in the background with a fresh profile and completed
+onboarding. The native PID receipt, the signed executable UUID and its Runtime connection
+and Overview geometry events identify the visit. `layout.json` retains any SwiftUI
+reentrant hosting-layout diagnostics and the matching application frames. A Bar material
+layout warning, an unattributable warning or missing readiness evidence fails the visit.
+The [Settings return replay](../../demos/moku-panel-transition/remaining/README.md)
+checks the shell, eyes and gradient through a fold at two window sizes.
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)

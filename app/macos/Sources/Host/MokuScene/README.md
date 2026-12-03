@@ -527,6 +527,9 @@ Glass. The resident eyes move into the header's reserved leading seat and track
 the Settings scroll offset.
 The [resident Bar material](NativeMokuBarMaterial.swift) fits its charcoal gradient,
 rim and shadow to the same moving contour through Settings, input and history.
+The representable updates the material frame and invalidates the shadow path.
+AppKit lays out the views in its scheduled pass. The [packaged startup replay](../../../../../tools/e2e/README.md#chief-bar-startup-layout)
+checks SwiftUI layout diagnostics on the first hydrated Overview.
 Closing Settings carries the eyes from the header into the current Bar seat,
 including after resizing the open window.
 The scene blurs and disables Overview, while the capsule and retained input
