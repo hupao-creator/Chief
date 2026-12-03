@@ -104,16 +104,21 @@ struct NativeMokuMessageInk<Artwork: View>: View {
     @ViewBuilder var artwork: (NativeMokuTalkMessage, CGSize) -> Artwork
     private struct Entry: Identifiable {
         let id: UUID
-        let message: NativeMokuTalkMessage
+        var message: NativeMokuTalkMessage
         var size: CGSize
+
+        // Consecutive dispatch notices exchange their glyphs inside one mounted capsule.
+        func presents(_ next: NativeMokuTalkMessage?) -> Bool {
+            message == next || (message.dispatch != nil && next?.dispatch != nil)
+        }
     }
     @State private var entries: [Entry] = []
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ForEach(entries) { entry in
-                let visible = entry.message == message
-                artwork(entry.message, entry.size)
+                let visible = entry.presents(message)
+                artwork(visible ? message ?? entry.message : entry.message, entry.size)
                     .frame(width: entry.size.width, height: entry.size.height, alignment: .leading)
                     .mask {
                         NativeMokuInkMask(opacity: visible ? 1 : 0,
@@ -127,12 +132,15 @@ struct NativeMokuMessageInk<Artwork: View>: View {
             }
         }
         .onChange(of: message, initial: true) { _, next in
-            if let next, !entries.contains(where: { $0.message == next }) {
+            guard let next else { return }
+            if let index = entries.firstIndex(where: { $0.presents(next) }) {
+                entries[index].message = next
+            } else {
                 entries.append(Entry(id: UUID(), message: next, size: size))
             }
         }
         .onChange(of: size) { _, size in
-            if let index = entries.firstIndex(where: { $0.message == message }) { entries[index].size = size }
+            if let index = entries.firstIndex(where: { $0.presents(message) }) { entries[index].size = size }
         }
     }
 }

@@ -5,10 +5,8 @@ import Foundation
 @main
 struct CloudMetalCompiler: BuildToolPlugin {
     func createBuildCommands(context: PluginContext, target: Target) throws -> [Command] {
-        let source = target.directoryURL.appending(path: "Shaders/CloudLoading.metal")
         let palette = target.directoryURL.appending(path: "Resources/Palette.xcassets")
         try validatePalette(palette, sources: context.package.directoryURL.appending(path: "Sources"))
-        let library = context.pluginWorkDirectoryURL.appending(path: "CloudLoading-macosx.metallib")
         let cache = context.pluginWorkDirectoryURL.appending(path: "ModuleCache-macosx")
         let generated = context.pluginWorkDirectoryURL.appending(path: "Palette-macosx")
         let contents = generated.appending(path: "PaletteResources-macosx.bundle/Contents")
@@ -19,14 +17,18 @@ struct CloudMetalCompiler: BuildToolPlugin {
         let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
         let infoURL = contents.appending(path: "Info.plist")
         if (try? Data(contentsOf: infoURL)) != data { try data.write(to: infoURL) }
-        return [
-            .buildCommand(
-                displayName: "Compile macosx cloud loading Metal shader",
+        let shaders = ["CloudLoading", "DispatchWave"].map { name in
+            let source = target.directoryURL.appending(path: "Shaders/\(name).metal")
+            let library = context.pluginWorkDirectoryURL.appending(path: "\(name)-macosx.metallib")
+            return Command.buildCommand(
+                displayName: "Compile macOS \(name) Metal shader",
                 executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
                 arguments: ["-sdk", "macosx", "metal", "-std=metal3.0", "-mmacosx-version-min=26.0",
                             "-fmodules-cache-path=\(cache.path)", source.path, "-o", library.path],
                 inputFiles: [source], outputFiles: [library]
-            ),
+            )
+        }
+        return shaders + [
             .prebuildCommand(
                 displayName: "Compile adaptive SwiftUI palette",
                 executable: URL(fileURLWithPath: "/usr/bin/xcrun"),

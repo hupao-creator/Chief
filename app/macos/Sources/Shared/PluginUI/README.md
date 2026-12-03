@@ -1154,7 +1154,7 @@ correctness replay is configured in this source tree. CPU, producer callbacks
 and GPU submissions alone do not establish independent WindowServer motion
 or physical frame pacing.
 
-Fonts, icon licenses and attribution live under [Resources](Resources/). Metal assets are compiled through the package's build plugin.
+Fonts, icon licenses and attribution live under [Resources](Resources/). The package build plugin compiles the cloud field and the Chief Bar’s dispatch wave into separate Metal libraries in the UI resource bundle.
 
 ## Semantic Settings controls
 

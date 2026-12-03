@@ -820,6 +820,10 @@ The [mounted two-surface replay](../../demos/moku-landing/README.md#talk-executi
 
 The same mounted replay checks [message web links](../../app/macos/Sources/Host/MokuScene/README.md#talk-execution-links) in a compact reply and in sent and received bubbles. It compares displayed text, accessible web capsule labels, appearance selection and exact link handoffs. It checks that dragging selects the capsules without dispatching a link and that punctuation and unsupported syntax stay visible. The callback observes the system-open request inside the replay window. Browser launch and page loading are outside this fixture.
 
+### Chief Bar dispatch receipt
+
+The [control ink replay](../../demos/moku-panel-transition/README.md#control-ink-recording) mounts the production Dock in an isolated native window. It checks the status and configuration throughout a pending-to-accepted handoff, a failed delivery, and a receipt that first appears as accepted and is delivered again. Standard motion requires one left-to-right sweep for each acceptance. With Reduce Motion the glyphs update directly. The [workspace replay](../../demos/moku-panel-transition/README.md#joint-workspace-replay) connects the app and Runtime to a deterministic peer for task creation and Stop.
+
 ### Chief Bar opening
 
 In a light Overview window, right-click the eyes with an empty draft and a saved

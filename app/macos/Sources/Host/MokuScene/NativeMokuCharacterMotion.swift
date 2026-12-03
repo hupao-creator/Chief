@@ -90,6 +90,13 @@ extension MokuEye {
     private(set) var onboardingBlinkStart: Date?
     private var firstIdleBlink: Date?
 
+    func blinkOpening(at date: Date) -> Double {
+        guard faceState?.active == true else { return 1 }
+        let window = NativeMokuCapsuleBlinkTiming.window(at: date, first: onboardingBlinkStart ?? firstIdleBlink)
+        guard window.contains(date) else { return 1 }
+        return NativeMokuCapsuleBlinkTiming.factor(progress: date.timeIntervalSince(window.lowerBound) / NativeMokuCapsuleBlinkTiming.duration)
+    }
+
     var isTransitioning: Bool { clock < transitionAt + duration }
     private var visible: Bool {
         input?.motion == true
