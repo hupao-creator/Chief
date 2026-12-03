@@ -61,3 +61,7 @@ Third-party materials retain their licenses and attribution notices, including
 ## Community
 
 - **[LINUX DO](https://linux.do/)** — A Chinese-language community where developers share projects and learn from each other.
+
+## Related projects
+
+[Explore projects from the coding agent community](RELATED_PROJECTS.md).
