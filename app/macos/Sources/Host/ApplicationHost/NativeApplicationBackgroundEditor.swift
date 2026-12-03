@@ -31,6 +31,8 @@ public struct NativeApplicationBackgroundEditor: View {
     }
 
     private var locale: DesktopLocale { workspace.locale }
+    private var canTurnOff: Bool { settingID != "tag.settings" }
+    private var enabled: Bool { !canTurnOff || value.enabled }
     private var inherited: Bool {
         if case .inherit = value.mode { return true }; return false
     }
@@ -52,7 +54,7 @@ public struct NativeApplicationBackgroundEditor: View {
     }
 
     private var selectedChoice: AgentChoice {
-        value.enabled ? (inherited ? .inherit : .independent) : .off
+        enabled ? (inherited ? .inherit : .independent) : .off
     }
 
     private var chiefSource: JSONValue {
@@ -67,14 +69,18 @@ public struct NativeApplicationBackgroundEditor: View {
     private func choiceDescription(_ choice: AgentChoice) -> String {
         switch choice {
         case .off:
-            locale.text("停止当前 Agent 并暂停自动处理。保留已有数据、待处理任务和运行配置，重新开启后继续处理。",
+            return locale.text("停止当前 Agent 并暂停自动处理。保留已有数据、待处理任务和运行配置，重新开启后继续处理。",
                         "Stops this Agent and pauses automatic processing. Existing data, pending work and execution settings are kept; enabling resumes pending work.")
         case .inherit:
-            editorDrafts != nil ? locale.text("使用此设置页中的 Chief 配置，关闭设置时一并保存；保留已有的单独配置。",
+            return editorDrafts != nil ? locale.text("使用此设置页中的 Chief 配置，关闭设置时一并保存；保留已有的单独配置。",
                         "Uses Chief’s configuration in this Settings draft. Both are saved when Settings closes; your separate settings are kept.") : locale.text("使用下方 Chief 当前保存的配置。修改 Chief 后，从下个任务开始采用新配置；保留已有的单独配置。",
                         "Uses Chief’s saved settings shown below. Changes to Chief apply to the next task. Your separate settings are kept.")
         case .independent:
-            locale.text("独立保存运行配置，修改从下个任务开始生效。切换到「复用 Chief 配置」或关闭 Agent 后，仍保留此配置。",
+            if !canTurnOff {
+                return locale.text("独立保存运行配置，修改从下个任务开始生效。切换到「复用 Chief 配置」后，仍保留此配置。",
+                                   "Saves execution settings independently. Changes apply to the next task. Your separate settings are kept when using Chief.")
+            }
+            return locale.text("独立保存运行配置，修改从下个任务开始生效。切换到「复用 Chief 配置」或关闭 Agent 后，仍保留此配置。",
                         "Saves execution settings independently. Changes apply to the next task. These settings are kept when using Chief or turning the Agent off.")
         }
     }
@@ -98,7 +104,7 @@ public struct NativeApplicationBackgroundEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10).padding(.bottom, 18)
             }
-            if value.enabled { configuration }
+            if enabled { configuration }
             else {
                 Color.clear.frame(height: 0).nativeSettingsEditorReady(true)
             }
@@ -124,7 +130,7 @@ public struct NativeApplicationBackgroundEditor: View {
     }
 
     private var modeChoices: some View {
-        ForEach(AgentChoice.allCases, id: \.self) { choice in
+        ForEach(canTurnOff ? AgentChoice.allCases : [.inherit, .independent], id: \.self) { choice in
             let title = switch choice {
             case .off: locale.text("不启用", "Agent off")
             case .inherit: locale.text("复用 Chief 配置", "Use Chief")
@@ -220,6 +226,7 @@ public struct NativeApplicationBackgroundEditor: View {
                                set: { updateHarness(id, settings: $0) }))
                 .environment(\.nativeSettingsOpenCodeVariantLabel,
                              onboardingHarnessIDs != nil && !inherited ? locale.text("思考强度", "OpenCode model variant") : nil)
+                .environment(\.nativeSettingsAutomaticPermissions, true)
                 .id(id).environment(\.nativeSettingsInteractionScope, settingID.string + "." + id.string)
         case .failure(let error):
             NativeSettingsNotice(message: error.localizedDescription, kind: .error)
@@ -268,7 +275,8 @@ public struct NativeApplicationBackgroundEditor: View {
     }
 
     private func selectChoice(_ choice: AgentChoice) {
-        guard choice != selectedChoice, choice != .inherit || canInherit else { return }
+        guard choice != selectedChoice, choice != .inherit || canInherit,
+              choice != .off || canTurnOff else { return }
         do {
             // Off preserves the underlying mode. Enabling and choosing a source
             // share one draft update, so no intermediate configuration is saved.
@@ -296,7 +304,7 @@ public struct NativeApplicationBackgroundEditor: View {
               harnesses.contains(where: { $0.descriptor.id == id }) else { return }
         do {
             let next = try ApplicationBackgroundExecutionSettings.Overrides(harnessPreference: id, harnesses: overrides.harnesses)
-            change(.init(mode: .override(next), enabled: value.enabled))
+            change(.init(mode: .override(next), enabled: enabled))
         } catch { workspace.report(error) }
     }
 
@@ -305,7 +313,7 @@ public struct NativeApplicationBackgroundEditor: View {
         do {
             var harnesses = overrides.harnesses; harnesses[id] = settings
             let next = try ApplicationBackgroundExecutionSettings.Overrides(harnessPreference: id, harnesses: harnesses)
-            change(.init(mode: .override(next), enabled: value.enabled))
+            change(.init(mode: .override(next), enabled: enabled))
         } catch { workspace.report(error) }
     }
 }

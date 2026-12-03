@@ -465,11 +465,23 @@ func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.
 		if len(settingsSource) == 0 {
 			settingsSource = h.DefaultSettings()
 		}
-		value, err := h.Settings().SnapshotExecution(ctx, plugin.SettingsRequest{Settings: settingsSource, Cwd: cwd}, true)
+		var err error
+		if background != nil {
+			settingsSource, err = automaticPermissionProfile(h, settingsSource)
+			if err != nil {
+				return false, err
+			}
+		}
+		captured, err = h.Settings().SnapshotExecution(ctx, plugin.SettingsRequest{Settings: settingsSource, Cwd: cwd}, true)
 		if err != nil {
 			return false, err
 		}
-		captured = value
+		if background != nil {
+			captured, err = automaticPermissionProfile(h, captured)
+			if err != nil {
+				return false, err
+			}
+		}
 	}
 	if !json.Valid(captured) {
 		return false, errors.New("execution snapshot is not JSON")
@@ -587,7 +599,7 @@ func (r *Runtime) validateBackgroundProfiles(settings, previous model.Settings) 
 			old[entry.ID] = value
 		}
 	}
-	for _, entry := range settings.PluginSettings {
+	for index, entry := range settings.PluginSettings {
 		var value backgroundSettings
 		if !r.isBackgroundBinding(entry.ID) || json.Unmarshal(entry.Value, &value) != nil {
 			continue
@@ -623,6 +635,17 @@ func (r *Runtime) validateBackgroundProfiles(settings, previous model.Settings) 
 			if err := r.checkExecutionHarness(p, role); err != nil {
 				return err
 			}
+		}
+		changed, err := r.normalizeBackgroundPermissions(profiles)
+		if err != nil {
+			return err
+		}
+		if changed {
+			normalized, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			settings.PluginSettings[index].Value = normalized
 		}
 	}
 	return nil

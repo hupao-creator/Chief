@@ -191,7 +191,11 @@ def select_target(ui, runtime, capture):
         activate(ui, owner + ".independent", False)
         roster(owner + ".harness.", owner)
         capture(ui, name)
-        activate(ui, owner + ".off", False)
+        if owner == "report.settings":
+            activate(ui, owner + ".off", False)
+        else:
+            check(not any(c["id"] == owner + ".off" for c in controls(ui)), "Tag Agent exposes Agent off")
+            activate(ui, owner + ".inherit", False)
     wait_for(ui.request, lambda s: s and "settings.close" in s["actions"], 25)
     ui.request({"name": "settings.close"})
     wait_for(runtime.state, lambda s: s["settings"]["moku"]["targetHarnessIds"] == ["agy"], 25)
@@ -205,14 +209,18 @@ def reopen_repaired_settings(ui, runtime):
         activate(ui, owner + ".independent", False)
         wait_for(lambda: controls(ui), lambda rows: any(c["id"] == owner + ".harness.codex" and c["value"] for c in rows), 15)
         check(not any(c["id"] == owner + ".harness.agy" for c in controls(ui)), "retained AGY role reappeared")
-        activate(ui, owner + ".off", False)
+        if owner == "report.settings":
+            activate(ui, owner + ".off", False)
+        else:
+            check(not any(c["id"] == owner + ".off" for c in controls(ui)), "Tag Agent exposes Agent off")
     wait_for(ui.request, lambda s: s and "settings.close" in s["actions"], 25)
     ui.request({"name": "settings.close"})
 
     def restored(state):
-        roles = [e["value"] for e in state["settings"]["pluginSettings"] if e["id"] in ("tag.settings", "report.settings")]
-        return len(roles) == 2 and all(r.get("mode") == "override" and r.get("enabled") is False
-                                       and r.get("harnessPreference") == "codex" for r in roles)
+        roles = {e["id"]: e["value"] for e in state["settings"]["pluginSettings"]}
+        return all(roles[id].get("mode") == "override" and roles[id].get("enabled", True) is enabled
+                   and roles[id].get("harnessPreference") == "codex"
+                   for id, enabled in (("tag.settings", True), ("report.settings", False)))
     wait_for(runtime.state, restored, 25)
     print("both repaired role editors opened the retained Codex model and saved through Settings", flush=True)
 

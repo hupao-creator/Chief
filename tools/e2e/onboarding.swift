@@ -176,6 +176,10 @@ for (index, step) in steps.enumerated() {
         guard let button = waitFor(until: now() + preparation, { ready(choice, in: window) }) else {
             stop("Configure separately is unavailable on \(step)")
         }
+        let off = findControl(in: window, matching: { _, id in id == scope + "-mode-off" })
+        guard (off != nil) == (step == "report") else {
+            stop("Unexpected Agent off control on \(step)")
+        }
         guard let inherited = waitFor(until: now() + preparation, {
             modelField(scope, in: window, editable: false)
         }) else { stop("The inherited model field is missing on \(step)") }

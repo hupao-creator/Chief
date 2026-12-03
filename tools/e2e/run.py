@@ -203,6 +203,7 @@ def run(args):
                 session.peer.prepare_overview()
             report["validity"] = "valid"
             event("prepare-thread")
+            session.peer.allow_tag_response.clear()
             receipt = session.runtime.invoke("moku:submit", [{"input": {"parts": [{"kind": "text", "text":
                 f"BENCHMARK CREATE {session.peer.count} completed tasks. E2E " + session.peer.nonce}]}}])
             wait_for(lambda: session.peer.receipts, lambda v: len(v) == session.peer.count, 60)
@@ -228,10 +229,9 @@ def run(args):
                                    for index in range(1, peer.count + 1)}
                 wait_for(session.runtime.state, lambda state: expected_titles.issubset(
                     (t["id"], t.get("title")) for t in state["threads"]), 60)
-            collection.enable_agent(session, "tag", True)
+            peer.allow_tag_response.set()
             catalog = wait_for(session.runtime.state, lambda state: peer.tagged_ids <= {
                 t["id"] for t in state["threads"] if t.get("tags")}, 90)
-            collection.enable_agent(session, "tag", False)
             if uses_reports:
                 standalone = {thread, peer.receipts["bench_create_10"]["threadId"]}
                 peer.report_sources = {t["id"]: t["observation"]["latestExecution"]["executionId"]

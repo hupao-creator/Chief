@@ -107,7 +107,7 @@ async def exercise(binary, root, harness, rounds, report, model_environment, exe
             "When asked for the workspace verification sentence, answer directly with the talk tool. "
             f"For every such request, including a repeated one, use this exact English sentence once: {expected}")
         for entry in settings["pluginSettings"]:
-            if entry["id"] in ("tag.settings", "report.settings"):
+            if entry["id"] == "report.settings":
                 entry["value"]["enabled"] = False
         result = await asyncio.to_thread(service.invoke, "app:update-settings",
             [{"settings": settings, "expectedSettingsRevision": state["settingsRevision"]}])

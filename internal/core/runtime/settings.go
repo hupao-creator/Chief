@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -198,6 +199,12 @@ func (r *Runtime) validateSettingsSave(ctx context.Context, settings, previous m
 	}
 	for key := range settings.PluginEnabled {
 		if !knownPlugins[key] {
+			if id, ok := strings.CutPrefix(key, "extension:"); ok {
+				if host, ok := r.config.Applications.(interface{ IsBuiltInApplication(string) bool }); ok && host.IsBuiltInApplication(id) {
+					delete(settings.PluginEnabled, key)
+					continue
+				}
+			}
 			return model.Settings{}, fmt.Errorf("unknown plugin preference: %s", key)
 		}
 	}

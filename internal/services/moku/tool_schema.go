@@ -98,7 +98,7 @@ func DescribeThreadCreation(targets []TargetDescription, cwd string, roles ...mo
 		for _, role := range roles {
 			ids = append(ids, role.ID)
 		}
-		properties["roleId"] = map[string]any{"type": "string", "enum": ids, "description": "Select a saved task role from the dispatch context. Supply roleId alone in place of target; Chief applies its fixed Harness, model, options and instructions."}
+		properties["roleId"] = map[string]any{"type": "string", "enum": ids, "description": "Select a saved task role from the dispatch context. Supply roleId in place of target. Chief applies the role's saved Harness, model and options."}
 		schema = mokuObjectSchema(properties, "worktree", "prompt")
 		schema["oneOf"] = []any{map[string]any{"required": []string{"target"}}, map[string]any{"required": []string{"roleId"}}}
 	}

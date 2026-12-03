@@ -70,13 +70,13 @@ func (c *Coordinator) dispatchEntry(settings model.Settings) (plugin.ContextEntr
 		roles := make([]roleChoice, 0, len(policy.TaskRoles))
 		for _, role := range policy.TaskRoles {
 			eligible := slices.Contains(ids, role.HarnessID) && policy.AllowsDispatchModel(role.HarnessID, optionModel(role.Options))
-			choice := roleChoice{ID: role.ID, Name: role.Name, When: role.WhenToUse, Harness: role.HarnessID, Ready: eligible}
+			choice := roleChoice{ID: role.ID, Name: role.DisplayName(), When: role.WhenToUse, Harness: role.HarnessID, Ready: eligible}
 			if eligible {
 				choice.Options = role.Options
 			}
 			roles = append(roles, choice)
 		}
-		content.WriteString("Saved task roles for create_thread. Honor a role named by the user; otherwise choose a matching eligible role using whenToUse. Pass only its roleId, plus the task and workspace parameters. Chief supplies its fixed native options and worker instructions. If a requested role is ineligible, explain the conflict instead of silently switching. For tasks without a matching role, use target and your model routing preferences.\n")
+		content.WriteString("Saved task roles for create_thread. Honor a role identified by the user; otherwise choose a matching eligible role using whenToUse. Pass its roleId, plus the task and workspace parameters. Chief supplies its fixed native options. If a requested role is ineligible, explain the conflict instead of silently switching. For tasks without a matching role, use target and your model routing preferences.\n")
 		content.Write(mokuRaw(roles))
 		content.WriteByte('\n')
 	}

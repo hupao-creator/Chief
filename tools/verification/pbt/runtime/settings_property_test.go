@@ -197,7 +197,7 @@ func TestSettingsPresentationProperties(t *testing.T) {
 		switch rounds {
 		case 1:
 			other := role
-			other.ID, other.Name = "another-role", strings.ToUpper(name)
+			other.Name = strings.ToUpper(name)
 			candidate.Moku.TaskRoles = append(candidate.Moku.TaskRoles, other)
 		case 2:
 			candidate.Moku.TaskRoles[0].Options = raw(map[string]any{"model": "review-model", "thinking": map[string]string{"mode": "fixed"}, "executablePath": "/unexpected"})

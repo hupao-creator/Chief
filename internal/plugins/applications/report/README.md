@@ -31,6 +31,11 @@ and existing writing/host-integration requirements remain unchanged.
 
 The agent uses the shared [background runner](../background/runner.go), initializing native work lazily and disposing idle sessions. It follows Moku's saved execution profile or an independent configuration via [background settings](../background/settings.go). Admitted batches retain their configuration and request/receipt identity across retries. When OpenCode reports a timed free-usage limit, the batch stays pending until the provider deadline under the [host retry policy](../../../hosts/applicationhost/README.md#lifecycle-batch-delivery). Settings-retention data survives history clearing.
 
+Report supports pausing automatic work through `report.settings.enabled`.
+Pausing retains reports, pending work and the execution profile. Its next
+admitted batch uses the [background permission policy](../../../core/runtime/README.md#background-execution-permissions)
+with either profile source.
+
 The runner retains its internal lifecycle history reads for initial batches and
 retry recovery; removing model-facing queries does not remove that authority.
 Automatic batches and active-execution steering embed the shared runner's

@@ -238,7 +238,7 @@ leaves its page releases its waiting HTTP request even when another native
 discovery still owns the gate; a cancelled waiter never enters the operation.
 Nested preparation shares the owning admission context.
 
-Registered Harness roles govern dispatch targets, execution settings reads and saves, and native admission. A background role is identified by its registered execution-settings binding. Independent choices retained under inheritance are validated on save. On profile startup, unsupported Chief selections return to automatic host resolution. An unsupported independent selection returns to the role’s inherited default. Other eligible saved profiles and the role’s on/off switch are retained. Reconciliation writes the settings revision only when it repairs a selection or profile. Ordinary Thread history, directories and Harness defaults have separate ownership. [Role contract](../../plugins/harness/README.md#3-声明可用角色和能力) · [Profile reconciliation](harness_roles.go)
+Registered Harness roles govern dispatch targets, execution settings reads and saves, and native admission. A background role is identified by its registered execution-settings binding. Independent choices retained under inheritance are validated on save. On profile startup, unsupported Chief selections return to automatic host resolution. An unsupported independent selection returns to the role’s inherited default. Other eligible saved profiles, including independent choices retained under inheritance, are preserved. Report retains its on/off switch. The built-in Tag settings contract canonicalizes the legacy enablement field. Reconciliation writes the settings revision only when it repairs a selection or profile. Ordinary Thread history, directories and Harness defaults have separate ownership. [Role contract](../../plugins/harness/README.md#3-声明可用角色和能力) · [Profile reconciliation](harness_roles.go)
 
 Settings presentation and startup recovery discover missing execution profiles
 outside that gate. Their short commit merges only changed execution fields,
@@ -269,15 +269,19 @@ Each actual execution continues to resolve its saved configuration at admission.
 
 [configuration.go](configuration.go) initializes missing internal execution profiles from actual native facts. It persists complete choices before use and fences late discovery against newer saves. Background settings select inheritance from Moku or an independent profile. Native credentials and context budgets remain Harness-owned. Moku and background agents use their built-in system instructions; execution profiles do not contain a system-prompt replacement.
 
-Report and Tag execution settings have independent optional `enabled` switches,
-with omission meaning enabled. These switches take effect live, independently of
-plugin registration. After committing settings, Runtime synchronously revokes
-current background attempts through the Application host before releasing
-configuration admission. Native configuration, sends and spontaneous starts
-check saved enablement; semantic-tag writes check it inside the store transaction.
-Disabling does not clear data, execution profiles, lifecycle work or receipts.
+The optional Report `enabled` switch takes effect live, with omission meaning
+enabled. After committing settings, Runtime synchronously revokes the current
+Report attempt through the Application host before releasing configuration
+admission. Native configuration, sends and spontaneous starts check saved
+enablement. Disabling Report keeps reports, execution profiles, lifecycle work
+and receipts. Tag Agent is always enabled.
 
-Plugin enablement is captured by the composition at startup. Saving desired `harness:`, `extension:`, `context:` or `sidecard:` keys does not change active registrations until the service restarts. Built-in Git has no switch. Client appearance, language, selection and drafts belong to the [native client](../../../app/macos/Sources/Core/README.md).
+Plugin enablement is captured by composition at startup. Saving desired
+`harness:`, `extension:`, `context:` or `sidecard:` keys takes effect when the
+service restarts. Built-in Git and Tag have no plugin switch. Legacy preferences
+for built-in applications are discarded at startup and on save. Client
+appearance, language, selection and drafts belong to the
+[native client](../../../app/macos/Sources/Core/README.md).
 
 ## Lifecycle and directory scopes
 
@@ -419,6 +423,23 @@ admission. Missing/custom keeps existing manual routing guidance. Selecting a
 preset preserves that guidance for later restoration; the Moku service owns
 general routing priorities and instruction generation.
 
+### Background execution permissions
+
+Settings reconciliation and saves apply the Harness's automatic permission
+profile to independent and retained background choices. Private-session
+resolution applies the same policy to inherited settings before native
+resolution and includes the effective profile in the configuration key.
+Private-session Open also repairs saved execution permissions before a native
+resume, including a retained batch that skips fresh profile resolution.
+The Chief and ordinary Thread profiles have separate ownership.
+
+| Harness | Permission policy for Tag and Super Thread |
+| --- | --- |
+| Codex | `approve-for-me`, with `auto_review`, `on-request` and `workspace-write`. Native validation fails if the reviewer is unavailable. |
+| Claude | `auto`. Native mode validation applies. |
+| OpenCode | `auto`. Chief reviews native requests and can allow a routine action once. Native deny rules still apply. |
+| Pi | Native RPC behavior. Pi exposes no configurable automatic approval mode. |
+
 ### Task orchestration settings
 
 The ordinary task model allowlists and role presets share the settings revision
@@ -431,10 +452,11 @@ The registered dispatch schema determines whether an entry requires a provider
 (OpenCode and Pi) or accepts the model alone (Codex, Claude and Antigravity).
 Unpublished native IDs remain eligible for storage.
 
-A role requires a registered ordinary Harness, a name unique ignoring case,
-an intended use and a native model choice. A save admits up to 64 roles, with
-128 UTF-16 units each for the role ID and name, 2,000 for the intended use and
-12,000 for optional execution instructions. New or changed options must pass
+A role requires a registered ordinary Harness, a unique ID, an intended use
+and a native model choice. A save admits up to 64 roles, with 128 UTF-16 units
+for the ID and an optional display name, and 2,000 for the intended use.
+The legacy `instructions` field accepts text of up to 12,000 UTF-16 units and
+is discarded during settings admission. New or changed options must pass
 the target's static dispatch schema and native dispatch conversion. Model
 discovery and live native execution remain separate. Removing an allowed
 model or disabling a dispatch target keeps the saved role for editing.

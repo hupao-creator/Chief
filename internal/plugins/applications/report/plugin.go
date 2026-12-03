@@ -25,7 +25,7 @@ func (*Plugin) Manifest() plugin.ApplicationManifest {
 	return plugin.ApplicationManifest{ID: "report", DisplayName: "Super Thread Agent", APIVersion: 1, Contributes: plugin.Contributions{BackgroundAgents: []string{"report.agent"}, ThreadTypes: []string{ThreadTypeID}, Settings: []string{SettingsID}, Collections: []string{CollectionID}, Queries: []string{"report.read", "report.list", "report.statusbar", "report.html", "report.cover", "report.relations", "report.context"}, Commands: []string{"report.create", "report.update", "report.unlink"}}}
 }
 func (*Plugin) Register(registry plugin.Registry) error {
-	if err := background.RegisterSettings(registry, "report", SettingsID); err != nil {
+	if err := background.RegisterSettings(registry, "report", SettingsID, false); err != nil {
 		return err
 	}
 	if err := RegisterDomain(registry); err != nil {

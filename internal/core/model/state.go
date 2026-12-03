@@ -12,12 +12,18 @@ type DispatchModel struct {
 }
 
 type TaskRole struct {
-	ID           string          `json:"id"`
-	Name         string          `json:"name"`
-	WhenToUse    string          `json:"whenToUse"`
-	HarnessID    string          `json:"harnessId"`
-	Options      json.RawMessage `json:"options"`
-	Instructions string          `json:"instructions,omitempty"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name,omitempty"`
+	WhenToUse string          `json:"whenToUse"`
+	HarnessID string          `json:"harnessId"`
+	Options   json.RawMessage `json:"options"`
+}
+
+func (r TaskRole) DisplayName() string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.WhenToUse
 }
 
 type MokuSettings struct {
@@ -49,8 +55,7 @@ func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {
 // Role options are canonical JSON after settings admission.
 func (r TaskRole) Equal(other TaskRole) bool {
 	return r.ID == other.ID && r.Name == other.Name && r.WhenToUse == other.WhenToUse &&
-		r.HarnessID == other.HarnessID && bytes.Equal(r.Options, other.Options) &&
-		r.Instructions == other.Instructions
+		r.HarnessID == other.HarnessID && bytes.Equal(r.Options, other.Options)
 }
 
 type PluginSettings struct {

@@ -41,14 +41,14 @@ func (r *Runtime) checkTaskConfiguration(reader interface {
 	if role != nil {
 		latest, ok := saved.Moku.TaskRoleByID(role.ID)
 		if !ok || !latest.Equal(*role) || role.HarnessID != harnessID || !slices.Contains(saved.Moku.TargetHarnessIDs, harnessID) {
-			return plugin.CallerError(fmt.Errorf("task role %q or its target changed; select an available role again", role.Name))
+			return plugin.CallerError(fmt.Errorf("task role %q or its target changed; select an available role again", role.DisplayName()))
 		}
 		var requested model.DispatchModel
 		if err := json.Unmarshal(role.Options, &requested); err != nil {
 			return err
 		}
 		if chosen != requested {
-			return plugin.CallerError(fmt.Errorf("harness %s did not select the model configured for task role %q", harnessID, role.Name))
+			return plugin.CallerError(fmt.Errorf("harness %s did not select the model configured for task role %q", harnessID, role.DisplayName()))
 		}
 	}
 	if saved.Moku.AllowsDispatchModel(harnessID, chosen) {

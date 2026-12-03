@@ -32,21 +32,23 @@ Chief can use Artificial Analysis measurements for the specific model and reason
 
 ## Choose models and roles for tasks
 
-Open **Settings → Task Orchestration** to set which models an agent can use for ordinary tasks and to give recurring work a named role.
+Open **Settings → Task Orchestration** to set which models an agent can use for ordinary tasks and to save roles for recurring work.
 
 Under **Allowed Models**, choose an **Agent** and turn on **Only allow selected models**. Check each model you want Chief to use. When two providers offer the same model, choose the entry for the provider you want. Leaving the list empty stops that agent from taking new tasks. Turn the switch off to allow all models again. An existing conversation can continue on its saved model.
 
-Under **Task Roles**, click **Add Role**. For example, give a role the name `Reviewer` and enter `Review a completed change for regressions` under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. Under **Instructions (optional)**, you could enter `List findings in order of severity and include the file for each one.` Chief uses **When to use** to choose a role and gives the instructions to the agent doing the work.
+Under **Task Roles**, click **Add Role**. Enter a description such as “Review a completed change for regressions” under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. Chief uses the description as the title of a new role and to help match it to your request. Roles with a saved name still display that name.
 
-Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use Reviewer to check my latest change.” A role uses its saved agent and model when it starts a task. If you later exclude that model, open the role and choose another model or add it back to **Allowed Models**. The agent must also be enabled as a task target on **Chief Agent**.
+Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use my code review role to check my latest change and list findings by severity.” A role uses its saved agent and model. Include any instructions for the agent in your request. If you later exclude that model, open the role and choose another model or add it back to **Allowed Models**. The agent must also be enabled as a task target on **Chief Agent**.
 
 ## Set up Tag Agent and Super Thread Agent
 
-Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up Super Thread Agent. Each page lists the installed agents that can run that role. You can use Antigravity for ordinary tasks alongside either role. When an agent is available, an illustration on a rounded glass panel plays above the role's settings. In the Super Thread illustration, several documents come together into one page with three diagrams. You can turn either role on independently. Hover over a choice marked with an info icon to see what it does.
+Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up Super Thread Agent. Auto-categorization is always on. Each page lists the agents that can run that role. Hover over a choice marked with an info icon to see what it does.
 
-- **Agent off** stops automatic work for that role and keeps its existing tags or Super Threads and saved choices. Pending work resumes when you turn the agent back on.
 - **Use Chief** uses Chief's agent and model settings for future work.
-- **Configure separately** opens with the role’s saved choices, or Chief’s choices the first time. You can edit them while the list of models updates. If a refresh fails, use **Retry** in the form. Chief keeps those choices if you later switch to **Use Chief** or **Agent off**.
+- **Configure separately** opens with the role’s saved choices, or Chief’s choices the first time. You can edit them while the list of models updates. If a refresh fails, use **Retry** in the form. Chief keeps the separate choices when you switch modes.
+- **Agent off** appears on **Super Thread** and pauses automatic report generation. Chief keeps your reports and saved choices. Pending work resumes when you turn the agent back on.
+
+Both roles use automatic approval where their agent supports it. Pi Agent uses its native permission behavior.
 
 Choose **OpenCode** to see its providers, models and variants. If **Loading Agent configuration…** appears, wait for the options to open, then make your selections. If your saved model is marked **Unavailable in catalog**, check the provider in OpenCode or choose another listed model.
 

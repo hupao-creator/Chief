@@ -94,11 +94,11 @@ When the selected model offers only **Default configuration**, the independent
 OpenCode editor records that choice in the draft for confirmation.
 See the [form spacing replay](../../../../../tools/e2e/README.md#onboarding-agent-configuration-form-spacing).
 
-Tag and Super Thread share Settings' Agent off, Use Chief and Configure separately
-choices. Turning a role off keeps its source mode and retained independent
-profile, and bypasses that role's resource/availability gate. Selecting either
-enabled choice restores the ordinary readiness gate. Existing reports, tags and
-pending backend work are retained.
+Tag and Super Thread share Settings' Use Chief and Configure separately
+choices. Super Thread also offers Agent off. Turning Super Thread off keeps its
+source mode, retained independent profile, reports and pending work, and
+bypasses that role's resource and availability gate. Both forms omit permission
+choices. Available model and reasoning fields continue to gate readiness.
 
 The Tag and Super Thread illustrations are abstract capability examples,
 shared with Settings through `NativeRoleConfigurationPanel` and with the visual

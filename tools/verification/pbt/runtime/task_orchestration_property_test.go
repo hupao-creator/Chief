@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	core "github.com/hupao-creator/Chief/internal/core/runtime"
+	"github.com/hupao-creator/Chief/internal/core/store"
 	"github.com/hupao-creator/Chief/tools/verification/pbt/rapidcheck"
 	"pgregory.net/rapid"
 )
@@ -26,9 +26,10 @@ func TestTaskOrchestrationProperties(t *testing.T) {
 		options := func(source, modelID string) map[string]any {
 			return map[string]any{"provider": source, "model": modelID, "variant": "native-" + effort, "thinking": map[string]string{"mode": "effort", "effort": effort}}
 		}
-		role := model.TaskRole{ID: "review", Name: "Review", HarnessID: "opencode", WhenToUse: "ROUTE-ONLY",
-			Instructions: fmt.Sprintf("ROLE-INSTRUCTION-%d", rapid.Uint32().Draw(t, "instruction")),
-			Options:      raw(options(provider, modelID))}
+		role := model.TaskRole{ID: "review", HarnessID: "opencode", WhenToUse: "ROUTE-ONLY",
+			Options: raw(options(provider, modelID))}
+		legacyInstructions := fmt.Sprintf("ROLE-INSTRUCTION-%d", rapid.Uint32().Draw(t, "instruction"))
+		legacyShape := rapid.Bool().Draw(t, "legacy-role-shape")
 		save := func(edit func(*model.MokuSettings)) {
 			t.Helper()
 			settings, revision, err := f.runtime.Settings()
@@ -36,7 +37,16 @@ func TestTaskOrchestrationProperties(t *testing.T) {
 				t.Fatal(err)
 			}
 			edit(&settings.Moku)
-			result, err := f.runtime.Invoke(ctx, "app:update-settings", []json.RawMessage{raw(map[string]any{"settings": settings, "expectedSettingsRevision": revision})})
+			draft, err := model.DecodeObject(raw(settings))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if legacyShape && len(settings.Moku.TaskRoles) > 0 {
+				role := draft["moku"].(model.Object)["taskRoles"].([]any)[0].(model.Object)
+				role["instructions"] = legacyInstructions
+				role["name"] = "Review"
+			}
+			result, err := f.runtime.Invoke(ctx, "app:update-settings", []json.RawMessage{raw(map[string]any{"settings": draft, "expectedSettingsRevision": revision})})
 			if err != nil || result.(core.SettingsResult).Status != "saved" {
 				t.Fatalf("settings save failed: %v (%v)", err, result)
 			}
@@ -66,9 +76,31 @@ func TestTaskOrchestrationProperties(t *testing.T) {
 			len(saved.Moku.ModelAllowlists["opencode"]) != 1 || saved.Moku.ModelAllowlists["opencode"][0].Provider != provider {
 			t.Fatalf("legacy save changed role or policy: %+v %v", saved.Moku, err)
 		}
+		wantLabel := role.WhenToUse
+		if legacyShape {
+			wantLabel = "Review"
+		}
+		if got := saved.Moku.TaskRoles[0].DisplayName(); got != wantLabel {
+			t.Fatalf("role label %q, want %q", got, wantLabel)
+		}
 		input := model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: "delegate"}}}
 		c, tool := openChiefTool(t, ctx, f.runtime, f.root, f.harnesses, &f.peer.injectedToolPeer, input, "create_thread")
 		defer c.Stop(ctx)
+		if legacyShape {
+			// Simulate a profile whose role was last written by the previous
+			// contract. Dispatch must ignore it even before another settings save.
+			_, err := f.db.Update(ctx, func(tx *store.Tx) error {
+				var draft model.Object
+				if _, err := tx.Get("settings", &draft); err != nil {
+					return err
+				}
+				draft["moku"].(model.Object)["taskRoles"].([]any)[0].(model.Object)["instructions"] = legacyInstructions
+				return tx.Put("settings", draft)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
 		const prompt = "TASK-PAYLOAD"
 		dispatch := func(key string, args map[string]any, accepted bool) {
 			t.Helper()
@@ -100,8 +132,7 @@ func TestTaskOrchestrationProperties(t *testing.T) {
 			t.Fatalf("wrong native selection: %s", f.target.settings)
 		}
 		parts := f.target.input.Parts
-		if len(parts) != 2 || parts[0].Text != prompt || !strings.Contains(parts[1].Text, role.Instructions) ||
-			strings.Contains(parts[1].Text, role.WhenToUse) {
+		if len(parts) != 1 || parts[0].Text != prompt {
 			t.Fatalf("unexpected native role input: %+v", parts)
 		}
 		dispatch("other-provider", target(provider+"-other", modelID), false)

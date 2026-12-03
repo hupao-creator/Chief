@@ -95,7 +95,7 @@ public final class NativeSettingsDraft {
     public var firstInvalidField: String? {
         if validationError("routingGuidance", locale: .chinese) != nil { return "routingGuidance" }
         let roles = value["moku"]?["taskRoles"]?.arrayValue ?? []
-        if let role = roles.first(where: { taskRoleIssue($0, in: roles, locale: .english) != nil }),
+        if let role = roles.first(where: { taskRoleIssue($0, locale: .english) != nil }),
            let id = role["id"]?.stringValue { return "role." + id }
         return nil
     }

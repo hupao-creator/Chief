@@ -43,10 +43,10 @@ def journey(desktop):
     open_tab()
     set_value("allow.harness", "codex", "select")
     operate(ready("role.add")[1], "activate")
-    set_value("role.name", "E2E Reviewer")
-    set_value("role.whenToUse", "When a change is ready for review")
-    set_value("role.instructions", "Check for regressions and cite evidence.")
-    operate(ready("role.instructions")[1], "blur")
+    purpose = "When a change is ready for review"
+    edited = set_value("role.whenToUse", purpose)
+    ids = {c["id"] for c in edited["settings"]["controls"]}
+    assert not {"orchestration.role.name", "orchestration.role.instructions"} & ids, ids
     set_value("role.harness", "codex", "select")
     _, model_picker = ready("role.model", lambda c: any(o["enabled"] for o in c["options"]))
     usable = {o["id"] for o in model_picker["options"] if o["enabled"]}
@@ -71,7 +71,7 @@ def journey(desktop):
     edited = set_value("role.thinking", thinking_id, "select")
     save(desktop.session.output / "orchestration-edited.json", edited)
     state = close_and_wait(lambda moku: moku.get("modelAllowlists", {}).get("codex") == [{"model": model_id}]
-                           and any(role.get("name") == "E2E Reviewer" for role in moku.get("taskRoles", [])))
+                           and any(role.get("whenToUse") == purpose for role in moku.get("taskRoles", [])))
     policy = state["settings"]["moku"]
     save(desktop.session.output / "orchestration-saved.json",
          {"revision": state["settingsRevision"], "policy": policy})
@@ -79,18 +79,23 @@ def journey(desktop):
     roles = policy["taskRoles"]
     assert len(roles) == 1, roles
     role = roles[0]
-    assert (role["name"], role["whenToUse"], role["instructions"], role["harnessId"], role["options"]["model"]) == (
-        "E2E Reviewer", "When a change is ready for review", "Check for regressions and cite evidence.", "codex", model_id), role
+    assert "name" not in role and "instructions" not in role, role
+    assert (role["whenToUse"], role["harnessId"], role["options"]["model"]) == (purpose, "codex", model_id), role
 
     open_tab()
     set_value("allow.harness", "codex", "select")
     ready("allow.restrict", lambda c: c["value"] is True)
     ready("allow.model." + model_id, lambda c: c["value"] is True)
-    operate(ready("role.edit." + role["id"])[1], "activate")
-    ready("role.name", lambda c: c["value"] == role["name"])
+    operate(ready("role.edit." + role["id"], lambda c: c["label"] == purpose)[1], "activate")
+    ready("role.whenToUse", lambda c: c["value"] == purpose)
     ready("role.model", lambda c: c["value"] == model_id)
     reopened, _ = ready("role.thinking", lambda c: c["value"] == thinking_id)
     save(desktop.session.output / "orchestration-reopened.json", reopened)
+    updated = "When a release candidate is ready"
+    set_value("role.whenToUse", updated)
+    close_and_wait(lambda moku: any(r["id"] == role["id"] and r["whenToUse"] == updated for r in moku.get("taskRoles", [])))
+    open_tab()
+    operate(ready("role.edit." + role["id"], lambda c: c["label"] == updated)[1], "activate")
     operate(ready("role.remove")[1], "activate")
     set_value("allow.restrict", False)
     cleared = close_and_wait(lambda moku: "codex" not in moku.get("modelAllowlists", {}) and not moku.get("taskRoles"))
@@ -98,3 +103,39 @@ def journey(desktop):
     save(desktop.session.output / "orchestration-cleared.json",
          {"revision": cleared["settingsRevision"], "policy": policy})
     assert "codex" not in policy.get("modelAllowlists", {}) and not policy.get("taskRoles"), policy
+    background_controls(desktop)
+
+
+def background_controls(desktop):
+    desktop.request({"name": "settings.open"})
+    desktop.stable(lambda s: s["page"] == "settings")
+
+    def rows(state):
+        return {control["id"]: control for control in state.get("settings", {}).get("controls", [])}
+
+    def activate(row):
+        desktop.request({"name": "settings.control", "controlId": row["id"], "handle": row["handle"],
+                         "operation": "activate", "value": None})
+
+    evidence = {}
+    for owner in ("tag.settings", "report.settings"):
+        desktop.request({"name": "settings.select", "section": owner})
+        state = desktop.stable(lambda s: owner + ".independent" in rows(s))
+        assert (owner + ".off" in rows(state)) == (owner == "report.settings")
+        if not rows(state)[owner + ".independent"]["value"]:
+            activate(rows(state)[owner + ".independent"])
+        prefix = owner + ".codex."
+        state = desktop.stable(lambda s: prefix + "advancedOptions" in rows(s))
+        advanced = rows(state)[prefix + "advancedOptions"]
+        if not advanced["value"]:
+            desktop.request({"name": "settings.control", "controlId": advanced["id"], "handle": advanced["handle"],
+                             "operation": "set", "value": True})
+        state = desktop.stable(lambda s: prefix + "serviceTier" in rows(s))
+        assert prefix + "permissionMode" not in rows(state), rows(state)
+        evidence[owner] = state
+        original = owner + (".off" if owner == "report.settings" else ".inherit")
+        activate(rows(state)[original])
+        desktop.stable(lambda s: original in rows(s) and rows(s)[original]["value"])
+    save(desktop.session.output / "background-role-controls.json", evidence)
+    desktop.request({"name": "settings.close"})
+    desktop.stable(lambda s: s["page"] == "overview")

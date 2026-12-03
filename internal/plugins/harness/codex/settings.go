@@ -615,6 +615,12 @@ type SettingsAPI struct {
 
 var _ plugin.HarnessSettings = (*SettingsAPI)(nil)
 
+func (*SettingsAPI) ApplyAutomaticPermissions(thread model.Object) {
+	thread["permissionMode"] = DefaultPermissionMode
+	delete(thread, "sandboxPolicy")
+	csAssign(thread, PermissionPreset(DefaultPermissionMode))
+}
+
 func (s *SettingsAPI) Normalize(raw json.RawMessage) (json.RawMessage, error) {
 	settings, err := model.DecodeObject(raw)
 	if err != nil {

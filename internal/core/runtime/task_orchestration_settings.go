@@ -89,7 +89,7 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 	for _, value := range rows {
 		row, err := closedSettingsObject(value,
 			[]string{"id", "name", "whenToUse", "harnessId", "options", "instructions"},
-			[]string{"id", "name", "whenToUse", "harnessId", "options"})
+			[]string{"id", "whenToUse", "harnessId", "options"})
 		if err != nil {
 			return nil, err
 		}
@@ -97,13 +97,15 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 		if role.ID, err = orchestrationText(row["id"], "task role ID", 128, false); err != nil {
 			return nil, err
 		}
-		if role.Name, err = orchestrationText(row["name"], "task role name", 128, false); err != nil {
-			return nil, err
+		if name, present := row["name"]; present {
+			if role.Name, err = orchestrationText(name, "task role name", 128, true); err != nil {
+				return nil, err
+			}
 		}
 		if slices.ContainsFunc(result, func(other model.TaskRole) bool {
-			return other.ID == role.ID || strings.EqualFold(other.Name, role.Name)
+			return other.ID == role.ID
 		}) {
-			return nil, schemaError("duplicate task role ID or name")
+			return nil, schemaError("duplicate task role ID")
 		}
 		if role.WhenToUse, err = orchestrationText(row["whenToUse"], "task role purpose", 2000, false); err != nil {
 			return nil, err
@@ -112,7 +114,8 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 			return nil, err
 		}
 		if val, present := row["instructions"]; present {
-			if role.Instructions, err = orchestrationText(val, "task role instructions", 12000, true); err != nil {
+			// Accept the old wire field without retaining it as worker input.
+			if _, err = orchestrationText(val, "task role instructions", 12000, true); err != nil {
 				return nil, err
 			}
 		}
@@ -166,7 +169,7 @@ func (r *Runtime) validateTaskOrchestration(ctx context.Context, settings, previ
 	for _, role := range settings.Moku.TaskRoles {
 		h := r.config.Harnesses[role.HarnessID]
 		if h == nil || !h.Descriptor().SupportsRole(plugin.AgentThreadRole) {
-			return fmt.Errorf("invalid Harness for task role %s: %s", role.Name, role.HarnessID)
+			return fmt.Errorf("invalid Harness for task role %s: %s", role.DisplayName(), role.HarnessID)
 		}
 		// An installed profile may retain a role whose previously saved options
 		// are no longer supported. Unrelated edits can still proceed.
@@ -184,14 +187,14 @@ func (r *Runtime) validateTaskOrchestration(ctx context.Context, settings, previ
 			validators[role.HarnessID] = validate
 		}
 		if err := validate(role.Options); err != nil {
-			return fmt.Errorf("invalid options for task role %s: %w", role.Name, err)
+			return fmt.Errorf("invalid options for task role %s: %w", role.DisplayName(), err)
 		}
 		defaults, err := h.Settings().DefaultThread(settings.Harnesses[role.HarnessID])
 		if err != nil {
 			return err
 		}
 		if _, err := h.Settings().ResolveThread(ctx, plugin.ResolveSettingsRequest{Merged: defaults, Requested: role.Options, Dispatch: true, Cwd: r.config.DefaultCwd}); err != nil {
-			return fmt.Errorf("invalid options for task role %s: %w", role.Name, err)
+			return fmt.Errorf("invalid options for task role %s: %w", role.DisplayName(), err)
 		}
 	}
 	return nil

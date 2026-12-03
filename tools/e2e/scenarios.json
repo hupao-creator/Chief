@@ -73,13 +73,14 @@
     {
       "id": "E2E-SETTINGS-002",
       "implementation": "implemented",
-      "title": "Restrict a model and save, reopen and remove a task role",
+      "title": "Edit task orchestration and verify background role controls",
       "doc": "app/macos/Sources/Host/Settings/README.md#e2e-contract",
       "evidence": [
         "orchestration-edited.json",
         "orchestration-saved.json",
         "orchestration-reopened.json",
-        "orchestration-cleared.json"
+        "orchestration-cleared.json",
+        "background-role-controls.json"
       ]
     },
     {

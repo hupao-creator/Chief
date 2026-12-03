@@ -22,32 +22,32 @@ selection, Undo, label activation and the draft close/save gate.
 | --- | --- |
 | General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
 | Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
-| Task Orchestration | Per-agent allowed-model controls and named task roles with native model options |
-| Tag and Super Thread | Off/inherited/independent filled choices, Harness seats, native execution fields and live capability animations |
+| Task Orchestration | Per-agent allowed-model controls and task roles with native model options |
+| Tag and Super Thread | Inherited and independent choices, Super Thread pause, Harness seats, native execution fields and live capability animations |
 
-Tag and Super Thread each offer Agent off, Use Chief and Configure separately
-in both Settings and onboarding. Settings presents each mode's explanation as
-a native tooltip and accessibility hint on its capsule. The info icon shares
-the capsule's selection action, and the capsules wrap as the window narrows.
-Onboarding presents the selected mode's explanation below the choices. Off hides execution fields and
-preserves both the underlying source mode and retained independent settings.
-Selecting either enabled choice updates enablement and source in one draft
-change; the first independent choice copies the current Moku draft in Settings
-(saved Moku settings elsewhere) only when no
-independent settings have been retained. Selecting the current choice is a no-op.
-Settings stages mode choices alongside all other role edits until page close;
-onboarding retains its discrete-change save path and readiness gates.
-The save revokes active work and pauses automatic processing without removing
-existing reports, tags or pending work. Re-enabling resumes after native cleanup.
-The workspace does not prefetch execution resources for disabled roles. A
-disabled role is ready to continue without an available execution profile.
+Tag and Super Thread offer Use Chief and Configure separately in Settings and
+onboarding. Super Thread also offers Agent off. Settings exposes explanations
+through native tooltips and accessibility hints, and onboarding shows the
+selected explanation below the choices. An independent choice starts from the
+current Chief configuration when the role has no retained independent profile.
+Settings stages edits until panel close. Onboarding saves at its step boundary.
+A paused Super Thread retains its settings, reports and pending work, and can
+continue through onboarding without an available execution profile.
+
+Both role editors omit permission choices. The
+[Runtime permission policy](../../../../../internal/core/runtime/README.md#background-execution-permissions)
+applies to inherited and independent work.
+
+Task Roles use the When to use text as the title for new cards. Saved names
+remain display aliases. The editor saves the purpose, Agent and native model
+options under the stable role ID.
 
 Report and Tag show the current Moku draft beside the inherited Agent in Settings,
 and the saved profile in onboarding. The Agent icon/title is centered in the same
 32-point first-row content area as the model label/control, using the form's
 vertical padding. The read-only details reuse the Harness's native
 fields and catalog statuses, including model, reasoning and other execution
-parameters. Advanced options remain expandable in inherited read-only mode;
+parameters. Advanced options remain expandable where the inherited role has advanced fields;
 opening them does not edit or save the configuration. All exposed value controls
 remain disabled. They join Moku's saved resource even while a role-mode save is pending,
 so a retained independent profile cannot supply the inherited details or catalog.
@@ -504,8 +504,8 @@ clearing the switch removes that agent’s restriction.
 thinking and service settings from the published choices. A role can carry a
 Pi thinking level, an OpenCode variant or a Codex service tier. Antigravity
 encodes effort in its model ID. Changing agent clears the model and its options.
-The role editor distinguishes its routing description (**When to use**) from
-the optional instructions for the worker. Settings close commits the draft and
+The **When to use** field describes the situations where Chief should select the role.
+Settings close commits the draft and
 returns to an incomplete role when its required fields need attention. Changes
 to allowed models keep the saved roles, including any excluded model, visible
 for repair. [Moku dispatch](../../../../../internal/services/moku/README.md)

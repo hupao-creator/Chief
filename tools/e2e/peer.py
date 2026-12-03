@@ -20,6 +20,8 @@ class Peer(Provider):
         self.overview_project_count = 0
         self.tagged_ids = set()
         self.tag_names = {}
+        self.allow_tag_response = threading.Event()
+        self.allow_tag_response.set()
         self.report_sources = {}
         self.related_source = None
         self.request_context = threading.local()
@@ -80,9 +82,20 @@ class Peer(Provider):
     def respond(self, request):
         tools = declared_tools(request)
         if find_tool(tools, "assign_threads"):
-            self.request_count += 1
-            return self.tag_response(request, tools)
+            self.request_context.background_agent = "Tag Agent"
+            # The provider iterates streams after releasing its shared lock.
+            # Holding this response must leave task execution and title requests live.
+            def classification():
+                while not self.allow_tag_response.wait(.2):
+                    if self.stopping.is_set():
+                        return
+                with self.lock:
+                    self.request_count += 1
+                    events = self.tag_response(request, tools)
+                yield from events
+            return classification()
         if self.collection_projects and (create := find_tool(tools, "create_report")):
+            self.request_context.background_agent = "Super Thread Agent"
             self.request_count += 1
             inputs = request.get("input", [])
             done = {item.get("call_id") for item in inputs if item.get("type") == "function_call_output"}
@@ -131,8 +144,13 @@ class Peer(Provider):
         return stream()
 
     def failure(self, error):
-        if getattr(self.request_context, "hold", False) and isinstance(error, (BrokenPipeError, ConnectionResetError)):
-            self.input_cancellations.append({"reason": type(error).__name__, "purpose": "held external stream closed"})
+        background_agent = getattr(self.request_context, "background_agent", None)
+        if isinstance(error, (BrokenPipeError, ConnectionResetError)) and (
+                getattr(self.request_context, "hold", False) or background_agent):
+            # Runtime can steer a background batch while a reply is in flight.
+            # The replay still requires the final public tags and reports.
+            purpose = f"{background_agent} response closed" if background_agent else "held external stream closed"
+            self.input_cancellations.append({"reason": type(error).__name__, "purpose": purpose})
         else:
             super().failure(error)
 

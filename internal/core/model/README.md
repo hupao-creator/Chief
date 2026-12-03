@@ -96,7 +96,7 @@ The pair is exact and case-sensitive. Missing Harness keys permit any model,
 and a present empty array permits none.
 
 `MokuSettings.taskRoles` holds ordered, reusable task assignments. A role
-has a stable `id`, a unique display `name`, a `whenToUse` description for
-Moku, a `harnessId`, explicit native dispatch `options` and optional
-`instructions` for the recipient. [Settings validation](../runtime/README.md#task-orchestration-settings)
+has a stable `id`, a `whenToUse` description for Moku, a `harnessId` and
+explicit native dispatch `options`. A stored `name` acts as a display alias
+when present. The usual display label is the `whenToUse` description. [Settings validation](../runtime/README.md#task-orchestration-settings)
 defines how these fields are saved.

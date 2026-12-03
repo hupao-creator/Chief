@@ -132,6 +132,10 @@ func (c backgroundCapability) Resolve(ctx context.Context, sessionKey string) (p
 	if len(merged) == 0 {
 		return plugin.ResolvedBackgroundConfiguration{}, errors.New("background execution profile is not captured")
 	}
+	merged, err = automaticPermissionProfile(h, merged)
+	if err != nil {
+		return plugin.ResolvedBackgroundConfiguration{}, err
+	}
 	defaults, err := h.Settings().DefaultThread(merged)
 	if err != nil {
 		return plugin.ResolvedBackgroundConfiguration{}, err
@@ -336,7 +340,10 @@ func (c backgroundCapability) Configure(ctx context.Context, request plugin.Conf
 			return nil, err
 		}
 		harness := c.runtime.config.Harnesses[configuration.HarnessID]
-		profile := harnesses[configuration.HarnessID]
+		profile, err := automaticPermissionProfile(harness, harnesses[configuration.HarnessID])
+		if err != nil {
+			return nil, err
+		}
 		if harness == nil || !harness.Descriptor().SupportsRole(executionRole(c.settingsID)) || c.runtime.config.DisabledHarnesses[configuration.HarnessID] != "" || len(profile) == 0 || configuration.Cwd != expectedCwd || configuration.ConfigurationKey != backgroundConfigurationKey(configuration.HarnessID, expectedCwd, profile) {
 			return nil, errors.New("stale or unregistered background configuration")
 		}
@@ -454,6 +461,33 @@ func (c backgroundCapability) Open(ctx context.Context, request plugin.OpenSessi
 	}
 	if err := requireBackgroundExecution(c.runtime.config.Store.Snapshot(), c.settingsID); err != nil {
 		return nil, err
+	}
+	// Recovery can reopen an admitted batch without resolving a fresh profile.
+	// Apply the permission policy before native Open reads the retained record.
+	harness, err := c.runtime.harness(snapshot.Record.HarnessID)
+	if err != nil {
+		return nil, err
+	}
+	if permissions, ok := harness.Settings().(plugin.AutomaticPermissionSettings); ok {
+		raw := snapshot.Record.Settings
+		settings, err := model.DecodeObject(raw)
+		if err != nil {
+			return nil, err
+		}
+		permissions.ApplyAutomaticPermissions(settings)
+		normalized, err := json.Marshal(settings)
+		if err != nil {
+			return nil, err
+		}
+		if !sameExecutionProfile(raw, normalized) {
+			if err := c.runtime.updateSessionThread(ctx, snapshot.Record.ID, func(thread *model.ThreadRecord) error {
+				thread.Settings = normalized
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+			snapshot.Record.Settings = normalized
+		}
 	}
 	thread := model.ThreadRecord{SessionRecord: snapshot.Record, Tags: []string{}, TagEmojis: map[string]string{}}
 	owner, err := c.runtime.openThreadWithAdmission(ctx, thread, &request.Injection, func(ctx context.Context) error {

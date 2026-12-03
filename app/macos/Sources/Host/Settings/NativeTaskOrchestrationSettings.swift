@@ -8,7 +8,6 @@ struct NativeTaskOrchestrationSettings: View {
     let harnesses: [AnyHarnessPlugin]
     let locale: DesktopLocale
     let focusRequest: Int
-    let onCloseRequest: () -> Void
     @State private var catalog: [JSONText: [TaskCatalogModel]] = [:]
     @State private var catalogError: String?
     @State private var loading = true
@@ -151,13 +150,14 @@ struct NativeTaskOrchestrationSettings: View {
         )) {
             ForEach(roles.compactMap { $0["id"]?.stringValue }, id: \.self) { id in
                 if let role = roles.first(where: { $0["id"] == .text(id) }) {
-                    let title = role["name"]?.stringValue ?? ""
+                    let purpose = role["whenToUse"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let title = role["name"]?.stringValue ?? purpose
                     let label = title.isEmpty ? locale.text("新角色", "New role") : title
                     Button { editingRoleID = editingRoleID == id ? nil : id } label: {
                         HStack {
                             Image(systemName: editingRoleID == id ? "chevron.down" : "chevron.right")
                                 .font(.caption)
-                            Text(label).fontWeight(.medium)
+                            Text(label).fontWeight(.medium).lineLimit(1)
                             Spacer()
                             if let target = TaskDispatchModel(role["options"]) {
                                 Text(target.label).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
@@ -175,7 +175,7 @@ struct NativeTaskOrchestrationSettings: View {
 
     private func addRole() {
         let id = UUID().uuidString.lowercased()
-        let role: JSONValue = .object(["id": .text(id), "name": .text(""), "whenToUse": .text(""),
+        let role: JSONValue = .object(["id": .text(id), "whenToUse": .text(""),
                                        "harnessId": .text(preferredHarnessID), "options": .object([:])])
         writeRoles(roles + [role])
         editingRoleID = id
@@ -190,10 +190,6 @@ struct NativeTaskOrchestrationSettings: View {
         if field == "harnessId" { next[index] = settingsReplacing(next[index], path: ["options"], value: .object([:])) }
         writeRoles(next, textEdit: textEdit)
     }
-    private func roleText(_ id: String, _ field: String) -> Binding<String> {
-        .init(get: { roles.first { $0["id"] == .text(id) }?[field]?.stringValue ?? "" },
-              set: { updateRole(id, field, $0.isEmpty && field == "instructions" ? nil : .text($0), textEdit: true) })
-    }
     private func removeRole(_ id: String) {
         writeRoles(roles.filter { $0["id"] != .text(id) })
         editingRoleID = nil
@@ -201,11 +197,10 @@ struct NativeTaskOrchestrationSettings: View {
 
     @ViewBuilder private func roleEditor(_ role: JSONValue, id: String) -> some View {
         let harness = role["harnessId"]?.stringValue ?? ""
-        SettingsRow(label: locale.text("角色名称", "Role name")) {
-            NativeSettingsInput(value: roleText(id, "name")).nativeSettingsControl("role.name")
-        }
         SettingsRow(label: locale.text("何时使用", "When to use")) {
-            NativeSettingsInput(value: roleText(id, "whenToUse")).nativeSettingsControl("role.whenToUse")
+            NativeSettingsInput(value: .init(get: {
+                roles.first { $0["id"] == .text(id) }?["whenToUse"]?.stringValue ?? ""
+            }, set: { updateRole(id, "whenToUse", .text($0), textEdit: true) })).nativeSettingsControl("role.whenToUse")
         }
         SettingsRow(label: locale.text("Agent", "Agent")) {
             NativeSettingsSelect(value: .init(get: { JSONText(harness) }, set: {
@@ -213,12 +208,7 @@ struct NativeTaskOrchestrationSettings: View {
             }), options: harnessOptions).nativeSettingsControl("role.harness")
         }
         roleModelFields(role, harness: harness, id: id)
-        let instructions = locale.text("执行指令（可选）", "Instructions (optional)")
-        SettingsRow(label: instructions, stacked: true) {
-            SettingsTextArea(text: roleText(id, "instructions"), accessibilityLabel: instructions, onEscape: onCloseRequest)
-                .nativeSettingsControl("role.instructions").frame(height: 80)
-        }
-        if let issue = taskRoleIssue(role, in: roles, locale: locale) {
+        if let issue = taskRoleIssue(role, locale: locale) {
             Text(issue).font(.callout).foregroundStyle(.secondary)
         } else if !targets.contains(harness) {
             Text(locale.text("请在 Chief Agent 中启用此任务目标。", "Enable this target on the Chief Agent tab to use this role."))

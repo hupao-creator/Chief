@@ -219,8 +219,9 @@ Public `moku:submit` invokes real `create_thread` tools through a deterministic
 loopback Responses provider. Public `thread:follow-up` starts the fixed set of
 active tasks. The framework records the **actually selected native CLI** path,
 version and digest; it does not spoof a discovery version or claim an environment
-variable pins discovery. Background Tag/Report agents are disabled using public
-settings with the real revision. Tag filtering and the Agent `grep_threads`
+variable pins discovery. Super Thread is paused using public settings with the
+real revision. The loopback model settles Tag Agent requests without assigning
+tags to this fixed-count workload. Tag filtering and the Agent `grep_threads`
 capability are independent; no GUI conversation search or derived keyword index
 is configured.
 

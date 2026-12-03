@@ -161,6 +161,10 @@ func explicit(s Settings) error {
 	}
 	return nil
 }
+func (*settingsAdapter) ApplyAutomaticPermissions(thread model.Object) {
+	thread["permissionMode"] = "auto"
+}
+
 func (a *settingsAdapter) Normalize(raw json.RawMessage) (json.RawMessage, error) {
 	s, e := normalizeHarness(raw)
 	if e != nil {

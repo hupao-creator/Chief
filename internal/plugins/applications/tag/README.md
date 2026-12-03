@@ -54,14 +54,12 @@ batch steering retains its admitted profile. A save during native discovery
 causes re-resolution without spending a batch retry, including when the initial
 discovery result matches an existing idle session.
 
-`tag.settings.enabled` is independent of Report and defaults to true when
-omitted. Saving false immediately revokes the active attempt and its tools;
-the runner interrupts/closes its native session and pauses without deleting the
-pool, assignments, profiles, batch identity or receipts. User pauses refund the
-interrupted attempt rather than exhausting failure retries. Re-enabling resumes
-pending work, including events retained across a disabled restart. The consumer
-uses durable pending replay so a queued event cannot disappear before admission.
-Overview filtering and existing tags remain available while the Agent is off.
+Tag Agent is built in and always enabled. The schema v1 settings contract
+accepts Boolean `tag.settings.enabled` for compatibility and canonicalizes it
+to omission on startup and save. The built-in application has no plugin-enable
+preference. The durable pending consumer retains work across restarts. Tag Agent
+uses the [background permission policy](../../../core/runtime/README.md#background-execution-permissions)
+in both inherited and independent mode.
 
 ## Names and emoji
 

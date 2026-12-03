@@ -205,6 +205,10 @@ func normalizeHarnessSettings(raw json.RawMessage) (HarnessSettings, error) {
 	}
 	return result, nil
 }
+func (*SettingsAPI) ApplyAutomaticPermissions(thread model.Object) {
+	thread["permissionMode"] = "auto"
+}
+
 func (s *SettingsAPI) Normalize(raw json.RawMessage) (json.RawMessage, error) {
 	settings, err := normalizeHarnessSettings(raw)
 	if err != nil {

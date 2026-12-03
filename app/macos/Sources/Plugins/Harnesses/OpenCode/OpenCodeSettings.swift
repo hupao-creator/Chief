@@ -122,6 +122,7 @@ func ocThinkingChoices(_ capability: JSONValue) -> [JSONValue] {
     }
 }
 private struct OpenCodeProfileFields: View {
+    @Environment(\.nativeSettingsAutomaticPermissions) private var automaticPermissions
     let value: JSONValue
     let resource: HarnessSettingsResource<OpenCodeSettingsPresentationData>
     var explicitThinking = false
@@ -143,7 +144,7 @@ private struct OpenCodeProfileFields: View {
     private var choices: [JSONValue] { capability.map(ocThinkingChoices) ?? [] }
     private var exclusiveReason: String? { selected.flatMap { ocExclusiveModelReason($0, variant: value["variant"], agent: agent) } }
     var body: some View {
-        NativeHarnessSettingsFields(defaults: defaults) {
+        NativeHarnessSettingsFields(defaults: defaults, hasAdvanced: !automaticPermissions) {
             NativeSettingsRow(label: t("提供商")) {
                 NativeSettingsSelect(value: binding("provider") { next in
                     if next == value["provider"] { return }
@@ -179,10 +180,12 @@ private struct OpenCodeProfileFields: View {
             if capability?["kind"] == .text("unknown"), let reason = capability?["reason"]?.stringValue { NativeSettingsNotice(message: reason, kind: .warning) }
             if let exclusiveReason { NativeSettingsNotice(message: t(exclusiveReason), kind: .warning) }
         } advanced: {
-            NativeSettingsRow(label: t("权限模式")) {
-                NativeSettingsSelect(value: Binding(get: { value.ocText("permissionMode") ?? (executionSnapshot ? "" : "auto") }, set: { change(ocReplacing(value, key: "permissionMode", value: .string($0))) }),
-                    options: (executionSnapshot ? [.init(id: "", label: t("请选择"), disabled: true)] : []) + [
-                        .init(id: "auto", label: "auto · " + t("审查风险，仅自动批准低风险请求")), .init(id: "default", label: "default · " + t("按原生规则询问"))]).nativeSettingsControl("permissionMode").disabled(disabled)
+            if !automaticPermissions {
+                NativeSettingsRow(label: t("权限模式")) {
+                    NativeSettingsSelect(value: Binding(get: { value.ocText("permissionMode") ?? (executionSnapshot ? "" : "auto") }, set: { change(ocReplacing(value, key: "permissionMode", value: .string($0))) }),
+                        options: (executionSnapshot ? [.init(id: "", label: t("请选择"), disabled: true)] : []) + [
+                            .init(id: "auto", label: "auto · " + t("审查风险，仅自动批准低风险请求")), .init(id: "default", label: "default · " + t("按原生规则询问"))]).nativeSettingsControl("permissionMode").disabled(disabled)
+                }
             }
         }
         .onChange(of: defaultVariant(in: value["variant"], for: selected), initial: true) { _, variant in
@@ -270,6 +273,7 @@ public struct OpenCodeThreadSettingsView: View {
     }
 }
 public struct OpenCodeHarnessSettingsView: View {
+    @Environment(\.nativeSettingsAutomaticPermissions) private var automaticPermissions
     public let props: HarnessSettingsProps<OpenCodeHarnessSettings, OpenCodeSettingsPresentationData>
     @NativeSettingsEditorState("pendingProfile", blocksCommit: { $0 != nil }) private var pendingProfile: JSONValue? = nil
     @Environment(\.locale) private var locale
@@ -305,7 +309,8 @@ public struct OpenCodeHarnessSettingsView: View {
             emit(profile: enabled ? .object([:]) : props.value.threadSettings, defaults: enabled)
         }), change: { emit(profile: $0, defaults: !props.executionSnapshot && props.value.useDefaultThreadSettings) }) }
     private func emit(profile: JSONValue, defaults: Bool) {
-        if props.executionSnapshot && ["provider", "model", "variant", "permissionMode"].contains(where: { profile[$0] == nil }) {
+        if props.executionSnapshot && (["provider", "model", "variant"].contains(where: { profile[$0] == nil }) ||
+            (!automaticPermissions && profile["permissionMode"] == nil)) {
             pendingProfile = profile; return
         }
         var fields: [JSONText: JSONValue] = ["threadSettings": profile]

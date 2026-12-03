@@ -467,14 +467,13 @@ identifies allowed choices even when discovery is offline. The creation tool
 checks its requested model against the latest saved policy during resolution;
 Runtime separately checks the resolved model before it publishes the new Thread.
 
-Saved task roles have a stable ID, name, purpose, fixed Harness and native
-creation options, and optional instructions. The dispatch context tells Chief
-when to choose each eligible role. It marks roles with a disabled target or
-excluded model as ineligible. A named role goes in `create_thread.roleId`
-instead of `target`. Chief resolves that ID from current settings and supplies
-the role's options to the adapter. The receiving Thread's initial input
-contains the original task and, when configured, a separate text part with
-the role instructions. The routing purpose stays with the coordinator.
+Saved task roles have a stable ID, a purpose, a fixed Harness and native
+creation options. The dispatch context gives Chief the purpose and display
+label for each role and marks roles with a disabled target or excluded model
+as ineligible. Chief selects a role using `create_thread.roleId`, resolves
+the current settings and supplies the role's options to the adapter. The
+receiving Thread starts with the original task prompt. The routing purpose
+stays with the coordinator.
 A role change during creation requires a new dispatch. Previously created
 Threads keep their own configuration and task history.
 

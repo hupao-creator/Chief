@@ -205,7 +205,7 @@ trace_exporter = "none"
 	for _, id := range []string{"claude", "pi", "opencode"} {
 		settings.Harnesses[id] = json.RawMessage(`{"threadSettings":{}}`)
 	}
-	settings.PluginEnabled = map[string]bool{"harness:claude": false, "harness:pi": false, "harness:opencode": false, "context:artificial-analysis": false, "extension:report": true, "extension:tag": true}
+	settings.PluginEnabled = map[string]bool{"harness:claude": false, "harness:pi": false, "harness:opencode": false, "context:artificial-analysis": false, "extension:report": true}
 	selection := json.RawMessage(encoded(object{"useDefaultThreadSettings": false, "threadSettings": object{"model": modelID, "thinking": object{"mode": "effort", "effort": effort}, "serviceTier": "default", "permissionMode": "full-access"}}))
 	settings.Harnesses["codex"] = selection
 	settings.Moku.ExecutionHarnesses["codex"] = selection

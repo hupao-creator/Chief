@@ -157,6 +157,7 @@ struct ClaudeThreadSettingsView: View {
     private func t(_ source:String) -> String { claudeLocalized(source,locale:locale) }
 }
 struct ClaudeHarnessSettingsView: View {
+    @Environment(\.nativeSettingsAutomaticPermissions) private var automaticPermissions
     let props: HarnessSettingsProps<ClaudeHarnessSettings,ClaudeSettingsPresentationData>
     @State private var stableModels: [JSONValue] = []
     @State private var stableCwd: JSONText?
@@ -200,7 +201,8 @@ struct ClaudeHarnessSettingsView: View {
         return true
     }
     private var fields: some View {
-        NativeHarnessSettingsFields(defaults: props.executionSnapshot ? nil : Binding(get: { useDefaults }, set: { setDefaults($0) })) {
+        NativeHarnessSettingsFields(defaults: props.executionSnapshot ? nil : Binding(get: { useDefaults }, set: { setDefaults($0) }),
+                                    hasAdvanced: !automaticPermissions) {
             ClaudeModelField(value: Binding(get: { exactModel }, set: { changeModelValue($0) }), models: models,
                              required: props.executionSnapshot, disabled: false)
             ClaudeSelectionField(label: t("推理强度"), value: Binding(get: { profile["effort"]?.stringValue ?? "" },
@@ -211,9 +213,11 @@ struct ClaudeHarnessSettingsView: View {
             }
             if pendingProfile != nil { NativeSettingsNotice(message: t("请补全模型相关配置；完成前不会保存此组修改。"), kind: .warning) }
         } advanced: {
-            ClaudePermissionField(value: Binding(get: { profile["permissionMode"]?.stringValue ?? "" },
-                set: { change("permissionMode", $0.isEmpty ? nil : .text($0)) }),
-                disabled: props.executionSnapshot && !claudeValidModel(modelText, required: true), required: props.executionSnapshot)
+            if !automaticPermissions {
+                ClaudePermissionField(value: Binding(get: { profile["permissionMode"]?.stringValue ?? "" },
+                    set: { change("permissionMode", $0.isEmpty ? nil : .text($0)) }),
+                    disabled: props.executionSnapshot && !claudeValidModel(modelText, required: true), required: props.executionSnapshot)
+            }
         }
     }
     private var catalogIdentity: JSONValue { if case .ready(let data) = props.resource.state { data.json } else if case .error(let message) = props.resource.state { .text(message) } else { .null } }
@@ -251,7 +255,8 @@ struct ClaudeHarnessSettingsView: View {
     private func emit(_ next:JSONValue) {
         if props.executionSnapshot {
             let model = models.first { $0["value"] == next["model"] }
-            if next["model"] == nil || next["permissionMode"] == nil || (model?["thinking"]?.claudeKind == "effort" && next["effort"] == nil) {
+            if next["model"] == nil || (!automaticPermissions && next["permissionMode"] == nil) ||
+                (model?["thinking"]?.claudeKind == "effort" && next["effort"] == nil) {
                 pendingProfile = next; return
             }
         }

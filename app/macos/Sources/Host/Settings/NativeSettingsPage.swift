@@ -279,7 +279,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             NativeGeneralSettings(preferences: general ?? $samplePreferences, locale: locale)
         } else if activeSection == "orchestration", model.runtimeAvailable {
             NativeTaskOrchestrationSettings(model: model, harnesses: harnesses, locale: locale,
-                                            focusRequest: navigation.focusRequest, onCloseRequest: requestClose)
+                                            focusRequest: navigation.focusRequest)
         } else if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {

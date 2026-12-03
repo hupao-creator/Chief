@@ -157,6 +157,10 @@ class Provider:
         self.request_count += 1
         inputs = request.get("input", [])
         declarations = declared_tools(request)
+        if find_tool(declarations, "assign_threads"):
+            # Keep the fixed-count fixture free of model-generated tags while
+            # allowing the built-in Tag Agent to settle its real executions.
+            return self.response_events("Fixture classification complete.", None)
         create = find_tool(declarations, "create_thread")
         properties = request.get("text", {}).get("format", {}).get("schema", {}).get("properties", {})
         payload = json.dumps(inputs)

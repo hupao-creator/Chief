@@ -41,12 +41,11 @@ func TestDispatchLifecycleProperties(t *testing.T) {
 			}}
 		}
 		settings.Moku.TaskRoles = []model.TaskRole{{ID: "review", Name: "Release reviewer", WhenToUse: "route-on-review",
-			HarnessID: "host", Instructions: "private-worker-instruction", Options: json.RawMessage(`{"provider":"chosen","model":"model-0"}`)}}
+			HarnessID: "host", Options: json.RawMessage(`{"provider":"chosen","model":"model-0"}`)}}
 		checkPublication := func(entry plugin.ContextEntry) bool {
 			return strings.Contains(entry.Content, "shown-"+visible) &&
 				strings.Contains(entry.Content, "other-provider-only") != restricted &&
-				strings.Contains(entry.Content, "Release reviewer") && strings.Contains(entry.Content, "route-on-review") &&
-				!strings.Contains(entry.Content, "private-worker-instruction")
+				strings.Contains(entry.Content, "Release reviewer") && strings.Contains(entry.Content, "route-on-review")
 		}
 		steers := 0
 		reject := false

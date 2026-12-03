@@ -120,19 +120,10 @@ struct TaskCatalogModel: Identifiable {
     }
 }
 
-func taskRoleIssue(_ role: JSONValue, in roles: [JSONValue], locale: DesktopLocale) -> String? {
-    let name = (role["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+func taskRoleIssue(_ role: JSONValue, locale: DesktopLocale) -> String? {
     let when = (role["whenToUse"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    if name.isEmpty || name.utf16.count > 128 { return locale.text("角色名称需为 1 至 128 个字符。", "Enter a role name of up to 128 characters.") }
-    if roles.contains(where: { other in
-        other["id"] != role["id"] && other["name"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
-            .caseInsensitiveCompare(name) == .orderedSame
-    }) { return locale.text("请使用不同的角色名称。", "Choose a unique role name.") }
     if when.isEmpty || when.utf16.count > 2_000 {
         return locale.text("请在 2,000 个字符内描述何时使用此角色。", "Describe when to use this role in up to 2,000 characters.")
-    }
-    if (role["instructions"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > 12_000 {
-        return locale.text("执行指令最多 12,000 个字符。", "Use up to 12,000 characters for the instructions.")
     }
     if TaskDispatchModel(role["options"]) == nil { return locale.text("请选择模型。", "Choose a model.") }
     return nil
