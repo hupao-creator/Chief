@@ -8,6 +8,22 @@ private struct OpeningMeasurementError: Error {
     init(_ reason: String) { self.reason = reason }
 }
 
+func conversationResourceSample() throws -> [String: Double] {
+    var usage = rusage()
+    guard getrusage(RUSAGE_SELF, &usage) == 0 else { throw OpeningMeasurementError("Could not sample process CPU") }
+    var vm = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: vm) / MemoryLayout<integer_t>.size)
+    let status = withUnsafeMutablePointer(to: &vm) { pointer in
+        pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+            task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+        }
+    }
+    guard status == KERN_SUCCESS else { throw OpeningMeasurementError("Could not sample process footprint") }
+    let cpu = Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec)
+        + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+    return ["time": CACurrentMediaTime(), "cpuSeconds": cpu, "physicalBytes": Double(vm.phys_footprint)]
+}
+
 private struct OpeningFrame {
     let time: Double
     let green: [UInt8]
@@ -104,6 +120,7 @@ private final class OpeningFrames: NSObject, SCStreamOutput, @unchecked Sendable
 }
 
 @MainActor func measureConversationOpening(window: NSWindow, directory: URL, visit: Int, ending: String,
+                                           prepareWindow: () async throws -> Void,
                                            open: () async throws -> Void) async throws {
     guard let target = try await SCShareableContent.currentProcess.windows.first(where: { $0.windowID == window.windowNumber })
     else { throw OpeningMeasurementError("Missing replay window") }
@@ -133,6 +150,9 @@ private final class OpeningFrames: NSObject, SCStreamOutput, @unchecked Sendable
     defer { heartbeat.invalidate() }
     let input: Double
     do {
+        // Starting ScreenCaptureKit can change the key window. Acquire the
+        // replay window before capturing the resting frames or starting the clock.
+        try await prepareWindow()
         try await Task.sleep(for: .milliseconds(250))
         if visit == 1, CommandLine.arguments.contains("--profile-opening") {
             let sample = Process()

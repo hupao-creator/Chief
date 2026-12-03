@@ -34,7 +34,7 @@ The badge uses the shared 44pt diameter and top 12pt / trailing 17pt seat.
 surface without creating a route or a native child window. Its environment
 presentation owns one UUID-scoped visit, uses native source/viewport anchors to
 convert camera geometry, and delegates travel, resize settling,
-blank-margin dismissal and Escape arbitration to the existing reading stack.
+blank-margin dismissal to the existing reading stack.
 Explicit Close refreshes the carousel source frame. The grid is the retained parent of a
 member reader. Its activated card supplies the source and return frame for the
 workspace’s shared Report transition. Back reveals the same grid and resumes
@@ -80,7 +80,7 @@ entry temporarily excluded into the active Sidecard. Row-only renders and
 execution Sidecards do not publish another input owner. Unavailable or aggregate
 history without an execution identity cannot silently become current input.
 
-The target also identifies the displayed result when the active page has finished preparing and its selected execution has a mounted, settled Harness body. This identity can be present when input follows the latest run.
+The target also identifies the displayed result when the active page has finished preparing and its selected execution has a mounted, settled Harness body. When input follows latest, the same target carries the full execution order from that reader's manifest, including rows excluded from main into a Sidecard. The Host can use that order to recognize a displayed successor to a locally accepted execution.
 
 The resident Dock captures the submitted draft and its route
 together. The shared draft persists each pending send under its initial
@@ -106,23 +106,7 @@ Overview workflow cards and Thread settings hints also consume thread surface
 and muted colors, so those shared consumers use the same dark values. See the
 [shared reading palette](../../../../../design/reading.md).
 
-`nativeReadingEscape` preserves native editor/IME, menu, sheet, popup and WebKit
-cancellation before reading navigation. Hosts can supply
-`nativeReadingInputCancellation` to fold resident input first when native reading
-owns Escape; returning `true` consumes that Escape without navigating the reader.
-Pinned Agent-detail input returns `false` so the existing document/Sidecard
-cancellation proceeds without folding that editor. Its host-owned editor/Dock
-Escape callback closes the detail; generic reader cancellation stays unchanged.
-The host's own input surface can use the same fallback after editor focus moves
-to its controls. The callback does not bypass viewport/focus or transient-control
-ownership checks and defaults to absent outside the host's scene.
-`nativeReadingExitCommand` applies the same resident-input priority to SwiftUI's
-focused-child exit route (including execution Sidecards and nested history),
-using the shared native editor/marked-text/transient-control boundary. It does
-not install another global key monitor or replace editor-specific exit actions.
-The focusable history sidebar uses this route too: foldable resident input gets
-first refusal; otherwise Escape returns to the current document directly.
-Its Arrow/Return navigation and document-owned cancellation remain independent.
+Reading routes expose Close, Back and their panel or sidecard controls. The history sidebar handles standard keyboard movement and activation within its focused list.
 
 Thread and Report panels share
 [`NativeReadingPanelCloseButton`](Conversation/NativeReadingPanelCloseButton.swift).
@@ -142,8 +126,7 @@ focus ring and caller-owned localized help/accessibility labels. Close uses
 activation-only focus: pointer clicks do not acquire focus or flash the ring,
 while system Keyboard Navigation retains focus indication and Space/Return
 activation. Callers keep
-their own close callback and Escape/navigation ownership; the button installs
-no global keyboard shortcut. Agent Sidecards use the corresponding right-side
+their own close callback. Agent Sidecards use the corresponding right-side
 launcher as their open/close toggle and have no independent Close icon. Browser retains their activity toolbars and media/document actions.
 
 `NativeReadingPageStack` optionally reports whether its retained parent is
@@ -237,9 +220,14 @@ Hosts can set `placeholderLineLimit` independently of the multiline draft editor
 Moku uses one line with tail truncation and trailing editor clearance; the optional
 placeholder icon retains its fixed square seat when the text is compressed.
 
+The shared composer admits a text part up to 1,000,000 UTF-16 units after
+boundary trimming. A catalog path rendered as Chief text counts toward that
+part. Directory mentions and file parts are separate. An oversized draft
+remains editable and durable while Send and Return are unavailable.
+
 ## Harness transcript
 
-All four Harness plugins supply ordered semantic items to `ThreadTranscriptLayout`.
+The five Harness plugins supply ordered semantic items to `ThreadTranscriptLayout`.
 It selects the visible message anchors for live, terminal and historical views.
 `ThreadTranscriptBody` renders user and assistant Markdown, steer text, reasoning,
 reviews and diagnostics. `ThreadTranscriptActivities` builds grouped tool rows.
@@ -262,8 +250,7 @@ pan paints about 191 pt across, matching the visible width of the Running
 empty-state skillet. Three agents leave the rim in sequence and settle into
 the pan as it rebounds. The workspace loader shares its bowl and handle with
 the [Overview empty status](../../Host/Overview/README.md). Both presentations
-sample the same toss clock while the catalog opens. Reduce Motion holds the
-agents still. Agent configuration notices use the same mark at 32 pt, with the adjacent localized text providing their accessible status. The reading placeholder
+use the same toss clock while the catalog opens. [Native skillet layers](Design/NativeSkilletArtwork.swift) play the agent trajectories, the pan and the sleeping artwork on Core Animation. Visibility and layout changes synchronize the resident artwork with its clock. Agent configuration notices use the same mark at 32 pt, with the adjacent localized text providing their accessible status. The reading placeholder
 shows it after a cancellable 180ms grace period without taking focus or pointer input. Its layout is reserved during the delay,
 and it is absent from accessibility until visible. Unmounting cancels the delay
 and resets visibility; errors and retry controls appear immediately. The shared
@@ -271,17 +258,18 @@ semantic palette and locale follow the reader. This is presentation state only:
 content acquisition, decoding, caching and resource release are unchanged.
 See the [recording review and validation limits](../../../../../design/reading.md).
 
-The Agent reader hides its work visibility control when the mounted execution
-content reports no displayable work. Missing reports during scoped loading remain
-unknown, and later content updates can restore the control. Summary admission
-and background terminal/task presence determine availability independently of the
-current work toggle.
+The Agent reader offers its work visibility control when visibility is adjustable
+and a mounted turn or background section reports displayable work. Pending
+scoped content can enable the control once it reports work. Summary admission
+and background terminal/task presence determine availability independently of
+the current work toggle.
 
 Agent execution summaries suppress a group only when every member explicitly
 reports no summary content and no positive reasoning usage is reported for that
-group. Empty reasoning and completed Hooks without output qualify; tool calls,
-other activity kinds, running/failed/cancelled Hooks, interactions and unknown
-rows remain admitted. Classification follows content and native identity rather
+group. Empty reasoning and completed Hooks without output qualify. Codex also
+treats a running Hook with no output or tool identity as bookkeeping. Hook
+output, failures, cancellations, tool calls, other activity kinds, interactions
+and unknown rows remain admitted. Classification follows content and native identity rather
 than position or zero counts. Lightweight Codex/Claude history carries output
 presence independently of stripped detail. Agent summary rows use the lightweight projection. See the [contract](../../../../../design/reading.md)
 for the current execution-summary admission rules.
@@ -302,6 +290,41 @@ sample maps and executions without a trustworthy cumulative source also omit
 it; historical/pre-change Codex last-call usage is not relabeled or reconstructed.
 Counts survive persisted history/fork projections when the cumulative data is
 present. An explicitly reported zero remains zero.
+
+## Execution edge navigation
+
+The [edge pager](Conversation/ExecutionEdgePager.swift) observes precise,
+phased wheel input beginning on the active Agent or Report execution timeline. After
+250 ms at rest, a fresh outward pull can reveal the preview immediately. A fresh
+contact beginning at either edge, including during elastic rebound, can qualify
+earlier. Within 160 ms of gesture start it must deliver at least three outward,
+vertically dominant samples totaling at least 36 points after vertical axis lock.
+Until confirmation the scroll view handles these samples and the strip stays
+hidden. At confirmation the document returns to its edge and the full measured
+distance appears on the ring. Arrival, momentum and waiting alone never reveal it. Both edges can qualify on a short
+page. Leaving the edge, changing the reading target or closing the reader resets
+eligibility. Direct outward travel on an eligible contact reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
+an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
+tall at full extension. It uses the Thread heading’s 44-point emoji
+and renders the edge title at 40 points in Inter (weight 650, tracking −0.8 pt), across up to two lines. Beside it, a 16-point direction label and
+a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
+paints the strip over the document and Close button.
+Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
+and requests alignment haptics on supported hardware. The primary axis locks for the
+contact. After 144 points of accumulated outward travel the strip offers
+release to open. Reversing to 112 points or less disarms it. A change of
+source or available neighbors cancels the contact. The monitor survives a page
+replacement to consume the committed gesture's trailing momentum. In Agent
+detail the same history selection as the contents index owns loading, input
+and page travel. A committed edge visit to the retained current page also
+requests its heading. Report first takes adjacent readable executions from the mounted Thread. Its
+[related list](../../../../../design/reading.md#report-and-execution-sidecards) supplies
+the next card in a direction only at that end of the Thread. Both destinations
+open at a pinned execution heading. Vertical pulls starting over a
+horizontal-only viewport, such as a Markdown table, use the enclosing timeline’s
+edge and accumulated distance. Horizontal contacts stay with the viewport. The
+contents index, nested vertical viewports and single-execution Sidecards keep their own scrolling.
+[Mounted native replay](../../../../../demos/execution-overscroll/README.md)
 
 ## Scrollbars
 
@@ -403,13 +426,18 @@ explicit message links keep their message anchor. The four Harness adapters carr
 message-target presence independently of asynchronously resolved anchors.
 `ThreadConversation` owns this navigation policy; `HarnessMessageTimeline` owns
 initial placement and follows content/viewport geometry through scoped row loading,
-projection and Markdown layout. Native scrolling or reading scroll controls take
-over from automatic following; later content cannot pull an upward reader back.
-Returning to the running document or choosing “jump to latest” enables following
-again. The explicit jump animates to the bottom;
-ordinary following and initial positioning remain immediate. Growth during a jump
-is resolved at its end: the animation uses a fixed offset before restoring the
-bottom edge anchor. A new manual scroll takes ownership; hiding the reader invalidates the old completion. Explicit reading visits retain position ownership while their anchors
+projection and Markdown layout. During a native drag or deceleration, moving up
+into the document releases follow, even by 1 pt. A spring back from beyond the
+bottom keeps following while the viewport is at or past the end. Scrolling back
+down to within 1 pt of the bottom resumes follow. A stationary reader in history
+keeps their position as a reply finishes. The jump button appears at a bottom
+distance of 64 pt or more when the live reader allows it. Explicit reading scroll
+controls take ownership of the offset. Returning to the running document or
+choosing “Jump to latest” enables following again. Ordinary following and initial
+positioning are immediate. The explicit jump animates to a fixed offset and then
+aligns to the current bottom to include any growth during the animation. A new
+manual scroll takes ownership. Hiding the reader invalidates the old completion.
+Explicit reading visits retain position ownership while their anchors
 resolve, including when an inline historical execution stops pausing follow.
 Generic execution changes cannot supersede that visit. This does not change
 reading-stack motion or projection/resource ownership.
@@ -521,11 +549,18 @@ conversation viewports.
 
 [Conversation/ThreadConversation.swift](Conversation/ThreadConversation.swift) and [ThreadTimeline.swift](Conversation/ThreadTimeline.swift) organize reading from the Harness's public turn index. [ThreadExecutionGroups.swift](Conversation/ThreadExecutionGroups.swift) presents adjacent execution rows under a summary with reasoning/tool counts and reported reasoning usage. Only the latest process summary in the running execution carries a left-to-right text highlight, and only while it is also the final message-stream group. Harnesses classify the native tail before withholding streaming replies; a later assistant reply stops the sweep immediately, including before its text is mounted. OpenCode checks the last native part because replies, reasoning and tools can share a message. The 64pt band uses opaque strong reading ink with a broad center and soft edges. Only while motion is admitted, its text base uses 55% muted ink so both sides of the band visibly recede; the wrench keeps normal ink. Inactive scenes and pending entrance restore normal static ink. Colors follow the light/dark palette; earlier groups, history, completed/interrupted/failed executions and waiting-for-user states stay static. Harnesses supply execution-running state separately from reader activity. The text mask clips a [native gradient layer](Conversation/ThreadExecutionLoadingSweep.swift). Its position animation holds off the far edge for 250 ms per cycle. Removing the running or entrance gate, losing the active scene or detaching the view retires the sweep. The decoration adds no accessibility content or hit target. The highlight travels at roughly 180pt/s with a short gap between passes, without animating the wrench or changing text layout. In Agent detail, the reading header's execution visibility control shows only this summary: nested Used tools group titles, Hooks, tool calls, commands, reasoning bodies and failed-tool diagnostics are details and never mount. Agent-only background terminal/task sections likewise show static counts/status rather than commands or descriptions, and hide with work; task failure is not a standalone Harness error. Summary-only historical groups do not acquire the scoped loader in [ThreadDeferredExecution.swift](Conversation/ThreadDeferredExecution.swift). The full member-row presentation uses scoped historical demand when explicitly selected. Execution membership takes precedence over attention styling, so a tool failure cannot escape the visibility group. Standalone errors and pending interactions keep their own timeline rows; a visible nonmember splitting a native run receives distinct summary identities. The summary itself has no disclosure arrow, hover treatment, keyboard focus or accessibility/reading action. Individual activity disclosures on other conversation surfaces retain their existing behavior.
 
-Pending connection/status text in an otherwise empty active execution reuses
-the summary's `ThreadLoadingTextStyle`, including its 64pt band, 180pt/s travel,
-250ms gap and motion/entrance gates. All Harnesses use the shared turn renderer;
-settled, failed, interrupted and waiting states remain static. Real content
-replaces the pending label and removes its animation without changing admission.
+The Report submission page's connection label and an otherwise empty turn's
+inline status use the same 16pt Inter text style. When a running Agent's only
+visible row is its first reply, that status fills the reply's place until its
+Markdown is ready to draw. If completion arrives during preparation, the
+reader keeps the last displayed status and admits the footer once that reply
+is drawable. The localized connection
+phrase and the Harness display name form one text element. Both surfaces reuse
+the summary's `ThreadLoadingTextStyle`, including its light/dark ink, 64pt band,
+180pt/s travel, 250ms gap and motion/entrance gates. All Harnesses use the shared
+turn renderer. Settled, failed, interrupted and waiting states remain static.
+Real content replaces the pending label and removes its animation without
+changing admission.
 
 [ThreadSteerMessage.swift](Conversation/ThreadSteerMessage.swift) presents explicit
 ordinary follow-ups in Agent detail as one line of literal text and one line of
@@ -568,7 +603,7 @@ darker ink. Hover extends the pointed mark to 24pt and its three neighbors on
 either side to 20, 16 and 13pt in order of distance. The hit areas and row
 positions stay fixed. A margin narrower than 24pt scales all lengths together.
 Pointer hover and keyboard navigation both open the title and answer preview.
-Only pointer hover extends the marks.
+The first pointer preview waits 350ms. Neighboring marks update the open preview immediately. Keyboard navigation shows the chosen preview immediately. Only pointer hover extends the marks. The mounted conversation exposes its route and selected row throughout a return from history to the current turn.
 The answer wraps naturally to at most three lines, with the title and timestamp
 remaining visible; shorter answers do not reserve unused lines.
 Back restores focus to the current run's mark with the preview closed. The
@@ -586,11 +621,11 @@ neither streaming/error text nor another execution supplies a fallback.
 The shared `NativeScrollView` retains native viewport behavior with hidden TOC
 indicators. Up/Down and Home/End move focus; Return/Space activates the focused
 entry. One stable keyboard
-responder survives entry recycling, and Escape retains the document Back action.
+responder survives entry recycling.
 Accessible names include the ordinal and prompt, and the selected/current states
 are exposed separately.
 Selecting history uses the existing scoped document without a dedicated upper-left
-Back button. Escape and the history close action restore the retained current scroll
+Back button. The history close action restores the retained current scroll
 position for completed or non-Agent reading; returning to a running Agent
 execution resumes at the latest content bottom. TOC selection remains available.
 This shared behavior applies to Codex, Claude, Pi and OpenCode, including
@@ -689,8 +724,7 @@ panel travel and history replacement retain their existing owners. Display or
 main-thread stalls can still delay presentation; this removes the independently
 scheduled producer rather than promising every intermediate pose is displayed.
 
-An external result request is the host route's entry document, so its Back and
-Escape use that route's return action. It gains an internal history return only
+An external result request is the host route's entry document, so its Back action uses that route's return action. It gains an internal history return only
 after explicit TOC navigation. Each mounted row owns an independent content
 handle, even when the retained current document and result render the same row;
 closing one cannot revoke the other's content.
@@ -728,16 +762,13 @@ is absent; completion restores the previous visibility behavior. Historical and
 result visits compare their own execution identity with the running execution. The author comes from the actual Harness-rendered body, including runtime model
 overrides; manifests cannot invent it. Completion time, duration and usage remain
 in the footer. Inherited transcripts containing several turns retain each turn's
-author locally. Its keyboard events pass through `NSApplication` so Escape reaches the same
-current-event/window arbitration as application input. Return selects a history
-row before its travel completes; the replay waits for that visit's existing
-interaction-ready state before sending the next Escape.
+author locally. The replay waits for the selected history visit to become interactive before returning.
 
 Remote Markdown images use URLSession HTTP caching and revalidation, with no process-wide URL-only body cache. New document loads therefore honor `Cache-Control: no-store`; mounted images retain their current raster. The streamed 24 MiB body limit and decoded pixel limit remain enforced.
 
 ## Cards, composer and forms
 
-The editor can report printable and delete key-downs to its owner after composer shortcuts have had a chance to consume them. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
+The editor can report printable and delete key-downs to its owner after the local directory completion has handled its keys. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
 
 The native composer applies a focus request once to its attached AppKit
 editor when editing is available. That window owns its first responder and
@@ -801,6 +832,10 @@ known. A single neutral label explains unknown, limit, timeout or unavailable
 statistics; a separate stale label identifies retained observations. These states
 retain the file count and branch without changing extension order. The extension
 is read-only metadata with no dedicated diff action or button accessibility role.
+Recent-file observations use the same Git cell with a compact summary and up to
+three rows. JetBrains Mono presents each file name, its parent directory and
+right-aligned signed counts. Truncation preserves the filename suffix and the
+end of a long directory, while help and accessibility retain the complete path.
 
 For standard cards, equally ranked layouts favor Todo's upper row before the
 structural-key tie break, independently of Git visibility. With Todo and Git
@@ -863,7 +898,7 @@ buffer and an error until it reopens the durable draft. Its stale revision
 cannot overwrite the winning draft or prevent that draft from consuming a send.
 
 A mounted editor receives these changes synchronously on the main actor.
-Send and Return capture only committed input. While a failed send is being
+Send captures only committed input. While a failed send is being
 restored during composition, the input method keeps its marked range. The
 draft saves the recovered prefix and the composing text, then installs the
 prefix and adjusts the native selection when composition finishes. The saved
@@ -872,12 +907,15 @@ changes directory or attachment chips keeps the inherited body identity. The
 first editor can then commit its candidate once alongside those chips. If the
 second editor replaces the body, even with identical text, its edit survives
 as a separate paragraph above the committed candidate. Rejection also restores
-the submitted text above both edits. The caret stays with the committed text. A held
-Return or double-click cannot retry the previous send. Other composer callers
+the submitted text above both edits. The caret stays with the committed text. A double-click cannot retry the previous send. Each native editor keeps
+its own undo history. Normal typing, equal text updates and selection changes
+retain AppKit’s edit groups. Replacing the editing buffer retires its old
+range-based actions. When a rejected send restores a prefix ahead of the
+focused editor’s typed successor, Undo removes that successor as one edit and
+Redo restores its text and selection. Other composer callers
 retain receipt-time clearing.
 
-Attachment paste shortcuts bind to the exact mounted native composer through a
-shared editor identity. Common window ancestry and overlapping geometry cannot
+The native paste action belongs to the focused composer. Common window ancestry and overlapping geometry cannot
 authorize a retained/covered composer to paste into its draft. Provider decoding
 and staging keep the draft captured at paste admission. See the
 [attachment ownership contract](../../../../../design/composer.md)
@@ -898,6 +936,15 @@ keeps that reference; the runtime's independent Thread ownership protects
 accepted files after the chip is consumed.
 
 Native text bindings compare UTF-16 code units so canonically equivalent Unicode replacements remain real draft edits.
+`NativeComposerTextInput.onEditorHold` opts the Overview editor into an
+[AppKit hold](Composer/NativeComposerHoldGesture.swift). It recognizes on
+release after half a second within the visible editor and within three points
+of the press. Movement beyond that distance fails the gesture immediately,
+even after half a second, handing the press back to native selection tracking.
+Short clicks also return to AppKit. Modified clicks, multiple clicks and
+marked text retain native handling from the start. The hold action leaves
+the editing buffer and selected range in place.
+
 `NativeComposerTextInput.preservesSelection` opts Moku into native selection
 retention across temporary focus/availability suspension. It snapshots before
 selection is disabled, restores after selection is enabled, and reveals the
@@ -939,7 +986,7 @@ Marked text uses the native caret, and line changes bypass interpolation. Select
 loss of focus, hidden windows and detachment release the layer and its animations.
 Text, scroll clipping, selection and input-method ownership remain native.
 
-Clipboard file/image paste reserves the draft synchronously before any item-provider decoding. The same draft-owned preparation lasts through attachment validation and staging, including oversized batches; Return and toolbar sends remain blocked until that operation resolves. Retired preparation cannot mutate a cleared or disposed draft. Clipboard TIFF preparation precedes attachment admission. Invalid TIFF does not
+Clipboard file/image paste reserves the draft synchronously before any item-provider decoding. The same draft-owned preparation lasts through attachment validation and staging, including oversized batches; the Send control remains blocked until that operation resolves. Retired preparation cannot mutate a cleared or disposed draft. Clipboard TIFF preparation precedes attachment admission. Invalid TIFF does not
 consume a slot or fall through to generic image-file import; accompanying text
 remains available. Every published or persisted draft stays within the 20-file
 limit, including while policy discovery, image preparation or staging is pending.
@@ -1051,7 +1098,7 @@ The card shell resolves the mounted badge center to align both grids. The
 reflection fades over an 88pt radius. A badge separated from the outer corner
 by extension cells lights the top edge above it. The emoji and unread mark stay still. The view removes its animations when the workspace pauses decorations,
 the card leaves the viewport, the window hides or is occluded, or the view
-detaches. Reduce Motion uses a fixed lit diagonal. Visible badges and edges share a phase
+detaches. Visible badges and edges share a phase
 and require no per-frame SwiftUI updates. See the [mounted badge comparison](../../../../../demos/running-emoji-badge/README.md).
 
 Overview reuses the perforation renderer behind active folder icons and
@@ -1138,10 +1185,11 @@ reading action immediately, even when the scroll position has not changed or a
 successor is running. This eligibility is separate from output following so final
 content layout and result-anchor positioning keep their existing behavior.
 Internal execution URLs are admitted by the shared Markdown parser but dispatched
-only through an explicitly supplied typed execution callback. Chief Talk uses the same [TextKit execution capsule](Reading/NativeMarkdownExecutionLink.swift) for labeled and bare links in both the conversation and compact bar. TextKit owns inline layout, selection and pointer tracking. The capsule exposes its Harness logo, title and arrow as a single accessible button.
+only through an explicitly supplied typed execution callback. Chief messages use the same [inline TextKit capsule](Reading/NativeMarkdownLinkCapsule.swift) for web and execution links in both conversation directions and the compact Bar. [Message link parsing](Reading/NativeMessageText.swift) uses the shared Markdown source map for link syntax and preserves the surrounding prose. TextKit owns inline layout and selection. An attachment anchors the text selection when a drag starts on a capsule. Each capsule is a single accessible button with a globe for a web link or the Harness icon for an execution. Copying a selected web capsule preserves its address or label as text and its destination in rich text.
 In Chief conversation history, TextKit measures the inline seat with the full
-page. Each message creates its native glass controls when it comes within one
-viewport of the reader or accessibility requests its children. Admitted controls
+page. Each message creates its native capsule controls when it comes within one
+viewport of the reader or accessibility requests its children in an enabled
+reader. A disabled TextKit view declines focus and child accessibility requests. Admitted controls
 remain with the mounted message, including during selection and scrolling.
 
 Timeline anchors retain document coordinates through nested rows. If a requested
@@ -1149,6 +1197,11 @@ position is initially clamped because Markdown has not finished layout, content
 growth retries that location until it is reachable or the user scrolls.
 
 ## Model and reasoning selection
+
+`NativeSettingsOption.singleChoiceDefault` resolves a replacement when exactly
+one option is enabled and differs from the selection. Disabled placeholders
+and unavailable options do not participate. Enabled sentinel choices count as
+choices. The owning form applies the result to the same draft it submits.
 
 All Harness settings editors keep Provider, model and thinking/variant controls
 in their primary layout. `NativeHarnessSettingsFields` puts permission mode,
@@ -1206,10 +1259,6 @@ because variant names do not imply an intensity order. Other form controls are
 independent. Existing Settings interaction IDs and discrete-change admission are
 preserved. AppKit owns popover dismissal, native slider actions and accessibility;
 capability changes, detachment and parent scrolling retire open popovers.
-The anchor and content implement `NativeSettingsEscapeCancelling` so a document-level
-Escape monitor can follow the responder chain and cancel the popover before
-leaving the page, even when AppKit
-addresses the key event to the anchor window.
 
 Current Settings pages and compact configuration use `NativeSettingsSelect`.
 The direct embedded-popover/slider components are separate from the current
@@ -1348,19 +1397,12 @@ Hosts interrupting motion for recovery can request `cancelAll(finishingClose: tr
 to complete an accepted return for its current visit. Default cancellation still
 preserves the page, and recovery never revives a previously cancelled return.
 
-`nativeReadingEscape` shares the conversation reader’s native viewport-scoped
-Escape owner. It rejects events owned by editing/IME, menus or
-sibling surfaces. HTML panels keep their isolated trusted DOM key boundary.
-
 The shared stack's optional `onPanelOutsideClick` installs a separate native
 backdrop beneath the front controls, outside the panel rectangle. It consumes a
 completed blank-margin click without forwarding it to Overview; panel whitespace
 and Sidecard dividers are excluded. Motion and covering interactions disable the
 callback. Hosts supply the existing route Close action, preserving application
 return ownership. Native sheets/popovers keep priority over backdrop dismissal.
-Panel chrome can use `nativeReadingEscape` alongside HTML: the native fallback
-leaves a WebKit responder to its trusted DOM handler and respects inherited
-disabled state, native sheets and visible child windows.
 
 Thread opening starts data-only prefetch outside the deferred front. Ordinary
 Agent card entries then preload the primary reader after native animation-start
@@ -1519,7 +1561,7 @@ Content admission is separate: Agent Browser suppresses its native page while th
 waits for current HTML readiness plus 200ms.
 Those existing gates, document loading, Browser loading
 and annotation indicators, 220ms Report navigation retraction, the resident Dock's
-620ms response spring and the sequential 380ms fold / 420ms execution scroll retain
+420ms Overview fold and the sequential 380ms fold / 420ms execution scroll retain
 their own sequencing policies. External pages keep their
 authored animations. No web content, native suppression, focus, media or navigation
 policy is changed to force content to appear before it is ready.
@@ -1542,7 +1584,7 @@ Once admitted, the same WebKit view can finish a revision reload with the
 current card and its input owner in place. Coverage and departure retire admission.
 Folding retains the selected execution reader, with hit testing and accessibility
 excluded until reopening. Returning from an execution restores the reference
-list; the next Escape folds it and returns focus to its launcher.
+list. Its launcher folds it and regains focus.
 `NativeReadingAuxiliaryToolbarKey` contributes the Report launcher to the host's
 reserved rail, alongside a retained Browser launcher when links have been opened.
 `nativeReadingAuxiliaryLauncherPosition` supplies its actual workspace seat to
@@ -1553,19 +1595,23 @@ Running, waiting and completed references keep the exact execution title
 (instruction, then timestamp fallback) and the Harness's thread emoji. The
 heading waits for the selected row rather than borrowing the latest catalog
 title while loading; ordinary Agent execution Sidecards keep their heading policy.
-Completed references keep the final reply and ordinary non-work facts while
-hiding execution work and its process summary. Active references show the
-shared live process summary. After an accepted send from a Super Thread,
-its active referenced execution shows the submitted text and a random emoji.
+In the current document, the mounted turn determines when its live work ends.
+While the turn loads, activity comes from its exact manifest row and catalog
+execution. Running references show live work automatically. Waiting references
+in the full reader can offer the work control. Completed references keep the
+final reply, footer and ordinary non-work facts. After an accepted send from a
+Super Thread, its active referenced execution shows the submitted text and a random emoji.
 The Report visit retains that emoji by exact Thread/execution identity, including
 same-execution steering, folding and catalog refresh. Later accepted sends to the
 same execution replace only the text. Whitespace is collapsed for the heading;
 blank text uses the exact execution's ordinary title/instruction/timestamp fallback.
 The shared heading truncates long text to two lines and exposes its full text on
 hover. Only the still-current composer/selection visit may install this title;
-other active readers keep their existing heading policy. Completion restores the
-ordinary execution title and Thread emoji; no catalog or historical title is
-written. Leaving the Report retires these visit-local send titles. See the [Report admission contract](../../../../../design/reading.md)
+other active readers keep their existing heading policy. The submitted heading
+stays in place through completion until naming supplies a title for that exact
+execution. The reader then displays the title and Thread emoji together. A
+missing name keeps the visit-local heading, and leaving the Report retires it.
+See the [Report admission contract](../../../../../design/reading.md)
 for lifecycle details.
 
 The outer reading stack can accept a `panelFrontIdentity` for a route-retaining
@@ -1611,7 +1657,9 @@ Streaming, refresh,
 and read-error recovery do not repeat it; selection identity owns a fresh visit.
 
 `NativeReportExecutionScroll` wraps the related-execution capability with that
-admission gate. Manual reference selection retains the fade. A finished or historical
+admission gate. Manual reference selection retains the fade. A trackpad edge
+selection turns to the admitted page above or below, following related list order.
+A finished or historical
 send gives the submitted page one scroll seat. Its heading and inline
 connection label can enter from below immediately while the outgoing viewport
 moves up. Both viewports retain their layout size. The received execution
@@ -1628,3 +1676,7 @@ checkmark, native button keyboard behavior and accessibility selection. The
 Settings panel's opaque background is independent of these small glass controls. Harness advanced options retain their native disclosure and expand the label’s
 hit shape over trailing row space with a 32-point minimum height. Expansion stays
 local to the editor and never changes retained field values or saves by itself.
+
+## Numbered navigation
+
+[NativeVimNavigation](Conversation/NativeVimNavigation.swift) scopes the command hold and reading commands to the key workspace window. [NativeVimTargets](Conversation/NativeVimTargets.swift) registers window-coordinate regions and their existing open actions. A number temporarily occupies the card or source emoji seat. Editors, marked text, sheets and embedded web inputs retain their native input handling. The opt-in composer maps Command–Return to its enabled Send action. Ordinary Return inserts a line break.

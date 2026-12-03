@@ -42,7 +42,7 @@ public enum NativeOverviewCardSnapshot {
     case collection(AnyApplicationThreadPlugin, [ApplicationOverviewSnapshot])
 }
 
-enum NativeOverviewStatusFilter: String {
+public enum NativeOverviewStatusFilter: String {
     case running, unread, all, completed
 
     func includes(_ thread: HarnessThread, unread: Bool = false) -> Bool {
@@ -78,6 +78,42 @@ public final class NativeOverviewWorkspaceModel {
         content.isEmpty && globalConversationCount != nil && error == nil && canvasState.layoutError == nil
     }
     var showsStatusEmptyState: Bool { showsEmptyState && statusFilter != .all }
+    var recentStatusThreads: [NativeOverviewRecentThread] {
+        let status = statusFilter
+        guard showsEmptyState, status == .running || status == .unread else { return [] }
+        let reads = status == .unread ? workspace.preferences.threadReadHistory.recentAgentReads : [:]
+        guard status == .running || !reads.isEmpty else { return [] }
+
+        // Resolve the same pre-status membership as the selected Overview.
+        _ = workspace.catalog.revision
+        let membership = status == .unread ? unreadMembership : selectedFilter.flatMap { filterMembers[$0.selectionKey] }
+        let ids = membership?.threads ?? Array(globalThreadIDs)
+        let candidates = ids.compactMap { id -> (thread: HarnessThread, date: Double)? in
+            guard let thread = workspace.catalog.thread(id), thread.archived != true,
+                  thread.canOpenReader(at: nil) else { return nil }
+            let date: Double?
+            if status == .running {
+                guard membership != nil || thread.tags.isEmpty else { return nil }
+                date = thread.completedExecutionFinishedAt.map { $0 / 1_000 }
+            } else {
+                guard unreadVersions[.init(threadID: id, typeID: "agent")] == nil else { return nil }
+                date = reads[id]
+            }
+            guard let date, date.isFinite, date >= 0 else { return nil }
+            return (thread, date)
+        }.sorted {
+            if $0.date != $1.date { return $0.date > $1.date }
+            return $0.thread.id.codeUnits.lexicographicallyPrecedes($1.thread.id.codeUnits)
+        }
+        return Array(candidates.lazy.compactMap { candidate -> NativeOverviewRecentThread? in
+            let thread = candidate.thread
+            guard let harness = try? self.workspace.harnessHost.registry.require(thread.harnessID) else { return nil }
+            let title = thread.title.string
+            return .init(id: thread.id,
+                         title: title.isEmpty ? self.workspace.locale.text("未命名会话", "Untitled conversation") : title,
+                         harness: harness, date: Date(timeIntervalSince1970: candidate.date))
+        }.prefix(3))
+    }
     var railChoices: [NativeOverviewRailChoice] {
         let presets: [NativeOverviewRailChoice] = [.status(.running), .status(.unread)]
         guard selectedFilter != nil else {
@@ -131,7 +167,7 @@ public final class NativeOverviewWorkspaceModel {
     @ObservationIgnored private var collectionSources: [ApplicationThreadRef: String] = [:]
     @ObservationIgnored private var collectionReadingOwners: [ApplicationThreadRef: Set<ApplicationThreadRef>] = [:]
     @ObservationIgnored private var collectionSelections: [String: ApplicationThreadRef] = [:]
-    @ObservationIgnored private var recentApplicationReading: [ApplicationThreadRef: ApplicationCollectionReading] = [:]
+    @ObservationIgnored private var unsavedReading: [ApplicationThreadRef: (base: ApplicationCollectionReading, value: ApplicationCollectionReading)] = [:]
     @ObservationIgnored private var applicationVisit: NativeOverviewCollectionVisit?
     @ObservationIgnored private var applicationReadDeadline: Task<Void, Never>?
     private(set) var returnMember: ApplicationThreadRef?
@@ -142,6 +178,10 @@ public final class NativeOverviewWorkspaceModel {
     @ObservationIgnored private var projectedCollectionScene: String?
     @ObservationIgnored private var collectionWindowSize: CGSize?
     @ObservationIgnored private var hasCollectionCandidates = false
+    @ObservationIgnored private var projectedReadingRevision: UInt64 = 0
+    private var collectionRanksChanged: Bool {
+        hasCollectionCandidates && projectedReadingRevision != workspace.preferences.collectionReadingRevision
+    }
     @ObservationIgnored private var collectionAgeSample = Date().timeIntervalSince1970
     @ObservationIgnored private var snapshots: [String: NativeOverviewCardSnapshot] = [:]
     @ObservationIgnored private var harnessCache: [JSONText: HarnessOverviewSnapshot] = [:]
@@ -157,7 +197,14 @@ public final class NativeOverviewWorkspaceModel {
     private var unreadMembership: NativeOverviewMembership? {
         selectedTopFilter.map { filterMembers[$0.selectionKey]! }
     }
-    @ObservationIgnored private var unreadVersions: [ApplicationThreadRef: JSONText] = [:]
+    @ObservationIgnored private var checkedReadingInputs = OverviewReadingInputs()
+    @ObservationIgnored private var receiptNames: Set<String> = []
+    @ObservationIgnored private var matchedReceiptNames = false
+    @ObservationIgnored private var sharedReadingTask: Task<Void, Never>?
+    @ObservationIgnored private var sharedReadingRequested = false
+    @ObservationIgnored private var unreadVersions: [ApplicationThreadRef: JSONText] = [:] {
+        didSet { matchedReceiptNames = false }
+    }
     @ObservationIgnored private var activeThreadIDs = Set<JSONText>()
     @ObservationIgnored private var globalApplicationIDs = Set<JSONText>()
     @ObservationIgnored private var establishedThreadIDs = Set<JSONText>()
@@ -206,13 +253,14 @@ public final class NativeOverviewWorkspaceModel {
             // Refresh its content without invalidating an already issued filter
             // request or discarding the structural stages still in flight.
             reconcile(captureMutation: false)
+            _ = refreshSharedReading()
         case .mutation(_, _, let authority, let replayed):
             let hasBaseline = snapshotAuthority == authority && !workspace.catalog.changes.reset
             acceptAuthority(authority)
             if hasBaseline {
                 let first = recordTagAssignments()
                 let assignments = replayed ? [] : first
-                reconcile(captureMutation: true, firstAssignments: deferFirstTag ? [] : assignments)
+                reconcile(captureMutation: true, firstAssignments: deferFirstTag ? [] : assignments, incrementalCatalog: true)
                 if deferFirstTag, let filter = firstAssignedFilter(assignments) { deferredFirstTag = filter.selection }
             } else {
                 baselineTagHistory()
@@ -285,7 +333,12 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     /// Also useful after a host factory or plugin registry changes at startup.
-    public func refresh() { catalogGeneration = nil; membershipFacts = nil; operationThreadID = nil; operationTranscript = nil; operationProjectionReady = false; reconcile(captureMutation: false) }
+    public func refresh() {
+        catalogGeneration = nil; membershipFacts = nil
+        operationThreadID = nil; operationTranscript = nil; operationProjectionReady = false
+        reconcile(captureMutation: false)
+        _ = refreshSharedReading()
+    }
 
     /// Host observations can change card geometry without changing catalog membership.
     public func refreshCardExtensions() { reconcile(captureMutation: true) }
@@ -303,6 +356,7 @@ public final class NativeOverviewWorkspaceModel {
         presentationActive = value
         revisions.removeAll()
         if value {
+            _ = refreshSharedReading()
             collectionAgeSample = Date().timeIntervalSince1970
             recoveryEpoch += 1
             if presentationDirty { reconcile(captureMutation: false) }
@@ -314,6 +368,8 @@ public final class NativeOverviewWorkspaceModel {
     public func setPresentation(_ value: NativeOverviewPresentationFacts) {
         guard facts != value else { return }
         let becameVisible = !facts.overviewVisible && value.overviewVisible
+        let regainedFocus = value.focused && value.documentVisible && !value.settingsOpen
+            && (!facts.focused || !facts.documentVisible || facts.settingsOpen)
         if facts.overviewVisible != value.overviewVisible {
             revisions.removeAll()
             // Leaving retains the committed canvas as the reading backdrop.
@@ -324,8 +380,12 @@ public final class NativeOverviewWorkspaceModel {
         if becameVisible { collectionAgeSample = Date().timeIntervalSince1970 }
         // Direct navigation/recovery can bypass an animated return.
         if value.overviewVisible {
-            setPresentationActive(true)
-            if presentationDirty || becameVisible { reconcile(captureMutation: false) }
+            if presentationActive {
+                let changed = (becameVisible || regainedFocus) && refreshSharedReading()
+                if presentationDirty || becameVisible || changed { reconcile(captureMutation: false) }
+            } else {
+                setPresentationActive(true)
+            }
         }
         pruneSnapshots()
         publishContext()
@@ -350,14 +410,6 @@ public final class NativeOverviewWorkspaceModel {
         selectTag(child ?? children.first ?? directory, unread: keepUnread)
     }
 
-    func stepTopFilter(forward: Bool) -> Bool {
-        guard let selectedTopFilter,
-              let current = filters.firstIndex(where: { $0.id == selectedTopFilter.id }) else { return false }
-        let next = current + (forward ? 1 : -1)
-        if filters.indices.contains(next) { selectTopFilter(filters[next]) }
-        return true
-    }
-
     public func selectTag(_ filter: NativeOverviewFilter?) { selectTag(filter, unread: false) }
 
     private func selectTag(_ filter: NativeOverviewFilter?, unread: Bool) {
@@ -365,6 +417,26 @@ public final class NativeOverviewWorkspaceModel {
         appendAction(["kind": .text("filter"), "tag": tag.isEmpty ? .null : .text(tag)])
         selectTagValue(tag, scope: filter?.scope ?? "",
                        kind: filter.map { $0.isDirectory ? .directory : .semantic }, unread: unread)
+    }
+
+    func navigateByKey(_ command: NativeVimCommand) -> Bool {
+        switch command {
+        case .top(let offset):
+            let current = selectedTopFilter.flatMap { selected in visibleFilters.firstIndex { $0.id == selected.id } }
+            let index = (current ?? (offset > 0 ? -1 : 0)) + offset
+            if visibleFilters.indices.contains(index) { selectTopFilter(visibleFilters[index]) }
+        case .filter(let offset):
+            let choices = railChoices
+            let current = choices.firstIndex { $0.id == selectedRailID }
+            let index = (current ?? (offset > 0 ? -1 : 0)) + offset
+            if choices.indices.contains(index) { selectRailChoice(choices[index]) }
+        case .pan(let direction):
+            if canvasState.canScroll, let viewport = canvasState.camera.viewport {
+                canvasState.camera.scroll(by: Double(direction) * max(1, viewport.width * 0.8))
+            }
+        default: return false
+        }
+        return true
     }
 
     func stepRail(up: Bool) -> Bool {
@@ -392,8 +464,10 @@ public final class NativeOverviewWorkspaceModel {
         case .tag(let filter):
             selectTag(filter)
         case .status(.unread):
-            guard !browsingUnread else { return }
+            let entering = !browsingUnread
             browsingUnread = true
+            let changed = refreshSharedReading()
+            guard entering || changed else { return }
             reconcile(captureMutation: false, refreshSelection: false)
         case .status(let status):
             if let directory = selectedDirectory {
@@ -492,40 +566,59 @@ public final class NativeOverviewWorkspaceModel {
         if let route, route.typeID == "agent" {
             reference = collectionReadingOwner(of: route)
         } else { reference = route }
-        guard applicationVisit?.reference != reference else { return }
-        recordApplicationClose(at: date, uptime: uptime)
-        if let reference { recordApplicationOpen(reference, at: date, uptime: uptime) }
+        guard applicationVisit?.reference != reference || workspace.preferences.hasQueuedWrites else { return }
+        workspace.preferences.whenWritable { [self] in
+            guard applicationVisit?.reference != reference else { return }
+            closeVisit(at: date, uptime: uptime)
+            if let reference { openVisit(reference, at: date, uptime: uptime) }
+        }
     }
 
     /// Repeated opens of the same reading owner do not reset foreground dwell.
     public func recordApplicationOpen(_ reference: ApplicationThreadRef, at date: Date = .now,
                                       uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        workspace.preferences.whenWritable { self.openVisit(reference, at: date, uptime: uptime) }
+    }
+
+    private func openVisit(_ reference: ApplicationThreadRef, at date: Date, uptime: TimeInterval) {
         guard applicationVisit?.reference != reference,
               let plugin = try? workspace.plugins.applications.requireThread(reference.typeID),
               plugin.overviewCollection != nil,
               let entry = try? workspace.catalog.applicationEntry(reference),
               let estimate = try? plugin.estimatedReadingSeconds(entry) else { return }
-        recordApplicationClose(at: date, uptime: uptime)
+        closeVisit(at: date, uptime: uptime)
         let now = date.timeIntervalSince1970
-        var evidence = reading(reference) ?? .init()
-        applicationVisit = .init(reference: reference, openedAt: now, estimate: estimate,
-                                 createdAt: entry.createdAt / 1000, evidence: &evidence)
+        applicationVisit = updateReading(reference) { evidence in
+            NativeOverviewCollectionVisit(reference: reference, openedAt: now, estimate: estimate,
+                                          createdAt: entry.createdAt / 1000, evidence: &evidence)
+        }
         returnMember = reference
-        saveReading(reference, evidence)
         readingChanged()
     }
 
     public func recordApplicationClose(at date: Date = .now, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        updateApplicationReading(visible: false, uptime: uptime)
+        applicationReadDeadline?.cancel()
+        guard applicationVisit != nil || workspace.preferences.hasQueuedWrites else { return }
+        workspace.preferences.whenWritable { self.closeVisit(at: date, uptime: uptime) }
+    }
+
+    private func closeVisit(at date: Date, uptime: TimeInterval) {
+        advanceVisit(visible: false, uptime: uptime)
         guard let visit = applicationVisit else { return }
         applicationVisit = nil
-        var evidence = reading(visit.reference) ?? .init()
-        visit.close(at: date.timeIntervalSince1970, evidence: &evidence)
-        saveReading(visit.reference, evidence)
+        updateReading(visit.reference) { visit.close(at: date.timeIntervalSince1970, evidence: &$0) }
         readingChanged()
     }
 
     public func updateApplicationReading(visible: Bool, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        // Focus loss takes effect before an outstanding writer can release the
+        // profile. Its old foreground timer must never enqueue a later resume.
+        if !visible { applicationReadDeadline?.cancel() }
+        guard applicationVisit != nil || workspace.preferences.hasQueuedWrites else { return }
+        workspace.preferences.whenWritable { self.advanceVisit(visible: visible, uptime: uptime) }
+    }
+
+    private func advanceVisit(visible: Bool, uptime: TimeInterval) {
         applicationReadDeadline?.cancel()
         applicationReadDeadline = nil
         guard var visit = applicationVisit else { return }
@@ -534,9 +627,7 @@ public final class NativeOverviewWorkspaceModel {
         applicationVisit = visit
         guard !wasQualified else { return }
         if visit.qualified {
-            var evidence = reading(visit.reference) ?? .init()
-            visit.promote(&evidence)
-            saveReading(visit.reference, evidence)
+            updateReading(visit.reference) { visit.promote(&$0) }
             readingChanged()
         } else if visible {
             let delay = max(0.01, visit.threshold - visit.elapsed)
@@ -563,7 +654,7 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func reading(_ reference: ApplicationThreadRef) -> ApplicationCollectionReading? {
-        recentApplicationReading[reference] ?? workspace.preferences.applicationCollectionReading[readingHistoryKey(reference)]
+        unsavedReading[reference]?.value ?? workspace.preferences.applicationCollectionReading[readingHistoryKey(reference)]
     }
 
     private func updateCollectionReadingOwners(_ entry: NativeOverviewApplicationEntry, inserting: Bool) {
@@ -583,11 +674,25 @@ public final class NativeOverviewWorkspaceModel {
         return evidence.isIdle(createdAt: entry.createdAt / 1000, now: now)
     }
 
-    private func saveReading(_ reference: ApplicationThreadRef, _ value: ApplicationCollectionReading) {
-        // Failed writes preserve session evidence but cannot claim disk recovery.
-        recentApplicationReading[reference] = value
-        do { try workspace.preferences.recordApplicationReading(key: readingHistoryKey(reference), value: value) }
-        catch { workspace.report(error) }
+    private func updateReading<Value>(_ reference: ApplicationThreadRef,
+                                      _ edit: (inout ApplicationCollectionReading) -> Value) -> Value {
+        let key = readingHistoryKey(reference), pending = unsavedReading[reference]
+        do {
+            let result = try workspace.preferences.updateApplicationReading(key: key) { current in
+                // Retry session evidence only against the record it came from.
+                if let pending, pending.base == current { current = pending.value }
+                return edit(&current)
+            }
+            unsavedReading.removeValue(forKey: reference)
+            return result
+        } catch {
+            workspace.report(error)
+            let base = pending?.base ?? workspace.preferences.applicationCollectionReading[key] ?? .init()
+            var local = pending?.value ?? base
+            let result = edit(&local)
+            unsavedReading[reference] = (base, local)
+            return result
+        }
     }
 
     private func readingChanged() {
@@ -626,6 +731,14 @@ public final class NativeOverviewWorkspaceModel {
                                 runningTag: Bool = false, unread: Bool = false) {
         deferredFirstTag = nil
         canvasState.pendingRailSwipe = nil
+        if let current = tagSelection, current.kind == kind, current.scope == scope, current.tag == tag,
+           (current.runningTag == true) == runningTag, browsingUnread == unread,
+           presentationActive, !presentationDirty, !collectionRanksChanged, error == nil,
+           catalogGeneration == workspace.catalog.installGeneration, membershipFacts?.localeIsCurrent == true,
+           workspace.preferences.hasCurrentOverviewSpace(current) {
+            publishContext()
+            return
+        }
         browsingUnread = unread
         let filter = matchingFilter(tag: tag, scope: scope, kind: kind)
         let resolvedKind = kind ?? (filter?.isDirectory == true ? .directory : .semantic)
@@ -644,7 +757,15 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func redirected(_ selection: NativeOverviewTagSelection) -> NativeOverviewTagSelection? {
-        NativeOverviewSelection.resolve(selection, redirects: workspace.catalog.tagRedirects)
+        NativeOverviewSelection.resolve(selection, redirects: workspace.catalog.tagRedirects) { name in
+            catalogThreads.contains { thread in
+                !thread.isHiddenFromUser && thread.archived != true && thread.tags.contains(name)
+                    && NativeOverviewSelection.scope(thread) == selection.scope
+            } || applicationsByRef.values.contains { item in
+                item.visible && !item.directoryOnly && !item.entry.archived && item.entry.tags.semanticTags.contains(name)
+                    && (item.entry.scope?.string ?? NativeOverviewSelection.inboxScope) == selection.scope
+            }
+        }
     }
 
     private func resolveSelection(_ requested: NativeOverviewTagSelection?, refreshRedirects: Bool) -> NativeOverviewFilter? {
@@ -664,9 +785,10 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func reconcile(captureMutation: Bool, refreshSelection: Bool = true, explicitSelection: Bool = false,
-                           firstAssignments: [HarnessThread] = []) {
+                           firstAssignments: [HarnessThread] = [], incrementalCatalog: Bool = false) {
         do {
-            if try applyCatalogChanges(captureMutation: captureMutation, hasFirstAssignments: !firstAssignments.isEmpty) { return }
+            // A pending catalog delta cannot satisfy a concurrent navigation or receipt refresh.
+            if incrementalCatalog, try applyCatalogChanges(captureMutation: captureMutation, hasFirstAssignments: !firstAssignments.isEmpty) { return }
             let previousCatalogIDs = catalogIDs
             let previousItems = items
             let previousScene = sceneKey
@@ -705,7 +827,7 @@ public final class NativeOverviewWorkspaceModel {
                     nextUnread[item.entry.ref] = try unreadApplicationVersion(item)
                 }
                 let changedUnread = nextUnread != unreadVersions
-                unreadVersions = nextUnread
+                if changedUnread { unreadVersions = nextUnread }
                 let nextFacts = NativeOverviewMembershipFacts(threads: catalogThreads, applications: nextApplications)
                 if membershipFacts != nextFacts {
                     rebuildMembership()
@@ -734,8 +856,10 @@ public final class NativeOverviewWorkspaceModel {
             if assigned != nil || selectedFilter?.id != nextFilter?.id { topTagStatus = .all }
             selectedFilter = nextFilter
             if let tagSelection, explicitSelection || snapshotAuthority != workspace.client.cachedSnapshotAuthority {
-                do { try workspace.preferences.selectOverviewSpace(tagSelection) }
-                catch { workspace.report(error) }
+                workspace.preferences.whenWritable { [workspace] in
+                    do { try workspace.preferences.selectOverviewSpace(tagSelection, explicit: explicitSelection) }
+                    catch { workspace.report(error) }
+                }
             }
             guard presentationActive else {
                 presentationDirty = true
@@ -990,21 +1114,16 @@ public final class NativeOverviewWorkspaceModel {
         if filters != next { filters = next }
     }
 
-    private func unreadVersion(_ ref: ApplicationThreadRef, _ version: JSONText?) -> JSONText? {
-        guard let version, workspace.preferences.threadReadHistory.isUnread(ref, version: version) else { return nil }
-        return version
-    }
-
     private func unreadAgentVersion(_ ref: ApplicationThreadRef, _ thread: HarnessThread?) -> JSONText? {
-        guard let thread, thread.archived != true, !thread.isHiddenFromUser else { return nil }
-        return unreadVersion(ref, thread.bookmarkVersion)
+        let version = thread.flatMap { $0.archived == true || $0.isHiddenFromUser ? nil : $0.bookmarkVersion }
+        return workspace.preferences.threadReadHistory.unreadVersion(ref, version: version)
     }
 
     private func unreadApplicationVersion(_ item: NativeOverviewApplicationEntry) throws -> JSONText? {
         guard item.visible, !item.entry.archived,
               let plugin = try? workspace.plugins.applications.requireThread(item.entry.ref.typeID),
               let version = try plugin.bookmarkVersion?(item.entry.view) else { return nil }
-        return unreadVersion(item.entry.ref, version)
+        return workspace.preferences.threadReadHistory.unreadVersion(item.entry.ref, version: version)
     }
 
     func markRead(_ ref: ApplicationThreadRef, version: JSONText) throws {
@@ -1036,9 +1155,98 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     private func refreshUnreadIndicators() {
+        updateUnreadCounts()
+        if browsingUnread { reconcile(captureMutation: true, refreshSelection: false) }
+    }
+
+    private func updateUnreadCounts() {
         refreshFilterIndicators(filters)
         selectedFilter = matchingFilter(tag: selectedTag, scope: selectedScope, kind: tagSelection?.kind)
-        if browsingUnread { reconcile(captureMutation: true, refreshSelection: false) }
+    }
+
+    private func applyReceiptNames() -> Bool {
+        guard !matchedReceiptNames else { return false }
+        let confirmed = workspace.preferences.threadReadHistory.confirmedReads(in: unreadVersions, matching: receiptNames)
+        for ref in confirmed { unreadVersions.removeValue(forKey: ref) }
+        matchedReceiptNames = true
+        guard !confirmed.isEmpty else { return false }
+        updateUnreadCounts()
+        return true
+    }
+
+    private func refreshSharedReading() -> Bool {
+        let changed = applyReceiptNames()
+        requestSharedReading()
+        return browsingUnread ? changed : collectionRanksChanged
+    }
+
+    private func requestSharedReading() {
+        guard active else { return }
+        if sharedReadingTask != nil { sharedReadingRequested = true; return }
+        let history = workspace.preferences.threadReadHistory
+        var inputs = OverviewReadingInputs()
+        if !unreadVersions.isEmpty {
+            let file = OverviewReadingFile(history.directoryURL)
+            if file != checkedReadingInputs.receipts { inputs.receipts = file }
+        }
+        if browsingUnread {
+            let file = OverviewReadingFile(history.recentReadsURL)
+            if file != checkedReadingInputs.visits { inputs.visits = file }
+        }
+        if !applicationsByRef.isEmpty {
+            let file = OverviewReadingFile(workspace.preferences.stateURL)
+            if file != checkedReadingInputs.preferences { inputs.preferences = file }
+        }
+        guard !inputs.isEmpty else { return }
+        let authority = snapshotAuthority, catalog = workspace.catalog.installGeneration
+        let work = Task.detached(priority: .userInitiated) { [inputs] in inputs.load() }
+        sharedReadingTask = Task { [weak self] in
+            let result = await work.value
+            guard let self, !Task.isCancelled, self.active else { return }
+            self.sharedReadingTask = nil
+            let requested = self.sharedReadingRequested
+            self.sharedReadingRequested = false
+            guard self.snapshotAuthority == authority, self.workspace.catalog.installGeneration == catalog else {
+                self.requestSharedReading()
+                return
+            }
+            let stale = self.installSharedReading(result, inputs: inputs)
+            if requested || stale { self.requestSharedReading() }
+        }
+    }
+
+    private func installSharedReading(_ result: OverviewSharedReading, inputs: OverviewReadingInputs) -> Bool {
+        var stale = false, changed = false
+        if let file = inputs.receipts {
+            if !file.isCurrent { stale = true }
+            else if case .success(let names) = result.names {
+                checkedReadingInputs.receipts = file
+                if receiptNames != names { receiptNames = names; matchedReceiptNames = false }
+                changed = applyReceiptNames() && browsingUnread
+            }
+        }
+        if let file = inputs.visits {
+            if !file.isCurrent { stale = true }
+            else if case .success(let values) = result.visits {
+                checkedReadingInputs.visits = file
+                workspace.preferences.threadReadHistory.installRecentAgentReads(values)
+            }
+        }
+        if let file = inputs.preferences {
+            if !file.isCurrent { stale = true }
+            else if let reading = result.reading {
+                do {
+                    workspace.preferences.installReading(try reading.get())
+                    checkedReadingInputs.preferences = file
+                    changed = changed || collectionRanksChanged
+                } catch { workspace.report(error) }
+            }
+        }
+        if changed {
+            if presentationActive && facts.overviewVisible { reconcile(captureMutation: true, refreshSelection: false) }
+            else { presentationDirty = true }
+        }
+        return stale
     }
 
     func containsGlobalThread(_ id: JSONText) -> Bool { globalThreadIDs.contains(id) }
@@ -1083,6 +1291,7 @@ public final class NativeOverviewWorkspaceModel {
         }
         if groupCollections {
             try groupApplications(collection.applications, in: &entries)
+            projectedReadingRevision = workspace.preferences.collectionReadingRevision
         }
         return entries.map(\.item)
     }
@@ -1090,6 +1299,11 @@ public final class NativeOverviewWorkspaceModel {
     private func groupApplications(_ applications: [NativeOverviewApplicationEntry], in entries: inout [CardEntry]) throws {
         if projectedCollectionScene != browseSceneKey { collectionAgeSample = Date().timeIntervalSince1970 }
         projectedCollectionScene = browseSceneKey
+        if browsingUnread {
+            hasCollectionCandidates = false
+            collectionSources.removeAll()
+            return
+        }
         let now = collectionAgeSample
         var plans: [(group: NativeOverviewCollectionBudget, plugin: AnyApplicationThreadPlugin,
                      providesCardSurface: Bool, snapshots: [ApplicationOverviewSnapshot])] = []
@@ -1208,8 +1422,17 @@ public final class NativeOverviewWorkspaceModel {
     }
 
     public func stop() async {
+        applicationReadDeadline?.cancel()
+        sharedReadingTask?.cancel()
+        sharedReadingTask = nil
         active = false
-        collectionSources.removeAll(); collectionSelections.removeAll(); recentApplicationReading.removeAll()
+        if workspace.preferences.hasQueuedWrites {
+            // Preserve the final ordered close before the visit is torn down.
+            await withCheckedContinuation { continuation in
+                workspace.preferences.whenWritable { continuation.resume() }
+            }
+        }
+        collectionSources.removeAll(); collectionSelections.removeAll(); unsavedReading.removeAll()
         collectionReadingOwners.removeAll(); heldCollectionRanks.removeAll()
         applicationReadDeadline?.cancel(); applicationReadDeadline = nil
         applicationVisit = nil

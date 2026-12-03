@@ -25,7 +25,8 @@
     "agents": [{"id":"build","name":"Build","mode":"primary"}],
     "models": [
       {"provider":"local","id":"chat","name":"Chat","variants":[{"id":"medium"},{"id":"high"}],"input":["text"],"output":["text"]},
-      {"provider":"local","id":"review","name":"Review","variants":[{"id":"medium"},{"id":"high"}],"input":["text"],"output":["text"]}
+      {"provider":"local","id":"review","name":"Review","variants":[{"id":"medium"},{"id":"high"}],"input":["text"],"output":["text"]},
+      {"provider":"local","id":"base","name":"Base","variants":[],"input":["text"],"output":["text"]}
     ]
   }
 }

@@ -31,7 +31,7 @@ struct SetupConfigurationPanel: View {
                 profileFields(Binding(get: { fixture.hostProfiles[fixture.host]! }, set: {
                     fixture.hostProfiles[fixture.host] = $0
                 }), agent: fixture.host).padding(.top, 12)
-            ) }, onCoordinatorFrame: { _, _ in }, onCloseRequest: {}, presentation: .compact)
+            ) }, onCoordinatorFrame: { _, _ in }, presentation: .compact)
             .environment(\.nativeSettingsFormPage, true)
             .environment(\.nativeSettingsInteractions, fixture.mapInteractions)
             .environment(\.nativeSettingsInteractionContext, fixture.mapContext)

@@ -327,6 +327,17 @@ public struct NativeThreadOpeningContent: View {
 struct NativeThreadHeading: View {
     let title: String
     let emoji: String
+
+    static func emojiText(_ emoji: String) -> some View {
+        Text(emoji).font(.system(size: 44))
+    }
+
+    static func titleText(_ title: String) -> some View {
+        Text(title).font(NativeTypography.inter(size: 40, weight: 650))
+            .tracking(-0.8).lineLimit(2).truncationMode(.tail)
+            .foregroundStyle(NativePalette.thread.inkStrong.swiftUI)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             NativeThreadHeadingInk(text: emoji, element: "emoji")
@@ -345,7 +356,7 @@ private struct NativeThreadHeadingInk: View {
     var titleInk: NativeThreadTitleInkCapture? = nil
     var body: some View {
         if element == "emoji" {
-            Text(text).font(.system(size: 44))
+            NativeThreadHeading.emojiText(text)
         } else {
             NativeThreadTitle(text: text, inkCapture: titleInk)
         }

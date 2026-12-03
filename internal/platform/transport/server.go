@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
+	"github.com/hupao-creator/Chief/internal/platform/diagnostics"
 	"github.com/hupao-creator/Chief/internal/platform/profile"
 )
 
@@ -170,6 +171,9 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost && path == "/commands/receipt" {
+		if token := r.Header.Get(diagnostics.TraceHeader); token != "" {
+			r = r.WithContext(diagnostics.WithTrace(r.Context(), token))
+		}
 		s.serveReceiptQuery(w, r)
 		return
 	}
@@ -219,6 +223,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	overviewEndpoint := path == "/overview/context" || path == "/overview/ack" || path == "/overview/claim"
 	contentEndpoint := path == "/thread-content/subscription"
+	voiceEndpoint := path == "/voice/global"
 	channel := ""
 	if strings.HasPrefix(path, "/invoke/") {
 		encoded := strings.TrimPrefix(path, "/invoke/")
@@ -226,7 +231,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			channel, _ = url.PathUnescape(encoded)
 		}
 	}
-	if r.Method != http.MethodPost || (!overviewEndpoint && !contentEndpoint && (channel == "" || !s.host.HasChannel(channel))) {
+	if r.Method != http.MethodPost || (!voiceEndpoint && !overviewEndpoint && !contentEndpoint && (channel == "" || !s.host.HasChannel(channel))) {
 		s.send(w, 404, resultFailure(model.NewError("UNKNOWN_COMMAND", "Unknown runtime command")))
 		return
 	}
@@ -257,6 +262,9 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if overviewEndpoint || contentEndpoint {
 		limit = MaxOverviewBytes
 	}
+	if voiceEndpoint {
+		limit = 256 * 1024
+	}
 	body, err := s.readBody(r, limit, &reserved)
 	if err != nil {
 		s.send(w, 400, resultFailure(err))
@@ -266,8 +274,15 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.send(w, 503, resultFailure(model.NewError("SERVICE_STOPPING", "Runtime is stopping")))
 		return
 	}
+	if trace := r.Header.Get(diagnostics.TraceHeader); trace != "" || voiceEndpoint {
+		r = r.WithContext(diagnostics.WithTrace(r.Context(), trace))
+	}
+	if voiceEndpoint {
+		s.voice(w, r, body)
+		return
+	}
 	if contentEndpoint {
-		err = s.content.update(body)
+		err = s.content.update(r.Context(), body)
 		if err != nil {
 			s.send(w, 400, resultFailure(err))
 		} else {

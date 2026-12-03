@@ -90,6 +90,8 @@ row's vertical padding. **Advanced options** starts collapsed, and
 conditional fields only occupy space while visible.
 In Simplified Chinese, the independent OpenCode form labels the variant picker
 “思考强度”.
+When the selected model offers only **Default configuration**, the independent
+OpenCode editor records that choice in the draft for confirmation.
 See the [form spacing replay](../../../../../tools/e2e/README.md#onboarding-agent-configuration-form-spacing).
 
 Tag and Super Thread share Settings' Agent off, Use Chief and Configure separately
@@ -101,7 +103,7 @@ pending backend work are retained.
 The Tag SpriteKit and Report SwiftUI sequences are abstract capability examples,
 shared with Settings through `NativeRoleConfigurationPanel` and with the visual
 demo. Each configuration step opens with its role title. Each mounted Tag
-or Super Thread page plays once with the discovered Harness logos and retains
+or Super Thread page plays once with the discovered Harness logos eligible for that role and retains
 its completed composition. When OpenCode is available, the Tag animation uses its
 plugin logo for Improve search, Update dev docs and Explore shortcuts in both
 the scattered and grouped cards. Settings uses the same behavior

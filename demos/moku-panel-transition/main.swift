@@ -133,9 +133,12 @@ private struct Surface: View {
             threadID: model.thread ? "fixture-agent" : nil,
             threadHarness: model.collapseCapture || (model.agentEntranceCapture && model.thread) ? model.harness : nil,
             mode: model.running ? .running : .idle, running: model.running, talk: model.talk,
-            loadMentionDirectories: { ["Chief", "Design", "Research"].map {
-                NativeComposerDirectory(name: JSONText($0), path: JSONText("/fixture/" + $0))
-            } }, onSend: { submission in
+            loadMentionDirectories: {
+                model.sendReplay?.directoryCatalogVisits += 1
+                return ["Chief", "Design", "Research"].map {
+                    NativeComposerDirectory(name: JSONText($0), path: JSONText("/fixture/" + $0))
+                }
+            }, onSend: { submission in
                 if let replay = model.sendReplay { try await replay.receive(submission) }
                 else { model.status = "已模拟发送 · 未调用模型或 Runtime" }
             },
@@ -252,6 +255,11 @@ private struct Controls: View {
                 model.sendReplay = replay
                 model.draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }),
                     persistence: replay.persistence)
+                // Mount the pinned editor directly. An Overview editor can be
+                // detached between two native events during the route handoff.
+                model.scene.readingPanelVisible = true
+                model.scene.overviewVisible = false
+                model.scene.setComposerContext(model.draft, opensInput: true, keepsInputOpen: true, autofocus: false)
             } else {
                 model.thread = false
                 model.running = false
@@ -273,7 +281,7 @@ private struct Controls: View {
             Task {
                 do {
                     if let replay = model.sendReplay {
-                        try await replay.run(window: window, scene: model.scene, draft: model.draft)
+                        try await replay.run(window: window, draft: model.draft, scene: model.scene)
                     } else {
                         try await captureCollapse(window: window, scene: model.scene, selectExecution: {
                             model.scene.setComposerContext(model.draft, opensInput: true, keepsInputOpen: true,
@@ -441,7 +449,7 @@ private struct Controls: View {
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         model.scene.toggleInput(focusOnOpening: true)
         try await Task.sleep(for: .milliseconds(700))
-        let movie = try await DockMovieCapture(window: panel, folder: model.reducedMotion ? "control-ink-reduced" : "control-ink")
+        let movie = try await DockMovieCapture(window: panel, folder: model.reducedMotion ? "control-ink-reduced" : "control-ink", continuousSamples: true)
         let start = CACurrentMediaTime()
         var events: [[String: Any]] = []
         func mark(_ event: String) {
@@ -489,7 +497,10 @@ private struct Controls: View {
         }
         mark("dispatching")
         dispatch("first", nil)
-        try await pause(700)
+        // The first notice expands the shell. Capture the pending label at its
+        // settled pixel position before measuring a change inside the same seat.
+        let spring = Spring.smooth(duration: NativeMokuCapsuleLayout.overviewExpansionDuration)
+        try await Task.sleep(for: .seconds(spring.settlingDuration + 0.25))
         mark("started")
         dispatch("first", .object(["ok": .bool(true), "threadId": .text("fixture")]))
         try await pause(400)

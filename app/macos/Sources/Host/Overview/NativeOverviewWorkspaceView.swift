@@ -43,7 +43,6 @@ public struct NativeOverviewWorkspaceView: View {
     public var readingMotion: NativeReadingPageMotion?
     public var landing: Bool
     @Environment(\.nativeCanvasInputRegions) private var sharedInputRegions
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var localInputRegions = NativeCanvasInputRegions()
     @State private var callbackStore: NativeOverviewWorkspaceCallbackStore
     private var inputRegions: NativeCanvasInputRegions { sharedInputRegions ?? localInputRegions }
@@ -63,10 +62,7 @@ public struct NativeOverviewWorkspaceView: View {
             let hasFilters = !filters.isEmpty
             let viewport = Self.viewport(in: geometry.size, hasFilters: hasFilters,
                                          hasDock: model.workspace.catalog.hasMoku)
-            let railEdgeInset = min(12, geometry.size.width * 0.015)
-            let railWidth = model.isTopSemanticSelected ? geometry.size.width / 2 - railEdgeInset
-                : geometry.size.width * 0.15 * OverviewTagMetrics.tagScale
-            let headerBottom = OverviewTagMetrics.headerBottom(in: geometry.size, hasFilters: !landing && hasFilters)
+            let headerBottom = NativeOverviewChrome.headerBottom(in: geometry.size, hasFilters: !landing && hasFilters)
             // The last card can make the Dock switch to landing before the
             // canvas admits its empty layout. Keep that exit drawable while
             // landing and its input take over immediately.
@@ -96,7 +92,22 @@ public struct NativeOverviewWorkspaceView: View {
                     .accessibilityHidden(landing)
                 if !landing && model.showsEmptyState {
                     switch model.statusFilter {
-                    case .running, .unread, .completed:
+                    case .running, .unread:
+                        let rail = NativeOverviewChrome.railGeometry(
+                            viewportWidth: geometry.size.width, topSemantic: model.isTopSemanticSelected)
+                        let sideInset = model.railChoices.isEmpty ? 16 : rail.maximumWidth + rail.inset + 12
+                        let recent = NativeOverviewRecentThreadList(
+                            title: model.statusFilter == .running
+                                ? locale.text("最近完成", "Recently completed") : locale.text("最近阅读", "Recently read"),
+                            threads: model.recentStatusThreads) { id in
+                                guard model.containsGlobalThread(id) else { return }
+                                callbackStore.current.openThread(id, nil)
+                            }
+                        NativeOverviewStatusEmptyState(title: emptyTitle, recent: recent,
+                            recentInsets: EdgeInsets(top: headerBottom, leading: sideInset,
+                                                    bottom: viewport.bottomReservedHeight, trailing: sideInset),
+                            recentInteractive: !interactionPaused && chromeVisible)
+                    case .completed:
                         NativeOverviewStatusEmptyState(title: emptyTitle)
                     case .all:
                         NativeOverviewEmptyState(title: emptyTitle, detail: locale.text("切换标签筛选以查看其他 Thread。", "Switch tag filters to see other threads."))
@@ -128,11 +139,10 @@ public struct NativeOverviewWorkspaceView: View {
             }
             .overlay(alignment: .leading) {
                 if !landing {
-                    NativeOverviewTagRail(choices: model.railChoices, selectedID: model.selectedRailID,
-                        maximumWidth: min(OverviewTagMetrics.railMaximumWidth, railWidth),
+                    NativeOverviewChrome.rail(choices: model.railChoices, selectedID: model.selectedRailID,
+                        viewportWidth: geometry.size.width, topSemantic: model.isTopSemanticSelected,
                         strings: chromeStrings, onSelect: model.selectRailChoice, onClearUnread: model.clearUnread(inTag:),
                         interactions: model.chromeInteractions)
-                        .padding(.leading, railEdgeInset)
                         .modifier(chromePresentation(edge: .leading))
                         .modifier(StartupSkilletChrome())
                 }
@@ -157,8 +167,7 @@ public struct NativeOverviewWorkspaceView: View {
             }
             .onChange(of: geometry.size, initial: true) { _, size in model.setCollectionWindowSize(size) }
         }
-        .coordinateSpace(name: OverviewTagActivityIndicator.Space.workspace)
-        .environment(\.overviewTagActivityVisible, chromeVisible && !landing && model.facts.overviewVisible
+        .nativeOverviewActivity(visible: chromeVisible && !landing && model.facts.overviewVisible
             && model.facts.documentVisible && !model.facts.settingsOpen)
         .environment(\.nativeCanvasInputRegions, inputRegions)
         .environment(\.locale, Locale(identifier: locale.rawValue))
@@ -167,11 +176,10 @@ public struct NativeOverviewWorkspaceView: View {
     }
 
     private func chromePresentation(edge: Edge) -> some ViewModifier {
-        OverviewChromePresentation(edge: edge, interactive: chromeVisible, travel: readingMotion?.parentTravel,
-                                   reduceMotion: reduceMotion)
+        OverviewChromePresentation(edge: edge, interactive: chromeVisible, travel: readingMotion?.parentTravel)
     }
 
-    static func viewport(in size: CGSize, hasFilters: Bool, hasDock: Bool) -> NativeOverviewViewport {
+    public static func viewport(in size: CGSize, hasFilters: Bool, hasDock: Bool) -> NativeOverviewViewport {
         // Visibility probes measure the persistent header and idle Dock extents.
         let dock = NativeMokuCapsuleLayout.idleSurface(in: CGRect(origin: .zero, size: size))
         return .init(width: size.width, height: size.height,
@@ -189,34 +197,18 @@ public struct NativeOverviewWorkspaceView: View {
         }
         return locale.text("没有 \(model.selectedFilter?.tag ?? model.selectedTag) 会话", "No \(model.selectedFilter?.tag ?? model.selectedTag) conversations")
     }
-    private var chromeStrings: NativeOverviewChromeStrings {
-        var strings = NativeOverviewChromeStrings()
-        if locale == .english {
-            strings.settings = "Settings"; strings.restart = "Restart development app"; strings.actions = "Overview actions"
-            strings.runningOnly = "Running"
-            strings.unreadOnly = "Unread"
-            strings.allStatuses = "All statuses"
-            strings.completedOnly = "Completed"
-            strings.statusFilter = "Filter by status"
-            strings.filter = "Filter by tag"
-            strings.containsActiveTasks = "Contains active tasks"
-            strings.unread = "unread"
-            strings.clearUnread = "Mark all in tag as read"
-        }
-        return strings
-    }
+    private var chromeStrings: NativeOverviewChromeStrings { .init(locale: locale) }
 }
 
 private struct OverviewChromePresentation: ViewModifier {
     let edge: Edge
     let interactive: Bool
     let travel: NativeReadingPageMotion.ParentTravel?
-    let reduceMotion: Bool
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: travel == nil || reduceMotion)) { _ in
+        TimelineView(.animation(paused: travel == nil)) { _ in
             let position = travel?.visibility(at: CACurrentMediaTime()) ?? (interactive ? 1 : 0)
-            let offset = reduceMotion ? 0 : 16 * (position - 1)
+            let offset = 16 * (position - 1)
             content.geometryGroup()
                 .offset(x: edge == .leading ? offset : 0, y: edge == .top ? offset : 0)
                 // The reading stack already fades its entire parent during travel.
@@ -236,12 +228,10 @@ private struct NativeOverviewWorkspaceCard: View {
     @State private var lifetime = PluginLifetime()
     @State private var error: String?
     @State private var archivePending = false
-    @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let completedOnly = model.statusFilter == .completed
         Group {
             switch model.snapshot(for: item) {
             case .harness(let snapshot):
@@ -262,11 +252,9 @@ private struct NativeOverviewWorkspaceCard: View {
                     .accessibilityLabel(thread.title.string)
                     .contentShape(RoundedRectangle(cornerRadius: 22))
                     .onTapGesture { open(thread.id) }
-                    .focusable()
-                    .focused($focused)
-                    .focusEffectDisabled()
-                    .onKeyPress(.return) { open(thread.id); return .handled }
-                    .onKeyPress(keys: [.leftArrow, .rightArrow], action: model.canvasState.scrollWithArrow)
+                    .nativeNumberTarget(.overview, id: item.id, title: thread.title.string, available: {
+                        !archivePending && model.canvasState.allowsActivation(cardID: item.id)
+                    }) { open(thread.id) }
                     .accessibilityAction(named: Text(model.workspace.locale.text("打开会话", "Open conversation"))) { open(thread.id) }
             case .application(let plugin, let snapshot):
                 applicationCard(plugin: plugin, snapshot: snapshot)
@@ -279,14 +267,6 @@ private struct NativeOverviewWorkspaceCard: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay {
-            if completedOnly && focused {
-                RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
-                    .strokeBorder(NativePalette.overview.accent.swiftUI, lineWidth: 2)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
         .background {
             if let request = model.readingSource, model.visibleCardID(for: request.member) == item.id,
                model.sourceCardID(for: request.member) == nil {
@@ -372,11 +352,15 @@ private struct NativeOverviewWorkspaceCard: View {
                     guard model.canvasState.allowsActivation(cardID: item.id) else { return }
                     provided.openExecution(reference)
                 })
-            return try AnyView(snapshot.card(context: context, openThread: {
+            let open = {
                 guard plugin.hasDetail, model.canvasState.allowsActivation(cardID: item.id) else { return }
                 callbacks.current.openApplication(snapshot.entry.ref, nil)
                 Task { await model.recordUserAction(kind: "open-thread", thread: snapshot.entry.ref) }
-            }).environment(\.threadCardCloudAnimationsEnabled,
+            }
+            return try AnyView(snapshot.card(context: context, openThread: open)
+                .nativeNumberTarget(.overview, id: item.id, title: snapshot.entry.title.string, available: {
+                    plugin.hasDetail && model.canvasState.allowsActivation(cardID: item.id)
+                }, open: open).environment(\.threadCardCloudAnimationsEnabled,
                 model.presentationActive && model.facts.focused && model.facts.overviewVisible
                     && model.facts.documentVisible && !model.facts.settingsOpen))
         } catch {
@@ -385,5 +369,13 @@ private struct NativeOverviewWorkspaceCard: View {
                 Text(error.localizedDescription).font(NativeTypography.inter(size: 11)).foregroundStyle(NativePalette.overview.danger.swiftUI)
             }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         }
+    }
+}
+
+
+public extension View {
+    func nativeOverviewActivity(visible: Bool) -> some View {
+        coordinateSpace(name: OverviewTagActivityIndicator.Space.workspace)
+            .environment(\.overviewTagActivityVisible, visible)
     }
 }

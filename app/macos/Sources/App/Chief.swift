@@ -14,6 +14,14 @@ import SwiftUI
 struct Chief {
     static func main() {
         let arguments = CommandLine.arguments
+        if Array(arguments.dropFirst()) == ["--check-packaged-linkage"] {
+            print("Chief loaded its packaged dependencies.")
+            return
+        }
+        if Bundle.main.bundleIdentifier == "com.mokusei.desktop.demo" || arguments.dropFirst().contains("--demo") {
+            DemoApp.main()
+            return
+        }
         if arguments.count == 4, arguments[1] == "--finish-runtime", arguments[2].hasPrefix("/") {
             Task.detached {
                 await NativeRuntimeExitCleanup.finish(directory: URL(fileURLWithPath: arguments[2]), epoch: arguments[3])
@@ -45,18 +53,23 @@ private struct WorkspaceApp: App {
         .commands {
             NativeWorkspaceCommands(locale: session.locale)
             CommandGroup(replacing: .help) {
+                Button(session.locale.text("打开演示工作区", "Open Demo Workspace")) {
+                    Task {
+                        do { try await DemoApp.open() }
+                        catch { session.error = error.localizedDescription }
+                    }
+                }
                 Link(session.locale.text("Chief 使用指南（英文）", "Chief User Guide"),
                      destination: URL(string: "https://github.com/hupao-creator/Chief/blob/main/docs/README.md")!)
-                    .keyboardShortcut("?")
             }
             CommandGroup(replacing: .appTermination) {
-                Button(session.locale.text("退出", "Quit")) { session.quit() }.keyboardShortcut("q").disabled(session.resetting)
+                Button(session.locale.text("退出", "Quit")) { session.quit() }.disabled(session.resetting)
             }
             CommandGroup(after: .toolbar) {
-                Button(session.locale.text("重新载入", "Reload")) { session.performWebCommand("chiefReloadFocusedWebContent:") { session.reload() } }.keyboardShortcut("r").disabled(session.busy)
-                Button(session.locale.text("实际大小", "Actual Size")) { session.performWebCommand("chiefResetFocusedWebContentZoom:") }.keyboardShortcut("0")
-                Button(session.locale.text("放大", "Zoom In")) { session.performWebCommand("chiefZoomInFocusedWebContent:") }.keyboardShortcut("+")
-                Button(session.locale.text("缩小", "Zoom Out")) { session.performWebCommand("chiefZoomOutFocusedWebContent:") }.keyboardShortcut("-")
+                Button(session.locale.text("重新载入", "Reload")) { session.performWebCommand("chiefReloadFocusedWebContent:") { session.reload() } }.disabled(session.busy)
+                Button(session.locale.text("实际大小", "Actual Size")) { session.performWebCommand("chiefResetFocusedWebContentZoom:") }
+                Button(session.locale.text("放大", "Zoom In")) { session.performWebCommand("chiefZoomInFocusedWebContent:") }
+                Button(session.locale.text("缩小", "Zoom Out")) { session.performWebCommand("chiefZoomOutFocusedWebContent:") }
             }
         }
     }

@@ -1,5 +1,6 @@
 import ChiefCore
 import ChiefPluginAPI
+import ChiefPluginUI
 import Foundation
 
 /// Public audit data only. A tool result acknowledges delivery; its arguments
@@ -10,17 +11,30 @@ public struct NativeMokuTalkMessage: Equatable, Sendable, Identifiable {
 
     public let id: JSONText
     public let text: String
-    let content: NativeMokuTalkText
+    let content: NativeMessageText
+    let failure: NativeMokuFailure?
     public let dispatch: NativeMokuDispatch?
 
     public init(id: JSONText, text: String, dispatch: NativeMokuDispatch? = nil) {
-        self.id = id; self.text = text; self.dispatch = dispatch
-        content = NativeMokuTalkText(text)
+        self.id = id; self.text = text; self.dispatch = dispatch; self.failure = nil
+        content = NativeMessageText(text)
+    }
+
+    private init(id: JSONText, failure: NativeMokuFailure) {
+        self.id = id; self.failure = failure; self.dispatch = nil
+        text = failure.text(chinese: true); content = NativeMessageText(text)
     }
 
     public static func latest(in thread: HarnessThread?) -> Self? {
-        guard let thread, thread.moku == true, let execution = thread.observation.latestExecution else { return nil }
-        for item in (thread.transcript?.arrayValue ?? []).reversed() where item["executionId"] == .string(execution.executionID) {
+        guard let thread, thread.moku == true else { return nil }
+        let execution = thread.observation.latestExecution
+        for item in (thread.transcript?.arrayValue ?? []).reversed() {
+            if item["type"] == .string("chief-failure"), case .string(let id) = item["id"],
+               let failure = NativeMokuFailure(item, owner: thread.id, id: id),
+               item["executionId"] == .string("") || item["executionId"] == execution.map({ .string($0.executionID) }) {
+                return Self(id: JSONText(thread.id.string + "/" + id.string), failure: failure)
+            }
+            guard let execution, item["executionId"] == .string(execution.executionID) else { continue }
             if let message = project(item, thread: thread, execution: execution) { return message }
         }
         return nil
@@ -49,46 +63,6 @@ public struct NativeMokuTalkMessage: Equatable, Sendable, Identifiable {
              0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
         default: false
         }
-    }
-}
-
-/// Talk is literal text with one inline link format. Leave unsupported markup
-/// and malformed destinations visible, including their original punctuation.
-struct NativeMokuTalkText: Equatable, Sendable {
-    enum Part: Equatable, Sendable {
-        case text(String)
-        case link(label: String?, url: URL, reference: ApplicationExecutionRef)
-    }
-    let parts: [Part]
-    var hasLinks: Bool { parts.contains { if case .link = $0 { true } else { false } } }
-
-    private static let links = try! NSRegularExpression(
-        pattern: #"\[([^\]\n]+)\]\(((?:chief|mokusei)://[^\s()]+)\)|(?:chief|mokusei)://[^\s<>()\[\]"“”‘’（），。！？；、：《》「」『』【】,;]+"#,
-        options: .caseInsensitive)
-
-    init(_ source: String) {
-        guard source.contains("://") else { parts = []; return }
-        var output = [Part]()
-        var start = source.startIndex
-        for match in Self.links.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
-            guard let range = Range(match.range, in: source) else { continue }
-            let label = Range(match.range(at: 1), in: source)
-            let urlRange = Range(match.range(at: 2), in: source) ?? range
-            var end = urlRange.upperBound
-            if label == nil {
-                while end > urlRange.lowerBound, ".,;:!?".contains(source[source.index(before: end)]) {
-                    end = source.index(before: end)
-                }
-            }
-            let destination = source[urlRange.lowerBound..<end]
-            guard let url = URL(string: String(destination), encodingInvalidCharacters: false),
-                  let reference = ApplicationExecutionLink.parse(url) else { continue }
-            if start < range.lowerBound { output.append(.text(String(source[start..<range.lowerBound]))) }
-            output.append(.link(label: label.map { String(source[$0]) }, url: url, reference: reference))
-            start = label == nil ? end : range.upperBound
-        }
-        if start < source.endIndex { output.append(.text(String(source[start...]))) }
-        parts = output
     }
 }
 
@@ -128,7 +102,7 @@ public struct NativeMokuTalkState: Equatable {
         presented = value && message != nil
         // Start only on actual presentation. Same-operation result updates and
         // repeated view callbacks must retain the original lease.
-        if presented, deadline == nil {
+        if presented, deadline == nil, message?.failure == nil {
             deadline = now.advanced(by: .seconds(message?.dispatch != nil ? 10 : 60))
         }
     }

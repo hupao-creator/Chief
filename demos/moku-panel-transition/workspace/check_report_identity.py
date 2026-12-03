@@ -156,12 +156,6 @@ def check(directory, reduced):
     def segment(first, last):
         return [r for r in rows if events[first]["seconds"] <= r["pts"] < events[last]["seconds"]]
     opened, closed = segment(0, 1), segment(1, 2)
-    if reduced:
-        widths = [r["width"] for r in opened + closed]
-        passed = (faces(opened) == ["eyes", "logo"] and faces(closed) == ["logo", "eyes"]
-                  and all(w < 345 or w > 995 for w in widths)
-                  and all(r["height"] >= 22 for r in opened + closed if r["face"] == "logo"))
-        return dict(passed=passed, widthsPx=sorted(set(widths)))
     opening = compare(opened, "eyes", "logo")
     # The mark finishes face-on before the editor expands and stays upright
     # through the settled hold preceding Close.
@@ -184,6 +178,7 @@ def check(directory, reduced):
     asymmetry = max(abs(a["edgeToFullMS"] - b["edgeToFullMS"])
                     for a, b in zip(opening["legs"], reversed(closing["legs"])))
     return dict(passed=opening["passed"] and aligned and closing["passed"] and upright_fold and stationary and reversed_midturn and asymmetry <= 85,
+                reduceMotion=reduced,
                 expandedLogoUpright=aligned, uprightFold=upright_fold, stationaryTurn=stationary,
                 opening=opening, closing=closing, closingEdgeWidthPx=edge_row["width"], maxLegDifferenceMS=asymmetry,
                 interruptedSequence=sequence, interruptedEyeHeightsPt=[r["height"] for r in eyes])

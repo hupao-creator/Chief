@@ -94,18 +94,16 @@ func (m *Manager) ValidateThread(ctx context.Context, t model.ThreadRecord) erro
 	return nil
 }
 func (m *Manager) Observe(ctx context.Context, t model.ThreadRecord, expected *Observation) (*Observation, error) {
-	if err := m.validatePaths(ctx, t); err != nil {
-		return nil, err
-	}
+	epoch := m.observationEpoch.Load()
 	var previous observationAuthority
 	if expected != nil {
-		m.mu.Lock()
-		ok := expected.manager == m && expected.epoch == m.observationEpoch
 		previous = expected.authority
-		m.mu.Unlock()
-		if !ok || previous.ThreadID != t.ID || previous.BaseCwd != t.Cwd || (previous.Managed != nil) != (t.Worktree != nil) {
+		if expected.manager != m || expected.epoch != epoch || expected.released.Load() || previous.ThreadID != t.ID || previous.BaseCwd != t.Cwd || (previous.Managed != nil) != (t.Worktree != nil) {
 			return nil, errors.New("thread workspace observation expired")
 		}
+	}
+	if err := m.validatePaths(ctx, t); err != nil {
+		return nil, err
 	}
 	cwd := t.Cwd
 	var managed *Validation
@@ -120,6 +118,9 @@ func (m *Manager) Observe(ctx context.Context, t model.ThreadRecord, expected *O
 		if err != nil {
 			return nil, err
 		}
+		if previous.Managed != nil && previous.Managed.HeadRef != v.HeadRef {
+			return nil, errors.New("managed checkout Git state changed during observation")
+		}
 		managed = &v
 		cwd = v.Cwd
 		if cwd != t.Worktree.Cwd {
@@ -129,17 +130,16 @@ func (m *Manager) Observe(ctx context.Context, t model.ThreadRecord, expected *O
 	if expected != nil && expected.Cwd != cwd {
 		return nil, errors.New("observed execution directory changed")
 	}
-	m.mu.Lock()
-	observation := &Observation{Cwd: cwd, manager: m, epoch: m.observationEpoch, authority: observationAuthority{t.ID, t.Cwd, managed}}
-	m.mu.Unlock()
-	return observation, ctx.Err()
+	// Reset or release may race path inspection and managed Git validation.
+	if epoch != m.observationEpoch.Load() || (expected != nil && expected.released.Load()) {
+		return nil, errors.New("thread workspace observation expired")
+	}
+	return &Observation{Cwd: cwd, manager: m, epoch: epoch, authority: observationAuthority{t.ID, t.Cwd, managed}}, ctx.Err()
 }
 func (m *Manager) ReleaseObservation(observation *Observation) {
-	m.mu.Lock()
 	if observation != nil && observation.manager == m {
-		observation.manager = nil
+		observation.released.Store(true)
 	}
-	m.mu.Unlock()
 }
 func (m *Manager) CreateTemporary(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {

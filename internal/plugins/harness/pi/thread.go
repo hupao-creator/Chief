@@ -491,7 +491,7 @@ func prepareInput(ctx context.Context, request plugin.SendRequest) (PromptInput,
 		contextPieces = append(contextPieces, entry.Content)
 	}
 	message := strings.Join(append(contextPieces, pieces...), "\n\n")
-	if strings.HasPrefix(strings.TrimSpace(message), "/") {
+	if strings.HasPrefix(strings.TrimSpace(strings.Join(pieces, "\n\n")), "/") {
 		return PromptInput{}, "", errors.New("Pi slash commands unsupported in Threads; send a natural-language task")
 	}
 	if len(request.Input.Annotations) == 0 {

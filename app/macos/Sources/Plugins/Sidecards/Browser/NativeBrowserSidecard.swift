@@ -72,45 +72,74 @@ final class BrowserDocumentZoomMemory: NSObject {
 
 @MainActor @Observable
 final class BrowserAnnotationDraft {
+    static let batchLimit = 20
     var requestedURL: URL?
     var pending: [BrowserPendingAnnotation] = []
     var supplementalText = ""
     var sending = false
     var sendError = ""
-    var submitted: [JSONText: BrowserSubmittedAnnotations] = [:]
+    @ObservationIgnored private(set) var submitted: [BrowserSubmittedAnnotations] = []
     private(set) var latestExecution: PublicExecution?
     private var observedRevision = -1
     @ObservationIgnored private var receiptOutcomes: [JSONText: PublicExecution.Status]?
 
-    func beginReceipt() {
+    func beginReceipt(in context: SidecardContext) {
         // The receipt's execution is unknown until send returns. Keep terminal
         // observations only across that await, including presentation replacement.
         receiptOutcomes = [:]
+        observe(context)
     }
 
-    @discardableResult
-    func finishReceipt(for executionID: JSONText? = nil) -> PublicExecution.Status? {
-        defer { receiptOutcomes = nil }
-        guard let executionID else { return nil }
+    func outcome(for executionID: JSONText) -> PublicExecution.Status? {
         let latest = latestExecution?.executionID == executionID ? latestExecution?.status : nil
         return receiptOutcomes?[executionID] ?? latest
     }
 
-    func observe(_ thread: HarnessThread) {
-        guard thread.revision >= observedRevision else { return }
-        observedRevision = thread.revision
-        latestExecution = thread.observation.latestExecution
-        guard let execution = latestExecution else { return }
-        switch execution.status {
-        case .running, .waitingForUser: return
-        case .completed, .failed, .interrupted:
-            receiptOutcomes?[execution.executionID] = execution.status
+    func finishReceipt() {
+        if let receiptOutcomes { settle(receiptOutcomes) }
+        receiptOutcomes = nil
+    }
+
+    func hold(_ batch: [BrowserPendingAnnotation], text: String, for executionID: JSONText) {
+        guard !batch.isEmpty || !text.isEmpty else { return }
+        submitted.append(BrowserSubmittedAnnotations(executionID: executionID, batch: batch, text: text))
+    }
+
+    func observe(_ context: SidecardContext) {
+        let thread = context.thread
+        if thread.revision >= observedRevision {
+            observedRevision = thread.revision
+            latestExecution = thread.observation.latestExecution
         }
-        guard let delivery = submitted.removeValue(forKey: execution.executionID), execution.status != .completed else { return }
-        let ids = Set(pending.map(\.id))
-        pending = delivery.batch.filter { !ids.contains($0.id) } + pending
-        supplementalText = [delivery.text, supplementalText].filter { !$0.isEmpty }.joined(separator: " ")
-        sendError = execution.status == .failed ? "执行失败，批注已恢复。可以重试，或仅发送文字。" : "执行已停止，批注已恢复。"
+        guard receiptOutcomes != nil || !submitted.isEmpty else { return }
+        // The manifest still identifies the original execution after a
+        // successor has replaced it in the catalog.
+        let index = context.conversationIndex
+        var statuses = index?.threadID == thread.id ? index?.executionStatuses ?? [:] : [:]
+        if let latestExecution, latestExecution.status.isTerminal, statuses[latestExecution.id] != latestExecution.status {
+            statuses[latestExecution.id] = latestExecution.status
+        }
+        if receiptOutcomes != nil {
+            // The in-flight send may share an execution with an earlier batch.
+            // Settle only after the send consumes its exact editable input.
+            for (id, status) in statuses where status.isTerminal { receiptOutcomes?[id] = status }
+        } else { settle(statuses) }
+    }
+
+    private func settle(_ outcomes: [JSONText: PublicExecution.Status]) {
+        guard !submitted.isEmpty else { return }
+        var restored: [BrowserSubmittedAnnotations] = []
+        var lastFailure: PublicExecution.Status?
+        submitted.removeAll { delivery in
+            guard let status = outcomes[delivery.executionID], status.isTerminal else { return false }
+            if status != .completed { restored.append(delivery); lastFailure = status }
+            return true
+        }
+        guard let lastFailure else { return }
+        var ids = Set(pending.map(\.id))
+        pending = restored.flatMap(\.batch).filter { ids.insert($0.id).inserted } + pending
+        supplementalText = (restored.map(\.text) + [supplementalText]).filter { !$0.isEmpty }.joined(separator: " ")
+        sendError = lastFailure == .failed ? "执行失败，批注已恢复。可以重试，或仅发送文字。" : "执行已停止，批注已恢复。"
     }
 }
 
@@ -149,7 +178,7 @@ public final class BrowserSidecardPresentation {
     init(context: SidecardContext, lifetime: PluginLifetime) {
         self.context = context
         draft = BrowserRunSessions.annotationDraft(for: context)
-        draft.observe(context.thread)
+        draft.observe(context)
         context.onIntent(lifetime: lifetime) { [weak self] intent in
             guard let self, case let .openURL(raw) = intent.kind,
                   let url = BrowserURL.destination(raw.string) else { return false }
@@ -161,16 +190,17 @@ public final class BrowserSidecardPresentation {
     }
 
     var annotationDisabled: Bool {
-        sending || pending.count >= 20 || context.executionDisabled
+        sending || pending.count >= BrowserAnnotationDraft.batchLimit || context.executionDisabled
             || BrowserURL.absolute(session?.url ?? "") == nil
     }
     var canSend: Bool {
         !context.executionDisabled && !sending && session?.annotating != true && (!supplementalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pending.isEmpty)
-            && pending.allSatisfy { !$0.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            && pending.prefix(BrowserAnnotationDraft.batchLimit).allSatisfy { !$0.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
     var nativeHidden: Bool { released || context.suppressed || context.transitioning || !context.expanded || session?.error != nil }
 
     func update(_ next: SidecardContext) {
+        guard !released else { return }
         if context.thread.id != next.thread.id || context.draftStorageDirectory?.standardizedFileURL != next.draftStorageDirectory?.standardizedFileURL {
             // A retained presentation must never deliver an old page callback or
             // screenshot into another host even when thread identifiers collide.
@@ -188,7 +218,7 @@ public final class BrowserSidecardPresentation {
         }
         // Immediate native visibility is also applied before SwiftUI reconciliation.
         session?.setSuppressed(nativeHidden)
-        draft.observe(next.thread)
+        draft.observe(next)
     }
 
     func open(_ url: URL) {
@@ -197,11 +227,10 @@ public final class BrowserSidecardPresentation {
         if session == nil || session?.terminated == true {
             session?.release()
             let next = BrowserWebSession(store: BrowserRunSessions.store(for: context.thread.id))
-            next.backToOverview = { [weak self] in self?.context.backToOverview() }
             next.translate = { [weak self] in self?.context.translate($0) ?? $0 }
             next.onAnnotation = { [weak self] annotation in
                 guard let self, !self.released else { throw CancellationError() }
-                guard self.pending.count < 20 else { throw PluginContractError("批注数量不能超过 20 条") }
+                guard self.pending.count < BrowserAnnotationDraft.batchLimit else { throw PluginContractError("批注数量不能超过 20 条") }
                 self.pending.append(annotation)
             }
             session = next
@@ -260,10 +289,11 @@ public final class BrowserSidecardPresentation {
             sendError = "请先处理此 Thread 等待中的交互，再发送批注。"; throw PluginContractError(sendError)
         }
         let draft = self.draft
-        let batch = pending, text = supplementalText
+        let batch = Array(pending.prefix(BrowserAnnotationDraft.batchLimit)), text = supplementalText
         let boundContext = context
         let owner = contextGeneration
         sending = true; sendError = ""
+        draft.beginReceipt(in: boundContext)
         defer { draft.finishReceipt(); draft.sending = false }
         var submissionError: Error?
         var staged: [JSONText] = []
@@ -292,21 +322,23 @@ public final class BrowserSidecardPresentation {
             }
             var input: [JSONText: JSONValue] = ["parts": .array(parts)]
             if !annotations.isEmpty { input["annotations"] = .array(annotations) }
-            draft.beginReceipt()
             let receipt = try await boundContext.send(.object(input))
-            let outcome = draft.finishReceipt(for: receipt.executionID)
+            let outcome = draft.outcome(for: receipt.executionID)
             // An accepted receipt consumes its exact batch even if navigation
             // released the presentation while the runtime admitted the send.
             if outcome == .failed { throw PluginContractError("执行失败，批注仍保留。详情见线程记录。") }
             if outcome == .interrupted { throw PluginContractError("执行已停止，批注仍保留。") }
-            if outcome != .completed {
-                let previous = draft.submitted[receipt.executionID]
-                draft.submitted[receipt.executionID] = BrowserSubmittedAnnotations(batch: (previous?.batch ?? []) + batch,
-                    text: [previous?.text ?? "", text].filter { !$0.isEmpty }.joined(separator: " "))
+            // A different receipt can restore input while this one is in flight.
+            // Consume only the comments and note that this send actually moved.
+            let comments = Dictionary(uniqueKeysWithValues: batch.map { ($0.id, $0.comment) })
+            let consumed = draft.pending.filter { annotation in
+                comments[annotation.id]?.utf16.elementsEqual(annotation.comment.utf16) == true
             }
-            let ids = Set(batch.map(\.id))
-            draft.pending.removeAll { ids.contains($0.id) }
-            if draft.supplementalText.utf16.elementsEqual(text.utf16) { draft.supplementalText = "" }
+            let consumedIDs = Set(consumed.map(\.id))
+            draft.pending.removeAll { consumedIDs.contains($0.id) }
+            let consumedText = draft.supplementalText.utf16.elementsEqual(text.utf16) ? text : ""
+            if !consumedText.isEmpty { draft.supplementalText = "" }
+            if outcome != .completed { draft.hold(consumed, text: consumedText, for: receipt.executionID) }
             if self.contextGeneration == owner { self.preview = false; self.selectedAnnotationID = nil; self.detailsExpanded = false }
         } catch {
             if !(error is CancellationError) { draft.sendError = error.localizedDescription }
@@ -329,7 +361,16 @@ public final class BrowserSidecardPresentation {
     }
 }
 
-struct BrowserSubmittedAnnotations { let batch: [BrowserPendingAnnotation]; let text: String }
+private extension PublicExecution.Status {
+    var isTerminal: Bool {
+        switch self {
+        case .completed, .failed, .interrupted: true
+        case .running, .waitingForUser: false
+        }
+    }
+}
+
+struct BrowserSubmittedAnnotations { let executionID: JSONText; let batch: [BrowserPendingAnnotation]; let text: String }
 
 enum BrowserURL {
     static func isLoopback(_ url: URL) -> Bool {

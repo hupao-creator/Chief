@@ -1,5 +1,6 @@
 import Observation
 import ChiefCore
+import ChiefVoice
 import ChiefPluginAPI
 import ChiefPluginUI
 import SwiftUI
@@ -8,6 +9,7 @@ import SwiftUI
 @MainActor @Observable
 public final class NativeWorkspacePresentation {
     public let workspace: NativeWorkspaceModel
+    let voice: GlobalVoiceSession
     public let settingsNavigation = NativeSettingsNavigation()
     public let canvas = NativeOverviewCanvasState()
     @ObservationIgnored lazy var collectionPanel = NativeCollectionPanelPresentation { [weak self] in
@@ -36,7 +38,6 @@ public final class NativeWorkspacePresentation {
     @ObservationIgnored private var executionDrafts: [ApplicationExecutionRef: NativeComposerDraft] = [:]
     private let executionContinuation: NativeExecutionContinuation
     private let mokuSubmission: NativeMokuSubmission
-    @ObservationIgnored private var reportInputBack: (() -> Void)?
     private struct ExecutionSendNavigation {
         let request: UUID
         let route: UUID
@@ -45,7 +46,9 @@ public final class NativeWorkspacePresentation {
         let destination: ApplicationExecutionRef
         let reportSelection: UUID?
         let text: String
+        let draft: (owner: NativeComposerDraft, commandID: String)?
     }
+    @ObservationIgnored private var awaitingDraftHandoff: UUID?
     private var executionSendNavigation: ExecutionSendNavigation? {
         didSet {
             if let oldValue { reportSidecards.endConnection(request: oldValue.request) }
@@ -55,8 +58,18 @@ public final class NativeWorkspacePresentation {
         guard let source = reportSidecards.connection?.source else { return false }
         return selected?.typeID == "report.document" && reportExecution == source && !scene.dockCovered
     }
+    fileprivate var retainsContinuationComposer: Bool {
+        guard let selected, selected.typeID == "agent", !scene.dockCovered, !dockInputAvailable,
+              let reveal = threadExecutionReveal else { return false }
+        if let readingTarget {
+            return reveal.continues(to: readingTarget) && dockExecution?.executionID == readingTarget.executionID
+        }
+        // The incoming main reader briefly withdraws its input preference.
+        // Latest keeps its Thread draft editable while send authority waits.
+        return dockExecution == nil && dockDraft === threadDrafts[selected.threadID]
+    }
     var awaitingExecutionContinuation: Bool {
-        if retainsReportComposer { return true }
+        if retainsReportComposer || retainsContinuationComposer { return true }
         guard let pending = executionSendNavigation else { return false }
         return pending.route == navigationRouteID && pending.generation == scene.composerGeneration
             && pending.reference == dockExecution && !scene.dockCovered
@@ -66,6 +79,7 @@ public final class NativeWorkspacePresentation {
     @ObservationIgnored private var sidecardComposerThread: JSONText?
     public private(set) var threadExecutionReveal: SidecardExecutionReveal?
     public private(set) var readingEntranceAdmitted = false
+    @ObservationIgnored private var recordedRecentAgentRead: ApplicationExecutionRef?
     @ObservationIgnored private var threadDrafts: [JSONText: NativeComposerDraft] = [:]
     @ObservationIgnored private var superThreadDrafts: [JSONText: NativeComposerDraft] = [:]
     public private(set) var selected: ApplicationThreadRef?
@@ -112,10 +126,11 @@ public final class NativeWorkspacePresentation {
 
     public init(workspace: NativeWorkspaceModel) {
         self.workspace = workspace
+        voice = GlobalVoiceSession(client: workspace.client)
         executionContinuation = NativeExecutionContinuation(workspace: workspace)
         mokuSubmission = NativeMokuSubmission(workspace: workspace)
         draft = NativeComposerDraft(services: workspace.services.composer(receipts: mokuSubmission.receipts),
-            persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory, scope: "moku"))
+            persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory, scope: "moku"), destination: .chief)
         dockDraft = draft
         // Reload retains the current catalog. Restore the route before the
         // first hosting-view layout so it cannot briefly build an overview
@@ -171,6 +186,7 @@ public final class NativeWorkspacePresentation {
             guard let self else { return }
             self.overview.receive(.connection(status)); self.moku.receive(.connection(status))
             if status != .connected {
+                self.voice.stop()
                 self.scene.settle(); NativeReadingPageMotion.cancelAll(finishingClose: true)
             }
             self.publishPresence()
@@ -180,6 +196,29 @@ public final class NativeWorkspacePresentation {
             overview.receive(.snapshot(state, authority: authority)); moku.refresh(); reconcileSelection()
         }
         publishPresence()
+    }
+
+    fileprivate var canStartVoice: Bool {
+        workspace.runtimeAvailable && !onboarding.blocksWorkspace && workspace.catalog.hasMoku
+            && scene.dockRouteVisible && !scene.dockCovered && !browsingCollection
+    }
+
+    fileprivate var voiceDockControls: VoiceDockControls {
+        let phase: VoicePhase = switch voice.state {
+        case .idle, .stopping, .failed: .idle
+        case .connecting: .connecting
+        case .listening: voice.isRemoteSpeaking ? .speaking : voice.isMicrophoneMuted ? .muted : .listening
+        }
+        return VoiceDockControls(phase: phase, microphoneMuted: voice.isMicrophoneMuted,
+            levels: { [voice] in (voice.microphoneLevel, voice.playbackLevel) },
+            start: startVoice, toggleMute: { [voice] in voice.setMicrophoneMuted(!voice.isMicrophoneMuted) },
+            end: voice.stop)
+    }
+
+    fileprivate func startVoice() {
+        guard canStartVoice else { return }
+        if case let .failed(reason) = voice.state, workspace.operationError == reason { workspace.dismissOperationError() }
+        voice.start()
     }
 
     public func setScenePhase(_ phase: ScenePhase) {
@@ -230,6 +269,7 @@ public final class NativeWorkspacePresentation {
         } else if !applicationHost.canOpen(ref.typeID) { return }
         sidecardComposer?.cancel()
         threadExecutionReveal = nil
+        executionSendNavigation = nil
         NativeReadingPageMotion.cancelAll(); scene.settle(); scene.setInputOpen(false)
         if selected != ref {
             if ref.typeID != "agent", let selected, selected.typeID == "agent" {
@@ -246,6 +286,7 @@ public final class NativeWorkspacePresentation {
             threadIdentityVisit = ref.typeID == "agent" && (target == nil || sourceCardID != nil)
                 ? readingPanelSourceCardID.flatMap { threadIdentityRegistry.capture($0) } : nil
         }
+        DevDiagnostics.event("reading.route", ref.typeID == "agent" ? "agent_admitted" : "application_admitted")
         selected = ref; readingTarget = target
         if ref.typeID == "agent" { persistSelection(ref.threadID) }
         publishPresence()
@@ -393,6 +434,9 @@ public final class NativeWorkspacePresentation {
                   let target else { return nil }
             return overview.visibleCardID(for: target)
         }
+        // A missing Overview card still has to return the resident mark.
+        if target?.typeID != "agent" { await scene.waitForReturningEyes() }
+        guard !Task.isCancelled, navigationRouteID == route, selected == target else { return }
         // Reactivating Overview has already refreshed membership. A removed
         // card has no frame to prepare, even if the retained canvas still has
         // its old placement or another card now occupies the same position.
@@ -400,8 +444,6 @@ public final class NativeWorkspacePresentation {
             readingPanelSource = nil
             return
         }
-        if target?.typeID != "agent" { await scene.waitForReturningEyes() }
-        guard !Task.isCancelled, navigationRouteID == route, selected == target else { return }
         if readingCollectionMember {
             readingPanelSource = collectionPanel.memberFrame ?? readingPanelSource
             return
@@ -434,10 +476,12 @@ public final class NativeWorkspacePresentation {
     }
 
     private func persistSelection(_ id: JSONText?) {
-        do {
-            if let id, JSONText(id.string) != id { throw PluginContractError("Thread identity cannot be stored as a native preference") }
-            try workspace.preferences.selectThread(id?.string)
-        } catch { workspace.report(error) }
+        workspace.preferences.whenWritable { [workspace] in
+            do {
+                if let id, JSONText(id.string) != id { throw PluginContractError("Thread identity cannot be stored as a native preference") }
+                try workspace.preferences.selectThread(id?.string)
+            } catch { workspace.report(error) }
+        }
     }
 
     private func resetNavigation() {
@@ -445,9 +489,10 @@ public final class NativeWorkspacePresentation {
         clearSidecardComposer()
         visibleReportDocument = nil
         reportSidecards = NativeReportSidecardPresentation()
-        reportExecution = nil; reportInputReady = false; reportInputBack = nil; executionSendNavigation = nil
+        reportExecution = nil; reportInputReady = false; executionSendNavigation = nil
         agentInputTarget = nil; agentInputOwner = nil
         readingEntranceAdmitted = false
+        recordedRecentAgentRead = nil
         threadExecutionReveal = nil
         navigation = nil
         mountedReadingThread = nil
@@ -463,9 +508,11 @@ public final class NativeWorkspacePresentation {
     public func openSettings() {
         guard canOpenSettings else { workspace.settingsOpen = scene.settingsOpen; return }
         if !scene.settingsOpen || scene.settingsClosing {
-            workspace.settingsModel.draft.beginPageEditing()
-            settingsNavigation.visit = UUID()
-            settingsNavigation.section = NativeSettingsNavigation.defaultSection
+            workspace.settingsModel.draft.beginPageEditing(retainingEditors: scene.settingsOpen)
+            if !scene.settingsOpen {
+                settingsNavigation.visit = UUID()
+                settingsNavigation.section = NativeSettingsNavigation.defaultSection
+            }
         }
         NativeReadingPageMotion.cancelAll(); scene.openSettings()
     }
@@ -491,7 +538,7 @@ public final class NativeWorkspacePresentation {
             settingsOpen: scene.settingsOpen,
             selectedThread: selected,
             followUpThread: followUpVisible ? selected : nil,
-            focused: focused, documentVisible: documentVisible,
+            focused: focused && readingWindowActive, documentVisible: documentVisible,
             available: workspace.runtimeAvailable))
         // Hide Overview before writing the open marker to retain its backdrop.
         // Catalog changes also reconcile association ownership while reading.
@@ -523,8 +570,16 @@ public final class NativeWorkspacePresentation {
                       reportSidecards.displayedExecutionID == reportExecution.executionID {
                 shown = reportExecution
             } else { shown = nil }
-            if let shown, workspace.catalog.thread(shown.thread.threadID)?.bookmarkVersion == shown.executionID {
-                try overview.markRead(shown.thread, version: shown.executionID)
+            if let shown, let thread = workspace.catalog.thread(shown.thread.threadID), thread.isOrdinaryAgent {
+                if thread.bookmarkVersion == shown.executionID {
+                    try overview.markRead(shown.thread, version: shown.executionID)
+                }
+                if recordedRecentAgentRead != shown {
+                    try workspace.preferences.threadReadHistory.recordRecentAgentRead(thread.id)
+                    recordedRecentAgentRead = shown
+                }
+            } else {
+                recordedRecentAgentRead = nil
             }
         } catch { workspace.report(error) }
     }
@@ -532,9 +587,9 @@ public final class NativeWorkspacePresentation {
     var mokuSubmissionSource: JSONValue {
         var source: [JSONText: JSONValue] = [:]
         if let id = mokuSuperThreadID { source["superThreadId"] = .string(id) }
-        if selected == nil, !scene.settingsOpen,
-           let filter = overview.selectedFilter, filter.isDirectory {
-            source["directoryScopeId"] = .text(filter.scope)
+        let scope = overview.selectedScope
+        if selected == nil, !scene.settingsOpen, !scope.isEmpty, scope != NativeOverviewSelection.inboxScope {
+            source["directoryScopeId"] = .text(scope)
         }
         return .object(source)
     }
@@ -587,6 +642,19 @@ public final class NativeWorkspacePresentation {
         return executionID.map { ApplicationExecutionRef(thread: selected, executionID: $0) }
     }
 
+    fileprivate var continuingAgentDockExecution: ApplicationExecutionRef? {
+        // The accepted execution owns the column while the exact source draft
+        // finishes editing. Send and Stop still use the actual input binding.
+        if let pending = executionSendNavigation, pending.route == navigationRouteID,
+           pending.generation == scene.composerGeneration, pending.reference == dockExecution,
+           pending.destination.thread == selected {
+            return pending.destination
+        }
+        guard threadExecutionReveal?.continues(to: readingTarget) == true,
+              dockExecution?.executionID == readingTarget?.executionID else { return nil }
+        return dockExecution
+    }
+
     var dockInputAvailable: Bool {
         if sidecardComposer != nil { return true }
         if selected?.typeID == "agent" {
@@ -607,6 +675,7 @@ public final class NativeWorkspacePresentation {
         agentInputOwner = target == nil ? nil : owner
         guard agentInputTarget != target else { return }
         agentInputTarget = target
+        retireDisplayedExecutionReveal()
         recordVisibleBookmarks()
         // TOC navigation changes the draft without taking keyboard focus from
         // the history rail or the document the user just selected.
@@ -614,22 +683,29 @@ public final class NativeWorkspacePresentation {
             retainingOpenInput: readingEntranceAdmitted && target != nil)
     }
 
-    func updateReportExecution(_ reference: ApplicationExecutionRef?, ready: Bool, onBack: (() -> Void)?, route: UUID) {
+    private func retireDisplayedExecutionReveal() {
+        guard let reveal = threadExecutionReveal, let accepted = reveal.receipt?.executionID,
+              let target = agentInputTarget, target.ready, target.requestID == readingTarget?.requestID,
+              let displayed = target.displayedExecutionID else { return }
+        if reveal.continues(to: readingTarget) {
+            guard displayed == accepted else { return }
+        } else {
+            // A later result can reach the screen before the accepted run.
+            // Only the displaying reader's ordered index proves it superseded that run.
+            guard target.followsLatest,
+                  displayed == accepted || target.conversationIndex?.contains(displayed, after: accepted) == true else { return }
+        }
+        threadExecutionReveal = nil
+    }
+
+    func updateReportExecution(_ reference: ApplicationExecutionRef?, ready: Bool, route: UUID) {
         guard navigationRouteID == route, selected?.typeID == "report.document" else { return }
-        reportInputBack = onBack
         if reportExecution == reference, reportInputReady == ready { return }
         let switchingExecution = reportExecution != nil && reference != nil && (reportExecution?.thread == reference?.thread || (reportInputReady && ready))
         reportExecution = reference; reportInputReady = ready
         recordVisibleBookmarks()
         configureDockInput(in: scene, autofocus: !switchingExecution, retainingOpenInput: switchingExecution)
         if reference != nil, ready { scene.setInputOpen(true) }
-    }
-
-    func closeReportExecutionInput() { reportInputBack?() }
-
-    func closeSuperThreadInput() {
-        if let reportInputBack { reportInputBack() }
-        else { showOverview() }
     }
 
     private func finishExecutionSendNavigation() {
@@ -652,14 +728,42 @@ public final class NativeWorkspacePresentation {
             executionSendNavigation = nil
             return
         }
+        let target = HarnessReadingTarget(executionID: pending.destination.executionID,
+            requestID: JSONText(pending.request.uuidString),
+            mode: thread.observation.latestExecution?.executionID == pending.destination.executionID ? .current : .history,
+            position: .result)
+        if pending.destination.thread == pending.reference.thread {
+            // The receipt identifies the successor. Keep the mounted source
+            // and its draft until the catalog has moved past that source.
+            guard let latest = thread.observation.latestExecution,
+                  latest.executionID != pending.reference.executionID else { return }
+            if let (source, commandID) = pending.draft {
+                guard awaitingDraftHandoff != pending.request else { return }
+                let destination = executionDraft(for: pending.destination)
+                let editing = withObservationTracking {
+                    source.editingForHandoff || destination.editingForHandoff
+                } onChange: { [weak self, request = pending.request] in
+                    Task { @MainActor in
+                        guard let self, self.executionSendNavigation?.request == request else { return }
+                        self.awaitingDraftHandoff = nil
+                        self.finishExecutionSendNavigation()
+                    }
+                }
+                if editing { awaitingDraftHandoff = pending.request; return }
+                guard source.moveNextDraft(after: commandID, to: destination) else {
+                    executionSendNavigation = nil
+                    if threadExecutionReveal?.id == pending.request { threadExecutionReveal = nil }
+                    return
+                }
+            }
+            readingTarget = target
+            executionSendNavigation = nil
+            configureDockInput(in: scene, autofocus: false, retainingOpenInput: true, continuingEditorFrom: pending.draft?.owner)
+            return
+        }
         executionSendNavigation = nil
         let previousDockFrame = scene.executionDockPlacement.frame
-        // Even a continuation in the same Thread is a new exact-result visit.
-        // Its retained predecessor must not publish layout/input for this one.
-        if selected == pending.destination.thread { resetNavigation() }
-        open(pending.destination.thread, target: HarnessReadingTarget(executionID: pending.destination.executionID,
-            requestID: JSONText(UUID().uuidString), mode: thread.observation.latestExecution?.executionID == pending.destination.executionID ? .current : .history,
-            position: .result))
+        open(pending.destination.thread, target: target)
         if selected == pending.destination.thread {
             // Receipt admission permits this route handoff, not a speculative
             // central stop while its readers and final column are preparing.
@@ -686,7 +790,7 @@ public final class NativeWorkspacePresentation {
             if request != nil {
                 sidecardDraft = NativeComposerDraft(services: NativeComposerServices(stageFiles: { _, _ in
                     throw PluginContractError("Annotation descriptions accept text only.")
-                }, discardAttachments: { _ in }))
+                }, discardAttachments: { _ in }), destination: .sidecard)
             }
         }
         sidecardComposerThread = request == nil ? nil : thread
@@ -694,8 +798,20 @@ public final class NativeWorkspacePresentation {
         configureDockInput(in: scene)
     }
 
+    private func executionDraft(for reference: ApplicationExecutionRef) -> NativeComposerDraft {
+        if let saved = executionDrafts[reference] { return saved }
+        // Agent history and the selected Report execution share this storage identity.
+        let threadID = reference.thread.threadID
+        let scope = JSONText(codeUnits: JSONText("report-execution:\(threadID.codeUnits.count):").codeUnits
+            + threadID.codeUnits + reference.executionID.codeUnits)
+        let draft = NativeComposerDraft(services: workspace.services.composer(receipts: executionContinuation.receipts),
+            persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory, scope: scope))
+        executionDrafts[reference] = draft
+        return draft
+    }
+
     private func configureDockInput(in state: NativeMokuSceneState, autofocus: Bool = true,
-                                    retainingOpenInput: Bool = false) {
+                                    retainingOpenInput: Bool = false, continuingEditorFrom source: NativeComposerDraft? = nil) {
         let superThread = selected?.typeID == "report.document" && reportExecution == nil
             ? selected?.threadID : nil
         let thread = selected.flatMap { ref -> HarnessThread? in
@@ -715,15 +831,7 @@ public final class NativeWorkspacePresentation {
         if sidecardComposer != nil, sidecardComposerThread != thread?.id { clearSidecardComposer() }
         let normalDraft: NativeComposerDraft
         if let reference = dockExecution, let thread, reference.thread.threadID == thread.id {
-            if executionDrafts[reference] == nil {
-                // Share the existing exact-execution storage identity so lending
-                // a Report draft to Agent history does not discard unsent input.
-                let scope = JSONText(codeUnits: JSONText("report-execution:\(thread.id.codeUnits.count):").codeUnits
-                    + thread.id.codeUnits + reference.executionID.codeUnits)
-                executionDrafts[reference] = NativeComposerDraft(services: workspace.services.composer(receipts: executionContinuation.receipts),
-                    persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory, scope: scope))
-            }
-            normalDraft = executionDrafts[reference]!
+            normalDraft = executionDraft(for: reference)
         } else if let thread {
             if threadDrafts[thread.id] == nil {
                 let scope = JSONText(codeUnits: Array("thread-detail:".utf16) + thread.id.codeUnits)
@@ -735,7 +843,7 @@ public final class NativeWorkspacePresentation {
             if superThreadDrafts[superThread] == nil {
                 superThreadDrafts[superThread] = NativeComposerDraft(services: workspace.services.composer(receipts: mokuSubmission.receipts),
                     persistence: NativeComposerDraftPersistence(storageDirectory: workspace.client.storageDirectory,
-                        scope: JSONText("super-thread-moku:\(superThread.string)")))
+                        scope: JSONText("super-thread-moku:\(superThread.string)")), destination: .chief)
             }
             normalDraft = superThreadDrafts[superThread]!
         } else { normalDraft = draft }
@@ -748,8 +856,10 @@ public final class NativeWorkspacePresentation {
             inputAdmissionReady: (selected == nil || readingEntranceAdmitted)
                 && (selected?.typeID != "report.document" || (thread != nil && reportInputReady)),
             waitsForHarnessIdentity: thread != nil,
-            autofocus: autofocus && selected != nil, retainingOpenInput: retainingOpenInput)
-        if previousGeneration != state.composerGeneration || state.dockCovered { threadExecutionReveal = nil }
+            autofocus: autofocus && selected != nil && !workspace.preferences.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
+        let continuing = threadExecutionReveal?.continues(to: readingTarget) == true
+            && dockExecution?.executionID == readingTarget?.executionID
+        if state.dockCovered || (previousGeneration != state.composerGeneration && !continuing) { threadExecutionReveal = nil }
     }
 
     fileprivate func admitReadingEntrance(routeID: UUID, reference: ApplicationThreadRef) -> Bool {
@@ -776,17 +886,20 @@ public final class NativeWorkspacePresentation {
         }
         workspace.dismissOperationError()
         let route = route ?? navigationRouteID, generation = scene.composerGeneration, request = UUID()
+        let entryRequest = readingTarget?.requestID
         let sidecards = reportSidecards
         let reportSelection = selected?.typeID == "report.document" ? sidecards.selectionID : nil
         let thread = workspace.catalog.thread(id)
         let previousExecutionID = thread?.observation.latestExecution?.executionID
         let source = ApplicationThreadRef(threadID: id, typeID: "agent")
+        let reference = executionID.map { ApplicationExecutionRef(thread: source, executionID: $0) }
+        let submittedDraft = dockDraft.ownsPendingSubmission(submission.commandID) ? (dockDraft, submission.commandID) : nil
         // Steers already have an execution and a local input row. A finished or
         // historical Report selection needs feedback before either receipt or row exists.
-        if reportSelection != nil, let executionID, let thread, workspace.canExecute(thread),
-           executionID != previousExecutionID || !thread.observation.isExecutionActive,
+        if reportSelection != nil, let reference, let thread, workspace.canExecute(thread),
+           reference.executionID != previousExecutionID || !thread.observation.isExecutionActive,
            let harness = try? workspace.plugins.harnesses.require(thread.harnessID) {
-            sidecards.beginConnection(request: request, from: .init(thread: source, executionID: executionID),
+            sidecards.beginConnection(request: request, from: reference,
                 harness: harness.descriptor.displayName.string, text: submission.text)
         }
         defer {
@@ -794,7 +907,8 @@ public final class NativeWorkspacePresentation {
             if executionSendNavigation?.request != request { sidecards.endConnection(request: request) }
         }
         let steer = captureSteer(submission, thread: thread, from: executionID)
-        if executionID == nil, selected == source, !scene.dockCovered {
+        let opensExecution = executionID == nil || (executionID == previousExecutionID && thread?.observation.isExecutionActive == false)
+        if selected == source, !scene.dockCovered, opensExecution {
             threadExecutionReveal = SidecardExecutionReveal(id: request, previousExecutionID: previousExecutionID)
         }
         await overview.recordUserAction(kind: "thread-input", thread: source, text: JSONText(submission.text))
@@ -803,18 +917,22 @@ public final class NativeWorkspacePresentation {
             if let steer, steer != accepted { localSteers.remove(submission.commandID, from: steer) }
             // Runtime admission belongs to the submitted draft. Presentation
             // authority belongs only to the still-current reading visit.
-            if navigationRouteID == route, scene.composerGeneration == generation,
-               threadExecutionReveal?.id == request, !scene.dockCovered {
+            guard navigationRouteID == route, readingTarget?.requestID == entryRequest,
+                  scene.composerGeneration == generation, !scene.dockCovered else { return }
+            // The captured run can finish before Runtime admits the input.
+            // In that case the receipt is our first evidence of a successor.
+            let finishedDuringSend = !opensExecution && reference == dockExecution && accepted != reference
+            if selected == source, accepted.thread == source,
+               threadExecutionReveal?.id == request || finishedDuringSend {
                 threadExecutionReveal = SidecardExecutionReveal(id: request, previousExecutionID: previousExecutionID,
                     receipt: .init(executionID: accepted.executionID))
-            }
-            if let executionID, (reportSelection != nil || accepted != steer), navigationRouteID == route, scene.composerGeneration == generation {
-                let reference = ApplicationExecutionRef(thread: .init(threadID: id, typeID: "agent"), executionID: executionID)
-                if dockExecution == reference {
-                    executionSendNavigation = .init(request: request, route: route, generation: generation,
-                        reference: reference, destination: accepted, reportSelection: reportSelection, text: submission.text)
-                    finishExecutionSendNavigation()
-                }
+                retireDisplayedExecutionReveal()
+            } else if threadExecutionReveal?.id == request { threadExecutionReveal = nil }
+            if let reference, dockExecution == reference, reportSelection != nil || accepted != reference {
+                executionSendNavigation = .init(request: request, route: route, generation: generation,
+                    reference: reference, destination: accepted, reportSelection: reportSelection, text: submission.text,
+                    draft: submittedDraft)
+                finishExecutionSendNavigation()
             }
         } catch {
             if let steer { localSteers.remove(submission.commandID, from: steer) }
@@ -833,13 +951,15 @@ public final class NativeWorkspacePresentation {
         }
     }
 
-    fileprivate var overviewNavigationAvailable: Bool {
+    fileprivate var overviewBarAvailable: Bool {
         started && scene.overviewVisible && !workspace.stopping && !scene.dockCovered
             && !onboarding.blocksWorkspace && scene.windowVisible && scene.inputInteractionReady
-            && !scene.conversationOpen && !scene.inputLeaving
             && !scene.dockInteractionVisible && moku.interaction == nil
             && !browsingCollection && !messageMotion.active
     }
+
+    fileprivate var overviewInputAvailable: Bool { overviewBarAvailable && !scene.conversationOpen }
+    fileprivate var overviewNavigationAvailable: Bool { overviewInputAvailable && !scene.inputLeaving }
 
     public func perform(_ operation: @escaping () async throws -> Void) {
         workspace.dismissOperationError()
@@ -886,6 +1006,7 @@ public final class NativeWorkspacePresentation {
     public func release(runtimeStopped: Bool = false) async {
         if let releaseTask { await releaseTask.value; return }
         guard started else { return }
+        voice.stop()
         overview.recordApplicationClose()
         started = false
         clearSidecardComposer()
@@ -930,6 +1051,46 @@ public struct NativeWorkspaceView: View {
         return model.runtimeSurface
     }
 
+    private var vimPage: NativeVimPage {
+        let scene = presentation.scene
+        guard !scene.settingsOpen, !presentation.onboarding.blocksWorkspace, !model.stopping,
+              !presentation.messageMotion.active, !scene.conversationOpen,
+              !scene.dockInteractionVisible, presentation.moku.interaction == nil else { return .inactive }
+        if presentation.browsingCollection { return .members }
+        if let selected = presentation.selected {
+            guard presentation.readingEntranceAdmitted else { return .inactive }
+            if selected.typeID == "agent" { return .thread }
+            if selected.typeID == "report.document" {
+                if presentation.reportSidecards.active == .browser { return .inactive }
+                return presentation.reportSidecards.active == .relatedExecutions
+                    && presentation.reportSidecards.selectedExecution != nil ? .source : .report
+            }
+            return .inactive
+        }
+        return .overview
+    }
+
+    private func vimCommand(_ command: NativeVimCommand) -> Bool {
+        let scene = presentation.scene
+        switch command {
+        case .compose:
+            guard [.overview, .thread, .source].contains(vimPage), scene.dockRouteVisible,
+                  scene.inputInteractionReady, !scene.dockCovered else { return false }
+            scene.beginComposing()
+        case .leaveEditor:
+            if !scene.inputPinnedOpen { scene.setInputOpen(false) }
+        case .back:
+            if scene.inputOpen && !scene.inputPinnedOpen { scene.setInputOpen(false) }
+            else if vimPage == .members { presentation.showOverview() }
+            else if presentation.selected != nil { presentation.backFromReader() }
+            else { return false }
+        default:
+            guard vimPage == .overview, !scene.inputOpen else { return false }
+            return presentation.overview.navigateByKey(command)
+        }
+        return true
+    }
+
     public var body: some View {
         NativeOperationNotice(error: model.localizedOperationError,
             suppressed: presentation.scene.settingsOpen,
@@ -940,6 +1101,9 @@ public struct NativeWorkspaceView: View {
                     && !presentation.browsingCollection && presentation.overview.showsStatusEmptyState
             })
         }
+        .nativeVimWorkspace(enabled: model.preferences.vimNavigationEnabled,
+            route: [presentation.navigationRouteID.uuidString, presentation.overview.sceneKey,
+                    String(describing: vimPage)], page: { vimPage }, perform: vimCommand)
         .environment(\.threadLocalSteers, presentation.localSteers)
         .environment(\.locale, Locale(identifier: model.locale.rawValue))
         .environment(\.nativeOfflineDraftEditing, model.hasInitialContent && !model.runtimeAvailable && !model.stopping)
@@ -947,6 +1111,9 @@ public struct NativeWorkspaceView: View {
         .coordinateSpace(name: "workspace")
         .onChange(of: scenePhase, initial: true) { _, phase in presentation.setScenePhase(phase) }
         .onChange(of: controlActiveState, initial: true) { _, state in presentation.setReadingWindowActive(state == .key) }
+        .onChange(of: presentation.voice.state) { _, state in
+            if case let .failed(reason) = state { model.report(PluginContractError(reason)) }
+        }
         .focusedSceneValue(\.workspacePresentation, presentation)
         .onAppear { presentation.start() }
         .task(id: presentation.talkSourcePreparation) { [request = presentation.talkSourcePreparation] in
@@ -963,7 +1130,10 @@ public struct NativeWorkspaceView: View {
         .onChange(of: presentation.collectionPanel.owner) { _, owner in
             if owner != nil { presentation.scene.cancelPendingTalkReading() }
         }
-        .onChange(of: model.stopping) { _, _ in presentation.publishPresence() }
+        .onChange(of: model.stopping) { _, stopping in
+            if stopping { presentation.voice.stop() }
+            presentation.publishPresence()
+        }
         .onChange(of: presentation.onboarding.blocksWorkspace) { _, _ in presentation.publishPresence() }
         .onChange(of: presentation.onboarding.step) { _, _ in presentation.publishPresence() }
     }
@@ -978,7 +1148,6 @@ public struct NativeWorkspaceView: View {
         } dock: {
             if presentation.onboarding.mountDock, let thread = model.catalog.moku {
                 let detail = presentation.dockThread
-                let reportExecution = presentation.reportExecution
                 let superThreadID = presentation.mokuSuperThreadID
                 let mokuSource = presentation.mokuSubmissionSource
                 let execution = presentation.dockExecution
@@ -991,27 +1160,19 @@ public struct NativeWorkspaceView: View {
                     landing: detail == nil && superThreadID == nil && presentation.moku.landing,
                     threadID: detail?.id,
                     threadHarness: detail.flatMap { try? model.plugins.harnesses.require($0.harnessID) },
-                    onThreadClose: {
-                        if superThreadID != nil {
-                            guard presentation.navigationRouteID == routeID, presentation.mokuSuperThreadID == superThreadID,
-                                  !presentation.scene.dockCovered, !presentation.messageMotion.active else { return }
-                            presentation.closeSuperThreadInput()
-                            return
-                        }
-                        guard let detail, presentation.navigationRouteID == routeID,
-                              presentation.dockThreadID == detail.id, !presentation.scene.dockCovered,
-                              !presentation.messageMotion.active else { return }
-                        if reportExecution != nil { presentation.closeReportExecutionInput() }
-                        else { presentation.backFromReader() }
-                    },
                     sidecardComposer: sidecardComposer,
                     awaitingContinuation: presentation.awaitingExecutionContinuation,
                     mode: detailRunning.map { $0 ? .running : .idle } ?? presentation.moku.dockMode,
                     running: sidecardComposer == nil && (detailRunning ?? presentation.moku.running),
                     talk: presentation.moku.talk, replyKey: detail == nil ? presentation.moku.replyKey : nil,
-                    disabled: disabled || (detail.map { !model.canExecute($0) || (!presentation.dockInputAvailable && !presentation.retainsReportComposer) } ?? false),
+                    disabled: disabled || (detail.map { !model.canExecute($0) || (!presentation.dockInputAvailable
+                        && !presentation.retainsReportComposer && !presentation.retainsContinuationComposer) } ?? false),
                     interaction: presentation.moku.interaction, interactionIsQuestion: presentation.moku.interactionIsQuestion,
                     presentation: presentation.moku,
+                    overviewAllowsIdleReading: {
+                        presentation.overviewBarAvailable && (presentation.scene.inputOpen || presentation.scene.inputLeaving
+                            || presentation.canvas.interactionPauseReasons.isEmpty)
+                    },
                     openExecution: presentation.openTalkExecution,
                     loadMentionDirectories: detail == nil ? nil : { try await model.services.knownDirectories() },
                     onSend: { submission in
@@ -1035,6 +1196,8 @@ public struct NativeWorkspaceView: View {
                         }
                         else { presentation.cancelMoku(observed: thread) }
                     })
+                    .environment(\.chiefVoiceDock, presentation.canStartVoice || presentation.voiceDockControls.phase != .idle
+                        ? presentation.voiceDockControls : nil)
                     .opacity(presentation.collectionPanel.parentVisible || presentation.selected != nil ? 1 : 0)
                     .animation(NativeReadingPageTiming.openingAnimation, value: presentation.collectionPanel.parentVisible)
                     .modifier(StartupSkilletChrome())
@@ -1057,9 +1220,7 @@ public struct NativeWorkspaceView: View {
         }
         .overlay(alignment: .topLeading) {
             NativeWindowNavigationView(action: presentation.navigation, hidden: presentation.browsingCollection || presentation.nativeApplicationNavigation || presentation.usesReadingPanel,
-                suspended: presentation.scene.settingsOpen,
-                managesNativeButtons: !presentation.nativeApplicationNavigation || applicationSuppressed,
-                reading: presentation.readingNavigation)
+                suspended: presentation.scene.settingsOpen)
                 .allowsHitTesting(!presentation.scene.settingsOpen && !presentation.onboarding.blocksWorkspace)
                 .accessibilityHidden(presentation.scene.settingsOpen || presentation.onboarding.blocksWorkspace)
         }
@@ -1104,20 +1265,14 @@ public struct NativeWorkspaceView: View {
                     landing: presentation.moku.landing,
                     chromeVisible: presentation.selected == nil,
                     readingMotion: presentation.messageMotion)
-                    .background {
-                        NativeOverviewTagSpaceKeys { forward in
-                            guard presentation.overviewNavigationAvailable, !presentation.scene.interactionPaused,
-                                  !presentation.moku.landing else { return false }
-                            return presentation.overview.stepTopFilter(forward: forward)
-                        }
-                    }
                     .environment(\.overviewSwipeActions, NativeOverviewSwipeActions(
                         regions: presentation.scene.swipeRegions,
                         available: { presentation.overviewNavigationAvailable },
                         canFilter: { !presentation.scene.inputOpen && !presentation.moku.landing && presentation.canvas.interactionPauseReasons.isEmpty },
                         openConversation: {
-                            guard presentation.overviewNavigationAvailable, model.catalog.hasMoku else { return false }
-                            presentation.scene.openConversation()
+                            guard presentation.overviewInputAvailable, presentation.scene.retiringInput != .composer,
+                                  let source = NativeMokuSceneState.ConversationSource(model) else { return false }
+                            presentation.scene.openConversation(source: source)
                             return presentation.scene.conversationOpen
                         },
                         stepRail: { presentation.overview.stepRail(up: $0) },
@@ -1140,6 +1295,7 @@ public struct NativeWorkspaceView: View {
             .environment(\.nativeReadingInteractions, presentation.readingInteractions)
             .environment(\.nativeReadingInteractionVisit, routeID)
             .environment(\.nativeReadingInteractionRefresh, presentation.readingInteractions.refresh)
+            .nativeOverviewWallpaper(in: presentation.scene, visible: !presentation.browsingCollection && !presentation.moku.landing)
             .nativeReadingActive(presentation.interactionPage == "thread" && !presentation.messageMotion.active)
     }
 
@@ -1149,7 +1305,7 @@ public struct NativeWorkspaceView: View {
             presentation.applicationHost.detail(thread: selected, readingTarget: presentation.readingTarget,
                 environment: NativeApplicationDetailEnvironment(suppressed: applicationSuppressed,
                     contentTopInset: presentation.usesReadingPanel ? 60 : 74,
-                    onBack: { if presentation.navigationRouteID == routeID { presentation.backFromReader() } }, onSettings: { presentation.openSettings() },
+                    onBack: { if presentation.navigationRouteID == routeID { presentation.backFromReader() } },
                     onNativeNavigationChange: { if presentation.navigationRouteID == routeID { presentation.nativeApplicationNavigation = $0 } },
                     onNavigationChange: { if presentation.navigationRouteID == routeID { presentation.navigation = $0 } }))
                 .modifier(NativeApplicationReadingPanel(enabled: presentation.usesReadingPanel,
@@ -1166,8 +1322,8 @@ public struct NativeWorkspaceView: View {
                 }
                 .environment(\.nativeReportSidecards, presentation.reportSidecards)
                 .environment(\.nativeApplicationReadingPanel, presentation.usesReadingPanel)
-                .environment(\.nativeReportExecutionInputChanged, { reference, ready, onBack in
-                    presentation.updateReportExecution(reference, ready: ready, onBack: onBack, route: routeID)
+                .environment(\.nativeReportExecutionInputChanged, { reference, ready in
+                    presentation.updateReportExecution(reference, ready: ready, route: routeID)
                 })
                 .environment(\.nativeReadingNavigation, presentation.usesReadingPanel ? nil : presentation.readingNavigation)
                 .background {
@@ -1192,6 +1348,7 @@ public struct NativeWorkspaceView: View {
                 .environment(\.nativeAgentPanelClose, {
                     if presentation.navigationRouteID == routeID { presentation.showOverview() }
                 })
+                .environment(\.nativeAgentDockContinuation, presentation.continuingAgentDockExecution)
                 .environment(\.nativeAgentInputTargetChanged, { owner, target in
                     presentation.updateAgentInput(owner: owner, target: target, route: routeID)
                 })
@@ -1222,14 +1379,7 @@ public struct NativeWorkspaceView: View {
     private var settings: some View {
         NativeSettingsPage(model: model.settingsModel, navigation: presentation.settingsNavigation, locale: model.locale, harnesses: model.plugins.harnesses.modules,
             applicationSections: presentation.applicationHost.settingsSections(model: model.settingsModel),
-            harnessSettings: { request in
-                AnyView(NativeHarnessSettingsView(host: model.harnessHost,
-                    configuration: NativeHarnessSettingsConfiguration(harnessID: request.harnessID,
-                        cwd: JSONText(model.settingsModel.defaultCwd), source: request.savedValue,
-                        scope: .global(applicationSettings: request.scopeID, executionOwner: request.executionSnapshot ? .moku : nil)),
-                    section: request.section, executionSnapshot: request.executionSnapshot, settingsFormPage: true,
-                    refreshSequence: request.refreshSequence, value: request.value))
-            }, onClose: { _ in presentation.scene.closeSettings() },
+            harnessSettings: { $0.editor(in: model) }, onClose: { _ in presentation.scene.closeSettings() },
             mokuController: presentation.scene.settingsCharacter,
             onCoordinatorFrame: { presentation.scene.setCoordinatorFrame($0, pending: $1) })
     }
@@ -1267,13 +1417,25 @@ public struct NativeWorkspaceCommands: Commands {
     public init(locale: DesktopLocale) { self.locale = locale }
     public var body: some Commands {
         CommandGroup(after: .sidebar) {
-            Button(locale.text("会话俯瞰", "Overview")) { presentation?.showOverview() }.keyboardShortcut("k")
+            Button(locale.text("会话俯瞰", "Overview")) { presentation?.showOverview() }
                 .disabled(presentation?.onboarding.blocksWorkspace == true)
             Button(locale.text("输入", "Compose")) { presentation?.scene.toggleInput(focusOnOpening: true) }
-                .keyboardShortcut("b", modifiers: [.command, .shift]).disabled(presentation?.onboarding.blocksWorkspace == true || presentation?.scene.dockRouteVisible != true || presentation?.scene.inputInteractionReady != true || presentation?.scene.settingsOpen == true)
+                .disabled(presentation?.onboarding.blocksWorkspace == true || presentation?.scene.dockRouteVisible != true || presentation?.scene.inputInteractionReady != true || presentation?.scene.settingsOpen == true)
+            Button(presentation?.voiceDockControls.phase.menuTitle(locale) ?? VoicePhase.idle.menuTitle(locale)) {
+                guard let presentation else { return }
+                if presentation.voiceDockControls.phase == .idle { presentation.startVoice() }
+                else { presentation.voice.stop() }
+            }
+            .disabled(presentation == nil || (presentation?.voiceDockControls.phase == .idle && presentation?.canStartVoice != true)
+                || presentation?.voice.state == .stopping)
+            if let presentation, presentation.voiceDockControls.phase.connected {
+                Button(presentation.voice.isMicrophoneMuted ? locale.text("恢复收音", "Unmute Microphone")
+                                                           : locale.text("静音", "Mute Microphone"),
+                       action: presentation.voiceDockControls.toggleMute)
+            }
         }
         CommandGroup(replacing: .appSettings) {
-            Button(locale.text("设置…", "Settings…")) { presentation?.openSettings() }.keyboardShortcut(",")
+            Button(locale.text("设置…", "Settings…")) { presentation?.openSettings() }
                 .disabled(presentation?.canOpenSettings != true)
         }
     }

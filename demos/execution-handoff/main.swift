@@ -47,8 +47,7 @@ private struct DemoWindow: View {
                 HStack(spacing: 12) {
                     Button(model.playRequested ? "重播交接" : "完成新 execution") { model.play() }
                         .buttonStyle(.borderedProminent).tint(NativePalette.thread.accent.swiftUI)
-                        .keyboardShortcut(.return, modifiers: .command)
-                    Button("回到运行中") { model.reset() }.keyboardShortcut("r", modifiers: .command)
+                    Button("回到运行中") { model.reset() }
                     Text(model.status).font(NativeTypography.inter(size: 11)).foregroundStyle(.secondary)
                         .lineLimit(2).accessibilityIdentifier("handoff-status")
                     Spacer(minLength: 0)
@@ -143,7 +142,7 @@ private struct DemoWindow: View {
         app.setActivationPolicy(.regular)
         let menu = NSMenu()
         let application = NSMenuItem(); application.submenu = NSMenu()
-        application.submenu?.addItem(withTitle: "Quit demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        application.submenu?.addItem(withTitle: "Quit demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         menu.addItem(application); app.mainMenu = menu
         let delegate = Delegate(); app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }

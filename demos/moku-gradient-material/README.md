@@ -9,9 +9,9 @@ The builder compiles selected production geometry, capsule eyes and glass source
 with a minimal platform module and ad-hoc signs a local app. It does not need the
 full Release application.
 
-Both labeled light/dark columns call the same production warm-dark clear glass;
+Both labeled light/dark columns call the same production charcoal shell;
 fixture text/appearance choices are separate. The controls expose backgrounds,
-intensity, motion and a regular-glass comparison. At zero intensity the clear
+intensity, motion and a regular-glass comparison. At zero intensity the regular
 glass remains. A local opaque preview does not change system preferences.
 Production Reduce Transparency retains priority.
 The editable fixture is not the complete production composer, voice or focus flow.

@@ -17,6 +17,7 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/core/store"
+	"github.com/hupao-creator/Chief/internal/platform/diagnostics"
 	"github.com/hupao-creator/Chief/internal/services/workspaces"
 )
 
@@ -139,13 +140,13 @@ func (h *threadHandle) ownsState() error {
 	}
 	return nil
 }
-func (r *Runtime) harness(ctx context.Context, t model.ThreadRecord) (plugin.Harness, error) {
-	if reason := r.config.DisabledHarnesses[t.HarnessID]; reason != "" {
+func (r *Runtime) harness(id string) (plugin.Harness, error) {
+	if reason := r.config.DisabledHarnesses[id]; reason != "" {
 		return nil, fmt.Errorf("harness disabled: %s", reason)
 	}
-	h := r.config.Harnesses[t.HarnessID]
+	h := r.config.Harnesses[id]
 	if h == nil {
-		return nil, fmt.Errorf("unknown harness: %s", t.HarnessID)
+		return nil, fmt.Errorf("unknown harness: %s", id)
 	}
 	return h, nil
 }
@@ -193,7 +194,7 @@ func (r *Runtime) openThreadWithAdmission(ctx context.Context, t model.ThreadRec
 	}
 	ctx, stopOperation := r.operationContext(ctx)
 	defer stopOperation()
-	h, err := r.harness(ctx, t)
+	h, err := r.harness(t.HarnessID)
 	if err != nil {
 		return nil, err
 	}
@@ -371,10 +372,9 @@ func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancel
 					h.mu.Lock()
 					closing := h.closed
 					h.mu.Unlock()
-					// Close can race a host settlement with a late native one.
-					// Drop the entire late snapshot; preserve the canonical
-					// terminal and keep rejecting changes from live owners.
-					if closing {
+					// Generation cancellation can start native shutdown before
+					// close reaches this handle. Keep the first durable outcome.
+					if closing || r.operational() != nil {
 						return errClosingTerminal
 					}
 					return errors.New("terminal execution cannot change")
@@ -701,6 +701,17 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	if err := validateInput(request.Input); err != nil {
 		return CreatedThread{}, err
 	}
+	h, err := r.harness(request.HarnessID)
+	if err != nil {
+		return CreatedThread{}, err
+	}
+	role := plugin.AgentThreadRole
+	if request.Moku {
+		role = plugin.ChiefHostRole
+	}
+	if !h.Descriptor().SupportsRole(role) {
+		return CreatedThread{}, fmt.Errorf("harness %s cannot participate in %s", request.HarnessID, role)
+	}
 	// Reject a fenced creation before allocating its workspace or durable shell.
 	releaseService, err := r.beginServiceAdmission(false)
 	if err != nil {
@@ -774,10 +785,6 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 			return CreatedThread{}, err
 		}
 	}
-	h, err := r.harness(ctx, record)
-	if err != nil {
-		return CreatedThread{}, err
-	}
 	settings, _, err := r.Settings()
 	if err != nil {
 		return CreatedThread{}, err
@@ -806,6 +813,9 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	record.Archived = &archived
 	_, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
 		if err := tx.Put("thread:"+id, record); err != nil {
+			return err
+		}
+		if err := recordChiefToolChild(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := r.threadEvents(tx, nil, &record); err != nil {
@@ -896,7 +906,10 @@ func (r *Runtime) sendThread(ctx context.Context, id string, input model.AgentIn
 func (r *Runtime) sendLocked(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection) (SendResult, error) {
 	return r.sendLockedAdmitted(ctx, id, input, injection, nil, nil)
 }
-func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection, entries []plugin.ContextEntry, onAdmitted func(SendResult) error) (SendResult, error) {
+func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection, entries []plugin.ContextEntry, onAdmitted func(SendResult) error) (_ SendResult, returned error) {
+	ctx = diagnostics.EnsureTrace(ctx)
+	diagnostics.Event(ctx, "runtime.thread_send", "admitting")
+	defer func() { diagnostics.End(ctx, "runtime.thread_send", returned) }()
 	ctx, releaseClaim, err := r.claimSend(ctx, id)
 	if err != nil {
 		return SendResult{}, err
@@ -921,6 +934,9 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 	if r.config.Workspaces != nil {
 		if _, err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
 			return SendResult{}, err
+		}
+		if t.Worktree != nil {
+			entries = append(entries, plugin.ContextEntry{ID: "managed-worktree", Content: "You are already working in the Git worktree Chief prepared for this task."})
 		}
 	} else if _, err := validateCwd(effectiveCwd(t)); err != nil {
 		return SendResult{}, err
@@ -961,6 +977,11 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 	if err != nil {
 		unlockAdmission()
 		return SendResult{}, err
+	}
+	if model.IsChiefResend(ctx) && (t.Observation.BackgroundWork != nil ||
+		(t.Observation.LatestExecution != nil && !t.Observation.LatestExecution.Terminal())) {
+		unlockAdmission()
+		return SendResult{}, &plugin.MokuAdmissionRejectedError{Cause: errors.New("Chief is already working")}
 	}
 	if expected, _ := ctx.Value(expectedUserExecutionKey{}).(string); expected != "" &&
 		(t.Observation.LatestExecution == nil || t.Observation.LatestExecution.ExecutionID != expected) {
@@ -1045,6 +1066,9 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 						if !tx.Has("thread:" + id) {
 							return errors.New("thread disappeared during input admission")
 						}
+						if err := recordChiefToolTarget(ctx, tx, id, executionID, model.ToolAccepted, started); err != nil {
+							return err
+						}
 						source := "application"
 						var data any = input
 						if direct, _ := ctx.Value(userThreadInputKey{}).(bool); direct {
@@ -1096,7 +1120,15 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			err = attempt()
 		}
 		if err == nil {
-			err = owner.native.Send(sendCtx, request)
+			diagnostics.Event(ctx, "runtime.thread_send", "native_send")
+			switch t.HarnessID {
+			case "codex", "claude", "pi", "opencode":
+				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
+			}
+			err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
+			if err != nil {
+				diagnostics.End(ctx, "harness.send", err)
+			}
 		}
 		// Only an untouched, unadmitted input may move to a new reservation.
 		// Exact equality deliberately excludes joined failures.
@@ -1112,7 +1144,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 				if err == nil {
 					executionID, started = nextID, true
 					request.ExecutionID = nextID
-					err = owner.native.Send(sendCtx, request)
+					err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
 				}
 			}
 		}
@@ -1128,6 +1160,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 		case <-admission.done:
 		default:
 			cancelSend()
+			diagnostics.Event(ctx, "runtime.thread_send", "native_admission_missing")
 			err = errors.New("harness returned without acknowledging input admission")
 			_ = finishAdmission(err, false)
 			if started {
@@ -1264,7 +1297,7 @@ func (r *Runtime) settleSendFailure(owner *threadHandle, id string, cause error)
 	}
 	state, err := owner.harness.SessionState().Settle(plugin.SettleRequest{SessionState: t.SessionState, ExecutionID: id, Outcome: outcome, FinishedAt: time.Now().UnixMilli()})
 	if err == nil {
-		err = owner.Commit(context.WithoutCancel(r.ctx), state)
+		_ = owner.Commit(context.WithoutCancel(r.ctx), state)
 	}
 }
 func (r *Runtime) InterruptThread(ctx context.Context, id string) error {
@@ -1343,8 +1376,12 @@ func (r *Runtime) ReadThread(ctx context.Context, id, question string) (string, 
 	if strings.TrimSpace(question) == "" || model.UTF16Length(question) > 1_000_000 {
 		return "", errors.New("thread question is empty or too long")
 	}
+	ctx, cancelRead := context.WithTimeout(ctx, 90*time.Second)
+	defer cancelRead()
 	lock := r.threadLock(id)
-	lock.Lock()
+	if err := lock.LockContext(ctx); err != nil {
+		return "", fmt.Errorf("waiting to read thread history: %w", err)
+	}
 	defer lock.Unlock()
 	t, err := r.Thread(id)
 	if err != nil {
@@ -1355,12 +1392,24 @@ func (r *Runtime) ReadThread(ctx context.Context, id, question string) (string, 
 	}
 	owner, err := r.openThread(ctx, t, nil)
 	if err != nil {
-		return "", err
+		return "", historyReadError(ctx, err)
 	}
 	ctx, cancelOwner := owner.operationContext(ctx)
 	defer cancelOwner()
-	return owner.native.Read(ctx, question)
+	answer, err := owner.native.Read(ctx, question)
+	if ctx.Err() != nil {
+		return "", fmt.Errorf("reading thread history: %w", historyReadError(ctx, err))
+	}
+	return answer, err
 }
+
+func historyReadError(ctx context.Context, err error) error {
+	if cause := ctx.Err(); cause != nil && !errors.Is(err, cause) {
+		return errors.Join(cause, err)
+	}
+	return err
+}
+
 func (r *Runtime) RespondThread(ctx context.Context, id string, response model.RespondRequest) error {
 	if err := r.begin(); err != nil {
 		return err
@@ -1500,6 +1549,11 @@ func (r *Runtime) DeleteThread(ctx context.Context, id string) error {
 		if err := r.threadEvents(tx, &current, nil); err != nil {
 			return err
 		}
+		if !current.MokuHistory {
+			if err := r.applyTagSourceChanges(tx, nil, []model.ThreadRef{{TypeID: "agent", ThreadID: id}}); err != nil {
+				return err
+			}
+		}
 		ids := []string{}
 		for _, value := range tx.Order("threads") {
 			if value != id {
@@ -1524,10 +1578,6 @@ func (r *Runtime) DeleteThread(ctx context.Context, id string) error {
 	if r.config.Workspaces != nil && t.Worktree != nil {
 		_ = r.config.Workspaces.Unregister(cleanup, id, t.Worktree)
 	}
-	// Reports derive their directory labels from live source threads. Refresh
-	// after the delete commits so a Report referencing this thread drops the
-	// stale task-… label in the same session instead of after a restart.
-	_ = r.RefreshApplicationDirectoryTags(cleanup)
 	return nil
 }
 

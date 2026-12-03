@@ -256,9 +256,13 @@ type ThreadTagSnapshot struct {
 	Tags   model.TagProjection
 }
 type SemanticTagEffect struct {
+	// A full refresh clears directories of absent sources. A partial effect names each removed source explicitly.
+	Partial       bool
+	Removed       []model.ThreadRef
 	SourceThreads []ThreadTagSnapshot
 }
 type ThreadTags interface {
+	SourceIndex() string
 	Project(model.ApplicationThreadRecord) (model.TagProjection, error)
 	Sources(model.ApplicationThreadRecord) ([]model.ThreadRef, error)
 	Apply(model.ApplicationThreadRecord, SemanticTagEffect) (ThreadStateChange, error)

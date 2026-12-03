@@ -7,12 +7,15 @@ import AppKit
                                setRunning: (Bool, String) async throws -> Void) async throws {
     let reference = NativeMokuCharacterMotion()
     let bounds = CGRect(x: 0, y: 0, width: 208, height: 84)
+    guard let seat = panel.contentView?.descendants(NativeMokuCharacterCanvas.self)
+        .first(where: { $0.controller === character && $0.seat == .decorations }),
+          let layers = seat.layer else { throw ReplayFailure("Missing mounted native orbit seat") }
     var rows = [[String: Any]]()
     var elapsed = 0.0
 
     func capture(_ event: String, image: Bool) throws {
         guard let input = character.input else { throw ReplayFailure("Missing Dock input") }
-        try check(input.capsuleSize == CGSize(width: 168, height: 44) && !character.hasScheduledFrame,
+        try check(input.capsuleSize == CGSize(width: 168, height: 44) && !seat.motionVisible,
                   "Expected an offscreen compact Dock on the fixture clock")
         let dots = character.orbitDots, alpha = character.orbitOpacity
         let bitmap = CGContext(data: nil, width: Int(bounds.width), height: Int(bounds.height),
@@ -20,7 +23,8 @@ import AppKit
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         bitmap.translateBy(x: 0, y: bounds.height)
         bitmap.scaleBy(x: 1, y: -1)
-        character.paintDecorations(in: bitmap, bounds: bounds)
+        bitmap.translateBy(x: bounds.midX - seat.bounds.midX, y: bounds.midY - seat.bounds.midY)
+        layers.render(in: bitmap)
         guard let ink = bitmap.makeImage() else { throw ReplayFailure("Missing orbit pixels") }
         let bytes = rgba(ink)
         let area = stride(from: 3, to: bytes.count, by: 4).reduce(0.0) { $0 + Double(bytes[$1]) / 255 }

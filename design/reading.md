@@ -22,12 +22,16 @@ The window shows a manual steer in the running execution as soon as the composer
 captures it. Each local steer reserves its final row height and enters from
 18pt below with the 420ms reading replacement curve. The capture time belongs
 to the command, so subsequent steers can enter independently and transcript
-refreshes retain each row's progress. Reduce Motion shows the settled row
-immediately. The entrance leaves scrolling to the reader's existing follow or
+refreshes retain each row's progress. The entrance leaves scrolling to the reader's existing follow or
 manual position. When the result anchor moves to a new tail row, the preceding
 reply stays mounted at its measured height. [Send identity and ownership](composer.md#send-identity-and-ownership)
 
-Empty no-output bookkeeping does not create a visible execution summary.
+An output-free Codex Hook at submission or completion keeps its timeline
+identity. Its start and successful end alone do not create a work summary.
+The reader shows the execution status until there is a visible row. When
+that row is the Agent's first reply, the last visible running status stays
+in place while its Markdown prepares, including when completion arrives with
+the reply. The completion time and usage follow the drawable reply.
 
 Codex, Claude Code, Pi Agent and OpenCode each decode their own native protocol
 and saved state into ordered transcript occurrences. The shared layout selects
@@ -88,6 +92,21 @@ body through its Harness renderer. For inline content, copies of a row share
 its first materialized view within that projection. A new projection owns a
 fresh body even when the execution ID stays the same.
 
+In an Agent main reader, a fresh vertical trackpad pull starting at either edge
+previews the adjacent readable execution in contents order. Older runs enter
+from the top and newer runs from the bottom. A gentle pull can start after
+250 ms at rest. A brisk outward pull can start during rebound, with the preview
+hidden until the new contact establishes its direction and travel. The full-width glass strip covers
+the current page, including Close at the top. It shows the target title, emoji
+and a progress ring. A checkmark and haptic cue mark the release threshold.
+Release opens one run through contents navigation and starts
+at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
+and momentum alone preserve the selection. Short pages support either available
+direction. Report uses the same gesture within its selected related execution,
+and can continue into the [related list](#report-and-execution-sidecards) at either end of a Thread.
+Single-execution Sidecards keep their own scrolling.
+[Gesture and material](../app/macos/Sources/Shared/PluginUI/README.md#execution-edge-navigation)
+
 Direct historical/result requests select their destination before the page stack
 mounts. A never-visited current page need not acquire and construct its body
 behind the historical page. Once visited, current/history scroll ownership stays
@@ -102,8 +121,7 @@ and turns its Harness mark back to the eyes. Agent panel return prepares the
 canvas immediately and travels while the Dock folds. A Report returning to a card waits for its mounted Harness mark to finish the turn.
 If the source has left the refreshed Overview, Close skips the Dock and canvas
 geometry waits. Without a visible destination, the settled panel and any Report
-sidecards fade together in place over 160ms as Overview returns. Reduce Motion
-reveals Overview immediately. Route/generation
+sidecards fade together in place over 160ms as Overview returns. Route/generation
 identity fences all preparation and completion callbacks.
 
 The reading parent uses the window's existing material, without capturing the
@@ -162,6 +180,16 @@ entrance; unavailable/error content admits as readable content.
 The referenced execution timeline adds 20pt of top padding inside its scrolling
 document. The floating Back control stays anchored to the sidecard viewport.
 
+In a related reader, the same gentle or brisk pull at the top or bottom previews the previous or
+next readable execution in the displayed Thread’s contents. This works even
+when the Report links only one Thread. At either end of that history, the
+same pull can open the latest execution of the adjacent openable source in
+related-card order. The displayed Thread locates its card after a contents
+selection or a follow-up. Cross-Thread releases recheck the destination
+through `report.relations`. A stale preview leaves the current reader in place.
+On release, the right-hand viewport turns and lands at the destination heading.
+The Report document stays mounted and Back returns to the related list.
+
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
 the current excerpt sources, with a progress indicator while preparation is
@@ -175,6 +203,12 @@ from below. The new page shows the submitted heading and the source Harness's
 inline connection status. The receipt binds the accepted execution to this same
 page. Its prepared reader takes over in place after landing. A same-execution
 steer keeps the reader and scroll position.
+
+In the current related document, the mounted execution body owns the transition
+from live work to the final reply and footer. The Agent reader offers **Show
+work** only where visibility is adjustable and mounted content reports work.
+The submitted heading stays in place until the execution ends and its generated
+title is available. The title and Thread emoji then appear together.
 
 The Report, sidecard column and open composer stay in place throughout the
 handoff. The source draft accepts typing while the request is pending. The
@@ -195,6 +229,18 @@ the main document and heading are ready, the first body fades in at its
 prepared width while the main shell contracts and Execution unfolds from its
 launcher. Later toggles use the current selection and retained document.
 
+When sending from the latest finished Agent execution, the displayed run owns
+its title, answer, work visibility and scroll anchor until its successor takes
+over. Execution opens when the Dock captures the send. The main reader stays
+on the source even if the manifest already includes a newer row. For an exact
+result, the receipt and catalog bind input to the accepted run within the same
+visit. Folding or choosing another card during the wait takes precedence.
+An exact continuation releases the send reveal when main displays the accepted
+result. A visit that follows latest can also finish the handoff on a later
+settled result when the displayed reader's full index places the accepted run
+before it. Subsequent runs follow the current conversation, including when a
+new catalog entry arrives ahead of its manifest row.
+
 On ordinary execution completion, the active Sidecard folds to its real launcher
 using the shared 380ms fold. Fold completion and destination-content readiness
 are independent gates; only when both finish does the 420ms downward page turn
@@ -206,3 +252,7 @@ These transitions do not request editor focus.
 Source: [Report presentation](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReportSidecardPresentation.swift),
 [execution scroll](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReportExecutionScroll.swift),
 [Agent workspace](../app/macos/Sources/Host/Sidecards/NativeAgentThreadWorkspace.swift).
+
+## Keyboard navigation
+
+With keyboard navigation enabled, a Super Thread can temporarily show its related execution list over the current right pane. The report, a mounted source reader, and its composer keep their identity on a canceled Command hold. Committing a source uses the row’s fresh relations query to choose the latest available execution. Uppercase K/J traverse readable executions of that source in place. Escape returns to the references, then to the opening grid or Overview. The ordinary agent reader uses the same older/newer ordering as its history controls. See the [Overview contract](../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

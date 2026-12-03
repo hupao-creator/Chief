@@ -51,15 +51,14 @@ struct RuntimeSkilletAdmission: ViewModifier {
     let eligible: () -> Bool
     @State private var previous: RuntimeSurfacePhase?
     @State private var loadingSince = CACurrentMediaTime()
-    @State private var entrance: StartupSkilletEntrance?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var entrance: NativeSkilletArrival?
 
     func body(content: Content) -> some View {
         // Seed the very first destination layout; its nested host may draw
         // before onChange records this edge for the remaining frames.
         let arriving = previous == .loading && phase == .workspace
-        let candidate = arriving ? StartupSkilletEntrance(loadingSince: loadingSince) : entrance
-        let active = candidate != nil && phase == .workspace && !reduceMotion && eligible()
+        let candidate = arriving ? NativeSkilletArrival(loadingSince: loadingSince) : entrance
+        let active = candidate != nil && phase == .workspace && eligible()
         content.environment(\.startupLoadingSince, loadingSince)
             .environment(\.startupSkilletEntrance, active ? candidate : nil)
             .onChange(of: phase, initial: true) { _, phase in
@@ -69,7 +68,7 @@ struct RuntimeSkilletAdmission: ViewModifier {
             }
             .task(id: active) {
                 if active {
-                    do { try await Task.sleep(for: .seconds(StartupSkilletEntrance.duration)) }
+                    do { try await Task.sleep(for: .seconds(NativeSkilletArrival.duration)) }
                     catch { return }
                 }
                 if !Task.isCancelled { entrance = nil }

@@ -7,7 +7,6 @@ struct NativeOnboardingSurface: View {
     @Bindable var state: NativeOnboardingState
     let scene: NativeMokuSceneState
     let applicationSections: [NativeApplicationSettingsSection]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var mapMotion = NativeMokuSettingsAnimationState()
@@ -122,7 +121,7 @@ struct NativeOnboardingSurface: View {
                             Text(panelStep == .report ? locale.text("开始使用 Chief", "Start using Chief") : locale.text("继续", "Continue"))
                             Image(systemName: "arrow.right")
                         }.font(.system(size: 12, weight: .medium)).frame(minWidth: 116, minHeight: 24)
-                    }.buttonStyle(.glass).keyboardShortcut(.defaultAction)
+                    }.buttonStyle(.glass)
                         .accessibilityIdentifier("onboarding-confirm-\(panelStep)")
                         .nativeSettingsAction("next", label: "Continue") { Task { await state.advance() } }
                         .disabled(!pageReady || !state.canAdvance)
@@ -148,7 +147,9 @@ struct NativeOnboardingSurface: View {
                     if state.admitted && panelStep == .discovery { discovery.padding(.top, 22) }
                     else if state.admitted {
                         NativeRoleConfigurationPanel(role: panelStep == .moku ? .moku : panelStep == .tag ? .tag : .report,
-                            harnesses: state.installed, locale: locale, showsHeading: true) {
+                            harnesses: state.installed.filter { harness in
+                                panelStep.settingID.map { state.settings.supports(harness, role: .application(JSONText($0))) } ?? true
+                            }, locale: locale, showsHeading: true) {
                             configurationForStep(panelStep).disabled(state.busy)
                         }
                     }
@@ -211,7 +212,7 @@ struct NativeOnboardingSurface: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityValue(locale.text("已就绪", "Ready"))
                             .accessibilityIdentifier("onboarding-ready-" + harness.descriptor.id.string)
-                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 18)))
+                            .transition(.opacity.combined(with: .offset(y: 18)))
                     }
                 }.frame(height: 190)
             }
@@ -244,7 +245,7 @@ struct NativeOnboardingSurface: View {
                 Text(locale.text("安装并登录后，重新检测。", "Install and sign in, then check again."))
                     .font(.system(size: 12)).foregroundStyle(secondary)
             }
-        }.animation(reduceMotion ? nil : motion, value: ready.map(\.descriptor.id))
+        }.animation(motion, value: ready.map(\.descriptor.id))
     }
 
     private func configurationForStep(_ step: NativeOnboardingStep) -> some View {
@@ -254,13 +255,7 @@ struct NativeOnboardingSurface: View {
     @ViewBuilder private var configuration: some View {
         if panelStep == .moku {
             NativeMokuSettings(model: state.settings, harnesses: state.installed, locale: locale, focusRequest: 0, motion: mapMotion,
-                harnessSettings: { request in
-                    AnyView(NativeHarnessSettingsView(host: state.workspace.harnessHost,
-                        configuration: .init(harnessID: request.harnessID, cwd: JSONText(state.settings.defaultCwd),
-                            source: request.savedValue, scope: .global(executionOwner: .moku)),
-                        section: request.section, executionSnapshot: true, settingsFormPage: true,
-                        refreshSequence: request.refreshSequence, value: request.value))
-                }, onCoordinatorFrame: { _, _ in }, onCloseRequest: {}, presentation: .compact)
+                harnessSettings: { $0.editor(in: state.workspace) }, onCoordinatorFrame: { _, _ in }, presentation: .compact)
         } else if let id = panelStep.settingID, let section = applicationSections.first(where: { $0.id == id }) {
             let saved = state.settings.savedSettings["pluginSettings"]?.arrayValue?.first(where: { $0["id"] == .text(id) })?["value"] ?? .null
             section.content(saved, state.settings.applicationValueBinding(id))

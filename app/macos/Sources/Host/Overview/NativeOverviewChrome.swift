@@ -58,7 +58,6 @@ public struct NativeOverviewChrome: View {
     public var onRestart: (() -> Void)?
     public var interactions: NativeOverviewChromeInteractions?
     public var strings: NativeOverviewChromeStrings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tagGlass
     @Namespace private var actionGlass
     @State private var presentedFilters: [NativeOverviewFilter]
@@ -82,6 +81,10 @@ public struct NativeOverviewChrome: View {
         self.onSettings = onSettings; self.onRestart = onRestart
         self.interactions = interactions
         self.onSettingsWithOrigin = onSettingsWithOrigin; self.onSettingsFrameChange = onSettingsFrameChange
+    }
+
+    public static func headerBottom(in size: CGSize, hasFilters: Bool) -> CGFloat {
+        OverviewTagMetrics.headerBottom(in: size, hasFilters: hasFilters)
     }
 
     public var body: some View {
@@ -111,7 +114,7 @@ public struct NativeOverviewChrome: View {
         }
         .frame(height: stackedFilterTop + OverviewTagMetrics.chipHeight)
         .onDisappear { interactions?.removeChrome(owner: interactionOwner) }
-        .onChange(of: filters) { _, updated in presentFilters(updated, animated: hasPresentedFilters && !reduceMotion) }
+        .onChange(of: filters) { _, updated in presentFilters(updated, animated: hasPresentedFilters) }
         .onAppear {
             interactions?.installChrome(owner: interactionOwner)
             presentFilters(filters, animated: false)
@@ -201,7 +204,7 @@ public struct NativeOverviewChrome: View {
             || (!selectedTag.isEmpty && filter.matches(selectedTag, kind: selectedKind, scope: selectedScope))
     }
 
-    private var tagEntryAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.22, extraBounce: 0) }
+    private var tagEntryAnimation: Animation? { .smooth(duration: 0.22, extraBounce: 0) }
 
     private func filterButtons(maximumWidth: CGFloat) -> some View {
         OverviewHorizontalScroll(interactions: interactions, owner: interactionOwner, ids: presentedFilters.map(\.id),
@@ -222,9 +225,8 @@ public struct NativeOverviewChrome: View {
                 let active = isActive(filter)
                 let activitySuffix = filter.hasActiveTasks ? " · \(strings.containsActiveTasks)" : ""
                 let emoji = filter.isDirectory ? nil : filter.semanticEmoji
-                Button {
-                    onTagChange(filter)
-                } label: {
+                let select = { onTagChange(filter) }
+                Button(action: select) {
                     HStack(spacing: OverviewTagMetrics.chipContentSpacing) {
                         OverviewTagPrefix(emoji: emoji)
                             .background {
@@ -239,6 +241,10 @@ public struct NativeOverviewChrome: View {
                 .buttonStyle(OverviewTagButtonStyle(glass: .regular, selected: active, emoji: emoji))
                 .glassEffectID(filter.id, in: tagGlass)
                 .glassEffectTransition(.matchedGeometry)
+                .overlay {
+                    OverviewTagPointerPress(onClick: select)
+                        .accessibilityHidden(true)
+                }
                 .overviewTagAnchor(filter.id)
                 .accessibilityIdentifier(filter.id)
                 .accessibilityLabel(Text(filter.displayTag))
@@ -250,7 +256,7 @@ public struct NativeOverviewChrome: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             // The scroll viewport is sized from this measurement in a later
             // update; carry the resize animation across that layout boundary.
-            withAnimation(measuredTagsWidth == 0 || reduceMotion ? nil : .easeInOut(duration: 0.28)) {
+            withAnimation(measuredTagsWidth == 0 ? nil : .easeInOut(duration: 0.28)) {
                 measuredTagsWidth = width
             }
         }
@@ -349,6 +355,21 @@ public struct NativeOverviewChromeStrings: Sendable {
         count > 0 ? " · \(count) \(unread)" : ""
     }
     public init() {}
+    public init(locale: DesktopLocale) {
+        self.init()
+        if locale == .english {
+            self.settings = "Settings"; self.restart = "Restart development app"; self.actions = "Overview actions"
+            self.runningOnly = "Running"
+            self.unreadOnly = "Unread"
+            self.allStatuses = "All statuses"
+            self.completedOnly = "Completed"
+            self.statusFilter = "Filter by status"
+            self.filter = "Filter by tag"
+            self.containsActiveTasks = "Contains active tasks"
+            self.unread = "unread"
+            self.clearUnread = "Mark all in tag as read"
+        }
+    }
 }
 
 /// Noninteractive empty-state guidance for the current Overview filter.

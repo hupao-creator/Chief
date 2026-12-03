@@ -1,5 +1,10 @@
 # OpenCode Go adapter
 
+One workspace directory request reads the native project and managed-worktree
+lists from one SQLite connection. Both the candidate paths and the exclusion
+policy use those lists. Each request rereads the database and configuration
+files so a newly added project or exclusion takes effect on the next lookup.
+
 Direct ordinary input retains `followUp` when `Send` targets an already active
 execution. Its existing `createdAt` is the captured submission time, not an
 acceptance or model-processing time. Before native I/O, `steerInputs` durably
@@ -121,6 +126,11 @@ symlinks; newer OpenCode releases report the configured directory, which must no
 be mistaken for an external plugin in isolated sessions.
 Bridge configuration is validated and copied before a revision is published, so
 invalid schema data or later caller mutation cannot replace a working revision.
+The bridge drops superseded configurations that no helper fetched. Each fetched
+snapshot holds a lease while the native plugin, an old tool executor or an
+outstanding callback can still use it. A release names its root, revision and
+lease. The current configuration stays available. Bridge shutdown releases
+the remaining snapshots after admitted callbacks finish.
 Tool aliases include names such as `__proto__`. Closing the bridge cancels and
 joins admitted tool/model callbacks before removing its files; runtime shutdown
 also joins the SSE reader and its callbacks. Version probes drain their process
@@ -135,6 +145,11 @@ Credential material is excluded from durable session/UI state.
 
 OpenCode publishes provider, model, thinking and native variant choices to the
 [dispatch configuration module](../../../services/dispatchconfig/README.md).
+An editable macOS execution profile with only the base model variant available
+records the explicit `default` variant in its draft. The base variant remains
+selectable alongside named variants. A model change retains a compatible variant
+and requires a choice when several options remain and the prior variant cannot
+be used.
 
 Catalog identity treats a missing global OpenCode configuration directory and an
 empty one as equivalent. Native startup can create that directory on the first
@@ -164,8 +179,7 @@ isolated prompts all use build, including previously saved
 The native build agent must be available; there is no fallback to another agent.
 Settings omit the Agent selector and description, and creation schemas expose no
 agent choice. Native model/variant overrides on build still apply.
-`auto` permissions reply once to requests that pass native deny rules; forms still
-require typed responses. Exclusive sessions reject ambient plugins, MCP and tool
+The [permission review](#permission-and-account-boundaries) handles native approval requests. Forms require typed responses. Exclusive sessions reject ambient plugins, MCP and tool
 execution. Forks reserve new identities and import frozen history upon admission;
 reads use native `/fork` and `/generate` in the source database, retaining native
 lineage and cache affinity. The source primary request retains a bounded private
@@ -178,7 +192,7 @@ nonautomatic image detail remain explicit errors, matching the previous adapter.
 
 ## Permission and account boundaries
 
-`permissionMode` accepts `auto` or `default`. An omitted creation option inherits configured Harness mode, falling back to `auto`. Automatic mode replies once only after native deny policy allows the request; forms still need typed responses. Reconnect skips already answered or stopped interactions, and no wildcard persistent allow rule is installed.
+`permissionMode` accepts `auto` or `default`. An omitted creation option inherits configured Harness mode, falling back to `auto`. Native deny rules block before Chief receives a request. In `default`, each native ask waits for the user. In `auto`, Chief publishes the pending request, then uses the thread’s OpenCode provider and model in an isolated, tool-free completion. Its input contains the workspace, native request and matching tool input when the request identifies a tool call. Up to two reviews use native servers concurrently across the harness. A complete routine verdict within 15 seconds, including queue time, permits one native `once` reply for that pending request and active execution. Risky or uncertain actions, incomplete or oversized evidence (over 32 KiB), and review errors remain available for manual approval. Manual responses take precedence over an outstanding review. A previously persisted pending request stays manual across reconciliation or restart. Forms follow the normal typed response flow.
 
 Chief reads Go subscription windows from the native `opencode-go` provider in
 the configured workspace. The provider must have a recognized package, an
@@ -190,11 +204,31 @@ routes and ambiguous organization overrides leave capacity unknown. Required
 request failures produce an error reading with empty windows. Execution token
 counts cannot supply a missing window.
 
-The account reading is independent of the default model, build agent and
-variant. It represents the Go subscription only. Model discovery and admission
-check the model's own route and credentials. Before each Moku message the
-adapter resolves the local catalog source, including the native credential
-selection and revision. An unreadable configuration dependency prevents reuse.
+Chief reads Zen prepaid credits through a separate reading for the native
+`opencode` provider. It requires a unique official Zen route and an active
+Console OAuth workspace bound to that provider. The adapter verifies the
+workspace through `/console/api/orgs/current`, then reads
+`/console/api/billing/status` with the same bearer and workspace header. Each
+request checks that the lease is still valid before sending the bearer. A
+`prepaid` / `pay-as-you-go` reply with an integer-string `balanceMicroCents`
+exposes an exact decimal USD amount in `zen.balance.total`. Explicit zero is a
+valid reading. Failed authentication, unverified workspaces, other billing modes
+and missing or malformed amounts produce `zen.availability: unknown` and a null
+balance. With an inference API key, account telemetry can use the Go usage
+endpoint. Console billing uses native OAuth, with no browser session or cookie.
+
+The `zen` reading has its own availability and provenance. It can succeed with
+no Go provider or when Go status fails. Go meters and its paid overflow setting
+remain Go facts. A local Go usage ledger read or write failure marks Go usage
+as unavailable and preserves the verified Zen balance. A Console spending
+budget cannot supply a Zen balance. Zen-only
+telemetry contributes no subscription windows to the usage ledger.
+
+The readings are independent of the default model, build agent and variant.
+Model discovery and admission check the model's own route and credentials.
+Before each Moku message the adapter resolves the local catalog source,
+including the native credential selection and revision. An unreadable
+configuration dependency prevents reuse.
 A source change drops the cached reading immediately.
 The background probe uses the captured launch environment and rechecks its
 source before publishing. Only the current source can replace the cache.
@@ -242,11 +276,23 @@ a global cache invalidation; execution admission remains native-owned.
 
 The account phase belongs to SettingsAPI after native publication, retains its
 existing bounded budgets, and is cancelled/joined on Close. Billing cannot mutate
-an already published native projection. Refresh replaces only the matching
-cwd/configuration-cwd/executable/environment/file-generation flight; obsolete
+an already published native projection. Only a verified native Console OAuth
+workspace can supply remote billing evidence for model exclusion. Refresh
+replaces only the matching cwd/configuration-cwd/executable/environment/file-generation flight; obsolete
 results cannot publish. No disk snapshot or credentials enter UI/cache persistence.
 
-Form string defaults use the same model validator as public answers. External URLs use no-base WHATWG parsing, including nonfatal percent-encoding errors. An empty native form title displays “OpenCode request”; form/session identities remain required.
+Form string defaults use the same Core validator as public answers. In an
+OpenCode task conversation, the email field checks for one `@`, a nonempty
+local part, a dot inside the domain and no ECMAScript
+whitespace. A missing optional answer can be omitted. Clearing a previously
+entered address supplies an empty string and requires a valid replacement.
+The same format applies to default values. The adapter forwards the accepted
+text, including Unicode, under the native field key. Chief Bar checks that
+required answers are present and surfaces format errors returned by Runtime.
+
+External URLs use no-base WHATWG parsing, including nonfatal percent-encoding
+errors. An empty native form title displays “OpenCode request”. Form and session
+identities are required.
 
 This Harness does not advertise `ThreadCapabilities.FollowUpOnly`: its native
 input protocol has no proven atomic active-only condition. Lazy Moku notices
@@ -307,3 +353,19 @@ must match it. The outer routing cache verifies that identity rather than
 relabeling an inner result. A source change during acquisition rejects that
 observation; an old same-key directory remains available on failed refresh.
 See [OpenCode/Claude T3 comparison](../../../services/moku/catalog-evidence.md).
+
+## Chief tool delivery
+
+The plugin passes the registered root, native session, assistant
+`context.messageID` and `context.id` from the tool's execute callback. OpenCode
+also uses the message and call IDs together to identify a native tool event.
+Refreshing a bridge registration keeps the receipt for the same delivery.
+A new assistant message can reuse a call ID. A helper without a message ID
+shares receipts only within its own bridge registration. The bridge resolves a known
+message to its owning execution and accounts for native automatic continuations
+that start between registrations. [Coordinator receipts](../../../services/moku/README.md#native-tool-delivery-and-target-receipts)
+
+**PBT-OPENCODE-TOOL-IDENTITY** exercises in-memory tool registrations with
+generated native identifiers. A read-only binding observes message and session
+ownership across registrations and the scope of the message-less fallback.
+[Property](tool_delivery_property_test.go)

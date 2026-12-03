@@ -25,9 +25,7 @@ mentions. Import/submission/unavailable gates still apply. Historical input has
 no authority to stop a newer execution. The Overview editor gives Send priority whenever its draft can submit. Its single
 trailing seat otherwise shows Stop for a running Chief or disabled Send when idle. Stop is cancellation, without pause/resume semantics.
 
-Escape and outside click do not fold a pinned Agent editor. Escape first lets
-IME, completion, menus/sheets/popovers and explicit control cancellation act;
-otherwise the bound current route closes through normal reading motion. A blank
+Agent detail keeps its editor pinned and uses the panel Close control for navigation. Text editing, IME composition and candidate selection belong to the focused control. Return inserts a newline in the draft. The Send button submits committed input. With Vim keyboard navigation enabled, Command–Return invokes the same enabled Send action and Escape leaves the draft in place. A blank
 panel-margin click closes detail only after a completed press. Reader,
 Sidecards, capsule and directory candidates keep their normal actions. Press
 ownership survives AppKit committing marked text or dismissing a popup.
@@ -44,7 +42,7 @@ the Chief draft and stays open through admission and the reply. See the
 [Chief Bar conversation contract](../app/macos/Sources/Host/MokuScene/README.md#chief-bar-conversation).
 
 An unselected Super Thread document/list denies input expansion through the
-shared scene gate, including capsule, shortcut/menu and automation requests.
+shared scene gate, including capsule, menu and automation requests.
 Its associated execution borrows the pinned Agent composer after content/column
 admission. Folding, Back, Browser replacement or departure retires that input.
 Browser annotation uses the resident composer beneath its actual Browser column;
@@ -60,14 +58,16 @@ The Dock uses one persistent character/eyes owner and one glass shell. The
 168×44pt resident capsule, expanded editor, Agent directory suggestions and
 actions share production layout. Below 260pt available width, the editor gets the top
 row and the identity, attachment and action seats share the bottom row without
-replacing the NSTextView. The editor remains
+replacing the NSTextView. Each measured execution column retains the scene width
+that produced its coordinates. On window resize the trailing sidecard keeps
+its right margin and the main column keeps its leading edge until the new
+column measurement arrives. The editor remains
 scrollable and the shell stays within the viewport. Closing the bottom Overview
 input fades the draft as the capsule starts to fold. The native editor stays
 mounted for the 420ms return and keeps its selection for reopening.
 Returning to Overview hides the Agent composer as soon as the reading panel
 blocks input. The eyes flip to the Harness logo on entry and the logo flips
 back to the eyes on return. Both turns use the 420ms reading opening curve.
-Reduce Motion settles either direction immediately.
 The shell contracts around the bottom center of its reading column with the Harness logo upright.
 Agent panel travel overlaps the fold. The turn runs in the stationary compact
 shell. Once the eyes settle, the bar glides horizontally at the reading height until
@@ -76,6 +76,12 @@ A centered reader only needs the lift. When a Super Thread has an execution sele
 its return to a visible card begins after the eyes settle.
 The editor reveals its input ink at its settled position during expansion.
 See the [Dock contract](../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer).
+
+The Agent editor starts directory discovery when a focused caret enters an
+eligible `@` query. A highlighted result removes that query and adds its
+directory in one durable edit. The caret returns to the start of the query and
+the surrounding text stays in place. Typing further in the same menu filters
+the loaded candidates. A new menu requests a fresh catalog.
 
 Native horizontal travel retains the current position on retargeting and moves
 directly to the committed destination column. A route owns column markers;
@@ -130,6 +136,24 @@ forks at a verified native execution checkpoint before following up on the
 accepted branch. Runtime's `expectedExecutionId` rejects a changed target before
 reservation/dispatch. Only a proven pre-admission change can enter the historical
 fork path once; uncertain outcomes query their original durable receipt.
+
+When an exact Agent result continues in the same Thread and reading visit, the
+source draft settles its receipt before the Dock moves the editable next draft
+to the accepted execution. Both Dock layouts identify the same mounted editor
+so it retains focus and its selection while SwiftUI replaces the source layout.
+Existing destination text precedes the new edits and shifts the caret with them.
+The focused editor applies a pending directory selection in its source text,
+then reads and writes the accepted draft from the moment ownership moves.
+The editor ignores queued source updates to its text, selection and actions.
+With no source edits to move, the Dock reads the destination's saved revision
+and pins its attachments before binding the editor, without advancing the
+other writer's revision. If the destination file still records another window’s
+pending send, receipt cleanup or file import, input stays on the source.
+The combined draft keeps both sets of attachments and directory references.
+Its editor pins the merged files in the same transaction that moves the draft.
+If another window saves the newest source draft before the receipt arrives,
+that draft stays on its original result for the window that edited it.
+Leaving the visit before handoff keeps those edits with their original result.
 
 Codex removes only a positively unadmitted input identity from the captured
 execution; generic transport failures retain it. OpenCode keeps private submitted

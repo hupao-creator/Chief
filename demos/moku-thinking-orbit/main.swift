@@ -6,7 +6,6 @@ import ChiefPluginUI
 @testable import ChiefUI
 
 enum ThinkingStudy: String, CaseIterable {
-    case arc = "胶囊 + Arc"
     case electron = "Electron · 原始阅读"
     case capsule = "Native · 胶囊环流"
 }
@@ -14,7 +13,7 @@ enum ThinkingStudy: String, CaseIterable {
 @MainActor @Observable final class ThinkingFixture {
     let scene = NativeMokuSceneState()
     let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }))
-    var study = ThinkingStudy.arc
+    var study = ThinkingStudy.electron
     var role = HistoricalResidentRole.reasoning
     var dark = false
     var paused = false
@@ -79,7 +78,7 @@ private struct ThinkingDemoView: View {
             Picker("历史版本", selection: $fixture.study) {
                 ForEach(ThinkingStudy.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).frame(width: 580)
-            Text(fixture.study == .arc ? "胶囊身体 · 开口圆弧 · 新文字顺滑推进，读完后停住" : fixture.study == .electron
+            Text(fixture.study == .electron
                  ? "新文字推动旧文字 · 读完后停住 · 眼睛扫读，身体轻微跟随"
                  : "文字沿当前胶囊持续环流 · 原生眨眼 · 保留切线方向")
                 .font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 13)
@@ -130,10 +129,9 @@ private struct ThinkingDemoView: View {
             }.font(.system(size: 12))
             HStack {
                 TextField("替换为自己的演示文字…", text: $fixture.customText).textFieldStyle(.roundedBorder)
-                    .onSubmit { fixture.replace() }
                 Button("新段落") { fixture.replace() }
             }.font(.system(size: 12)).padding(.top, 12)
-            Text(fixture.study == .arc ? "Arc 提案：288° 开口圆弧 · 左倾 20° · 半径避开胶囊 · 原始顺滑阅读节奏" : fixture.study == .electron
+            Text(fixture.study == .electron
                  ? "原始基准：288° 圆弧 · 左倾 20° · 顺滑推进 · 同一段增量不重启动作"
                  : "原生改编：外偏 19 pt · 26 pt/s · 34 pt 接缝 · 字素柔和淡入")
                 .font(.system(size: 11)).foregroundStyle(.tertiary).padding(.top, 17)
@@ -155,12 +153,9 @@ private struct ThinkingDemoView: View {
             NativeMokuDock(state: fixture.scene, draft: fixture.draft, cwd: "/tmp",
                 mode: fixture.role == .running ? .running : fixture.role == .idle ? .idle : .operation(activity: "thinking", phase: "running"),
                 running: fixture.role != .idle,
-                reasoning: fixture.study == .arc && fixture.role == .reasoning
-                    ? MokuReasoningContent(sourceText: fixture.content.sourceText ?? fixture.content.text,
-                        sourceOffset: fixture.content.sourceOffset, segmentKey: fixture.content.segmentKey) : nil,
                 onSend: { _ in fixture.role = .reasoning }, onCancel: { fixture.role = .idle })
                 .overlay {
-                    if fixture.study == .capsule { GeometryReader { geometry in
+                    GeometryReader { geometry in
                         // Use the production layout directly: the scene's hit-test
                         // rectangle is intentionally not observable presentation state.
                         let rect = NativeMokuCapsuleLayout.idleSurface(in: fixture.scene.dockViewport(in: geometry.size))
@@ -169,7 +164,7 @@ private struct ThinkingDemoView: View {
                             motion: motion, capsuleSize: rect.size)
                             .frame(width: rect.width + 64, height: rect.height + 64)
                             .position(x: rect.midX, y: rect.midY)
-                    }.allowsHitTesting(false) }
+                    }.allowsHitTesting(false)
                 }
         } settings: { Color.clear }
             .environment(\.scenePhase, motion ? .active : .inactive)
@@ -195,7 +190,7 @@ private struct ThinkingDemoView: View {
         self.window = window
         let menu = NSMenu()
         let app = NSMenuItem(); let submenu = NSMenu()
-        submenu.addItem(withTitle: "退出 Moku Thinking Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        submenu.addItem(withTitle: "退出 Moku Thinking Demo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         app.submenu = submenu; menu.addItem(app); NSApp.mainMenu = menu
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
 

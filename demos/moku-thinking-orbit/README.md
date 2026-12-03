@@ -10,9 +10,9 @@ open .build/moku-thinking-orbit/MokuThinkingDemo.app
 to replace its running app. It compiles local Swift sources, independent of any
 other checkout.
 
-The default capsule/Arc surface uses the real production Dock with fixture
-reasoning text. The other study surfaces use this directory's isolated circular
-resident and contour renderers. They do not define production geometry or timing.
+The default Electron study and the native capsule contour study use this
+directory's historical renderers and fixture reasoning text. The capsule study
+mounts its contour over the production Dock.
 Pause-input, pause-animation, short-text, new-paragraph and theme controls operate
 fixture clocks. Production geometry, glass, blink and running feedback come from
 current modules. No model/runtime correctness or physical-frame claim follows

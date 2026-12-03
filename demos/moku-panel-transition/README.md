@@ -32,7 +32,8 @@ and a loopback peer. The workspace starts empty, creates its first Agent cards,
 opens the dispatch row for editing, hovers the compact capsule and focuses its Stop button, reverses a
 fold and presses Stop via its unique AX control. A second running Chief turn on the populated Overview
 exercises click-to-open, Escape, outside click and a 120ms Compose reversal.
-Two completed card visits use the reader's Close control. A held follow-up
+The isolated Tag Agent files both completed cards. The replay opens their
+semantic inbox and uses the reader's Close control on both visits. A held follow-up
 then opens in the right-hand Execution sidecard. Its return recording starts
 with the editor settled beneath that column and ends on Overview after Close.
 The peer releases the same execution to finish after the return. The mounted preview
@@ -314,7 +315,7 @@ mouse-transparent capture panel must retain queued Talk through a click
 posted to a second, hidden window in the same replay process.
 Missing or fully occluded motion cannot establish a visual pass. These frames
 exercise synthetic routes and in-memory drafts without a Runtime or system input.
-After capture, the focused Agent editor sends via Return and commits a new
+After capture, the Agent composer sends through its Send button and commits a new
 draft through AppKit marked text. The fixture returns to Overview and rejects
 the earlier send. It checks the exact restored Agent draft and that Overview
 keeps its own draft and focus.
@@ -340,9 +341,9 @@ mounted All statuses button's frame in `filter-geometry.json`. It compares the
 left status icon and top tag label with
 their original positions in the same window recording and writes offsets in
 points and relative contrast for every encoded frame to `filter-frames.csv`.
-At rest, both landmarks must be within 1pt of their reference. Normal travel
-requires intermediate positions in each direction, and Reduce Motion keeps the
-landmarks in place whenever their ink is visible.
+At rest, both landmarks must be within 1pt of their reference. Travel
+requires intermediate positions in each direction with either system Reduce
+Motion setting.
 The [Overview contract](../../app/macos/Sources/Host/Overview/README.md#tags-and-filter-transitions)
 defines the motion and input handoff.
 
@@ -351,8 +352,10 @@ defines the motion and input handoff.
 Build the private runtime and native modules with `tools/e2e/build.py --go ./scripts/go.sh --with-app`.
 Run the Report workspace with its deterministic peer and the current-process window recorder.
 The replay selects the related execution, presses the mounted Report close button and reopens
-the same Report during its return. A separate process sets Reduce Motion in the workspace
-environment. Both windows keep the system setting and the user's Chief profile untouched.
+the same Report during its return. Both visits record that interrupted Close followed by a
+second Close, so the same checks apply with either motion setting. A separate process sets
+Reduce Motion in the workspace environment. Both windows keep the system setting and the
+user's Chief profile untouched.
 
 ```sh
 python3 demos/moku-panel-transition/workspace/report_followup.py --identity /private/tmp/report-identity
@@ -382,7 +385,7 @@ timestamp interval. The JSON distinguishes observed and bracketed intermediate
 heights. The fully expanded bar must hold the logo at full height.
 Corresponding legs must agree within 85ms. The return must flip within the stationary compact bar after contraction. Reopening
 during that turn must show the partially revealed eyes narrowing back toward the logo.
-The reduced-motion visit checks endpoint widths and a full logo in either direction.
+The Reduce Motion visit applies the same flip and seam measurements.
 
 The [window recordings and frame evidence](evidence/bar-motion/README.md) include the baseline and the two measured directions.
 
@@ -457,15 +460,13 @@ Run the preview executable with `--capture-overview --english --control-ink`
 under the shared desktop and performance leases. A nonactivating panel records
 its own production Dock. The fixture inserts ten characters through the native
 editor, clears the draft, reverses a Send reveal after 55 ms, folds the editor
-and delivers pending, started and failed dispatch projections. The movie and
+and delivers pending, started and failed dispatch projections. A small animated mark outside the measured areas keeps the native capture sampling between changes. The movie and
 event times are written to `control-ink` beside the disposable bundle.
 The replay checks the native draft, responder and foreground owner. The
 [frame checker](check_control_ink.py) reads each encoded frame. It checks
 action ink against the settled Stop and Send seats, measures reversal and
-compares status ink with the settled labels. Run it with the capture directory
-and a JSON output path. Add `--reduced-motion` to record the same events with
-the local SwiftUI accessibility setting enabled. The checker then requires
-direct glyph and label changes. These fixture operations do not call a Harness.
+compares status ink with an independent settled reference before each handoff. The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
+and a JSON output path. Use the standard motion setting to verify intermediate action and status ink. The fixture also accepts `--reduced-motion` for an optional comparison. These fixture operations do not call a Harness.
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
 
@@ -481,6 +482,11 @@ and the dimmed arrow at rest. The fixture uses an in-memory directory.
 
 ## Chief input replay
 
+The Chief input replay also reopens the durable draft after each edit, exercises
+installed inline previews, conflicting editors, failed preview publication and
+retry, a pending send and a cross-scope move. Its Agent and Chief text cases
+check the UTF-16 boundary against the editor and serialized parts.
+
 Add `--verify-actions` to `--replay-chief-input` to check the single 32pt Send/Stop seat in the mounted
 Overview editor, including control labels, enabled state, mouse clicks, AXPress
 and Return with whitespace, text and attachments. This option needs
@@ -495,7 +501,7 @@ It delivers an input key while marked text is active, updates and commits the ma
 range through AppKit, and checks that composing callbacks, navigation and draft
 restoration add no requests. This exercises the native client callbacks without
 selecting a system IME or measuring speaker output. It delivers local AppKit key events, pastes through a private
-pasteboard, edits the text and submits through Return. The replay checks that
+pasteboard, edits the text and clicks Send. The replay checks that
 typing `@` opens no completion UI and that bare `@` and messages with and without
 `@` reach the submission callback as exact text parts. A reopened draft sends a saved catalog path as plain text. The replay
 feeds host metadata to the draft action used by the directory picker's
@@ -532,8 +538,10 @@ two CAFs with `--expect-unavailable-sounds` also requires silence throughout.
 ## Pending send replay
 
 Build the preview as above and run the executable with `--replay-send` under
-the shared desktop verification lease. Its panel cannot become key or main and ignores system pointer input. It mounts the pinned
-Thread composer with the editor's normal text input settings. The fixture
+the shared desktop verification lease. Its panel cannot become key or main and ignores system pointer input.
+The fixture selects the pinned Thread composer before mounting the panel so
+the editor receiving the first Send also receives the following insertion.
+It uses the editor's normal text input settings. The fixture
 delivers local AppKit mouse events to Send, Return to the native editor, and
 marked text and commits through the NSTextInputClient interface. It supplies
 the admission result. It never opens a Runtime connection.
@@ -548,7 +556,7 @@ Two mounted native editors share a saved scope. While the first holds marked
 attachment, or selects the body and replaces it with `B` or the same `pin`.
 Each case runs with acceptance and rejection. The first editor commits `拼`
 and inserts `C` on the same event stack. Assertions cover native text, model,
-reopened draft, chips and the exact payload of the next explicit Return. An
+reopened draft, chips and the exact payload of the next explicit Send. An
 additional acceptance case finishes composition with AppKit’s `unmarkText`.
 Separate writer and reader processes share a temporary draft scope: the writer
 exits before admission, and each local recovery choice must yield the expected
@@ -579,15 +587,25 @@ before delivering a receipt or index. It checks both receipt/catalog orders, a t
 successor draft, folding, Browser selection and replacing the reading target. The scenario
 drives the native presentation and selection model without measuring screen timing.
 
+The attachment scenario moves two staged files into one draft and immediately
+replaces the saved destination. It runs the Go collector in another process
+and reads both files while the editor holds the move's attachment token.
+
 The [Super Thread follow-up scenario](ReportSendReplay.swift) mounts the Report
-sidecard and native editor, presses Return on a finished execution, and holds
+sidecard and native editor, clicks Send on a finished execution, and holds
 the Go response for at least 900ms. The new heading and a single inline
 connection label must land before the receipt. OCR locates the label below the
 submitted heading. The accepted reader must take over in the same visit. The
-replay also checks duplicate Return, continued typing, rejection and restoration,
+replay also checks duplicate Send, continued typing, rejection and restoration,
 and leaving before the reply. The document and source are fixtures. The accepted
-reader uses a Go-reduced Codex turn. Set `CHIEF_REPORT_REPLAY_EVIDENCE` to an
-existing absolute directory to keep the AppKit bitmap samples.
+reader uses a Go-reduced Codex turn. AppKit captures the mounted pixels while
+Vision recognizes earlier frames off the main actor. Before the 50-second
+workload starts, the same process has up to 120 seconds to recognize a known
+English label with the replay's Vision settings. Each stage keeps a deadline
+capture and logs capture and recognition times. On failure the driver prints
+the directory containing the numbered bitmap samples. Set
+`CHIEF_REPORT_REPLAY_EVIDENCE` to an absolute directory to retain successful
+samples as well.
 
 To capture the complete workspace, build the Debug Chief Swift product and the
 Go `./cmd/chief-runtime` binary at `.build/e2e/chief-runtime` (or pass
@@ -610,7 +628,7 @@ Live service latency is outside their scope.
 
 The live steer scenario holds the HTTP handler and reads pixels from a mounted
 Codex turn. It compares the settled row across receipt and content updates.
-The receipt-first case takes the initial sample with Reduce Motion enabled.
+Both motion settings play the same transition before that settled sample.
 The replay covers both receipt/content orders, identical consecutive inputs,
 first-run and sidecard ownership, direct
 rejection, explicit retry, switching Threads with the same execution ID and

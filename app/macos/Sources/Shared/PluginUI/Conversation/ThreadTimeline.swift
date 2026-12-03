@@ -58,12 +58,13 @@ public struct ThreadTimelineReadingTarget: Hashable, Sendable {
     public let requestId: JSONText
     public let anchorId: JSONText
     public let follow: Bool
-    public init(requestId: JSONText, anchorId: JSONText, follow: Bool = false) {
-        self.requestId = requestId; self.anchorId = anchorId; self.follow = follow
+    public let requestsFocus: Bool
+    public init(requestId: JSONText, anchorId: JSONText, follow: Bool = false, requestsFocus: Bool = true) {
+        self.requestId = requestId; self.anchorId = anchorId; self.follow = follow; self.requestsFocus = requestsFocus
     }
 }
 
-private struct TimelineGeometry: Equatable {
+struct TimelineGeometry: Equatable {
     let contentOffset: CGFloat
     let insetTop: CGFloat
     let height: CGFloat
@@ -73,6 +74,14 @@ private struct TimelineGeometry: Equatable {
     // scroll commands in the same coordinate space as their write target.
     var top: CGFloat { contentOffset + insetTop }
     var distance: CGFloat { max(0, height - top - viewport) }
+
+    func followsUserScroll(from previous: Self, wasFollowing: Bool) -> Bool {
+        // During bottom-edge recoil the raw offset decreases while the reader
+        // is still at the end. Only upward travel into the document releases follow.
+        if distance == 0 { return true }
+        if top < previous.top { return false }
+        return wasFollowing || (top > previous.top && distance <= 1)
+    }
 }
 
 @MainActor @Observable private final class TimelineViewport {
@@ -146,6 +155,8 @@ private struct TimelineCursorAttachment: NSViewRepresentable {
 /// Bounded history window with explicit following. Documents start at their heading unless the caller opens at the live bottom.
 public struct HarnessMessageTimeline: View {
     public let timelineKey: JSONText
+    private let edgeHeadingVisit: UUID?
+    @State private var appliedEdgeHeadingVisit: UUID?
     /// Primary document identity within a retained timeline, independent of its live follow key.
     public var documentKey: JSONText?
     public let rows: [ThreadTimelineRow]
@@ -169,6 +180,7 @@ public struct HarnessMessageTimeline: View {
     @Environment(\.locale) private var locale
     @Environment(\.nativeReadingNavigation) private var readingNavigation
     @Environment(\.nativeThreadBodyEntranceHidden) private var bodyEntranceHidden
+    @Environment(\.nativeReadingInteractionActive) private var vimReaderActive
     @Environment(\.threadRelatedExecution) private var relatedExecution
     @State private var previousReadingNavigation: NativeReadingNavigationState?
     @State private var readingSource = UUID()
@@ -189,13 +201,14 @@ public struct HarnessMessageTimeline: View {
     @State private var suspendedSnapshot: (top: CGFloat, following: Bool)?
     @FocusState private var focused: Bool
 
-    public init(timelineKey: JSONText, documentKey: JSONText? = nil, rows: [ThreadTimelineRow], toolbar: AnyView? = nil,
+    public init(timelineKey: JSONText, edgeHeadingVisit: UUID? = nil, documentKey: JSONText? = nil, rows: [ThreadTimelineRow], toolbar: AnyView? = nil,
                 emptyState: AnyView? = nil, contentTopInset: CGFloat? = nil,
                 suspended: Bool = false, followOutput: Bool = false, allowsJumpToLatest: Bool = true, opensAtBottom: Bool = false,
                 followKey: JSONText? = nil, followPaused: Bool = false, onJumpToLatest: (() -> Void)? = nil,
                 showOlderRows: Bool = true, pinnedRowId: JSONText? = nil,
                 readingTarget: ThreadTimelineReadingTarget? = nil, readingVisitId: JSONText? = nil, locatedRequestId: JSONText? = nil,
                 onLocated: ((JSONText) -> Void)? = nil) {
+        self.edgeHeadingVisit = edgeHeadingVisit
         self.timelineKey = timelineKey; self.documentKey = documentKey
         self.rows = rows; self.toolbar = toolbar; self.emptyState = emptyState
         self.contentTopInset = contentTopInset
@@ -269,6 +282,23 @@ public struct HarnessMessageTimeline: View {
                     .frame(maxWidth: .infinity)
                     .coordinateSpace(name: "thread-timeline-content")
                     .environment(\.nativeReadingPageCapacity, readingPageCapacity(bounds.size))
+                    .nativeVimCommands(relatedExecution ? .source : .thread, active: !suspended && vimReaderActive) { command in
+                        guard case let .scroll(movement) = command else { return false }
+                        let maximum = max(0, geometry.height - geometry.viewport)
+                        let y: CGFloat
+                        switch movement {
+                        case .up: y = geometry.top - 48
+                        case .down: y = geometry.top + 48
+                        case .halfUp: y = geometry.top - geometry.viewport * 0.5
+                        case .halfDown: y = geometry.top + geometry.viewport * 0.5
+                        case .start: y = 0
+                        case .end: y = maximum
+                        }
+                        userPositioned = true
+                        following = false
+                        position.scrollTo(y: min(maximum, max(0, y)))
+                        return true
+                    }
                     .background(TimelineCursorAttachment(active: !suspended).allowsHitTesting(false))
                 }
                 .scrollIndicators(.automatic)
@@ -296,8 +326,7 @@ public struct HarnessMessageTimeline: View {
                         return
                     }
                     if userScrolling {
-                        if new.top < old.top { following = false }
-                        else if new.distance <= 1 { following = !followPaused }
+                        following = !followPaused && new.followsUserScroll(from: old, wasFollowing: following)
                     }
                     showLatest = new.distance >= 64
                     // Lazy content can settle its offset after its size. Keep
@@ -361,6 +390,9 @@ public struct HarnessMessageTimeline: View {
                         } else { follow(proxy) }
                     }
                 }
+                .onChange(of: edgeHeadingVisit, initial: true) { _, _ in
+                    if !suspended { _ = applyEdgeHeading() }
+                }
                 .onChange(of: suspended) { _, new in
                     reportReading()
                     if new {
@@ -368,7 +400,8 @@ public struct HarnessMessageTimeline: View {
                         suspendedSnapshot = (geometry.top, following)
                         following = false
                     } else {
-                        if opensAtBottom && readingTarget == nil {
+                        if applyEdgeHeading() { suspendedSnapshot = nil }
+                        else if opensAtBottom && readingTarget == nil {
                             // Returning from a different execution is a new visit;
                             // growth while hidden must not restore an obsolete offset.
                             userPositioned = false
@@ -420,6 +453,13 @@ public struct HarnessMessageTimeline: View {
             userPositioned = true; following = false; clampedRequest = nil; latestTransition = nil
             position.scrollTo(y: min(max(0, geometry.height - geometry.viewport), max(0, CGFloat(offset))))
         }
+    }
+    private func applyEdgeHeading() -> Bool {
+        guard let edgeHeadingVisit, appliedEdgeHeadingVisit != edgeHeadingVisit else { return false }
+        appliedEdgeHeadingVisit = edgeHeadingVisit
+        userPositioned = true; following = false; latestTransition = nil
+        position.scrollTo(y: 0)
+        return true
     }
     private func openBottom() {
         guard opensAtBottom, followOutput, !followPaused, !suspended, !userPositioned, readingTarget == nil else { return }
@@ -486,7 +526,7 @@ public struct HarnessMessageTimeline: View {
             locatedRequest = target.requestId
             onLocated?(target.requestId)
         }
-        focused = true
+        if target.requestsFocus { focused = true }
     }
     private func follow(_ proxy: ScrollViewProxy) {
         guard followOutput else { return }

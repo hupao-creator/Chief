@@ -25,10 +25,9 @@ delivery, change execution ownership or defer wrapping until mouse release.
 An expanded card owning the current running/waiting execution publishes its
 destination column to the resident Moku input through a passive native geometry
 bridge across the reading panel's separate hosting tree. Input
-centers below that column and narrows to fit it. Its horizontal entrance uses a
-620ms-response spring with 0.78 damping for braking and a small rebound; shell
-sizing and return keep the 380ms fold curve. On initial entry the compact Dock
-finishes that travel before input expansion is admitted. Later card choices keep
+centers below that column and narrows to fit it. Column travel uses a 470ms
+ease-in/ease-out curve in both directions. Shell sizing uses the 380ms fold curve.
+On initial entry the compact Dock finishes that travel before input expansion is admitted. Later card choices keep
 the editor mounted and open. Dragging/resizing settles directly; stacked layout
 uses the panels' shared full column width. Choosing Browser or another
 non-owning activity centers and fits input below main, including for a completed
@@ -49,21 +48,14 @@ Report. Returning to the ordinary current document restores latest-Thread input.
 Browser annotation mode keeps its explicit activity draft and current-Thread
 send authority; merely reading history does not retarget that separate action.
 
-The host, execution pane and nested history route SwiftUI Escape through
-`nativeReadingExitCommand`, sharing resident-input priority with native reading
-without replacing focused-child dispatch. Native editors/marked text, menus,
-transient controls and WebKit keep cancellation first. Foldable resident input
-gets first refusal; pinned Agent-detail input stays expanded, so reading Escape
-retains the selected Sidecard/nested-history close order before leaving the Thread.
-Launcher toggles, browser address/annotation cancellation and non-Escape exit
-commands retain their own routes. Covered/disabled cards cannot close a replacement.
+Sidecard launchers toggle their mounted activity. The document and form controls retain their native keyboard behavior.
 
 While awaiting a new execution, the Execution pane centers the shared skillet above its localized opening message.
 
 Agent Sidecards have no independent Close icon. The corresponding right-side
 launcher toggles open/closed and selecting another launcher switches activity.
 The main Thread's Close remains separate. Conversation and Browser retain
-their programmatic/Escape dismissal without ending execution, drafts or media.
+their programmatic dismissal without ending execution, drafts or media.
 The host's animated
 [NativeSidecardFold](../../Shared/PluginUI/Conversation/NativeSidecardFold.swift) resolves the
 corresponding launcher's actual bounds through SwiftUI layout anchors. One
@@ -128,8 +120,12 @@ Moku bar. Follow-up suggestions from Harness/Application reading routes append
 to that Thread's Moku-bar draft and open its editor, preserving existing text and
 attachments. Generic compose/send intents do not open it; the detail composer's
 explicit, visit-scoped reveal opens the card as soon as the local draft is
-captured. Its column hosts the Dock during the wait. The card shows opening
-progress until it can display the exact accepted execution. A steer to a running execution appears immediately in its owning reader.
+captured. Its column hosts the Dock during the wait. Opening progress ends
+when the card can display the exact accepted execution or the catalog and
+conversation index place its result in main. After admission, a follow-latest
+reader may already display a later result. See the
+[main reader handoff](../../../../../design/reading.md#report-and-execution-sidecards).
+A steer to a running execution appears immediately in its owning reader.
 An eligible execution sidecard opens with the live conversation. A first
 active execution keeps the message in main.
 Failure or an unresolved receipt restores the previous selection while the send
@@ -164,7 +160,7 @@ policy remains separately scoped. See the
 The live execution viewport reserves 22pt at both vertical edges, with 12pt of
 scrollable document padding at each end, matching the main Agent reader. The
 viewport keeps its existing horizontal inset and contains the scroller at both
-limits; the launcher and Escape continue to own dismissal.
+limits; the launcher folds the pane.
 
 ## Browser
 
@@ -238,12 +234,15 @@ while preserving unsent annotation comments, screenshots, supplementary text and
 pending execution recovery. Deleting an annotation only removes that annotation;
 remaining supplementary text stays editable and can be sent on its own. Accepted
 send receipts consume their exact batch even after its presentation unmounts.
-While a send awaits its receipt, that profile/thread draft retains observed
-terminal outcomes by execution ID. A successor cannot overwrite the accepted
-execution's result: failed/interrupted batches stay recoverable and completed
-batches release their recovery payload. The observation cache exists only for
-the outstanding receipt and is cleared on success or error; it is not execution
-history. Repeated or stale observations cannot restore the batch twice.
+The profile/thread draft keeps the accepted batch under its receipt's execution
+ID. A mounted Browser observes the latest execution and the main reader's
+manifest of executions owned by this Thread. Reopening the reader reconciles
+outstanding batches even when another execution has become latest. Missing
+or nonterminal outcomes keep the batch pending. Completion releases that
+execution's payload. Failure or interruption returns its original screenshots
+and comments once, preserving newer editable input. A send consumes at most
+20 annotations and leaves the remainder editable. While awaiting a receipt
+the draft remembers terminal observations until it learns the execution ID.
 Native view/session generations reject late page callbacks after a switch or
 teardown. Collapsing or covering a card is distinct from ending its underlying
 activity.
@@ -252,10 +251,7 @@ Annotation metadata strips URL credentials before any conversation/model payload
 is built. Capturing an element re-reads its current locator and text, rejects a
 removed target, and checks that the selection is unchanged across the native
 snapshot. DOM editing controls, shadow-tree editors and modal dialogs retain their
-native editing semantics. Option+Left remains with WebKit, including editors in
-closed shadow roots; unhandled Escape crosses the isolated WebKit bridge and
-⌘K remains available for global Overview navigation. Browser chrome, errors and accessibility labels
-use the current host translation.
+native editing semantics, including text fields in closed shadow roots. Browser chrome, errors and accessibility labels use the current host translation.
 
 Page-owned file pickers and JavaScript dialogs close with a negative result when the browser is suppressed, its document navigates, or its session is released. Their WebKit callbacks complete once, including when AppKit delivers a delayed sheet completion. Cancellation retains dialog ownership across synchronous reentrant navigation; normal completion releases ownership before the page can open its next dialog.
 

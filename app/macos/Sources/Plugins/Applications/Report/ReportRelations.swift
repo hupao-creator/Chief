@@ -32,6 +32,9 @@ struct NativeReportRelation: Hashable, Sendable {
     let unavailable: String
     let bindingCount: Int
     var historical: Bool { current.map { $0.id != reference.executionID } ?? false }
+    var openingExecution: ApplicationExecutionRef? {
+        current.map { .init(thread: reference.thread, executionID: $0.id) }
+    }
     // Current Thread status is separate from the cited execution's evidence.
     var currentStatus: (chinese: String, english: String) {
         switch current?.status {

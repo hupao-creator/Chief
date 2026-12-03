@@ -8,13 +8,12 @@ struct NativeComposerEditor: NSViewRepresentable {
         let context: String
     }
 
+    @Environment(\.nativeVimNavigation) private var vim
     @Binding var value: String
     var draft: NativeComposerDraft?
     @Binding var selection: NSRange?
     @Binding var focused: Bool
-    var pasteOwnerID: UUID
     var focusRequest: FocusRequest?
-    var onFocusRequestAcquired: ((Int, NSTextView) -> Void)?
     var selectionRequest: NativeComposerSelectionRequest?
     var initialSelection: NSRange?
     var preservesSelection = false
@@ -25,13 +24,11 @@ struct NativeComposerEditor: NSViewRepresentable {
     var showsScroller: Bool
     var onState: ((NativeComposerEditorState) -> Void)?
     var onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
-    var onSubmit: () -> Void
-    var onEscape: (() -> Void)?
     var onTypingKey: ((NativeComposerTypingKey) -> Void)?
-    var submitOnReturn = false
     var emphasizedInsertionPoint = false
     var onPaste: (([NSItemProvider], NSRange) -> Void)? = nil
     var textInsets = EdgeInsets()
+    var onEditorHold: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeNSView(context: Context) -> NSScrollView {
@@ -39,7 +36,6 @@ struct NativeComposerEditor: NSViewRepresentable {
         scroll.drawsBackground = false
         scroll.contentView.drawsBackground = false
         let editor = ComposerTextView()
-        editor.pasteOwnerID = pasteOwnerID
         editor.isRichText = false
         editor.drawsBackground = false
         editor.allowsUndo = true
@@ -68,9 +64,21 @@ struct NativeComposerEditor: NSViewRepresentable {
         return scroll
     }
 
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        coordinator.updateEditorHold(enabled: false)
+    }
+
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let coordinator = context.coordinator
-        if coordinator.parent.draft !== draft { coordinator.parent.draft?.editors.remove(coordinator) }
+        // A render of the submitting scope can arrive after its focused editor
+        // moved. Its empty draft and completion requests belong to that old scope.
+        if let source = coordinator.continuedFrom, draft === source { return }
+        if coordinator.parent.draft !== draft {
+            coordinator.updateEditorHold(enabled: false)
+            coordinator.editor?.discardDraftUndo()
+            coordinator.parent.draft?.editors.remove(coordinator)
+            coordinator.continuedFrom = nil
+        }
         draft?.editors.add(coordinator)
         coordinator.parent = self
         guard let editor = scroll.documentView as? ComposerTextView else { return }
@@ -80,6 +88,9 @@ struct NativeComposerEditor: NSViewRepresentable {
             coordinator.schedulePublish()
         }
         let active = focusEnabled && !unavailable
+        // A queued destination binding can predate the first native keystroke
+        // after the move. Use its live draft while the continued editor is active.
+        let modelText = active && coordinator.continuedFrom != nil ? draft?.inputText ?? value : value
         // Closing keeps the native view alive during travel. Capture before
         // AppKit disables selection or resigns focus, not from a later report.
         if preservesSelection, coordinator.active == true, !active, !editor.hasMarkedText() {
@@ -87,19 +98,20 @@ struct NativeComposerEditor: NSViewRepresentable {
         }
         if preservesSelection, coordinator.active == false, active,
            let saved = coordinator.suspendedSelection {
-            coordinator.pendingSelection = saved.text.utf16.elementsEqual(value.utf16)
-                ? saved.range : NSRange(location: value.utf16.count, length: 0)
+            coordinator.pendingSelection = saved.text.utf16.elementsEqual(modelText.utf16)
+                ? saved.range : NSRange(location: modelText.utf16.count, length: 0)
             coordinator.suspendedSelection = nil
         }
         coordinator.active = active
         var restoredSelection = false
         var replacedText = false
         // Remember ignored model updates too: they must not be replayed after commit.
-        if coordinator.lastModel?.utf16.elementsEqual(value.utf16) != true {
-            coordinator.lastModel = value
-            if !editor.hasMarkedText(), !editor.string.utf16.elementsEqual(value.utf16) {
+        if coordinator.lastModel?.utf16.elementsEqual(modelText.utf16) != true {
+            coordinator.lastModel = modelText
+            if !editor.hasMarkedText(), !editor.string.utf16.elementsEqual(modelText.utf16) {
                 let oldSelection = editor.selectedRange()
-                editor.string = value
+                editor.discardDraftUndo()
+                editor.string = modelText
                 replacedText = true
                 editor.setSelectedRange(coordinator.clamped(oldSelection))
             }
@@ -131,9 +143,9 @@ struct NativeComposerEditor: NSViewRepresentable {
             editor.insertionPointColor = .labelColor
         }
         editor.composerTextInsets = textInsets
-        editor.pasteOwnerID = pasteOwnerID
         editor.pasteAttachments = unavailable ? nil : onPaste
         editor.emphasizedInsertionPoint = emphasizedInsertionPoint
+        coordinator.updateEditorHold(enabled: active && onEditorHold != nil)
         scroll.hasVerticalScroller = showsScroller
         coordinator.applySelectionRequest()
         if active { coordinator.applyFocusRequest() }
@@ -145,9 +157,11 @@ struct NativeComposerEditor: NSViewRepresentable {
         if restoredSelection { editor.scrollRangeToVisible(editor.selectedRange()) }
     }
 
-    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate, NSGestureRecognizerDelegate {
         var parent: NativeComposerEditor
         weak var editor: ComposerTextView?
+        private var editorHold: NativeComposerHoldGesture?
+        weak var continuedFrom: NativeComposerDraft?
         var updating = false
         var lastModel: String?
         var fontSize: CGFloat?
@@ -161,13 +175,73 @@ struct NativeComposerEditor: NSViewRepresentable {
         private var publishScheduled = false
         init(_ parent: NativeComposerEditor) { self.parent = parent }
 
+        func updateEditorHold(enabled: Bool) {
+            if let press = editorHold {
+                if press.isEnabled != enabled { press.isEnabled = enabled }
+            } else if enabled, let editor {
+                let press = NativeComposerHoldGesture(target: self, action: #selector(editorHeld(_:)))
+                press.delaysPrimaryMouseButtonEvents = true
+                press.delegate = self
+                editor.addGestureRecognizer(press)
+                editorHold = press
+            }
+        }
+
+        private var canHoldEditor: Bool {
+            guard let editor, let window = editor.window else { return false }
+            return active == true && parent.onEditorHold != nil && !editor.hasMarkedText()
+                && window.isKeyWindow && window.attachedSheet == nil && NSApp.modalWindow == nil
+                && !editor.isHiddenOrHasHiddenAncestor
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
+            event.type == .leftMouseDown && event.clickCount == 1
+                && event.modifierFlags.intersection([.control, .shift, .option, .command]).isEmpty
+                && canHoldEditor
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: NSGestureRecognizer) -> Bool {
+            canHoldEditor
+        }
+
+        @objc private func editorHeld(_ press: NSGestureRecognizer) {
+            guard press.isEnabled, press.state == .ended, canHoldEditor else { return }
+            parent.onEditorHold?()
+        }
+
+        var isEditingDraft: Bool {
+            guard active == true, let editor, let window = editor.window else { return false }
+            return window.firstResponder === editor && !editor.hasMarkedText()
+        }
+
+        func continueEditing(in draft: NativeComposerDraft) {
+            applySelectionRequest()
+            continuedFrom = parent.draft
+            continuedFrom?.editors.remove(self)
+            parent.draft = draft
+            parent._value = Binding(get: { draft.inputText }, set: { draft.inputText = $0 })
+            draft.editors.add(self)
+            // The next native text event can precede SwiftUI's updateNSView.
+            // Only its editable text is bound early. Actions need the new visit.
+            parent.selectionRequest = nil; parent.focusRequest = nil
+            parent.onKeyDown = nil; parent.onState = nil
+            parent.onEditorHold = nil
+            updateEditorHold(enabled: false)
+            lastState = nil
+            editor?.pasteAttachments = nil
+            applyDraft(draft)
+        }
+
         /// Sends and receipts change the editing buffer between AppKit events.
         /// Install the projection before another native edit can publish stale text.
-        func applyDraft(_ draft: NativeComposerDraft) {
+        func applyDraft(_ draft: NativeComposerDraft, restoredPrefix: String? = nil, replacedTextIdentity: Bool = false) {
             guard parent.draft === draft, !parent.unavailable, parent.focusEnabled,
                   let editor, !editor.hasMarkedText() else { return }
             let old = editor.string as NSString, value = draft.inputText as NSString
-            guard !editor.string.utf16.elementsEqual(draft.inputText.utf16) else { return }
+            guard !editor.string.utf16.elementsEqual(draft.inputText.utf16) else {
+                if replacedTextIdentity { editor.discardDraftUndo() }
+                return
+            }
             let wasUpdating = updating
             updating = true
             var selection = editor.selectedRange()
@@ -176,9 +250,21 @@ struct NativeComposerEditor: NSViewRepresentable {
                     range: NSRange(location: offset, length: old.length)) == .orderedSame {
                 selection.location += offset
             }
+            // Capture the successor before replacing NSTextView's backing string. An IME
+            // commit may have already closed the native typing group for that suffix.
+            let undoPrefix = restoredPrefix.flatMap { prefix -> String? in
+                guard editor.window?.firstResponder === editor, !prefix.isEmpty, old.length > 0,
+                      draft.inputText.utf16.elementsEqual(NativeComposerDraftPersistence.Contents.recoveredText(
+                        submitted: prefix, next: old as String).utf16) else { return nil }
+                return prefix
+            }
+            editor.discardDraftUndo()
             lastModel = draft.inputText
             editor.string = draft.inputText
             editor.setSelectedRange(clamped(selection))
+            if let undoPrefix {
+                editor.registerDraftUndo(undoPrefix, selection: NSRange(location: undoPrefix.utf16.count, length: 0))
+            }
             // Invalidate native checking/completion for the previous buffer.
             editor.didChangeText()
             updating = wasUpdating
@@ -205,7 +291,6 @@ struct NativeComposerEditor: NSViewRepresentable {
             // Respect AppKit's refusal and any later user focus change.
             appliedFocusRequest = request
             if window.firstResponder !== editor { window.makeFirstResponder(editor) }
-            if window.firstResponder === editor { parent.onFocusRequestAcquired?(request.key, editor) }
             schedulePublish()
         }
         func schedulePublish() {
@@ -233,7 +318,7 @@ struct NativeComposerEditor: NSViewRepresentable {
             }
             if parent.selection != state.selection { parent.selection = state.selection }
             if parent.focused != state.focused { parent.focused = state.focused }
-            if state != lastState { lastState = state; parent.onState?(state) }
+            if let onState = parent.onState, state != lastState { lastState = state; onState(state) }
         }
         func textDidChange(_ notification: Notification) { publish(synchronizeText: true, nativeEdit: true) }
         func textViewDidChangeSelection(_ notification: Notification) { publish() }
@@ -241,41 +326,63 @@ struct NativeComposerEditor: NSViewRepresentable {
         func textDidEndEditing(_ notification: Notification) { publish() }
         func handle(_ event: NSEvent) -> Bool {
             guard !parent.unavailable, let editor, !editor.hasMarkedText() else { return false }
-            publish()
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            let returnModifiers = flags.intersection([.command, .shift, .option, .control])
+            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            if modifiers == [.command], parent.vim != nil, [36, 76].contains(event.keyCode) {
+                guard !event.isARepeat else { return true }
+                publish(synchronizeText: true)
+                return parent.onKeyDown?(.init(key: .enter, command: true)) ?? false
+            }
+            guard modifiers.isEmpty else { return false }
             let key: NativeComposerKeyEvent.Key
             switch event.keyCode {
             case 126: key = .up
             case 125: key = .down
             case 48: key = .tab
             case 53: key = .escape
-            case 36, 76:
-                if parent.submitOnReturn, returnModifiers == .command {
-                    editor.insertText("\n", replacementRange: editor.selectedRange())
-                    return true
-                }
-                // Shift-Return and macOS Control/Option bindings remain native.
-                guard returnModifiers.isEmpty || returnModifiers == .command else { return false }
-                key = .enter
+            case 36, 76: key = .enter
             default: return false
             }
-            if parent.onKeyDown?(.init(key: key, shift: flags.contains(.shift), command: flags.contains(.command),
-                option: flags.contains(.option), control: flags.contains(.control))) == true { return true }
-            if key == .enter {
-                guard parent.submitOnReturn || returnModifiers == .command else { return false }
-                guard !event.isARepeat else { return true }
-                parent.onSubmit()
+            publish()
+            if parent.onKeyDown?(.init(key: key)) == true { return true }
+            if key == .escape, let vim = parent.vim {
+                vim.leaveComposer(in: editor.window)
                 return true
             }
-            if key == .escape, let escape = parent.onEscape { escape(); return true }
             return false
         }
     }
 }
 
 @MainActor final class ComposerTextView: NativeCaretTextView {
-    var pasteOwnerID: UUID?
+    // AppKit's native typing actions contain ranges in this editor's current body.
+    // An independent manager also keeps a draft replacement out of other fields' history.
+    private let draftUndo = UndoManager()
+    override var undoManager: UndoManager? { draftUndo }
+
+    @objc(undo:) private func undoDraft(_ sender: Any?) {
+        if draftUndo.canUndo { draftUndo.undo() }
+    }
+
+    @objc(redo:) private func redoDraft(_ sender: Any?) {
+        if draftUndo.canRedo { draftUndo.redo() }
+    }
+
+    func discardDraftUndo() {
+        breakUndoCoalescing()
+        draftUndo.removeAllActions()
+    }
+
+    /// A rejected send can move the complete edited successor after a restored
+    /// prefix. Keep that successor undoable as one edit in the new coordinates.
+    func registerDraftUndo(_ value: String, selection: NSRange) {
+        draftUndo.registerUndo(withTarget: self) { editor in
+            editor.registerDraftUndo(editor.string, selection: editor.selectedRange())
+            editor.string = value
+            editor.setSelectedRange(selection)
+            editor.didChangeText()
+        }
+    }
+
     var changed: ((Bool) -> Void)?
     var focusChanged: (() -> Void)?
     var windowChanged: (() -> Void)?
@@ -331,6 +438,12 @@ struct NativeComposerEditor: NSViewRepresentable {
         if !hasMarkedText(), !providers.isEmpty, let pasteAttachments {
             pasteAttachments(providers, selectedRange())
         } else { super.paste(sender) }
+    }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown, window?.firstResponder === self, [36, 76].contains(event.keyCode),
+           event.modifierFlags.intersection([.command, .control, .option, .shift]) == [.command],
+           handleKey?(event) == true { return true }
+        return super.performKeyEquivalent(with: event)
     }
     override func keyDown(with event: NSEvent) {
         if !hasMarkedText(), handleKey?(event) == true { return }

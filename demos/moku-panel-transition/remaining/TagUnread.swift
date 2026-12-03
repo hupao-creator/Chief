@@ -139,11 +139,11 @@ import SwiftUI
     try await until("Visible Project and Work controls mount activity perforations") {
         surfaces().count == 2 && panel.occlusionState.contains(.visible)
     }
-    try await until("Filter activity follows Reduce Motion") {
+    try await until("Filter activity animates regardless of Reduce Motion") {
         surfaces().allSatisfy { view in
             guard let layer = view.layer else { return false }
             let holes = shapeLayers(layer).filter { $0.path?.isEmpty == false }
-            return holes.count > 1 && holes.contains { $0.animation(forKey: "badge.sweep") != nil } == !reduced
+            return holes.count > 1 && holes.contains { $0.animation(forKey: "badge.sweep") != nil }
         }
     }
     // The header enters from above. Anchor the pixel capture after its glyph stops moving

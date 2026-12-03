@@ -89,6 +89,8 @@ public struct NativeSettingsGroup<Content: View>: View {
     public let description: String?
     private let action: AnyView?
     private let content: Content
+    @State private var hintSession = HintHoverSession()
+    @Environment(\.hintHoverSession) private var parentHintSession
     @Environment(\.nativeSettingsGroupBottomSpacing) private var bottomSpacing
     @Environment(\.nativeSettingsFormPage) private var settingsFormPage
     @Environment(\.nativeSettingsCompactPresentation) private var onboarding
@@ -115,7 +117,8 @@ public struct NativeSettingsGroup<Content: View>: View {
                 }.padding(.bottom, 10)
             }
             content
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, bottomSpacing)
+        }.environment(\.hintHoverSession, parentHintSession ?? hintSession)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, bottomSpacing)
     }
 }
 
@@ -289,6 +292,13 @@ public struct NativeSettingsOption: Identifiable, Hashable, Sendable {
     public let label: String
     public let disabled: Bool
     public init(id: JSONText, label: String, disabled: Bool = false) { self.id = id; self.label = label; self.disabled = disabled }
+
+    /// Resolve a default in the owning form so its display and submitted value agree.
+    public static func singleChoiceDefault(for selection: JSONText, in options: [Self]) -> JSONText? {
+        let available = options.filter { !$0.disabled }
+        guard available.count == 1, let choice = available.first, choice.id != selection else { return nil }
+        return choice.id
+    }
 }
 public struct NativeSettingsSelect: View {
     @Binding private var value: JSONText

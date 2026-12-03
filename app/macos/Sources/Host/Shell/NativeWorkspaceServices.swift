@@ -10,7 +10,17 @@ import WebURL
 @MainActor
 public final class NativeWorkspaceServices {
     private weak var workspace: NativeWorkspaceModel?
-    public init(workspace: NativeWorkspaceModel) { self.workspace = workspace }
+    private let openLocalInSystem: NativeLocalFileLink.SystemOpen
+
+    public convenience init(workspace: NativeWorkspaceModel) {
+        self.init(workspace: workspace, openLocalInSystem: NativeLocalFileLink.systemOpen)
+    }
+
+    package init(workspace: NativeWorkspaceModel,
+                 openLocalInSystem: @escaping @MainActor (URL, NSWorkspace.OpenConfiguration) async throws -> Void) {
+        self.workspace = workspace
+        self.openLocalInSystem = openLocalInSystem
+    }
 
     public func composer(receipts: NativeComposerReceiptActions? = nil) -> NativeComposerServices {
         NativeComposerServices(stageFiles: { [weak self] files, lifetime in
@@ -225,7 +235,8 @@ public final class NativeWorkspaceServices {
     }
 
     public func openExternal(_ text: JSONText) async throws {
-        do { try openExternalURL(text) }
+        do { try await openExternalURL(text) }
+        catch let error as CancellationError { throw error }
         catch {
             // Harness readers may discard the thrown result; the host still
             // owns visible feedback for a failed system handoff.
@@ -234,23 +245,14 @@ public final class NativeWorkspaceServices {
         }
     }
 
-    private func openExternalURL(_ text: JSONText) throws {
+    private func openExternalURL(_ text: JSONText) async throws {
         let locale = workspace?.locale ?? .english
         guard JSONText(text.string) == text, let url = URL(string: text.string) else { throw PluginContractError(locale.text("无效的链接", "Invalid link")) }
         if url.isFileURL {
             guard let local = ClientWebNavigation.localFileURL(text.string) else {
                 throw PluginContractError(locale.text("无效的链接", "Invalid link"))
             }
-            let target: URL
-            if ["html", "htm"].contains(local.pathExtension.lowercased()) {
-                // A disabled Browser Sidecard must not turn a rejected HTML
-                // symlink or special file into an unrestricted system open.
-                guard let document = ClientLocalHTMLDocument(local.absoluteString) else {
-                    throw PluginContractError(locale.text("无法打开文件", "Could not open the file"))
-                }
-                target = document.url
-            } else { target = local }
-            guard NSWorkspace.shared.open(target) else { throw PluginContractError(locale.text("无法打开文件", "Could not open the file")) }
+            try await NativeLocalFileLink.open(local, locale: locale, using: openLocalInSystem)
             return
         }
         if url.scheme?.lowercased() == "mailto" {

@@ -4,6 +4,9 @@ import SwiftUI
 /// Deliberate AppKit exception: SwiftUI does not expose placement of the real
 /// window controls. Their placement is in window points and follows reading offsets.
 struct NativeWindowControlPlacement: NSViewRepresentable {
+    @Binding var isFullScreen: Bool
+    let wallpaper: NativeDesktopWallpaperSession
+
     // Window layout and reading animation must use the same offset; otherwise
     // a deferred toolbar placement can put collapsed controls back on screen.
     private static let readingOffsets = NSMapTable<NSWindow, NSNumber>.weakToStrongObjects()
@@ -43,13 +46,15 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         placement.placeBackdrop(buttons: buttons.map { $0.1 }, hidden: hidden)
     }
 
-    func makeNSView(context: Context) -> PlacementView { PlacementView() }
+    func makeNSView(context: Context) -> PlacementView { PlacementView(isFullScreen: $isFullScreen, wallpaper: wallpaper) }
     func updateNSView(_ view: PlacementView, context: Context) {
         view.schedulePlacement()
     }
     static func dismantleNSView(_ view: PlacementView, coordinator: ()) { view.detach() }
 
     final class PlacementView: NSView {
+        private let isFullScreen: Binding<Bool>
+        private let wallpaper: NativeDesktopWallpaperSession
         private var placementPending = false
         private var attached = false
         private weak var observedWindow: NSWindow?
@@ -59,6 +64,14 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
             let postedFrameChanges: Bool
         }
         private var observedButtons: [ObservedButton] = []
+
+        init(isFullScreen: Binding<Bool>, wallpaper: NativeDesktopWallpaperSession) {
+            self.wallpaper = wallpaper
+            self.isFullScreen = isFullScreen
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -97,6 +110,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
             NSWorkspace.shared.notificationCenter.removeObserver(self)
             if let observedWindow, NativeWindowControlPlacement.placements.object(forKey: observedWindow) === self {
+                wallpaper.end()
                 NativeWindowControlPlacement.placements.removeObject(forKey: observedWindow)
             }
             observedWindow = nil
@@ -107,9 +121,17 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         }
 
         @objc private func windowChanged(_ notification: Notification) {
-            if notification.name == NSWindow.willEnterFullScreenNotification {
+            switch notification.name {
+            case NSWindow.willEnterFullScreenNotification:
+                wallpaper.begin(on: observedWindow?.screen)
                 hideBackdrop()
-            } else {
+            case NSWindow.didExitFullScreenNotification:
+                wallpaper.end()
+                schedulePlacement()
+            case NSWindow.didChangeScreenNotification, NSWindow.didEnterFullScreenNotification:
+                wallpaper.updateDisplay(observedWindow?.screen)
+                schedulePlacement()
+            default:
                 schedulePlacement()
             }
         }
@@ -148,6 +170,8 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
 
         private func placeControls() {
             guard attached, let window else { return }
+            let fullScreen = window.styleMask.contains(.fullScreen)
+            if isFullScreen.wrappedValue != fullScreen { isFullScreen.wrappedValue = fullScreen }
             NativeWindowControlPlacement.placeControls(in: window)
         }
     }

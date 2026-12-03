@@ -55,7 +55,6 @@ public struct NativeComposerTextInput: View {
     private let focusRequestKey: Int
     private let focusContext: String
     private let suppressInitialFocus: Bool
-    private let onFocusRequestAcquired: ((Int, NSTextView) -> Void)?
     private let minHeight: CGFloat
     private let maxHeight: CGFloat
     private let fontSize: CGFloat
@@ -64,22 +63,18 @@ public struct NativeComposerTextInput: View {
     private let selectionRequest: NativeComposerSelectionRequest?
     private let initialSelection: NSRange?
     private let preservesSelection: Bool
-    private let onSubmit: () -> Void
-    private let onEscape: (() -> Void)?
     private let onFiles: (([NativeComposerFile]) async -> Void)?
     private let preparePaste: (() -> NativeComposerPastePreparation?)?
     private let onFocusChange: ((Bool) -> Void)?
     private let onEditorStateChange: ((NativeComposerEditorState) -> Void)?
     private let onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
     private let onTypingKey: ((NativeComposerTypingKey) -> Void)?
-    private let submitOnReturn: Bool
     private let emphasizedInsertionPoint: Bool
+    private let onEditorHold: (() -> Void)?
     @State private var focused = false
     @State private var pasting = false
-    @State private var pasteOwnerID = UUID()
     @State private var selection: NSRange?
     @State private var measuredHeight: CGFloat
-    @Environment(\.locale) private var locale
     @Environment(\.isEnabled) private var environmentEnabled
     private var unavailable: Bool { disabled || readOnly || !environmentEnabled }
 
@@ -88,11 +83,9 @@ public struct NativeComposerTextInput: View {
                 disabled: Bool = false, readOnly: Bool = false,
                 focusEnabled: Bool = true, automaticFocus: Bool = true,
                 focusRequestKey: Int = 0, focusContext: String = "", suppressInitialFocus: Bool = false,
-                onFocusRequestAcquired: ((Int, NSTextView) -> Void)? = nil,
                 minHeight: CGFloat = 54, maxHeight: CGFloat = 180, fontSize: CGFloat = 13.5,
                 lineHeight: CGFloat = 20.925,
                 insets: NativeComposerInsets = NativeComposerInsets(top: 15, left: 16, bottom: 8, right: 16),
-                onSubmit: @escaping () -> Void, onEscape: (() -> Void)? = nil,
                 onFiles: (([NativeComposerFile]) async -> Void)? = nil,
                 preparePaste: (() -> NativeComposerPastePreparation?)? = nil, onFocusChange: ((Bool) -> Void)? = nil,
                 selectionRequest: NativeComposerSelectionRequest? = nil,
@@ -100,7 +93,8 @@ public struct NativeComposerTextInput: View {
                 onEditorStateChange: ((NativeComposerEditorState) -> Void)? = nil,
                 onKeyDown: ((NativeComposerKeyEvent) -> Bool)? = nil,
                 onTypingKey: ((NativeComposerTypingKey) -> Void)? = nil,
-                submitOnReturn: Bool = false, emphasizedInsertionPoint: Bool = false) {
+                emphasizedInsertionPoint: Bool = false,
+                onEditorHold: (() -> Void)? = nil) {
         _value = value; self.draft = draft; self.placeholder = placeholder; self.disabled = disabled; self.readOnly = readOnly
         self.placeholderIcon = placeholderIcon
         self.placeholderLineLimit = placeholderLineLimit
@@ -108,32 +102,30 @@ public struct NativeComposerTextInput: View {
         self.automaticFocus = automaticFocus
         self.focusRequestKey = focusRequestKey; self.focusContext = focusContext
         self.suppressInitialFocus = suppressInitialFocus
-        self.onFocusRequestAcquired = onFocusRequestAcquired
         self.minHeight = minHeight; self.maxHeight = max(minHeight, maxHeight)
         self.fontSize = fontSize; self.lineHeight = lineHeight; self.insets = insets
         self.selectionRequest = selectionRequest
         self.initialSelection = initialSelection
         self.preservesSelection = preservesSelection
-        self.onSubmit = onSubmit; self.onEscape = onEscape; self.onFiles = onFiles; self.preparePaste = preparePaste; self.onFocusChange = onFocusChange
+        self.onFiles = onFiles; self.preparePaste = preparePaste; self.onFocusChange = onFocusChange
         self.onEditorStateChange = onEditorStateChange; self.onKeyDown = onKeyDown
         self.onTypingKey = onTypingKey
-        self.submitOnReturn = submitOnReturn
         self.emphasizedInsertionPoint = emphasizedInsertionPoint
+        self.onEditorHold = onEditorHold
         _measuredHeight = State(initialValue: minHeight)
     }
 
     public var body: some View {
         let placeholderCapHeight = CTFontGetCapHeight(nativeFont)
         NativeComposerEditor(value: $value, draft: draft, selection: $selection, focused: $focused,
-            pasteOwnerID: pasteOwnerID,
             focusRequest: focusRequestKey > 0 || automaticFocus && !suppressInitialFocus
                 ? .init(key: focusRequestKey, context: focusContext) : nil,
-            onFocusRequestAcquired: onFocusRequestAcquired,
             selectionRequest: selectionRequest, initialSelection: initialSelection, preservesSelection: preservesSelection, focusEnabled: focusEnabled, unavailable: unavailable,
             fontSize: fontSize, spacing: spacing, showsScroller: measuredHeight > maxHeight,
-            onState: onEditorStateChange, onKeyDown: onKeyDown, onSubmit: { if !pasting { onSubmit() } }, onEscape: onEscape,
-            onTypingKey: onTypingKey, submitOnReturn: submitOnReturn, emphasizedInsertionPoint: emphasizedInsertionPoint,
-            onPaste: nativePaste, textInsets: emphasizedInsertionPoint ? editorInsets : EdgeInsets())
+            onState: onEditorStateChange, onKeyDown: onKeyDown,
+            onTypingKey: onTypingKey, emphasizedInsertionPoint: emphasizedInsertionPoint,
+            onPaste: nativePaste, textInsets: emphasizedInsertionPoint ? editorInsets : EdgeInsets(),
+            onEditorHold: onEditorHold)
             // Split the trailing line spacing around the glyphs to center a single line.
             // Keep glow space inside the native viewport so the scroll clip
             // does not cut it at the first/last line or the leading insertion.
@@ -173,15 +165,7 @@ public struct NativeComposerTextInput: View {
                     .hidden().allowsHitTesting(false).accessibilityHidden(true)
             }
             .frame(height: min(maxHeight, max(minHeight, measuredHeight)))
-            .help(submitOnReturn
-                ? (locale.language.languageCode?.identifier == "zh" ? "Enter 发送，⌘Enter 或 Shift+Enter 换行" : "Enter to send, ⌘Enter or Shift+Enter for a new line")
-                : (locale.language.languageCode?.identifier == "zh" ? "Enter 换行，⌘Enter 发送" : "Enter for a new line, ⌘Enter to send"))
             .disabled(unavailable)
-            .background {
-                NativeComposerPasteShortcut(ownerID: pasteOwnerID, enabled: !unavailable && onFiles != nil) { providers, range in
-                    paste(providers, selection: range)
-                }
-            }
             .onPasteCommand(of: [.fileURL, .png, .tiff]) { providers in
                 paste(providers)
             }
@@ -206,8 +190,7 @@ public struct NativeComposerTextInput: View {
         guard !unavailable, !pasting, let onFiles else { return }
         let preparation = preparePaste?()
         if preparePaste != nil && preparation == nil { return }
-        // Reserve before the first provider await; Return and toolbar sends
-        // observe this same draft-owned operation throughout staging.
+        // Reserve the draft before loading providers so Send observes the in-flight import.
         pasting = true
         let original = value
         let replacement: NSRange

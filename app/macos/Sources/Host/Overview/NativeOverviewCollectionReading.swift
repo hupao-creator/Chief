@@ -53,12 +53,13 @@ struct NativeOverviewCollectionVisit {
 
     func promote(_ evidence: inout ApplicationCollectionReading) {
         evidence.staysCollected = false
-        evidence.lastQualifiedAt = openedAt
+        // Another window may have finished a newer visit while this one was open.
+        evidence.lastQualifiedAt = max(evidence.lastQualifiedAt ?? openedAt, openedAt)
     }
 
     func close(at time: Double, evidence: inout ApplicationCollectionReading) {
-        evidence.lastClosedAt = time
-        if qualified { evidence.lastQualifiedAt = time }
-        if elapsed > 0 { evidence.lastForegroundClose = time }
+        evidence.lastClosedAt = max(evidence.lastClosedAt ?? time, time)
+        if qualified { evidence.lastQualifiedAt = max(evidence.lastQualifiedAt ?? time, time) }
+        if elapsed > 0 { evidence.lastForegroundClose = max(evidence.lastForegroundClose ?? time, time) }
     }
 }

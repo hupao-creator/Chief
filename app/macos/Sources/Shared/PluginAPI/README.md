@@ -51,7 +51,7 @@ Execution reference metadata carries the Harness identity and display name. Repo
 cards and related execution rows obtain its native logo through the renderer's
 execution references capability, preserving the Harness's appearance-specific colors.
 
-[SemanticTagLabel.swift](SemanticTagLabel.swift) validates names and emoji maps using the generated pinned table. [HarnessGitStatus.swift](HarnessGitStatus.swift) supplies typed worktree facts to standard card extensions without turning Git into a Harness-specific feature.
+[SemanticTagLabel.swift](SemanticTagLabel.swift) keeps each text membership on catalog reads and projects a decoration per name using the pinned table. A missing or unsupported emoji uses 🏷️. The raw Thread envelope remains available for recovery. [HarnessGitStatus.swift](HarnessGitStatus.swift) supplies typed worktree facts to standard card extensions without turning Git into a Harness-specific feature.
 Its `lineStatsError` describes a failed statistics attempt independently of a
 stale whole-worktree read. Unknown totals have no numeric value; known zeroes
 remain ordinary counts. `isActive` excludes known zero added/deleted totals before
@@ -59,6 +59,9 @@ Host projection and card sizing, regardless of changed-file count or HEAD. Eithe
 positive total admits the extension; unknown/failed totals keep the existing
 changed-file/error presentation. The host validates paired totals and errors at the wire
 boundary before supplying these facts to Harnesses.
+The host also supplies any recent files in display order as repository-relative
+paths with known added and deleted line counts. The array can be empty when
+only summary facts are available.
 
 Presentation implementations use [PluginUI](../PluginUI/README.md). New plugins implement these boundaries and are composed explicitly rather than adding hidden global discovery.
 
@@ -111,9 +114,14 @@ identifiers).
 `SidecardContext.executionReveal` is a visit-scoped detail-send request: its UUID
 is stable across admission. The previous execution identifies content the card
 may retain while opening. Its optional receipt supplies the exact accepted
-execution. A pending card can claim the Dock column without excluding an
-execution from main. Its opening context can restore the previous selection
-while it still owns the selection revision.
+execution. A pending card can claim the Dock column before the accepted ID is
+known. Its `retainedMainExecutionID` keeps newer manifest rows out of the main
+reader while the full index remains available to the card. The Host retires
+the reveal when main displays the accepted result. A follow-latest reader can
+also report a settled successor with both runs in order in its mounted
+manifest. Subsequent catalog and index updates resolve against the current
+conversation. The opening context can restore the previous selection while
+it owns the selection revision.
 `executionHandoff` retains only the selected terminal execution during the Host's
 move into main. Generic Browser sends and compose notifications do not acquire
 these presentation requests.

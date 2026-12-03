@@ -165,6 +165,7 @@ struct NativeSettingsWindowVisibility: NSViewRepresentable {
     final class Observer: NSView {
         var changed: ((Bool) -> Void)?
         private var notification: NSObjectProtocol?
+        private var reported: Bool?
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow(); dispose()
@@ -175,11 +176,16 @@ struct NativeSettingsWindowVisibility: NSViewRepresentable {
             }
         }
         func report() {
-            guard let window else { return }
+            guard let window, changed != nil else { return }
             let visible = window.occlusionState.contains(.visible)
-            DispatchQueue.main.async { [weak self] in self?.changed?(visible) }
+            guard reported != visible else { return }
+            reported = visible
+            DispatchQueue.main.async { [weak self] in
+                if self?.reported == visible { self?.changed?(visible) }
+            }
         }
         func dispose() {
+            reported = nil
             if let notification { NotificationCenter.default.removeObserver(notification); self.notification = nil }
         }
     }

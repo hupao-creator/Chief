@@ -39,18 +39,15 @@ public struct NativeBrowserDocumentCard: View {
         .task(id: requestID) {
             guard !Task.isCancelled else { return }
             if session == nil { makeSession() }
-            session?.backToOverview = onClose
             session?.navigate(url)
         }
         .onChange(of: suppressed) { _, value in
-            session?.backToOverview = onClose
             session?.setSuppressed(value)
         }
         .onChange(of: locale) { _, value in
             session?.translate = { NativePluginLocalization.localize($0, locale: value) }
         }
         .onDisappear { session?.release(); session = nil }
-        .nativeOnExitCommand { if !suppressed { onClose() } }
     }
 
     private func makeSession() {
@@ -59,9 +56,6 @@ public struct NativeBrowserDocumentCard: View {
         let next = BrowserWebSession(store: .nonPersistent())
         let locale = locale
         next.translate = { NativePluginLocalization.localize($0, locale: locale) }
-        // This session's unhandled DOM Escape folds the card. The Report's
-        // ordinary Close/Overview routes remain owned by its containing panel.
-        next.backToOverview = onClose
         next.setSuppressed(suppressed)
         session = next
     }

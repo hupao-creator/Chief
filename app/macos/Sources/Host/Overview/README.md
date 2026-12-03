@@ -46,7 +46,7 @@ share their metadata and flat 44pt emoji badge across individual cards,
 carousel pages and member cards. Carousel navigation retains native Liquid Glass.
 Running Agent Threads show a diagonal sweep of harness-colored perforations
 behind the stationary emoji. The same crest catches the neighboring card rim
-within 88pt of the corner. Reduce Motion holds both highlights still. Idle badges
+within 88pt of the corner. Idle badges
 have a neutral fill and completed badges have a green completion fill and
 terminal symbol. Their accessible labels follow the projected execution status.
 The isolated `--benchmark-agent-emoji-badge liquid-glass` scenario can compare only
@@ -60,7 +60,7 @@ retain their status presentation. For an unarchived ordinary Thread whose latest
 execution was explicitly interrupted by user Stop, with no pending input or
 background work, the badge becomes an independent Archive conversation button.
 Hovering the card or focusing that button replaces the emoji with a close icon;
-Return/Space and accessibility activation archive without opening the reader.
+Activating the button archives without opening the reader.
 The Host rechecks current catalog eligibility, blocks duplicate requests and
 displays failures on the card. Other interruption sources, including unknown
 historical provenance, do not acquire this action. Badges have no Send swap or
@@ -68,7 +68,7 @@ draft callback. The Harness overview renderer receives only an existing-interact
 response callback plus ordinary reading navigation, rather than full thread
 actions. Permission/question responses remain available; those are bound to a
 current pending interaction. There is no per-card message editor, text/file drop
-target or send shortcut. Horizontal scrolling, Return-to-open and card activation share the mounted canvas. The independent Moku composer,
+target or send shortcut. Horizontal scrolling and card activation share the mounted canvas. The independent Moku composer,
 Thread-detail Moku input, Browser annotation sends and general Runtime APIs
 remain owned by their existing boundaries. Moku tool operations do not decorate
 card borders; returning from a reader must not replay an operation-completion
@@ -146,7 +146,7 @@ See the [native decoration contract](../../Shared/PluginUI/README.md#native-over
 
 The canvas groups its accessibility children and exposes horizontal scroll actions.
 Each Agent card groups its title, status and embedded actions before attaching its
-open gesture. Tab can focus cards and buttons. Return opens a focused Agent card.
+open gesture. Tab can focus cards and buttons. The card exposes its Open conversation accessibility action.
 Entering Overview leaves keyboard focus to the normal window responder chain.
 
 ## Layout, motion and input
@@ -215,9 +215,8 @@ Thread and Report archive, linked Threads hidden by Report archive, and
 visibility or coverage changes that remove a placement. Status and content
 updates that preserve membership keep the mounted card. When the final
 workspace card leaves, the Dock's landing composer takes input immediately
-while the empty canvas layout finishes the card's exit. **Clear all history**
-is a workspace reset under Settings, where the covered canvas coalesces
-catalog changes and resumes from the latest projection.
+while the empty canvas layout finishes the card's exit. The [Settings factory
+reset](../Settings/README.md) returns to first-time setup after restart.
 
 Card motion starts, interruption samples and display samples all use
 `ProcessInfo.systemUptime`. A MainActor clock shares one uptime sample for each
@@ -269,9 +268,7 @@ The [Running, Unread and Completed empty states](NativeOverviewStatusPresentatio
 [sleeping Chief skillet](../../Shared/PluginUI/Resources/ChiefOverviewIdle.png)
 with its bowl on the title and viewport centerline and its handle extending fully
 to the right. They display the illustration at up to 195 × 85 pt directly on the
-canvas above the localized status title, with no panel or scroll hint. The
-skillet gently bobs while three lowercase z’s drift above it. Reduce Motion
-holds both still. Each title is exposed to accessibility and the empty
+canvas above the localized status title. Core Animation plays the skillet’s bob and three drifting lowercase z’s. The startup handoff uses the same clock for the toss, the sleeping artwork and the title’s arrival. Each title is exposed to accessibility and the empty
 presentation passes input through to Overview.
 
 On direct admission from full-window loading, the empty status view takes the
@@ -280,7 +277,7 @@ measured title layout. Throughout the 800 ms entrance the same opaque bowl and
 handle travel together. The rim hides the landing agents as the sleeping faces
 rise behind it. The filters and Dock fade in during travel. The title and z’s
 appear with the sleeping faces and the skillet joins its idle bob.
-Reduce Motion presents the static destination immediately. Cards, landing,
+Cards, landing,
 onboarding, restored readers, Settings and errors use their own presentations.
 Later filter changes do not replay startup. The [native window replay](../../../../../demos/chief-logo-loading/README.md#原生加载标记)
 mounts the workspace with isolated catalogs.
@@ -300,11 +297,45 @@ A trackpad contributes its horizontal delta, including native momentum. For
 canvas travel, a horizontal line wheel moves 40 window points per line. Pointer presses interrupt inertia. Dragging the
 window header moves the window. Empty canvas presses leave the offset alone.
 Native editors, the horizontally scrolling top filter bar, the Dock and carousel cover retain their own input.
-Settings, readers and active text entry gate canvas scrolling. Card focus keeps
-horizontal arrow navigation and Return available. Opening the Chief input
+Settings, readers and active text entry gate canvas scrolling. Opening the Chief input
 explicitly hands focus to its editor.
 
 A superseded layout worker cannot pause input after a newer layout has settled or reused its geometry. Geometry reuse applies when the current membership and viewport are unchanged; a structural slot refresh then updates content without invoking the solver. Recovery from an interrupted entry, resize or exit samples the current poses and starts the latest presentation, so transparent entrants and retired snapshots are released. No reading-position edge seat is retained.
+
+### Recent threads at empty status filters
+
+Below the status title, an empty Running selection shows up to three eligible
+Agent Threads by their [latest successful execution finish](../../Shared/PluginAPI/HarnessThread.swift).
+An empty Unread selection uses the same top-level folder or tag membership as its
+unread count and orders eligible Agent Threads by the last time their ready
+execution was in the foreground. A Thread with an unread current result stays
+in Unread. Both lists use the current pre-status scope and its visibility,
+archive and Report coverage rules. The unscoped Running view uses untagged
+Threads. Completed and ordinary tag emptiness use their own presentations.
+
+The skillet and its opaque status label sit above the recent Threads panel.
+The accessible heading starts at the same left inset as the rows and shares
+their untinted regular Liquid Glass surface and rim. Reduce Transparency and
+Increase Contrast use the solid reading-card face with a neutral border. Each
+row has the owning Harness logo, the Thread title and the relevant relative
+time. The title and time use the same high-contrast ink and differ in size and
+weight. Hover and press shade only the active row, including its end insets,
+with the bottom row clipped to the panel's rounded edge. Keyboard focus draws
+a neutral inset outline. Activating a row opens the ordinary Agent reader.
+The selected filter remains the return destination.
+The group fits between the header and Dock, with fewer rows when space is
+limited. With no eligible rows or no room to show one, the skillet and status
+label stand on their own. The startup toss uses the same viewport center
+before following the skillet to its settled position.
+
+The profile's thread-reading directory keeps up to 512 Agent Thread visit
+times in a separate record. Shared clients merge visits under a stable lock
+and atomically replace that record. A foreground reader with admitted
+execution content can update a time once per displayed execution on that
+visit, including a Report's visible execution sidecard. Bookmark
+acknowledgement still uses immutable version receipts. Bulk acknowledgement
+clears bookmarks through those receipts. A foreground reading visit supplies
+the recency time. Missing visit times leave the Thread out of Recently read.
 
 ## Tags and filter transitions
 
@@ -314,11 +345,13 @@ their resting positions together, traveling 16pt inward from the left and top
 over the duration of the panel return.
 They regain input and accessibility when Overview owns the route. Reopening the
 reader during return withdraws both groups from their current positions.
-Reduce Motion keeps them at their resting coordinates during the backdrop fade.
 [Native Report return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
 
 Selecting a chip reconciles against the admitted catalog and projects the selected
-membership into card slots. Full Report cover HTML is requested on mount and
+membership into card slots. Selecting the current folder, tag or Running preset
+clears pending navigation and reuses up-to-date card slots for that selection
+and browsing mode. A tag press still records the action. Explicit refresh and changes to the catalog,
+selection or presentation still reconcile. Full Report cover HTML is requested on mount and
 reused by revision and appearance. On a switch into a directory with several
 standalone Report cards, the plugin schedules browser mounts across main-loop
 turns so metadata and cached posters can enter with the card transition.
@@ -357,20 +390,16 @@ when its filters first appear. With no spaces, Overview shows eligible untagged 
 An empty result uses the sleeping skillet and the localized running empty state.
 An empty or unloaded catalog leaves the saved choice intact for the next nonempty catalog.
 
-Shift-Command-[ and Shift-Command-] move one top-row space left or right in
-display order and stop at the ends. The selected directory supplies the starting
-position when one of its left filters is active. A keyboard step uses the same
-selection path as clicking the destination chip. The overflowing row reveals
-the new selection. The key window handles the shortcuts while Overview is
-active and the Chief Bar input and conversation are closed. Native text
-editors, marked text and modal windows retain their input. The keyboard input
-source supplies the bracket character, using the Command layer without Shift
-when the shifted character is a brace. Option and Control are excluded.
-See the [mounted key replay](../../../../../demos/moku-landing/README.md#top-row-tag-space-shortcuts).
+The selected top-row chip is revealed when its row overflows. The directory and tag controls activate their mounted selection actions. See the [top-row input replay](../../../../../demos/moku-landing/README.md#top-row-tag-space-input).
 
 The directory-wide selection includes Agent Threads awaiting classification. Its top button keeps its name and folder-wide unread count when
 a child is selected. A project directory named Inbox and a semantic tag named
 Inbox have distinct identities, icons and memberships.
+
+Chief Bar submissions from the folder, its selected semantic tag or a status
+preset carry the top folder's scope. Restoring a child tag uses that same folder.
+Inbox tags carry no folder hint. Directories the user attaches to the message
+take precedence when the Runtime assembles its workspace hint.
 
 The left column lists the selected directory's visible semantic tags in their
 existing order, followed by the built-in ⏳ Running and 🔖 Unread presets.
@@ -398,7 +427,7 @@ Saved choices use filter kind and canonical scope. The optional directory
 remembers that choice on reentry alongside ordinary saved directory tags. Absent
 fields use the catalog selection. Inbox status is session-local. Semantic choices also use
 the catalog's normalized name matching and scoped redirects. Display labels,
-emoji and positions can change independently. Overview lists every distinct assigned semantic name in the eligible catalog. Directory membership uses persistent
+emoji and positions can change independently. Each distinct nonempty [name key](../../../../../internal/services/taglabel/README.md) gets one filter across its eligible members in the same scope. Directory membership uses persistent
 scope identity and excludes managed temporary roots. A symlink alias or linked
 checkout with another label remains in its canonical directory, and
 same-named directories stay separate.
@@ -422,11 +451,18 @@ can expand to the window midpoint so localized status names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
-Unselected buttons expand on hover and collapse on exit. Both transitions use the Chief Bar’s 420ms smooth Overview capsule animation with zero extra bounce. Reduce Motion applies the width change immediately.
+Unselected buttons expand on hover and collapse on exit. Both transitions use the Chief Bar’s 420ms smooth Overview capsule animation with zero extra bounce.
 
 Project directories and Inbox tags use native regular interactive Liquid Glass
-and system primary foreground in the top row. The left filter buttons use native clear interactive Liquid Glass. Each selected button tints its glass. The unselected
-buttons keep the base material.
+and system primary foreground in the top row. Each top capsule receives its
+own pointer press, including the click that activates the window. If the
+window receives the release inside the capsule, it selects the space even
+after a key-window change or after moving out and back in.
+Releasing outside or starting a scroll cancels the click. Keyboard and
+accessibility activation use the same selection action.
+
+The left filter buttons use native clear interactive Liquid Glass. Each
+selected button tints its glass. The unselected buttons keep the base material.
 
 Semantic tags and status choices take their tint from the dominant color of
 the displayed emoji, including the 🏷️ fallback for a tag without its own
@@ -472,7 +508,7 @@ A transparent 28.6pt disk sits behind the folder icon or Inbox tag emoji in
 the top bar. A 39.6pt disk sits behind the semantic tag’s emoji on the left. Core
 Animation sweeps the Overview accent across fixed perforations in the same
 pattern as the running Agent badge. The icon and emoji stay still, including
-while a tag title is expanded. Reduce Motion holds a single lit diagonal.
+while a tag title is expanded.
 Hiding the workspace, scrolling the chip out of view, hiding or occluding the
 window, or detaching the view stops the sweep.
 
@@ -599,6 +635,8 @@ does not change chip width, selection, ordering or the Runtime filter context.
 Receipt and catalog version changes update counts even for unselected spaces.
 
 A primary press on a left-side semantic tag selects it on a short release.
+The same native capsule hit boundary used by top-row and left-rail tag buttons
+keeps [Chief messages visible while browsing tags](../MokuScene/README.md#talk-and-dispatch).
 After at least half a second, releasing on that tag acknowledges the current
 unread versions in its browsing membership and preserves the selection.
 Dragging outside the capsule or more than 10pt, scrolling, pressing Escape,
@@ -616,8 +654,17 @@ a completed execution in the Report's open sidecard can acknowledge that executi
 
 [Profile-local read receipts](NativeThreadReadHistory.swift) live in the desktop
 profile's `thread-reading/` directory. The client creates one immutable file
-per type, Thread ID and version. Revisiting that version is idempotent. A new
-revision or completed execution starts unread. The collection visit timer and
+per type, Thread ID and version. Revisiting that version is idempotent. On
+return to Overview, foreground focus, catalog snapshot, explicit refresh and
+selection of Unread, the workspace checks outstanding versions against shared
+receipts. Newly confirmed versions update the observed card bookmarks, all
+containing counts and the Unread membership. A browsing boundary checks the
+file identities of the receipt directory and the relevant reading preferences. When an input changes, a background read
+loads it. The window installs the result for the current catalog and rechecks
+the file identity before updating bookmarks and counts. A replacement during
+the read schedules another check. Unchanged inputs reuse the previous result.
+A new revision or completed execution starts unread
+even if a late reader acknowledges the preceding version. The collection visit timer and
 ranking keep their independent rules.
 
 The Unread preset intersects current unread versions with the browsing membership
@@ -625,16 +672,24 @@ of the selected top-row folder or semantic tag. A folder includes its full
 membership even when a child tag was selected before entering Unread. Report
 coverage is resolved for that space before the unread filter. Each overlapping tag
 can include the same unread Thread. With no top-row space, all eligible unread
-versions are visible. Receipt and catalog changes update the preset’s membership.
+versions are visible. Unread uses individual cards for every eligible Super
+Thread, independent of reading history and window size. Each card opens its
+own document. Receipt and catalog changes update the preset’s membership.
 When the selected space has no unread versions, the preset shows the localized
 empty message with the sleeping skillet.
 
+The [shared-profile replay](../../../../../tools/e2e/overview_shared_reading.py)
+opens two native clients and a cold third client against one isolated Runtime.
+It checks the persisted qualified report visit after a background Agent open,
+the mounted Unread cards and filter counts after a peer read, and the next
+completed execution of the same Agent.
+
 ## Viewed application collections
 
-Report opts into one two-cell collection per selected space. The Host first applies
-visibility, archive, directory/tag selection and exact execution coverage. It
-uses the full individual footprints, including offscreen cards. A report with a
-cover costs two cells and a coverless report costs one.
+The Host can group Reports into one two-cell collection per selected space
+outside Unread. It first applies visibility, archive, directory/tag selection
+and exact execution coverage. It uses the full individual footprints, including
+offscreen cards. A report with a cover costs two cells and a coverless report costs one.
 
 When a Talk link targets a Report in a visible collection, the carousel pauses automatic
 advance and selects that member. The reader opens through the card’s ordinary
@@ -653,12 +708,18 @@ Opening a report and reading its uniquely associated Agent Threads share one
 visit. Ownership follows catalog Thread identity across execution changes and
 updates on rebinding. Ambiguous standalone Agent routes have no owner. With the
 reader admitted, focused, visible and connected, monotonic foreground seconds
-accumulate once across the visit. Covering or losing focus pauses the clock.
+accumulate once across the visit. Covering or losing focus pauses the clock
+immediately, including while another window holds the profile write lock.
 Qualification occurs at 25% of the report's full static body reading estimate,
 clamped to 5–45 seconds, inclusive. A second distinct visit with positive
 foreground time also qualifies if it begins less than 24 hours after the
 previous foreground visit closed. Page selection and report updates do not
 create visits. Each visit samples its estimate on open.
+
+Each open, qualification and close updates the report's current profile record
+under the [desktop preference lock](../../Core/README.md). Overlapping visits
+retain the most recent close and qualification times. A returning or
+refocused Overview reloads shared report reading activity for collection ranking.
 
 Qualification restores the default individual presentation. Under pressure the
 [budget](NativeOverviewCollectionBudget.swift) selects idle members first, then
@@ -755,7 +816,7 @@ height preserves 360:308, with a separate metadata region. No panel dimension ca
 extend beyond the host viewport. Reduce Transparency gives the panel an opaque
 reading surface matched to the current appearance.
 The carousel pauses through opening and return; closing starts a fresh dwell.
-Escape, Close and blank-margin clicks reverse the panel into the current card
+Close and blank-margin clicks reverse the panel into the current card
 frame. The count is behind the expanded surface, not a second floating control.
 Activating a member gives the Report reading stack its visible card frame in
 workspace coordinates. The stack expands the same native panel as an Overview
@@ -937,7 +998,13 @@ presses and clicks, trackpad phase samples, wheel input and resizing in the
 mounted workspace. It also filters a scrolled grid down to four columns,
 checks their exact fit, narrows the window by 1pt and then widens it from
 the trailing edge. Wheel, trackpad and momentum samples leave fitting cards centered.
-Its optional keyboard check focuses a card through system
-accessibility, scrolls one column per arrow key and opens the focused card with
-Return. Physical device performance needs separate evidence.
+The optional keyboard check focuses a card through system accessibility and observes the camera and route after unbound arrow and Return events. Physical device performance needs separate evidence.
 [Desktop scenarios](../../../../../tools/e2e/README.md) · [Window replay](../../../../../demos/moku-landing/README.md#nested-workspace-header-replay)
+
+## Vim keyboard navigation
+
+Vim keyboard navigation defaults to off when the desktop profile has no saved value. A saved `vimNavigationEnabled: true` in `desktop-preferences.json` enables a per-window AppKit event monitor. Settings does not expose this preference. A bare Command hold of 300 ms snapshots the visible actionable regions of the current page, ordered by their top edge and then their left edge. One hold uses one fixed-width number map. Each choice rechecks its identity, availability and visibility before calling the card’s existing open action. Releasing Command, changing route or key window, scrolling, Escape, and unrelated Command chords end the hold. Number previews do not call open or mark a card read.
+
+Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. Uppercase H/L select adjacent entries of the top Tag Space strip. K/J select adjacent entries of the left rail. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
+
+The shared window monitor and mounted region views live in [ChiefPluginUI](../../Shared/PluginUI/Conversation/NativeVimNavigation.swift). [E2E-VIM-001](../../../../../tools/e2e/README.md#keyboard-navigation) checks the default and Settings surface, then exercises visible numbering, collection return and Super Thread source selection with a saved enabled preference in an isolated product window.
