@@ -17,7 +17,9 @@ identities. HEAD can become attached after initial admission. Inspection reads t
 current commit and symbolic ref without changing the checkout, index, refs or
 pending operation. Each ownership snapshot uses one fresh Git worktree listing
 to locate the main checkout and verify the execution checkout’s unique
-registration. A subsequent ownership check reads Git again. The Harness receives
+registration. Admission and a later write grant each compare two independently
+collected snapshots. Advancing the durable proof or completing restart recovery
+requires a final check after the registry work. The Harness receives
 the execution cwd and a note that the Agent is already working in the prepared
 worktree.
 Creation and removal retain their detached-HEAD checks.
