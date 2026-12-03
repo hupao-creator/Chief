@@ -411,8 +411,6 @@ type MCPOptions struct {
 	Endpoint   string
 	Token      string
 	ServerName string
-	// A nil Tools slice fetches definitions from the authenticated bridge.
-	Tools      []ToolDefinition
 	HTTPClient *http.Client
 }
 
@@ -678,22 +676,18 @@ func (p *mcpPeer) handle(ctx context.Context, request mcpRequest) map[string]any
 	case "ping":
 		return mcpResult(request.ID, map[string]any{})
 	case "tools/list":
-		definitions := p.options.Tools
-		if definitions == nil {
-			endpoint, _ := url.Parse(p.options.Endpoint)
-			endpoint.Path = "/tools"
-			var result struct {
-				Tools []ToolDefinition `json:"tools"`
-			}
-			if _, err := p.fetch(ctx, http.MethodGet, endpoint.String(), nil, &result); err != nil {
-				return mcpError(request.ID, -32603, err.Error())
-			}
-			definitions = result.Tools
+		endpoint, _ := url.Parse(p.options.Endpoint)
+		endpoint.Path = "/tools"
+		var result struct {
+			Tools []ToolDefinition `json:"tools"`
 		}
-		if definitions == nil {
-			definitions = []ToolDefinition{}
+		if _, err := p.fetch(ctx, http.MethodGet, endpoint.String(), nil, &result); err != nil {
+			return mcpError(request.ID, -32603, err.Error())
 		}
-		return mcpResult(request.ID, map[string]any{"tools": definitions})
+		if result.Tools == nil {
+			result.Tools = []ToolDefinition{}
+		}
+		return mcpResult(request.ID, map[string]any{"tools": result.Tools})
 	case "tools/call":
 		var params struct {
 			Name      string          `json:"name"`

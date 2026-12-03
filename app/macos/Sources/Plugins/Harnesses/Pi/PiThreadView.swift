@@ -231,18 +231,9 @@ private struct PiInteraction: View {
 
 struct PiFailure: View {
     let message: String
-    var retry: (() async throws -> Void)?
-    @State private var failure: String?
-    @State private var retrying = false
-    @Environment(\.locale) private var locale
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(failure ?? message).textSelection(.enabled)
-            if let retry { Button(piLocalized("重试", locale)) { Task {
-                retrying = true; defer { retrying = false }
-                do { try await retry(); failure = nil } catch { failure = error.localizedDescription }
-            } }.disabled(retrying) }
-        }.font(NativeTypography.inter(size: 12)).foregroundStyle(NativePalette.thread.danger.swiftUI)
+        Text(message).textSelection(.enabled)
+            .font(NativeTypography.inter(size: 12)).foregroundStyle(NativePalette.thread.danger.swiftUI)
             .nativeThreadDocumentMargins()
             .nativeReadingContentReady()
     }

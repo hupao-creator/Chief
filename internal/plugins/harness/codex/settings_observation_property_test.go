@@ -42,7 +42,7 @@ func TestSettingsObservationProperties(t *testing.T) {
 		var observations int
 		synctest.Test(t, func(t *testing.T) {
 			ctx := context.Background()
-			api := NewSettingsAPI(nil)
+			api := &SettingsAPI{catalog: &Catalog{}}
 			defer api.catalog.Close()
 			api.catalog.source = func(_ context.Context, _, _ string, routing bool) (catalogSource, error) {
 				observations++

@@ -253,7 +253,7 @@ func (s *Source) refreshLocked(ctx context.Context, identities []AcquisitionIden
 	}()
 	return call
 }
-func (s *Source) Close() error {
+func (s *Source) Close() {
 	s.mu.Lock()
 	if !s.stopped {
 		s.stopped = true
@@ -262,7 +262,6 @@ func (s *Source) Close() error {
 	tail := s.tail
 	s.mu.Unlock()
 	<-tail
-	return nil
 }
 func (s *Source) refreshGeneration(identities []AcquisitionIdentity) error {
 	s.mu.Lock()

@@ -44,7 +44,6 @@ type service struct {
 	disposed   bool
 	operations sync.WaitGroup
 	closeOnce  sync.Once
-	closeErr   error
 }
 
 func acquire(options Options) (*service, error) {
@@ -116,13 +115,13 @@ func (s *service) Close() error {
 		done := make(chan struct{})
 		sources.closing[s.key] = done
 		sources.Unlock()
-		s.closeErr = s.source.Close()
+		s.source.Close()
 		sources.Lock()
 		delete(sources.closing, s.key)
 		close(done)
 		sources.Unlock()
 	})
-	return s.closeErr
+	return nil
 }
 func (s *service) Fallback(ctx context.Context, _ plugin.MokuContextInput) (string, error) {
 	ctx, done, err := s.begin(ctx)

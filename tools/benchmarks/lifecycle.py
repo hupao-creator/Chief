@@ -71,7 +71,6 @@ class Application:
         self.owned = {}
         self.env = {key: value for key, value in os.environ.items()
                     if key in ("PATH", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL")}
-        self.log = None
         self.provider_factory = provider_factory
         self.emoji_badge = emoji_badge
         self.window_bounds = window_bounds

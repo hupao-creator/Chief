@@ -123,7 +123,6 @@ func Status(ctx context.Context, p profile.Profile) (*profile.Connection, error)
 }
 
 type LaunchOptions struct {
-	Executable  string
 	Directory   string
 	Environment []string
 }
@@ -156,13 +155,9 @@ func Ensure(ctx context.Context, p profile.Profile, options LaunchOptions) (*pro
 			return nil, err
 		}
 	}
-	executable := options.Executable
-	if executable == "" {
-		var err error
-		executable, err = os.Executable()
-		if err != nil {
-			return nil, err
-		}
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, err
 	}
 	command := exec.Command(executable, "serve", "--data-dir", p.DataDir)
 	command.Dir = options.Directory

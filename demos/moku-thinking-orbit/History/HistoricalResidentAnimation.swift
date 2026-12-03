@@ -10,17 +10,13 @@ import AppKit
     private var lastWall: Double
     private var nextBlink = 3400.0
     private var blinkAt = -Double.infinity
-    private var role: HistoricalResidentRole = .idle
     private var reasoning: HistoricalReasoningContent?
     private var displayedPose: HistoricalResidentPose
     private var blinkFactor = 1.0
 
     init(now: Double) {
         lastWall = now
-        var initial = HistoricalResidentTransition()
-        initial.settle(role: role, time: 0)
-        transition = initial
-        displayedPose = initial.sample(time: 0)
+        displayedPose = transition.sample(time: 0)
     }
 
     mutating func update(role: HistoricalResidentRole, reasoning: HistoricalReasoningContent,
@@ -31,23 +27,20 @@ import AppKit
         } else if role != transition.role {
             transition.redirect(role: role, time: clock)
         }
-        self.role = role
         self.reasoning = reasoning
     }
 
     mutating func advance(now: Double, active: Bool) {
-        let quiet = transition.progress(time: clock) == 1
-            && (transition.role == .idle || transition.role == .tool)
+        let role = transition.role
+        let quiet = transition.progress(time: clock) == 1 && (role == .idle || role == .tool)
         let dt = active ? max(0, min(quiet ? 4200 : 64, now - lastWall)) : 0
         lastWall = now; clock += dt
         if role == .reasoning, let reasoning {
-            let span = 288.0, center = -110.0
             textStream.update(content: reasoning, mode: .glide,
-                              length: span * .pi / 180 * 90, now: clock, measure: HistoricalResidentPainter.measure)
+                              length: HistoricalResidentContent.arcSpan * .pi / 180 * 90, now: clock, measure: HistoricalResidentPainter.measure)
             textStream.advance(dt: dt, now: clock, measure: HistoricalResidentPainter.measure)
-            content.glyphs = textStream.visible(now: clock); content.span = span; content.center = center
-            transition.setArc(span: span, center: center)
-            transition.setReading(span: textStream.span(), center: center, enabled: reasoning.gaze, time: clock)
+            content.glyphs = textStream.visible(now: clock)
+            transition.setReading(span: textStream.span(), enabled: reasoning.gaze, time: clock)
         } else if role == .tool { content.toolName = "read_file" }
         if clock >= nextBlink {
             blinkAt = clock; nextBlink = clock + (role == .reasoning ? 2200 : 4200)
