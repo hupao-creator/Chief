@@ -22,7 +22,8 @@ func (b *Bootstrap) mokuConfiguration(cwd, data string) moku.Configuration {
 		Workspace: cwd, DataDir: data, Harnesses: b.harnesses,
 		HarnessEnabled: func(id string) bool { return b.disabled[id] == "" }, IsDeleting: r.IsDeleting,
 		WithSettingsAdmission: r.WithConfigurationAdmission, PrepareSettings: r.PrepareSettings,
-		GrepThreads: r.GrepThreads, Settings: r.Settings, Threads: r.Threads, Thread: r.Thread, UpdateThread: r.UpdateThread,
+		GrepThreads: r.GrepThreads, OrdinaryThreadSummaries: r.OrdinaryThreadSummaries,
+		Settings: r.Settings, Threads: r.Threads, Thread: r.Thread, UpdateThread: r.UpdateThread,
 		ReadSessionConfiguration: func() (moku.SessionConfiguration, error) {
 			value, err := r.ReadMokuConfiguration()
 			return moku.SessionConfiguration{Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision, Cwd: value.Cwd}, err
@@ -38,7 +39,7 @@ func (b *Bootstrap) mokuConfiguration(cwd, data string) moku.Configuration {
 		},
 		OpenSession: r.OpenMokuThread, CloseSession: r.CloseMokuThread, SendSession: r.SendMokuThread,
 		PendingDeliveries: r.ReadyMokuDeliveries, SendDelivery: r.SendMokuDelivery,
-		SubscribeCommitted: r.OnThreadCommitted, SubscribeDiagnostics: b.subscribeDiagnostics,
+		SubscribeCommitted: r.OnMokuThreadCommitted, SubscribeDiagnostics: b.subscribeDiagnostics,
 		SubscribeUserThreadActions: r.SubscribeUserThreadActions,
 		RemoveWorktree:             r.RemoveWorktree,
 		CreateThread: func(ctx context.Context, request moku.CreateThreadRequest) (moku.CreatedThread, error) {

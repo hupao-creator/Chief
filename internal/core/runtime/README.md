@@ -83,10 +83,17 @@ checks and resolves each distinct cleaned path once, preserving the first
 eligible spelling for a canonical directory. Profile and Harness exclusion
 roots cover both their stored paths and their resolved filesystem locations.
 
-Thread enumeration preserves stored order and appends unlisted records with
-linear identity reconciliation. Committed-thread subscribers receive owned
-records: native state, settings, metadata and transcript bytes are copied without
-re-encoding the complete history; the public observation remains deeply detached.
+Thread enumeration preserves stored order and appends unlisted records. For
+Moku's task list and directory hints, Runtime reads ordinary Thread summaries
+from one store snapshot. A matching catalog record supplies its metadata.
+A cache miss decodes the record at that snapshot. Callers own the returned
+summaries and tags. [Moku listing](../../services/moku/README.md#tools-and-creation)
+
+Runtime matches committed-thread subscriptions before copying a record.
+Production Moku subscribes to commits from the current Chief role, including a
+replacement Chief. General subscribers receive all committed Thread roles.
+Each matching subscriber receives its own observation, native state, settings,
+metadata and transcript bytes.
 
 ### Repeated Harness snapshots
 

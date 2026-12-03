@@ -4,6 +4,7 @@
   {"id":"PBT-TAG-IDENTITY","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestTagIdentityProperties","doc":"internal/plugins/applications/tag/README.md","cases":30},
   {"id":"PBT-MOKU-TAG-FILTER","suite":"go","engine":"rapid","package":"internal/services/moku","test":"TestListSemanticTagProperties","doc":"internal/services/moku/README.md","cases":30},
   {"id":"PBT-GIT-MONITOR-RECEIPTS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestGitMonitorReceiptProperties","doc":"internal/plugins/applications/git/README.md","cases":5},
+  {"id":"PBT-MOKU-WORKSPACE-HINT","suite":"go","engine":"rapid","package":"internal/services/moku","test":"TestWorkspaceHintProperties","doc":"internal/services/moku/README.md","cases":30},
   {"id":"PBT-GIT-MONITOR-DIRECTORIES","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestTaskExecutionDirectoryProperties","doc":"internal/plugins/applications/git/README.md","cases":20},
   {"id":"PBT-REPORT-QUOTA-RECOVERY","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestReportQuotaRecoveryProperties","doc":"internal/plugins/applications/report/README.md","cases":12},
   {"id":"PBT-OPENCODE-QUOTA-COOLDOWN","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeQuotaCooldownProperties","doc":"internal/plugins/harness/opencode/README.md","cases":30},
