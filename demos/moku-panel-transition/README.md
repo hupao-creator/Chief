@@ -203,6 +203,9 @@ It measures the glass along its lower highlight during both legs. Its center mus
 two points of the execution column through the fold. At compact width it must
 travel directly to the window center at a steady height. The CSV records every
 encoded frame. The capture uses the private Runtime and deterministic peer.
+The lower-rim reference measurements use OpenCV 4.6.0 with libavcodec
+58.134.100. Record the decoder version with the CSV. H.264 decoders can
+assign different luminance values to pixels along the same antialiased rim.
 
 ### Capture diagnostics
 
