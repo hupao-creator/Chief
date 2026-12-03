@@ -12,16 +12,7 @@ private final class ReportReplayPanel: NSPanel {
 
 /// The real workspace and native Send button run entirely in the replay's profile.
 @main @MainActor enum ReportFollowup {
-    static func main() {
-        let app = NSApplication.shared
-        let foreground = ReadingReplayForeground(watching: app)
-        Task {
-            do { try await capture(foreground: foreground) }
-            catch { print("Report follow-up failed:", error); exit(1) }
-            app.terminate(nil)
-        }
-        app.run()
-    }
+    static func main() { ReadingReplayForeground.run(capture) }
 
     static func wait(_ failure: String, until ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(18)
@@ -68,7 +59,7 @@ private final class ReportReplayPanel: NSPanel {
             .transformEnvironment(\.accessibilityEnabled) { if args[5].hasPrefix("tag-return") || args[5] == "sidecard-fold" { $0 = true } }
             .environment(\.scenePhase, .active).environment(\.colorScheme, .dark))
         panel.contentView = view
-        panel.orderFrontRegardless()
+        panel.orderBack(nil)
         model.start()
         try await wait("Initial catalog did not mount") { model.hasInitialContent && host.scene.overviewVisible }
         let report = ApplicationThreadRef(threadID: JSONText(args[2]), typeID: "report.document")

@@ -2,25 +2,66 @@ import AppKit
 import ChiefPluginAPI
 @testable import ChiefPluginUI
 
-/// Watch the recording app as well as the foreground owner: a transient
-/// activation can return focus before the final owner comparison.
-@MainActor final class ReadingReplayForeground: NSObject {
-    private let owner: pid_t?
-    private var activated = false
-    var unchanged: Bool {
-        owner != nil && !activated && owner == NSWorkspace.shared.frontmostApplication?.processIdentifier
+/// AppKit finishes its launch-time window restoration before the recorder
+/// orders its panel. Ordering a window during that pass can foreground its app.
+@MainActor final class ReadingReplayForeground: NSObject, NSApplicationDelegate {
+    private let capture: @MainActor (ReadingReplayForeground) async throws -> Void
+    private let initialOwner: NSRunningApplication?
+    private let initialPolicy: NSApplication.ActivationPolicy
+    private let initiallyActive: Bool
+    private var launchedPolicy: NSApplication.ActivationPolicy?
+    private var becameActive = false
+
+    static func run(_ capture: @escaping @MainActor (ReadingReplayForeground) async throws -> Void) {
+        let app = NSApplication.shared
+        let recorder = ReadingReplayForeground(app: app, capture: capture)
+        app.delegate = recorder
+        withExtendedLifetime(recorder) { app.run() }
     }
 
-    init(watching app: NSApplication) {
-        owner = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    private init(app: NSApplication, capture: @escaping @MainActor (ReadingReplayForeground) async throws -> Void) {
+        self.capture = capture
+        initialOwner = NSWorkspace.shared.frontmostApplication
+        initialPolicy = app.activationPolicy()
+        initiallyActive = app.isActive
         super.init()
-        activated = app.activationPolicy() != .accessory || app.isActive
-            || owner == ProcessInfo.processInfo.processIdentifier
-        NotificationCenter.default.addObserver(self, selector: #selector(didActivate(_:)),
-            name: NSApplication.didBecomeActiveNotification, object: app)
     }
 
-    @objc private func didActivate(_ notification: Notification) { activated = true }
+    var unchanged: Bool {
+        let owner = initialOwner?.processIdentifier
+        return owner != nil && owner != ProcessInfo.processInfo.processIdentifier
+            && initialPolicy == .accessory && launchedPolicy == .accessory && !initiallyActive && !becameActive
+            && owner == NSWorkspace.shared.frontmostApplication?.processIdentifier
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { becameActive = true }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        launchedPolicy = NSApp.activationPolicy()
+        Task { @MainActor in
+            var status: Int32 = 0
+            do { try await capture(self) }
+            catch { print("Reading replay failed:", error); status = 1 }
+            do { try writeReceipt() }
+            catch { print("Could not save foreground receipt:", error); status = 1 }
+            if status != 0 { exit(status) }
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func writeReceipt() throws {
+        let finalOwner = NSWorkspace.shared.frontmostApplication
+        let receipt: [String: Any] = [
+            "replayPID": ProcessInfo.processInfo.processIdentifier,
+            "initialPID": initialOwner?.processIdentifier as Any, "initialBundle": initialOwner?.bundleIdentifier as Any,
+            "finalPID": finalOwner?.processIdentifier as Any, "finalBundle": finalOwner?.bundleIdentifier as Any,
+            "initialPolicy": initialPolicy.rawValue, "didFinishLaunchingPolicy": launchedPolicy?.rawValue as Any,
+            "activeAtStart": initiallyActive, "didBecomeActive": becameActive, "foregroundUnchanged": unchanged,
+        ]
+        let directory = Bundle.main.bundleURL.deletingLastPathComponent()
+        try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
+            .write(to: directory.appendingPathComponent("foreground.json"), options: .atomic)
+    }
 }
 
 @MainActor func pressReadingPanelClose(in window: NSWindow, identifier: String) throws {

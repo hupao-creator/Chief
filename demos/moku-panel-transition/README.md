@@ -324,8 +324,11 @@ keeps its own draft and focus.
 
 The offscreen Agent and Report recorders declare `LSUIElement` in their signed
 temporary bundles. LaunchServices registers them as accessory apps on startup.
-The recordings check that the same application owns the foreground at the end
-and that the recorder itself stayed inactive.
+After AppKit finishes launching, each recorder orders its nonactivating panel
+behind the other windows. The foreground receipt identifies the initial and
+final owners, the activation policy at startup and after launch, and any recorder
+activation. The recordings require the original foreground owner to remain at
+the end and the recorder itself to stay inactive.
 
 Build the runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`.
 The replay uses standard motion. It tags a completed Inbox task, creates a Super Thread and opens

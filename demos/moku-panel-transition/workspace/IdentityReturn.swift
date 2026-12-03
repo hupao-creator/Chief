@@ -12,16 +12,7 @@ import SwiftUI
         override var canBecomeMain: Bool { false }
     }
 
-    static func main() {
-        let app = NSApplication.shared
-        let foreground = ReadingReplayForeground(watching: app)
-        Task {
-            do { try await capture(foreground: foreground) }
-            catch { print("Identity return failed:", error); exit(1) }
-            app.terminate(nil)
-        }
-        app.run()
-    }
+    static func main() { ReadingReplayForeground.run(capture) }
 
     static func wait(_ failure: String, until ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(15)
@@ -71,7 +62,7 @@ import SwiftUI
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.contentView = stage
         panel.setFrameOrigin(CGPoint(x: screen.frame.maxX - 2, y: screen.visibleFrame.minY))
-        panel.orderFrontRegardless()
+        panel.orderBack(nil)
         guard panel.backingScaleFactor == 2 else { throw PluginContractError("This capture needs a 2× display") }
         let workspaceFrame = panel.convertToScreen(view.frame)
         guard !NSScreen.screens.contains(where: { $0.frame.intersects(workspaceFrame) }) else {

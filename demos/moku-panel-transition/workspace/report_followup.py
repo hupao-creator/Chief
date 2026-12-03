@@ -166,6 +166,10 @@ def capture(runtime, output, scenarios):
             process = session.spawn([replay.executable, session.profile, reports[0]["ref"]["threadId"],
                                      thread, execution, scenario], "report")
             status = process.wait(timeout=95)
+            receipt = replay.root / "foreground.json"
+            if receipt.exists():
+                shutil.copy2(receipt, output / (scenario + "-foreground.json"))
+                receipt.unlink()
             recording = replay.application.parent / scenario
             if recording.is_dir():
                 shutil.copytree(recording, output / scenario)
