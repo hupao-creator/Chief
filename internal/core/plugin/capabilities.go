@@ -18,7 +18,6 @@ var (
 	OrdinaryTaskSnapshotCapabilityKey          = CapabilityKey{"chief.tasks.snapshot", 1, "snapshot"}
 	OrdinaryTaskInventorySnapshotCapabilityKey = CapabilityKey{"chief.tasks.inventory-snapshot", 1, "snapshot"}
 	SemanticTagsSnapshotCapabilityKey          = CapabilityKey{"chief.tags.snapshot", 1, "snapshot"}
-	OverviewControlCapabilityKey               = CapabilityKey{"chief.overview-control", 1, "runtime"}
 	ApplicationProcessCapabilityKey            = CapabilityKey{"chief.process", 1, "runtime"}
 )
 
@@ -98,11 +97,6 @@ type PendingEventsQuery struct {
 	ExcludeTypes []string
 	Limit        int
 }
-type LifecycleNotification struct {
-	Pending     []LifecycleEvent
-	Work        *LifecycleWork
-	Observation *model.PublicObservation
-}
 type LifecycleConsumer interface {
 	ID() string
 	Work() *LifecycleWork
@@ -111,7 +105,7 @@ type LifecycleConsumer interface {
 	Begin(context.Context, []string) (LifecycleWork, error)
 	Update(context.Context, LifecycleWorkUpdate) error
 	Settle(context.Context, string, string) error
-	Subscribe(ctx context.Context, listener func(LifecycleNotification), observeOwnSession *PrivateSessionRef) (func(), error)
+	Subscribe(ctx context.Context, listener func(), observeOwnSession *PrivateSessionRef) (func(), error)
 }
 type LifecycleCapability interface {
 	Register(LifecycleConsumerDefinition) (LifecycleConsumer, error)
@@ -184,23 +178,12 @@ type OrdinaryTaskSnapshot struct {
 	Tags         model.TagProjection     `json:"tags"`
 	Observation  model.PublicObservation `json:"observation"`
 }
-type TaskHistorySnapshot struct {
-	Task    OrdinaryTaskSnapshot `json:"task"`
-	Content string               `json:"content"`
-}
 
 // OrdinaryTaskDirectoryReader is the directory-only view of chief.tasks.read.
 // It returns sorted, unique, nonempty execution paths including archived ordinary
 // tasks, with the same base-scope binding as CaptureList.
 type OrdinaryTaskDirectoryReader interface {
 	CaptureExecutionDirectories(context.Context) ([]string, error)
-}
-type OrdinaryTaskReadCapability interface {
-	CaptureList(ctx context.Context, includeArchived bool) ([]OrdinaryTaskSnapshot, error)
-	Get(context.Context, model.ThreadRef) (*OrdinaryTaskSnapshot, error)
-	CaptureHistory(context.Context, model.ThreadRef) (TaskHistorySnapshot, error)
-	ReadThread(context.Context, model.ThreadRef, string) (string, error)
-	ResolveExecution(context.Context, model.ExecutionRef) (*model.PublicExecution, error)
 }
 type OrdinaryTaskSnapshotCapability interface {
 	Scope(model.ThreadRef) (MutationScope, error)
@@ -279,47 +262,6 @@ type SemanticTagsWriteCapability interface {
 	Execute(context.Context, SemanticTagOperation, BackgroundWriteOptions) (json.RawMessage, error)
 }
 
-type OverviewFilter struct {
-	Tag     string            `json:"tag"`
-	Scope   string            `json:"scope,omitempty"`
-	Kind    string            `json:"kind"`
-	Aliases []string          `json:"aliases"`
-	Count   int               `json:"count"`
-	Threads []model.ThreadRef `json:"threads"`
-}
-type OverviewUserAction struct {
-	Kind   string           `json:"kind"`
-	At     float64          `json:"at"`
-	Tag    json.RawMessage  `json:"tag,omitempty"`
-	View   string           `json:"view,omitempty"`
-	Thread *model.ThreadRef `json:"thread,omitempty"`
-	Text   *string          `json:"text,omitempty"`
-}
-type OverviewClientContext struct {
-	ContextID       string               `json:"contextId"`
-	Revision        int64                `json:"revision"`
-	OverviewVisible bool                 `json:"overviewVisible"`
-	Focused         bool                 `json:"focused"`
-	DocumentVisible bool                 `json:"documentVisible"`
-	MokuOpen        bool                 `json:"mokuOpen"`
-	SettingsOpen    bool                 `json:"settingsOpen"`
-	SelectedThread  *model.ThreadRef     `json:"selectedThread"`
-	FollowUpThread  *model.ThreadRef     `json:"followUpThread"`
-	View            string               `json:"view"`
-	SelectedTag     *string              `json:"selectedTag"`
-	SelectedScope   *string              `json:"selectedScope,omitempty"`
-	Filters         []OverviewFilter     `json:"filters"`
-	RecentActions   []OverviewUserAction `json:"recentActions"`
-}
-type OverviewClientSnapshot struct {
-	OverviewClientContext
-	ClientID string `json:"clientId"`
-}
-
-// OverviewControl exposes read-only desktop context to background agents.
-type OverviewControl interface {
-	ReadClients(context.Context) ([]OverviewClientSnapshot, error)
-}
 type ApplicationProcessInput struct {
 	Command        string
 	Args           []string

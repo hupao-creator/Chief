@@ -11,10 +11,10 @@ const queue = async (integrationID, operation) => {
   try { return await current; }
   finally { if (pending.get(integrationID) === current) pending.delete(integrationID); }
 };
-const oauthLease = (value, allowExpired = false) => {
+const oauthLease = value => {
   if (!object(value) || value.type !== 'oauth' || !nonempty(value.methodID) || !nonempty(value.access) ||
       !Number.isSafeInteger(value.expires) || value.expires < 0 ||
-      (!allowExpired && value.expires !== 0 && value.expires <= Date.now()) ||
+      (value.expires !== 0 && value.expires <= Date.now()) ||
       (value.metadata !== undefined && !object(value.metadata))) {
     throw new Error('Chief received invalid native Console OAuth facts');
   }
@@ -27,7 +27,6 @@ const pinned = async (ctx, integrationID, sourceCredentialID) => {
   if (!connection || identity(connection) !== sourceCredentialID) {
     throw new Error('Chief native account changed; reopen the session to select the account');
   }
-  return connection;
 };
 
 // Return native account/model facts; Go applies Console attribution policy.

@@ -9,7 +9,6 @@ import SwiftUI
 public struct OpenCodeHarnessPlugin: HarnessPlugin {
     public init() {}
     public var descriptor: HarnessPluginDescriptor { .init(id: "opencode", displayName: "OpenCode",
-        threadCapabilities: .init(instructions: true, threadContext: true, sendContext: true, toolModes: [.extend, .exclusive]),
         installationGuide: URL(string: "https://opencode.ai/docs/")!) }
     public var themeColor: Color? { OpenCodeLogo.themeColor }
     public var logoSource: String { OpenCodeLogo.source }
@@ -37,11 +36,6 @@ public struct OpenCodeHarnessPlugin: HarnessPlugin {
         let messages = state.messages.filter { $0.executionID == executionID && !$0.inherited }
         let excerpt = ocOverviewMessage(messages, sessionID: state.nativeSessionID, status: turn.status)?.text ?? ([.running, .waitingForUser].contains(turn.status) ? "" : turn.summary ?? "")
         return try .init(startedAt: turn.startedAt, finishedAt: turn.finishedAt, running: turn.status == .running || turn.status == .waitingForUser, excerpt: excerpt)
-    }
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-        let state = try OpenCodeState(thread.sessionState)
-        guard let usage = ocExecutionUsage(state.messages.filter { $0.executionID == executionID }, auxiliary: state.auxiliary.filter { $0.ocText("executionId") == executionID }) else { return nil }
-        return .init(value: JSONText(ocCompactTokens(usage.total)), count: usage.total, suffix: "tokens")
     }
     public func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation? { projectOpenCodeMoku(try OpenCodeState(input.thread.sessionState)) }
     public func threadView(input: HarnessThreadInput, actions: HarnessThreadActions, context: HarnessRenderContext) -> some View {

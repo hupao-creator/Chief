@@ -45,7 +45,6 @@ type ToolBridge struct {
 	definitions  []ToolDefinition
 	tools        map[string]plugin.ToolBinding
 	server       *http.Server
-	listener     net.Listener
 	active       context.Context
 	executionID  string
 	activeCancel context.CancelFunc
@@ -91,7 +90,6 @@ func NewToolBridge(executable string, tools []plugin.ToolBinding) (*ToolBridge, 
 	if err != nil {
 		return nil, err
 	}
-	bridge.listener = listener
 	bridge.endpoint = "http://" + listener.Addr().String() + "/tool-call"
 	bridge.server = &http.Server{Handler: http.HandlerFunc(bridge.handleRequest), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024}
 	go func() { _ = bridge.server.Serve(listener) }()

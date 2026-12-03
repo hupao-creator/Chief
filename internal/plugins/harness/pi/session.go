@@ -9,7 +9,6 @@ import (
 )
 
 type Completion struct {
-	RunID        int64  `json:"runId"`
 	Status       string `json:"status"`
 	Text         string `json:"text"`
 	FinishReason string `json:"finishReason"`
@@ -30,7 +29,6 @@ type runResult struct {
 // A run can contain multiple assistant turns and steering inputs. The final
 // assistant is an outcome only after agent_settled, never after agent_end.
 type nativeRun struct {
-	id        int64
 	policy    *CompletionPolicy
 	assistant *Event
 	once      sync.Once
@@ -61,7 +59,7 @@ func (r *nativeRun) accept(event Event) Event {
 	if event.Type != "settled" {
 		return event
 	}
-	completion := Completion{RunID: r.id, Status: "completed", FinishReason: "other"}
+	completion := Completion{Status: "completed", FinishReason: "other"}
 	if r.assistant != nil {
 		completion.Text = r.assistant.Text
 		completion.Error = r.assistant.Error
@@ -89,7 +87,6 @@ type Session struct {
 	mu           sync.Mutex
 	decoder      eventDecoder
 	failure      error
-	nextRun      int64
 	run          *nativeRun
 	pending      *steerReservation
 	nextListener int64
@@ -343,8 +340,7 @@ func (s *Session) begin(policy *CompletionPolicy) (*nativeRun, error) {
 	if s.run != nil {
 		return nil, fmt.Errorf("Pi native session already has an active run")
 	}
-	s.nextRun++
-	s.run = &nativeRun{id: s.nextRun, policy: policy, completed: make(chan runResult, 1)}
+	s.run = &nativeRun{policy: policy, completed: make(chan runResult, 1)}
 	return s.run, nil
 }
 

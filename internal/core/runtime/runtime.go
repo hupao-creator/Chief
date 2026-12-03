@@ -59,7 +59,6 @@ type Config struct {
 	Plugins            []model.RuntimePlugin
 	Diagnostic         func(string)
 	ProcessFactory     func(string) plugin.ApplicationProcessCapability
-	ExtraCapabilities  map[string]any
 	Workspaces         *workspaces.Manager
 	DisabledHarnesses  map[string]string
 	RefreshEnvironment func(context.Context) error
@@ -71,7 +70,6 @@ type Runtime struct {
 	mokuDeliveryMu            sync.Mutex
 	mokuDeliveryEpoch         string
 	serviceMu                 sync.Mutex
-	serviceDraining           bool
 	voice                     *voiceLease
 	serviceAdmissions         int
 	mokuHarnessChanging       bool
@@ -273,13 +271,6 @@ func (r *Runtime) SetApplications(ctx context.Context, applications Applications
 	return nil
 }
 func (r *Runtime) SetMoku(moku Moku) { r.mu.Lock(); r.config.Moku = moku; r.mu.Unlock() }
-func (r *Runtime) Harnesses() map[string]plugin.Harness {
-	result := map[string]plugin.Harness{}
-	for id, h := range r.config.Harnesses {
-		result[id] = h
-	}
-	return result
-}
 func (r *Runtime) harnessIDs() []string {
 	ids := make([]string, 0, len(r.config.Harnesses))
 	for id := range r.config.Harnesses {

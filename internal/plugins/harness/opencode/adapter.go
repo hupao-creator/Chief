@@ -157,26 +157,12 @@ func (h *Harness) Fork(ctx context.Context, request plugin.ForkRequest) (plugin.
 func (h *Harness) Probe(ctx context.Context, request plugin.SettingsRequest, mode string) (plugin.Availability, error) {
 	return h.settings.Probe(ctx, request, mode)
 }
-func (h *Harness) ModelCatalog(ctx context.Context, request plugin.SettingsRequest) (json.RawMessage, error) {
-	return h.settings.ModelCatalog(ctx, request)
-}
-func (h *Harness) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, error) {
-	env, err := hostEnvironment(ctx, h.host)
-	if err != nil {
-		return nil, err
-	}
-	return DiscoverWorkspaceDirectories(ctx, env)
-}
 func (h *Harness) WorkspaceDirectories(ctx context.Context) ([]string, plugin.DirectoryPolicy, error) {
 	env, err := hostEnvironment(ctx, h.host)
 	if err != nil {
 		return nil, plugin.DirectoryPolicy{}, err
 	}
 	return workspaceDirectories(ctx, env)
-}
-func (h *Harness) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
-	_, policy, err := h.WorkspaceDirectories(ctx)
-	return policy, err
 }
 
 var _ plugin.Harness = (*Harness)(nil)

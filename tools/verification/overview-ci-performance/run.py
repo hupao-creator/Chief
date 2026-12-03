@@ -1128,7 +1128,7 @@ def main():
             raise RuntimeError("Formal Overview performance requires macOS arm64; no architecture emulation")
         if args.configure_display and os.environ.get("GITHUB_ACTIONS") != "true":
             raise RuntimeError("Automatic display changes are restricted to disposable GitHub Actions runners")
-        for side, sha in (("A", args.baseline), ("B", args.candidate)):
+        for sha in (args.baseline, args.candidate):
             if git(ROOT, "rev-parse", sha + "^{commit}") != sha:
                 raise RuntimeError("Fixed product commit is unavailable: " + sha)
         report["harnessRevision"] = git(ROOT, "rev-parse", "HEAD")

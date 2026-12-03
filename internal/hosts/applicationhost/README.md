@@ -30,7 +30,7 @@ CommandDefinition 分成 Plan 和 Reduce：
 1. 宿主验证 input、调用者 audience 和后台 batch fence。
 2. Plan 在一次已提交 snapshot 上读取记录，并返回 `Records.Scope` 或 snapshot capability 发出的 MutationScope。空 record ID 表示整 collection，覆盖插入/删除导致的 membership 变化。
 3. 宿主验证每个 scope token 确实由本次 planner 发出，且全部已读取依赖都被声明。
-4. Reduce 在同一 SQLite 写入事务内运行，使用限定到这些 scope 的 RecordsWriter。任何未规划的读取或写入被拒绝。Reduce 不执行 I/O、不读取当前时钟、不生成随机数；使用固定 `CommittedAt` 与 `AllocateID(localKey)`。
+4. Reduce 在同一 SQLite 写入事务内运行，使用限定到这些 scope 的 RecordsWriter。任何未规划的读取或写入被拒绝。Reduce 不执行 I/O、不读取当前时钟、不生成随机数，通过 `AllocateID(localKey)` 获取稳定 ID。宿主为记录变更与命令回执写入同一提交时间。
 5. 输出验证、record writes、顺序、collection revision、entity lifecycle facts 和 receipt 一次提交；错误整体回滚。
 
 `Put` 的 ExpectedRevision 为 nil 表示必须不存在，非 nil 表示精确 CAS；TouchUpdatedAt=false 保留业务时间。宿主独立增加 record revision。业务命令不得直接改写 conversation session；只能由 Core 使用 Conversation 扩展嵌入已授权会话。
@@ -73,7 +73,7 @@ ordering 仅在增删或顺序变化时生成。精确 source hash 缓存每条�
 
 设置校验如声明了运行时能力，宿主会告知 Runtime 在配置准入门内执行校验。只依赖提交内容的设置项可以在 Chief 正在准入时完成同值保存。
 
-能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot、只读 overview context 和受控 process。
+能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot 和受控 process。
 
 BackgroundAgentDefinition 必须显式声明 Global 或 PerDirectoryScope。Runtime 的 DirectoryScopes 只提供持久目录身份与名称；Host 根据注册定义派生稳定实例 ID。目录在 task 生命周期事务中记录，来源删除或事件类型不会影响恢复。
 

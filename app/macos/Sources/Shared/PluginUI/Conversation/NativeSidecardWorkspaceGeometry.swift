@@ -2,7 +2,6 @@ import SwiftUI
 
 @MainActor
 public struct NativeSidecardWorkspaceGeometry {
-    public let size: CGSize
     public let stacked: Bool
     public let cardWidth: CGFloat
     public let maximumCardWidth: CGFloat
@@ -14,7 +13,7 @@ public struct NativeSidecardWorkspaceGeometry {
     public let surfaceY: CGFloat
 
     public init(size: CGSize, open: Bool, preferredWidth: Double = 1 / 3, retainedWidth: CGFloat? = nil) {
-        self.size = size; stacked = size.width > 0 && size.width < 760
+        stacked = size.width > 0 && size.width < 760
         let usableWidth = max(0, size.width - 16)
         maximumCardWidth = max(320, usableWidth - 360)
         let fraction = preferredWidth.isFinite ? preferredWidth : 1 / 3

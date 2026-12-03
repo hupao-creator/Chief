@@ -228,7 +228,6 @@ private struct NativeOverviewWorkspaceCard: View {
     @State private var lifetime = PluginLifetime()
     @State private var error: String?
     @State private var archivePending = false
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
 
     var body: some View {

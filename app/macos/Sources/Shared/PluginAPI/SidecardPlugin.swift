@@ -95,7 +95,6 @@ public struct SidecardContext {
     public let attachmentImport: SidecardAttachmentImport?
     private let stage: ([URL]) async throws -> [SidecardStagedAttachment]
     public let discardAttachments: ([JSONText]) async throws -> Void
-    public let backToOverview: () -> Void
 
     public init(thread: HarnessThread, conversationIndex: ThreadConversationIndex?,
                 actions: HarnessThreadActions, readingTarget: HarnessReadingTarget?,
@@ -107,7 +106,7 @@ public struct SidecardContext {
                 send: @escaping (JSONValue) async throws -> SidecardSendReceipt,
                 stageAttachments: @escaping ([URL]) async throws -> [SidecardStagedAttachment],
                 discardAttachments: @escaping ([JSONText]) async throws -> Void,
-                backToOverview: @escaping () -> Void, translate: @escaping (String) -> String = { $0 },
+                translate: @escaping (String) -> String = { $0 },
                 draftStorageDirectory: URL? = nil, attachmentImport: SidecardAttachmentImport? = nil,
                 executionReveal: SidecardExecutionReveal? = nil, executionHandoff: JSONText? = nil,
                 restoreSelection: @escaping (Int) -> Void = { _ in }) {
@@ -122,7 +121,7 @@ public struct SidecardContext {
         self.conversation = conversation
         self.open = open; self.close = close; self.restoreSelection = restoreSelection
         self.selectionRevision = selectionRevision; observeIntent = onIntent; self.send = send
-        stage = stageAttachments; self.discardAttachments = discardAttachments; self.backToOverview = backToOverview
+        stage = stageAttachments; self.discardAttachments = discardAttachments
     }
     @discardableResult
     public func onIntent(lifetime: PluginLifetime, _ handler: @escaping (SidecardIntent) -> Bool) -> () -> Void {

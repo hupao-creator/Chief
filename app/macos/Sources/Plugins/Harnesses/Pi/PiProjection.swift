@@ -14,7 +14,6 @@ public struct PiOverviewView {
     let steer: JSONText?
     let model: String
     let effort: String
-    let status: String
     let pendingInteractionID: JSONText?
 }
 
@@ -67,7 +66,7 @@ func piOverview(input: HarnessThreadInput, availableColumns: Int) throws -> Harn
         previousMessage: previews.dropFirst().first.map { ThreadCardMessage(id: $0.id, text: $0.text.string) },
         initialResponseContent: state.initialResponseScope && agent != nil && input.thread.moku != true, initialResponse: initial, steer: steer,
         model: model.isEmpty ? "Pi" : model, effort: piThinkingLabel(input.thread.settings["thinking"]) ?? "未选择",
-        status: latest?.status.rawValue ?? "idle", pendingInteractionID: pending?.id)
+        pendingInteractionID: pending?.id)
     return HarnessOverviewProjection(footprint: HarnessOverviewFootprint(columns: presentation.size.cols, rows: presentation.size.rows),
         structureKey: JSONText(presentation.key), excerpt: excerpt, view: view)
 }
@@ -163,7 +162,7 @@ struct PiOverviewCard: View {
     private var identity: ThreadCardIdentityView {
         let execution = input.thread.observation.latestExecution
         return ThreadCardIdentityView(title: input.thread.title.string,
-            harness: ThreadCardHarnessBrand(brandKey: "pi", label: "Pi Agent", logoSource: PiHarnessPlugin.logo),
+            harness: ThreadCardHarnessBrand(label: "Pi Agent", logoSource: PiHarnessPlugin.logo),
             model: projection.model, effort: projection.effort,
             runtime: execution.map { ThreadCardRuntimeValue(startedAt: $0.startedAt, endedAt: $0.finishedAt) },
             steer: projection.steer?.string, excerpt: projection.excerpt.string, message: projection.message, previousMessage: projection.previousMessage, initialResponse: projection.initialResponse, initialResponseContent: projection.initialResponseContent)

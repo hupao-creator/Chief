@@ -46,7 +46,7 @@ def calibrate(tools, directory, modes=("normal", "frozen", "wrong", "delay", "st
                     "events": schedule["events"], "reading": {"corpus": corpus.manifest(),
                     "executionId": "control-execution",
                     "entryTrigger": None, "segments": schedule["segments"]}}
-            collect(tools, root, plan, app)
+            collect(tools, root, plan)
             if not (root / "observation.json").is_file():
                 raise RuntimeError("native collector produced no observation; inspect retained collector.log before continuing controls")
             save(root / "outcome.json", {"status": "passed", "expectedFault": mode})

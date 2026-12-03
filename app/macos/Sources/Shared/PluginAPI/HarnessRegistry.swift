@@ -14,12 +14,11 @@ public enum HarnessOverviewCapacity {
 @MainActor
 public final class HarnessOverviewSnapshot {
     public let input: HarnessThreadInput
-    public let availableColumns: Int
     public let envelope: HarnessOverviewEnvelope
     private let render: (@escaping (HarnessRespondRequest) async throws -> Void, @escaping () -> Void) -> AnyView
-    fileprivate init(input: HarnessThreadInput, availableColumns: Int, envelope: HarnessOverviewEnvelope,
+    fileprivate init(input: HarnessThreadInput, envelope: HarnessOverviewEnvelope,
                      render: @escaping (@escaping (HarnessRespondRequest) async throws -> Void, @escaping () -> Void) -> AnyView) {
-        self.input = input; self.availableColumns = availableColumns; self.envelope = envelope; self.render = render
+        self.input = input; self.envelope = envelope; self.render = render
     }
     public func card(respond: @escaping (HarnessRespondRequest) async throws -> Void, openThread: @escaping () -> Void) -> AnyView {
         render(respond, openThread)
@@ -80,7 +79,7 @@ private final class HarnessProjectionCache<Plugin: HarnessPlugin> {
               !projection.envelope.structureKey.codeUnits.isEmpty else {
             throw PluginContractError("Harness produced an invalid overview footprint")
         }
-        let snapshot = HarnessOverviewSnapshot(input: input, availableColumns: columns, envelope: projection.envelope) { [plugin] respond, open in
+        let snapshot = HarnessOverviewSnapshot(input: input, envelope: projection.envelope) { [plugin] respond, open in
             AnyView(plugin.overviewCard(input: input, projection: projection.view, respond: respond, openThread: open))
         }
         // Keep at most one revision per width and bounded recent threads. Old
@@ -109,7 +108,6 @@ public final class AnyHarnessPlugin {
     private let overview: (HarnessThreadInput, Int) throws -> HarnessOverviewSnapshot
     private let moku: (HarnessThreadInput) throws -> HarnessMokuPresentation?
     private let preview: (HarnessThread, JSONText) throws -> HarnessExecutionPreview?
-    private let usage: (HarnessThread, JSONText) throws -> HarnessExecutionTokenUsage?
     private let settings: (Bool, @escaping (Bool) async throws -> JSONValue, @escaping (Error) -> Void) -> HarnessSettingsSession
     public let readingPrefetchScopes: (HarnessThreadInput) -> [HarnessContentScope]
     public let clearProjectionCache: () -> Void
@@ -127,7 +125,6 @@ public final class AnyHarnessPlugin {
         overview = { input, columns in try cache.project(input, columns: columns) }
         moku = { try plugin.projectMokuDock(input: $0) }
         preview = { try plugin.executionPreview(thread: $0, executionID: $1) }
-        usage = { try plugin.executionTokenUsage(thread: $0, executionID: $1) }
         clearProjectionCache = { cache.clear() }
         settings = { publishPresentations, load, onError in
             let usable: ((P.SettingsPresentation) -> Bool)? = publishPresentations ? { plugin.settingsPresentationIssue($0) == nil } : nil
@@ -177,9 +174,6 @@ public final class AnyHarnessPlugin {
     }
     public func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation? {
         try validate(input.thread); return try moku(input)
-    }
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-        try validate(thread); return try usage(thread, executionID)
     }
     public func executionPreview(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionPreview? {
         try validate(thread); return try preview(thread, executionID)

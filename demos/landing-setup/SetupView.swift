@@ -56,10 +56,6 @@ struct SetupSurface: View {
                         }
                         .shadow(color: .black.opacity(0.13), radius: collapsed ? 13 : 30, y: collapsed ? 6 : 16)
                         .opacity(dockRevealed ? 0 : 1)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("setup")) } action: { frame in
-                            fixture.panelFrame = frame
-                            if fixture.step == .landing && fixture.panelSamples.count < 180 { fixture.panelSamples.append(frame) }
-                        }
                         .position(x: collapsed ? destination.midX : geometry.size.width / 2,
                                   y: collapsed ? destination.midY : geometry.size.height / 2)
                         .allowsHitTesting(fixture.step != .landing)
@@ -68,7 +64,6 @@ struct SetupSurface: View {
                 }
             }
         }
-        .coordinateSpace(name: "setup")
         .ignoresSafeArea()
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(fixture.landing.dark ? .dark : .light)
@@ -222,12 +217,12 @@ struct SetupSurface: View {
                     Button { withAnimation(motion) { fixture.back() } } label: {
                         Label("返回", systemImage: "chevron.left").font(.system(size: 12))
                     }.buttonStyle(.glass).controlSize(.large).buttonBorderShape(.capsule)
-                        .foregroundStyle(ink).setupControl("setup-back", fixture: fixture)
+                        .foregroundStyle(ink).accessibilityIdentifier("setup-back")
                 }
                 Spacer()
                 if panelStep == .discovery && !fixture.scanning && fixture.discovered.isEmpty {
                     Button(action: fixture.rescan) { Label("重新检测", systemImage: "arrow.clockwise").frame(width: 134, height: 24) }
-                        .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large).setupControl("rescan", fixture: fixture)
+                        .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large).accessibilityIdentifier("rescan")
                 } else {
                     Button { withAnimation(motion) { fixture.advance() } } label: {
                         HStack(spacing: 15) {
@@ -239,7 +234,7 @@ struct SetupSurface: View {
                     .disabled(!fixture.canContinue)
                     .opacity(panelStep == .discovery && fixture.scanning ? 0 : 1)
                     .accessibilityHidden(panelStep == .discovery && fixture.scanning)
-                    .setupControl("setup-next", fixture: fixture)
+                    .accessibilityIdentifier("setup-next")
                 }
             }.frame(height: 44)
         }

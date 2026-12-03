@@ -254,7 +254,6 @@ private struct ModelSelectorRepresentation: NSViewRepresentable {
 @MainActor final class ModelSelectorContent: NSView {
     private var value: JSONText
     private var options: [NativeSettingsOption]
-    private let presentation: NativeModelSelector.Presentation
     private var model: NativeModelSelector.ModelLink?
     private let label: String
     private var rows: [ModelSelectorRow] = []
@@ -275,7 +274,7 @@ private struct ModelSelectorRepresentation: NSViewRepresentable {
 
     init(value: JSONText, options: [NativeSettingsOption], presentation: NativeModelSelector.Presentation,
          model: NativeModelSelector.ModelLink?, label: String) {
-        self.value = value; self.options = options; self.presentation = presentation; self.model = model; self.label = label
+        self.value = value; self.options = options; self.model = model; self.label = label
         super.init(frame: NSRect(x: 0, y: 0, width: 300, height: 150))
         setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(label)
         if presentation == .reasoning && !steps.isEmpty { makeReasoning() } else { makeList() }

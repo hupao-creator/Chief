@@ -50,7 +50,7 @@ private final class BrowserVisit {
             }, stageAttachments: { [self] files in
                 screenshots += try files.map { try Data(contentsOf: $0) }
                 return files.indices.map { SidecardStagedAttachment(id: JSONText("attachment-\($0)")) }
-            }, discardAttachments: { _ in }, backToOverview: {}, draftStorageDirectory: profile)
+            }, discardAttachments: { _ in }, draftStorageDirectory: profile)
     }
 
     // Read the index emitted by a mounted production Harness view. The test
