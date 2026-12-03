@@ -7,6 +7,17 @@ The [global voice module](../Voice/README.md) uses [RuntimeVoice](RuntimeVoice.s
 The packaged development client correlates loopback commands, foreground
 content and voice with [local diagnostics](../../../../internal/platform/diagnostics/README.md).
 Command receipts and content identities remain independent of diagnostic traces.
+Each reading subscription inherits its caller's trace or creates one. Its trace
+follows the live wire across idle reuse and subsequent subscription attempts.
+On an active handle, `runtime.content` distinguishes a first-snapshot timeout
+(`snapshot_timed_out`), a failed subscription request (`request_failed`) and
+an error event from the Runtime (`remote_error`). A revision gap, an invalid
+snapshot or an unusable patch can trigger up to three `resnapshot_requested`
+attempts. The first valid snapshot on each replacement wire emits
+`resnapshot_received`. A fourth consecutive
+inconsistency emits `recovery_exhausted`. An explicit retry emits
+`retry_requested` and resets that budget. Ordinary snapshots and patches
+remain quiet.
 
 Connection epochs and host identities fence callbacks. The client hydrates from a complete snapshot, applies valid deltas, and obtains a fresh snapshot after gaps. Catalog data is separate from [RuntimeContent](RuntimeContent.swift) subscriptions for full conversations, turns and execution bodies. A released ready subscription may remain live for 30 seconds in the bounded
 [reading retention cache](RuntimeReadingRetention.swift) (four entries, 8MiB
