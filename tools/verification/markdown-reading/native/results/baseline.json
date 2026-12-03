@@ -1,0 +1,131 @@
+{
+  "baseline": true,
+  "checks": {
+    "firstVisible0": true,
+    "firstVisible1": true,
+    "firstVisible2": true,
+    "firstVisible3": true,
+    "firstVisible4": true,
+    "firstVisible5": true,
+    "firstVisible6": true,
+    "horizontalLastColumn": true,
+    "horizontalReturn": true,
+    "narrowReflow": true,
+    "noteVisibleAtEnd": true,
+    "sectionEnd": true,
+    "sectionNarrowEnd": true,
+    "sectionReversal": true,
+    "sectionSelectionSurvives": true,
+    "sectionTailDeferred": true,
+    "tableBacklink": true,
+    "tableEndLastColumnVisible": true,
+    "tableEndVisible": true,
+    "tableNoteDestination": true,
+    "tableSelectionSurvives": true,
+    "tableStartOnReversal": true
+  },
+  "collector": {
+    "NativeReplayIsolation.swift": "15df7eaca8c088c45f95ec23dcd994fad79c6e0eab62bec3692056d65ac04769",
+    "Reader.swift": "ec73e4b760f75f99c350e639e1eb7865b563c89c58251c860c1974e16f65713b",
+    "Replay.swift": "6fa8c08cc286d4c5167dd6e0ae6055846d72d8879b473f942fe422d831e2f522",
+    "native_replay.py": "e3f9279c3d26e71c39edcd042d089e792d3adb7eb84fc2e8ea05a356d2bbb40e",
+    "run.py": "4f3ef9387aa721d569dadb4f8cb99d7d2b1d71178535dc7bc0dc851873f41791"
+  },
+  "configuration": "SwiftPM Release, ChiefPluginUI",
+  "executableSHA256": "75d0db9e25e96787509fb64bb5364acd0e8908a4d66a8b90f2f440bf6b1460e4",
+  "hardware": "Apple M1 Pro",
+  "observations": {
+    "narrowHorizontalRange": 135,
+    "sectionTextViewsAtEntry": 36,
+    "tableAfterBacklinkY": 2712,
+    "tableAfterFootnoteY": 3263,
+    "tableBeforeBacklinkY": 3307,
+    "wrappedHeightAt310": 670,
+    "wrappedHeightAt640": 130
+  },
+  "passed": true,
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "productionSourceSHA256": "c61375fe24c0bc05b7de85c3216c5e461b2f05a7eaf9db3791436b54ff3fe6d3",
+  "revision": "35f06f6c25f47d642acad6eb1191ec6fb58571bc",
+  "samples": [
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 144.19154165079817,
+      "rows": 2,
+      "sourceBytes": 142,
+      "sourceSHA256": "165214898155875e05655555b9149be3cf611b9b5a1a9d4c08755d84fac6e732",
+      "tailMountedAtEntry": true,
+      "textViews": 12,
+      "warmup": true
+    },
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 129.73841666826047,
+      "rows": 24,
+      "sourceBytes": 1126,
+      "sourceSHA256": "19e0f843733c1d3b5f1b14310b34ca36a7d15ea56c5d1257480be287816d19ed",
+      "tailMountedAtEntry": true,
+      "textViews": 100,
+      "warmup": false
+    },
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 490.0194166402798,
+      "rows": 96,
+      "sourceBytes": 4438,
+      "sourceSHA256": "e59de5ac21d435f76af8551e564bfef4645f5bfb8ed0bd2f5a07edb2507c87a9",
+      "tailMountedAtEntry": true,
+      "textViews": 388,
+      "warmup": false
+    },
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 511.8858333444223,
+      "rows": 96,
+      "sourceBytes": 4438,
+      "sourceSHA256": "1def6303cdd218a2f63f9897c872ef265598c519c83c23f48b6ac8a408c4f7c4",
+      "tailMountedAtEntry": true,
+      "textViews": 388,
+      "warmup": false
+    },
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 179.59433334181085,
+      "rows": 24,
+      "sourceBytes": 1126,
+      "sourceSHA256": "b4012741de24190681121142c2f760ef102b752fe2f1fa3fe42600857669f0e8",
+      "tailMountedAtEntry": true,
+      "textViews": 100,
+      "warmup": false
+    },
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 146.47770833107643,
+      "rows": 24,
+      "sourceBytes": 1126,
+      "sourceSHA256": "10c41eecf81aa90a63e70b1954a3df885e7baf2b4e85938dbaec7d2f6b7a0563",
+      "tailMountedAtEntry": true,
+      "textViews": 100,
+      "warmup": false
+    },
+    {
+      "columns": 4,
+      "firstVisible": true,
+      "firstVisibleMs": 521.1418750113808,
+      "rows": 96,
+      "sourceBytes": 4438,
+      "sourceSHA256": "ad7636beb520496c72d82d55df3ab807956e0789e1c94783fe5f92ca92f4a219",
+      "tailMountedAtEntry": true,
+      "textViews": 388,
+      "warmup": false
+    }
+  ],
+  "swift": "Apple Swift version 6.3.2 (swiftlang-6.3.2.1.108 clang-2100.1.1.101)\nTarget: arm64-apple-macosx28.0",
+  "tableBoundedAtEntry": false
+}

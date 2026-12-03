@@ -5,6 +5,14 @@ owns the renderer. Parsing uses the pinned swift-markdown/cmark dependencies in
 [Package.swift](../app/macos/Package.swift); source positions preserve raw UTF-8
 identity, including normalization-distinct text, container prefixes and tables.
 
+Bare web and email links preserve their matched destinations and surrounding
+punctuation. The scanner considers each email local part from its first
+eligible character. A footnote with unindented continuation lines feeds its
+reduced source to the same cmark block grammar as the document. When the open
+block cannot establish that the line continues the paragraph, the finalized
+syntax tree determines whether it belongs to the note. A note paragraph starting
+with `[` or `^` can therefore still require a full prefix parse per continuation.
+
 ## Width and native views
 
 Native paragraph wrapping uses its proposed width without asking TextKit for a
@@ -61,6 +69,10 @@ caches are bounded per input revision; native execution-link roots change only
 when their actual attachment, selection, locale or appearance inputs change.
 Action callbacks read their current owner rather than retaining obsolete closures.
 
+The [native reading replay](../tools/verification/markdown-reading/native/README.md)
+measures table entry and exercises scrolling, resize and footnote navigation.
+The [parser benchmark](../tools/verification/markdown-reading/parser/README.md)
+compares cold parses and their resulting presentation trees.
 The [local sidebar replay](../tools/e2e/README.md#super-thread-reading-regression)
 exercises scroll reversals and native selection in a referenced execution. The
 [external reading benchmark](../tools/benchmarks/reading/README.md) observes

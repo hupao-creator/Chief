@@ -22,7 +22,7 @@ def native_module_cache(repo):
 
 
 class NativeReplay:
-    def __init__(self, repo, name, bundle_id, configuration="debug", production_product="Chief", *, accessory=False):
+    def __init__(self, repo, name, bundle_id, configuration="debug", production_product="Chief", *, accessory=False, target_modules=None):
         if configuration not in {"debug", "release"}:
             raise ValueError("Native replay configuration must be debug or release")
         self.temporary = tempfile.TemporaryDirectory(prefix="chief-native-replay-")
@@ -44,13 +44,30 @@ class NativeReplay:
         self.isolation_source = repo / "tools/verification/NativeReplayIsolation.swift"
         package = repo / "app/macos"
         production = package / f".build/{platform.machine()}-apple-macosx/{configuration}"
-        link_list = production / f"{production_product}.product/Objects.LinkFileList"
-        if not link_list.is_file():
-            raise RuntimeError("Build current production modules first: make check")
-        objects = [Path(line.strip().strip('"')) for line in link_list.read_text().splitlines()
-                   if f"/{production_product}.build/" not in line]
+        if target_modules:
+            # A targeted build does not emit a product link list. SwiftPM's output
+            # maps select the current Swift objects even if a source was removed.
+            # C module inputs come from the corresponding resolved package build.
+            objects = []
+            for module in target_modules:
+                directory = production / (module + ".build")
+                mapping = directory / "output-file-map.json"
+                if mapping.is_file():
+                    paths = [Path(info["object"]) for source, info in json.loads(mapping.read_text()).items()
+                             if source and "object" in info]
+                else:
+                    paths = sorted(directory.rglob("*.o"))
+                if not paths:
+                    raise RuntimeError(f"Build the current production target first: missing {module} objects")
+                objects.extend(paths)
+        else:
+            link_list = production / f"{production_product}.product/Objects.LinkFileList"
+            if not link_list.is_file():
+                raise RuntimeError("Build current production modules first: make check")
+            objects = [Path(line.strip().strip('"')) for line in link_list.read_text().splitlines()
+                       if f"/{production_product}.build/" not in line]
         if not objects or any(not item.is_file() for item in objects):
-            raise RuntimeError("Production link list contains missing objects; run make check")
+            raise RuntimeError("Production link inputs contain missing objects; rebuild the requested targets")
         self.objects = []
         for index, source in enumerate(objects):
             target = self.build / f"object-{index}.o"
