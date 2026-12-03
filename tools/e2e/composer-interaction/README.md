@@ -15,14 +15,15 @@ after an accepted send. During a rejected send the replay drives the AppKit
 text client through marked text and a Chinese candidate. It checks the native
 body, caret and reopened draft after Undo and Redo in `editor-history.json`.
 
-The Agent editor loads directories from the local Runtime. The profile has
-1,024 single-line Claude histories. The replay changes one history between
-visits, selects the matching folder with Tab and checks the UTF-16 caret.
-It also resizes the mounted input to 244 and 720 pt, checks the text and Send
-button positions, and retains the same focused text view and selection.
-`completion.json` records elapsed time from inserting each `@` to observing
-the candidate button with a nonempty accessibility frame in the mounted Dock.
-The panel sits offscreen and the observation is polled every 10 ms.
+The mounted Agent editor accepts a literal `@` in the middle of a draft. The
+replay checks the caret after an emoji, the visible Send action and the absence
+of a directory list. It continues typing and checks the saved draft and the
+exact text part captured at Send in `agent-input.json`. It also resizes the
+input to 244 and 720 pt, checks the text and Send button positions, and checks
+that the same focused text view keeps its selection.
+
+The driver also calls `workspace:list-known-directories` over protocol 11 and
+checks that the Runtime returns an empty JSON array to older desktop clients.
 
 Build the Runtime and desktop modules from the same checkout. Run in a macOS
 graphical session with Accessibility access for the native replay helper, under the shared verification leases acquired by the driver.

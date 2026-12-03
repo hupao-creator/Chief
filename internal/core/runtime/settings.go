@@ -7,10 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"slices"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -628,120 +625,6 @@ func (r *Runtime) DetectInstallations(ctx context.Context) (map[string]any, erro
 	workers.Wait()
 	return result, ctx.Err()
 }
-func (r *Runtime) KnownDirectories(ctx context.Context) ([]model.KnownDirectory, error) {
-	paths := []string{r.config.DefaultCwd}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	snapshot := r.config.Store.Snapshot()
-	for _, id := range threadCatalogOrder(snapshot) {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		t, err := r.cachedThread(ctx, snapshot, id)
-		if err != nil {
-			return nil, err
-		}
-		paths = append(paths, t.Cwd)
-	}
-	policies := []plugin.DirectoryPolicy{}
-	for _, h := range r.config.Harnesses {
-		if source, ok := h.(plugin.WorkspaceDirectorySource); ok {
-			found, policy, err := source.WorkspaceDirectories(ctx)
-			if err != nil {
-				return nil, err
-			}
-			paths = append(paths, found...)
-			policies = append(policies, policy)
-			continue
-		}
-		if d, ok := h.(plugin.WorkspaceDiscoverer); ok {
-			found, e := d.DiscoverWorkspaceDirectories(ctx)
-			if e == nil {
-				paths = append(paths, found...)
-			}
-		}
-		if p, ok := h.(plugin.WorkspacePolicy); ok {
-			policy, e := p.WorkspaceDirectoryPolicy(ctx)
-			if e != nil {
-				return nil, e
-			}
-			policies = append(policies, policy)
-		}
-	}
-	resolved := map[string]string{}
-	resolve := func(path string) string {
-		if canonical, ok := resolved[path]; ok {
-			return canonical
-		}
-		canonical, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			canonical = path
-		}
-		resolved[path] = canonical
-		return canonical
-	}
-	excludedRoots := []string{r.config.DataDir}
-	for _, policy := range policies {
-		excludedRoots = append(excludedRoots, policy.ExcludedRoots...)
-	}
-	// Existing candidates use filesystem identity. Missing catalog paths
-	// still use their saved spelling, so retain both forms of each root.
-	for _, root := range excludedRoots {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if canonical := resolve(root); canonical != root {
-			excludedRoots = append(excludedRoots, canonical)
-		}
-	}
-	seen := map[string]bool{}
-	result := []model.KnownDirectory{}
-	for _, path := range paths {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
-			continue
-		}
-		path = filepath.Clean(path)
-		canonical := resolve(path)
-		if seen[canonical] {
-			continue
-		}
-		seen[canonical] = true
-		if slices.ContainsFunc(excludedRoots, func(root string) bool { return within(root, canonical) }) {
-			continue
-		}
-		excluded := false
-		for _, part := range strings.Split(canonical, string(filepath.Separator)) {
-			if workspaces.ManagedStagingStem(part) != "" {
-				excluded = true
-			}
-		}
-		for _, p := range policies {
-			if p.Excludes != nil && p.Excludes(canonical) {
-				excluded = true
-			}
-		}
-		if excluded {
-			continue
-		}
-		result = append(result, model.KnownDirectory{Name: filepath.Base(path), Path: path})
-	}
-	sort.Slice(result, func(i, j int) bool {
-		if result[i].Name == result[j].Name {
-			return result[i].Path < result[j].Path
-		}
-		return result[i].Name < result[j].Name
-	})
-	return result, nil
-}
-func within(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
-}
-
 func sameSettingsSource(a, b model.ThreadRecord) bool {
 	if a.Cwd != b.Cwd || a.HarnessID != b.HarnessID || a.Moku != b.Moku || a.MokuHistory != b.MokuHistory || !bytes.Equal(a.Settings, b.Settings) || (a.Worktree == nil) != (b.Worktree == nil) {
 		return false

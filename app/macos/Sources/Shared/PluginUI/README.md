@@ -394,7 +394,7 @@ Inventory and integration boundaries:
 | Shared conversation / execution Sidecard | Timeline, activities, Markdown code and tables | SwiftUI wrapper; the timeline owns scroll position, follow behavior and cursor deferral |
 | Shared composer | Native multiline editor, attachment strip, host file picker | AppKit subclass and control-scoped List adapter; attachment indicators remain hidden |
 | Settings and shared selects | Main form, section strip, agent/error detail, native textareas, option and model menus | Wrapper/subclass only; bindings, validation and menu focus unchanged |
-| Moku | Directory completion, Talk and interaction bodies | Wrapper; completion uses native drag/accessibility instead of its old custom thumb |
+| Moku | Talk and interaction bodies | SwiftUI wrapper |
 | Overview | Horizontal folder bar | Native scroll wrapper with hidden indicators. The Host routes vertical filter swipes across the window. |
 | Git | Worktree/file list, diff reader and synchronized horizontal code panes | Wrapper/subclass; line selection and horizontal synchronization remain owned by Git |
 | Plugins | Report relations, OpenCode process, Browser annotation list | Wrapper; Browser comment TextEditor also uses the control-scoped adapter |
@@ -771,7 +771,7 @@ Remote Markdown images use URLSession HTTP caching and revalidation, with no pro
 
 ## Cards, composer and forms
 
-The editor can report printable and delete key-downs to its owner after the local directory completion has handled its keys. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
+The editor can report printable and delete key-downs to its owner. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
 
 The native composer applies a focus request once to its attached AppKit
 editor when editing is available. That window owns its first responder and

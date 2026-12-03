@@ -377,22 +377,6 @@ type PromptOutput struct {
 	Text  string          `json:"text,omitempty"`
 	Value json.RawMessage `json:"value,omitempty"`
 }
-type WorkspaceDiscoverer interface {
-	DiscoverWorkspaceDirectories(context.Context) ([]string, error)
-}
-type WorkspacePolicy interface {
-	WorkspaceDirectoryPolicy(context.Context) (DirectoryPolicy, error)
-}
-
-// WorkspaceDirectorySource supplies candidates and their exclusions from one
-// discovery pass. Its results belong to the current request.
-type WorkspaceDirectorySource interface {
-	WorkspaceDirectories(context.Context) ([]string, DirectoryPolicy, error)
-}
-type DirectoryPolicy struct {
-	ExcludedRoots []string
-	Excludes      func(string) bool
-}
 type MokuContextContributor interface {
 	MokuContext(context.Context, string, SettingsRequest, TelemetryLedger) (string, error)
 }

@@ -157,13 +157,6 @@ func (h *Harness) Fork(ctx context.Context, request plugin.ForkRequest) (plugin.
 func (h *Harness) Probe(ctx context.Context, request plugin.SettingsRequest, mode string) (plugin.Availability, error) {
 	return h.settings.Probe(ctx, request, mode)
 }
-func (h *Harness) WorkspaceDirectories(ctx context.Context) ([]string, plugin.DirectoryPolicy, error) {
-	env, err := hostEnvironment(ctx, h.host)
-	if err != nil {
-		return nil, plugin.DirectoryPolicy{}, err
-	}
-	return workspaceDirectories(ctx, env)
-}
 
 var _ plugin.Harness = (*Harness)(nil)
 var _ plugin.Handle = (*Thread)(nil)
