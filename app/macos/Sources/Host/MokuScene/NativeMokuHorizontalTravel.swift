@@ -14,6 +14,10 @@ struct NativeMokuHorizontalDestination: Equatable {
     let inactive: Bool
     let composer: UUID
     let reading: Bool
+
+    func frameInHost(_ frame: CGRect) -> CGRect {
+        frame.offsetBy(dx: -offset, dy: -verticalOffset)
+    }
 }
 
 @MainActor @Observable final class NativeMokuHorizontalTravelHandle {
@@ -100,8 +104,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var onSettled: ((NativeMokuHorizontalDestination) -> Void)?
     private var generation = 0
     private var activeAxes: [String: Int] = [:]
-    // SwiftUI installs the destination reading inset at route release. Keep
-    // the old screen y in the native seat until the column trip has arrived.
+    // Keep the old screen y until the returning column arrives.
     private var heldLift: CGFloat = 0
     private var travelling: Bool { !activeAxes.isEmpty || heldLift != 0 }
 
@@ -143,7 +146,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     }
 
     private func placeSurface() {
-        let frame = bounds.offsetBy(dx: destination?.offset ?? 0, dy: heldLift)
+        let frame = bounds.offsetBy(dx: destination?.offset ?? 0, dy: (destination?.verticalOffset ?? 0) + heldLift)
         if surface.frame != frame { surface.frame = frame }
     }
 
@@ -186,8 +189,8 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
         let current = generation
         let delta = CGPoint(x: visible.x + (previous?.offset ?? next.offset) - next.offset,
             y: visible.y + (previous?.verticalOffset ?? next.verticalOffset) - next.verticalOffset)
-        // Commit the horizontal model seat with its presentation correction.
-        // A separate SwiftUI offset can show the destination a frame early.
+        // Commit both model offsets with their presentation corrections. Moving
+        // the host leaves a folding shell's local destination unchanged.
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let columnChanged = previous?.frame != next.frame

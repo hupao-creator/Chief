@@ -1746,7 +1746,7 @@ private final class WheelSample: NSEvent {
         }
         func visit(from start: NativeOverviewFilter, to end: NativeOverviewFilter, reader: ApplicationThreadRef,
                    history: Bool = true, bare: Bool = false, fromRunning: Bool = false, missingRun: Bool = false,
-                   linkTitle: String? = nil) async throws {
+                   linkTitle: String? = nil, captureTrip: Bool = false) async throws {
             let citation = ApplicationExecutionRef(thread: source, executionID: missingRun ? "removed-run" : bare ? "prior-run" : "cited-run")
             let title = linkTitle ?? (missingRun ? "Missing run" : bare ? "Linked task" : "Earlier run")
             try await focusReplayWindow(window)
@@ -1756,7 +1756,11 @@ private final class WheelSample: NSEvent {
                 guard model.statusFilter == .running, model.items.isEmpty else { throw ReplayError("Expected empty folder Running") }
             }
             await presentation.canvas.prepareForPresentation()
-            if history { scene.openConversation() }
+            if captureTrip {
+                try await Task.sleep(for: .milliseconds(800))
+                let eyes = window.convertFromScreen(try filterButton("moku-open-input", in: window).frame)
+                try await postClick(window, at: CGPoint(x: eyes.midX, y: eyes.midY), secondary: true)
+            } else if history { scene.openConversation() }
             try await wait("Talk surface did not appear") { history ? scene.conversationOpen : scene.talkPresentation.presented }
             if visits.count < 2 {
                 let surface = history ? "history" : "notification"
@@ -1779,6 +1783,7 @@ private final class WheelSample: NSEvent {
                     }
                 })
             }
+            if captureTrip { try await Task.sleep(for: .milliseconds(650)) }
             try await click(title, history: history)
             try await wait("Destination reader did not mount") { presentation.mountedReadingThread == reader }
             guard model.statusFilter == .all,
@@ -1839,7 +1844,15 @@ private final class WheelSample: NSEvent {
                 }
             }
             visits.append(record)
-            presentation.showOverview()
+            if captureTrip {
+                try await Task.sleep(for: .milliseconds(800))
+                let label = workspace.locale.text("关闭 Thread", "Close thread")
+                guard let button = conversationElements(in: window).first(where: { $0.role == "AXButton" && $0.label == label }) else {
+                    throw ReplayError("Missing reader Close button")
+                }
+                let frame = window.convertFromScreen(button.frame)
+                try await postClick(window, at: CGPoint(x: frame.midX, y: frame.midY))
+            } else { presentation.showOverview() }
             try await wait("Reader did not close to the destination space") {
                 presentation.selected == nil && model.presentationActive && !presentation.messageMotion.active
                     && model.selectedFilter?.id == end.id
@@ -1847,7 +1860,14 @@ private final class WheelSample: NSEvent {
         }
         try await visit(from: project, to: other, reader: source, history: false)
         try await visit(from: bugs, to: design, reader: source, bare: true)
-        try await visit(from: design, to: design, reader: source)
+        if CommandLine.arguments.contains("--capture") {
+            try await recordWindow(window, to: directory.appending(path: "history-link-trip.mp4")) {
+                try await visit(from: design, to: design, reader: source, captureTrip: true)
+                try await Task.sleep(for: .milliseconds(800))
+            }
+        } else {
+            try await visit(from: design, to: design, reader: source)
+        }
         try await visit(from: other, to: other, reader: source, fromRunning: true)
 
         try await install(revision: 3, text: "通知\n" + body)

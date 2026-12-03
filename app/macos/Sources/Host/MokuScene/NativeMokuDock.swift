@@ -471,13 +471,14 @@ public struct NativeMokuDock: View {
                 frame: executionFrame, revision: executionPlacement?.travelRevision ?? 0, viewport: geometry.size,
                 dragging: executionPlacement?.dragging == true, inactive: immediate,
                 composer: state.composerGeneration, reading: readingSeat)
-            let shellInHost = placedSurface.offsetBy(dx: -destination.offset, dy: 0)
+            let shellInHost = destination.frameInHost(placedSurface)
             let barCenter = faceSeatCenter(shell: barSurface.size, rowHeight: barHeight, capsuleWidth: frame.width,
                 composerFraction: rowExpanded ? 1 : 0, editorBottomInset: editorBottomInset,
                 followsEditor: ((state.inputOpen || state.inputLeaving) && barMessage == nil) || continuationPresenting)
-            let bar = NativeSettingsSeat.Pose(shell: placedBar.offsetBy(dx: -destination.offset, dy: 0),
-                face: CGPoint(x: placedBar.minX + barCenter.x * barScale - destination.offset,
-                              y: placedBar.minY + barCenter.y * barScale))
+            let barInHost = destination.frameInHost(placedBar)
+            let bar = NativeSettingsSeat.Pose(shell: barInHost,
+                face: CGPoint(x: barInHost.minX + barCenter.x * barScale,
+                              y: barInHost.minY + barCenter.y * barScale))
             let header = CGPoint(x: NativeSettingsHeaderLayout.faceCenter.x, y: NativeSettingsHeaderLayout.faceCenter.y - settingsHeaderScroll)
             let faceCenter = state.settingsFitted ? header : departure.map {
                 CGPoint(x: $0.face.x - $0.shell.minX, y: $0.face.y - $0.shell.minY)
@@ -522,11 +523,10 @@ public struct NativeMokuDock: View {
                         if travelHost != nil && admitsShellMotion { transaction.animation = nil }
                     }
                     .animation(departure == nil ? surfaceAnimation : nil, value: placedSurface)
-                    // Keep the small reading-seat descent out of SwiftUI layout
-                    // animation too: reader preparation must not stall its frames.
+                    // Standalone Dock previews have no native travel host.
                     .geometryGroup()
-                    .offset(y: destination.verticalOffset)
-                    .animation(nil, value: destination.verticalOffset)
+                    .offset(y: travelHost == nil ? readingOffset : 0)
+                    .animation(nil, value: readingOffset)
                     // Direct resize settles the native trip and shell together.
                     .transaction(value: geometry.size) {
                         $0.animation = nil; $0.disablesAnimations = true
@@ -534,7 +534,7 @@ public struct NativeMokuDock: View {
             }
             .overlay(alignment: .topLeading) {
                 // Local event monitors need an attached origin, not a hit area.
-                interactionMonitors(horizontalOffset: destination.offset).frame(width: 0, height: 0)
+                interactionMonitors(destination: destination).frame(width: 0, height: 0)
             }
             .background {
                 NativeMokuHorizontalTravelCommand(destination: destination,
@@ -543,7 +543,7 @@ public struct NativeMokuDock: View {
                         compact: NativeMokuCapsuleLayout.isCompact(surface.size), shell: shellInHost, face: pose.face,
                         viewport: geometry.size, outsideInk: [accessory,
                             runningFeedback ? placedSurface.insetBy(dx: -Self.orbitPadding, dy: -Self.orbitPadding) : nil]
-                            .compactMap { $0?.offsetBy(dx: -destination.offset, dy: 0) },
+                            .compactMap { $0.map(destination.frameInHost) },
                         available: admitsShellMotion, usesBarMaterial: usesBarMaterial,
                         opaque: opaqueCapsule || (state.settingsExpanded && !state.settingsTransitioning), hovered: hovered),
                     settings: (NativeSettingsSeat(pose: pose, bar: bar, viewport: geometry.size,
@@ -656,7 +656,7 @@ public struct NativeMokuDock: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private func interactionMonitors(horizontalOffset: CGFloat) -> some View {
+    private func interactionMonitors(destination: NativeMokuHorizontalDestination) -> some View {
         ZStack {
             NativeMokuOutsideClickMonitor(
                 beginClick: { state.beginOutsideClick() },
@@ -667,7 +667,8 @@ public struct NativeMokuDock: View {
                     state.dismissTalk()
                 } : nil,
                 isInside: { point in
-                    NativeMokuOutsideClick.isInside(point: CGPoint(x: point.x + horizontalOffset, y: point.y),
+                    NativeMokuOutsideClick.isInside(point: CGPoint(x: point.x + destination.offset,
+                        y: point.y + (travelHost == nil ? 0 : destination.verticalOffset)),
                         dockRects: state.dockHitRects)
                 },
                 click: { event in

@@ -140,6 +140,12 @@ and scrolled captures and `notification-overflow.json` record that visit.
 
 The replay clicks the native execution capsules in the compact notification and the Chief conversation with window-addressed AppKit mouse events. The replay window ignores physical desktop clicks. It captures each surface before navigating. The message contains labeled and bare links to different runs, a deleted Thread and a malformed URL. The replay checks the destination filter, historical row, loaded content and top scroll position, plus the unavailable page for a missing run. It observes the 30-second notification expiry and follows the saved link into a Super Thread that cites a newer run. `talk-links.json` identifies the source surface and execution for each visit. The catalog and reading data are fixtures in a private profile.
 
+Add `--capture` to record a same-tag visit in `history-link-trip.mp4`. The replay
+right-clicks the Bar, clicks the saved execution link, and clicks Close in the
+reader. Inspect the shell as the reader appears. Its width and height should
+continue shrinking until it reaches the compact seat. The recording includes
+the return to Overview.
+
 For a missing run, the replay checks that the history timeline contains no row and
 verifies both the unavailable heading and its explanation in `notification-missing-execution.png`.
 
