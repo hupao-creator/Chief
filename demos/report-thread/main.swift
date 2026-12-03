@@ -165,7 +165,7 @@ private struct CardComparison: View {
                 Text("Agent Thread").font(NativeTypography.inter(size: 11, weight: 550))
                     .foregroundStyle(NativePalette.overview.muted.swiftUI).padding(.leading, 18)
                 HarnessThreadCard(identity: .init(title: "梳理 Agent 工具调用路径",
-                    harness: .init(brandKey: "codex", label: "Codex", logoSource: CodexLogo.source),
+                    harness: .init(label: "Codex", logoSource: CodexLogo.source),
                     model: "GPT-6", effort: "High", excerpt: "对照两个后台 Agent 的工具调用记录，梳理调用频次、成功情况与统计边界。"),
                     presentation: presentation, emoji: "🔎", harnessLogo: AnyView(CodexLogo(size: 12)))
                     .modifier(ComparisonCardSurface())
@@ -224,7 +224,7 @@ private struct ReportCard: View {
                     .lineLimit(5).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
             }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .threadCardBadge {
-                    ThreadCardProviderStatus(label: report.title, brandKey: "", emoji: report.emoji)
+                    ThreadCardProviderStatus(label: report.title, emoji: report.emoji)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 22))
         }

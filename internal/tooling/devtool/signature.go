@@ -26,7 +26,7 @@ func developmentIdentity(ctx context.Context) (signingIdentity, error) {
 	if keychain != "" {
 		args = append(args, keychain)
 	}
-	out, err := run(ctx, "", nil, "/usr/bin/security", args...)
+	out, err := run(ctx, "", "/usr/bin/security", args...)
 	if err != nil {
 		return signingIdentity{}, err
 	}
@@ -46,7 +46,7 @@ func developmentIdentity(ctx context.Context) (signingIdentity, error) {
 	if keychain != "" {
 		args = append(args, keychain)
 	}
-	out, err = run(ctx, "", nil, "/usr/bin/security", args...)
+	out, err = run(ctx, "", "/usr/bin/security", args...)
 	if err != nil {
 		return identity, err
 	}
@@ -85,7 +85,7 @@ func sign(ctx context.Context, path string, identity signingIdentity, identifier
 	}
 	args = append(args, options...)
 	args = append(args, path)
-	_, err := run(ctx, "", nil, "/usr/bin/codesign", args...)
+	_, err := run(ctx, "", "/usr/bin/codesign", args...)
 	return err
 }
 func VerifySignature(ctx context.Context, path, identifier, expectedTeam string) (Signature, error) {
@@ -95,7 +95,7 @@ func VerifySignature(ctx context.Context, path, identifier, expectedTeam string)
 // Ad-hoc acceptance is selected only by the explicit alpha product. In
 // particular, an unspecified expectedTeam still requires a development identity.
 func verifySignature(ctx context.Context, path, identifier, expectedTeam string, adHoc bool) (Signature, error) {
-	if _, err := run(ctx, "", nil, "/usr/bin/codesign", "--verify", "--deep", "--strict", path); err != nil {
+	if _, err := run(ctx, "", "/usr/bin/codesign", "--verify", "--deep", "--strict", path); err != nil {
 		return Signature{}, err
 	}
 	// codesign emits metadata to stderr and requirements to stdout.
@@ -127,7 +127,7 @@ func verifySignature(ctx context.Context, path, identifier, expectedTeam string,
 	return Signature{Identifier: identifier, Team: team, Requirement: requirement, Mode: "apple-development"}, nil
 }
 func machORPaths(ctx context.Context, path string) ([]string, error) {
-	out, err := run(ctx, "", nil, "/usr/bin/otool", "-l", path)
+	out, err := run(ctx, "", "/usr/bin/otool", "-l", path)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func portableRPath(path string) bool {
 	return path == "@executable_path/../Frameworks" || path == "@loader_path" || path == "/usr/lib/swift"
 }
 func assertPortableMachO(ctx context.Context, path, frameworks string, allowUniversal bool) ([]string, error) {
-	out, err := run(ctx, "", nil, "/usr/bin/lipo", "-archs", path)
+	out, err := run(ctx, "", "/usr/bin/lipo", "-archs", path)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func assertPortableMachO(ctx context.Context, path, frameworks string, allowUniv
 	if !arm || (!allowUniversal && len(arches) != 1) {
 		return nil, fmt.Errorf("expected arm64 binary: %s", path)
 	}
-	ids, err := run(ctx, "", nil, "/usr/bin/otool", "-D", path)
+	ids, err := run(ctx, "", "/usr/bin/otool", "-D", path)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +166,7 @@ func assertPortableMachO(ctx context.Context, path, frameworks string, allowUniv
 	for _, line := range strings.Split(ids, "\n") {
 		own[strings.TrimSpace(line)] = true
 	}
-	out, err = run(ctx, "", nil, "/usr/bin/otool", "-L", path)
+	out, err = run(ctx, "", "/usr/bin/otool", "-L", path)
 	if err != nil {
 		return nil, err
 	}

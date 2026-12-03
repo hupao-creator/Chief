@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"regexp"
 	"strings"
@@ -9,16 +10,8 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
-type settingsSchemaError struct {
-	field string
-	code  string
-	path  []any
-}
+func schemaError(field string) error { return errors.New("Invalid settings request: " + field) }
 
-func (e *settingsSchemaError) Error() string { return "Invalid settings request: " + e.field }
-func schemaError(field, code string, path ...any) error {
-	return &settingsSchemaError{field: field, code: code, path: append([]any{}, path...)}
-}
 func settingsInteger(value any, minimum int64) (int64, bool) {
 	number, ok := value.(json.Number)
 	if !ok {
@@ -34,10 +27,10 @@ func settingsInteger(value any, minimum int64) (int64, bool) {
 func parseSettingsRequest(raw json.RawMessage) (int64, model.Settings, error) {
 	value, err := model.Decode(raw)
 	if err != nil {
-		return 0, model.Settings{}, schemaError("JSON", "invalid_type")
+		return 0, model.Settings{}, schemaError("JSON")
 	}
 	if err := model.CommandJSONSize(value, 2_000_000); err != nil {
-		return 0, model.Settings{}, schemaError("settings payload exceeds limit", "too_big", "settings")
+		return 0, model.Settings{}, schemaError("settings payload exceeds limit")
 	}
 	request, err := closedSettingsObject(value, []string{"expectedSettingsRevision", "settings"}, []string{"expectedSettingsRevision", "settings"})
 	if err != nil {
@@ -45,15 +38,15 @@ func parseSettingsRequest(raw json.RawMessage) (int64, model.Settings, error) {
 	}
 	expected, ok := settingsInteger(request["expectedSettingsRevision"], 0)
 	if !ok {
-		return 0, model.Settings{}, schemaError("invalid settings revision", "invalid_type", "expectedSettingsRevision")
+		return 0, model.Settings{}, schemaError("invalid settings revision")
 	}
 	settings, err := parseSettingsShell(request["settings"])
 	return expected, settings, err
 }
-func closedSettingsObject(value any, allowed, required []string, path ...any) (model.Object, error) {
+func closedSettingsObject(value any, allowed, required []string) (model.Object, error) {
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, schemaError("expected object", "invalid_type", path...)
+		return nil, schemaError("expected object")
 	}
 	known := map[string]bool{}
 	for _, key := range allowed {
@@ -61,26 +54,25 @@ func closedSettingsObject(value any, allowed, required []string, path ...any) (m
 	}
 	for key := range object {
 		if !known[key] {
-			return nil, schemaError("unknown field", "unrecognized_keys", appendPath(path, "*")...)
+			return nil, schemaError("unknown field")
 		}
 	}
 	for _, key := range required {
 		if _, ok := object[key]; !ok {
-			return nil, schemaError("missing field", "invalid_type", appendPath(path, key)...)
+			return nil, schemaError("missing field")
 		}
 	}
 	return object, nil
 }
-func appendPath(path []any, value any) []any { return append(append([]any{}, path...), value) }
-func settingsObjectMap(value any, path ...any) (map[string]json.RawMessage, error) {
+func settingsObjectMap(value any) (map[string]json.RawMessage, error) {
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, schemaError("expected settings map", "invalid_type", path...)
+		return nil, schemaError("expected settings map")
 	}
 	result := map[string]json.RawMessage{}
 	for key, child := range object {
 		if _, ok := child.(map[string]any); !ok {
-			return nil, schemaError("Harness settings must be an object", "invalid_type", appendPath(path, "*")...)
+			return nil, schemaError("Harness settings must be an object")
 		}
 		raw, err := json.Marshal(child)
 		if err != nil {
@@ -90,13 +82,13 @@ func settingsObjectMap(value any, path ...any) (map[string]json.RawMessage, erro
 	}
 	return result, nil
 }
-func settingsText(value any, optional bool, path ...any) (*string, error) {
+func settingsText(value any, optional bool) (*string, error) {
 	if value == nil && optional {
 		return nil, nil
 	}
 	text, ok := value.(string)
 	if !ok {
-		return nil, schemaError("expected text", "invalid_type", path...)
+		return nil, schemaError("expected text")
 	}
 	return &text, nil
 }
@@ -105,14 +97,14 @@ func settingsText(value any, optional bool, path ...any) (*string, error) {
 func settingsSpace(r rune) bool {
 	return r == '\t' || r == '\n' || r == '\v' || r == '\f' || r == '\r' || r == ' ' || r == 0xa0 || r == 0x1680 || (r >= 0x2000 && r <= 0x200a) || r == 0x2028 || r == 0x2029 || r == 0x202f || r == 0x205f || r == 0x3000 || r == 0xfeff
 }
-func normalizedGuidance(value any, path ...any) (*string, error) {
-	text, err := settingsText(value, true, path...)
+func normalizedGuidance(value any) (*string, error) {
+	text, err := settingsText(value, true)
 	if err != nil || text == nil {
 		return text, err
 	}
 	trimmed := strings.TrimFunc(*text, settingsSpace)
 	if model.UTF16Length(trimmed) > 12000 {
-		return nil, schemaError("guidance must be at most 12000 UTF-16 code units", "too_big", path...)
+		return nil, schemaError("guidance must be at most 12000 UTF-16 code units")
 	}
 	if trimmed == "" {
 		return nil, nil
@@ -124,36 +116,36 @@ var pluginPreferenceKey = regexp.MustCompile(`^(extension|context|harness|sideca
 
 func parseSettingsShell(value any) (model.Settings, error) {
 	result := model.Settings{}
-	object, err := closedSettingsObject(value, []string{"moku", "harnesses", "pluginSettings", "pluginEnabled"}, []string{"moku", "harnesses", "pluginSettings"}, "settings")
+	object, err := closedSettingsObject(value, []string{"moku", "harnesses", "pluginSettings", "pluginEnabled"}, []string{"moku", "harnesses", "pluginSettings"})
 	if err != nil {
 		return result, err
 	}
-	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset"}, []string{"hostHarnessPreference", "targetHarnessIds", "routingGuidance"}, "settings", "moku")
+	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset"}, []string{"hostHarnessPreference", "targetHarnessIds", "routingGuidance"})
 	if err != nil {
 		return result, err
 	}
-	preference, err := settingsText(moku["hostHarnessPreference"], false, "settings", "moku", "hostHarnessPreference")
+	preference, err := settingsText(moku["hostHarnessPreference"], false)
 	if err != nil {
 		return result, err
 	}
 	result.Moku.HostHarnessPreference = *preference
 	result.Moku.ExecutionHarnesses = map[string]json.RawMessage{}
 	if profiles, exists := moku["executionHarnesses"]; exists {
-		result.Moku.ExecutionHarnesses, err = settingsObjectMap(profiles, "settings", "moku", "executionHarnesses")
+		result.Moku.ExecutionHarnesses, err = settingsObjectMap(profiles)
 		if err != nil {
 			return result, err
 		}
 	}
 	ids, ok := moku["targetHarnessIds"].([]any)
 	if !ok {
-		return result, schemaError("target Harnesses must be an array", "invalid_type", "settings", "moku", "targetHarnessIds")
+		return result, schemaError("target Harnesses must be an array")
 	}
 	result.Moku.TargetHarnessIDs = []string{}
 	seen := map[string]bool{}
-	for index, value := range ids {
+	for _, value := range ids {
 		id, ok := value.(string)
 		if !ok || seen[id] {
-			return result, schemaError("invalid or duplicate target Harness", "custom", "settings", "moku", "targetHarnessIds", index)
+			return result, schemaError("invalid or duplicate target Harness")
 		}
 		seen[id] = true
 		result.Moku.TargetHarnessIDs = append(result.Moku.TargetHarnessIDs, id)
@@ -161,38 +153,38 @@ func parseSettingsShell(value any) (model.Settings, error) {
 	if raw, exists := moku["routingPreset"]; exists {
 		preset, ok := raw.(string)
 		if !ok || preset != "economy" && preset != "balanced" && preset != "performance" && preset != "custom" {
-			return result, schemaError("invalid model routing preset", "custom", "settings", "moku", "routingPreset")
+			return result, schemaError("invalid model routing preset")
 		}
 		result.Moku.RoutingPreset = preset
 	}
-	result.Moku.RoutingGuidance, err = normalizedGuidance(moku["routingGuidance"], "settings", "moku", "routingGuidance")
+	result.Moku.RoutingGuidance, err = normalizedGuidance(moku["routingGuidance"])
 	if err != nil {
 		return result, err
 	}
-	result.Harnesses, err = settingsObjectMap(object["harnesses"], "settings", "harnesses")
+	result.Harnesses, err = settingsObjectMap(object["harnesses"])
 	if err != nil {
 		return result, err
 	}
 	entries, ok := object["pluginSettings"].([]any)
 	if !ok {
-		return result, schemaError("pluginSettings must be an array", "invalid_type", "settings", "pluginSettings")
+		return result, schemaError("pluginSettings must be an array")
 	}
 	result.PluginSettings = []model.PluginSettings{}
 	seen = map[string]bool{}
-	for index, entry := range entries {
-		path := []any{"settings", "pluginSettings", index}
-		row, err := closedSettingsObject(entry, []string{"id", "schemaVersion", "value"}, []string{"id", "schemaVersion", "value"}, path...)
+	for _, entry := range entries {
+
+		row, err := closedSettingsObject(entry, []string{"id", "schemaVersion", "value"}, []string{"id", "schemaVersion", "value"})
 		if err != nil {
 			return result, err
 		}
 		id, ok := row["id"].(string)
 		if !ok || strings.TrimSpace(id) == "" || strings.ContainsRune(id, 0) || model.UTF16Length(id) > 128 || seen[id] {
-			return result, schemaError("invalid or duplicate plugin settings ID", "custom", appendPath(path, "id")...)
+			return result, schemaError("invalid or duplicate plugin settings ID")
 		}
 		seen[id] = true
 		version, ok := settingsInteger(row["schemaVersion"], 1)
 		if !ok {
-			return result, schemaError("invalid settings schema version", "invalid_type", appendPath(path, "schemaVersion")...)
+			return result, schemaError("invalid settings schema version")
 		}
 		raw, err := json.Marshal(row["value"])
 		if err != nil {
@@ -203,13 +195,13 @@ func parseSettingsShell(value any) (model.Settings, error) {
 	if preferences, exists := object["pluginEnabled"]; exists {
 		values, ok := preferences.(map[string]any)
 		if !ok {
-			return result, schemaError("pluginEnabled must be an object", "invalid_type", "settings", "pluginEnabled")
+			return result, schemaError("pluginEnabled must be an object")
 		}
 		result.PluginEnabled = map[string]bool{}
 		for key, raw := range values {
 			enabled, ok := raw.(bool)
 			if !ok || !pluginPreferenceKey.MatchString(key) {
-				return result, schemaError("invalid plugin preference", "invalid_type", "settings", "pluginEnabled", "*")
+				return result, schemaError("invalid plugin preference")
 			}
 			result.PluginEnabled[key] = enabled
 		}

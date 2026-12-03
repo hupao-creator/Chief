@@ -24,14 +24,6 @@ type MokuConfiguration struct {
 	// PreserveHistory retains the retired native session as read-only history.
 	PreserveHistory bool
 }
-type ConfigurationChange struct {
-	Settings            model.Settings
-	SettingsRevision    int64
-	Applied             *model.Settings
-	Pending             bool
-	ResolveHost         bool
-	ResolveHostSettings bool
-}
 type executionProfiles struct {
 	HarnessPreference string                     `json:"harnessPreference"`
 	Harnesses         map[string]json.RawMessage `json:"harnesses"`
@@ -142,36 +134,33 @@ func (r *Runtime) ReadMokuConfiguration() (MokuConfiguration, error) {
 	}
 	return MokuConfiguration{HarnessID: thread.HarnessID, Settings: thread.Settings, Cwd: thread.Cwd, AppliedSettings: settings, SettingsRevision: revision, Unapplied: unapplied}, nil
 }
-func (r *Runtime) MokuConfigurationChange(host string) (ConfigurationChange, error) {
-	settings, revision, err := r.Settings()
+
+// Reject a new Chief execution if its running host still has an older profile.
+func (r *Runtime) checkMokuSendConfiguration() error {
+	settings, _, err := r.Settings()
 	if err != nil {
-		return ConfigurationChange{}, err
+		return err
 	}
-	result := ConfigurationChange{Settings: settings, SettingsRevision: revision, Pending: true, ResolveHost: true, ResolveHostSettings: true}
 	var saved struct {
 		Settings model.Settings `json:"settings"`
 	}
 	ok, err := r.config.Store.Snapshot().Get("moku-applied-settings", &saved)
 	if err != nil {
-		return result, err
+		return err
 	}
-	if !ok {
-		return result, nil
+	if ok && !sameMokuConfiguration(saved.Settings, settings) {
+		return plugin.ErrMokuConfigurationPending
 	}
-	result.Applied = &saved.Settings
-	result.Pending = !sameMokuConfiguration(saved.Settings, settings)
-	result.ResolveHost = saved.Settings.Moku.HostHarnessPreference != settings.Moku.HostHarnessPreference || settings.Moku.HostHarnessPreference == "auto" || !same(saved.Settings.Moku.ExecutionHarnesses[host], settings.Moku.ExecutionHarnesses[host])
-	result.ResolveHostSettings = !same(saved.Settings.Moku.ExecutionHarnesses[host], settings.Moku.ExecutionHarnesses[host])
-	return result, nil
+	return nil
 }
-func (r *Runtime) PrepareSettings(ctx context.Context, currentHost string) (model.Settings, int64, error) {
-	return r.prepareExecutionSettings(ctx, "", "", true)
+func (r *Runtime) PrepareSettings(ctx context.Context) (model.Settings, int64, error) {
+	return r.prepareExecutionSettings(ctx, "", "")
 }
 func (r *Runtime) EnsureExecutionSettings(ctx context.Context, harnessID, applicationSettings string) (model.Settings, error) {
-	settings, _, err := r.prepareExecutionSettings(ctx, applicationSettings, harnessID, true)
+	settings, _, err := r.prepareExecutionSettings(ctx, applicationSettings, harnessID)
 	return settings, err
 }
-func (r *Runtime) prepareExecutionSettings(ctx context.Context, owner, requested string, initializeOnly bool) (model.Settings, int64, error) {
+func (r *Runtime) prepareExecutionSettings(ctx context.Context, owner, requested string) (model.Settings, int64, error) {
 	settings, revision, err := r.Settings()
 	if err != nil {
 		return settings, revision, err
@@ -180,7 +169,7 @@ func (r *Runtime) prepareExecutionSettings(ctx context.Context, owner, requested
 	// discovery must not hold the write gate while an unrelated prompt is saved.
 	// A real execution admission already owns this gate through its context.
 	captured := settings
-	needsCommit, err := r.captureExecutionProfiles(ctx, &captured, owner, requested, initializeOnly)
+	needsCommit, err := r.captureExecutionProfiles(ctx, &captured, owner, requested)
 	if err != nil {
 		return settings, revision, err
 	}
@@ -198,7 +187,7 @@ func (r *Runtime) prepareExecutionSettings(ctx context.Context, owner, requested
 	if err != nil {
 		return settings, revision, err
 	}
-	captured, err = mergeCapturedSettings(settings, captured, current, owner, initializeOnly)
+	captured, err = mergeCapturedSettings(settings, captured, current, owner)
 	if err != nil {
 		return current, revision, err
 	}
@@ -211,7 +200,7 @@ func (r *Runtime) prepareExecutionSettings(ctx context.Context, owner, requested
 // Discovery only owns changed execution fields. In particular, an initialized
 // read has nothing to commit, and concurrent initializers reuse the first saved
 // profile rather than treating its publication as an obsolete native source.
-func mergeCapturedSettings(base, captured, current model.Settings, owner string, initializeOnly bool) (model.Settings, error) {
+func mergeCapturedSettings(base, captured, current model.Settings, owner string) (model.Settings, error) {
 	conflict := model.NewError("REVISION_CONFLICT", "execution settings changed during native snapshot")
 	var before, after backgroundSettings
 	var schemaVersion int
@@ -253,7 +242,7 @@ func mergeCapturedSettings(base, captured, current model.Settings, owner string,
 		profiles, preference, err := mergeCapturedProfiles(
 			base.Moku.ExecutionHarnesses, captured.Moku.ExecutionHarnesses, current.Moku.ExecutionHarnesses,
 			base.Moku.HostHarnessPreference, captured.Moku.HostHarnessPreference, current.Moku.HostHarnessPreference,
-			base.Harnesses, current.Harnesses, initializeOnly)
+			base.Harnesses, current.Harnesses)
 		if err != nil {
 			return current, err
 		}
@@ -277,7 +266,7 @@ func mergeCapturedSettings(base, captured, current model.Settings, owner string,
 		profiles, preference, err := mergeCapturedProfiles(before.Harnesses, after.Harnesses, latest.Harnesses,
 			before.HarnessPreference, after.HarnessPreference, latest.HarnessPreference,
 			mergeProfiles(base.Harnesses, base.Moku.ExecutionHarnesses),
-			mergeProfiles(current.Harnesses, current.Moku.ExecutionHarnesses), initializeOnly)
+			mergeProfiles(current.Harnesses, current.Moku.ExecutionHarnesses))
 		if err != nil {
 			return current, err
 		}
@@ -300,14 +289,14 @@ func mergeCapturedSettings(base, captured, current model.Settings, owner string,
 
 func mergeCapturedProfiles(base, captured, current map[string]json.RawMessage,
 	beforePreference, capturedPreference, preference string,
-	beforeDefaults, defaults map[string]json.RawMessage, initializeOnly bool) (map[string]json.RawMessage, string, error) {
+	beforeDefaults, defaults map[string]json.RawMessage) (map[string]json.RawMessage, string, error) {
 	conflict := model.NewError("REVISION_CONFLICT", "execution settings changed during native snapshot")
 	profiles := mergeProfiles(current)
 	for id, profile := range captured {
 		if sameExecutionProfile(base[id], profile) {
 			continue
 		}
-		if _, exists := current[id]; initializeOnly && exists {
+		if _, exists := current[id]; exists {
 			continue
 		}
 		if sameExecutionProfile(current[id], profile) {
@@ -326,7 +315,7 @@ func mergeCapturedProfiles(base, captured, current map[string]json.RawMessage,
 	if beforePreference != capturedPreference {
 		if preference == beforePreference {
 			preference = capturedPreference
-		} else if preference != capturedPreference && !(initializeOnly && beforePreference == "auto") {
+		} else if preference != capturedPreference && beforePreference != "auto" {
 			return nil, "", conflict
 		}
 	}
@@ -386,7 +375,7 @@ func (r *Runtime) persistCapturedSettings(ctx context.Context, expected int64, s
 
 // A false result leaves settings untouched. Explicit capture and resolving an
 // automatic preference both require commit-time reconciliation.
-func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.Settings, owner, requested string, initializeOnly bool) (bool, error) {
+func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.Settings, owner, requested string) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -410,11 +399,11 @@ func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.
 		if background == nil {
 			return false, errors.New("unknown application execution settings")
 		}
-		if initializeOnly && background.Enabled != nil && !*background.Enabled {
+		if background.Enabled != nil && !*background.Enabled {
 			return false, nil
 		}
 		if background.Mode == "inherit" {
-			return r.captureExecutionProfiles(ctx, settings, "", requested, initializeOnly)
+			return r.captureExecutionProfiles(ctx, settings, "", requested)
 		}
 	}
 	profiles := settings.Moku.ExecutionHarnesses
@@ -471,12 +460,12 @@ func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.
 	}
 	existing, exists := profiles[harnessID]
 	captured := existing
-	if !(initializeOnly && exists) {
+	if !exists {
 		settingsSource := source[harnessID]
 		if len(settingsSource) == 0 {
 			settingsSource = h.DefaultSettings()
 		}
-		value, err := h.Settings().SnapshotExecution(ctx, plugin.SettingsRequest{Settings: settingsSource, Cwd: cwd}, !exists)
+		value, err := h.Settings().SnapshotExecution(ctx, plugin.SettingsRequest{Settings: settingsSource, Cwd: cwd}, true)
 		if err != nil {
 			return false, err
 		}
@@ -485,7 +474,7 @@ func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.
 	if !json.Valid(captured) {
 		return false, errors.New("execution snapshot is not JSON")
 	}
-	if initializeOnly && exists && preference != "auto" {
+	if exists && preference != "auto" {
 		return false, nil
 	}
 	nextProfiles := mergeProfiles(profiles, map[string]json.RawMessage{harnessID: captured})

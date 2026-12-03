@@ -78,12 +78,6 @@ extension EnvironmentValues {
     }
 }
 
-public struct NativeSettingsFormScope<Content: View>: View {
-    private let content: Content
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
-    public var body: some View { content.environment(\.nativeSettingsFormPage, true).font(NativeTypography.settings(size: 13)) }
-}
-
 public struct NativeSettingsGroup<Content: View>: View {
     public let title: String?
     public let description: String?

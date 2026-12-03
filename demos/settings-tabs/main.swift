@@ -39,11 +39,6 @@ private struct DemoControls: View {
     let fixture = SettingsTabsFixture()
     var window: NSWindow!
     private var controls: NSWindow?
-    private var clicks: [[String: String]] = []
-    private var output: URL {
-        URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("evidence")
-    }
-
     func mount() async {
         guard window == nil else { return }
         do {

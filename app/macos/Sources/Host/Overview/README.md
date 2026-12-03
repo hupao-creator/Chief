@@ -104,10 +104,10 @@ fixture hosts feed the same store and layout state machine.
 
 Each card retains separate Equatable shell and semantic boundaries outside its
 spatial frame. The shell keeps a neutral palette surface;
-the semantic wrapper observes its current item, including completion. Geometry, motion,
+the semantic wrapper observes the current card projection. Geometry, motion,
 visibility, viewport, locale, decorative policy, activation and explicit
 renderer/state identities still invalidate the appropriate wrappers. Completion
-changes reach the badge through the semantic wrapper's observed item.
+changes reach the badge through the Harness projection.
 
 Slots are keyed by structural identity, including footprint and internal
 structure, rather than thread ID alone. Leaving the current collection or

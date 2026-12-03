@@ -6,7 +6,6 @@ import SwiftUI
 
 @MainActor struct NativeReportCard: View {
     let props: ApplicationThreadProps<NativeReportView>
-    let projection: NativeReportCardProjection
     let openThread: () -> Void
     var showsCover = true
     var coverPlayback: NativeReportCoverPlayback = .playing
@@ -127,7 +126,7 @@ import SwiftUI
             .padding([.horizontal, .top], 18)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .threadCardBadge {
-                ThreadCardProviderStatus(label: props.entry.title.string, brandKey: "", emoji: props.entry.view.emoji.string,
+                ThreadCardProviderStatus(label: props.entry.title.string, emoji: props.entry.view.emoji.string,
                                          completedBackground: true)
                     .environment(\.threadCardUnread, isUnread?(props.entry.ref, props.entry.view.contentRevision) == true)
             }.contentShape(Rectangle())

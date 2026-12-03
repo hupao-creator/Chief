@@ -12,7 +12,7 @@ import (
 
 // Collect notices from the same dependency checkouts used to build the app.
 func packageLicenses(ctx context.Context, repo, directory string) error {
-	goroot, err := run(ctx, repo, nil, goExecutable(), "env", "GOROOT")
+	goroot, err := run(ctx, repo, goExecutable(), "env", "GOROOT")
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func packageLicenses(ctx context.Context, repo, directory string) error {
 	if err = appendNotice("Unicode", filepath.Join(repo, "internal/services/taglabel/UNICODE-LICENSE.txt")); err != nil {
 		return err
 	}
-	list, err := run(ctx, repo, nil, goExecutable(), "list", "-deps", "-f", `{{with .Module}}{{if not .Main}}{{.Path}}{{"\t"}}{{.Dir}}{{end}}{{end}}`, "./cmd/chief-runtime")
+	list, err := run(ctx, repo, goExecutable(), "list", "-deps", "-f", `{{with .Module}}{{if not .Main}}{{.Path}}{{"\t"}}{{.Dir}}{{end}}{{end}}`, "./cmd/chief-runtime")
 	if err != nil {
 		return err
 	}

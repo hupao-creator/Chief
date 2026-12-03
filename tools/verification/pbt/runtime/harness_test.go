@@ -92,7 +92,6 @@ func (stateAdapter) ProjectRenderer(value json.RawMessage, _ model.RendererScope
 	}
 	return value, nil
 }
-func (stateAdapter) ReadContext(value json.RawMessage) (json.RawMessage, error) { return value, nil }
 func (stateAdapter) ResolveExecution(value json.RawMessage, id string) (*model.PublicExecution, error) {
 	o, err := (stateAdapter{}).Project(value)
 	if err != nil {

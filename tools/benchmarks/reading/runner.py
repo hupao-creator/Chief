@@ -164,7 +164,7 @@ def prepare_active_open(application, execution_id, directory):
     return token, active_id
 
 
-def run_case(application, tools, directory, scenario, kib, execution_id, mode, capability):
+def run_case(application, tools, directory, scenario, kib, execution_id, mode):
     directory.mkdir()
     for name in ("artifact.json", "native-cli.json", "selection.json", "reading-fixture.json"):
         shutil.copy2(application.root / name, directory / name)
@@ -249,7 +249,7 @@ def run_case(application, tools, directory, scenario, kib, execution_id, mode, c
             application.provider.release_active_open(active_token)
         return boundary
 
-    collect(tools, directory, plan, application.bundle, capability,
+    collect(tools, directory, plan,
             arm=(lambda start: application.provider.arm(token, start)) if token else None,
             checkpoint=checkpoint)
     if token:
@@ -272,7 +272,6 @@ def run_case(application, tools, directory, scenario, kib, execution_id, mode, c
 def run_suite(tools, bundle, directory, body_kib, scenarios, mode, capability_dir=None):
     directory.mkdir(parents=True, exist_ok=False, mode=0o700)
     desktop_preflight(tools, directory, observed=mode == "observed")
-    capability = None
     if capability_dir:
         capability = json.loads((capability_dir / "capabilities.json").read_text())
         if capability.get("collectorSHA256") != sha256(tools / "collector"):
@@ -301,7 +300,7 @@ def run_suite(tools, bundle, directory, body_kib, scenarios, mode, capability_di
                     trials.append(case)
                     print(f"Measuring {scenario}, body={kib} KiB", flush=True)
                     try:
-                        run_case(application, tools, case, scenario, kib, execution_id, mode, capability)
+                        run_case(application, tools, case, scenario, kib, execution_id, mode)
                     except Exception as error:
                         case.mkdir(exist_ok=True)
                         save(case / "failure.json", {"error": str(error), "atNS": time.monotonic_ns()})

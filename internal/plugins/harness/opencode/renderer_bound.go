@@ -696,7 +696,7 @@ func rendererBoundTopLevel(state Object, limits rendererLimits) {
 		state["auxiliaryUsage"] = rendererBoundAuxiliaryUsage(value, limits)
 	}
 	if value, exists := state["forkSource"]; exists {
-		if fork, ok := rendererBoundForkSource(value, limits); ok {
+		if fork, ok := rendererBoundForkSource(value); ok {
 			state["forkSource"] = fork
 		} else {
 			delete(state, "forkSource")
@@ -910,7 +910,7 @@ func rendererBoundAuxiliaryUsage(value any, limits rendererLimits) []Object {
 	return result
 }
 
-func rendererBoundForkSource(value any, limits rendererLimits) (Object, bool) {
+func rendererBoundForkSource(value any) (Object, bool) {
 	source, ok := value.(Object)
 	if !ok {
 		return nil, false

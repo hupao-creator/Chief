@@ -7,18 +7,10 @@ import SwiftUI
 /// Accepted native study: equal arc-length travel around the capsule, retaining
 /// the resident reader's tangent orientation (including the inverted bottom).
 struct ThinkingCapsuleReasoningTrack {
-    static let margin: CGFloat = 32
     let body: CGRect
     var radius: CGFloat { body.height / 2 + 19 }
     var straight: CGFloat { max(0, body.width - body.height) }
     var length: CGFloat { 2 * straight + 2 * .pi * radius }
-
-    static func dockFrame(_ frame: CGRect, viewport: CGRect, reasoning: Bool) -> CGRect {
-        guard reasoning else { return frame }
-        // Reserve the external ink below Historical, including in short/clipped seats.
-        let lift = max(0, margin - (viewport.maxY - frame.maxY))
-        return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: max(0, frame.height - lift))
-    }
 
     func sample(_ distance: CGFloat) -> (point: CGPoint, angle: CGFloat) {
         guard body.width >= body.height, body.height > 0 else { return (CGPoint(x: body.midX, y: body.midY), 0) }
@@ -78,8 +70,7 @@ struct ThinkingCapsuleReasoningTrack {
         }
         content = next; self.length = length
         guard let next, length > 0 else { return }
-        reader.update(text: next.text, sourceText: next.sourceText, sourceOffset: next.sourceOffset,
-            segmentKey: next.segmentKey, mode: .soft, length: length, now: clock,
+        reader.update(content: next, mode: .soft, length: length, now: clock,
             measure: ThinkingReasoningType.measure)
     }
 
@@ -118,7 +109,6 @@ struct ThinkingCapsuleReasoning: NSViewRepresentable {
     private var lastWall = ProcessInfo.processInfo.systemUptime
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
-    var hasScheduledFrame: Bool { timer != nil }
     var track: ThinkingCapsuleReasoningTrack {
         .init(body: CGRect(x: bounds.midX - capsuleSize.width / 2, y: bounds.midY - capsuleSize.height / 2,
                           width: capsuleSize.width, height: capsuleSize.height))

@@ -171,7 +171,7 @@ public struct NativeMokuDock: View {
     }
     private var barMessage: NativeMokuTalkMessage? {
         if returningHarness { return nil }
-        guard threadID == nil, !state.inputOpen, interaction == nil, !state.flightActive, state.dockRouteVisible,
+        guard threadID == nil, !state.inputOpen, interaction == nil, state.dockRouteVisible,
               state.windowVisible, !disabled, !draft.submitting else { return nil }
         return state.talkPresentation.message
     }
@@ -288,7 +288,7 @@ public struct NativeMokuDock: View {
     }
     private var ordinaryOverviewDock: Bool {
         state.overviewVisible && !state.readingPanelVisible && !landing && threadID == nil && sidecardComposer == nil
-            && !state.dockCovered && !state.settingsOpen
+            && !state.dockCovered
             && state.talkReadingOrigin == nil && interaction == nil && displayedMessage == nil
     }
     private var overviewComposerAction: NativeOverviewComposerAction? {
@@ -410,7 +410,7 @@ public struct NativeMokuDock: View {
 
     public var body: some View {
         GeometryReader { geometry in
-            let viewport = state.dockViewport(in: geometry.size)
+            let viewport = CGRect(origin: .zero, size: geometry.size)
             // Keep the reading baseline; only the horizontal seat belongs to
             // the target execution column. Stacked layouts share its full width.
             let requestedFrame = state.readingPanelVisible && threadID != nil && !state.settingsOpen
@@ -751,7 +751,7 @@ public struct NativeMokuDock: View {
             capsuleSize: CGSize(width: surface.width, height: rowHeight), cornerRadius: NativeMokuCapsuleLayout.cornerRadius,
             // Settings covers the Dock but keeps the face on screen in the page's
             // header, so its blink and expression keep their clock.
-            motion: scenePhase == .active && state.windowVisible && (!state.dockCovered || state.settingsOpen),
+            motion: scenePhase == .active && state.windowVisible,
             dark: true, immediateOrbit: threadID != nil)
         return Color.clear
         .frame(width: sizesRow ? nil : surface.width, height: sizesRow ? nil : surface.height)

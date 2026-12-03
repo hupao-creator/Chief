@@ -36,13 +36,13 @@ import SwiftUI
                                        onSelection: onSelection, openThread: openThread)
             .environment(\.nativeReportCoverCache, coverCache))
     }
-    func projectCard(entry: ApplicationThreadCatalogEntry<NativeReportView>, availableColumns: Int,
-                     capabilities: ApplicationCapabilityAccess<ApplicationProjectionPhase>) throws -> HarnessOverviewProjection<NativeReportCardProjection> {
+    func projectCard(entry: ApplicationThreadCatalogEntry<NativeReportView>, availableColumns _: Int,
+                     capabilities _: ApplicationCapabilityAccess<ApplicationProjectionPhase>) throws -> HarnessOverviewProjection<Void> {
         .init(footprint: .init(columns: 1, rows: entry.view.hasCover ? 2 : 1), structureKey: entry.view.hasCover ? "report:1x2:cover" : "report:1x1", excerpt: entry.view.shortDescription,
-              view: .init(previewText: entry.view.shortDescription, relatedThreadCount: entry.view.relatedExecutions.count))
+              view: ())
     }
-    func card(props: ApplicationThreadProps<NativeReportView>, projection: NativeReportCardProjection, openThread: @escaping () -> Void) -> some View {
-        NativeReportCard(props: props, projection: projection, openThread: openThread)
+    func card(props: ApplicationThreadProps<NativeReportView>, projection _: Void, openThread: @escaping () -> Void) -> some View {
+        NativeReportCard(props: props, openThread: openThread)
             .environment(\.overviewReportCoverStarts, coverStarts)
             .environment(\.nativeReportCoverCache, coverCache)
     }

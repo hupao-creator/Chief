@@ -2,7 +2,7 @@
 
 [Harness definitions](harness.go) describe the execution boundary; concrete implementations are composed in [bootstrap.go](../composition/bootstrap.go). Plugins receive scoped capabilities and do not import Runtime or the database implementation.
 
-`plugin.Harness` 必须提供 Descriptor、DefaultSettings、Detect、Settings、SessionState、Metadata 和 Open。可选功能使用独立接口，包括 Installer、Forker、PromptCompleter、AvailabilityProbe、ModelCatalogSource、WorkspaceDiscoverer、Extension；未实现的能力不能以空成功响应冒充支持。
+`plugin.Harness` 必须提供 Descriptor、DefaultSettings、Detect、Settings、SessionState、Metadata 和 Open。可选功能使用独立接口，包括 Installer、Forker、PromptCompleter、AvailabilityProbe、WorkspaceDiscoverer、Extension；未实现的能力不能以空成功响应冒充支持。
 
 `HarnessDescriptor.Roles` 声明插件可参与的角色。普通派发使用 `agent`，Chief Host 使用 `moku`，后台角色使用应用自己的执行设置绑定 ID。内部角色还需要独占执行与注入能力。Runtime 将有效角色发布在 `state:load` 的 `plugins[].harnessRoles`，供客户端绘图和配置选择使用。[Harness 接入](../../plugins/harness/README.md)
 
@@ -48,13 +48,12 @@ Boolean input; `BackgroundExecutionEnabled` treats omitted values as enabled, an
 admission. A disabled execution binding does not disable its application reader
 or remove retained settings and history.
 
-The Overview capability exposes only `ReadClients`; it grants no filter-selection authority. Tag does not request it. [tag_statusbar.go](tag_statusbar.go) defines its scoped title-only status and revision-fenced mutation contract, alongside the semantic-tag read/write capabilities.
+[tag_statusbar.go](tag_statusbar.go) defines the scoped title-only Tag status and revision-fenced mutation contract, alongside the semantic-tag read/write capabilities.
 
 `OrdinaryTaskInventorySnapshotCapability` supplies only IDs and titles of
 unarchived ordinary Threads in a trusted directory scope. It has no execution,
 history or write API. Report's background-only wake snapshot combines it with
-record binding lookups from the same host snapshot, without acquiring the broad
-runtime task-read capability or exposing a task-enumeration tool to the model.
+record binding lookups from the same host snapshot, without exposing a task-enumeration tool to the model.
 
 ## Other plugin categories
 

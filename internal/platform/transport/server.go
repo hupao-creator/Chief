@@ -25,7 +25,6 @@ type Options struct {
 	Profile     profile.Profile
 	Epoch       string
 	Host        Host
-	Overview    *OverviewBroker
 	RequestStop func(context.Context) error
 }
 type Server struct {
@@ -42,7 +41,7 @@ type Server struct {
 	listener          net.Listener
 	http              *http.Server
 	host              Host
-	overview          *OverviewBroker
+	overview          *overviewBroker
 	content           *contentServer
 	commands          *commandExecutor
 	stop              func(context.Context) error
@@ -73,11 +72,7 @@ func Start(options Options) (*Server, error) {
 		cancel()
 		return nil, err
 	}
-	overview := options.Overview
-	if overview == nil {
-		overview = NewOverviewBroker(10 * time.Second)
-	}
-	s := &Server{accepting: true, clients: make(map[string]*eventStream), sockets: make(map[net.Conn]bool), stopSockets: make(map[net.Conn]bool), listener: listener, host: options.Host, overview: overview, commands: commands, stop: options.RequestStop, lifecycle: lifecycle, cancel: cancel}
+	s := &Server{accepting: true, clients: make(map[string]*eventStream), sockets: make(map[net.Conn]bool), stopSockets: make(map[net.Conn]bool), listener: listener, host: options.Host, overview: newOverviewBroker(), commands: commands, stop: options.RequestStop, lifecycle: lifecycle, cancel: cancel}
 	s.Connection = profile.Connection{Port: listener.Addr().(*net.TCPAddr).Port, Token: token, Epoch: options.Epoch, ProtocolVersion: ProtocolVersion, PID: os.Getpid(), DataDir: options.Profile.DataDir}
 	s.content = newContentServer(lifecycle, options.Host, s.client)
 	s.http = &http.Server{

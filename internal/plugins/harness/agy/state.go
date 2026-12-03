@@ -119,13 +119,6 @@ func (projection) Settle(req plugin.SettleRequest) (json.RawMessage, error) {
 	}
 	return json.Marshal(s)
 }
-func (projection) ReadContext(raw json.RawMessage) (json.RawMessage, error) {
-	s, err := decodeState(raw)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(s.Turns)
-}
 func (projection) ProjectRenderer(raw json.RawMessage, scope model.RendererScope) (json.RawMessage, error) {
 	s, err := decodeState(raw)
 	if err != nil {

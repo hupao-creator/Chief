@@ -20,11 +20,6 @@ import WebKit
         "if (location.protocol === 'chief-html:') {\n" + source + "\n}"
     }
 
-    public static var script: WKUserScript {
-        WKUserScript(source: source, injectionTime: .atDocumentEnd,
-                     forMainFrameOnly: false, in: .world(name: "Chief.Scrollbars"))
-    }
-
     public static let source = #"""
     (() => {
       if (globalThis.__chiefScrollbarSheet) return;

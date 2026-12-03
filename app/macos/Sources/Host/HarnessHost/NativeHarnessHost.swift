@@ -152,12 +152,6 @@ public final class NativeHarnessHost {
         try registry.require(input.thread.harnessID).projectMokuDock(input: input)
     }
 
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-        guard let value = try registry.require(thread.harnessID).executionTokenUsage(thread: thread, executionID: executionID),
-              value.count.isFinite, value.count > 0 else { return nil }
-        return value
-    }
-
     public func actions(for thread: HarnessThread, source: NativeHarnessConversationSource? = nil,
                         routes: NativeHarnessThreadRoutes? = nil) -> HarnessThreadActions {
         boundActions(threadID: thread.id, harnessID: thread.harnessID,

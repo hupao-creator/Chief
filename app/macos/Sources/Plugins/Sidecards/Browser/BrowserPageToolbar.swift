@@ -88,9 +88,9 @@ struct BrowserPageToolbar<AnnotationControl: View>: View {
         guard let target = BrowserURL.address(addressDraft) else { addressError = "请输入有效的 HTTP(S) 网址或本机 HTML 文件路径"; return }
         onOpen(target); addressError = ""; addressFocused = false
     }
-    private func tool(_ icon: String, _ label: String, disabled: Bool = false, active: Bool = false, action: @escaping () -> Void) -> some View {
+    private func tool(_ icon: String, _ label: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { NativeIcon(name: icon, size: 16).frame(width: 28, height: 28) }
-            .buttonStyle(BrowserToolStyle(palette: palette, active: active)).disabled(disabled)
+            .buttonStyle(BrowserToolStyle(palette: palette)).disabled(disabled)
             .accessibilityLabel(translate(label)).help(translate(label))
     }
 }

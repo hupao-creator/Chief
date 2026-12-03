@@ -28,7 +28,7 @@
 | --- | --- |
 | `Descriptor`、`Detect(ctx, cwd)` | 返回身份、显示名和实际具备的能力。检测用户安装的 CLI，参照现有适配器返回 `installed` 和可执行路径，或 `missing`。区分缺失、探测失败和调用取消。[Pi 检测](pi/adapter.go) |
 | `DefaultSettings`、`Settings` | 提供能被 `Normalize` 接受的默认 JSON。`DefaultThread` 从 Harness 配置提取 Thread 默认值，`ResolveThread` 收到的 `Merged` 已是该默认值。`SnapshotExecution` 固定执行配置，`Describe` 给出创建选项，`Presentation` 给设置页数据。实现 `HasThreadContent`、`ApplyThreadUpdate` 和 `PromptSettings`，覆盖有内容的会话更新及独立 prompt 所需的配置。[Pi 设置实现](pi/settings.go) |
-| `SessionState` | 从插件自己的状态实现 `Project`（公开执行与交互）、`ProjectRenderer`（按 scope 取显示数据）、`ReadContext`、`ResolveExecution`（按精确 ID 查找）和 `Settle`（指定执行失败或中断）。读投影可跨 Thread 并发。保持 `overview` 有界，正文由 `thread`、`turn`、`execution` 按需读取。[公开观察类型](../../core/model/observation.go) · [Pi 状态投影](pi/state.go) |
+| `SessionState` | 从插件自己的状态实现 `Project`（公开执行与交互）、`ProjectRenderer`（按 scope 取显示数据）、`ResolveExecution`（按精确 ID 查找）和 `Settle`（指定执行失败或中断）。读投影可跨 Thread 并发。保持 `overview` 有界，正文由 `thread`、`turn`、`execution` 按需读取。[公开观察类型](../../core/model/observation.go) · [Pi 状态投影](pi/state.go) |
 | `Metadata` | 实现 `Initialize`、`Project`、`Fork`。需要模型生成标题和 emoji 时，可配对复用 `GeneratedThreadMetadata{}` 和 `WithGeneratedThreadMetadata`。元数据用独立 revision 的 CAS 提交。[元数据契约](../../core/plugin/README.md#generated-metadata) |
 | `Open(ctx, OpenContext)` | 用 `ReadThread` 和 `SessionState.Read()` 打开这个 Thread，返回实现 `Send`、`Interrupt`、`Respond`、`Read`、`Close` 的 `plugin.Handle`。`Read` 回答针对会话历史的问题。需要恢复的原生状态通过 `SessionState.Commit` 发布，瞬时活动走 `PublishActivity`。[Runtime 打开和持久化路径](../../core/runtime/threads.go) |
 
@@ -54,7 +54,7 @@
 
 1. 在 `bootstrap.go` 导入新包，在 `Bootstrap.open` 的 `constructors` 增加 ID 对应的构造函数，**同时把 ID 加入 `ids`**。启动循环按这份列表创建适配器和每个引擎的 telemetry ledger，将适配器传入 `core.Config.Harnesses`。活动插件目录中的键为 `harness:<id>`，默认启用。composition 在启动时读取 `settings.pluginEnabled`，保存偏好不会改变当前实例的启用状态。[bootstrap.go](../../core/composition/bootstrap.go) · [启用状态](../../core/runtime/README.md#settings)
 2. 在架构检查器的 `allowed` 为新包声明实际导入的内部包，并在校验 `bootstrap.go` 构造调用的 ID 列表加入新包。检查器识别包的 `New` / `NewWithOptions` 调用。Pi 和 OpenCode 嵌入的四份 JS 是供外部引擎加载的单独白名单资源。[架构检查器](../../tooling/architecture/check.go)
-3. 如需向 Chief 贡献原生账号或使用情况等上下文，可实现 `MokuContextContributor`。如需向 Context 插件提供参考模型目录，实现 `ModelCatalogSource` 并在 `CollectContext` 的显式 ID 列表接入。可选 `CachedModelCatalogSource` 提供快速只读快照。此处的消费者是 Context 插件。协调器从配置模块读取已发布的目标选项。协调者和后台执行的自动排序都把额外注册的 ID 接在内建优先项之后。[Context 组装](../../core/composition/moku.go) · [后台执行选择](../../core/runtime/background.go)
+3. 如需向 Chief 贡献原生账号或使用情况等上下文，可实现 `MokuContextContributor`。如需向 Context 插件提供参考模型目录，在设置页投影中通过 `SettingsRequest.ModelReferences` 发布模型参考数据，并把 Harness ID 加入 `CollectContext` 的列表。Context 插件通过 `DispatchBenchmarks` 读取发布结果。协调器从配置模块读取已发布的目标选项。协调者和后台执行的自动排序都把额外注册的 ID 接在内建优先项之后。[Context 组装](../../core/composition/moku.go) · [后台执行选择](../../core/runtime/background.go)
 4. 从新的隔离 profile 检查 `state:load`。在 `plugins` 找到 `harness:<id>`，在 `settings.harnesses[id]` 核对默认配置。`moku.hostHarnessPreference` 选择协调者，`moku.executionHarnesses` 保存其执行配置，`moku.targetHarnessIds` 选择可派发的目标。首次创建或新注册 Harness 时，Runtime 补齐缺少的默认配置；派发目标按已保存选择和角色声明恢复。[初始化](../../core/runtime/runtime.go) · [设置校验](../../core/runtime/settings.go)
 
 ## 5. 接入 macOS

@@ -24,15 +24,11 @@ type DeltaBudget struct {
 
 // Delta is either a complete patch or an explicit failure to finish within its
 // budget. Incomplete deltas contain no partial operations and must be replaced
-// by a snapshot. A semantic no-op is complete with nil Operations and Bytes == 2
-// (the encoded empty array); an incomplete delta has nil Operations and Bytes
-// counting only the accepted prefix. Examined counts candidate operations
-// inspected before completion or the first rejected operation, so tests can
-// verify that dense inputs stop diff construction instead of building an
-// unusable patch first.
+// by a snapshot. A semantic no-op is complete with nil Operations. Examined
+// counts candidate operations up to and including the first rejection to
+// distinguish the operation limit from the byte limit.
 type Delta struct {
 	Operations []map[string]any
-	Bytes      int
 	Examined   int
 	Complete   bool
 }
@@ -44,9 +40,9 @@ func CreateBoundedJSONDelta(previous, next any, budget DeltaBudget) Delta {
 	builder := deltaBuilder{maxOperations: max(0, budget.MaxOperations), maxBytes: max(0, budget.MaxBytes), bytes: 2}
 	builder.diff(previous, next, []any{})
 	if builder.stopped {
-		return Delta{Bytes: builder.bytes, Examined: builder.examined}
+		return Delta{Examined: builder.examined}
 	}
-	return Delta{Operations: builder.operations, Bytes: builder.bytes, Examined: builder.examined, Complete: true}
+	return Delta{Operations: builder.operations, Examined: builder.examined, Complete: true}
 }
 
 // deltaBuilder emits the public protocol's object/array operations. Text

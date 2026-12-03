@@ -63,8 +63,8 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 		timeout = 7500 * time.Millisecond
 	}
 	type source struct {
-		id, label string
-		collect   func(context.Context) (string, error)
+		label   string
+		collect func(context.Context) (string, error)
 	}
 	sources := []source{}
 	ids := make([]string, 0, len(c.config.Harnesses))
@@ -86,7 +86,7 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 		if c.config.Ledger != nil {
 			ledger = c.config.Ledger(id)
 		}
-		sources = append(sources, source{id: id, label: harness.Descriptor().DisplayName + " (" + id + ")", collect: func(ctx context.Context) (string, error) {
+		sources = append(sources, source{label: harness.Descriptor().DisplayName + " (" + id + ")", collect: func(ctx context.Context) (string, error) {
 			request := plugin.SettingsRequest{Settings: mergedSettings(settings, id, false), Cwd: c.config.Workspace}
 			if entryID == messageTelemetry {
 				return live.MokuMessageTelemetry(ctx, request, ledger)
@@ -105,7 +105,6 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 	outputs := make([]chan result, len(sources))
 	for index, source := range sources {
 		output := make(chan result, 1)
-		outputs[index] = output
 		contributionCtx, cancel := context.WithTimeout(ctx, timeout)
 		if !c.launch(func(context.Context) {
 			result := result{}
@@ -124,13 +123,12 @@ func (c *Coordinator) collectNativeContext(ctx context.Context, entryID string, 
 		}
 		// A separate bounded waiter returns on timeout even if an adapter ignores
 		// cancellation; the underlying operation remains tracked for shutdown.
-		original := output
 		bounded := make(chan result, 1)
 		outputs[index] = bounded
 		go func() {
 			defer cancel()
 			select {
-			case value := <-original:
+			case value := <-output:
 				bounded <- value
 			case <-contributionCtx.Done():
 				bounded <- result{err: contributionCtx.Err()}

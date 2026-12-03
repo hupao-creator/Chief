@@ -66,7 +66,6 @@ type Bridge struct {
 	versions  map[string]*registration
 	server    *http.Server
 	listener  net.Listener
-	ctx       context.Context
 	cancel    context.CancelFunc
 	handlers  sync.WaitGroup
 	closeOnce sync.Once
@@ -79,7 +78,7 @@ func NewBridge(isolated bool) (*Bridge, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &Bridge{Directory: dir, isolated: isolated, token: randomToken(), current: map[string]*registration{}, parents: map[string]string{}, versions: map[string]*registration{}, ctx: ctx, cancel: cancel}
+	b := &Bridge{Directory: dir, isolated: isolated, token: randomToken(), current: map[string]*registration{}, parents: map[string]string{}, versions: map[string]*registration{}, cancel: cancel}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		cancel()

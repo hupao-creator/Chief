@@ -170,7 +170,6 @@ func NewMutationScope(collection string, revision int64) MutationScope {
 	return MutationScope{collection: collection, revision: revision, token: scopeSequence.Add(1)}
 }
 func (s MutationScope) Collection() string { return s.collection }
-func (s MutationScope) Revision() int64    { return s.revision }
 func (s MutationScope) Token() uint64      { return s.token }
 
 type RecordsReader interface {
@@ -203,9 +202,7 @@ type ExternalReadContext struct {
 type TransactionContext struct {
 	Owner        BackgroundAgentRef
 	Records      RecordsWriter
-	Capabilities CapabilityAccess // snapshot capabilities only
-	CommandID    string
-	CommittedAt  int64                        // fixed across reducer replay
+	Capabilities CapabilityAccess             // snapshot capabilities only
 	AllocateID   func(localKey string) string // stable for commandID + localKey
 }
 type BatchWriteContext struct {

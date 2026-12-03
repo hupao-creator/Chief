@@ -50,9 +50,8 @@ type Configuration struct {
 	HarnessEnabled           func(string) bool
 	IsDeleting               func(string) bool
 	WithSettingsAdmission    func(context.Context, func(context.Context) error) error
-	PrepareSettings          func(context.Context, string) (model.Settings, int64, error)
+	PrepareSettings          func(context.Context) (model.Settings, int64, error)
 	Workspace                string
-	DataDir                  string
 	Harnesses                map[string]plugin.Harness
 	ReadSessionConfiguration func() (SessionConfiguration, error)
 	Settings                 func() (model.Settings, int64, error)
@@ -77,7 +76,6 @@ type Configuration struct {
 	CreateThread               func(context.Context, CreateThreadRequest) (CreatedThread, error)
 	SendThread                 func(context.Context, string, model.AgentInput) (SendResult, error)
 	AskThread                  func(context.Context, string, string) (string, error)
-	InterruptThread            func(context.Context, string) error
 	InterruptThreadTarget      func(context.Context, string, string) (model.CancellationResult, error)
 	ClaimThreadInput           func(context.Context, string) (context.Context, context.CancelFunc, error)
 	RespondThread              func(context.Context, string, model.RespondRequest) error

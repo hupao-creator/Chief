@@ -209,21 +209,6 @@ func (a *Adapter) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, e
 	return directories, nil
 }
 
-func (a *Adapter) ModelCatalog(ctx context.Context, input plugin.SettingsRequest) (json.RawMessage, error) {
-	raw, err := a.settings.DefaultThread(input.Settings)
-	if err != nil {
-		return nil, err
-	}
-	settings, err := normalizeThread(raw)
-	if err != nil {
-		return nil, err
-	}
-	observed, err := a.settings.observe(ctx, settings, input.Cwd, true, false)
-	if err != nil {
-		return nil, err
-	}
-	return catalogReferences(observed)
-}
 func catalogReferences(observed observation) (json.RawMessage, error) {
 	models := []model.Object{}
 	if observed.State.Model != nil {
@@ -243,4 +228,3 @@ var _ plugin.Forker = (*Adapter)(nil)
 var _ plugin.PromptCompleter = (*Adapter)(nil)
 var _ plugin.AvailabilityProbe = (*Adapter)(nil)
 var _ plugin.WorkspaceDiscoverer = (*Adapter)(nil)
-var _ plugin.ModelCatalogSource = (*Adapter)(nil)

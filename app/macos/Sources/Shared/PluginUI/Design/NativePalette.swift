@@ -17,7 +17,7 @@ public enum NativePalette {
         accent: pair(0xbea679, 0xd8bf8e), accentSoft: pair(0xf3ecd9, 0x403725),
         action: pair(0xad6a12, 0xedb562), provider: pair(0x666861, 0xb7b9b2),
         danger: pair(0xb4493f, 0xf0988d), warning: pair(0x9a6d23, 0xe6bd78),
-        success: pair(0x287d54, 0x68bd8c), agentRun: pair(0x6d28d9, 0xc4b5fd))
+        success: pair(0x287d54, 0x68bd8c))
 
     // Keep the reader's large dark canvas charcoal, with separate content and
     // interaction levels. SwiftUI, TextKit and panel travel share these colors.
@@ -30,7 +30,7 @@ public enum NativePalette {
         accent: pair(0x5645d4, 0xb5a7ff), accentSoft: pair(0xeeebfb, 0x3b3452),
         action: pair(0x5645d4, 0xb5a7ff), provider: pair(0x5645d4, 0xb5a7ff),
         danger: pair(0xb44841, 0xe69a92), warning: pair(0x986b32, 0xd4ac76),
-        success: pair(0x47785b, 0x8aba9b), agentRun: pair(0x6d28d9, 0xc4b5fd))
+        success: pair(0x47785b, 0x8aba9b))
 
     public static let overviewAccentText = pair(0x775a2e, 0xe6ce9d)
     static let overviewWorkStatusMark = pair(0x19725f, 0x78cdb3)
@@ -41,21 +41,16 @@ public enum NativePalette {
     public struct Surface: Sendable {
         public let canvas, surface, surfaceStrong, surfaceSoft: NativeColor
         public let ink, inkStrong, muted, faint, line, lineSoft: NativeColor
-        public let accent, accentSoft, action, provider, danger, warning, success, agentRun: NativeColor
+        public let accent, accentSoft, action, provider, danger, warning, success: NativeColor
     }
 
     public struct Settings: Sendable {
         public let text = pair(0x282a2e, 0xe2e6eb)
         public let muted = pair(0x72747a, 0xadb5c0)
         public let accent = pair(0x426b9a, 0x8ebbea)
-        public let sidebar = pair(0xe5eaf1, 0x24292f)
-        public let main = pair(0xfafafb, 0x1e2227)
         public let line = pair(0x232830, 0xe0e5da, alpha: 0.09)
         public let inputBorder = pair(0x232830, 0xe0e5da, alpha: 0.14)
         public let input = pair(0xffffff, 0x2c2f33, alpha: 0.85)
-        public let tab = pair(0x555f6d, 0xb6bfcb)
-        public let selectedTab = pair(0x26384e, 0xe0e7f0)
-        public let selectedTabFill = pair(0xffffff, 0x2c2f33, alpha: 0.82)
         public let hintSurface = pair(0xffffff, 0x2c2d29)
         public let hintBorder = pair(0xdfe3e9, 0x48515e)
         public let danger = pair(0xb84943, 0xf0988d)
@@ -73,7 +68,6 @@ public enum NativePalette {
 public struct NativeColor: Sendable {
     public let swiftUI: Color
     public init(swiftUI: Color) { self.swiftUI = swiftUI }
-    public func opacity(_ value: Double) -> Self { .init(swiftUI: swiftUI.opacity(value)) }
 }
 
 public enum NativeGeometry {

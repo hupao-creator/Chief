@@ -1072,17 +1072,6 @@ func (s *SettingsAPI) Probe(ctx context.Context, input plugin.SettingsRequest, t
 	}
 	return plugin.Availability{Available: false, Reason: err.Error()}, nil
 }
-func (s *SettingsAPI) ModelCatalog(ctx context.Context, input plugin.SettingsRequest) (json.RawMessage, error) {
-	selected, err := s.defaults(input.Settings)
-	if err != nil {
-		return nil, err
-	}
-	observed, err := s.observe(ctx, selected, input.Cwd, false)
-	if err != nil {
-		return nil, err
-	}
-	return catalogProjection(observed)
-}
 func catalogProjection(observed *CatalogSnapshot) (json.RawMessage, error) {
 	models := []Object{}
 	for _, entry := range observed.Models {
@@ -1105,9 +1094,6 @@ func catalogProjection(observed *CatalogSnapshot) (json.RawMessage, error) {
 		models = append(models, Object{"selector": entry.Provider + "/" + entry.ID, "displayName": entry.Name, "aliases": aliases, "provenance": provenance})
 	}
 	return json.Marshal(Object{"models": models})
-}
-func (s *SettingsAPI) ValidateRuntimeSettings(ctx context.Context, runtime *Runtime, settings Settings, requireExplicit bool, actual *NativeModel, toolMode string) error {
-	return ValidateRuntimeSettings(ctx, runtime, settings, requireExplicit, actual, toolMode)
 }
 
 // Live admission reads the already owned process and never trusts catalog cache.
@@ -1241,45 +1227,6 @@ func effectiveVariant(value string) string {
 		return ""
 	}
 	return value
-}
-
-// cachedCatalog never waits for a running discovery. The owning Harness joins
-// its background warm-up on Close, including cancellation during startup.
-func (h *Harness) cachedCatalog(ctx context.Context, input plugin.SettingsRequest) (*CatalogSnapshot, Settings, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, Settings{}, err
-	}
-	current, err := h.settings.defaults(input.Settings)
-	if err != nil {
-		return nil, current, err
-	}
-	source, err := h.settings.resolveCatalogSource(ctx, current, input.Cwd, discovery.ObservedIdentity, false)
-	if err != nil {
-		return nil, current, err
-	}
-	key := source.key
-	h.settings.mu.Lock()
-	cached, ok := h.settings.cache[key]
-	closed := h.settings.closed
-	h.settings.mu.Unlock()
-	if closed {
-		return nil, current, errors.New("OpenCode settings are closed")
-	}
-	if ok && cached.value != nil && cached.value.identity == key && time.Since(cached.at) < 5*time.Minute {
-		return cached.value, current, nil
-	}
-	h.background("catalog:"+key, func(life context.Context) { _, _ = h.settings.observe(life, current, input.Cwd, false) })
-	return nil, current, nil
-}
-func (h *Harness) CachedModelCatalog(ctx context.Context, input plugin.SettingsRequest) (json.RawMessage, error) {
-	cached, _, err := h.cachedCatalog(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	if cached == nil {
-		return nil, errors.New("OpenCode model catalog is loading or expired; options are unknown")
-	}
-	return catalogProjection(cached)
 }
 
 // DiscoverMokuTarget uses complete same-configuration snapshots immediately.

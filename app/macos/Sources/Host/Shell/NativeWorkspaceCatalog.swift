@@ -31,7 +31,6 @@ public final class NativeWorkspaceCatalog {
     public private(set) var plugins: [JSONValue] = []
     public private(set) var tagRedirects: JSONValue = .object([:])
     public private(set) var executions: [JSONValue] = []
-    public private(set) var agentRuns: [JSONValue] = []
     public private(set) var revision = -1
     @ObservationIgnored private(set) var installGeneration: UInt64 = 0
     @ObservationIgnored private(set) var changes = NativeCatalogChanges(reset: true)
@@ -104,7 +103,6 @@ public final class NativeWorkspaceCatalog {
         if change.reset || change.fields.contains("plugins") { plugins = snapshot["plugins"]?.arrayValue ?? [] }
         if change.reset || change.fields.contains("tagRedirects") { tagRedirects = snapshot["tagRedirects"] ?? .object([:]) }
         if change.reset || change.fields.contains("executions") { executions = snapshot["executions"]!.arrayValue! }
-        if change.reset || change.fields.contains("agentRuns") { agentRuns = snapshot["agentRuns"]?.arrayValue ?? [] }
         revision = snapshot["revision"]!.intValue!
         for callback in Array(observers.values) { callback(change) }
     }
@@ -141,7 +139,7 @@ struct NativePreparedCatalog: Sendable {
 
     init(snapshot: JSONValue, mutation: JSONValue, previous: Self) throws {
         var change = NativeCatalogChanges()
-        change.fields = Set(["settings", "settingsRevision", "defaultCwd", "plugins", "tagRedirects", "executions", "agentRuns"].filter { mutation[$0] != nil })
+        change.fields = Set(["settings", "settingsRevision", "defaultCwd", "plugins", "tagRedirects", "executions"].filter { mutation[$0] != nil })
         let source = snapshot["threads"]!.catalogValue!
         let applications = snapshot["applicationThreads"]!.catalogValue!
         var next = previous.records

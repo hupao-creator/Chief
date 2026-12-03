@@ -1,6 +1,5 @@
 import Foundation
 import ChiefCore
-import ChiefPluginAPI
 import ChiefPluginUI
 import SwiftUI
 

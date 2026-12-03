@@ -14,7 +14,6 @@ import (
 )
 
 type monitor struct {
-	environment plugin.BackgroundEnvironmentCapability
 	domain      plugin.DomainClient
 	tasks       plugin.OrdinaryTaskDirectoryReader
 	process     plugin.ApplicationProcessCapability
