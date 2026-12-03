@@ -326,7 +326,7 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-OVERVIEW-005` | Launch, select filters through mounted controls, relaunch the same isolated profile, fork tasks and classify them. | Three tagged project tasks with distinct tags, one tagged Inbox task and forks with inherited or empty tags. | Checks launch and folder defaults, preference restoration, empty-catalog and unavailable-space fallback, first-assignment selection, batch order, Settings focus and reclassification. |
 | `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu activation, eye placement and the click target require native window observation. |
 | `E2E-READ-001` | Open the prepared Agent from Overview; observe its ready, nonempty mounted turn; deliver an external follow-up; observe its mounted successor; activate the first history entry; Back returns to the successor; Overview closes the reader | Fresh profile, real Codex directory, settled source reply; `creation.json`, scoped content, `ui-initial/current/history/return/overview.json`, `ui-events.jsonl` | Navigation callbacks, content acquisition and mounted turn identity; HTTP follow-up input, not composer submission. Semantic readiness is not proof of exact rendered pixels or text layout |
-| `E2E-SETTINGS-001` | Open Settings with Chief Agent selected and only Chief Agent, Auto-Categorization and Super Thread available; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
+| `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
 | `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The Library and Studio fixtures contain eight and four tagged reports respectively. Each cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
 | `E2E-COMPOSER-001` | Type a follow-up and activate the actual Send button; observe accepted draft clearing and completed output; send a held task, observe Stop in the empty action seat, activate it and observe interruption and an editable empty composer without navigating away | Exclusive desktop, accessible isolated bundle, external operator; `operator-send/stop.json` AX observations, exact persisted prompts, `composer-send-content/oracle/ui.json`, `composer-running/stopped/stop-content/stop-ui.json` | Operator-assisted OS input, not unattended CI; current ordinary Thread text input and cancellation only, not pause/resume, historical forks, IME or uncertain receipt recovery |
 
@@ -635,8 +635,8 @@ owns resolution, profile compatibility and window appearance.
    that the next command publishes after the obstruction is removed. See the
    [profile publication contract](../../app/macos/Sources/Core/README.md).
 3. Open Settings from loaded Overview and confirm Chief Agent is selected and the
-   English tabs read Chief Agent, Auto-Categorization and Super Thread, in order.
-   In Chinese, check Chief Agent, 自动归类 and 超级线程. At normal and narrow widths,
+   English tabs read Chief Agent, Auto-Categorization, Super Thread and General, in order.
+   In Chinese, check Chief Agent, 自动归类, 超级线程 and 通用. At normal and narrow widths,
    select each tab and check its content and selection indicator. On Chief Agent,
    choose an available model under Chief Model (Chief 模型 in Chinese). Check the
    selected value after switching away and back. Close Settings from another
@@ -647,9 +647,7 @@ owns resolution, profile compatibility and window appearance.
    and capture each window. Repeat with the same Settings visit and the same
    first-run form mounted. Check that onboarding stays dark and keeps its setup step. On the Chief
    step, select Pi Agent and OpenCode in turn and check that each mark is
-   legible against the black character. Settings should stay dark on the active tab. In each system
-   appearance, close Settings and reopen it using the Overview gear or the Settings menu item.
-   Check the dark background, header eyes and legible form labels. Open the
+   legible against the black character. With Follow System selected, Settings should follow the Mac on the active tab. In General, select Light and Dark and check that the same panel and its header eyes change immediately. Restore Follow System. Reopen Settings using the Overview gear or the Settings menu item and check the form labels and background. Open the
    Chief Model menu and choose an available model. Under Auto-Categorization,
    switch between Agent off and Configure separately. Check that the selected
    mode and visible fields match, then close Settings and inspect Overview.
@@ -711,7 +709,7 @@ export covers only the flat face and resting text.
 
 Use an isolated workspace or the built demo on a graphical Mac. On a test
 desktop with a known, shareable static picture in a custom local folder, open
-Overview on that display.
+Overview on that display. In a fresh profile verify the solid full-screen background and both General switches off. Exit full screen and enable Full-screen wallpaper in General.
 Compare the windowed material with native full screen after entry settles.
 Check the picture’s landmarks, original colors, crop and letterbox color in exposed canvas
 and check filter and empty-state text in both appearances. Open a reader and
@@ -722,8 +720,19 @@ On a disposable desktop, change its picture during the session. Check that
 Overview keeps the original until the next entry. With two distinct desktop
 pictures, repeat entry on each display and move the full-screen Space between
 them. The other display must never show the captured picture. Also test a
-desktop for which macOS supplies no readable still, and a picture in the user’s
-protected Desktop folder. Entering full screen must leave folder access unrequested. Sample unobstructed canvas
+desktop for which macOS supplies no readable still. Set a shareable picture from
+Desktop, Documents or Downloads on the test desktop. With file access already
+granted and the switch enabled, enter full-screen Overview in the workspace and Demo and compare the
+exposed canvas to the picture recorded on the window’s display **before** entry. macOS can report a different desktop URL once it changes Spaces. Repeat after
+re-entry and a workspace relaunch. A relaunched Demo starts with its switch off.
+Toggle it off and on from Settings while already in full screen. Close the panel after each change
+and compare the plain canvas and original desktop picture in the same Space. Repeat with the switch off when entering full screen and enable it there for the first time. Check that Overview shows no file selector.
+
+With a fresh test identity and an undecided folder permission, open Settings and enter and exit full
+screen with the switch off. Check that no permission request appears. Turn on Full-screen wallpaper
+in General while windowed and check the system request at that moment. If macOS requests
+permission, allow access and check the picture on the next full-screen entry. On a separate denied test identity, check that Overview stays
+usable with the solid background. Sample unobstructed fallback canvas
 near the edges in sRGB against `#E9E7DF` (light) or `#20211F` (dark).
 Record the revision, artifact, display setup, input, sample locations and
 observed routes. Retain image evidence only from shareable test desktops.
@@ -1415,4 +1424,4 @@ python3 tools/e2e/run.py run --suite vim-navigation --runtime .build/e2e/chief-r
   --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner vim-navigation
 ~~~
 
-Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and inspects the mounted Chief Agent Settings page for the absence of the Vim switch. It then relaunches the isolated app with a saved enabled preference to exercise existing profiles. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).
+Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and turns on the mounted General switch. It verifies the existing profile key and relaunches the isolated app with that saved preference. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

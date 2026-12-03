@@ -855,7 +855,7 @@ public final class NativeWorkspacePresentation {
             inputAdmissionReady: (selected == nil || readingEntranceAdmitted)
                 && (selected?.typeID != "report.document" || (thread != nil && reportInputReady)),
             waitsForHarnessIdentity: thread != nil,
-            autofocus: autofocus && selected != nil && !workspace.preferences.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
+            autofocus: autofocus && selected != nil && !workspace.preferences.general.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
         let continuing = threadExecutionReveal?.continues(to: readingTarget) == true
             && dockExecution?.executionID == readingTarget?.executionID
         if state.dockCovered || (previousGeneration != state.composerGeneration && !continuing) { threadExecutionReveal = nil }
@@ -1099,7 +1099,7 @@ public struct NativeWorkspaceView: View {
                     && !presentation.browsingCollection && presentation.overview.showsStatusEmptyState
             })
         }
-        .nativeVimWorkspace(enabled: model.preferences.vimNavigationEnabled,
+        .nativeVimWorkspace(enabled: model.preferences.general.vimNavigationEnabled,
             route: [presentation.navigationRouteID.uuidString, presentation.overview.sceneKey,
                     String(describing: vimPage)], page: { vimPage }, perform: vimCommand)
         .environment(\.threadLocalSteers, presentation.localSteers)
@@ -1375,6 +1375,7 @@ public struct NativeWorkspaceView: View {
 
     private var settings: some View {
         NativeSettingsPage(model: model.settingsModel, navigation: presentation.settingsNavigation, locale: model.locale, harnesses: model.plugins.harnesses.modules,
+            general: Binding(get: { model.preferences.general }, set: { model.preferences.setGeneral($0, onError: model.report) }),
             applicationSections: presentation.applicationHost.settingsSections(model: model.settingsModel),
             harnessSettings: { $0.editor(in: model) }, onClose: { _ in presentation.scene.closeSettings() },
             mokuController: presentation.scene.settingsCharacter)

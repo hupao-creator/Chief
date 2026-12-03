@@ -9,7 +9,7 @@ public final class NativeWorkspaceModel {
     public let client: RuntimeClient
     public let preferences: DesktopPreferences
     public private(set) var locale: DesktopLocale
-    var systemTheme: PluginTheme {
+    var effectiveTheme: PluginTheme {
         NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
     }
     public let plugins: NativePluginComposition

@@ -504,7 +504,7 @@ A streaming page is the visible content height of the owning `HarnessMessageTime
 
 Markdown tables reserve the native mini horizontal-scroller gutter in their
 measured content height when the system prefers persistent scrollbars. SwiftUI's
-horizontal viewport otherwise measures only the Grid, while AppKit subtracts
+horizontal viewport otherwise measures only the rows, while AppKit subtracts
 the gutter from the visible height and clips the last row. Overlay scrollbars
 reserve no space; preference changes update this reservation. Row wrapping
 and adjacent block spacing continue to use intrinsic content layout.

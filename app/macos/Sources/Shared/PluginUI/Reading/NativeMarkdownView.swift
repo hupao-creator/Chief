@@ -437,9 +437,9 @@ private struct MarkdownTableView: View {
     var body: some View {
         let columnWidths = widths
         return NativeScrollView(.horizontal) {
-            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
-                    GridRow {
+                    HStack(spacing: 0) {
                         ForEach(Array(columnWidths.enumerated()), id: \.offset) { columnIndex, width in
                             MarkdownInlineView(spans: columnIndex < row.count ? row[columnIndex] : [], fontSize: 12,
                                                weight: rowIndex == 0 ? 500 : 400,
@@ -448,8 +448,12 @@ private struct MarkdownTableView: View {
                                 .padding(.horizontal, 11).padding(.vertical, 8)
                                 .frame(width: width, alignment: .topLeading)
                                 .frame(maxHeight: .infinity, alignment: .topLeading)
-                                .background(rowIndex == 0 ? NativePlatformPalette.thread.surface.swiftUI : Color.clear)
                                 .overlay(Rectangle().strokeBorder(NativePlatformPalette.thread.line.swiftUI, lineWidth: 0.5))
+                        }
+                    }
+                    .background {
+                        if rowIndex == 0 {
+                            Rectangle().fill(NativePlatformPalette.thread.surface.swiftUI)
                         }
                     }
                 }

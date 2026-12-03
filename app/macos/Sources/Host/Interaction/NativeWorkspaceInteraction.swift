@@ -78,7 +78,7 @@ public extension NativeWorkspacePresentation {
                 "error": draft.error.map(JSONValue.text) ?? .null,
                 "composing": .bool(draft.composing), "conflicted": .bool(draft.conflicted),
                 "invalidField": draft.firstInvalidField.map(JSONValue.text) ?? .null,
-                "appearance": .text(workspace.systemTheme.rawValue), "locale": .text(workspace.locale.rawValue)
+                "appearance": .text(workspace.effectiveTheme.rawValue), "locale": .text(workspace.locale.rawValue)
             ])
         let handoffTimes = Dictionary(uniqueKeysWithValues: onboarding.handoffTimes.map {
             (JSONText($0.key.rawValue), JSONValue.integer($0.value))

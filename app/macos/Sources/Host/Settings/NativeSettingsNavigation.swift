@@ -27,7 +27,7 @@ public final class NativeSettingsNavigation {
             model.plugins.first { $0.key == "extension:\(definition.owner)" }?.enabled != false
         }.map(\.id)
         let roles = ["tag.settings", "report.settings"].filter { available.contains($0) }
-        return [defaultSection] + roles + available.filter { !roles.contains($0) }
+        return [defaultSection] + roles + available.filter { !roles.contains($0) } + ["general"]
     }
 
     public func closeBlockReason(model: NativeSettingsModel) -> String? {
