@@ -51,7 +51,7 @@ private struct StateGenerator: RandomNumberGenerator {
     mutating func coin() -> Bool { pick(0...1) == 1 }
 }
 
-private func generateTrace(seed: UInt64, length: Int = 18) -> StateTrace {
+private func generateTrace(seed: UInt64) -> StateTrace {
     var random = StateGenerator(seed: seed)
     var events: [StateEvent] = [.clearances(toolbar: Double(random.pick(0...120)), dock: Double(random.pick(0...180)))]
     var live = Set<String>()
@@ -64,7 +64,7 @@ private func generateTrace(seed: UInt64, length: Int = 18) -> StateTrace {
             events.append(.insert(id, 1, random.pick(1...2)))
         }
     }
-    for _ in 0..<length {
+    for _ in 0..<18 {
         switch random.pick(0...8) {
         case 0, 1:
             let id = "card-\(nextID)"; nextID += 1

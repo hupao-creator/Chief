@@ -388,7 +388,7 @@ func ReduceEvent(state Map, executionID string, event Map) Map {
 				}
 			}
 		}
-		stSetTerminal(turn, outcome, at, true, background)
+		stSetTerminal(turn, outcome, at, background)
 		turn["statusLabel"] = stTerminalLabel(outcome)
 	default:
 		return state
@@ -416,7 +416,7 @@ func SettleExecution(state Map, id, outcome string, at int64, errorText string) 
 	if outcome == "failed" && errorText != "" {
 		turn["error"] = stTail(errorText, stMaxNotice)
 	}
-	stSetTerminal(turn, outcome, at, true, background)
+	stSetTerminal(turn, outcome, at, background)
 	turn["statusLabel"] = stTerminalLabel(outcome)
 	if activity := stMap(next["nativeActivity"]); activity != nil && stInt(activity["updatedAt"]) <= at {
 		delete(next, "nativeActivity")
@@ -531,7 +531,7 @@ func LatestTurn(state Map) Map {
 	return stMap(turns[len(turns)-1])
 }
 
-func stSetTerminal(turn Map, outcome string, at int64, settleActivities bool, background map[string]bool) {
+func stSetTerminal(turn Map, outcome string, at int64, background map[string]bool) {
 	turn["status"], turn["finishedAt"] = outcome, max(stInt(turn["createdAt"]), at)
 	status := "cancelled"
 	if outcome == "completed" {
@@ -551,14 +551,12 @@ func stSetTerminal(turn Map, outcome string, at int64, settleActivities bool, ba
 			item["status"] = "cancelled"
 		}
 	}
-	if settleActivities {
-		for _, value := range stArray(turn["activities"]) {
-			item := stMap(value)
-			if item["status"] == "running" && !background[stString(item["id"])] {
-				item["status"] = "cancelled"
-				if outcome == "failed" {
-					item["status"] = "failed"
-				}
+	for _, value := range stArray(turn["activities"]) {
+		item := stMap(value)
+		if item["status"] == "running" && !background[stString(item["id"])] {
+			item["status"] = "cancelled"
+			if outcome == "failed" {
+				item["status"] = "failed"
 			}
 		}
 	}

@@ -572,12 +572,11 @@ private struct CodexSettingsField<Content: View>: View {
     let label: String
     var description: String?
     let page: Bool
-    var inlineControl = false
     @ViewBuilder let content: Content
     var body: some View {
         Group {
             if page {
-                NativeSettingsRow(label: label, description: description, inlineControl: inlineControl) { content }
+                NativeSettingsRow(label: label, description: description) { content }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(label).font(.system(size: 11, weight: .medium))

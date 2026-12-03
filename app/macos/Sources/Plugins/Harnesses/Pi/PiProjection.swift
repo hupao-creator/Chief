@@ -71,11 +71,7 @@ func piOverview(input: HarnessThreadInput, availableColumns: Int) throws -> Harn
         structureKey: JSONText(presentation.key), excerpt: excerpt, view: view)
 }
 
-func piOverviewMessage(_ state: PiState, executionID: JSONText?, status: PublicExecution.Status?, exactExecution: Bool = false) -> (id: JSONText, text: JSONText)? {
-    piOverviewMessages(state, executionID: executionID, status: status, exactExecution: exactExecution, limit: 1).first
-}
-
-private func piOverviewMessages(_ state: PiState, executionID: JSONText?, status: PublicExecution.Status?, exactExecution: Bool = false, limit: Int) -> [(id: JSONText, text: JSONText)] {
+func piOverviewMessages(_ state: PiState, executionID: JSONText?, status: PublicExecution.Status?, exactExecution: Bool = false, limit: Int) -> [(id: JSONText, text: JSONText)] {
     var previews: [(id: JSONText, text: JSONText)] = []
     let completed = Set(state.executions.filter { $0.status == .completed }.map(\.executionID))
     let live = status == .running || status == .waitingForUser

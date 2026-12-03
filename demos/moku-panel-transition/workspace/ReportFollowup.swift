@@ -33,7 +33,8 @@ private final class ReportReplayPanel: NSPanel {
     static func capture(foreground: ReadingReplayForeground) async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
-        guard args.count == 6, let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
+        guard args.count >= 6, args.count == (args[5] == "report-switch" ? 9 : 6),
+              let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
             throw PluginContractError("Expected an isolated profile, Report, Thread and completed execution")
         }
         let profile = URL(fileURLWithPath: args[1])
@@ -66,6 +67,10 @@ private final class ReportReplayPanel: NSPanel {
         let source = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[3]), typeID: "agent"), executionID: JSONText(args[4]))
         if args[5] != "report-send" {
             switch args[5] {
+            case "report-switch":
+                let current = ApplicationExecutionRef(thread: source.thread, executionID: JSONText(args[6]))
+                let neighbor = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[7]), typeID: "agent"), executionID: JSONText(args[8]))
+                try await recordSwitches(window: panel, host: host, report: report, previous: source, current: current, neighbor: neighbor)
             case "sidecard-fold":
                 try await recordSidecardFold(window: panel, host: host, report: report, source: source)
             case "tag-return":

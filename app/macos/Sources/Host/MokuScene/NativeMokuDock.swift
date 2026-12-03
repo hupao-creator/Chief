@@ -401,9 +401,8 @@ public struct NativeMokuDock: View {
             let viewport = CGRect(origin: .zero, size: geometry.size)
             // Keep the reading baseline; only the horizontal seat belongs to
             // the target execution column. Stacked layouts share its full width.
-            let requestedFrame = state.readingPanelVisible && threadID != nil && !state.settingsOpen
-                && executionPlacement?.threadID == threadID
-                ? executionPlacement?.frame(in: geometry.size.width) : nil
+            let requestedFrame = state.readingPanelVisible && !state.settingsOpen
+                ? executionPlacement?.frame(in: geometry.size.width, for: threadID) : nil
             let immediate = scenePhase != .active
             let readingSeat = state.readingPanelVisible || returningHarness
             let holdingColumn = !expanded && (!shellIsCompact || returningHarness) && !immediate

@@ -46,7 +46,7 @@ func openCodeFeed() feed {
 			}}
 			check(state.Reduce(event, "run"))
 		case frame["history"] != nil:
-			state.MergeMessages(frame["history"].([]any), "primary", "run", false)
+			state.MergeMessages(frame["history"].([]any), "primary", "run")
 		case frame["settle"] != nil:
 			reason, _ := frame["error"].(string)
 			state.Settle("run", frame["settle"].(string), 100, reason)

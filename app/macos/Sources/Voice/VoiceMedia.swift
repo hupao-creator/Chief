@@ -49,7 +49,7 @@ final class VoiceMedia {
         self.factory = factory
         // Negotiate the track with both hardware gates shut until the sideband
         // has confirmed the remote session and the media channel is connected.
-        try setAudio(input: false, output: false)
+        try disableInput(outputEnabled: false)
         let config = LKRTCConfiguration()
         config.sdpSemantics = .unifiedPlan
         let empty = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
@@ -139,7 +139,7 @@ final class VoiceMedia {
             // Keep the negotiated transceiver and receiver alive while removing the microphone source.
             track.isEnabled = false
             sender.track = nil
-            try setAudio(input: false, output: true)
+            try disableInput(outputEnabled: true)
             guard sender.track == nil, !adm.isRecording || adm.stopRecording() == 0, !adm.isRecording else {
                 throw VoiceFailure("Could not release the microphone.")
             }
@@ -178,10 +178,10 @@ final class VoiceMedia {
         }
     }
 
-    private func setAudio(input: Bool, output: Bool) throws {
+    private func disableInput(outputEnabled: Bool) throws {
         guard let adm = factory?.audioDeviceModule,
-              adm.setEngineAvailability(LKRTCAudioEngineAvailability(isInputAvailable: ObjCBool(input),
-                                                                     isOutputAvailable: ObjCBool(output))) == 0 else {
+              adm.setEngineAvailability(LKRTCAudioEngineAvailability(isInputAvailable: false,
+                                                                     isOutputAvailable: ObjCBool(outputEnabled))) == 0 else {
             throw VoiceFailure("Could not change microphone and speaker availability.")
         }
     }
@@ -221,7 +221,7 @@ final class VoiceMedia {
         pending?(); pending = nil
         track?.isEnabled = false
         sender?.track = nil; sender = nil
-        try? setAudio(input: false, output: false)
+        try? disableInput(outputEnabled: false)
         channel?.close(); channel = nil
         peer?.close(); peer = nil
         _ = factory?.audioDeviceModule.stopRecording()

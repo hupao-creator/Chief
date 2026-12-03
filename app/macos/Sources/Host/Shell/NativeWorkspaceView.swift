@@ -700,7 +700,7 @@ public final class NativeWorkspacePresentation {
     func updateReportExecution(_ reference: ApplicationExecutionRef?, ready: Bool, route: UUID) {
         guard navigationRouteID == route, selected?.typeID == "report.document" else { return }
         if reportExecution == reference, reportInputReady == ready { return }
-        let switchingExecution = reportExecution != nil && reference != nil && (reportExecution?.thread == reference?.thread || (reportInputReady && ready))
+        let switchingExecution = reportExecution != nil && reference != nil
         reportExecution = reference; reportInputReady = ready
         recordVisibleBookmarks()
         configureDockInput(in: scene, autofocus: !switchingExecution, retainingOpenInput: switchingExecution)
@@ -851,9 +851,12 @@ public final class NativeWorkspacePresentation {
         // document/list closed at the shared admission boundary so capsule,
         // keyboard and scripted open requests obey the same route policy.
         let previousGeneration = state.composerGeneration
+        // An admitted Report editor keeps its shell through a page turn.
+        // dockInputAvailable still gates Send and Stop on the new exact reader.
+        let reportInputAdmitted = thread != nil && (reportInputReady || (state.inputPinnedOpen && state.inputOpen))
         state.setComposerContext(dockDraft, opensInput: thread != nil, keepsInputOpen: thread != nil,
             inputAdmissionReady: (selected == nil || readingEntranceAdmitted)
-                && (selected?.typeID != "report.document" || (thread != nil && reportInputReady)),
+                && (selected?.typeID != "report.document" || reportInputAdmitted),
             waitsForHarnessIdentity: thread != nil,
             autofocus: autofocus && selected != nil && !workspace.preferences.general.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
         let continuing = threadExecutionReveal?.continues(to: readingTarget) == true

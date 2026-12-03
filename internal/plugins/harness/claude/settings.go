@@ -357,7 +357,7 @@ func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd strin
 	probe := func(shared context.Context) (catalog, error) {
 		value, err := a.readCatalog(shared, path, cwd, env)
 		if err == nil {
-			value.nativeAccount, _ = usesNativeAccount(shared, cwd, env, "")
+			value.nativeAccount, _ = usesNativeAccount(shared, cwd, env)
 			currentPath, currentEnv, sourceErr := a.harness.resolve(shared, cwd, configured)
 			if sourceErr != nil {
 				return catalog{}, sourceErr

@@ -22,6 +22,8 @@ python3 demos/execution-overscroll/build.py --replay
 
 已有当前 worktree 的 Debug 生产对象时可以加 `--skip-build`。省略 `--replay` 只构建 app。回放取得共享资源锁后创建后台窗口，向该窗口投递带阶段的 AppKit 滚动事件。结果、各场景的滚动位置和单窗口截图输出到构建脚本打印的独立 `replay-*` 目录。脚本结束时验证签名，并打印带构建标识的独立 app 路径。可对该路径执行 `open -n` 打开新实例。
 
+回放先用普通滚动手势移到正文中段，再从正文内发起一次新手势，检查到达页边后继续拖动和随后的惯性都不会显示相邻 execution 的预览。
+
 [ThreadConversation](../../app/macos/Sources/Shared/PluginUI/Conversation/ThreadConversation.swift) 从执行索引选择当前页和相邻历史页，并根据两条记录在目录中的先后决定垂直翻页方向。[HarnessMessageTimeline](../../app/macos/Sources/Shared/PluginUI/Conversation/ThreadTimeline.swift) 按创建时间升序渲染，使用 [NativeScrollView](../../app/macos/Sources/Shared/PluginUI/Design/NativeScrollView.swift) 管理滚动。预览把五条示例交给产品的 ThreadConversation、ThreadDetailTurn 和 NativeMarkdownView。手势识别、目标标题与切换均由产品阅读组件提供。此目录只提供内存数据、独立窗口和回放驱动。
 
 ## Super Thread 关联执行回放

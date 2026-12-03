@@ -20,34 +20,25 @@ import (
 
 const ledgerSchemaVersion = 2
 
-type LedgerOptions struct {
-	WriteSnapshot func(context.Context, string, []byte) error
-	Now           func() time.Time
-	FlushDebounce time.Duration
-}
-
 // TelemetryLedger is scoped by composition to one Harness and one private file.
 // Neither samples nor persisted facts contain a provider identity; only the
 // owning Harness resolves native model names and opaque attribution keys.
 type TelemetryLedger struct {
-	Path          string
-	mu            sync.Mutex
-	windows       []ledgerWindow
-	recentIDs     []string
-	recentSet     map[string]struct{}
-	pending       []pendingUsage
-	pendingSet    map[string]struct{}
-	pendingBytes  int
-	dirty         bool
-	disposed      bool
-	timer         *time.Timer
-	timerVersion  uint64
-	flushGate     chan struct{}
-	closeDone     chan struct{}
-	closeErr      error
-	writeSnapshot func(context.Context, string, []byte) error
-	now           func() time.Time
-	debounce      time.Duration
+	Path         string
+	mu           sync.Mutex
+	windows      []ledgerWindow
+	recentIDs    []string
+	recentSet    map[string]struct{}
+	pending      []pendingUsage
+	pendingSet   map[string]struct{}
+	pendingBytes int
+	dirty        bool
+	disposed     bool
+	timer        *time.Timer
+	timerVersion uint64
+	flushGate    chan struct{}
+	closeDone    chan struct{}
+	closeErr     error
 }
 
 var _ plugin.TelemetryLedger = (*TelemetryLedger)(nil)
@@ -60,29 +51,11 @@ type ledgerPersistedSnapshot struct {
 	PendingExecutionSamples []pendingUsage `json:"pendingExecutionSamples"`
 }
 
-func OpenTelemetryLedger(path string, options LedgerOptions) (*TelemetryLedger, error) {
-	if options.Now == nil {
-		options.Now = time.Now
-	}
-	if options.FlushDebounce <= 0 {
-		options.FlushDebounce = 15 * time.Second
-	}
-	if options.WriteSnapshot == nil {
-		options.WriteSnapshot = func(ctx context.Context, path string, data []byte) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-				return err
-			}
-			return profile.AtomicWrite(path, data)
-		}
-	}
+func OpenTelemetryLedger(path string) *TelemetryLedger {
 	ledger := &TelemetryLedger{
 		Path: path, windows: []ledgerWindow{}, recentIDs: []string{}, pending: []pendingUsage{},
 		recentSet: make(map[string]struct{}), pendingSet: make(map[string]struct{}),
-		flushGate: make(chan struct{}, 1), now: options.Now, debounce: options.FlushDebounce,
-		writeSnapshot: options.WriteSnapshot,
+		flushGate: make(chan struct{}, 1),
 	}
 	ledger.flushGate <- struct{}{}
 	if snapshot, err := loadLedgerSnapshot(path); err == nil {
@@ -92,7 +65,7 @@ func OpenTelemetryLedger(path string, options LedgerOptions) (*TelemetryLedger, 
 	} else if !errors.Is(err, os.ErrNotExist) {
 		// A malformed current-format ledger is quarantined rather than migrated or
 		// partially trusted. Quarantine failures must not prevent runtime startup.
-		_ = os.Rename(path, path+".corrupt-"+strconv.FormatInt(ledger.now().UnixMilli(), 10))
+		_ = os.Rename(path, path+".corrupt-"+strconv.FormatInt(time.Now().UnixMilli(), 10))
 	}
 	for _, id := range ledger.recentIDs {
 		ledger.recentSet[id] = struct{}{}
@@ -101,7 +74,7 @@ func OpenTelemetryLedger(path string, options LedgerOptions) (*TelemetryLedger, 
 		ledger.pendingSet[sample["sampleId"].(string)] = struct{}{}
 		ledger.pendingBytes += pendingUsageBytes(sample)
 	}
-	return ledger, nil
+	return ledger
 }
 
 func (l *TelemetryLedger) Record(ctx context.Context, raw json.RawMessage) error {
@@ -211,7 +184,7 @@ func (l *TelemetryLedger) Flush(ctx context.Context) error {
 		}
 		l.dirty = false
 		l.mu.Unlock()
-		if err := callLedgerWriter(ctx, l.writeSnapshot, l.Path, data); err != nil {
+		if err := writeLedgerSnapshot(ctx, l.Path, data); err != nil {
 			l.mu.Lock()
 			l.dirty = true
 			l.mu.Unlock()
@@ -423,7 +396,7 @@ func (l *TelemetryLedger) markDirtyLocked() {
 	l.dirty = true
 	l.clearTimerLocked()
 	version := l.timerVersion
-	l.timer = time.AfterFunc(l.debounce, func() {
+	l.timer = time.AfterFunc(15*time.Second, func() {
 		l.mu.Lock()
 		if l.disposed || version != l.timerVersion {
 			l.mu.Unlock()
@@ -608,10 +581,7 @@ func (l *TelemetryLedger) snapshotJSONLocked() ([]byte, error) {
 	if !valid {
 		recent = []string{}
 	}
-	generatedAt := float64(l.now().UnixMilli())
-	if !validTimestamp(generatedAt) {
-		generatedAt = float64(time.Now().UnixMilli())
-	}
+	generatedAt := float64(time.Now().UnixMilli())
 	snapshot := ledgerPersistedSnapshot{SchemaVersion: ledgerSchemaVersion, GeneratedAt: generatedAt, Windows: normalizeWindows(copied["windows"]), RecentSampleIDs: recent, PendingExecutionSamples: pending}
 	encoded, err = ledgerJSON(snapshot)
 	if err != nil {
@@ -661,11 +631,17 @@ func dropOldestLedgerCompleted(windows []ledgerWindow) bool {
 	return true
 }
 
-func callLedgerWriter(ctx context.Context, writer func(context.Context, string, []byte) error, path string, data []byte) (err error) {
+func writeLedgerSnapshot(ctx context.Context, path string, data []byte) (err error) {
 	defer func() {
 		if value := recover(); value != nil {
 			err = fmt.Errorf("Chief telemetry persistence panicked: %v", value)
 		}
 	}()
-	return writer(ctx, path, data)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	return profile.AtomicWrite(path, data)
 }
