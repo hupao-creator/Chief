@@ -24,13 +24,6 @@ def visit(replay, runtime, output):
     work = replay.workspace
     for folder in ("home", "bin", "tmp"):
         (work / folder).mkdir(mode=0o700)
-    histories = work / "home/.claude/projects/completion"
-    histories.mkdir(parents=True)
-    for folder in ("ordinary", "first/Work", "fresh/Work"):
-        (work / folder).mkdir(parents=True)
-    row = json.dumps({"cwd": str(work / "ordinary")}) + "\n"
-    for index in range(1023):
-        (histories / f"{index:04d}.jsonl").write_text(row)
     peer = work / "bin/claude"
     peer.write_bytes(b"#!" + os.fsencode(sys.executable) + b"\n" + (HERE / "peer.py").read_bytes())
     peer.chmod(0o700)
@@ -54,6 +47,9 @@ def visit(replay, runtime, output):
                 raise RuntimeError("Isolated Runtime did not start; see service.log")
             discovery = json.loads(descriptor.read_text())
             assert discovery["pid"] == proc.pid and Path(discovery["dataDir"]).resolve() == profile.resolve()
+            legacy = http.Client({**discovery, "protocolVersion": 11}, lambda **_: None)
+            directories = legacy.invoke("legacy-composer", "workspace:list-known-directories")
+            assert directories == [], f"Expected an empty directory list for protocol 11, got {directories!r}"
             client = http.Client(discovery, lambda **_: None)
             state = client.invoke("setup", "state:load")
             settings = state["settings"]
@@ -71,7 +67,7 @@ def visit(replay, runtime, output):
             assert wire[2]["response"]["updatedInput"]["answers"] == {"Choose one": "First option"}
             assert wire[2]["response"]["toolUseID"] == "fixture-question"
             assert wire[3]["response"] == {"behavior": "allow", "updatedInput": {"path": "/fixture/note"}, "toolUseID": "fixture-permission"}
-            for source in (work / "responses.json", work / "completion.json", work / "editor-history.json", work / "home/native-responses.jsonl", replay.root / "runtime-isolation.json"):
+            for source in (work / "responses.json", work / "agent-input.json", work / "editor-history.json", work / "home/native-responses.jsonl", replay.root / "runtime-isolation.json"):
                 shutil.copyfile(source, output / source.name)
         finally:
             if proc.poll() is None:
@@ -91,7 +87,7 @@ def main():
                               configuration=options.configuration)
         try:
             composer = ROOT / "demos/moku-panel-transition"
-            replay.compile([HERE / "Replay.swift", HERE / "MentionReplay.swift", HERE / "EditorHistoryReplay.swift",
+            replay.compile([HERE / "Replay.swift", HERE / "AgentInputReplay.swift", HERE / "EditorHistoryReplay.swift",
                             composer / "ReplaySendButton.swift", composer / "ReplayButtons.swift", composer / "ComposerDurabilityReplay.swift", composer / "ComposerTextLimitReplay.swift"])
             visit(replay, options.runtime.resolve(), options.output)
         finally:

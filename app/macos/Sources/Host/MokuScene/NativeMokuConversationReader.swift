@@ -10,7 +10,7 @@ struct NativeMokuConversationReader: View {
     let source: NativeMokuSceneState.ConversationSource
     let draft: NativeComposerDraft
     let limit: CGSize
-    let contentHeight: CGFloat
+    @Binding var contentHeight: CGFloat
     let rowHeight: CGFloat
     let scrollerStyle: NSScroller.Style
     let prepareWhileIdle: Bool
@@ -72,7 +72,10 @@ struct NativeMokuConversationReader: View {
         ZStack {
             if let reader {
                 NativeMokuConversation(presentation: presentation, owner: source.owner, readingSize: viewport,
-                                       maximumHeight: limit.height, interactive: visible)
+                                       maximumHeight: limit.height, interactive: visible,
+                                       reportHeight: { height in
+                                           if owns(reader, layout: layout) { contentHeight = height }
+                                       })
                     .onPreferenceChange(NativeMokuConversationAtLatestEnd.self) { fitted in
                         // Only this mounted reader can release its seat during a fold.
                         if fitted {

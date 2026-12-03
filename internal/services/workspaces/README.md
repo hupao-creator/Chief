@@ -2,7 +2,7 @@
 
 [manager.go](manager.go), [thread.go](thread.go) and [git.go](git.go) resolve thread execution directories, allocate temporary workspaces and own managed Git worktrees. [registry.go](registry.go) records ownership; [recovery.go](recovery.go) reconciles it on recovery. A base project directory and its managed execution worktree are distinct identities.
 
-With `worktree: false`, an absent `cwd` allocates a unique directory under the profile's `tmp-workspaces`; an explicit `cwd` must be an existing usable absolute directory. `worktree: true` requires an explicit committed Git checkout and creates an isolated worktree at detached HEAD under `.<repository>-chief-worktrees`. It does not create a branch. Callers execute in the returned execution directory, preserving the selected subdirectory when the base `cwd` is inside the repository.
+With `worktree: false`, an absent `cwd` allocates a unique directory under the profile's `tmp-workspaces`; an explicit `cwd` must be an existing usable absolute directory. If allocation or validation fails, Runtime returns the directory error before saving the Thread or submitting its first input. `worktree: true` requires an explicit committed Git checkout and creates an isolated worktree at detached HEAD under `.<repository>-chief-worktrees`. It does not create a branch. Callers execute in the returned execution directory, preserving the selected subdirectory when the base `cwd` is inside the repository.
 
 Previously owned worktrees in `.<repository>-mokusei-worktrees` retain their
 paths. They pass the same private staging, Git registration and persisted
@@ -15,8 +15,13 @@ An ordinary send or native session reopen validates the owning Thread, repositor
 private staging directory, checkout registration, metadata backlinks and filesystem
 identities. HEAD can become attached after initial admission. Inspection reads the
 current commit and symbolic ref without changing the checkout, index, refs or
-pending operation. The Harness receives the execution cwd and a note that the
-Agent is already working in the prepared worktree.
+pending operation. Each ownership snapshot uses one fresh Git worktree listing
+to locate the main checkout and verify the execution checkout’s unique
+registration. Admission and a later write grant each compare two independently
+collected snapshots. Advancing the durable proof or completing restart recovery
+requires a final check after the registry work. The Harness receives
+the execution cwd and a note that the Agent is already working in the prepared
+worktree.
 Creation and removal retain their detached-HEAD checks.
 
 Codex workspace-write turns can receive additional writable paths for the private

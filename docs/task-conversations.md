@@ -6,6 +6,8 @@ Click a task card in Overview to read its conversation. If the reader takes a mo
 
 During a live run, the reader keeps new replies in view while you're at the bottom. Scroll up to read earlier messages at your own pace. Scroll back to the bottom or click **Jump to latest** when it appears to follow new replies again.
 
+In a table, the shaded row across the top labels the columns. Scroll sideways over a wide table to see the columns beyond the edge of the page.
+
 Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available.
 
 A Codex task continues normally when a command returns binary data. You can follow the agent’s next step in the same conversation.
@@ -36,13 +38,13 @@ To stop the current run, click **Stop this thread**. The button shares the **Sen
 
 ## Send a follow-up or attachment
 
-When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. Press Return for a new line. Click **Send** when your follow-up is ready. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
+When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. You can type or paste `@` as part of your message. Press Return for a new line. Click **Send** when your follow-up is ready. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
 
 When the agent has switched branches in its task folder, send your next instruction here as usual. The same agent continues in that folder with your selected permissions. Chief keeps your edits and any Git operation in progress.
 
-In an agent follow-up, type `@` at the start of a word to find a known directory. Choose a result to add its folder above the draft, then keep typing where the `@` was. Press Escape to dismiss the suggestions.
-
 If a length message appears, shorten the text or split it across messages. Your draft stays in the box until you can send it.
+
+If a Claude run ends while you are sending a follow-up, Chief may tell you the message was not accepted. You can still read the run's original result. Review your draft and send it again in the same conversation to start a new run.
 
 Click **+** to attach files or point the agent to a folder on your Mac. Command-click to select several items together. Their names or image previews appear above your draft. Supported attachments vary by agent. If the agent rejects an attachment, remove it and try a supported type or describe it in text. You can return to finish an unsent draft after opening a different conversation.
 

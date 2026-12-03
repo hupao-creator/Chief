@@ -1262,12 +1262,10 @@ public final class NativeOverviewWorkspaceModel {
             else { projection = try workspace.harnessHost.overview(input: input, availableColumns: HarnessOverviewCapacity.maximumColumns); harnessCache[thread.id] = projection }
             let token = "agent:\(thread.id.string):\(ObjectIdentifier(projection))"
             snapshots[token] = .harness(projection)
-            let completed = NativeOverviewStatusFilter.completed.includes(thread)
             entries.append((thread.createdAt, entries.count, .init(id: thread.id.string,
                 columns: projection.envelope.footprint.columns, rows: projection.envelope.footprint.rows,
                 structureKey: projection.envelope.structureKey.string,
-                needsAttention: thread.observation.latestExecution?.status == .waitingForUser, presentationID: token,
-                completed: completed)))
+                needsAttention: thread.observation.latestExecution?.status == .waitingForUser, presentationID: token)))
         }
         for application in collection.applications {
             let entry = application.entry
@@ -1284,7 +1282,7 @@ public final class NativeOverviewWorkspaceModel {
             snapshots[token] = .application(plugin, projection)
             entries.append((entry.createdAt, entries.count, .init(id: entry.ref.threadID.string,
                 columns: projection.envelope.footprint.columns, rows: projection.envelope.footprint.rows,
-                structureKey: projection.envelope.structureKey.string, presentationID: token, completed: true)))
+                structureKey: projection.envelope.structureKey.string, presentationID: token)))
         }
         entries.sort { a, b in
             return a.created == b.created ? a.index < b.index : a.created < b.created
@@ -1343,7 +1341,7 @@ public final class NativeOverviewWorkspaceModel {
             for member in members { collectionSources[member.entry.ref] = card.id }
             let origin = entries.firstIndex { ids.contains($0.item.id) }!
             entries[origin].item = .init(id: card.id, columns: card.columns, rows: card.rows,
-                structureKey: "application-collection", presentationID: token, completed: true,
+                structureKey: "application-collection", presentationID: token,
                 providesCardSurface: plan.providesCardSurface)
             entries.removeAll { ids.contains($0.item.id) }
         }
@@ -1361,9 +1359,8 @@ public final class NativeOverviewWorkspaceModel {
         actions.append(.object(fields)); actions = Array(actions.suffix(20)); actionSequence += 1
     }
 
-    @discardableResult
-    private func publishContext() -> JSONValue? {
-        guard active else { return nil }
+    private func publishContext() {
+        guard active else { return }
         var fields: [JSONText: JSONValue] = [
             "overviewVisible": .bool(facts.overviewVisible), "mokuOpen": .bool(false), "settingsOpen": .bool(facts.settingsOpen),
             "selectedThread": facts.selectedThread?.json ?? .null, "followUpThread": facts.followUpThread?.json ?? .null,
@@ -1372,7 +1369,7 @@ public final class NativeOverviewWorkspaceModel {
             "selectedScope": (selectedFilter?.scope ?? selectedScope).nonEmpty.map(JSONValue.text) ?? .null,
             "filters": .array(filterContextFacts), "recentActions": .array(actions)]
         let factKey = JSONValue.array([.text(contextID), .object(fields), .integer(actionSequence)])
-        guard factKey != committedFacts else { return committedContext }
+        guard factKey != committedFacts else { return }
         committedFacts = factKey
         contextRevision += 1
         fields["contextId"] = .text(contextID); fields["revision"] = .integer(contextRevision)
@@ -1380,7 +1377,6 @@ public final class NativeOverviewWorkspaceModel {
         committedContext = context
         let previous = publication, client = workspace.client
         publication = Task { await previous?.value; try? await client.updateOverviewContext(context) }
-        return context
     }
 
     public func receiveFilter(_ request: JSONValue) {

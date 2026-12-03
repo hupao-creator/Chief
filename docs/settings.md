@@ -8,6 +8,14 @@ Settings opens on **Chief Agent**, with Overview blurred behind it. Close Settin
 
 If the panel stays open, check the message and complete any required choices. If a save error appears after the panel closes, reopen Settings and click **Retry saving**. If the saved settings changed elsewhere, choose **Keep my changes and retry** to apply your choices or **Discard draft and load latest settings** to use the saved ones.
 
+## Change your workspace preferences
+
+Open **Settings → General**. Changes take effect immediately. Chief remembers them the next time you open your workspace.
+
+- **Interface theme** starts on **Follow System**. Choose **Light** or **Dark** to give Chief its own appearance. You can see the change in Settings and Overview. Chief Bar, its conversation and the first-run setup keep their dark design.
+- **Vim navigation** starts off. Turn it on, close Settings and hold **⌘** in Overview to see numbers on the cards you can open. [Navigate with the keyboard](keyboard-navigation.md)
+- **Full-screen wallpaper** starts off. Turn it on to use the desktop picture from the display that contains Chief. If macOS asks for access to the picture’s folder, choose **Allow**. Close Settings and enter full screen to see the picture between the cards. Turning it off restores the plain background. [Use Overview in full screen](overview.md)
+
 ## Choose who coordinates and who can take tasks
 
 On the **Chief Agent** tab, choose the coordinating agent in the top row and at least one agent it can assign tasks to in the bottom row. Dashed lines connect Chief to the agents it can assign work to. Use **Chief Model** to choose the coordinating agent’s model. Before switching the coordinating agent, finish work that's running, waiting for a response, or waiting to send. Switching to a different agent starts a new Chief session. You can still read the saved messages from the previous agent by right-clicking Chief Bar in Overview.
@@ -44,9 +52,7 @@ When you choose **Erase and Restart**, Chief stops any running tasks before perm
 
 After Chief restarts, the first setup page opens. If Chief reports that another window is using this profile, quit the other copy and try again. If reset stops with an error, keep the error message and reopen Chief. It finishes a pending erase before opening the workspace.
 
-## Change appearance or language on your Mac
-
-To change Chief's appearance, open **System Settings → Appearance** on your Mac and choose **Light**, **Dark**, or **Auto**. You can see the change in Overview. The first-run setup panel, Settings, Chief Bar, and your conversation with Chief stay dark.
+## Change the interface language
 
 Chief uses Simplified Chinese when Chinese is first in your Mac's preferred languages. It uses English when English or any other language is first. To change the order, go to **System Settings → General → Language & Region** and check the labels in Chief after macOS applies the change.
 

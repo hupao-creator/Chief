@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"os"
@@ -57,22 +58,32 @@ func nativeCatalogRefreshed(path string, started time.Time) bool {
 
 // A different client version can overwrite the shared cache even when our
 // last enumeration is usable. Only a compatible write prompts a fresh read.
-func matchingNativeCatalogWrite(home, version string) time.Time {
+func matchingNativeCatalogStamp(home, version string) nativeCatalogStamp {
 	parsed := ceParseVersion(version)
 	if parsed == nil {
-		return time.Time{}
+		return nativeCatalogStamp{}
 	}
 	stamp := readNativeCatalogStamp(filepath.Join(home, "models_cache.json"))
 	if stamp.clientVersion != strings.Join(parsed.numbers[:], ".") {
-		return time.Time{}
+		return nativeCatalogStamp{}
 	}
-	return stamp.modifiedAt
+	return stamp
+}
+
+type nativeModelDigest [sha256.Size]byte
+
+// Hash the decoder's input directly so a catalog read never copies the full
+// models array only to discard it after computing its freshness signal.
+func (d *nativeModelDigest) UnmarshalJSON(raw []byte) error {
+	*d = sha256.Sum256(raw)
+	return nil
 }
 
 type nativeCatalogStamp struct {
 	clientVersion string
 	fetchedAt     time.Time
 	modifiedAt    time.Time
+	models        nativeModelDigest
 }
 
 func readNativeCatalogStamp(path string) nativeCatalogStamp {
@@ -91,8 +102,9 @@ func readNativeCatalogStamp(path string) nativeCatalogStamp {
 		return nativeCatalogStamp{}
 	}
 	var stamp struct {
-		FetchedAt     string `json:"fetched_at"`
-		ClientVersion string `json:"client_version"`
+		FetchedAt     string            `json:"fetched_at"`
+		ClientVersion string            `json:"client_version"`
+		Models        nativeModelDigest `json:"models"`
 	}
 	if json.NewDecoder(io.LimitReader(file, limit)).Decode(&stamp) != nil {
 		return nativeCatalogStamp{}
@@ -101,5 +113,7 @@ func readNativeCatalogStamp(path string) nativeCatalogStamp {
 	if err != nil {
 		return nativeCatalogStamp{}
 	}
-	return nativeCatalogStamp{clientVersion: stamp.ClientVersion, fetchedAt: at, modifiedAt: info.ModTime()}
+	// Only the native list response supplies model facts. This digest separates
+	// changes to the cached inventory from writes to the envelope or timestamp.
+	return nativeCatalogStamp{clientVersion: stamp.ClientVersion, fetchedAt: at, modifiedAt: info.ModTime(), models: stamp.Models}
 }

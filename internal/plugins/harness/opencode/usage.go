@@ -189,6 +189,7 @@ func (h *Harness) MokuMessageTelemetry(ctx context.Context, request plugin.Setti
 }
 
 func readTelemetry(ctx context.Context, opts Options) (_ Object, err error) {
+	opts.observationOnly = true
 	runtime, err := NewRuntime(ctx, opts)
 	if err != nil {
 		return nil, err

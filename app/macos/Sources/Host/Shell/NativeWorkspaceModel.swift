@@ -9,7 +9,7 @@ public final class NativeWorkspaceModel {
     public let client: RuntimeClient
     public let preferences: DesktopPreferences
     public private(set) var locale: DesktopLocale
-    var systemTheme: PluginTheme {
+    var effectiveTheme: PluginTheme {
         NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
     }
     public let plugins: NativePluginComposition
@@ -116,8 +116,6 @@ public final class NativeWorkspaceModel {
                 }
             }, loadInstallations: { [weak self] in
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installations")
-            }, installHarness: { [weak self] id in
-                guard let self else { throw CancellationError() }; _ = try await self.invoke("harness:install", args: [.text(id)])
             }, loadInstallation: { [weak self] id in
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installation", args: [.text(id)])
             })

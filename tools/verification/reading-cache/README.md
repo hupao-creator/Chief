@@ -1,0 +1,14 @@
+# Offline reading cache write replay
+
+The headless macOS replay measures [native reading cache publications](../../../app/macos/Sources/Core/README.md) on the filesystem hosting the temporary directory. It compiles the selected revision of ChiefCore and acquires the shared performance lease before compilation and sampling. Each invocation creates a separate profile and a fresh process. Use `--profile-root /path/to/mounted/volume` to select a different filesystem. It requires the local Xcode toolchain and Git history.
+
+```sh
+python3 -B tools/verification/reading-cache/run.py --revision BASE_COMMIT --output /tmp/cache-before.json
+python3 -B tools/verification/reading-cache/run.py --revision HEAD --output /tmp/cache-after.json
+```
+
+The fixture seeds a distributed version 1 JSON catalog with 58 synthetic thread records and nine application records. A subscribed reader receives a snapshot containing 158 history entries and one active answer. The serialized sizes approximate the retained development catalog (1.86 MB) and reader (1.31 MB); all IDs, text and values are synthetic. Eight mutation/patch pairs edit a thread near the front, middle or end of the catalog and append 256 ASCII characters to the active answer. Two edits change the length of an early title, shifting the suffix. Seven pairs publish through the 400 ms coalescing task; the last closes the client immediately. The peer and its wire identity are supplied locally. No app windows, model services or user profiles are involved.
+
+Each sample records the complete catalog and reading file lengths and the writer process’s macOS `proc_pid_rusage(RUSAGE_INFO_V4).ri_diskio_byteswritten` delta from just before mutation delivery through publication. Compare sums across identical workloads on the same filesystem. This counter includes kernel accounting for the process and can coalesce writes. File sizes measure the published payload. Neither quantity measures physical SSD writes or user-perceived latency. Each report includes source, collector and executable digests. The workload supplies comparative evidence without an absolute write budget.
+
+Every pair checks both v1 JSON envelopes, owner-only file modes and all stored records against expected values. An activity-only mutation and an equal-content snapshot provide separate controls. Reopening the client reads the final catalog and answer offline. A separate fence check supplies versioned and unversioned competing writes for one scope. A concurrent reader checks for complete published values while another store replaces a large entry. Separate large cache entries carry a custom extended attribute and a resource fork. On replacement, both entries must contain the new private v1 document and shed the seeded attribute. Transport handshake, power-loss injection and volume-specific clone fallback need their own evidence.

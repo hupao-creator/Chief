@@ -14,7 +14,6 @@ struct NativeComposerEditor: NSViewRepresentable {
     @Binding var selection: NSRange?
     @Binding var focused: Bool
     var focusRequest: FocusRequest?
-    var selectionRequest: NativeComposerSelectionRequest?
     var initialSelection: NSRange?
     var preservesSelection = false
     var focusEnabled: Bool
@@ -23,7 +22,7 @@ struct NativeComposerEditor: NSViewRepresentable {
     var spacing: CGFloat
     var showsScroller: Bool
     var onState: ((NativeComposerEditorState) -> Void)?
-    var onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
+    var onCommandReturn: (() -> Void)?
     var onTypingKey: ((NativeComposerTypingKey) -> Void)?
     var emphasizedInsertionPoint = false
     var onPaste: (([NSItemProvider], NSRange) -> Void)? = nil
@@ -71,7 +70,7 @@ struct NativeComposerEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let coordinator = context.coordinator
         // A render of the submitting scope can arrive after its focused editor
-        // moved. Its empty draft and completion requests belong to that old scope.
+        // moved. Its empty draft belongs to that old scope.
         if let source = coordinator.continuedFrom, draft === source { return }
         if coordinator.parent.draft !== draft {
             coordinator.updateEditorHold(enabled: false)
@@ -120,7 +119,7 @@ struct NativeComposerEditor: NSViewRepresentable {
         editor.isEditable = !unavailable
         editor.isSelectable = !unavailable
         // A remounted editor restores the draft before applying the caret saved
-        // by the previous surface. Completion requests below still take priority.
+        // by the previous surface.
         if let pending = coordinator.pendingSelection, !editor.hasMarkedText(), !preservesSelection || active {
             coordinator.pendingSelection = nil
             editor.setSelectedRange(coordinator.clamped(pending))
@@ -147,7 +146,6 @@ struct NativeComposerEditor: NSViewRepresentable {
         editor.emphasizedInsertionPoint = emphasizedInsertionPoint
         coordinator.updateEditorHold(enabled: active && onEditorHold != nil)
         scroll.hasVerticalScroller = showsScroller
-        coordinator.applySelectionRequest()
         if active { coordinator.applyFocusRequest() }
         // Availability can end editing. The focus binding reports AppKit's
         // responder and stays out of the acquisition path.
@@ -169,7 +167,6 @@ struct NativeComposerEditor: NSViewRepresentable {
         var pendingSelection: NSRange?
         var active: Bool?
         var suspendedSelection: (text: String, range: NSRange)?
-        private var lastRequest: UUID?
         private var appliedFocusRequest: FocusRequest?
         private var lastState: NativeComposerEditorState?
         private var publishScheduled = false
@@ -215,7 +212,6 @@ struct NativeComposerEditor: NSViewRepresentable {
         }
 
         func continueEditing(in draft: NativeComposerDraft) {
-            applySelectionRequest()
             continuedFrom = parent.draft
             continuedFrom?.editors.remove(self)
             parent.draft = draft
@@ -223,8 +219,8 @@ struct NativeComposerEditor: NSViewRepresentable {
             draft.editors.add(self)
             // The next native text event can precede SwiftUI's updateNSView.
             // Only its editable text is bound early. Actions need the new visit.
-            parent.selectionRequest = nil; parent.focusRequest = nil
-            parent.onKeyDown = nil; parent.onState = nil
+            parent.focusRequest = nil
+            parent.onCommandReturn = nil; parent.onState = nil
             parent.onEditorHold = nil
             updateEditorHold(enabled: false)
             lastState = nil
@@ -276,13 +272,6 @@ struct NativeComposerEditor: NSViewRepresentable {
             let location = min(max(0, range.location), length)
             return NSRange(location: location, length: min(max(0, range.length), length - location))
         }
-        func applySelectionRequest() {
-            guard let editor, !editor.hasMarkedText(),
-                  let request = parent.selectionRequest, request.id != lastRequest else { return }
-            lastRequest = request.id
-            editor.setSelectedRange(clamped(request.range))
-            if request.focus && parent.focusEnabled && !parent.unavailable { editor.window?.makeFirstResponder(editor) }
-        }
         func applyFocusRequest() {
             guard active == true, let editor, let window = editor.window,
                   let request = parent.focusRequest, request != appliedFocusRequest else { return }
@@ -305,7 +294,6 @@ struct NativeComposerEditor: NSViewRepresentable {
         func publish(synchronizeText: Bool = false, nativeEdit: Bool = false) {
             guard let editor, editor.operationDepth == 0 else { return }
             guard !updating else { schedulePublish(); return }
-            applySelectionRequest()
             let state = NativeComposerEditorState(text: editor.string, selection: editor.selectedRange(),
                 focused: editor.window?.firstResponder === editor, composing: editor.hasMarkedText())
             // Passive rerenders/focus reports must not overwrite a model update
@@ -325,26 +313,16 @@ struct NativeComposerEditor: NSViewRepresentable {
         func textDidBeginEditing(_ notification: Notification) { publish() }
         func textDidEndEditing(_ notification: Notification) { publish() }
         func handle(_ event: NSEvent) -> Bool {
-            guard !parent.unavailable, let editor, !editor.hasMarkedText() else { return false }
+            guard !parent.unavailable, let vim = parent.vim, let editor, !editor.hasMarkedText() else { return false }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            if modifiers == [.command], parent.vim != nil, [36, 76].contains(event.keyCode) {
+            if modifiers == [.command], [36, 76].contains(event.keyCode) {
                 guard !event.isARepeat else { return true }
+                guard let onCommandReturn = parent.onCommandReturn else { return false }
                 publish(synchronizeText: true)
-                return parent.onKeyDown?(.init(key: .enter, command: true)) ?? false
+                onCommandReturn()
+                return true
             }
-            guard modifiers.isEmpty else { return false }
-            let key: NativeComposerKeyEvent.Key
-            switch event.keyCode {
-            case 126: key = .up
-            case 125: key = .down
-            case 48: key = .tab
-            case 53: key = .escape
-            case 36, 76: key = .enter
-            default: return false
-            }
-            publish()
-            if parent.onKeyDown?(.init(key: key)) == true { return true }
-            if key == .escape, let vim = parent.vim {
+            if modifiers.isEmpty, event.keyCode == 53 {
                 vim.leaveComposer(in: editor.window)
                 return true
             }

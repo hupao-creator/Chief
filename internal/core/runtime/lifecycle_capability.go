@@ -109,9 +109,6 @@ func (l *lifecycleCapability) Subscribe(ctx context.Context, scope plugin.Lifecy
 }
 func (c *lifecycleConsumer) ID() string { return c.definition.ID }
 
-// Optional lifecycle control lets background runners pause new batches without
-// altering their durable inboxes, attempts or event acknowledgements.
-func (c *lifecycleConsumer) ServiceDraining() bool { return c.cap.runtime.serviceDrainPending() }
 func (c *lifecycleConsumer) Work() *plugin.LifecycleWork {
 	return c.work(c.cap.runtime.config.Store.Snapshot())
 }
@@ -174,7 +171,7 @@ func (c *lifecycleConsumer) Read(query plugin.LifecycleHistoryQuery) (plugin.Pag
 }
 
 func (c *lifecycleConsumer) Begin(ctx context.Context, ids []string) (plugin.LifecycleWork, error) {
-	release, err := c.cap.runtime.beginServiceAdmission(false)
+	release, err := c.cap.runtime.beginServiceAdmission()
 	if err != nil {
 		return plugin.LifecycleWork{}, err
 	}
@@ -228,7 +225,7 @@ func (c *lifecycleConsumer) assertEvents(snapshot store.Snapshot, ids []string) 
 	}
 	return nil
 }
-func (c *lifecycleConsumer) Subscribe(ctx context.Context, listener func(plugin.LifecycleNotification), observe *plugin.PrivateSessionRef) (func(), error) {
+func (c *lifecycleConsumer) Subscribe(ctx context.Context, listener func(), observe *plugin.PrivateSessionRef) (func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -266,7 +263,11 @@ func (c *lifecycleConsumer) Subscribe(ctx context.Context, listener func(plugin.
 			if err != nil {
 				return
 			}
-			notification := plugin.LifecycleNotification{Pending: pending, Work: c.work(snapshot)}
+			notification := struct {
+				Pending     []plugin.LifecycleEvent
+				Work        *plugin.LifecycleWork
+				Observation *model.PublicObservation
+			}{Pending: pending, Work: c.work(snapshot)}
 			if observe != nil {
 				var session plugin.PrivateSessionSnapshot
 				ok, e := snapshot.Get(privateSessionKey(observe.Owner, observe.SessionKey), &session)
@@ -282,7 +283,7 @@ func (c *lifecycleConsumer) Subscribe(ctx context.Context, listener func(plugin.
 				return
 			}
 			previous = raw
-			safeLifecycleCallback(func() { listener(notification) })
+			safeLifecycleCallback(listener)
 		}
 		publish()
 		for {

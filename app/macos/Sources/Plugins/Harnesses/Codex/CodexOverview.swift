@@ -4,15 +4,9 @@ import ChiefPluginAPI
 import ChiefPluginUI
 import SwiftUI
 
-public enum CodexOverviewStatus: String, Hashable, Sendable {
-    case running, attention, completed, failed, cancelled, idle
-}
-
 public struct CodexOverviewView: Hashable, Sendable {
     public let identity: ThreadCardIdentityView
     public let presentation: ThreadCardPresentation
-    public let status: CodexOverviewStatus
-    public let statusLabel: String
     public let pendingInteractionID: JSONText?
 }
 
@@ -25,16 +19,11 @@ public func projectCodexOverview(input: HarnessThreadInput, availableColumns: In
                                     hasVisibleInteraction: content.pendingInteractionID != nil) : nil
     let view = CodexOverviewView(identity: CodexCardAdapter.identity(content.identity, initialResponse: initial,
         initialResponseContent: content.initialResponseScope && content.hasAgentContent && input.thread.moku != true), presentation: presentation,
-                                status: content.status, statusLabel: content.statusLabel,
-                                pendingInteractionID: content.pendingInteractionID)
+        pendingInteractionID: content.pendingInteractionID)
     return HarnessOverviewProjection(footprint: HarnessOverviewFootprint(columns: presentation.size.cols, rows: presentation.size.rows),
                                      structureKey: JSONText(presentation.key), excerpt: content.identity.codexIdentity("excerpt"), view: view)
 }
 
-public func codexExecutionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-    let state = try CodexState(thread.sessionState, createdAt: thread.createdAt)
-    return CodexOverviewProjector.executionUsage(state: state.raw, executionID: executionID)
-}
 
 public struct CodexOverviewCard: View {
     public let input: HarnessThreadInput
@@ -78,7 +67,7 @@ public struct CodexOverviewCard: View {
     private var brandedIdentity: ThreadCardIdentityView {
         let value = projection.identity
         return ThreadCardIdentityView(title: value.title, providerStatus: value.providerStatus, state: value.state,
-            harness: ThreadCardHarnessBrand(brandKey: "codex", label: "Codex", logoSource: ""),
+            harness: ThreadCardHarnessBrand(label: "Codex", logoSource: ""),
             model: value.model.map { $0 == "未知模型" ? codexLocalized($0, locale: locale) : $0 },
             effort: value.effort, fastMode: value.fastMode, runtime: value.runtime, cwd: value.cwd,
             cwdName: value.cwdName, usesWorktree: value.usesWorktree, steer: value.steer,
@@ -193,8 +182,6 @@ struct CodexOverviewContent {
     let hasAgentContent: Bool
     let identity: JSONValue
     let card: JSONValue
-    let status: CodexOverviewStatus
-    let statusLabel: String
     let pendingInteractionID: JSONText?
 }
 
@@ -261,19 +248,11 @@ enum CodexOverviewProjector {
             let steer = codexTrim(followUp.raw["content"])
             if !steer.codeUnits.isEmpty { identity["steer"] = .string(steer) }
         }
-        let status = overviewStatus(turn)
         return CodexOverviewContent(initialResponseScope: state.initialResponseScope, hasAgentContent: agent != nil, identity: codexObject(identity),
             card: cardProjection(state: state, turn: turn, publicInteractions: publicInteractions),
-            status: status, statusLabel: statusLabel(status, turn: turn),
             pendingInteractionID: publicPending.map { $0.codexIdentity("id") })
     }
 
-    static func executionUsage(state: JSONValue, executionID: JSONText) -> HarnessExecutionTokenUsage? {
-        let turn = (state["turns"]?.arrayValue ?? []).last(where: { $0["executionId"] == .string(executionID) })
-        guard let part = cardUsage(turn?["usage"])?["parts"]?.arrayValue?.first,
-              let count = part["numericValue"]?.numberValue else { return nil }
-        return HarnessExecutionTokenUsage(value: part.codexIdentity("value"), count: count, suffix: part.codexIdentity("suffix"))
-    }
 
     static func overviewMessage(_ turns: [CodexTurn]) -> JSONValue? {
         overviewMessages(turns, limit: 1).first
@@ -430,28 +409,6 @@ enum CodexOverviewProjector {
             tool["name"] = .text("File"); tool["summary"] = .text(bounded(label))
         } else { tool["name"] = .text(bounded(label, limit: 48)) }
         return codexObject(tool)
-    }
-
-    private static func overviewStatus(_ turn: CodexTurn?) -> CodexOverviewStatus {
-        if turn?.interactions.contains(where: { $0.status == "pending" && $0.blocksTurn }) == true { return .attention }
-        switch turn?.status {
-        case "running", "waiting-input": return .running
-        case "failed": return .failed
-        case "interrupted": return .cancelled
-        case "completed": return .completed
-        default: return .idle
-        }
-    }
-
-    private static func statusLabel(_ status: CodexOverviewStatus, turn: CodexTurn?) -> String {
-        switch status {
-        case .attention: "需处理"
-        case .running: turn?.statusLabel.flatMap { $0.isEmpty ? nil : $0 } ?? "运行中"
-        case .completed: "已完成"
-        case .failed: "失败"
-        case .cancelled: "已取消"
-        case .idle: "空闲"
-        }
     }
 
     private static func singleLine(_ value: String) -> String {

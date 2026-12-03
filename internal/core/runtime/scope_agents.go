@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"path"
@@ -13,14 +12,11 @@ import (
 	"github.com/hupao-creator/Chief/internal/services/directorytag"
 )
 
-func (r *Runtime) refreshScopeAgents(ctx context.Context) {
-	if r.config.Applications == nil {
-		return
-	}
+func (r *Runtime) refreshScopeAgents() {
 	if host, ok := r.config.Applications.(interface {
-		RefreshScopeAgents(context.Context) error
+		RefreshScopeAgents() error
 	}); ok {
-		_ = host.RefreshScopeAgents(ctx)
+		_ = host.RefreshScopeAgents()
 	}
 }
 

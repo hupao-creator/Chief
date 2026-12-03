@@ -21,7 +21,6 @@ type NativeOptions struct {
 }
 type nativePending struct {
 	id                  any
-	method              string
 	params, interaction Map
 	timer               *time.Timer
 }
@@ -496,10 +495,7 @@ func (n *NativeSession) Interrupt(ctx context.Context) error {
 		}
 	}
 }
-func (n *NativeSession) Respond(ctx context.Context, id string, response Map) error {
-	return n.RespondExecution(ctx, "", id, response)
-}
-func (n *NativeSession) RespondExecution(ctx context.Context, executionID, id string, response Map) error {
+func (n *NativeSession) RespondExecution(executionID, id string, response Map) error {
 	n.mu.Lock()
 	if executionID != "" && n.executionID != executionID {
 		n.mu.Unlock()
@@ -510,7 +506,7 @@ func (n *NativeSession) RespondExecution(ctx context.Context, executionID, id st
 	if p == nil {
 		return errors.New("Codex interaction no longer pending")
 	}
-	result, resolution, err := EncodeInteractionResponse(p.method, p.params, p.interaction, response)
+	result, resolution, err := EncodeInteractionResponse(p.params, p.interaction, response)
 	if err != nil {
 		return err
 	}
@@ -911,7 +907,7 @@ func (n *NativeSession) request(method string, p Map, id any) {
 		}
 	}
 	key := str(interaction["id"])
-	pending := &nativePending{id: id, method: method, params: p, interaction: interaction}
+	pending := &nativePending{id: id, params: p, interaction: interaction}
 	n.mu.Lock()
 	if n.pending[key] != nil {
 		n.mu.Unlock()

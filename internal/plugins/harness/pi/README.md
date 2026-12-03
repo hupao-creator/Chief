@@ -22,8 +22,7 @@ Chief does not launch a Node renderer, bridge server, or
 separate JavaScript build for this adapter.
 
 The adapter implements `plugin.Harness`, `Forker`, `PromptCompleter`,
-`AvailabilityProbe`, `WorkspaceDiscoverer`, `ModelCatalogSource`,
-and static dispatch options. Installation of the external
+`AvailabilityProbe`, and static dispatch options. Installation of the external
 Pi CLI is manual through the native client's installation guide; this adapter
 does not implement `plugin.Installer` or launch an installation subprocess.
 

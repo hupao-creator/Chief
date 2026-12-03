@@ -64,7 +64,6 @@ import SwiftUI
         if shadow.shell != shadowRect {
             shadow.shell = shadowRect
             shadow.needsLayout = true
-            shadow.layoutSubtreeIfNeeded()
         }
         shadow.setRadius(hovered ? 17 : 13)
         materialSeat.frame = hosting.frame
@@ -72,7 +71,6 @@ import SwiftUI
         let frame = materialSeat.convert(shell, from: hosting)
         if materialHost.frame != frame {
             materialHost.frame = frame
-            materialHost.layoutSubtreeIfNeeded()
         }
         let rect = paintSeat.convertToLayer(paintSeat.convert(shell, from: hosting))
         tint.frame = rect

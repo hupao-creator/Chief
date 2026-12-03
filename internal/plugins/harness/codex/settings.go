@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -769,28 +770,32 @@ func (s *SettingsAPI) SnapshotExecution(ctx context.Context, request plugin.Sett
 	if !initial && normalized["useDefaultThreadSettings"] != false {
 		return nil, fmt.Errorf("Codex execution settings are not pinned")
 	}
-	var observed Map
-	if initial {
-		observed, err = s.catalog.LoadExecutionDefaults(ctx, request.Cwd, "")
-	} else {
-		observed, err = s.catalog.Load(ctx, request.Cwd, "")
-	}
+	entry, err := s.catalog.observe(ctx, request.Cwd, "", false, false)
 	if err != nil {
 		return nil, err
 	}
-	thread, err := executionThreadSettings(current, observed, initial)
+	thread, err := executionThreadSettings(current, entry, initial)
 	if err != nil {
 		return nil, err
 	}
-	if err = s.validate(ctx, thread, request.Cwd, "execution settings", true); err != nil {
+	if err = ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err = entry.validateReviewer(thread); err != nil {
 		return nil, err
 	}
 	return json.Marshal(Map{"useDefaultThreadSettings": false, "threadSettings": thread})
 }
 
-func executionThreadSettings(current, observed Map, initial bool) (Map, error) {
-	config, _ := csRecord(observed["configuration"])
-	models := ccModels(observed["models"])
+func executionThreadSettings(current Map, entry catalogEntry, initial bool) (Map, error) {
+	err := entry.modelsError
+	if initial {
+		err = errors.Join(entry.configurationError, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	config, models := entry.configuration, entry.models
 	configuredModel := csString(config["model"])
 	selectedID := csString(current["model"])
 	if selectedID == "" && initial {
@@ -885,23 +890,36 @@ func (s *SettingsAPI) validate(ctx context.Context, settings Map, cwd, label str
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	configured := csString(settings["executablePath"])
-	if settings["approvalsReviewer"] == "auto_review" {
-		supported, err := s.catalog.ProbeAutoReview(ctx, cwd, configured)
-		if err != nil {
-			return err
-		}
-		if !supported {
-			return fmt.Errorf("Codex approve-for-me is unavailable: target runtime does not support or forbids auto_review")
-		}
+	checkModels := !autoReviewOnly && csHasAny(settings, "model", "effort", "thinking", "serviceTier")
+	if settings["approvalsReviewer"] != "auto_review" && !checkModels {
+		return nil
 	}
-	if !autoReviewOnly && csHasAny(settings, "model", "effort", "thinking", "serviceTier") {
-		catalog, err := s.catalog.Load(ctx, cwd, configured)
-		if err != nil {
-			return err
-		}
-		_, err = ValidateModelSettings(ccModels(catalog["models"]), settings, label)
+	// Permission and model choices in one admission must refer to the same native source.
+	entry, err := s.catalog.observe(ctx, cwd, csString(settings["executablePath"]), false, false)
+	if err != nil {
 		return err
+	}
+	if err = entry.validateReviewer(settings); err != nil {
+		return err
+	}
+	if checkModels {
+		if entry.modelsError != nil {
+			return entry.modelsError
+		}
+		_, err = ValidateModelSettings(entry.models, settings, label)
+	}
+	return err
+}
+
+func (entry catalogEntry) validateReviewer(settings Map) error {
+	if settings["approvalsReviewer"] != "auto_review" {
+		return nil
+	}
+	if err := errors.Join(entry.configurationError, entry.autoReviewError); err != nil {
+		return err
+	}
+	if !entry.autoReview {
+		return errors.New("Codex approve-for-me is unavailable: target runtime does not support or forbids auto_review")
 	}
 	return nil
 }

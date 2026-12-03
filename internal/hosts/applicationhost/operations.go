@@ -110,9 +110,6 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 	if err := h.application(request.PluginID); err != nil {
 		return nil, err
 	}
-	if !validRecordID(request.RequestID) {
-		return nil, errors.New("application command requires a stable request ID")
-	}
 	definition, ok := h.commands[request.OperationID]
 	if !ok || definition.OwnerPluginID != request.PluginID {
 		return nil, fmt.Errorf("unknown application command: %s", request.OperationID)
@@ -128,11 +125,13 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 			return nil, errors.New("background command audience denied")
 		}
 	}
-	input, err := definition.Input.Validate(request.Input)
-	if err != nil {
-		return nil, err
+	// Periodic reconciliations run once with a fresh snapshot. The next cycle
+	// observes again, so only explicit retry identities need a saved result.
+	reconcile := owner != nil && batch == nil && request.RequestID == "" && definition.Audience.Background == "reconcile"
+	if !reconcile && !validRecordID(request.RequestID) {
+		return nil, errors.New("application command requires a stable request ID")
 	}
-	identity, err := fingerprint(request.PluginID, request.OperationID, input)
+	input, err := definition.Input.Validate(request.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -148,6 +147,16 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 		}
 		commandID = batch.ConsumerID + ":" + batch.BatchID + ":" + batch.InvocationID
 	}
+	var identity, receiptKey string
+	if reconcile {
+		commandID = source + ":" + newCommandID()
+	} else {
+		identity, err = fingerprint(request.PluginID, request.OperationID, input)
+		if err != nil {
+			return nil, err
+		}
+		receiptKey = "application-command-receipt:" + source + ":" + stableID(commandID, request.RequestID)
+	}
 	var result json.RawMessage
 	_, err = h.config.Store.Update(ctx, func(tx *store.Tx) error {
 		if settingsID != "" {
@@ -159,7 +168,6 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 				return err
 			}
 		}
-		receiptKey := "application-command-receipt:" + source + ":" + stableID(commandID, request.RequestID)
 		if batch != nil {
 			work, exists, e := tx.Work(batch.ConsumerID)
 			if e != nil {
@@ -169,17 +177,19 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 				return errors.New("background batch is no longer active")
 			}
 		}
-		var previous commandReceipt
-		hasPrevious, e := tx.Get(receiptKey, &previous)
-		if e != nil {
-			return e
-		}
-		if hasPrevious {
-			if previous.Fingerprint != identity {
-				return errors.New("application request ID reused with different input")
+		if receiptKey != "" {
+			var previous commandReceipt
+			hasPrevious, e := tx.Get(receiptKey, &previous)
+			if e != nil {
+				return e
 			}
-			result = model.CloneRaw(previous.Result)
-			return nil
+			if hasPrevious {
+				if previous.Fingerprint != identity {
+					return errors.New("application request ID reused with different input")
+				}
+				result = model.CloneRaw(previous.Result)
+				return nil
+			}
 		}
 		var batchReceipt *store.Receipt
 		if batch != nil {
@@ -224,7 +234,7 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 		reader.committedAt = committedAt
 		reader.commandID = commandID
 		reader.source = source
-		output, e := definition.Reduce(model.CloneRaw(input), plugin.TransactionContext{Owner: domainOwner(owner), Records: reader, Capabilities: h.snapshotCapabilities(snap, definition.Requires, reader.IssueScope), CommandID: commandID, CommittedAt: committedAt, AllocateID: func(localKey string) string { return stableID(commandID, localKey) }})
+		output, e := definition.Reduce(model.CloneRaw(input), plugin.TransactionContext{Owner: domainOwner(owner), Records: reader, Capabilities: h.snapshotCapabilities(snap, definition.Requires, reader.IssueScope), AllocateID: func(localKey string) string { return stableID(commandID, localKey) }})
 		if e != nil {
 			return e
 		}
@@ -235,14 +245,16 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 		if e = reader.flushEvents(); e != nil {
 			return e
 		}
-		receipt := commandReceipt{Fingerprint: identity, Result: output, CreatedAt: committedAt}
-		if batchReceipt != nil {
-			if e = tx.RecordReceipt(*batchReceipt, receipt); e != nil {
+		if receiptKey != "" {
+			receipt := commandReceipt{Fingerprint: identity, Result: output, CreatedAt: committedAt}
+			if batchReceipt != nil {
+				if e = tx.RecordReceipt(*batchReceipt, receipt); e != nil {
+					return e
+				}
+			}
+			if e = tx.Put(receiptKey, receipt); e != nil {
 				return e
 			}
-		}
-		if e = tx.Put(receiptKey, receipt); e != nil {
-			return e
 		}
 		result = model.CloneRaw(output)
 		return nil

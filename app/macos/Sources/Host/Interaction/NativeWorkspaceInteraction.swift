@@ -78,14 +78,14 @@ public extension NativeWorkspacePresentation {
                 "error": draft.error.map(JSONValue.text) ?? .null,
                 "composing": .bool(draft.composing), "conflicted": .bool(draft.conflicted),
                 "invalidField": draft.firstInvalidField.map(JSONValue.text) ?? .null,
-                "appearance": .text(workspace.systemTheme.rawValue), "locale": .text(workspace.locale.rawValue)
+                "appearance": .text(workspace.effectiveTheme.rawValue), "locale": .text(workspace.locale.rawValue)
             ])
         let handoffTimes = Dictionary(uniqueKeysWithValues: onboarding.handoffTimes.map {
             (JSONText($0.key.rawValue), JSONValue.integer($0.value))
         })
         return .object([
             "page": .text(interactionPage), "mounted": .bool(interactionReady && pageMounted),
-            "transitioning": .bool(openingCollectionMember || collectionPanel.transitioning || messageMotion.active || scene.flightActive || scene.settingsTransitioning
+            "transitioning": .bool(openingCollectionMember || collectionPanel.transitioning || messageMotion.active || scene.settingsTransitioning
                 || (onboarding.blocksWorkspace && onboarding.step == .landing)),
             "onboarding": .object(["step": .integer(onboarding.step.rawValue), "canContinue": .bool(onboarding.canAdvance),
                 "editorReady": .bool(onboarding.editorReady), "admitted": .bool(onboarding.admitted),

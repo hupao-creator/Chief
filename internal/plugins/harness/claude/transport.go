@@ -39,9 +39,9 @@ type TransportOptions struct {
 	SystemPrompt                                                                                          string
 	StructuredOutputSchema                                                                                map[string]any
 	ForkFromSessionID, ForkAtMessageID                                                                    string
-	NativeWorktreeName                                                                                    *string
-	ToolBridge                                                                                            *ToolBridge
-	OnEvent                                                                                               func(NativeEvent)
+
+	ToolBridge *ToolBridge
+	OnEvent    func(NativeEvent)
 }
 type NativeEvent struct {
 	ExecutionID    string
@@ -403,18 +403,9 @@ func buildArguments(o TransportOptions, directories map[string]bool, env, overla
 		native["disableAllHooks"] = true
 		native["autoMemoryEnabled"] = false
 	}
-	if o.NativeWorktreeName != nil && !o.Resume {
-		native["worktree"] = map[string]any{"baseRef": "head"}
-	}
 	if len(native) > 0 {
 		b, _ := json.Marshal(native)
 		args = append(args, "--settings", string(b))
-	}
-	if o.NativeWorktreeName != nil && !o.Resume {
-		args = append(args, "--worktree")
-		if *o.NativeWorktreeName != "" {
-			args = append(args, *o.NativeWorktreeName)
-		}
 	}
 	scopes := make([]string, 0, len(directories))
 	for d := range directories {

@@ -23,12 +23,10 @@ import ChiefSidecardBrowser
     @ObservationIgnored private var transitionTask: Task<Void, Never>?
     @ObservationIgnored private var handlers: [JSONText: [UUID: (SidecardIntent) -> Bool]] = [:]
     @ObservationIgnored private var retired = false
-    @ObservationIgnored private let onBack: () -> Void
-    init(thread: DemoThread, onBack: @escaping () -> Void) {
+    init(thread: DemoThread) {
         self.thread = try! HarnessThread(id: JSONText(thread.id), harnessID: "codex", revision: 0,
             sessionState: .null, observation: .init(latestExecution: try! .init(executionID: "demo-running-execution", status: .running, startedAt: 1793602800000)), cwd: "/demo/Chief", settings: .object([:]),
             createdAt: 0, updatedAt: 0, title: JSONText(thread.id), tags: [])
-        self.onBack = onBack
         for module in modules { sessions[module.descriptor.id] = try! module.makeSession(context: context(module.descriptor.id)) }
     }
     var cards: [NativeSidecardWorkspaceCard] {
@@ -93,7 +91,7 @@ import ChiefSidecardBrowser
                 let token = UUID(); self?.handlers[id, default: [:]][token] = handler
                 return { [weak self] in self?.handlers[id]?[token] = nil }
             }, send: { _ in .init(executionID: "demo-submitted") },
-            stageAttachments: { _ in [] }, discardAttachments: { _ in }, backToOverview: onBack)
+            stageAttachments: { _ in [] }, discardAttachments: { _ in })
     }
 }
 

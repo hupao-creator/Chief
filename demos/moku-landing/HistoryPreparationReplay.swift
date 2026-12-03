@@ -34,10 +34,9 @@ private struct HistoryHost: View {
 
     var body: some View {
         NativeMokuConversationReader(state: presentation.scene, presentation: presentation.moku,
-            source: source, draft: presentation.dockDraft, limit: demand.limit, contentHeight: height,
+            source: source, draft: presentation.dockDraft, limit: demand.limit, contentHeight: $height,
             rowHeight: 44, scrollerStyle: .overlay, prepareWhileIdle: demand.idle,
             visible: presentation.scene.conversation?.presented == true)
-            .onPreferenceChange(NativeMokuConversationHeightKey.self) { height = $0 }
     }
 }
 

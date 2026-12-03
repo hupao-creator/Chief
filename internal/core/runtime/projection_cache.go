@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/store"
@@ -131,6 +132,41 @@ func (r *Runtime) cachedThread(ctx context.Context, snapshot store.Snapshot, id 
 	}
 	r.threadCacheMu.Unlock()
 	return entry.record, nil
+}
+
+// OrdinaryThreadSummaries includes archived tasks for workspace hints and
+// preserves catalog order so equal update times retain their directory order.
+func (r *Runtime) OrdinaryThreadSummaries(ctx context.Context) ([]model.OrdinaryThreadSummary, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	snapshot := r.config.Store.Snapshot()
+	ids := threadCatalogOrder(snapshot)
+	summaries := make([]model.OrdinaryThreadSummary, 0, len(ids))
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		thread, err := r.cachedThread(ctx, snapshot, id)
+		if err != nil {
+			return nil, err
+		}
+		if thread.Moku || thread.MokuHistory {
+			continue
+		}
+		status := "idle"
+		if latest := thread.Observation.LatestExecution; latest != nil {
+			status = latest.Status
+		}
+		if background := thread.Observation.BackgroundWork; status == "completed" && background != nil && background.Status == "running" {
+			status = "waiting-for-background"
+		}
+		summaries = append(summaries, model.OrdinaryThreadSummary{
+			ID: thread.ID, Title: thread.Title, Cwd: thread.Cwd, UpdatedAt: thread.UpdatedAt,
+			Tags: slices.Clone(thread.Tags), Status: status, Archived: archived(&thread),
+		})
+	}
+	return summaries, nil
 }
 
 // Called under projectionMu, which orders whole-snapshot computation and cache

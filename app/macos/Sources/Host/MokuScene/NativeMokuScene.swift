@@ -7,19 +7,20 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
     private let dock: Dock
     private let settings: Settings
     private let closeSettings: () -> Void
+    @Environment(\.colorScheme) private var workspaceScheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var dockMounted: Bool
     @State private var visibilityGeneration = 0
     @State private var inkVisible: Bool
-    private var showsDock: Bool { state.dockRouteVisible && (!state.dockCovered || state.settingsOpen) }
+    private var showsDock: Bool { state.dockRouteVisible }
 
     public init(state: NativeMokuSceneState, @ViewBuilder outside: () -> Outside,
                 @ViewBuilder dock: () -> Dock,
                 onCloseSettings: (() -> Void)? = nil,
                 @ViewBuilder settings: () -> Settings) {
         self.state = state; self.outside = outside(); self.dock = dock(); self.settings = settings()
-        let visible = state.dockRouteVisible && (!state.dockCovered || state.settingsOpen)
+        let visible = state.dockRouteVisible
         _dockMounted = State(initialValue: visible)
         _inkVisible = State(initialValue: visible)
         self.closeSettings = onCloseSettings ?? { state.closeSettings() }
@@ -44,6 +45,7 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
                 if dockMounted || showsDock {
                     NativeMokuHorizontalTravel {
                         dock.environment(\.nativeMokuSettingsContent, AnyView(settings))
+                            .environment(\.nativeMokuSettingsColorScheme, workspaceScheme)
                     }
                     // The bridge forwards its environment into a separate hosting view.
                     // Resolve the Bar's colors there from the first frame.

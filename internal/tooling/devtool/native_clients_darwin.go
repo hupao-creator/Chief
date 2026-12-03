@@ -37,7 +37,7 @@ func nativeClientProcesses(ctx context.Context) ([]nativeClientProcess, error) {
 	// ps supplies numeric identities and the kernel's short executable name,
 	// never a command/argument string. Only native candidates need a full path
 	// lookup: unrelated programs may retain an unlinked executable image.
-	output, err := run(ctx, "", nil, "/bin/ps", "-axo", "pid=,uid=,ucomm=")
+	output, err := run(ctx, "", "/bin/ps", "-axo", "pid=,uid=,ucomm=")
 	if err != nil {
 		return nil, err
 	}

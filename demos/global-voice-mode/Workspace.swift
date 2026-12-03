@@ -95,7 +95,7 @@ struct DemoWorkspace: View {
                 Text("最近任务").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 Button { model.showTask(true) } label: {
                     HarnessThreadCard(identity: .init(title: Workspace.title,
-                        harness: .init(brandKey: "claude", label: "Claude", logoSource: model.harness.logoSource),
+                        harness: .init(label: "Claude", logoSource: model.harness.logoSource),
                         model: "Claude Sonnet", excerpt: Workspace.brief),
                         presentation: model.card, status: .init(kind: .completed, label: "已完成"),
                         emoji: "📝", harnessLogo: model.harness.logo(size: 12))

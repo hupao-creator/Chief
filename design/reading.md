@@ -166,7 +166,9 @@ suppression during selected-execution handoff.
 
 List state uses a 3:7 Sidecard-to-Report ratio; exact execution detail uses 5:5,
 subject to shared width/stacking constraints. HTML stays mounted, anchored left,
-and its viewport follows shell width continuously. A selected execution waits for
+and its viewport follows the Core Animation shell bounds through a display link
+while the column is moving. Closing the Report freezes the current viewport
+and the Sidecard aperture together. A selected execution waits for
 scoped content and Markdown readiness, then fades one retained host over 200ms.
 Hidden controls/accessibility cannot act. Streaming/retry does not replay the
 entrance; unavailable/error content admits as readable content.
@@ -181,6 +183,9 @@ related-card order. The displayed Thread locates its card after a contents
 selection or a follow-up. Cross-Thread releases recheck the destination
 through `report.relations`. A stale preview leaves the current reader in place.
 On release, the right-hand viewport turns and lands at the destination heading.
+The expanded Chief Bar stays anchored beneath that viewport through both
+directions of travel, including a change of source Thread. The destination
+reader must publish its exact input before Send or Stop can act on that run.
 The Report document stays mounted and Back returns to the related list.
 
 The Report visit owns the related list's prepared excerpts. An open related
@@ -221,6 +226,11 @@ The shell still fills the reader and the Sidecard aperture stays folded. Once
 the main document and heading are ready, the first body fades in at its
 prepared width while the main shell contracts and Execution unfolds from its
 launcher. Later toggles use the current selection and retained document.
+The Sidecard seat and rounded mask reverse from their displayed geometry.
+The main shell and document center use the same Core Animation curve. In wide
+Agent and Report Browser layouts, the divider handle follows the displayed
+main edge. A drag starts at the displayed Sidecard width once it reaches the
+320pt minimum. Dragging or resizing the workspace fits both panes immediately.
 
 When sending from the latest finished Agent execution, the displayed run owns
 its title, answer, work visibility and scroll anchor until its successor takes
@@ -235,9 +245,8 @@ before it. Subsequent runs follow the current conversation, including when a
 new catalog entry arrives ahead of its manifest row.
 
 On ordinary execution completion, the active Sidecard folds to its real launcher
-using the shared 380ms fold. Fold completion and destination-content readiness
-are independent gates; only when both finish does the 420ms downward page turn
-start. Late content keeps the old main reader visible with the Sidecard folded.
+using the shared 380ms fold. The current native fold completion and destination
+content readiness together release the 420ms downward page turn. Late content keeps the old main reader visible with the Sidecard folded.
 Outgoing width is retained; the incoming reader lays out at destination width.
 Handoff/execution identity fences cancellation, coverage, replacement and resize.
 These transitions do not request editor focus.

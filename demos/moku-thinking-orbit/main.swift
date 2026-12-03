@@ -38,8 +38,8 @@ enum ThinkingStudy: String, CaseIterable {
             count += character.unicodeScalars.count
             return count <= 56
         }.reversed()
-        return .init(text: String(tail), sourceText: source, sourceOffset: 0,
-                     segmentKey: "demo-\(segment)", options: .init(gaze: gaze))
+        return .init(text: String(tail), sourceText: source,
+                     segmentKey: "demo-\(segment)", gaze: gaze)
     }
     func next() {
         guard index < fragments.count else { streaming = false; return }
@@ -158,7 +158,7 @@ private struct ThinkingDemoView: View {
                     GeometryReader { geometry in
                         // Use the production layout directly: the scene's hit-test
                         // rectangle is intentionally not observable presentation state.
-                        let rect = NativeMokuCapsuleLayout.idleSurface(in: fixture.scene.dockViewport(in: geometry.size))
+                        let rect = NativeMokuCapsuleLayout.idleSurface(in: CGRect(origin: .zero, size: geometry.size))
                         ThinkingCapsuleReasoning(content: fixture.content,
                             presenting: fixture.role == .reasoning && !fixture.scene.inputOpen && !fixture.scene.inputLeaving,
                             motion: motion, capsuleSize: rect.size)

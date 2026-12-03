@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -276,20 +274,13 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		return e
 	}
 	h.mu.Lock()
-	var turn *Turn
 	if followup && current.Status != "running" {
 		h.mu.Unlock()
 		return errors.New("Claude execution ended before follow-up admission")
 	}
-	if followup {
-		turn = current
-		turn.addPrompt(r.Input, r.FollowUpRowID)
-	} else {
-		turn = h.state.NewTurn(r.ExecutionID, r.Input, settings)
-		h.parsers[r.ExecutionID] = newParser(settings.requestedPermissionMode())
-	}
-	index := len(turn.Prompts) - 1
 	if !followup {
+		h.state.NewTurn(r.ExecutionID, r.Input, settings)
+		h.parsers[r.ExecutionID] = newParser(settings.requestedPermissionMode())
 		executionCtx, executionCancel := context.WithCancel(h.ctx)
 		h.executionCancel = executionCancel
 		if h.bridge != nil {
@@ -298,27 +289,32 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 				return e
 			}
 		}
+		if e = h.commitLocked(sendCtx); e != nil {
+			h.mu.Unlock()
+			return e
+		}
 	}
 	goal := h.state.GoalPromptPending
 	transport := h.transport
-	if e = h.commitLocked(sendCtx); e != nil {
-		h.mu.Unlock()
-		return e
-	}
 	h.mu.Unlock()
 	input := withContext(r.Input, r.ContextEntries, goal)
 	priority := "now"
 	if followup {
 		priority = "next"
 	}
-	messageID, e := transport.SendWithAdmission(sendCtx, r.ExecutionID, input, priority, func(messageID string) error {
+	_, e = transport.SendWithAdmission(sendCtx, r.ExecutionID, input, priority, func(messageID string) error {
 		h.mu.Lock()
 		turn := h.state.Find(r.ExecutionID)
 		if turn == nil || turn.Status != "running" {
 			h.mu.Unlock()
 			return errors.New("Claude execution ended before input admission")
 		}
-		turn.checkpoint(index, messageID)
+		// A previous result may arrive while native settings are checked.
+		// Retain the follow-up only after its own boundary is reserved.
+		if followup {
+			turn.addPrompt(r.Input, r.FollowUpRowID)
+		}
+		turn.checkpoint(len(turn.Prompts)-1, messageID)
 		err := h.commitLocked(sendCtx)
 		h.mu.Unlock()
 		if err != nil {
@@ -330,12 +326,7 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		return nil
 	})
 	h.mu.Lock()
-	turn = h.state.Find(r.ExecutionID)
 	if e != nil {
-		if turn != nil {
-			turn.fail(e.Error())
-			turn.settle("failed", time.Now().UnixMilli(), h.state.background())
-		}
 		if h.executionCancel != nil {
 			h.executionCancel()
 			h.executionCancel = nil
@@ -347,12 +338,15 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		h.mu.Unlock()
 		_ = transport.Close()
 		h.mu.Lock()
+		// Close joins queued native callbacks. Supply a send failure only
+		// when none of them has already settled this execution.
+		if turn := h.state.Find(r.ExecutionID); turn != nil && turn.Status == "running" {
+			turn.fail(e.Error())
+			turn.settle("failed", time.Now().UnixMilli(), h.state.background())
+		}
 		commitErr := h.commitLocked(context.WithoutCancel(h.ctx))
 		h.mu.Unlock()
 		return errors.Join(e, commitErr)
-	}
-	if turn != nil {
-		turn.checkpoint(index, messageID)
 	}
 	h.state.PrimarySessionID = h.transportSession
 	h.state.PendingFork = nil
@@ -513,7 +507,7 @@ func (h *Handle) onEvent(e NativeEvent) {
 		parser.onUsage = h.recordUsage
 		parser.apply(h.state, turn, e.Frame, canonical)
 	}
-	if e.Outcome != "" && turn != nil {
+	if e.Outcome != "" && turn != nil && turn.Status == "running" {
 		if e.Error != "" {
 			turn.fail(e.Error)
 		}
@@ -1018,13 +1012,6 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 		return text, result.Outcome == "failed", nil
 	}
 }
-func (h *Harness) ModelCatalog(ctx context.Context, r plugin.SettingsRequest) (json.RawMessage, error) {
-	catalog, e := h.settings.load(ctx, "claude", r.Cwd, false)
-	if e != nil {
-		return nil, e
-	}
-	return catalogReferences(catalog)
-}
 func catalogReferences(c catalog) (json.RawMessage, error) {
 	models := []any{}
 	if str(c.CLI["status"]) == "available" {
@@ -1039,70 +1026,6 @@ func catalogReferences(c catalog) (json.RawMessage, error) {
 	}
 	return json.Marshal(map[string]any{"models": models})
 }
-func (h *Harness) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, error) {
-	_, env, e := h.resolveEnvironment(ctx)
-	if e != nil {
-		return nil, e
-	}
-	home, _ := os.UserHomeDir()
-	root := nonempty(env["CLAUDE_CONFIG_DIR"], filepath.Join(home, ".claude"))
-	found := map[string]bool{}
-	for _, path := range []string{filepath.Join(root, ".config.json"), filepath.Join(nonempty(env["CLAUDE_CONFIG_DIR"], home), ".claude.json")} {
-		data, e := os.ReadFile(path)
-		if e == nil {
-			var v map[string]any
-			if json.Unmarshal(data, &v) == nil {
-				for cwd := range obj(v["projects"]) {
-					found[cwd] = true
-				}
-			}
-		}
-	}
-	projects, e := os.ReadDir(filepath.Join(root, "projects"))
-	if e != nil && !errors.Is(e, os.ErrNotExist) {
-		return nil, e
-	}
-	for _, project := range projects {
-		if e = ctx.Err(); e != nil {
-			return nil, e
-		}
-		if !project.IsDir() {
-			continue
-		}
-		files, _ := os.ReadDir(filepath.Join(root, "projects", project.Name()))
-		for _, file := range files {
-			if file.IsDir() || !strings.HasSuffix(file.Name(), ".jsonl") {
-				continue
-			}
-			f, e := os.Open(filepath.Join(root, "projects", project.Name(), file.Name()))
-			if e != nil {
-				continue
-			}
-			scanner := bufio.NewScanner(f)
-			scanner.Buffer(make([]byte, 8192), 4*1024*1024)
-			count := 0
-			for scanner.Scan() {
-				if count++; count > 1000 {
-					break
-				}
-				var v map[string]any
-				if json.Unmarshal(scanner.Bytes(), &v) == nil {
-					if cwd := str(v["cwd"]); cwd != "" {
-						found[cwd] = true
-						break
-					}
-				}
-			}
-			f.Close()
-		}
-	}
-	out := []string{}
-	for cwd := range found {
-		out = append(out, cwd)
-	}
-	sort.Strings(out)
-	return out, nil
-}
 func (h *Harness) resolveEnvironment(ctx context.Context) (string, map[string]string, error) {
 	if h.host.Environment != nil {
 		e, err := h.host.Environment(ctx)
@@ -1115,17 +1038,6 @@ func (h *Harness) resolveEnvironment(ctx context.Context) (string, map[string]st
 		}
 	}
 	return "", e, nil
-}
-func (h *Harness) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
-	_, env, e := h.resolveEnvironment(ctx)
-	if e != nil {
-		return plugin.DirectoryPolicy{}, e
-	}
-	home, _ := os.UserHomeDir()
-	root := nonempty(env["CLAUDE_CONFIG_DIR"], filepath.Join(home, ".claude"))
-	return plugin.DirectoryPolicy{ExcludedRoots: []string{filepath.Join(root, "worktrees")}, Excludes: func(path string) bool {
-		return strings.Contains(filepath.ToSlash(filepath.Clean(path))+"/", "/.claude/worktrees/")
-	}}, nil
 }
 
 var _ plugin.Harness = (*Harness)(nil)

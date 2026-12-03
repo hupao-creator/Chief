@@ -43,7 +43,7 @@ func (r *Runtime) acquireVoice(ctx context.Context) (func(), error) {
 			return nil, err
 		}
 		previous := r.voice
-		if r.serviceDraining || r.mokuHarnessChanging || previous != nil && previous.ctx.Err() == nil {
+		if r.mokuHarnessChanging || previous != nil && previous.ctx.Err() == nil {
 			return nil, errors.New("global Voice Mode is busy or the service is restarting")
 		}
 		if previous == nil {

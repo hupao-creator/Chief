@@ -159,7 +159,7 @@ python3 demos/moku-landing/verify_header.py --bar-swipe --output .build/overview
 
 This scenario keeps the workspace at 1× throughout, including its first frame.
 It checks the empty Overview with folded input as well as the populated canvas.
-The replay posts AppKit events to the window. A right-click opens the conversation in Overview, and a Control-click opens it on Landing. The replay checks filter swipes, native tag scrolling, camera travel, the return of the conversation draft to Compose, and gesture ownership while the editor or Settings is open. The replay installs a historical reminder operation and checks that Bar gestures stay available. The results are in `overview-bar-swipe.json` and `landing-bar-swipe.json`.
+The replay posts AppKit events to the window. A right-click opens the conversation in Overview, and a Control-click opens it on Landing. The replay checks filter swipes, native tag scrolling, camera travel, the return of the conversation draft to Compose, and gesture ownership while the editor or Settings is open. The replay installs a historical reminder operation and checks that Bar gestures stay available. In cached history it pages both ways through a page containing only a task creation receipt. It checks that the page has navigation controls and no message or date label, and that an ordinary reply reading **Thread started** appears. The results are in `overview-bar-swipe.json` and `landing-bar-swipe.json`.
 
 The [live conversation replay](verify_conversation.py) uses the same production window with the real Runtime, SQLite, Codex CLI and an isolated loopback model peer. Build the current artifacts and choose a new evidence directory.
 
@@ -172,7 +172,7 @@ Run the same command with `--send-refresh` and a fresh output directory to exerc
 
 The first native visit of the layout and restart replay checks previously submitted messages and keyboard focus, types a Chinese message that wraps in the mounted editor, stages a PNG from disk and clicks Send. It observes the accepted text and filename, two consecutive Talk replies, and the unsent draft after closing and reopening. A second App and Runtime process reopen the same profile. Both visits compare ordered accessibility labels, individual dates and public content reads. Window screenshots show the resting bubbles and the transcript during a held left swipe in dark and light appearances. The replay checks the reading position and inspects the right edge for individual times. Closing the panel keeps its draft intact.
 
-The replay uses a 1100×800-point window and the application minimum of 860×600. Before sending, it measures the space above the date and below the last bubble in a short exchange with a started-task receipt at both sizes. Each visit then measures a longer exchange with one-line and four-line drafts in both windows. In the smaller window it scrolls the messages above the draft. The send and restart JSON receipts record the window margins, panel, list and editor heights, the attachment bubble’s height and the gaps for both a speaker change and consecutive replies. The `conversation-small-*.png` captures show the compact window with each draft. Text recognition checks that the latest reply and the draft’s last line are both visible in the four-line capture.
+The replay uses a 1100×800-point window and the application minimum of 860×600. After Chief starts a task, the replay checks its receipt in the Runtime page and the exact user and reply bubbles in the mounted conversation. Before sending, it measures the space above the date and below the last bubble in that short exchange at both sizes. Each visit then measures a longer exchange with one-line and four-line drafts in both windows. In the smaller window it scrolls the messages above the draft. The send and restart JSON receipts record the window margins, panel, list and editor heights, the attachment bubble’s height and the gaps for both a speaker change and consecutive replies. The `conversation-small-*.png` captures show the compact window with each draft. Text recognition checks that the latest reply and the draft’s last line are both visible in the four-line capture.
 
 The Bar swipe scenario also opens cached conversation pages in the production Dock. It crosses midnight and a 15-minute gap, captures the three centered date headings in `conversation-periods.png` and clicks both page controls. Inspect that capture for a continuous surface at the top of the composer and visible space below the final message. On the longer page it scrolls up, holds a left swipe and checks that the transcript stays in place and the right edge shows no individual times. The vertical reading position must hold both through the gesture and when the window becomes shorter. These replays use window-addressed AppKit events. Physical trackpad hardware and a remote model service have separate evidence boundaries.
 
@@ -224,7 +224,7 @@ Window captures show [Running below five folder tags](evidence/overview-left-fil
 [Completed for an Inbox tag](evidence/overview-left-filters/inbox-completed.png), and
 [Running after a swipe from the right edge in full screen](evidence/overview-left-filters/fullscreen-running.png).
 
-The Inbox portion checks both empty illustrations, their text, and the 195 × 85 pt
+The Inbox portion reads the centered empty captions and checks the whole window for conflicting status text. It checks both empty illustrations and the 195 × 85 pt
 image bounds and bowl alignment. It compares the completed card's model, excerpt,
 time since completion, usage, completion badge and vertical spacing in All statuses and
 Completed in English and Chinese. The fixtures use the production workspace with
@@ -362,9 +362,20 @@ same emoji ink as their unselected counterparts.
 `--rail-hover` mounts three Chinese semantic tags on a neutral gray
 background in an active, isolated window. The replay requests 60 Hz and
 retains every complete WindowServer frame delivered through hover,
-transfer and reversal. It tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
-CJK text width and checks truncation of a longer title. The captured
+transfer, reversal and selection changes. With the pointer over the canvas, it activates
+each mounted tag in turn and measures intermediate glass-edge positions on both the
+incoming and outgoing rows. It enters hover 8pt beyond the compact edge, selects a tag
+during its hover expansion, and clicks inside and outside a shrinking capsule. The
+outside click reaches the canvas and the visible title remains clickable beyond the
+compact endpoint. The replay tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
+CJK text width, reads both complete short titles, and checks the width cap for a longer title. During an opening and a closing
+the replay holds the main thread for 230ms. In each hold, WindowServer must deliver at least
+three distinct glass-edge positions and at least 8pt of travel in the requested direction.
+`rail-hover.json` records the hold intervals, edge samples and frame numbers. The captured
 intervals bound the observed transition without measuring hardware
-refresh rate. This option can run alongside `--header-glass` in one command.
+refresh rate. Both `--rail-hover` and `--tag-read` check the mounted process’s SwiftUI log between two replay markers.
+Both markers must arrive. Any skipped reentrant layout with a rail frame in the replay executable’s
+stack fails the check. `rail-layout-log.json` retains the markers, symbolicated callers and process ID.
+This option can run alongside `--header-glass` in one command.
 
 Run `python3 demos/moku-landing/verify_conversation.py --failure-resend --output .build/e2e/failure-resend` after building the production artifacts with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`. The private loopback peer fails two Chief turns. The mounted window clicks Resend in the compact Bar and conversation, checks that the button sits to the right of the reason at regular and minimum window sizes, captures both surfaces, then checks the successful Talk, restart, redaction and duplicate rejection.

@@ -2,7 +2,6 @@ package transport
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -11,7 +10,6 @@ import (
 	"reflect"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 )
@@ -58,11 +56,9 @@ type OverviewContext struct {
 	RecentActions   []OverviewAction `json:"recentActions"`
 }
 
-type overviewWireContext OverviewContext
-
 // JSON numbers such as 1.0 and 1e0 are valid integer revisions in the wire
 // protocol. Decode through float64, matching the original JSON number model.
-func (c *overviewWireContext) UnmarshalJSON(raw []byte) error {
+func (c *OverviewContext) UnmarshalJSON(raw []byte) error {
 	type plainContext OverviewContext
 	decoded := struct {
 		*plainContext
@@ -78,123 +74,52 @@ func (c *overviewWireContext) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-type OverviewSnapshot struct {
-	OverviewContext
-	ClientID string `json:"clientId"`
-}
-
-type OverviewSelection struct {
-	ClientID  string  `json:"clientId"`
-	ContextID string  `json:"contextId"`
-	Revision  int64   `json:"revision"`
-	Scope     *string `json:"scope,omitempty"`
-	Tag       *string `json:"tag"`
-}
-
-type OverviewRequest struct {
-	OverviewSelection
-	RequestID string `json:"requestId"`
-	ExpiresAt int64  `json:"expiresAt"`
-}
-
-type OverviewResult struct {
-	Status  string            `json:"status"`
-	Context *OverviewSnapshot `json:"context"`
-}
-
 type overviewAcknowledgement struct {
-	RequestID string              `json:"requestId"`
-	Status    string              `json:"status"`
-	Context   overviewWireContext `json:"context"`
+	RequestID string          `json:"requestId"`
+	Status    string          `json:"status"`
+	Context   OverviewContext `json:"context"`
 }
 
 type overviewClient struct {
-	deliver func(any) error
 	retired map[string]struct{}
 	context *OverviewContext
-	pending *overviewPending
 }
 
-type overviewPending struct {
-	request     OverviewRequest
-	context     context.Context
-	claimed     bool
-	timer       *time.Timer
-	cancelWatch func() bool
-	result      chan OverviewResult
-}
-
-type OverviewBroker struct {
+type overviewBroker struct {
 	mu      sync.Mutex
 	clients map[string]*overviewClient
-	order   []string
-	timeout time.Duration
-	stopped bool
 }
 
-func NewOverviewBroker(timeout time.Duration) *OverviewBroker {
-	return &OverviewBroker{clients: make(map[string]*overviewClient), timeout: timeout}
+func newOverviewBroker() *overviewBroker {
+	return &overviewBroker{clients: make(map[string]*overviewClient)}
 }
 
-func (b *OverviewBroker) Connect(deliver func(any) error) (string, error) {
+func (b *overviewBroker) Connect() (string, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.stopped {
-		return "", model.NewError("SERVICE_STOPPING", "Overview control is stopped")
-	}
 	id, err := overviewUUID()
 	if err != nil {
 		return "", err
 	}
-	b.clients[id] = &overviewClient{deliver: deliver, retired: make(map[string]struct{})}
-	b.order = append(b.order, id)
+	b.clients[id] = &overviewClient{retired: make(map[string]struct{})}
 	return id, nil
 }
 
-func (b *OverviewBroker) Disconnect(clientID string) {
+func (b *overviewBroker) Disconnect(clientID string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.disconnectLocked(clientID)
-}
-
-func (b *OverviewBroker) disconnectLocked(clientID string) {
-	client := b.clients[clientID]
-	if client == nil {
-		return
-	}
 	delete(b.clients, clientID)
-	b.order = slices.DeleteFunc(b.order, func(id string) bool { return id == clientID })
-	client.context = nil
-	b.finishLocked(clientID, client, client.pending, "unavailable")
 }
 
-func (b *OverviewBroker) Close() {
+func (b *overviewBroker) Close() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.stopped = true
-	for clientID := range b.clients {
-		b.disconnectLocked(clientID)
-	}
-}
-
-func (b *OverviewBroker) ReadClients(ctx context.Context) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	clients := make([]OverviewSnapshot, 0, len(b.clients))
-	for _, id := range b.order {
-		if snapshot := b.snapshotLocked(id); snapshot != nil {
-			clients = append(clients, *snapshot)
-		}
-	}
-	return clients, nil
+	clear(b.clients)
 }
 
 // Execute keeps transient presentation commands outside the business command
 // registry and its durable receipts.
-func (b *OverviewBroker) Execute(path string, raw json.RawMessage) (any, error) {
+func (b *overviewBroker) Execute(path string, raw json.RawMessage) (any, error) {
 	switch path {
 	case "/overview/context":
 		value, ok := overviewObject(raw, []string{"clientId", "context"}, nil)
@@ -202,50 +127,28 @@ func (b *OverviewBroker) Execute(path string, raw json.RawMessage) (any, error) 
 			return nil, model.NewError("INVALID_REQUEST", "Invalid overview context update")
 		}
 		var update struct {
-			ClientID string               `json:"clientId"`
-			Context  *overviewWireContext `json:"context"`
+			ClientID string           `json:"clientId"`
+			Context  *OverviewContext `json:"context"`
 		}
 		if err := json.Unmarshal(raw, &update); err != nil {
 			return nil, model.NewError("INVALID_REQUEST", "Invalid overview context update")
 		}
-		next := (*OverviewContext)(update.Context)
-		overviewNormalizeContext(next)
+		overviewNormalizeContext(update.Context)
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		client, err := b.requireClientLocked(update.ClientID)
 		if err != nil {
 			return nil, err
 		}
-		return nil, b.acceptContextLocked(update.ClientID, client, next)
+		return nil, client.acceptContext(update.Context)
 	case "/overview/claim":
 		value, ok := overviewObject(raw, []string{"clientId", "requestId"}, nil)
 		if !ok || !overviewString(value["clientId"], 1, 256) || !overviewString(value["requestId"], 1, 256) {
 			return nil, model.NewError("INVALID_REQUEST", "Invalid overview filter claim")
 		}
-		var claim struct {
-			ClientID  string `json:"clientId"`
-			RequestID string `json:"requestId"`
-		}
-		_ = json.Unmarshal(raw, &claim)
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		client := b.clients[claim.ClientID]
-		if client == nil || client.pending == nil || client.pending.request.RequestID != claim.RequestID || client.pending.claimed {
-			return false, nil
-		}
-		pending := client.pending
-		if time.Now().UnixMilli() >= pending.request.ExpiresAt || pending.context.Err() != nil {
-			b.finishLocked(claim.ClientID, client, pending, "unavailable")
-			return false, nil
-		}
-		context := client.context
-		request := pending.request
-		if context == nil || context.ContextID != request.ContextID || context.Revision != request.Revision || !overviewSelectable(context, request.Tag, request.Scope) {
-			b.finishLocked(claim.ClientID, client, pending, "stale")
-			return false, nil
-		}
-		pending.claimed = true
-		return true, nil
+		// Protocol 11 answers an unmatched claim with false. The runtime
+		// tracks published context and does not issue selection requests.
+		return false, nil
 	case "/overview/ack":
 		value, ok := overviewObject(raw, []string{"clientId", "acknowledgement"}, nil)
 		if !ok || !overviewString(value["clientId"], 1, 256) || !overviewValidAcknowledgement(value["acknowledgement"]) {
@@ -258,133 +161,16 @@ func (b *OverviewBroker) Execute(path string, raw json.RawMessage) (any, error) 
 		if err := json.Unmarshal(raw, &update); err != nil {
 			return nil, model.NewError("INVALID_REQUEST", "Invalid overview acknowledgement update")
 		}
-		overviewNormalizeContext((*OverviewContext)(&update.Acknowledgement.Context))
 		b.mu.Lock()
 		defer b.mu.Unlock()
-		client, err := b.requireClientLocked(update.ClientID)
-		if err != nil {
-			return nil, err
-		}
-		pending := client.pending
-		ack := update.Acknowledgement
-		if pending == nil || ack.RequestID != pending.request.RequestID {
-			return nil, nil
-		}
-		if pending.context.Err() != nil {
-			b.finishLocked(update.ClientID, client, pending, "unavailable")
-			return nil, nil
-		}
-		request, context := pending.request, (*OverviewContext)(&ack.Context)
-		if client.context == nil || context.ContextID != request.ContextID || client.context.ContextID != request.ContextID ||
-			context.Revision < request.Revision || context.Revision < client.context.Revision ||
-			(context.Revision == client.context.Revision && !reflect.DeepEqual(context, client.context)) {
-			b.finishLocked(update.ClientID, client, pending, "stale")
-			return nil, nil
-		}
-		if (ack.Status == "applied" || ack.Status == "unchanged") &&
-			(!pending.claimed || !overviewSameTag(context.SelectedTag, request.Tag) || !overviewSameScope(context.SelectedScope, request.Scope) ||
-				!overviewSelectable(context, request.Tag, request.Scope) ||
-				(ack.Status == "applied" && context.Revision <= request.Revision)) {
-			return nil, model.NewError("INVALID_REQUEST", "Overview acknowledgement does not confirm the requested filter")
-		}
-		if err := b.acceptContextLocked(update.ClientID, client, context); err != nil {
-			return nil, err
-		}
-		b.finishLocked(update.ClientID, client, pending, ack.Status)
-		return nil, nil
+		_, err := b.requireClientLocked(update.ClientID)
+		return nil, err
 	default:
 		return nil, model.NewError("UNKNOWN_COMMAND", "Unknown overview command")
 	}
 }
 
-func (b *OverviewBroker) SelectFilter(ctx context.Context, selection OverviewSelection) (OverviewResult, error) {
-	if err := ctx.Err(); err != nil {
-		return OverviewResult{}, err
-	}
-	if !overviewValidString(selection.ClientID, 1, 256) || !overviewValidString(selection.ContextID, 1, 256) ||
-		selection.Revision < 0 || selection.Revision > 9007199254740991 ||
-		(selection.Tag != nil && !overviewValidString(*selection.Tag, 1, 4096)) ||
-		(selection.Scope != nil && !overviewValidString(*selection.Scope, 1, 4096)) {
-		return OverviewResult{}, model.NewError("INVALID_REQUEST", "Invalid overview selection")
-	}
-	selection.Tag = overviewCloneString(selection.Tag)
-	selection.Scope = overviewCloneString(selection.Scope)
-	if selection.Tag == nil {
-		selection.Scope = nil
-	}
-	b.mu.Lock()
-	client := b.clients[selection.ClientID]
-	if client == nil || client.context == nil {
-		b.mu.Unlock()
-		return OverviewResult{Status: "unavailable"}, nil
-	}
-	clientContext := client.context
-	if clientContext.ContextID != selection.ContextID || clientContext.Revision != selection.Revision || !overviewSelectable(clientContext, selection.Tag, selection.Scope) {
-		result := OverviewResult{Status: "stale", Context: b.snapshotLocked(selection.ClientID)}
-		b.mu.Unlock()
-		return result, nil
-	}
-	b.finishLocked(selection.ClientID, client, client.pending, "stale")
-	id, err := overviewUUID()
-	if err != nil {
-		b.mu.Unlock()
-		return OverviewResult{}, err
-	}
-	pending := &overviewPending{
-		request: OverviewRequest{OverviewSelection: selection, RequestID: id, ExpiresAt: time.Now().Add(b.timeout).UnixMilli()},
-		context: ctx,
-		result:  make(chan OverviewResult, 1),
-	}
-	client.pending = pending
-	pending.timer = time.AfterFunc(b.timeout, func() {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.finishLocked(selection.ClientID, client, pending, "unavailable")
-	})
-	pending.cancelWatch = context.AfterFunc(ctx, func() {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.finishLocked(selection.ClientID, client, pending, "unavailable")
-	})
-	b.mu.Unlock()
-	if ctx.Err() != nil {
-		b.mu.Lock()
-		b.finishLocked(selection.ClientID, client, pending, "unavailable")
-		b.mu.Unlock()
-	} else if err := overviewDeliver(client.deliver, pending.request); err != nil {
-		b.mu.Lock()
-		b.finishLocked(selection.ClientID, client, pending, "unavailable")
-		b.mu.Unlock()
-	}
-	select {
-	case result := <-pending.result:
-		return result, nil
-	case <-ctx.Done():
-		b.mu.Lock()
-		b.finishLocked(selection.ClientID, client, pending, "unavailable")
-		b.mu.Unlock()
-		return <-pending.result, nil
-	}
-}
-
-func (b *OverviewBroker) finishLocked(clientID string, client *overviewClient, pending *overviewPending, status string) {
-	if pending == nil || client.pending != pending {
-		return
-	}
-	client.pending = nil
-	if pending.timer != nil {
-		pending.timer.Stop()
-	}
-	if pending.cancelWatch != nil {
-		pending.cancelWatch()
-	}
-	if pending.context.Err() != nil {
-		status = "unavailable"
-	}
-	pending.result <- OverviewResult{Status: status, Context: b.snapshotLocked(clientID)}
-}
-
-func (b *OverviewBroker) acceptContextLocked(clientID string, client *overviewClient, next *OverviewContext) error {
+func (client *overviewClient) acceptContext(next *OverviewContext) error {
 	previous := client.context
 	if next != nil {
 		if _, retired := client.retired[next.ContextID]; retired {
@@ -402,76 +188,15 @@ func (b *OverviewBroker) acceptContextLocked(clientID string, client *overviewCl
 		client.retired[previous.ContextID] = struct{}{}
 	}
 	client.context = next
-	if next == nil || (previous != nil && previous.ContextID != next.ContextID) {
-		b.finishLocked(clientID, client, client.pending, "unavailable")
-	}
 	return nil
 }
 
-func (b *OverviewBroker) requireClientLocked(clientID string) (*overviewClient, error) {
+func (b *overviewBroker) requireClientLocked(clientID string) (*overviewClient, error) {
 	client := b.clients[clientID]
 	if client == nil {
 		return nil, model.NewError("OVERVIEW_UNAVAILABLE", "Overview stream is no longer connected")
 	}
 	return client, nil
-}
-
-func (b *OverviewBroker) snapshotLocked(clientID string) *OverviewSnapshot {
-	client := b.clients[clientID]
-	if client == nil || client.context == nil {
-		return nil
-	}
-	// All state was validated at entry; a JSON copy preserves optional fields and
-	// isolates callers from mutable slices and pointers owned by the live client.
-	raw, _ := json.Marshal(client.context)
-	var copied OverviewContext
-	_ = json.Unmarshal(raw, &copied)
-	return &OverviewSnapshot{OverviewContext: copied, ClientID: clientID}
-}
-
-func overviewSelectable(context *OverviewContext, tag *string, scope *string) bool {
-	if tag == nil {
-		return true
-	}
-	for _, filter := range context.Filters {
-		if filter.Tag != *tag {
-			continue
-		}
-		if scope == nil || filter.Scope == *scope {
-			return true
-		}
-	}
-	return false
-}
-
-func overviewSameTag(left, right *string) bool {
-	return left == nil && right == nil || left != nil && right != nil && *left == *right
-}
-
-// overviewSameScope treats an unscoped request as legacy and accepts any
-// reported selection scope. A scoped request must be acknowledged with the
-// same scope so a same-named tag in another scope cannot satisfy it.
-func overviewSameScope(selected, requested *string) bool {
-	return requested == nil || selected != nil && *selected == *requested
-}
-
-func overviewCloneString(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	copy := *value
-	return &copy
-}
-
-func overviewDeliver(deliver func(any) error, request OverviewRequest) (err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("overview delivery failed: %v", recovered)
-		}
-	}()
-	// The receiver may modify the request. It must not mutate the pending claim.
-	request.Tag = overviewCloneString(request.Tag)
-	return deliver(request)
 }
 
 func overviewUUID() (string, error) {

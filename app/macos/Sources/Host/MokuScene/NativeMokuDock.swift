@@ -73,7 +73,7 @@ public struct NativeMokuDock: View {
     public var presentation: NativeMokuWorkspacePresentation?
     var overviewAllowsIdleReading: () -> Bool = { false }
     public var openExecution: ((ApplicationExecutionRef) -> Void)?
-    public var loadMentionDirectories: (() async throws -> [NativeComposerDirectory])?
+    @Environment(\.nativeMokuSettingsColorScheme) private var settingsColorScheme
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
@@ -97,11 +97,9 @@ public struct NativeMokuDock: View {
     @State private var layoutIsCompact = true
     @State private var settledDestination: NativeMokuHorizontalDestination?
     @State private var capsuleHeight: CGFloat = 58
-    @State private var completionHeight: CGFloat = 0
     @State private var focusGeneration: UUID?
     @State private var explicitFocusGeneration: UUID?
     @State private var focusRequest = 0
-    @State private var directoryMentions = NativeMokuDirectoryMentions()
     @State private var editorBottomInset: CGFloat = 29
     @State private var conversationContentHeight: CGFloat = 0
     @State private var windowExposed = false
@@ -123,7 +121,6 @@ public struct NativeMokuDock: View {
                 interaction: AnyView? = nil, interactionIsQuestion: Bool = false,
                 presentation: NativeMokuWorkspacePresentation? = nil, overviewAllowsIdleReading: @escaping () -> Bool = { false },
                 openExecution: ((ApplicationExecutionRef) -> Void)? = nil,
-                loadMentionDirectories: (() async throws -> [NativeComposerDirectory])? = nil,
                 onSend: @escaping (NativeComposerSubmission) async throws -> Void,
                 onSendConsumed: @escaping (NativeComposerSubmission) async -> Void = { _ in },
                 onCancel: @escaping () -> Void) {
@@ -139,7 +136,6 @@ public struct NativeMokuDock: View {
         self.presentation = presentation
         self.overviewAllowsIdleReading = overviewAllowsIdleReading
         self.openExecution = openExecution
-        self.loadMentionDirectories = loadMentionDirectories
     }
     private var retaining: Bool { state.inputLeaving || state.capsuleSealed }
     private var inputPresent: Bool {
@@ -170,7 +166,7 @@ public struct NativeMokuDock: View {
     }
     private var barMessage: NativeMokuTalkMessage? {
         if returningHarness { return nil }
-        guard threadID == nil, !state.inputOpen, interaction == nil, !state.flightActive, state.dockRouteVisible,
+        guard threadID == nil, !state.inputOpen, interaction == nil, state.dockRouteVisible,
               state.windowVisible, !disabled, !draft.submitting else { return nil }
         return state.talkPresentation.message
     }
@@ -258,7 +254,7 @@ public struct NativeMokuDock: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if displayedMessage == message { failureContentHeight = $0 } }
         } else if let dispatch = message.dispatch {
-            NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch), exchangesInBar: true)
+            NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 32)
                 .clipped()
@@ -287,7 +283,7 @@ public struct NativeMokuDock: View {
     }
     private var ordinaryOverviewDock: Bool {
         state.overviewVisible && !state.readingPanelVisible && !landing && threadID == nil && sidecardComposer == nil
-            && !state.dockCovered && !state.settingsOpen
+            && !state.dockCovered
             && state.talkReadingOrigin == nil && interaction == nil && displayedMessage == nil
     }
     private var overviewComposerAction: NativeOverviewComposerAction? {
@@ -307,7 +303,7 @@ public struct NativeMokuDock: View {
         (ordinaryOverviewDock && composerVisible) || hovered || stopFocused || stopAccessibilityFocused
     }
     private var composerRowHeight: CGFloat {
-        max(landing ? 76 : 58, capsuleHeight) + (completionVisible ? completionHeight : 0)
+        max(landing ? 76 : 58, capsuleHeight)
     }
     private func surfaceHeight(width: CGFloat) -> CGFloat {
         guard let message = barMessage else {
@@ -366,14 +362,6 @@ public struct NativeMokuDock: View {
         focusGeneration = generation
         focusRequest = state.nextComposerFocusKey()
     }
-    private var agentMentions: NativeMokuDirectoryMentions? {
-        guard threadID != nil, sidecardComposer == nil, loadMentionDirectories != nil else { return nil }
-        return directoryMentions
-    }
-    private var completionVisible: Bool { composerVisible && !retaining && agentMentions?.isOpen == true }
-    private var mentionsEnabled: Bool {
-        agentMentions != nil && state.dockRouteVisible && state.inputOpen && !disabled && !state.dockCovered && state.windowVisible && interaction == nil
-    }
     private var showsUnreadReply: Bool {
         guard let replyKey, !state.readReplies.contains(replyKey) else { return false }
         return (presentation?.sessionIdle ?? !running) && mode == .idle
@@ -409,12 +397,11 @@ public struct NativeMokuDock: View {
 
     public var body: some View {
         GeometryReader { geometry in
-            let viewport = state.dockViewport(in: geometry.size)
+            let viewport = CGRect(origin: .zero, size: geometry.size)
             // Keep the reading baseline; only the horizontal seat belongs to
             // the target execution column. Stacked layouts share its full width.
-            let requestedFrame = state.readingPanelVisible && threadID != nil && !state.settingsOpen
-                && executionPlacement?.threadID == threadID
-                ? executionPlacement?.frame(in: geometry.size.width) : nil
+            let requestedFrame = state.readingPanelVisible && !state.settingsOpen
+                ? executionPlacement?.frame(in: geometry.size.width, for: threadID) : nil
             let immediate = scenePhase != .active
             let readingSeat = state.readingPanelVisible || returningHarness
             let shellIsCompact = layoutIsCompact && (travelHost?.compactShellPresented ?? true)
@@ -558,7 +545,6 @@ public struct NativeMokuDock: View {
                 .mokuInk(value: interactionIsQuestion)
                 .mokuInk(value: presentation?.intervention?.identity)
             }
-            .coordinateSpace(name: "native-moku-dock")
             .overlay(alignment: .topLeading) {
                 // Local event monitors need an attached origin, not a hit area.
                 interactionMonitors(horizontalOffset: destination.offset).frame(width: 0, height: 0)
@@ -592,16 +578,12 @@ public struct NativeMokuDock: View {
             .onPreferenceChange(NativeSettingsPreferredHeightKey.self) { height in
                 settingsPreferredHeight = max(900, ceil(height))
             }
-            .onPreferenceChange(NativeMokuConversationHeightKey.self) { height in
-                if !state.settingsOpen { conversationContentHeight = min(height, maximumConversationHeight) }
-            }
             .onPreferenceChange(NativeSettingsHeaderScrollKey.self) { offset in
                 settingsHeaderScroll = offset
             }
             .onChange(of: HitLayout(surface: placedSurface, hitRects: hitRects), initial: true) { _, layout in
                 guard state.dockRouteVisible else {
                     state.dockHitRects = []
-                    state.dockMentionHitRect = nil
                     return
                 }
                 state.capsuleFrame = layout.surface
@@ -628,9 +610,6 @@ public struct NativeMokuDock: View {
         }
         .onChange(of: state.inputOpen, initial: true) { _, open in
             if open { state.retainDraft(draft) }
-        }
-        .onChange(of: ObjectIdentifier(draft)) { _, _ in
-            directoryMentions = NativeMokuDirectoryMentions()
         }
         .onChange(of: state.settingsOpen) { _, open in
             if open { state.retainDraft(draft) }
@@ -660,7 +639,6 @@ public struct NativeMokuDock: View {
         .onChange(of: state.dockRouteVisible) { _, visible in
             guard !visible else { return }
             state.dockHitRects = []
-            state.dockMentionHitRect = nil
             hoverTask?.cancel(); hoverTask = nil
         }
         .onChange(of: composerCanFocus) { _, available in
@@ -692,14 +670,10 @@ public struct NativeMokuDock: View {
             character.cancelOnboardingBlink()
             state.setTalkPresented(false)
             state.dockHitRects = []
-            state.dockMentionHitRect = nil
             if state.dockInteractionVisible { state.setDockInteractionVisible(false, question: false) }
             hoverTask?.cancel(); hoverTask = nil
             state.cancelComposerFocusRequest()
             focusGeneration = nil
-        }
-        .task(id: "\(state.composerGeneration):\(mentionsEnabled):\(mentionsEnabled && directoryMentions.wantsCandidates ? directoryMentions.completionVisit : 0)") {
-            await directoryMentions.load(enabled: mentionsEnabled, using: loadMentionDirectories)
         }
         // Keep the override local: a preferredColorScheme would also recolor
         // the containing workspace window and its other application surfaces.
@@ -719,15 +693,11 @@ public struct NativeMokuDock: View {
                 isInside: { point in
                     NativeMokuOutsideClick.isInside(point: CGPoint(x: point.x + horizontalOffset, y: point.y),
                         dockRects: state.dockHitRects)
-                        || state.dockMentionHitRect?.contains(point) == true
                 },
                 click: { event in
                     if state.overviewVisible, state.conversationOpen || visibleTalk != nil,
                        OverviewTagPointerPress.ownsPrimaryPress(event) { return }
-                    if state.inputPinnedOpen, agentMentions?.dismiss() == true {
-                        state.preserveInputForOwnedClick()
-                    }
-                    else if state.inputOpen || state.conversationOpen { state.dismissInputForOutsideClick() }
+                    if state.inputOpen || state.conversationOpen { state.dismissInputForOutsideClick() }
                     else { state.dismissTalk() }
                 })
         }
@@ -751,8 +721,8 @@ public struct NativeMokuDock: View {
             capsuleSize: CGSize(width: surface.width, height: rowHeight), cornerRadius: NativeMokuCapsuleLayout.cornerRadius,
             // Settings covers the Dock but keeps the face on screen in the page's
             // header, so its blink and expression keep their clock.
-            motion: scenePhase == .active && state.windowVisible && (!state.dockCovered || state.settingsOpen),
-            dark: true, immediateOrbit: threadID != nil)
+            motion: scenePhase == .active && state.windowVisible,
+            dark: !state.settingsFitted || settingsColorScheme == .dark, immediateOrbit: threadID != nil)
         return Color.clear
         .frame(width: sizesRow ? nil : surface.width, height: sizesRow ? nil : surface.height)
         .overlay(alignment: .bottom) {
@@ -803,31 +773,15 @@ public struct NativeMokuDock: View {
                 focusRevealedComposer(generation)
             }
         }
-        .onChange(of: completionVisible) { _, visible in
-            if !visible { state.dockMentionHitRect = nil }
-        }
         .overlay(alignment: .bottom) {
             if !state.dockCovered, interaction == nil, threadID == nil, !state.readingPanelVisible,
                let presentation, let source = NativeMokuSceneState.ConversationSource(presentation.workspace) {
                 NativeMokuConversationReader(state: state, presentation: presentation, source: source, draft: draft,
-                    limit: readerLimit, contentHeight: conversationContentHeight, rowHeight: rowHeight,
+                    limit: readerLimit, contentHeight: $conversationContentHeight, rowHeight: rowHeight,
                     scrollerStyle: talkScrollbarStyle,
                     prepareWhileIdle: canPrepareHistory && composerMounted,
                     visible: conversationVisible)
                     .environment(\.openURL, talkLinkAction)
-            }
-        }
-        .overlay(alignment: .top) {
-            if completionVisible, let agentMentions {
-                NativeMokuComposerCompletion(mentions: agentMentions, draft: draft,
-                    maxHeight: max(0, room - capsuleHeight - 12),
-                    onFrame: { state.dockMentionHitRect = completionVisible ? $0 : nil })
-                    .disabled((disabled && !offlineDraftEditing) || draft.clearing || draft.isDisposed)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { completionHeight = $0 }
-                    // Resolve the menu's target height once. The shell animates;
-                    // the editor and its persistent face share the bottom edge.
-                    .transaction { $0.animation = nil }
-                    .transition(.asymmetric(insertion: .opacity.animation(.mokuInk), removal: .identity))
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -857,6 +811,7 @@ public struct NativeMokuDock: View {
                         settingsContent.opacity(state.settingsExpanded ? 1 : 0)
                     }
                 }
+                    .environment(\.colorScheme, settingsColorScheme)
                     .frame(width: settingsFrame.width, height: settingsFrame.height)
                     .transaction(value: state.settingsFitted) { $0.animation = nil }
                     .disabled(state.settingsClosing)
@@ -901,7 +856,8 @@ public struct NativeMokuDock: View {
         }
         .background {
             if state.settingsOpen && travelHost?.view == nil {
-                NativeSettingsPanelBackground().opacity(state.settingsExpanded ? 1 : 0)
+                NativeSettingsPanelBackground().environment(\.colorScheme, settingsColorScheme)
+                    .opacity(state.settingsExpanded ? 1 : 0)
             }
         }.clipShape(NativeMokuCapsuleLayout.shape)
         // The native aperture clips the fading notice to the moving glass.
@@ -975,10 +931,9 @@ public struct NativeMokuDock: View {
         try? presentation?.workspace.plugins.harnesses.require(dispatch.harnessID)
     }
     private func composer(room: CGFloat, compact: Bool) -> some View {
-        let mentions = agentMentions
         // The ink reveal owns only automatic acquisition. An admitted
         // editor must accept clicks/Tab without a delayed update blurring it.
-        return NativeMokuComposerInput(draft: draft, cwd: cwd, disabled: disabled,
+        NativeMokuComposerInput(draft: draft, cwd: cwd, disabled: disabled,
             awaitingContinuation: sidecardComposer == nil && awaitingContinuation,
             targetsThread: threadID != nil, sidecardComposer: sidecardComposer,
             onEditorHold: composerVoiceStart,
@@ -994,18 +949,11 @@ public struct NativeMokuDock: View {
             retainedDirectories: retaining ? state.retainedDirectories : nil,
             running: running, onCancel: stopCurrentRun,
             overviewAction: overviewComposerAction,
-            selectionRequest: mentions?.selectionRequest,
             initialSelection: state.selectionForReopening(text: retaining ? state.retainedText : draft.text),
             onEditorStateChange: { editor in
-                guard state.ownsComposer(draft) else { return }
-                if state.inputOpen, editor.focused, !editor.composing,
-                   editor.text.utf16.elementsEqual(draft.text.utf16) {
-                    state.retainSelection(editor.selection, text: editor.text)
-                }
-                mentions?.update(editor)
-            },
-            onKeyDown: mentions.map { completion in
-                { state.ownsComposer(draft) && completion.handle($0, draft: draft) }
+                guard state.ownsComposer(draft), state.inputOpen, editor.focused, !editor.composing,
+                      editor.text.utf16.elementsEqual(draft.text.utf16) else { return }
+                state.retainSelection(editor.selection, text: editor.text)
             },
             onEditorSeatChange: state.ownsComposer(draft) && state.inputOpen ? { editorBottomInset = $0 } : nil,
             onSend: send)

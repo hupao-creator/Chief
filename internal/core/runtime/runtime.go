@@ -59,7 +59,6 @@ type Config struct {
 	Plugins            []model.RuntimePlugin
 	Diagnostic         func(string)
 	ProcessFactory     func(string) plugin.ApplicationProcessCapability
-	ExtraCapabilities  map[string]any
 	Workspaces         *workspaces.Manager
 	DisabledHarnesses  map[string]string
 	RefreshEnvironment func(context.Context) error
@@ -71,7 +70,6 @@ type Runtime struct {
 	mokuDeliveryMu            sync.Mutex
 	mokuDeliveryEpoch         string
 	serviceMu                 sync.Mutex
-	serviceDraining           bool
 	voice                     *voiceLease
 	serviceAdmissions         int
 	mokuHarnessChanging       bool
@@ -116,7 +114,7 @@ type Runtime struct {
 	applicationGeneration     uint64
 	publishedAppGeneration    uint64
 	listeners                 map[uint64]func(json.RawMessage)
-	threadListeners           map[uint64]func(model.ThreadRecord)
+	threadListeners           map[uint64]threadCommitListener
 	nextListener              uint64
 	stopStore                 func()
 	publisherDone             chan struct{}
@@ -149,7 +147,7 @@ func New(ctx context.Context, config Config) (*Runtime, error) {
 	r := &Runtime{dispatch: dispatchconfig.New(config.Store, config.DefaultCwd), config: config, ctx: lifetime, cancel: cancel, handles: map[string]*threadHandle{}, locks: map[string]*threadCommandLock{}, listeners: map[uint64]func(json.RawMessage){}, publisherDone: make(chan struct{})}
 	r.configurationGate = make(chan struct{}, 1)
 	r.lifecycle = &lifecycleCapability{runtime: r, consumers: map[string]*lifecycleConsumer{}}
-	r.threadListeners = map[uint64]func(model.ThreadRecord){}
+	r.threadListeners = map[uint64]threadCommitListener{}
 	r.deleting = map[string]bool{}
 	r.sendClaims = map[string]map[*sendClaim]struct{}{}
 	r.generationCtx, r.generationCancel = context.WithCancel(lifetime)
@@ -273,13 +271,6 @@ func (r *Runtime) SetApplications(ctx context.Context, applications Applications
 	return nil
 }
 func (r *Runtime) SetMoku(moku Moku) { r.mu.Lock(); r.config.Moku = moku; r.mu.Unlock() }
-func (r *Runtime) Harnesses() map[string]plugin.Harness {
-	result := map[string]plugin.Harness{}
-	for id, h := range r.config.Harnesses {
-		result[id] = h
-	}
-	return result
-}
 func (r *Runtime) harnessIDs() []string {
 	ids := make([]string, 0, len(r.config.Harnesses))
 	for id := range r.config.Harnesses {
