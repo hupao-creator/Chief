@@ -187,12 +187,16 @@ struct OverviewRailSurface: NSViewRepresentable {
             let from = pressBounds.width
             let fromOpacity = (aperture.presentation() ?? aperture).opacity
             let width = fittedWidth
-            if !expanded, let onCollapsed {
+            let didCollapse = expanded ? nil : onCollapsed
+            clipGlassDuringMotion(animated)
+            if animated || didCollapse != nil {
                 let ticket = revision
-                // Keep the scroll viewport wide enough to show the retreating corner.
                 CATransaction.setCompletionBlock { [weak self] in
                     Task { @MainActor in
-                        if self?.revision == ticket { onCollapsed() }
+                        guard let self, self.revision == ticket else { return }
+                        self.clipGlassDuringMotion(false)
+                        // Keep the scroll viewport wide enough until its retreating corner settles.
+                        didCollapse?()
                     }
                 }
             }
@@ -211,6 +215,18 @@ struct OverviewRailSurface: NSViewRepresentable {
             transition(aperture, "bounds.size.width", from: from - diameter, to: target - diameter, animated: animated)
             aperture.opacity = expanded ? 1 : 0
             transition(aperture, "opacity", from: CGFloat(fromOpacity), to: CGFloat(aperture.opacity), animated: animated)
+        }
+
+        private func clipGlassDuringMotion(_ moving: Bool) {
+            // AppKit can install a hover highlight at its final width after the material
+            // was fitted. Clip it to the moving face, then restore the native rim at rest.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for face in [glass, selectedGlass] {
+                face.layer?.cornerRadius = moving ? diameter / 2 : 0
+                face.clipsToBounds = moving
+            }
+            CATransaction.commit()
         }
 
         private func fitGlass(_ host: NSView, to target: CGFloat, animated: Bool) {
