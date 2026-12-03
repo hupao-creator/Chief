@@ -648,10 +648,10 @@ them. The other display must never show the captured picture. Also test a
 desktop for which macOS supplies no readable still. Set a shareable picture from
 Desktop, Documents or Downloads on the test desktop. With file access already
 granted and the switch enabled, enter full-screen Overview in the workspace and Demo and compare the
-exposed canvas to that picture using only the full-screen action. Repeat after
+exposed canvas to the picture recorded on the window’s display **before** entry. macOS can report a different desktop URL once it changes Spaces. Repeat after
 re-entry and a workspace relaunch. A relaunched Demo starts with its switch off.
 Toggle it off and on from Settings while already in full screen. Close the panel after each change
-and compare the plain canvas and wallpaper in the same Space. Check that Overview shows no file selector.
+and compare the plain canvas and original desktop picture in the same Space. Repeat with the switch off when entering full screen and enable it there for the first time. Check that Overview shows no file selector.
 
 With a fresh test identity and an undecided folder permission, open Settings and enter and exit full
 screen with the switch off. Check that no permission request appears. Turn on Full-screen wallpaper

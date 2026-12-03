@@ -20,6 +20,7 @@ final class NativeDesktopWallpaperSession {
     private var source: Source?
     private var windowDisplay: CGDirectDisplayID?
     private let remembersAccess: Bool
+    @ObservationIgnored private var enabled = false
     @ObservationIgnored private var overviewVisible = false
     @ObservationIgnored private var load: Task<Void, Never>?
 
@@ -39,12 +40,18 @@ final class NativeDesktopWallpaperSession {
         loadIfNeeded()
     }
 
-    // Open the actual file when Settings enables the feature. The system can ask
-    // for access here even while the window is on the ordinary desktop.
-    func requestAccess(on screen: NSScreen?) {
-        end()
-        guard let screen, let display = screen.cgDirectDisplayID, let url = desktopURL(for: screen) else { return }
-        read(url, on: display, for: nil)
+    func setEnabled(_ enabled: Bool, in window: NSWindow?) {
+        self.enabled = enabled
+        cancelRead()
+        guard enabled, let window else { return }
+        if window.styleMask.contains(.fullScreen) {
+            // The full-screen Space can report a different picture. Keep using
+            // the original desktop captured at entry, including after an off/on toggle.
+            if source == nil { begin(on: window.screen, enabled: true) }
+            loadIfNeeded(requestAccess: true)
+        } else if let screen = window.screen, let display = screen.cgDirectDisplayID, let url = desktopURL(for: screen) {
+            read(url, on: display, for: nil)
+        }
     }
 
     private func desktopURL(for screen: NSScreen) -> URL? {
@@ -53,8 +60,9 @@ final class NativeDesktopWallpaperSession {
         return url
     }
 
-    func begin(on screen: NSScreen?, requestAccess: Bool = false) {
+    func begin(on screen: NSScreen?, enabled: Bool) {
         end()
+        self.enabled = enabled
         updateDisplay(screen)
         guard let screen, let windowDisplay, let url = desktopURL(for: screen) else { return }
         let options = NSWorkspace.shared.desktopImageOptions(for: screen)
@@ -65,11 +73,11 @@ final class NativeDesktopWallpaperSession {
             scaling: scaling ?? .scaleProportionallyUpOrDown,
             clips: (options?[.allowClipping] as? NSNumber)?.boolValue ?? false,
             fill: (options?[.fillColor] as? NSColor)?.usingColorSpace(.sRGB).map(Color.init(nsColor:)))
-        loadIfNeeded(requestAccess: requestAccess)
+        loadIfNeeded()
     }
 
     private func loadIfNeeded(requestAccess: Bool = false) {
-        guard overviewVisible || requestAccess, load == nil, let source, source.display == windowDisplay else { return }
+        guard enabled, overviewVisible || requestAccess, load == nil, let source, source.display == windowDisplay else { return }
         read(source.url, on: source.display, for: source)
     }
 
@@ -88,10 +96,14 @@ final class NativeDesktopWallpaperSession {
         }
     }
 
-    func end() {
+    private func cancelRead() {
         load?.cancel()
         load = nil
         image = nil
+    }
+
+    func end() {
+        cancelRead()
         source = nil
     }
 }

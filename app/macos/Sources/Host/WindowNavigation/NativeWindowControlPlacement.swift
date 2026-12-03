@@ -78,12 +78,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         func setWallpaperEnabled(_ enabled: Bool) {
             guard wallpaperEnabled != enabled else { return }
             wallpaperEnabled = enabled
-            guard enabled, let window = observedWindow else { wallpaper.end(); return }
-            if window.styleMask.contains(.fullScreen) {
-                wallpaper.begin(on: window.screen, requestAccess: true)
-            } else {
-                wallpaper.requestAccess(on: window.screen)
-            }
+            wallpaper.setEnabled(enabled, in: observedWindow)
         }
 
         required init?(coder: NSCoder) { nil }
@@ -96,7 +91,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
             guard let window else { return }
             attached = true
             observedWindow = window
-            if wallpaperEnabled && window.styleMask.contains(.fullScreen) { wallpaper.begin(on: window.screen) }
+            if window.styleMask.contains(.fullScreen) { wallpaper.begin(on: window.screen, enabled: wallpaperEnabled) }
             NativeWindowControlPlacement.placements.setObject(self, forKey: window)
             for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
                          NSWindow.didBecomeKeyNotification, NSWindow.didDeminiaturizeNotification,
@@ -139,7 +134,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         @objc private func windowChanged(_ notification: Notification) {
             switch notification.name {
             case NSWindow.willEnterFullScreenNotification:
-                if wallpaperEnabled { wallpaper.begin(on: observedWindow?.screen) }
+                wallpaper.begin(on: observedWindow?.screen, enabled: wallpaperEnabled)
                 hideBackdrop()
             case NSWindow.didExitFullScreenNotification:
                 wallpaper.end()

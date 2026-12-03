@@ -35,11 +35,11 @@ In native full screen, the window fills the safe areas with sRGB `#E9E7DF` in li
 appearance or `#20211F` in dark appearance. The workspace and demo show this base by default. General’s full-screen wallpaper switch enables the display’s picture in Overview. Readers, Settings, the Chief
 conversation and startup use their own presentation over the solid base.
 
-Turning the switch on in a window opens the current picture without decoding it, so macOS can request folder access immediately. Enabling it while already in full screen reads the picture for that session. Disabling cancels work and clears the image. With the switch off the window does not query or open the desktop picture.
+Turning the switch on in a window opens the current picture without decoding it, so macOS can request folder access immediately. Enabling it while already in full screen reads the picture for that session. Disabling cancels work and clears the image. While the switch is off it retains only the system-provided source metadata during full screen. No image file or bookmark is opened.
 
-With wallpaper enabled, on `willEnterFullScreen` the attached window supplies its screen to
+On `willEnterFullScreen` the attached window supplies its screen to
 `NSWorkspace.desktopImageURL(for:)` and `desktopImageOptions(for:)` before macOS
-switches Spaces. The first request from a visible Overview on the source display
+switches Spaces. The same locator survives disabling and re-enabling in that Space. With the switch on, the first request from a visible Overview on the source display
 starts the decode unless enabling the switch already started it in this session. macOS mediates
 access to files in Desktop, Documents and Downloads. The workspace can also use
 a matching read-only security-scoped bookmark for that display. A moved bookmark
