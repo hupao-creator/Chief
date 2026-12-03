@@ -4051,7 +4051,7 @@ private final class WheelSample: NSEvent {
         }
         try await pressKey("\u{F702}", code: 123, in: window)
         let keyboardOffset = camera.scrollOffset
-        guard keyboardOffset == atEnd - NativeOverviewLayout.columnPitch else {
+        guard keyboardOffset == atEnd - NativeOverviewLayout.metrics.columnPitch else {
             throw ReplayError("A focused card did not scroll one column left, offset=\(keyboardOffset)")
         }
         try await pressKey("\u{F703}", code: 124, in: window)

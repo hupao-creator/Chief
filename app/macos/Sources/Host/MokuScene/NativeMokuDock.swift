@@ -942,12 +942,11 @@ public struct NativeMokuDock: View {
     private func escapeInput() {
         guard state.ownsComposer(draft) else { return }
         if state.inputPinnedOpen {
-            // Editor key handling arrives after IME/completion, but AppKit can
+            // Editor key handling arrives after IME composition, but AppKit can
             // still address an anchor while a native transient owns Escape.
             guard let window = NSApp.currentEvent?.window ?? NSApp.keyWindow,
                   window.attachedSheet == nil, NSApp.modalWindow == nil,
                   !(window.childWindows ?? []).contains(where: { $0.isVisible && $0.canBecomeKey }) else { return }
-            if agentMentions?.dismiss() == true { return }
             if let sidecardComposer { sidecardComposer.cancel() }
             else { onThreadClose?() }
         }
