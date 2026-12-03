@@ -41,6 +41,8 @@ workspace’s shared Report transition. Back reveals the same grid and resumes
 its controls. Callers refresh the contents when member facts change and retain
 their own selection, playback and
 data lifetimes.
+The reading parent keeps a stable hosting root as the live Overview changes filters
+and cards. AppKit can deliver the next click to the updated tag or card.
 The collection parent remains mounted for those updates. Core Animation fades
 the live Overview and Dock carriers over 420ms while the panel owns input and
 accessibility. A return redirects each carrier from its current presentation
@@ -50,8 +52,9 @@ the glass through opening and return and uses an opaque reading fill with
 Reduce Transparency. Close floats over the panel and
 stays fixed while the member grid scrolls. The collection and a report opened
 from it host SwiftUI content in window points.
-Blank-margin dismissal ignores nonfocusable system child accessories such as the
-window-sharing indicator. Visible focusable child windows, sheets, modal windows
+Blank-margin dismissal ignores the full-screen window that carries the workspace’s
+standard titlebar controls and nonfocusable accessories such as the window-sharing
+indicator. Other visible focusable child windows, sheets, modal windows
 and the press forwarded while closing an NSPopover still block dismissal.
 
 Settings role editors can opt into `NativeSettingsEditorDrafts` and

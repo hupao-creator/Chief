@@ -21,7 +21,42 @@ func attribute(_ node: AXUIElement, _ key: String) -> CFTypeRef? {
     return AXUIElementCopyAttributeValue(node, key as CFString, &value) == .success ? value : nil
 }
 
-func inspect(_ press: String?, dump: Bool = false) {
+func focusedWindow() -> AXUIElement {
+    guard let raw = attribute(owner, kAXFocusedWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID()
+    else { stop("Missing focused test window", 2) }
+    return raw as! AXUIElement
+}
+
+func frame(_ node: AXUIElement) -> CGRect? {
+    guard let origin = attribute(node, kAXPositionAttribute), CFGetTypeID(origin) == AXValueGetTypeID(),
+          let size = attribute(node, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+    var point = CGPoint.zero, extent = CGSize.zero
+    guard AXValueGetValue(origin as! AXValue, .cgPoint, &point),
+          AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+    return CGRect(origin: point, size: extent)
+}
+
+func click(_ node: AXUIElement) {
+    guard let bounds = frame(focusedWindow()), let control = frame(node) else { stop("Missing pointer geometry") }
+    let point = CGPoint(x: control.midX, y: control.midY)
+    guard bounds.contains(point) else { stop("Control outside workspace") }
+    for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        var target: AXUIElement?, targetPID: pid_t = 0
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &target) == .success,
+              let target, AXUIElementGetPid(target, &targetPID) == .success, targetPID == pid else {
+            stop("Isolated workspace does not own the pointer target", 2)
+        }
+        guard let event = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState),
+                                  mouseType: kind, mouseCursorPosition: point, mouseButton: .left) else { stop("Missing mouse event") }
+        event.setIntegerValueField(.mouseEventClickState, value: 1)
+        event.post(tap: .cghidEventTap)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+    }
+    print("[\(point.x),\(point.y)]")
+}
+
+func inspect(_ press: String?, dump: Bool = false, clickID: String? = nil) {
     let windows = attribute(owner, kAXWindowsAttribute) as? [AXUIElement] ?? []
     var nodes = windows
     var index = 0
@@ -37,6 +72,10 @@ func inspect(_ press: String?, dump: Bool = false) {
         if role == kAXButtonRole && !value.isEmpty && value.allSatisfy({ $0.isASCII && $0.isNumber }) {
             id = "vim-number-" + value
         }
+        if let clickID, id == clickID {
+            click(node)
+            return
+        }
         if dump || id.hasPrefix("vim-number-") || id == "sidecard-toggle-report-executions" {
             let title = [kAXDescriptionAttribute, kAXTitleAttribute, kAXValueAttribute].compactMap {
                 attribute(node, $0) as? String
@@ -50,6 +89,7 @@ func inspect(_ press: String?, dump: Bool = false) {
         }
         nodes += attribute(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
     }
+    if let clickID { stop("Missing pointer target: " + clickID) }
     if let press { stop("Missing mounted control: " + press) }
     let data = try! JSONSerialization.data(withJSONObject: found)
     print(String(decoding: data, as: UTF8.self))
@@ -104,7 +144,16 @@ while let line = readLine() {
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
     }
     switch op {
+    case "fullscreen" where fields.count == 2:
+        let wanted = fields[1] == "on"
+        let result = AXUIElementSetAttributeValue(focusedWindow(), "AXFullScreen" as CFString,
+                                                  wanted ? kCFBooleanTrue : kCFBooleanFalse)
+        guard result == .success else { stop("Could not toggle native full screen") }
+        print("true")
+    case "is-fullscreen":
+        print(attribute(focusedWindow(), "AXFullScreen") as? Bool == true ? "true" : "false")
     case "window-focused": print(attribute(owner, kAXFocusedWindowAttribute) == nil ? "false" : "true")
+    case "click" where fields.count == 2: inspect(nil, clickID: fields[1])
     case "menu": menuShortcuts()
     case "list": inspect(nil)
     case "dump": inspect(nil, dump: true)

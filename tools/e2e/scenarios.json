@@ -94,7 +94,7 @@
     {
       "id": "E2E-VIM-001",
       "implementation": "implemented",
-      "title": "Choose numbered cards, collection members and Super Thread sources, then read adjacent runs",
+      "title": "Navigate and click in windowed and full-screen Overview, then open numbered cards and read adjacent runs",
       "doc": "app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation",
       "evidence": ["collection-catalog.json", "followup-oracle.json", "vim-input.jsonl", "vim-navigation.json"]
     },

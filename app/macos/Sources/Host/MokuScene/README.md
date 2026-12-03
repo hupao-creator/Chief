@@ -720,8 +720,8 @@ IME marked text, native menus, sheets, popovers and explicit
 control cancellation retain priority. Native transient/IME-owned presses are recorded
 before delivery so mouse-up cannot close the reading panel after AppKit commits a
 mark or removes a popup. The window-sharing indicator can stay visible while
-the reader handles a blank-margin click or the composer handles Escape. Only
-child windows that can take keyboard focus claim those actions.
+the reader handles a blank-margin click or the composer handles Escape. Visible focusable child
+windows claim those actions, except for the workspace’s own full-screen titlebar.
 Covering routes keep their surface priority and release
 the Agent editor afterward; its draft remains owned by the same Thread.
 Execution Sidecards stay usable
