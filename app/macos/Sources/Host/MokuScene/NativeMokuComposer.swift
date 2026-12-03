@@ -94,6 +94,7 @@ struct NativeMokuComposerInput: View {
     var onEscape: (() -> Void)?
     let onSend: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.nativeVimNavigation) private var vim
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Namespace private var composerSpace
     @State private var editorID = UUID()

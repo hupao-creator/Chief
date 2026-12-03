@@ -131,7 +131,7 @@ public final class NativeOverviewCanvasState {
         // AppKit can mark ordinary arrow keys as numeric-pad input.
         guard press.modifiers.intersection([.command, .control, .option, .shift]).isEmpty,
               canScroll, camera.maximumOffset > 0 else { return .ignored }
-        camera.scroll(by: press.key == .rightArrow ? NativeOverviewLayout.columnPitch : -NativeOverviewLayout.columnPitch)
+        camera.scroll(by: press.key == .rightArrow ? NativeOverviewLayout.metrics.columnPitch : -NativeOverviewLayout.metrics.columnPitch)
         return .handled
     }
     fileprivate func cardAppeared(_ id: String) {
