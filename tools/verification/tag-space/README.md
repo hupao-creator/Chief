@@ -16,7 +16,9 @@ or contact a provider.
 
 The probe locates the two Chief directory buttons and the top-level Inbox tag
 股票行情 through their production layout anchors and sends paired mouse events
-to its own panel. The probe checks that
+to its own panel. Each directory selects its own 共享 child. The probe checks the
+top-row identity, scoped child and active rail choice for each click. The Inbox
+tag uses the All statuses rail choice. The probe also checks that
 the floating filters leave the full 2048 points available to the cards and
 that all twelve recent covers appear individually in Chief.
 The monotonic samples start immediately before mouse-down. The probe records
