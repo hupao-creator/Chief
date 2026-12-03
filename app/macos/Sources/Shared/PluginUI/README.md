@@ -136,9 +136,12 @@ generation and cancellation ownership; a late completion cannot close a replacem
 to coalesce hidden display work while retaining native controls and authoritative
 state reception. Its opt-in `isolatesParent` surface keeps that state in a
 separate native host. Once a panel settles and its live heading owns the identity
-ink, it hides the live host without capturing a bitmap. The parent fades fully
-out during panel travel, exposing the window's existing ultra-thin material;
-no Overview cards remain behind a settled reading panel. Resizing leaves the
+ink, it hides the live host without capturing a bitmap. During travel the
+[retained Overview surface](Conversation/NativeReadingParentSurface.swift) submits
+Core Animation tracks for its opacity, a black shade reaching 14% opacity, and a
+Gaussian blur reaching 5 points. The parent fades fully out, exposing the window’s
+existing ultra-thin material. The displayed parent opacity supplies the starting
+visibility when a return reverses. The settled host releases its blur filter. Resizing leaves the
 hidden card tree's viewport unchanged. Return preparation unhides the same host,
 applies the latest environment and viewport, and waits for the existing canvas
 receipt before sampling the destination. Return travel fades the refreshed cards
@@ -670,9 +673,9 @@ The footer stays absent while either catalog activity or the scoped Harness
 content still reports execution running, since these subscriptions can update
 independently.
 
-The Sidecard-to-main handoff first uses `NativeSidecardTiming.foldAnimation` to
-fold the Sidecard back to its launcher while widening the main panel. After fold
-completion and content readiness, `NativeReadingPageTiming` supplies the compositor
+The Sidecard-to-main handoff first folds the native Sidecard back to its launcher
+while widening the main panel. After Core Animation completes the current fold
+and the destination content is ready, `NativeReadingPageTiming` supplies the compositor
 curve for the downward scroll to the latest execution. No absorption motion remains.
 `NativeReadingContentHandoff` scopes a readiness callback to the exact execution;
 `ThreadConversation` forwards it only through that row. Mounted production content
@@ -1519,25 +1522,26 @@ ignores closure allocation so ordinary redraws cannot republish a fresh
 navigation action. Folding the card
 removes the preference. The Host keeps Close and browser-first cancellation.
 
-Agent and Report Sidecards share `NativeSidecardWorkspaceGeometry`,
-`NativeSidecardFold` and `NativeSidecardToggle` in Conversation. The shared
-geometry retains the 16pt gap and switches to vertically stacked panes below
-760pt; the fold owns the visible and interactive aperture without resizing the
-native document on each animation frame. Agent aperture shapes and native frame
-markers interpolate at the rendering leaves; only the bounded opacity curve has
-an animatable view modifier. This avoids placing the retained document again on
-every fold tick, even when its proposed size is already fixed. Report retains
-its existing per-frame return-pose memo for closing during a fold. All use
-`NativeSidecardTiming.foldAnimation`:
-380ms, cubic Bézier `(0.22, 1, 0.36, 1)`. The shared duration also supplies the
-Agent native-content interaction gate.
-See the [layout-placement follow-up](../../../../../design/reading.md)
-for the implemented layout/admission boundaries.
-Report's linked Browser uses a close fade through `fadesOnClose`;
-this changes only return presentation, not opening geometry or timing. Its shell
-is retained before the first URL, so first opening and reopening use the same
-host selection transaction as the other sidecards and the main pane. There is
-no Browser-specific opening state, layout-stage callback or completion reset.
+Agent and Report use `NativeSidecardWorkspaceGeometry` for the 16pt gap and
+the vertical stack below 760pt. [NativeSidecardFold](Conversation/NativeSidecardFold.swift)
+hosts each destination-sized document inside a movable native seat. Core
+Animation moves the seat, changes its opacity and opens its rounded mask
+from the measured launcher. Hit testing and native frame probes read that
+presentation aperture on demand. Input, reversals and Report return preparation
+evaluate the submitted tracks at the current monotonic media time. This includes
+the opacity ramp and rounded mask when a fold resumes after a busy main thread.
+Window resize and divider drag fit the panes directly.
+
+The fold and the main column share a 380ms cubic Bézier `(0.22, 1, 0.36, 1)`.
+The [Agent main shell](Conversation/NativeSidecardMainSurface.swift) animates
+its bounds and the retained document’s horizontal center. The Report shell
+animates its bounds and fits the live WebKit viewport to its displayed width
+on each frame of column travel. The Agent native-content gate uses the same
+duration. See the [reading layout contract](../../../../../design/reading.md).
+
+Report’s linked Browser opens from its launcher and fades in place on dismissal.
+Its shell is mounted before the first URL, so first opening, switching and
+reopening all follow the Report’s active selection.
 
 The production opening paths share these owners:
 
@@ -1631,13 +1635,9 @@ execution continuation do not opt into this retention policy.
 calls the same `NativeReadingPanelReturn` as Agent. The carrier travels with a
 rounded aperture; its reader scales uniformly and fades over the first 80%.
 Travel ends at 86%, followed by the shared shell handoff through the final 14%.
-WebKit bounds stay fixed from
-return preparation through completion; no GeometryEffect or implicit animation
-transaction is required across the panel/route hosting boundaries. The document
-frame memo retains the last interpolated size if Close interrupts width travel.
-Report Sidecards opt into the same native host inside `NativeSidecardFold`; their
-carrier changes opacity only while the fold memo retains its aperture/offset.
-Agent Sidecards do not mount this additional Report host.
+Return preparation freezes WebKit at the displayed column size.
+Each Report Sidecard retains its displayed seat and rounded mask, and fades
+its current opacity in place through the same return.
 Both carriers use the stack's monotonic start time, duration and Agent return
 curve `(0.3, 0, 0.2, 1)`. Native completion remains generation-fenced. Cancelling return restores the
 untransformed reader and lets the partially revealed Overview backdrop fade

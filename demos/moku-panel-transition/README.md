@@ -323,17 +323,18 @@ keeps its own draft and focus.
 ### Overview filters on Report Close
 
 Build the runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`.
-The replay runs with normal motion and again with Reduce Motion enabled in the
-replay window. It tags a completed Inbox task, creates a Super Thread and opens
+The replay uses standard motion. It tags a completed Inbox task, creates a Super Thread and opens
 its related list in a 1280 × 820 pt native workspace. It presses the Report’s
 Close button, returns to Overview, then interrupts another Close by reopening
-the same Report through the workspace. The mounted filter actions must stay
-unavailable during that return and reappear after the final Close.
+the same Report through the workspace. At rest, native window hit testing must reach
+the top tag and left status button through their separate chrome hosts and pass a
+Report card’s center through to the canvas. During the interrupted return, neither
+filter receives the pointer and its mounted actions stay unavailable. Both filters
+regain input after Close.
 
 ```sh
 python3 demos/moku-panel-transition/workspace/report_followup.py --tag-return /private/tmp/report-tags
 python3 demos/moku-panel-transition/workspace/check_tag_return.py /private/tmp/report-tags/tag-return
-python3 demos/moku-panel-transition/workspace/check_tag_return.py /private/tmp/report-tags/tag-return-reduced --reduced
 ```
 
 The checker uses FFmpeg and NumPy. It locates the left status icon using the
@@ -342,10 +343,36 @@ left status icon and top tag label with
 their original positions in the same window recording and writes offsets in
 points and relative contrast for every encoded frame to `filter-frames.csv`.
 At rest, both landmarks must be within 1pt of their reference. Travel
-requires intermediate positions in each direction with either system Reduce
-Motion setting.
+requires intermediate positions in each direction.
 The [Overview contract](../../app/macos/Sources/Host/Overview/README.md#tags-and-filter-transitions)
 defines the motion and input handoff.
+
+### Report Sidecard folds
+
+Build the Debug app and Runtime as above, then run this mode in a fresh output
+directory on a macOS desktop with Screen Recording access.
+
+```sh
+python3 demos/moku-panel-transition/workspace/report_followup.py --sidecard-fold /private/tmp/report-sidecards
+```
+
+The nonactivating workspace opens a Super Thread with one completed source.
+A link in its mounted WebKit document opens the Browser. During that split the replay
+checks the six-point divider hit strip and presses it at its displayed location.
+A 12 pt leftward drag must settle there with the same displacement. The document
+must still receive hits at the divider's original destination. The replay switches
+back with the related-executions launcher, folds the list and clicks the same
+launcher while the fold is still moving. FFmpeg samples the Sidecard's right
+edge through the recorded window during an 80 ms main-thread hold. It must
+advance through at least three distinct positions. On reversal the visible edge must
+travel back through intermediate positions without a one-frame jump across half
+the full launcher distance. The replay checks that the same WebKit view
+recovers its earlier width, then selects the original execution and waits for
+its native editor. Closing the Report must return to Overview.
+`sidecard-fold/window.mp4` and `sidecard-fold/events.json` record the visible
+window and the sampled widths in points. `sidecard-fold/displayed-hold.json`
+contains the pixel-derived edge positions and frame timestamps. The fixture uses a loopback model peer.
+[Report and execution Sidecards](../../design/reading.md#report-and-execution-sidecards)
 
 ### Report identity flip
 

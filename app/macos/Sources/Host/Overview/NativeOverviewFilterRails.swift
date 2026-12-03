@@ -26,6 +26,7 @@ struct NativeOverviewTagRail: View {
         ViewThatFits(in: .vertical) {
             buttons.fixedSize(horizontal: false, vertical: true)
             ScrollView(.vertical) { buttons.padding(.vertical, 4) }
+                .modifier(OverviewChromeHitRegion())
                 .scrollIndicators(.automatic)
                 .fixedSize(horizontal: true, vertical: false)
         }
