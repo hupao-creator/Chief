@@ -30,10 +30,10 @@ def journey(desktop, executable, reports, thread, initial, latest):
             input_event("release")
         desktop.request({"name": "settings.open"})
         desktop.stable(lambda s: s["page"] == "settings")
-        nodes = wait_for(lambda: input_event("dump"),
-                         lambda nodes: any(n["id"] == "settings-close" for n in nodes), 8)
-        assert not any(n["id"] == "settings-vim-navigation" or
-                       n["title"] in ("Vim 键盘导航", "Vim keyboard navigation") for n in nodes), nodes
+        general = desktop.general_settings()
+        assert next(c["value"] for c in general["settings"]["controls"] if c["id"] == "general.vimNavigation") is False
+        desktop.change_setting(general, "general.vimNavigation", "set", True)
+        assert json.loads(prefs.read_text())["vimNavigationEnabled"] is True
         desktop.request({"name": "settings.close"})
         desktop.stable(lambda s: s["page"] == "overview")
 
@@ -42,8 +42,6 @@ def journey(desktop, executable, reports, thread, initial, latest):
     session.stop(session.app, "app")
     socket = session.root / "ui.sock"
     socket.unlink(missing_ok=True)
-    # Exercise the preference written by an older Chief install in this isolated profile.
-    save(prefs, {**json.loads(prefs.read_text()), "vimNavigationEnabled": True})
     session.app = session.spawn(launch_args, "app")
     wait_for(socket.exists, bool, 40)
     activate(session)

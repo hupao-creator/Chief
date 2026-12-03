@@ -194,7 +194,7 @@ so distinct symlinks to the same target retain stable labels after redraws.
 Native navigation and drafts belong to the workspace. [Desktop preferences](../Host/Shell/DesktopPreferences.swift)
 serialize writers on the profile directory. Each writer reads the current
 `desktop-preferences.json` under that lock, edits the requested field, then
-atomically replaces the file. Interactive navigation, onboarding and report visits
+atomically replaces the file. General preferences, interactive navigation, onboarding and report visits
 try the lock immediately. During contention the window continues to handle
 input while a background task waits. Queued edits run in order against the
 latest durable state when the lock becomes available. A report visit edits its

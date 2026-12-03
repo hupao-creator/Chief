@@ -39,11 +39,24 @@ final class NativeDesktopWallpaperSession {
         loadIfNeeded()
     }
 
-    func begin(on screen: NSScreen?) {
+    // Open the actual file when Settings enables the feature. The system can ask
+    // for access here even while the window is on the ordinary desktop.
+    func requestAccess(on screen: NSScreen?) {
+        end()
+        guard let screen, let display = screen.cgDirectDisplayID, let url = desktopURL(for: screen) else { return }
+        read(url, on: display, for: nil)
+    }
+
+    private func desktopURL(for screen: NSScreen) -> URL? {
+        guard let url = NSWorkspace.shared.desktopImageURL(for: screen), url.isFileURL,
+              ["", "localhost"].contains(url.host(percentEncoded: false) ?? "") else { return nil }
+        return url
+    }
+
+    func begin(on screen: NSScreen?, requestAccess: Bool = false) {
         end()
         updateDisplay(screen)
-        guard let screen, let windowDisplay, let url = NSWorkspace.shared.desktopImageURL(for: screen),
-              url.isFileURL, ["", "localhost"].contains(url.host(percentEncoded: false) ?? "") else { return }
+        guard let screen, let windowDisplay, let url = desktopURL(for: screen) else { return }
         let options = NSWorkspace.shared.desktopImageOptions(for: screen)
         let scaling = (options?[.imageScaling] as? NSNumber).flatMap { NSImageScaling(rawValue: $0.uintValue) }
         let scale = screen.backingScaleFactor
@@ -52,20 +65,25 @@ final class NativeDesktopWallpaperSession {
             scaling: scaling ?? .scaleProportionallyUpOrDown,
             clips: (options?[.allowClipping] as? NSNumber)?.boolValue ?? false,
             fill: (options?[.fillColor] as? NSColor)?.usingColorSpace(.sRGB).map(Color.init(nsColor:)))
-        loadIfNeeded()
+        loadIfNeeded(requestAccess: requestAccess)
     }
 
-    private func loadIfNeeded() {
-        guard overviewVisible, load == nil, let source, source.display == windowDisplay else { return }
-        let key = "Chief.fullScreenWallpaper.\(source.display)"
+    private func loadIfNeeded(requestAccess: Bool = false) {
+        guard overviewVisible || requestAccess, load == nil, let source, source.display == windowDisplay else { return }
+        read(source.url, on: source.display, for: source)
+    }
+
+    private func read(_ url: URL, on display: CGDirectDisplayID, for source: Source?) {
+        let key = "Chief.fullScreenWallpaper.\(display)"
         let bookmark = remembersAccess ? UserDefaults.standard.data(forKey: key) : nil
         load = Task { [weak self] in
-            guard let result = await WallpaperDecoder().read(source.url, bookmark: bookmark, pixelLimit: source.pixelLimit),
+            guard let result = await WallpaperDecoder().read(url, bookmark: bookmark, pixelLimit: source?.pixelLimit),
                   let self, !Task.isCancelled else { return }
-            image = NativeDesktopWallpaper(pixels: result.pixels.thumbnail,
-                naturalSize: CGSize(width: result.pixels.sourceSize.width / source.scale,
-                                    height: result.pixels.sourceSize.height / source.scale),
-                scaling: source.scaling, clips: source.clips, fill: source.fill)
+            if let source, let pixels = result.pixels {
+                image = NativeDesktopWallpaper(pixels: pixels.thumbnail,
+                    naturalSize: CGSize(width: pixels.sourceSize.width / source.scale, height: pixels.sourceSize.height / source.scale),
+                    scaling: source.scaling, clips: source.clips, fill: source.fill)
+            }
             if let renewed = result.renewedBookmark { UserDefaults.standard.set(renewed, forKey: key) }
         }
     }
@@ -89,7 +107,7 @@ private actor WallpaperDecoder {
         let sourceSize: CGSize
     }
 
-    func read(_ url: URL, bookmark: Data?, pixelLimit: Int) -> (pixels: Pixels, renewedBookmark: Data?)? {
+    func read(_ url: URL, bookmark: Data?, pixelLimit: Int?) -> (pixels: Pixels?, renewedBookmark: Data?)? {
         // Keep cloud placeholders offline throughout this synchronous read on the worker thread.
         let policy = IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
         let previous = getiopolicy_np(policy, IOPOL_SCOPE_THREAD)
@@ -104,12 +122,12 @@ private actor WallpaperDecoder {
         guard let resolved = realpath(url.path, nil) else { return nil }
         defer { free(resolved) }
         let file = URL(fileURLWithFileSystemRepresentation: resolved, isDirectory: false, relativeTo: nil)
-        guard !Self.isExcluded(file), !Task.isCancelled, let pixels = decode(file, pixelLimit: pixelLimit) else { return nil }
+        guard !Self.isExcluded(file), !Task.isCancelled, let (handle, byteCount) = openImage(file) else { return nil }
         let renewed: Data?
         if let access, access.stale {
             renewed = try? access.url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess])
         } else { renewed = nil }
-        return (pixels, renewed)
+        return (pixelLimit.flatMap { decode(handle, byteCount: byteCount, pixelLimit: $0) }, renewed)
     }
 
     private func startAccess(to url: URL, bookmark: Data?) -> (url: URL, stale: Bool)? {
@@ -125,7 +143,7 @@ private actor WallpaperDecoder {
         return url.startAccessingSecurityScopedResource() ? (url, false) : nil
     }
 
-    private func decode(_ fileURL: URL, pixelLimit: Int) -> Pixels? {
+    private func openImage(_ fileURL: URL) -> (FileHandle, Int)? {
         guard let attributes = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey, .volumeIsInternalKey]),
               attributes.isRegularFile == true, attributes.volumeIsLocal == true,
               attributes.volumeIsInternal == true else { return nil }
@@ -137,8 +155,12 @@ private actor WallpaperDecoder {
         let sizeLimit = 64 * 1024 * 1024
         guard !Task.isCancelled, fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               fstatfs(fd, &volume) == 0, volume.f_flags & UInt32(MNT_LOCAL) != 0,
-              info.st_size > 0, info.st_size <= sizeLimit,
-              let data = try? file.read(upToCount: Int(info.st_size)), data.count == info.st_size,
+              info.st_size > 0, info.st_size <= sizeLimit else { return nil }
+        return (file, Int(info.st_size))
+    }
+
+    private func decode(_ file: FileHandle, byteCount: Int, pixelLimit: Int) -> Pixels? {
+        guard !Task.isCancelled, let data = try? file.read(upToCount: byteCount), data.count == byteCount,
               !Task.isCancelled, let source = CGImageSourceCreateWithData(data as CFData,
                 [kCGImageSourceShouldCache: false] as CFDictionary),
               let type = CGImageSourceGetType(source) as String?,

@@ -52,4 +52,4 @@ Click the card to open the conversation and ask the agent about its changes.
 
 [Back to the product guide](README.md)
 
-If you already enabled keyboard navigation, hold **⌘** while reading the Super Thread to choose a source by number. [Keyboard navigation in a Super Thread](keyboard-navigation.md#read-the-sources-of-a-super-thread)
+With **Vim navigation** on in **Settings → General**, hold **⌘** while reading the Super Thread to choose a source by number. [Keyboard navigation in a Super Thread](keyboard-navigation.md#read-the-sources-of-a-super-thread)

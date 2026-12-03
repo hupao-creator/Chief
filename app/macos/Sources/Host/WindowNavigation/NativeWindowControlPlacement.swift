@@ -6,6 +6,7 @@ import SwiftUI
 struct NativeWindowControlPlacement: NSViewRepresentable {
     @Binding var isFullScreen: Bool
     let wallpaper: NativeDesktopWallpaperSession
+    let wallpaperEnabled: Bool
 
     // Window layout and reading animation must use the same offset; otherwise
     // a deferred toolbar placement can put collapsed controls back on screen.
@@ -46,8 +47,9 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         placement.placeBackdrop(buttons: buttons.map { $0.1 }, hidden: hidden)
     }
 
-    func makeNSView(context: Context) -> PlacementView { PlacementView(isFullScreen: $isFullScreen, wallpaper: wallpaper) }
+    func makeNSView(context: Context) -> PlacementView { PlacementView(isFullScreen: $isFullScreen, wallpaper: wallpaper, wallpaperEnabled: wallpaperEnabled) }
     func updateNSView(_ view: PlacementView, context: Context) {
+        view.setWallpaperEnabled(wallpaperEnabled)
         view.schedulePlacement()
     }
     static func dismantleNSView(_ view: PlacementView, coordinator: ()) { view.detach() }
@@ -55,6 +57,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
     final class PlacementView: NSView {
         private let isFullScreen: Binding<Bool>
         private let wallpaper: NativeDesktopWallpaperSession
+        private var wallpaperEnabled: Bool
         private var placementPending = false
         private var attached = false
         private weak var observedWindow: NSWindow?
@@ -65,10 +68,22 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         }
         private var observedButtons: [ObservedButton] = []
 
-        init(isFullScreen: Binding<Bool>, wallpaper: NativeDesktopWallpaperSession) {
+        init(isFullScreen: Binding<Bool>, wallpaper: NativeDesktopWallpaperSession, wallpaperEnabled: Bool) {
+            self.wallpaperEnabled = wallpaperEnabled
             self.wallpaper = wallpaper
             self.isFullScreen = isFullScreen
             super.init(frame: .zero)
+        }
+
+        func setWallpaperEnabled(_ enabled: Bool) {
+            guard wallpaperEnabled != enabled else { return }
+            wallpaperEnabled = enabled
+            guard enabled, let window = observedWindow else { wallpaper.end(); return }
+            if window.styleMask.contains(.fullScreen) {
+                wallpaper.begin(on: window.screen, requestAccess: true)
+            } else {
+                wallpaper.requestAccess(on: window.screen)
+            }
         }
 
         required init?(coder: NSCoder) { nil }
@@ -81,6 +96,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
             guard let window else { return }
             attached = true
             observedWindow = window
+            if wallpaperEnabled && window.styleMask.contains(.fullScreen) { wallpaper.begin(on: window.screen) }
             NativeWindowControlPlacement.placements.setObject(self, forKey: window)
             for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
                          NSWindow.didBecomeKeyNotification, NSWindow.didDeminiaturizeNotification,
@@ -123,7 +139,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
         @objc private func windowChanged(_ notification: Notification) {
             switch notification.name {
             case NSWindow.willEnterFullScreenNotification:
-                wallpaper.begin(on: observedWindow?.screen)
+                if wallpaperEnabled { wallpaper.begin(on: observedWindow?.screen) }
                 hideBackdrop()
             case NSWindow.didExitFullScreenNotification:
                 wallpaper.end()

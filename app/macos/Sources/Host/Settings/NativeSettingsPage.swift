@@ -55,6 +55,8 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     public var mokuController: MokuCharacterController?
     public var onCoordinatorFrame: (CGRect?, Bool) -> Void
     @Environment(\.requestFactoryReset) private var requestFactoryReset
+    private let general: Binding<NativeGeneralPreferences>?
+    @State private var samplePreferences = NativeGeneralPreferences()
     @State private var navigation: NativeSettingsNavigation
     @FocusState private var focusedTab: String?
     @FocusState private var focusedBack: Bool
@@ -67,12 +69,14 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     @Namespace private var tabSelection
 
     public init(model: NativeSettingsModel, navigation: NativeSettingsNavigation? = nil, locale: DesktopLocale, harnesses: [AnyHarnessPlugin],
+                general: Binding<NativeGeneralPreferences>? = nil,
                 applicationSections: [NativeApplicationSettingsSection] = [],
                 harnessSettings: @escaping (NativeHarnessSettingsRequest) -> AnyView,
                 onClose: @escaping (CGRect) -> Void,
                 mokuController: MokuCharacterController? = nil,
                 onCoordinatorFrame: @escaping (CGRect?, Bool) -> Void = { _, _ in }) {
         self.model = model
+        self.general = general
         _navigation = State(initialValue: navigation ?? NativeSettingsNavigation())
         self.locale = locale; self.harnesses = harnesses; self.onClose = onClose
         self.applicationSections = applicationSections; self.harnessSettings = harnessSettings
@@ -147,7 +151,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             ScrollViewReader { reader in
                 NativeScrollView {
                     VStack(spacing: 0) {
-                        if !model.runtimeAvailable {
+                        if !model.runtimeAvailable && activeSection != "general" {
                             SettingsNotice(locale.text("连接后台服务后可修改 Agent 配置。", "Connect to the runtime service to edit Agent configuration."))
                                 .frame(maxWidth: NativeSettingsContentLayout.formWidth, alignment: .leading)
                         }
@@ -271,7 +275,9 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     }
 
     @ViewBuilder private func sectionBody(illustrationWidth: CGFloat) -> some View {
-        if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
+        if activeSection == "general" {
+            NativeGeneralSettings(preferences: general ?? $samplePreferences, locale: locale)
+        } else if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {
                 if role == .moku {
@@ -301,7 +307,8 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
         navigation.requestClose(model: model, onClose: onClose)
     }
     private func sectionLabel(_ id: String) -> String {
-        NativeSettingsRole(section: id)?.tabLabel(locale)
+        if id == "general" { return locale.text("通用", "General") }
+        return NativeSettingsRole(section: id)?.tabLabel(locale)
             ?? activeApplications.first(where: { $0.id == id }).map { locale.text($0.label, $0.englishLabel) }
             ?? id
     }

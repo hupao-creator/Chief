@@ -211,11 +211,24 @@ class Desktop:
         self.stable(lambda s: not s["overview"]["dock"]["inputOpen"])
         save(self.session.output / "chief-controls.json", {"composer": composer, "rejected": rejected})
 
+    def general_settings(self):
+        self.request({"name": "settings.select", "section": "general"})
+        ids = {"general.theme", "general.vimNavigation", "general.fullScreenWallpaper"}
+        return self.stable(lambda s: s["settingsSection"] == "general" and
+                           ids == {c["id"] for c in s["settings"]["controls"] if c["enabled"]})
+
+    def change_setting(self, state, control_id, operation, value):
+        control = next(c for c in state["settings"]["controls"] if c["id"] == control_id)
+        self.request({"name": "settings.control", "controlId": control_id, "handle": control["handle"],
+                      "operation": operation, "value": value})
+        return self.stable(lambda s: any(c["id"] == control_id and c["value"] == value
+                                         for c in s["settings"]["controls"]))
+
     def settings(self):
         def wait_for_chief():
             state = self.stable(lambda s: s["page"] == "settings")
             assert state["settingsSection"] == "moku", state["settingsSection"]
-            assert state["settingsSections"] == ["moku", "tag.settings", "report.settings"], state["settingsSections"]
+            assert state["settingsSections"] == ["moku", "tag.settings", "report.settings", "general"], state["settingsSections"]
 
         state = self.stable()
         if state["page"] != "overview":
@@ -223,6 +236,17 @@ class Desktop:
             self.stable(lambda s: s["page"] == "overview")
         self.request({"name": "settings.open"})
         wait_for_chief()
+        default = self.general_settings()
+        assert {c["id"]: c["value"] for c in default["settings"]["controls"]} == {
+            "general.theme": "system", "general.vimNavigation": False, "general.fullScreenWallpaper": False}
+        evidence = {"defaults": default}
+        state = default
+        for theme in ("dark", "light", "system"):
+            state = self.change_setting(state, "general.theme", "select", theme)
+            expected = default["settings"]["appearance"] if theme == "system" else theme
+            evidence[theme] = self.stable(lambda s: s["settings"]["appearance"] == expected)
+        save(self.session.output / "settings-general.json", evidence)
+        self.request({"name": "settings.select", "section": "moku"})
 
         def presets(state):
             return {c["id"].removeprefix("moku.routingPreset."): c for c in state["settings"]["controls"]

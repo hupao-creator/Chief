@@ -50,7 +50,7 @@ In a window or full screen, move two fingers up on a card or empty canvas to sel
 
 Resize the window to adjust how many cards you can see. Overview arranges cards across the window and centers them vertically. The folder and tag buttons at the top have a frosted glass background. The clear glass buttons on the left float over the cards. With **Reduce transparency** turned on in macOS, the filters have a solid background. Click a filter to select it, or click the visible part of a card between filters to open it. A wide task card can appear between two taller cards when there’s room for it there. Opening the Chief input box keeps the cards in place.
 
-Use the green window button to enter full screen. Overview automatically shows that display’s desktop picture between the cards. If the picture is in Desktop, Documents, or Downloads, macOS may ask for access to that folder. Choose **Allow** to show the picture. If you decline or the picture is unavailable, the canvas is warm off-white in Light appearance or charcoal in Dark appearance.
+Use the green window button to enter full screen. By default, the space between cards is warm off-white in Light appearance or charcoal in Dark appearance. To use your desktop picture, turn on **Settings → General → Full-screen wallpaper**. If macOS asks to access the picture’s folder, choose **Allow**. Close Settings to see that display’s picture in full-screen Overview. If access is denied or the picture is unavailable, the plain background stays visible.
 
 After changing your Mac wallpaper, exit full screen and enter again to refresh the picture. To return to the frosted window, move the pointer to the top of the screen and click the green button.
 
@@ -86,4 +86,4 @@ When the workspace has no cards left, Chief opens its input box as the last card
 
 [Back to the product guide](README.md)
 
-If you already enabled keyboard navigation, you can switch spaces or open a visible card by number. [Keyboard navigation](keyboard-navigation.md)
+With **Vim navigation** on in **Settings → General**, you can switch spaces or open a visible card by number. [Keyboard navigation](keyboard-navigation.md)

@@ -30,7 +30,10 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
     @State private var isFullScreen = false
     @State private var wallpaper: NativeDesktopWallpaperSession
 
-    public init(remembersWallpaperAccess: Bool = false) {
+    private let preferences: NativeGeneralPreferences
+
+    public init(preferences: NativeGeneralPreferences = .init(), remembersWallpaperAccess: Bool = false) {
+        self.preferences = preferences
         _wallpaper = State(initialValue: NativeDesktopWallpaperSession(remembersAccess: remembersWallpaperAccess))
     }
 
@@ -39,15 +42,18 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
             .backgroundPreferenceValue(OverviewWallpaperPreference.self) { overview in
                 if isFullScreen {
                     NativePalette.pair(0xe9e7df, 0x20211f).swiftUI
-                        .overlay { if overview { wallpaper.visibleImage } }
+                        .overlay { if overview && preferences.fullScreenWallpaperEnabled { wallpaper.visibleImage } }
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
+            .onChange(of: preferences.theme, initial: true) { _, theme in
+                NSApp.appearance = theme.appearance
+            }
             .onPreferenceChange(OverviewWallpaperPreference.self) { wallpaper.setOverviewVisible($0) }
             .background {
-                NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
+                NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper, wallpaperEnabled: preferences.fullScreenWallpaperEnabled)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }

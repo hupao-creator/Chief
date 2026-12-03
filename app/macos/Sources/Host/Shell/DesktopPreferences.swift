@@ -14,7 +14,7 @@ public final class DesktopPreferences {
     public private(set) var applicationLastOpened: [String: Double] = [:]
     public private(set) var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
     @ObservationIgnored private(set) var collectionReadingRevision: UInt64 = 0
-    public private(set) var vimNavigationEnabled = false
+    public private(set) var general = NativeGeneralPreferences()
     public private(set) var onboardingCompleted = false
     public private(set) var onboardingPending = false
     public private(set) var readError: String?
@@ -33,7 +33,18 @@ public final class DesktopPreferences {
         var overviewSelection: NativeOverviewTagSelection?
         var overviewDirectoryTags: [String: String] = [:]
         var overviewRunningDirectories: Set<String> = []
+        var interfaceTheme: String?
         var vimNavigationEnabled: Bool?
+        var fullScreenWallpaperEnabled: Bool?
+
+        var general: NativeGeneralPreferences {
+            var preferences = NativeGeneralPreferences()
+            preferences.theme = interfaceTheme.flatMap(NativeGeneralPreferences.Theme.init(rawValue:)) ?? .system
+            preferences.vimNavigationEnabled = vimNavigationEnabled ?? false
+            preferences.fullScreenWallpaperEnabled = fullScreenWallpaperEnabled ?? false
+            return preferences
+        }
+
         var onboardingCompleted: Bool?
         var applicationLastOpened: [String: Double] = [:]
         var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
@@ -46,7 +57,9 @@ public final class DesktopPreferences {
             overviewSelection = try values.decodeIfPresent(NativeOverviewTagSelection.self, forKey: .overviewSelection)
             overviewDirectoryTags = try values.decodeIfPresent([String: String].self, forKey: .overviewDirectoryTags) ?? [:]
             overviewRunningDirectories = try values.decodeIfPresent(Set<String>.self, forKey: .overviewRunningDirectories) ?? []
+            interfaceTheme = try values.decodeIfPresent(String.self, forKey: .interfaceTheme)
             vimNavigationEnabled = try values.decodeIfPresent(Bool.self, forKey: .vimNavigationEnabled)
+            fullScreenWallpaperEnabled = try values.decodeIfPresent(Bool.self, forKey: .fullScreenWallpaperEnabled)
             onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted)
             applicationLastOpened = try values.decodeIfPresent([String: Double].self, forKey: .applicationLastOpened) ?? [:]
             applicationCollectionReading = try values.decodeIfPresent([String: ApplicationCollectionReading].self, forKey: .applicationCollectionReading) ?? [:]
@@ -62,7 +75,7 @@ public final class DesktopPreferences {
         fileURL = directory.appendingPathComponent("desktop-preferences.json")
         do {
             guard let state = try Self.readState(at: fileURL) else { return }
-            vimNavigationEnabled = state.vimNavigationEnabled ?? false
+            general = state.general
             selectedThreadID = state.selectedThreadId
             overviewSelection = state.overviewSelection
             overviewDirectoryTags = state.overviewDirectoryTags
@@ -113,6 +126,21 @@ public final class DesktopPreferences {
         }
         try persist { $0.selectedThreadId = value }
         selectedThreadID = value
+    }
+
+    func setGeneral(_ next: NativeGeneralPreferences, onError: @escaping (Error) -> Void) {
+        let previous = general
+        guard next != previous else { return }
+        whenWritable { [self] in
+            do {
+                // A different client may have changed another field since this form was drawn.
+                try persist { state in
+                    if next.theme != previous.theme { state.interfaceTheme = next.theme.rawValue }
+                    if next.vimNavigationEnabled != previous.vimNavigationEnabled { state.vimNavigationEnabled = next.vimNavigationEnabled }
+                    if next.fullScreenWallpaperEnabled != previous.fullScreenWallpaperEnabled { state.fullScreenWallpaperEnabled = next.fullScreenWallpaperEnabled }
+                }
+            } catch { onError(error) }
+        }
     }
 
     public func setOnboardingCompleted(_ completed: Bool) throws {
@@ -219,7 +247,8 @@ public final class DesktopPreferences {
         savedFile = lstat(fileURL.path, &info) == 0 ? (state.overviewSelection, info) : nil
         overviewDirectoryTags = state.overviewDirectoryTags
         overviewRunningDirectories = state.overviewRunningDirectories
-        vimNavigationEnabled = state.vimNavigationEnabled ?? false
+        let updated = state.general
+        if updated != general { general = updated }
         installReading(state.applicationCollectionReading)
         return result
     }

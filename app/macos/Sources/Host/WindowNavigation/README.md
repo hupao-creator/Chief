@@ -32,14 +32,15 @@ background, without changing system preferences or button behavior.
 
 The workspace window uses an ultra-thin material that samples the desktop.
 In native full screen, the window fills the safe areas with sRGB `#E9E7DF` in light
-appearance or `#20211F` in dark appearance. The workspace and demo request a
-wallpaper over this base while browsing Overview. Readers, Settings, the Chief
+appearance or `#20211F` in dark appearance. The workspace and demo show this base by default. General’s full-screen wallpaper switch enables the display’s picture in Overview. Readers, Settings, the Chief
 conversation and startup use their own presentation over the solid base.
 
-On `willEnterFullScreen`, the attached window supplies its screen to
+Turning the switch on in a window opens the current picture without decoding it, so macOS can request folder access immediately. Enabling it while already in full screen reads the picture for that session. Disabling cancels work and clears the image. With the switch off the window does not query or open the desktop picture.
+
+With wallpaper enabled, on `willEnterFullScreen` the attached window supplies its screen to
 `NSWorkspace.desktopImageURL(for:)` and `desktopImageOptions(for:)` before macOS
 switches Spaces. The first request from a visible Overview on the source display
-starts one automatic read of that URL per full-screen session. macOS mediates
+starts the decode unless enabling the switch already started it in this session. macOS mediates
 access to files in Desktop, Documents and Downloads. The workspace can also use
 a matching read-only security-scoped bookmark for that display. A moved bookmark
 cannot select a different picture. Demo uses the desktop URL directly.
