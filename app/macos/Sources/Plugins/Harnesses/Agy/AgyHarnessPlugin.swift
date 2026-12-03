@@ -13,6 +13,7 @@ public struct AgyHarnessPlugin: HarnessPlugin {
     public init() {}
     public let descriptor = HarnessPluginDescriptor(id: "agy", displayName: "Antigravity",
         installationGuide: URL(string: "https://antigravity.google/docs/getting-started?tab=cli"))
+    public var executionSummaryColor: Color? { NativePalette.pair(0x007c84, 0x61dccf).swiftUI }
     private static let artwork: (image: NSImage, source: String) = {
         guard let url = NativeResources.bundle.url(forResource: "Antigravity", withExtension: "png"),
               let data = try? Data(contentsOf: url), let image = NSImage(data: data) else {

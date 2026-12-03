@@ -4,9 +4,11 @@ import SwiftUI
 
 /// The overlay supplies the text mask. This view owns only the moving highlight.
 struct ThreadExecutionLoadingSweep: NSViewRepresentable {
+    let ink: Color
+
     func makeNSView(context: Context) -> SweepView { SweepView() }
     func updateNSView(_ view: SweepView, context: Context) {
-        view.setInk(NativePalette.thread.inkStrong.swiftUI.resolve(in: context.environment).cgColor)
+        view.setInk(ink.resolve(in: context.environment).cgColor)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: SweepView, context: Context) -> CGSize? {
         proposal.replacingUnspecifiedDimensions()
