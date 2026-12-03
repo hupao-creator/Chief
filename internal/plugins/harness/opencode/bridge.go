@@ -73,13 +73,13 @@ type Bridge struct {
 	closeErr  error
 }
 
-func NewBridge(isolated bool) (*Bridge, error) {
+func newBridge(options Options) (*Bridge, error) {
 	dir, err := os.MkdirTemp("", "chief-opencode-bridge-")
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &Bridge{Directory: dir, isolated: isolated, token: randomToken(), current: map[string]*registration{}, parents: map[string]string{}, versions: map[string]*registration{}, ctx: ctx, cancel: cancel}
+	b := &Bridge{Directory: dir, isolated: options.IsolateConfig, token: randomToken(), current: map[string]*registration{}, parents: map[string]string{}, versions: map[string]*registration{}, ctx: ctx, cancel: cancel}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		cancel()
@@ -99,7 +99,7 @@ func NewBridge(isolated bool) (*Bridge, error) {
 			return nil, e
 		}
 	}
-	configuration, _ := json.Marshal(Object{"endpoint": "http://" + listener.Addr().String(), "token": b.token, "isolated": isolated})
+	configuration, _ := json.Marshal(Object{"endpoint": "http://" + listener.Addr().String(), "token": b.token, "isolated": options.IsolateConfig, "observationOnly": options.observationOnly})
 	if err = os.WriteFile(filepath.Join(dir, "transport.json"), configuration, 0600); err != nil {
 		_ = b.Close(false)
 		return nil, err

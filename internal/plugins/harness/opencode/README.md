@@ -340,6 +340,13 @@ Native enumeration evidence is described in the [catalog guide](../../../service
 Production discovery captures its absolute executable and environment through the
 same `captureLaunch` helper as ordinary startup. It passes those captured values
 directly to the runtime, rather than invoking a closure that resolves them again.
+Catalog and account telemetry reads start a short-lived native server in the
+requested working directory. Chief disables OpenCode's file watchers for these
+reads. The bridge registers its credential and Console RPCs and returns an empty
+tool inventory for the observation. Ordinary execution uses its live watchers
+according to the native configuration and loads the session's tool inventory.
+OpenCode still loads the directory's native plugins, and can initialize its
+configured MCP services during startup.
 Before publication and after discovery, the source resolver is checked again;
 changed launch/configuration/account identities discard the observation. The
 reader can acquire the new source once. A second change fails the read. Each
