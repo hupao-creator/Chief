@@ -37,6 +37,7 @@ private struct RelatedSource {
 private struct RelatedReader: NativeThreadReadingHost {
     let reader: Reader
     let rows: [Execution]
+    let requests: ReadingRequests
     var draftStorageDirectory: URL? { nil }
     func readingActions(for thread: HarnessThread, routes: NativeHarnessThreadRoutes) -> HarnessThreadActions {
         fatalError("This fixture only renders the conversation")
@@ -44,6 +45,7 @@ private struct RelatedReader: NativeThreadReadingHost {
     func conversation(input: HarnessThreadInput, presentation: HarnessConversationPresentation,
                       routes: NativeHarnessThreadRoutes, onIndexChange: @escaping (ThreadConversationIndex) -> Void) -> AnyView {
         let thread = input.thread
+        if let request = input.readingTarget { requests.received.append(request) }
         let target = input.readingTarget.map {
             ThreadConversationReadingTarget(requestId: $0.requestID, mode: .history,
                 executionId: $0.executionID, position: $0.position)
@@ -52,6 +54,10 @@ private struct RelatedReader: NativeThreadReadingHost {
             rows: rows.map { $0.row(reader: reader, rowID: JSONText("turn-" + $0.id.string)) }, readingTarget: target)
             .environment(\.threadAgentDetail, true))
     }
+}
+
+@MainActor private final class ReadingRequests {
+    var received: [HarnessReadingTarget] = []
 }
 
 @MainActor private final class DocumentProbe {
@@ -70,7 +76,7 @@ private struct ReportDocument: NSViewRepresentable {
     func updateNSView(_ nsView: NSTextField, context: Context) {}
 }
 
-@MainActor private func reportProps(sources: [RelatedSource], reader: Reader, probe: DocumentProbe)
+@MainActor private func reportProps(sources: [RelatedSource], reader: Reader, probe: DocumentProbe, requests: ReadingRequests)
     throws -> ApplicationThreadProps<NativeReportView> {
     let report = ApplicationThreadRef(threadID: "receipts-report", typeID: "report.document")
     let documentVisit = UUID()
@@ -97,7 +103,7 @@ private struct ReportDocument: NSViewRepresentable {
                 let thread = try HarnessThread(id: source.thread.threadID, harnessID: "codex", revision: 1,
                     sessionState: .object([:]), observation: .init(),
                     cwd: "/fixture", settings: .object([:]), createdAt: 1, updatedAt: 2, title: JSONText(current.title), tags: [])
-                return AnyView(NativeReferencedExecutionReader(host: RelatedReader(reader: reader, rows: rows),
+                return AnyView(NativeReferencedExecutionReader(host: RelatedReader(reader: reader, rows: rows, requests: requests),
                     thread: thread, reference: ref))
             }))
         ])
@@ -118,6 +124,7 @@ private struct ReportDocument: NSViewRepresentable {
     let reader = window.reader
     let cards = NativeReportSidecardPresentation()
     let probe = DocumentProbe()
+    let requests = ReadingRequests()
     let runs = Execution.history
     let firstSource = RelatedSource("export", cited: runs[0], current: runs[3])
     let sources = singleSource ? [firstSource] : [
@@ -192,9 +199,27 @@ private struct ReportDocument: NSViewRepresentable {
                     "Expected armed neighbor before release, got \(String(describing: reader.pull)) from \(String(describing: cards.selectedExecution))")
         observations.append(["scenario": "armed at 144", "source": runs[source].id.string, "target": runs[target].id.string])
     }
+    func turnWithinThread(from source: Int, to target: Int, capture: String? = nil) async throws -> NSScrollView {
+        let sourceID = runs[source].id
+        guard let original = requests.received.last(where: { $0.executionID == sourceID }) else {
+            throw ReplayError(description: "Missing outgoing reading request for \(sourceID)")
+        }
+        let start = requests.received.count
+        try await wheel(0, .ended)
+        if let capture {
+            try await captureWindow(window, to: evidence.appendingPathComponent(capture + ".png"))
+        }
+        let scroll = try await arrival(0, target)
+        let sourceRequests = requests.received.dropFirst(start).filter { $0.executionID == sourceID }
+        try require(sourceRequests.allSatisfy { $0 == original },
+                    "Outgoing execution \(sourceID) received a new reading request during the turn: \(sourceRequests)")
+        observations.append(["scenario": "outgoing reading request retained during history turn",
+                             "source": sourceID.string, "target": runs[target].id.string])
+        return scroll
+    }
 
     do {
-        let props = try reportProps(sources: sources, reader: reader, probe: probe)
+        let props = try reportProps(sources: sources, reader: reader, probe: probe, requests: requests)
         window.setContentSize(CGSize(width: 1180, height: 650))
         window.contentView = NSHostingView(rootView: NativeReportDetail(props: props)
             .onPreferenceChange(NativeReportExecutionInputKey.self) { mountedInput = $0 }
@@ -219,8 +244,7 @@ private struct ReportDocument: NSViewRepresentable {
         }
         try await armRapidPull(in: window, scroll: long, top: true, target: 0)
         observations.append(["scenario": "rapid outward pull at the top opens the previous run in this Thread"])
-        try await wheel(0, .ended)
-        let first = try await arrival(0, 0)
+        let first = try await turnWithinThread(from: 3, to: 0, capture: singleSource ? "history-previous" : nil)
         try await waitForRest(first.contentView, top: true)
         try await wheel(0, .began)
         try await wheel(160, .changed)
@@ -230,12 +254,16 @@ private struct ReportDocument: NSViewRepresentable {
         let firstClip = first.contentView
         firstClip.scroll(to: CGPoint(x: 0, y: Reader.limits(of: firstClip).upperBound))
         try await arm(-1, target: 3, from: 0)
-        try await wheel(0, .ended)
-        let clip = try await arrival(0, 3).contentView
+        let clip = try await turnWithinThread(from: 0, to: 3, capture: singleSource ? "history-next" : nil).contentView
         observations.append(["scenario": "both edges follow the linked Thread’s execution history"])
         if singleSource {
-            clip.scroll(to: CGPoint(x: 0, y: Reader.limits(of: clip).upperBound))
-            try await waitForRest(clip, top: false)
+            try await arm(1, target: 0, from: 3)
+            let earlier = try await turnWithinThread(from: 3, to: 0).contentView
+            earlier.scroll(to: CGPoint(x: 0, y: Reader.limits(of: earlier).upperBound))
+            try await arm(-1, target: 3, from: 0)
+            let latest = try await turnWithinThread(from: 0, to: 3).contentView
+            latest.scroll(to: CGPoint(x: 0, y: Reader.limits(of: latest).upperBound))
+            try await waitForRest(latest, top: false)
             try await wheel(0, .began)
             try await wheel(-160, .changed)
             try require(reader.pull == nil, "Single linked Thread offered a newer run beyond its latest")
