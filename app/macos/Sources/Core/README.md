@@ -80,6 +80,18 @@ replacement and eviction. A versioned entry accepts only a strictly newer
 source revision for the same host, thread and scope. Entries without a
 revision remain readable and accept both unversioned and versioned updates.
 
+The client coalesces dirty catalog and reading entries for 400 ms and flushes
+pending entries on close. For a private regular cache file and replacement
+of at least 64 KiB, the writer can stage a filesystem clone. It compares the
+encoded v1 bytes in 16 KiB blocks, updates changed ranges and resizes the
+staged file. Both the file and its parent directory are synchronized around
+atomic replacement. Smaller files, first writes, entries with extra
+metadata such as resource forks, and filesystems without cloning use a full
+atomic write. An edit that changes a field’s length can
+shift subsequent bytes and increase the number of changed blocks.
+The [headless cache replay](../../../../tools/verification/reading-cache/README.md)
+checks the published JSON and measures process-attributed disk writes.
+
 Draft document version 2 publishes `attachmentIDs` beside the opaque `value` in
 the same atomic file replacement. Composer saves and accepted-receipt consumption
 supply the exact ready attachment identities; text-only stores supply an empty
