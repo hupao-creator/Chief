@@ -50,9 +50,9 @@ In a window or full screen, move two fingers up on a card or empty canvas to sel
 
 Resize the window to adjust how many cards you can see. Overview arranges cards across the window and centers them vertically. The folder and tag buttons at the top have a frosted glass background. The clear glass buttons on the left float over the cards. With **Reduce transparency** turned on in macOS, the filters have a solid background. Click a filter to select it, or click the visible part of a card between filters to open it. A wide task card can appear between two taller cards when there’s room for it there. Opening the Chief input box keeps the cards in place.
 
-Use the green window button to enter full screen. The wallpaper from that display appears as a still picture between the cards. If it’s in Desktop, Documents, or Downloads, click **Use Desktop Picture…** at the bottom right of Overview. Select the file named in the dialog and click **Open**. The picture appears immediately. Chief remembers your selection for that display. The demo remembers it until you close the window.
+Use the green window button to enter full screen. Overview automatically shows that display’s desktop picture between the cards. If the picture is in Desktop, Documents, or Downloads, macOS may ask for access to that folder. Choose **Allow** to show the picture. If you decline or the picture is unavailable, the canvas is warm off-white in Light appearance or charcoal in Dark appearance.
 
-If you cancel or the picture is unavailable, the canvas is warm off-white in Light appearance or charcoal in Dark appearance. After changing your Mac wallpaper, exit full screen and enter again to refresh the picture. To return to the frosted window, move the pointer to the top of the screen and click the green button.
+After changing your Mac wallpaper, exit full screen and enter again to refresh the picture. To return to the frosted window, move the pointer to the top of the screen and click the green button.
 
 Right-click Chief Bar to read your conversation with Chief and reply. Scroll inside a long reply to read more. Click a run link in the compact bar or your conversation to open that result.
 

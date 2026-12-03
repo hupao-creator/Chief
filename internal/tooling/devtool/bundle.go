@@ -116,6 +116,9 @@ func xmlText(value string) string {
 	_ = xml.EscapeText(&output, []byte(value))
 	return output.String()
 }
+
+const wallpaperFolderUsage = "Chief opens files you choose in this folder and can use your desktop picture from here in full-screen Overview."
+
 func infoPlist(version, buildVersion, releaseVersion string, p Product) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -135,11 +138,14 @@ func infoPlist(version, buildVersion, releaseVersion string, p Product) string {
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSDesktopFolderUsageDescription</key><string>%[8]s</string>
+<key>NSDocumentsFolderUsageDescription</key><string>%[8]s</string>
+<key>NSDownloadsFolderUsageDescription</key><string>%[8]s</string>
 <key>NSMicrophoneUsageDescription</key><string>Chief uses your microphone when you start Voice Mode.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
 </dict></plist>
-`, xmlText(p.BundleIdentifier), xmlText(p.DisplayName), xmlText(p.DisplayName), xmlText(p.DataDirectoryName), xmlText(version), xmlText(buildVersion), xmlText(releaseVersion))
+`, xmlText(p.BundleIdentifier), xmlText(p.DisplayName), xmlText(p.DisplayName), xmlText(p.DataDirectoryName), xmlText(version), xmlText(buildVersion), xmlText(releaseVersion), xmlText(wallpaperFolderUsage))
 }
 
 func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error) {

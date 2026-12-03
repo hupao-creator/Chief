@@ -38,17 +38,17 @@ conversation and startup use their own presentation over the solid base.
 
 On `willEnterFullScreen`, the attached window supplies its screen to
 `NSWorkspace.desktopImageURL(for:)` and `desktopImageOptions(for:)` before macOS
-switches Spaces. A serial background decoder accepts a regular file on a local
-internal volume up to 64 MiB and disables cloud file materialization during the
-read. The supplied URL determines the source location, including custom folders on
-local internal volumes. Automatic reads screen both the supplied and resolved path. Desktop, Documents
-and Downloads pictures are eligible through the full-screen Overview's **Use
-Desktop Picture…** file chooser. The selection must match the captured URL.
-The decoder holds single-file access only for the read, rejects symlink traversal
-on that open, and applies the same volume, file and decode limits. The workspace
-remembers the last approved file per display in a read-only security-scoped
-bookmark in the app’s local defaults. Demo keeps its bookmarks in window memory.
-The decoder skips the user’s Library, Trash, Photos libraries and Music libraries.
+switches Spaces. The first request from a visible Overview on the source display
+starts one automatic read of that URL per full-screen session. macOS mediates
+access to files in Desktop, Documents and Downloads. The workspace can also use
+a matching read-only security-scoped bookmark for that display. A moved bookmark
+cannot select a different picture. Demo uses the desktop URL directly.
+
+Each read runs on its own utility queue so a pending system permission decision
+leaves window interaction and subsequent sessions available. The decoder accepts
+a regular file on a local internal volume up to 64 MiB, keeps cloud placeholders
+offline and checks both the supplied and resolved paths. It skips the user's
+Library, Trash, Photos libraries and Music libraries.
 Raster sources up to 100 megapixels are eligible. ImageIO prepares one
 oriented still, bounded by the display’s longer pixel dimension and 4096 pixels.
 The window draws the image at full opacity using the reported scaling, clipping

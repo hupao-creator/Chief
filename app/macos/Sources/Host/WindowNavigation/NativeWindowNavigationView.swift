@@ -45,15 +45,7 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
                         .accessibilityHidden(true)
                 }
             }
-            .overlayPreferenceValue(OverviewWallpaperPreference.self) { overview in
-                if isFullScreen && overview && wallpaper.canSelectWallpaper {
-                    Button(DesktopLocale.system.text("使用桌面壁纸…", "Use Desktop Picture…"), action: wallpaper.chooseWallpaper)
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("overview.choose-wallpaper")
-                        .padding()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                }
-            }
+            .onPreferenceChange(OverviewWallpaperPreference.self) { wallpaper.setOverviewVisible($0) }
             .background {
                 NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
                     .allowsHitTesting(false)

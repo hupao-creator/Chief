@@ -96,14 +96,17 @@ func Smoke(ctx context.Context, repo, application, channel, report string) error
 		return err
 	}
 	expected := map[string]string{
-		"CFBundleIdentifier":           product.BundleIdentifier,
-		"CFBundleName":                 product.DisplayName,
-		"CFBundleDisplayName":          product.DisplayName,
-		"CFBundleDevelopmentRegion":    "en",
-		"ChiefDataDirectoryName":       product.DataDirectoryName,
-		"LSMinimumSystemVersion":       "26.0",
-		"CFBundleExecutable":           "Chief",
-		"NSMicrophoneUsageDescription": "Chief uses your microphone when you start Voice Mode.",
+		"CFBundleIdentifier":                product.BundleIdentifier,
+		"CFBundleName":                      product.DisplayName,
+		"CFBundleDisplayName":               product.DisplayName,
+		"CFBundleDevelopmentRegion":         "en",
+		"ChiefDataDirectoryName":            product.DataDirectoryName,
+		"LSMinimumSystemVersion":            "26.0",
+		"CFBundleExecutable":                "Chief",
+		"NSMicrophoneUsageDescription":      "Chief uses your microphone when you start Voice Mode.",
+		"NSDesktopFolderUsageDescription":   wallpaperFolderUsage,
+		"NSDocumentsFolderUsageDescription": wallpaperFolderUsage,
+		"NSDownloadsFolderUsageDescription": wallpaperFolderUsage,
 	}
 	for key, value := range expected {
 		if info[key] != value {
