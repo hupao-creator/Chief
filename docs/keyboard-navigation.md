@@ -35,12 +35,12 @@ You can also hold **⌘** while reading a source to see the list again. Release 
 
 ## Move around and write
 
-Uppercase letters below use **Shift**. Press **?** outside a text field to see the keys for the current view.
+Uppercase letters below use **Shift**. With the composer closed in Overview, press **h**, **j**, **k**, or **l** without **Shift** to move between Tag Spaces or filters. Press **?** outside a text field to see the keys for the current view.
 
 | Where | Keys | Action |
 | --- | --- | --- |
-| Overview | **H** / **L** | Select the previous or next Tag Space along the top. |
-| Overview | **K** / **J** | Select the previous or next filter in the left rail. |
+| Overview | **h** / **l** | Select the previous or next Tag Space along the top. |
+| Overview | **k** / **j** | Select the previous or next filter in the left rail. |
 | Overview | **←** / **→** | Scroll the canvas horizontally when cards extend beyond the window. |
 | Conversation or source | **K** / **J** | Open the older or newer run in the same conversation. Navigation stops at the first and last runs. |
 | Conversation, report or source | **j** / **k** | Scroll down or up. |
