@@ -22,6 +22,7 @@
   {"id":"PBT-PROFILE-RESET-PREVIEWS","suite":"go","engine":"rapid","package":"internal/platform/profile","test":"TestFactoryResetPreviewPathsProperties","doc":"internal/platform/profile/README.md","cases":40},
   {"id":"PBT-RUNTIME-HISTORY-READ","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestHistoryReadDeadlineProperties","doc":"internal/core/runtime/README.md","cases":20},
   {"id":"PBT-RUNTIME-ADMISSION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestSendAdmissionProperties","doc":"internal/core/runtime/README.md","cases":100},
+  {"id":"PBT-RUNTIME-SNAPSHOT-RETRY","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestSessionSnapshotRetryProperties","doc":"internal/core/runtime/README.md","cases":30},
   {"id":"PBT-SETTINGS-REPEATED-SAVE","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRepeatedSettingsAdmissionProperties","doc":"internal/core/runtime/README.md","cases":20},
   {"id":"PBT-RUNTIME-SETTINGS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestSettingsPresentationProperties","doc":"internal/core/runtime/README.md","cases":100},
   {"id":"PBT-RUNTIME-ROLE-SETTINGS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestBackgroundSettingsSaveProperties","doc":"internal/core/runtime/README.md","cases":100},

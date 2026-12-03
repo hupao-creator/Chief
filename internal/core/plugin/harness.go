@@ -100,8 +100,8 @@ type HostContext struct {
 type SessionStore interface {
 	// Read returns a detached snapshot. A caller must not mutate shared authority.
 	Read() json.RawMessage
-	// Commit snapshots its argument, then projects and durably publishes that exact
-	// version through the host's single state-commit path.
+	// Commit snapshots its argument and returns once that state and its public
+	// observation are durable. Repeating an already committed snapshot is idempotent.
 	Commit(context.Context, json.RawMessage) error
 }
 type MetadataSnapshot struct {

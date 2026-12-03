@@ -9,7 +9,7 @@
 `OpenContext` 将会话限定到一个 Thread：
 
 - `ReadThread` 返回会话快照。
-- `SessionState.Read/Commit` 是原生状态的唯一发布入口。Commit 在返回前完成宿主定义的投影与持久化边界。
+- `SessionState.Read/Commit` 是原生状态的唯一发布入口。Commit 返回时，原生状态和公共投影均已持久化。所有者重送完全相同的快照时沿用现有版本。[Runtime 的快照契约](../runtime/README.md#repeated-harness-snapshots)
 - `ExecutionAdmission.Accept` 为插件主动产生的执行分配身份并先完成工作目录和状态准入。
 - `MetadataStore` 使用独立 revision 的 CAS，不与流式 session revision 混用。
 - `PublishActivity` 提供有序、短暂的前台活动；它不取代持久化状态。
