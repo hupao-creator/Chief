@@ -343,6 +343,7 @@ final class NativeSidecardWorkspaceModel {
                 }
                 return staged
             }, discardAttachments: discardAttachments,
+            backToOverview: { [weak self] in self?.onBack() },
             translate: { [weak self] in self?.translate($0) ?? $0 },
             draftStorageDirectory: harnessHost.draftStorageDirectory, attachmentImport: services.attachmentImport,
             executionReveal: configuration.suppressed || !configuration.entranceReady ? nil : configuration.executionReveal,

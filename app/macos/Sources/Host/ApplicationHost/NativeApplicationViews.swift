@@ -9,12 +9,13 @@ public struct NativeApplicationDetailEnvironment {
     public let suppressed: Bool
     public let contentTopInset: Double
     public let onBack: () -> Void
+    public let onSettings: () -> Void
     public let onNativeNavigationChange: (Bool) -> Void
     public let onNavigationChange: (ThreadDetailBackAction?) -> Void
-    public init(suppressed: Bool, contentTopInset: Double = 74, onBack: @escaping () -> Void,
+    public init(suppressed: Bool, contentTopInset: Double = 74, onBack: @escaping () -> Void, onSettings: @escaping () -> Void = {},
                 onNativeNavigationChange: @escaping (Bool) -> Void,
                 onNavigationChange: @escaping (ThreadDetailBackAction?) -> Void) {
-        self.suppressed = suppressed; self.contentTopInset = contentTopInset; self.onBack = onBack
+        self.suppressed = suppressed; self.contentTopInset = contentTopInset; self.onBack = onBack; self.onSettings = onSettings
         self.onNativeNavigationChange = onNativeNavigationChange; self.onNavigationChange = onNavigationChange
     }
 }

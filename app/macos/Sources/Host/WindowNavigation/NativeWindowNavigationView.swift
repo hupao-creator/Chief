@@ -124,6 +124,7 @@ public struct NativeWindowNavigationView: View {
                     .accessibilityLabel(action?.label ?? "").help(action?.label ?? "")
                     .accessibilityHidden(action == nil)
                     .accessibilityIdentifier("window-navigation.back")
+                    .keyboardShortcut(.leftArrow, modifiers: .option)
                     .padding(.leading, 6)
                     .offset(x: action == nil ? -7 : 0)
                     Spacer(minLength: 0)

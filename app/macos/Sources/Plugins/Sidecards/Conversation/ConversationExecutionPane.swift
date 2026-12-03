@@ -24,6 +24,7 @@ public struct ConversationExecutionPane: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(t("执行卡片"))
             .accessibilityIdentifier("conversation-sidecard")
+            .nativeReadingExitCommand(perform: presentation.context.suppressed ? nil : presentation.context.close)
             .onChange(of: locale.identifier) { _, _ in
                 navigation = ThreadDetailBackAction(label: t("收起卡片"), onBack: { presentation.context.close() })
             }
