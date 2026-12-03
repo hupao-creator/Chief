@@ -35,11 +35,6 @@ struct NativeReportView: Hashable, Sendable {
     }
 }
 
-struct NativeReportCardProjection {
-    let previewText: JSONText
-    let relatedThreadCount: Int
-}
-
 @MainActor enum NativeReportContracts {
     static var thread: ApplicationValueKey<NativeReportView> {
         .init(id: "report.document", ownerPluginID: "report", codec: .init(decode: NativeReportView.init, encode: { $0.json }))

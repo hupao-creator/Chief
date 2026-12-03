@@ -97,6 +97,7 @@ private struct DemoCatalog {
 
 public struct DemoWorkspace: View {
     @State private var catalog = Result { try DemoCatalog() }
+    @State private var general = NativeGeneralPreferences()
     @State private var canvas = NativeOverviewCanvasState()
     @State private var reportSidecards = NativeReportSidecardPresentation()
     @State private var shell = DemoWorkspaceShell()
@@ -117,10 +118,43 @@ public struct DemoWorkspace: View {
             case .failure(let error): Text(error.localizedDescription).textSelection(.enabled)
             }
         }
+        .nativeVimWorkspace(enabled: general.vimNavigationEnabled, route: vimRoute, page: { vimPage }, perform: vimCommand)
         .environment(\.nativeReportSidecards, reportSidecards)
         .coordinateSpace(name: "workspace")
         .environment(\.locale, Locale(identifier: locale.rawValue))
         .environment(\.nativeOfflineDraftEditing, true)
+        .modifier(NativeWorkspaceWindowSurface(preferences: general))
+    }
+
+    private var vimRoute: [String] {
+        let folder = directoryID ?? (try? catalog.get())?.filters.first?.id ?? ""
+        return [reading?.id ?? "", folder, selection[folder]?.id ?? "", String(describing: vimPage)]
+    }
+
+    private var vimPage: NativeVimPage {
+        guard !shell.scene.settingsOpen, !shell.motion.active else { return .inactive }
+        switch reading {
+        case .agent: return .thread
+        case .report:
+            if reportSidecards.active == .browser { return .inactive }
+            return reportSidecards.selectedExecution != nil && reportSidecards.active == .relatedExecutions ? .source : .report
+        case nil: return .overview
+        }
+    }
+    private func vimCommand(_ command: NativeVimCommand) -> Bool {
+        switch command {
+        case .compose:
+            guard vimPage != .report, shell.scene.inputInteractionReady else { return false }
+            shell.scene.beginComposing()
+        case .leaveEditor:
+            if !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+        case .back:
+            if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+            else if reading != nil { closeReader() }
+            else { return false }
+        default: return false
+        }
+        return true
     }
 
     private func workspace(_ catalog: DemoCatalog) -> some View {
@@ -151,7 +185,7 @@ public struct DemoWorkspace: View {
                 running: detail?.thread.observation.isExecutionActive == true, disabled: true,
                 onSend: { _ in throw DemoThread.readOnly }, onCancel: {})
         } settings: {
-            if shell.scene.settingsOpen { shell.settingsPage(locale: locale, plugins: catalog.plugins) }
+            if shell.scene.settingsOpen { shell.settingsPage(locale: locale, plugins: catalog.plugins, general: $general) }
         }
         .overlay(alignment: .topLeading) {
             NativeWindowNavigationView(action: nil, hidden: reading != nil, suspended: shell.scene.settingsOpen)

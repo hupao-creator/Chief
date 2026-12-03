@@ -31,9 +31,9 @@ public struct NativeHarnessSettingsRequest {
     public let owner: String
     public let label: String
     public let englishLabel: String
-    public let content: (_ saved: JSONValue, _ draft: Binding<JSONValue>) -> AnyView
+    public let content: (_ draft: Binding<JSONValue>) -> AnyView
     public init(id: String, owner: String, label: String, englishLabel: String? = nil,
-                content: @escaping (_ saved: JSONValue, _ draft: Binding<JSONValue>) -> AnyView) {
+                content: @escaping (_ draft: Binding<JSONValue>) -> AnyView) {
         self.id = id; self.owner = owner; self.label = label; self.englishLabel = englishLabel ?? label; self.content = content
     }
 }
@@ -87,20 +87,16 @@ public final class NativeSettingsModel {
     public private(set) var installationLoadState: InstallationLoadState = .notLoaded
     public private(set) var plugins: [NativeSettingsPlugin] = []
     public private(set) var installations: [String: NativeHarnessInstallation] = [:]
-    public private(set) var installationErrors: [String: String] = [:]
-    public private(set) var installing: Set<String> = []
     public private(set) var detailRefreshSequences: [String: Int] = [:]
     public private(set) var probing = false
     public var operationError: String?
     public private(set) var defaultCwd = ""
     public var activeHostHarnessID: String?
     public var mokuRunning = false
-    public var mokuInFlight = false
     public var runtimeAvailable: Bool { draft.runtimeAvailable }
     public var savedSettings: JSONValue { draft.saved }
     @ObservationIgnored private let loadInstallation: ((String) async throws -> JSONValue)?
     @ObservationIgnored private let loadInstallations: () async throws -> JSONValue
-    @ObservationIgnored private let installHarness: (String) async throws -> Void
     @ObservationIgnored private var probeIsForced = false
     @ObservationIgnored private var probeTask: Task<Void, Never>?
     @ObservationIgnored private var installationTasks: [String: Task<Void, Never>] = [:]
@@ -114,11 +110,10 @@ public final class NativeSettingsModel {
     public init(settings: JSONValue, revision: Int,
                 save: @escaping (JSONValue, Int) async throws -> NativeSettingsSaveResult,
                 loadInstallations: @escaping () async throws -> JSONValue,
-                installHarness: @escaping (String) async throws -> Void,
                 loadInstallation: ((String) async throws -> JSONValue)? = nil) {
         draft = NativeSettingsDraft(settings: settings, revision: revision, save: save)
         self.loadInstallations = loadInstallations
-        self.installHarness = installHarness; self.loadInstallation = loadInstallation
+        self.loadInstallation = loadInstallation
     }
 
     public func receive(snapshot: JSONValue?, runtimeAvailable: Bool) {
@@ -219,7 +214,6 @@ public final class NativeSettingsModel {
                 }
                 self.installations = next
                 self.installationLoadState = .loaded
-                self.installationErrors = self.installationErrors.filter { self.installations[$0.key]?.status != .installed }
             } catch {
                 guard !self.retired, self.discoveryGeneration == generation else { return }
                 self.installationLoadState = .failed(error.localizedDescription)
@@ -255,32 +249,13 @@ public final class NativeSettingsModel {
             // Equal periodic replies must not invalidate retained resources.
             if self.installations[id] != installation { self.installations[id] = installation }
             self.installationLoadState = .loaded
-            if installation.status == .installed, self.installationErrors[id] != nil {
-                self.installationErrors.removeValue(forKey: id)
-            }
             self.onDiscoveryChange?()
         }
         installationTasks[id] = task
         await task.value
     }
 
-    public func install(_ id: String) async {
-        guard !retired, runtimeAvailable, !installing.contains(id) else { return }
-        installing.insert(id); installationErrors.removeValue(forKey: id)
-        do {
-            try await installHarness(id)
-            guard !retired else { return }
-            await probeTask?.value
-            await refreshInstallations()
-            detailRefreshSequences[id, default: 0] += 1
-            onDiscoveryChange?()
-        } catch { if !retired { installationErrors[id] = error.localizedDescription } }
-        installing.remove(id); await refreshInstallations()
-    }
-
     public func installationState(_ id: String) -> NativeHarnessInstallation.Status {
-        if installing.contains(id) { return .installing }
-        if installationErrors[id] != nil { return .error }
         if let installation = installations[id] { return installation.status }
         switch installationLoadState {
         case .notLoaded, .loading: return .checking

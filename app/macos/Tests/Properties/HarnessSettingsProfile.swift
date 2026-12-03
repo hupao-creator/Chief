@@ -81,7 +81,6 @@ import ChiefPluginAPI
         let model = NativeSettingsModel(settings: settings, revision: revision,
             save: { try self.save($0, revision: $1) },
             loadInstallations: { try self.invoke("harness:detect-installations") },
-            installHarness: { _ in throw PropertyFailure("unexpected installation") },
             loadInstallation: { id in
                 if self.heldProbe == id {
                     await withCheckedContinuation { self.releaseProbe = $0 }

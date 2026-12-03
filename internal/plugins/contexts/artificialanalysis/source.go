@@ -29,10 +29,9 @@ type HTTPClient interface {
 	Do(*http.Request) (*http.Response, error)
 }
 type Options struct {
-	CacheRoot   string
-	HTTPClient  HTTPClient
-	Now         func() time.Time
-	OnPublished func(Snapshot)
+	CacheRoot  string
+	HTTPClient HTTPClient
+	Now        func() time.Time
 }
 type refreshCall struct {
 	done chan struct{}
@@ -439,9 +438,6 @@ dispatch:
 	}
 	s.current = validated
 	s.mu.Unlock()
-	if s.options.OnPublished != nil {
-		s.options.OnPublished(s.Snapshot())
-	}
 	return nil
 }
 func (s *Source) refreshDetail(target target, previous persistedConfiguration, etag string) ([]persistedConfiguration, error) {

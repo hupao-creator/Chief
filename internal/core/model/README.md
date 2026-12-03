@@ -25,9 +25,14 @@ choice membership is enforced separately.
 
 Source: [commands.go](commands.go), [command_validation.go](command_validation.go), [validate.go](validate.go), [records.go](records.go), [state.go](state.go). The authenticated wire version belongs to [transport](../../platform/transport/README.md).
 
-The parsers and validators above are production boundaries. No executable
-command-boundary replay is configured in this source tree; see the
-[verification index](../../../tools/verification/facts.md).
+The parsers and validators above are production boundaries. See the
+[verification index](../../../tools/verification/facts.md) for their coverage.
+
+Protocol 11 clients can call `workspace:list-known-directories` when opening
+an Agent editor. The zero-argument read returns an empty JSON array. Folders
+chosen on the device use directory mention parts in the submitted input. The
+[composer replay](../../../tools/e2e/composer-interaction/README.md) checks the
+protocol 11 response through the local Runtime.
 
 `harness:detect-installation` is a read-only command with one bounded Harness ID
 string. It returns that Harness's installation facts independently. The existing

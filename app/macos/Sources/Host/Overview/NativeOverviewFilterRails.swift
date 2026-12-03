@@ -26,6 +26,7 @@ struct NativeOverviewTagRail: View {
         ViewThatFits(in: .vertical) {
             buttons.fixedSize(horizontal: false, vertical: true)
             ScrollView(.vertical) { buttons.padding(.vertical, 4) }
+                .modifier(OverviewChromeHitRegion())
                 .scrollIndicators(.automatic)
                 .fixedSize(horizontal: true, vertical: false)
         }
@@ -40,16 +41,10 @@ struct NativeOverviewTagRail: View {
                 switch choice {
                 case .tag(let filter):
                     let activity = filter.hasActiveTasks ? " · \(strings.containsActiveTasks)" : ""
-                    let clear = { onClearUnread(filter.id) }
                     button(choice, title: filter.tag, emoji: filter.semanticEmoji, group: .semantic,
-                           hasActiveTasks: filter.hasActiveTasks, unreadCount: filter.unreadCount, onHold: clear)
-                        .accessibilityLabel(Text(filter.displayTag))
-                        .accessibilityValue(Text("\(filter.count)\(activity)\(strings.unreadSuffix(filter.unreadCount))"))
-                        .accessibilityActions {
-                            if filter.unreadCount > 0 {
-                                Button(strings.clearUnread, action: clear)
-                            }
-                        }
+                           label: filter.displayTag, value: "\(filter.count)\(activity)\(strings.unreadSuffix(filter.unreadCount))",
+                           hasActiveTasks: filter.hasActiveTasks, unreadCount: filter.unreadCount,
+                           onHold: { onClearUnread(filter.id) })
                 case .status(let status):
                     let (title, emoji) = switch status {
                     case .running: (strings.runningOnly, "⏳")
@@ -57,94 +52,96 @@ struct NativeOverviewTagRail: View {
                     case .all: (strings.allStatuses, "🗂️")
                     case .completed: (strings.completedOnly, "🏁")
                     }
-                    button(choice, title: title, emoji: emoji, group: .status)
-                        .accessibilityLabel(Text(title))
+                    button(choice, title: title, emoji: emoji, group: .status, label: title)
                 }
             }
         }
     }
 
     private func button(_ choice: NativeOverviewRailChoice, title: String, emoji: String,
-                        group: NativeOverviewControlGroup, hasActiveTasks: Bool = false, unreadCount: Int = 0,
-                        onHold: (() -> Void)? = nil) -> some View {
+                        group: NativeOverviewControlGroup, label: String, value: String = "",
+                        hasActiveTasks: Bool = false, unreadCount: Int = 0, onHold: (() -> Void)? = nil) -> some View {
         let select = { onSelect(choice) }
-        let selected = choice.id == selectedID
-        return OverviewRailButton(selected: selected) { expansion in
-            OverviewRailCapsule(title: title, emoji: emoji, hasActiveTasks: hasActiveTasks, selected: selected,
-                unreadCount: unreadCount, maximumWidth: maximumWidth, expansion: expansion, action: select, onHold: onHold)
-        }
-        .overviewTagAnchor(choice.id)
-        .accessibilityIdentifier(group == .status ? "overview-status-" + choice.id : choice.id)
-        .modifier(NativeOverviewButtonRegistration(registry: interactions, group: group, id: choice.id, action: select))
+        return OverviewRailButton(id: choice.id, identifier: group == .status ? "overview-status-" + choice.id : choice.id,
+            title: title, emoji: emoji, label: label, value: value, clearUnread: strings.clearUnread,
+            hasActiveTasks: hasActiveTasks, unreadCount: unreadCount, maximumWidth: maximumWidth,
+            selected: choice.id == selectedID, action: select, onHold: onHold)
+            .modifier(NativeOverviewButtonRegistration(registry: interactions, group: group, id: choice.id, action: select))
     }
 }
 
 private struct OverviewRailButton: View {
+    let id: String
+    let identifier: String
+    let title: String
+    let emoji: String
+    let label: String
+    let value: String
+    let clearUnread: String
+    let hasActiveTasks: Bool
+    let unreadCount: Int
+    let maximumWidth: CGFloat
     let selected: Bool
-    let capsule: (CGFloat) -> OverviewRailCapsule
+    let action: () -> Void
+    let onHold: (() -> Void)?
     @State private var hovered = false
+    @State private var reserveExpandedWidth = false
+    @Environment(\.pixelLength) private var pixelLength
 
     var body: some View {
+        let diameter = OverviewTagMetrics.railDiameter
+        let font = NativeTypography.interPlatformFont(size: OverviewTagMetrics.chipFont, weight: 620)
+        let titleWidth = (title as NSString).size(withAttributes: [.font: font]).width
+        let fitted = min(maximumWidth, diameter + titleWidth + OverviewTagMetrics.labelInset * OverviewTagMetrics.tagScale)
+        let width = max(diameter, (fitted / pixelLength).rounded() * pixelLength)
         let expanded = selected || hovered
-        // Measure hover beyond the capsule, then restore its original layout and button bounds.
-        capsule(expanded ? 1 : 0)
-            .padding(.horizontal, OverviewTagMetrics.railHoverInset)
-            .onHover { hovered = $0 }
-            .padding(.horizontal, -OverviewTagMetrics.railHoverInset)
-            .onDisappear { hovered = false }
-            .animation(NativeMokuCapsuleLayout.overviewExpansionAnimation, value: expanded)
+        let badgeRise = unreadCount > 0 ? OverviewTagUnreadBadge.rise : 0
+        ZStack(alignment: .leading) {
+            OverviewRailSurface(title: title, emoji: emoji, selected: selected, unreadCount: unreadCount,
+                fittedWidth: width, maximumWidth: maximumWidth, expanded: expanded, onHover: { hovered = $0 },
+                onCollapsed: { reserveExpandedWidth = false }, onClick: action, onHold: onHold)
+                .frame(width: width + 2 * OverviewTagMetrics.railHoverInset, height: diameter)
+                .padding(.horizontal, -OverviewTagMetrics.railHoverInset)
+                .accessibilityHidden(true)
+            // The SwiftUI button keeps keyboard focus, VoiceOver and the viewport-aware activity glyph.
+            // The native surface below owns pointer input at the moving capsule boundary.
+            Button(action: action) {
+                Text(verbatim: emoji).font(.system(size: 19 * OverviewTagMetrics.tagScale)).fixedSize()
+                    .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
+                    .frame(width: diameter, height: diameter)
+                    .frame(width: expanded ? width : diameter, alignment: .leading)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(OverviewRailGlyphStyle())
+            .overviewTagAnchor(id)
+            .padding(.top, badgeRise)
+            .contentShape(.accessibility, Rectangle())
+            .padding(.top, -badgeRise)
+            .accessibilityIdentifier(identifier)
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(value))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityActions {
+                if unreadCount > 0, let onHold { Button(clearUnread, action: onHold) }
+            }
+            .allowsHitTesting(false)
+        }
+        .frame(width: expanded || reserveExpandedWidth ? width : diameter, alignment: .leading)
+        .transaction { $0.animation = nil }
+        .onChange(of: expanded, initial: true) { _, open in
+            if open { reserveExpandedWidth = true }
+        }
+        .onDisappear {
+            hovered = false
+            reserveExpandedWidth = false
+        }
     }
 }
 
-private struct OverviewRailCapsule: View, @MainActor Animatable {
-    let title: String
-    let emoji: String
-    var hasActiveTasks = false
-    let selected: Bool
-    var unreadCount = 0
-    let maximumWidth: CGFloat
-    var expansion: CGFloat
-    @Environment(\.pixelLength) var pixelLength
-    let action: () -> Void
-    let onHold: (() -> Void)?
-
-    var animatableData: CGFloat {
-        get { expansion }
-        set { expansion = newValue }
-    }
-
-    var body: some View {
-        let progress = min(1, max(0, expansion))
-        GlassEffectContainer {
-            Button(action: action) {
-                OverviewRailLabelLayout(maximumWidth: maximumWidth, expansion: progress, pixelLength: pixelLength) {
-                    glyph.accessibilityHidden(true)
-                    OverviewTagTitle(title: title)
-                        .modifier(OverviewCanvasLabelEdge())
-                        .opacity(progress)
-                }
-                .clipped()
-            }
-            .buttonStyle(OverviewTagButtonStyle(glass: .clear, selected: selected, emoji: emoji))
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .overlay {
-                if let onHold {
-                    OverviewTagPointerPress(onClick: action, onHold: onHold)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        // The unread count follows the presented width while the title expands.
-        .overlay(alignment: .topTrailing) {
-            if unreadCount > 0 { OverviewTagUnreadBadge(count: unreadCount) }
-        }
-        .transaction { $0.animation = nil }
-    }
-
-    private var glyph: some View {
-        Text(verbatim: emoji).font(.system(size: 19 * OverviewTagMetrics.tagScale)).fixedSize()
-            .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
-    }
+// The reading backdrop fades the whole rail. Closing keyboard and AX input
+// must not apply a second disabled-state fade to the glyph.
+private struct OverviewRailGlyphStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 // Canvas labels can lie over white even in Dark Mode. Keep the edge centered
@@ -158,33 +155,6 @@ struct OverviewCanvasLabelEdge: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-/// The title keeps its final wrapping proposal while the capsule reveals it.
-/// Both its natural width and the truncation cap use the actual SwiftUI label.
-private struct OverviewRailLabelLayout: Layout {
-    let maximumWidth: CGFloat
-    let expansion: CGFloat
-    let pixelLength: CGFloat
-    private let diameter = OverviewTagMetrics.railDiameter
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let title = subviews[1].sizeThatFits(.unspecified)
-        let extra = min(max(0, maximumWidth - diameter), title.width + OverviewTagMetrics.labelInset * OverviewTagMetrics.tagScale)
-        // Snap the moving edge so rounding cannot shift the stationary glyph by a backing pixel.
-        let width = ((diameter + expansion * extra) / pixelLength).rounded() * pixelLength
-        return CGSize(width: width, height: diameter)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let glyphX = bounds.minX + diameter / 2
-        subviews[0].place(at: CGPoint(x: glyphX, y: bounds.midY),
-                          anchor: .center, proposal: .unspecified)
-        let titleWidth = max(0, maximumWidth - diameter - OverviewTagMetrics.labelInset * OverviewTagMetrics.tagScale)
-        let titleX = bounds.minX + diameter
-        subviews[1].place(at: CGPoint(x: titleX, y: bounds.midY),
-                          anchor: .leading, proposal: .init(width: titleWidth, height: diameter))
     }
 }
 

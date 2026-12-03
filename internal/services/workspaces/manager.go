@@ -19,7 +19,6 @@ import (
 )
 
 type Paths struct{ MokuCwd, TemporaryRoot, RegistryPath string }
-type Config = Paths
 type Manager struct {
 	paths            Paths
 	mu               sync.Mutex
@@ -45,8 +44,8 @@ type Preparation struct {
 	WorktreeNameNotice   string
 }
 type Validation struct {
-	Kind, Cwd, HeadOID, RepositoryIdentity string
-	HeadRef                                string
+	Cwd, HeadOID, RepositoryIdentity string
+	HeadRef                          string
 }
 type AuthorizationRequest struct {
 	OwnerThreadID, BaseCwd                                   string
@@ -105,7 +104,7 @@ func (m *Manager) usable() error {
 	return nil
 }
 func validation(s snapshot) Validation {
-	return Validation{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef}
+	return Validation{Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef}
 }
 func requestFor(t model.ThreadRecord) AuthorizationRequest {
 	return AuthorizationRequest{OwnerThreadID: t.ID, BaseCwd: t.Cwd, Worktree: *t.Worktree}
@@ -335,38 +334,37 @@ func proofMatches(s snapshot, p ownershipProof) error {
 	}
 	return nil
 }
-func (m *Manager) inspectOwned(ctx context.Context, r AuthorizationRequest, policy string) (snapshot, ownershipProof, error) {
+func (m *Manager) inspectOwned(ctx context.Context, r AuthorizationRequest, policy string) (snapshot, error) {
 	var empty snapshot
-	var zero ownershipProof
 	if err := m.usable(); err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	if err := ownerID(r.OwnerThreadID); err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	if err := ctx.Err(); err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	cwd, err := canonical(r.Worktree.Cwd)
 	if err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	var p ownershipProof
 	found := false
 	for root, proof := range m.proofs {
 		if proof.OwnerThreadID == r.OwnerThreadID && within(root, cwd) {
 			if found {
-				return empty, zero, errors.New("multiple managed worktree proofs for owner")
+				return empty, errors.New("multiple managed worktree proofs for owner")
 			}
 			p = proof
 			found = true
 		}
 	}
 	if !found {
-		return empty, zero, errors.New("managed worktree lacks thread-bound Core ownership")
+		return empty, errors.New("managed worktree lacks thread-bound Core ownership")
 	}
 	if p.RemovalStage != "" {
-		return empty, zero, errors.New("managed worktree removal pending; retry removal")
+		return empty, errors.New("managed worktree removal pending; retry removal")
 	}
 	expected := r.ExpectedHeadOID
 	proofHead := ""
@@ -377,86 +375,77 @@ func (m *Manager) inspectOwned(ctx context.Context, r AuthorizationRequest, poli
 	}
 	if proofHead != "" {
 		if expected != "" && expected != proofHead {
-			return empty, zero, errors.New("expected HEAD differs from Core admitted HEAD")
+			return empty, errors.New("expected HEAD differs from Core admitted HEAD")
 		}
 		expected = proofHead
 	}
 	first, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, expected, nil)
 	if err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	if p.InitialGrantPending && first.HeadRef != "" {
-		return empty, zero, errors.New("new managed checkout changed before initial admission")
+		return empty, errors.New("new managed checkout changed before initial admission")
 	}
 	if err = proofMatches(first, p); err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	verified, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, first.HeadOID, &first)
 	if err != nil {
-		return empty, zero, err
+		return empty, err
 	}
 	if r.ExpectedCwd != "" && r.ExpectedCwd != verified.ExecutionCwd {
-		return empty, zero, errors.New("managed execution cwd changed")
+		return empty, errors.New("managed execution cwd changed")
 	}
 	if r.ExpectedRepositoryIdentity != "" && r.ExpectedRepositoryIdentity != verified.RepositoryIdentity {
-		return empty, zero, errors.New("managed repository identity changed")
+		return empty, errors.New("managed repository identity changed")
 	}
 	if err = proofMatches(verified, p); err != nil {
-		return empty, zero, err
+		return empty, err
 	}
-	if m.pendingRecovery[p.Snapshot.Root] {
+	recovering := m.pendingRecovery[p.Snapshot.Root]
+	if recovering {
 		// The startup candidate was metadata only. Both identity checks above
 		// must succeed before restoring the admitted HEAD; an explicit expected
 		// HEAD and the initial-grant fence have already been enforced.
 		if err = ctx.Err(); err != nil {
-			return empty, zero, err
+			return empty, err
 		}
 		if p.CurrentHeadOID != verified.HeadOID {
 			p.CurrentHeadOID = verified.HeadOID
 			next := cloneProofs(m.proofs)
 			next[verified.Root] = p
 			if err = m.persist(next); err != nil {
-				return empty, zero, err
+				return empty, err
 			}
 			if err = ctx.Err(); err != nil {
 				if rollback := m.persist(m.proofs); rollback != nil {
 					m.registryErr = errors.Join(err, rollback)
-					return empty, zero, m.registryErr
+					return empty, m.registryErr
 				}
-				return empty, zero, err
+				return empty, err
 			}
 			m.proofs = next
 		}
 		delete(m.pendingRecovery, verified.Root)
 	}
-	return verified, p, nil
+	if policy != "observe" {
+		if err := m.advance(ctx, r, verified, p, recovering); err != nil {
+			return empty, err
+		}
+	}
+	return verified, nil
 }
 func (m *Manager) ValidateManaged(ctx context.Context, r AuthorizationRequest) (Validation, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	s, _, err := m.inspectOwned(ctx, r, "observe")
+	s, err := m.inspectOwned(ctx, r, "observe")
 	return validation(s), err
-}
-func (m *Manager) Admit(ctx context.Context, r AuthorizationRequest) (Validation, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	s, p, err := m.inspectOwned(ctx, r, "admit")
-	if err != nil {
-		return Validation{}, err
-	}
-	if err = m.advance(ctx, r, s, p); err != nil {
-		return Validation{}, err
-	}
-	return validation(s), nil
 }
 func (m *Manager) AuthorizeWrite(ctx context.Context, r AuthorizationRequest) (plugin.ManagedWorkspaceGrant, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	s, p, err := m.inspectOwned(ctx, r, "authorize")
+	s, err := m.inspectOwned(ctx, r, "authorize")
 	if err != nil {
-		return plugin.ManagedWorkspaceGrant{}, err
-	}
-	if err = m.advance(ctx, r, s, p); err != nil {
 		return plugin.ManagedWorkspaceGrant{}, err
 	}
 	// The engine can use an attached checkout with its configured permissions.
@@ -467,11 +456,16 @@ func (m *Manager) AuthorizeWrite(ctx context.Context, r AuthorizationRequest) (p
 	}
 	return grant, nil
 }
-func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapshot, previous ownershipProof) error {
+func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapshot, previous ownershipProof, recovering bool) error {
 	nextProof := previous
 	nextProof.CurrentHeadOID = s.HeadOID
 	nextProof.InitialGrantPending = false
 	changed := previous.InitialGrantPending || previous.CurrentHeadOID != s.HeadOID
+	// inspectOwned already compared two independent observations. A registry
+	// update or restart recovery needs a final check after that publication.
+	if !changed && !recovering {
+		return ctx.Err()
+	}
 	if changed {
 		next := cloneProofs(m.proofs)
 		next[s.Root] = nextProof
@@ -499,14 +493,17 @@ func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapsho
 	}
 	return err
 }
-func (m *Manager) AdmitThread(ctx context.Context, t model.ThreadRecord) (Validation, error) {
+func (m *Manager) AdmitThread(ctx context.Context, t model.ThreadRecord) error {
 	if err := m.validatePaths(ctx, t); err != nil {
-		return Validation{}, err
+		return err
 	}
 	if t.Worktree == nil {
-		return Validation{Cwd: t.Cwd}, nil
+		return nil
 	}
-	return m.Admit(ctx, requestFor(t))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, err := m.inspectOwned(ctx, requestFor(t), "admit")
+	return err
 }
 func (m *Manager) Grant(ctx context.Context, t model.ThreadRecord) (plugin.ManagedWorkspaceGrant, error) {
 	if t.Worktree == nil {

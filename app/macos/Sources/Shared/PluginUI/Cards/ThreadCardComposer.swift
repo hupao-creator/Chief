@@ -2,7 +2,6 @@ import Foundation
 import ChiefPluginAPI
 
 public enum ThreadCardComposerError: Error, LocalizedError {
-    case invalidPreferredSize(component: ThreadCardComponentKind, size: ThreadCardSize)
     case invalidCustomCellBounds
     case overlappingCustomCells
     case duplicateCustomSlotIDs
@@ -11,8 +10,6 @@ public enum ThreadCardComposerError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case let .invalidPreferredSize(component, size):
-            return "Thread card preferred size \(size.cols)x\(size.rows) is not allowed for \(component.rawValue)"
         case .invalidCustomCellBounds:
             return "Invalid custom card cell bounds"
         case .overlappingCustomCells:
@@ -88,10 +85,10 @@ private enum ThreadCardComposer {
             extensions = projectedExtensions
         }
 
-        let contracts = try canonicalExtensions(extensions).map {
-            ExtensionContract(projection: $0, sizing: try sizeContract(component: component(for: $0)))
+        let contracts = canonicalExtensions(extensions).map {
+            ExtensionContract(projection: $0, sizing: sizeContract(component: component(for: $0)))
         }
-        let identityContract = try sizeContract(component: .identity)
+        let identityContract = sizeContract(component: .identity)
         if contracts.isEmpty {
             let identity = select(identityContract, size: identityContract.preferredSize)
             return ThreadCardPresentation(
@@ -183,7 +180,7 @@ private enum ThreadCardComposer {
         )
     }
 
-    private static func sizeContract(component: ThreadCardComponentKind) throws -> ThreadCardSizeContract {
+    private static func sizeContract(component: ThreadCardComponentKind) -> ThreadCardSizeContract {
         let allowedSizes: [ThreadCardSize]
         let preferredSize: ThreadCardSize
         switch component {
@@ -199,9 +196,6 @@ private enum ThreadCardComposer {
         case .question:
             allowedSizes = [size1x2]
             preferredSize = size1x2
-        }
-        guard allowedSizes.contains(where: { sameSize($0, preferredSize) }) else {
-            throw ThreadCardComposerError.invalidPreferredSize(component: component, size: preferredSize)
         }
         return ThreadCardSizeContract(component: component, allowedSizes: allowedSizes, preferredSize: preferredSize)
     }

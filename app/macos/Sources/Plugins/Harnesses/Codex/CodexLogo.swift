@@ -6,9 +6,6 @@ import SwiftUI
 public struct CodexLogo: View {
     static let themeColor = NativePalette.pair(0x3941ff, 0x8f94ff).swiftUI
 
-    /// The approved running-card palette belongs to this harness.
-    public static let threadCardCloudPalette = NativeCloudPalette.blueIndigo
-
     public let size: CGFloat
     public init(size: CGFloat = 24) { self.size = size }
     public var body: some View {

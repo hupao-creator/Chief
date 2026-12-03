@@ -125,7 +125,7 @@ type QueryAudience struct {
 type CommandAudience struct {
 	User       bool
 	Background string
-} // deny, batch-required, allow-unbatched
+} // deny, batch-required, allow-unbatched, reconcile
 
 type Operation struct {
 	ID            string
@@ -170,7 +170,6 @@ func NewMutationScope(collection string, revision int64) MutationScope {
 	return MutationScope{collection: collection, revision: revision, token: scopeSequence.Add(1)}
 }
 func (s MutationScope) Collection() string { return s.collection }
-func (s MutationScope) Revision() int64    { return s.revision }
 func (s MutationScope) Token() uint64      { return s.token }
 
 type RecordsReader interface {
@@ -203,9 +202,7 @@ type ExternalReadContext struct {
 type TransactionContext struct {
 	Owner        BackgroundAgentRef
 	Records      RecordsWriter
-	Capabilities CapabilityAccess // snapshot capabilities only
-	CommandID    string
-	CommittedAt  int64                        // fixed across reducer replay
+	Capabilities CapabilityAccess             // snapshot capabilities only
 	AllocateID   func(localKey string) string // stable for commandID + localKey
 }
 type BatchWriteContext struct {
@@ -214,6 +211,8 @@ type BatchWriteContext struct {
 	InvocationID string
 }
 type DomainCommandOptions struct {
+	// A stable ID retains the result for retries. Only an unbatched background
+	// reconciliation may omit it, when each call supplies a fresh observation.
 	RequestID string
 	Batch     *BatchWriteContext
 }

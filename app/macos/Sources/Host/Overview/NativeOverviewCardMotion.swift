@@ -30,7 +30,6 @@ enum OverviewCardTransition {
     static let exitRise: Double = -8
     static let entryScale = 0.94
     static let entryRise: Double = 8
-    static var longest: TimeInterval { max(exitDuration, moveDuration, entryDuration) }
 }
 
 struct OverviewCardMotion: Equatable {

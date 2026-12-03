@@ -15,14 +15,15 @@ import (
 	"github.com/hupao-creator/Chief/internal/services/moku"
 )
 
-func (b *Bootstrap) mokuConfiguration(cwd, data string) moku.Configuration {
+func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 	r := b.runtime
 	config := moku.Configuration{
 		DispatchOptions: r.DispatchOptions, SubscribeDispatchOptions: r.SubscribeDispatchOptions, SteerDispatchOptions: r.SteerDispatchOptions,
-		Workspace: cwd, DataDir: data, Harnesses: b.harnesses,
+		Workspace: cwd, Harnesses: b.harnesses,
 		HarnessEnabled: func(id string) bool { return b.disabled[id] == "" }, IsDeleting: r.IsDeleting,
 		WithSettingsAdmission: r.WithConfigurationAdmission, PrepareSettings: r.PrepareSettings,
-		GrepThreads: r.GrepThreads, Settings: r.Settings, Threads: r.Threads, Thread: r.Thread, UpdateThread: r.UpdateThread,
+		GrepThreads: r.GrepThreads, OrdinaryThreadSummaries: r.OrdinaryThreadSummaries,
+		Settings: r.Settings, Threads: r.Threads, Thread: r.Thread, UpdateThread: r.UpdateThread,
 		ReadSessionConfiguration: func() (moku.SessionConfiguration, error) {
 			value, err := r.ReadMokuConfiguration()
 			return moku.SessionConfiguration{Unapplied: value.Unapplied, HarnessID: value.HarnessID, Settings: value.Settings, AppliedSettings: value.AppliedSettings, SettingsRevision: value.SettingsRevision, Cwd: value.Cwd}, err
@@ -38,14 +39,14 @@ func (b *Bootstrap) mokuConfiguration(cwd, data string) moku.Configuration {
 		},
 		OpenSession: r.OpenMokuThread, CloseSession: r.CloseMokuThread, SendSession: r.SendMokuThread,
 		PendingDeliveries: r.ReadyMokuDeliveries, SendDelivery: r.SendMokuDelivery,
-		SubscribeCommitted: r.OnThreadCommitted, SubscribeDiagnostics: b.subscribeDiagnostics,
+		SubscribeCommitted: r.OnMokuThreadCommitted, SubscribeDiagnostics: b.subscribeDiagnostics,
 		SubscribeUserThreadActions: r.SubscribeUserThreadActions,
 		RemoveWorktree:             r.RemoveWorktree,
 		CreateThread: func(ctx context.Context, request moku.CreateThreadRequest) (moku.CreatedThread, error) {
 			result, err := r.CreateThread(ctx, core.CreateThreadRequest{ResolveSettings: request.ResolveSettings, HarnessID: request.HarnessID, Input: request.Input, Cwd: request.Cwd, Settings: request.Settings, Worktree: request.Worktree})
 			return moku.CreatedThread{Record: result.Record, Execution: result.Execution, Acknowledgement: result.Acknowledgement, WorktreeName: result.WorktreeName, WorktreeNameAdjusted: result.WorktreeNameAdjusted, WorktreeNameNotice: result.WorktreeNameNotice}, err
 		},
-		SendThread: r.SendThread, AskThread: r.ReadThread, InterruptThread: r.InterruptThread, InterruptThreadFromMokuTool: r.InterruptThreadFromMokuTool, InterruptThreadTarget: r.InterruptThreadTarget, ClaimThreadInput: r.ClaimThreadInput, RespondThread: r.RespondThread,
+		SendThread: r.SendThread, AskThread: r.ReadThread, InterruptThreadFromMokuTool: r.InterruptThreadFromMokuTool, InterruptThreadTarget: r.InterruptThreadTarget, ClaimThreadInput: r.ClaimThreadInput, RespondThread: r.RespondThread,
 		CanonicalizeInput:  b.attachments.CanonicalizeInput,
 		RetainInput:        b.attachments.RetainInput,
 		SuperThreadContext: b.superThreadContext,

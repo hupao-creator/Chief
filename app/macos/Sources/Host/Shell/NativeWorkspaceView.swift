@@ -151,7 +151,6 @@ public final class NativeWorkspacePresentation {
             self?.workspace.settingsOpen = value
             self?.publishPresence()
         }
-        state.onFlightActiveChange = { [weak self] value in self?.workspace.settingsModel.mokuInFlight = value }
         return state
     }
 
@@ -856,7 +855,7 @@ public final class NativeWorkspacePresentation {
             inputAdmissionReady: (selected == nil || readingEntranceAdmitted)
                 && (selected?.typeID != "report.document" || (thread != nil && reportInputReady)),
             waitsForHarnessIdentity: thread != nil,
-            autofocus: autofocus && selected != nil && !workspace.preferences.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
+            autofocus: autofocus && selected != nil && !workspace.preferences.general.vimNavigationEnabled, retainingOpenInput: retainingOpenInput, continuingEditorFrom: source)
         let continuing = threadExecutionReveal?.continues(to: readingTarget) == true
             && dockExecution?.executionID == readingTarget?.executionID
         if state.dockCovered || (previousGeneration != state.composerGeneration && !continuing) { threadExecutionReveal = nil }
@@ -1094,14 +1093,13 @@ public struct NativeWorkspaceView: View {
     public var body: some View {
         NativeOperationNotice(error: model.localizedOperationError,
             suppressed: presentation.scene.settingsOpen,
-            onScroll: { presentation.scene.setShellScrollOffset($0) },
             onDismiss: { model.dismissOperationError() }) {
             workspaceScene.modifier(RuntimeSkilletAdmission(phase: visibleRuntimeSurface) {
                 !presentation.moku.landing && presentation.selected == nil
                     && !presentation.browsingCollection && presentation.overview.showsStatusEmptyState
             })
         }
-        .nativeVimWorkspace(enabled: model.preferences.vimNavigationEnabled,
+        .nativeVimWorkspace(enabled: model.preferences.general.vimNavigationEnabled,
             route: [presentation.navigationRouteID.uuidString, presentation.overview.sceneKey,
                     String(describing: vimPage)], page: { vimPage }, perform: vimCommand)
         .environment(\.threadLocalSteers, presentation.localSteers)
@@ -1164,7 +1162,7 @@ public struct NativeWorkspaceView: View {
                     awaitingContinuation: presentation.awaitingExecutionContinuation,
                     mode: detailRunning.map { $0 ? .running : .idle } ?? presentation.moku.dockMode,
                     running: sidecardComposer == nil && (detailRunning ?? presentation.moku.running),
-                    talk: presentation.moku.talk, replyKey: detail == nil ? presentation.moku.replyKey : nil,
+                    replyKey: detail == nil ? presentation.moku.replyKey : nil,
                     disabled: disabled || (detail.map { !model.canExecute($0) || (!presentation.dockInputAvailable
                         && !presentation.retainsReportComposer && !presentation.retainsContinuationComposer) } ?? false),
                     interaction: presentation.moku.interaction, interactionIsQuestion: presentation.moku.interactionIsQuestion,
@@ -1174,7 +1172,6 @@ public struct NativeWorkspaceView: View {
                             || presentation.canvas.interactionPauseReasons.isEmpty)
                     },
                     openExecution: presentation.openTalkExecution,
-                    loadMentionDirectories: detail == nil ? nil : { try await model.services.knownDirectories() },
                     onSend: { submission in
                         if let sidecardComposer {
                             guard presentation.sidecardComposer?.id == sidecardComposer.id,
@@ -1378,10 +1375,10 @@ public struct NativeWorkspaceView: View {
 
     private var settings: some View {
         NativeSettingsPage(model: model.settingsModel, navigation: presentation.settingsNavigation, locale: model.locale, harnesses: model.plugins.harnesses.modules,
+            general: Binding(get: { model.preferences.general }, set: { model.preferences.setGeneral($0, onError: model.report) }),
             applicationSections: presentation.applicationHost.settingsSections(model: model.settingsModel),
             harnessSettings: { $0.editor(in: model) }, onClose: { _ in presentation.scene.closeSettings() },
-            mokuController: presentation.scene.settingsCharacter,
-            onCoordinatorFrame: { presentation.scene.setCoordinatorFrame($0, pending: $1) })
+            mokuController: presentation.scene.settingsCharacter)
     }
 }
 

@@ -264,18 +264,6 @@ public final class NativeWorkspaceServices {
         guard NSWorkspace.shared.open(external) else { throw PluginContractError(locale.text("无法打开链接", "Could not open the link")) }
     }
 
-    public func knownDirectories() async throws -> [NativeComposerDirectory] {
-        let workspace = try requireWorkspace()
-        let response = try await workspace.client.invoke("workspace:list-known-directories")
-        guard let values = response.arrayValue else { throw PluginContractError("Invalid known directory response") }
-        return try values.map { value in
-            guard case let .string(name) = value["name"], case let .string(path) = value["path"] else {
-                throw PluginContractError("Invalid known directory entry")
-            }
-            return NativeComposerDirectory(name: name, path: path)
-        }
-    }
-
     private func requireWorkspace() throws -> NativeWorkspaceModel {
         guard let workspace, !workspace.stopping else { throw CancellationError() }
         return workspace

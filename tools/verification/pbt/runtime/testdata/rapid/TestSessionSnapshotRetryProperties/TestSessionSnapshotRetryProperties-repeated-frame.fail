@@ -1,0 +1,17 @@
+# 2026/12/03 09:34:13.296571 [TestSessionSnapshotRetryProperties] [rapid] draw private-session: false
+# 2026/12/03 09:34:13.296579 [TestSessionSnapshotRetryProperties] [rapid] draw messages: []string{"a"}
+# 2026/12/03 09:34:13.296585 [TestSessionSnapshotRetryProperties] [rapid] draw retries: 1
+# 2026/12/03 09:34:13.296586 [TestSessionSnapshotRetryProperties] [rapid] draw terminal: "completed"
+# 2026/12/03 09:34:13.308758 [TestSessionSnapshotRetryProperties] expected advance=false for session snapshot
+#
+v0.4.8#20261203
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0

@@ -15,6 +15,7 @@ struct NativeMokuConversationTimeline: View {
     let maximumHeight: CGFloat
     let revision: NativeMokuConversationRevision?
     let interactive: Bool
+    let reportHeight: (CGFloat) -> Void
     let showEarlier: (JSONText) -> Void
     let showNewer: (() -> Void)?
     @Environment(\.calendar) private var calendar
@@ -70,7 +71,6 @@ struct NativeMokuConversationTimeline: View {
                     .scrollTargetLayout()
                     .frame(width: width, alignment: .leading)
                     .padding(.top, 12)
-                    .reportMokuConversationHeight()
                 }
                 .defaultScrollAnchor(.bottomLeading, for: .initialOffset)
                 .defaultScrollAnchor(atBottom ? .bottomLeading : nil, for: .sizeChanges)
@@ -83,6 +83,7 @@ struct NativeMokuConversationTimeline: View {
                 } action: { before, after in
                     // The scroll view must have fitted the actual document and placed
                     // its end before the Dock reveals this same mounted reader.
+                    reportHeight(after.documentHeight)
                     viewport = after
                     let resized = before.size != after.size || before.documentHeight != after.documentHeight
                     // Layout can change the gap before the native offset settles. Only a reader
@@ -180,13 +181,10 @@ private struct ConversationBubble: View {
         let shape = ConversationBalloon(outgoing: user, tail: tail)
         let speaker = user ? (chinese ? "你" : "You") : "Chief"
         let content = message.content
-        let status = message.dispatch.map { [$0.sentence(chinese: chinese), $0.configuration].filter { !$0.isEmpty }.joined(separator: ", ") }
         let hasControls = content.hasLinks || message.failure != nil || !message.receipts.isEmpty
-        let spoken = ([speaker, status ?? (hasControls ? "" : message.text)] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
+        let spoken = ([speaker, hasControls ? "" : message.text] + message.attachments).filter { !$0.isEmpty }.joined(separator: ", ")
         VStack(alignment: .leading, spacing: 4) {
-            if let dispatch = message.dispatch {
-                NativeMokuDispatchContent(dispatch: dispatch, harness: try? workspace?.plugins.harnesses.require(dispatch.harnessID))
-            } else if let failure = message.failure {
+            if let failure = message.failure {
                 NativeMokuFailureContent(failure: failure, workspace: workspace, chinese: chinese)
             } else if !message.text.isEmpty && message.receipts.isEmpty {
                 if content.hasLinks {

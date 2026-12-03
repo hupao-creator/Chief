@@ -151,7 +151,6 @@ def summarize(directory, attempts):
             f"{entry['glassMinusFlatCPUPoints']:+.2f} pp | {flat['sampledPeakMiB']:.2f} / {glass['sampledPeakMiB']:.2f} |")
     lines += ['', *summary['limitations'], '', 'See badge-comparison.json for every trial, condition, status and reason.']
     (directory/'badge-comparison.md').write_text('\n'.join(lines)+'\n')
-    return summary
 
 
 def run(tools, bundle, directory, counts, scenarios, seconds, capabilities, pacing, chunk_bytes, message_bytes,
@@ -168,5 +167,4 @@ def run(tools, bundle, directory, counts, scenarios, seconds, capabilities, paci
             attempts.append({'index': index, 'style': style, 'directory': name, 'results': results})
             save(directory/'attempts.json', attempts)
     finally:
-        summary = summarize(directory, attempts)
-    return summary
+        summarize(directory, attempts)

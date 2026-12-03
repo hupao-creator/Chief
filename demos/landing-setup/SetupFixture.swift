@@ -16,9 +16,6 @@ enum SetupAgent: String, CaseIterable, Identifiable {
     var name: String {
         switch self { case .codex: "Codex"; case .claude: "Claude Code"; case .opencode: "OpenCode"; case .pi: "Pi" }
     }
-    var detail: String {
-        switch self { case .codex: "OpenAI"; case .claude: "Anthropic"; case .opencode: "多模型 Agent"; case .pi: "可扩展 Agent" }
-    }
     var models: [String] {
         // A deterministic catalog for design review, never a claim about native accounts.
         switch self {
@@ -83,8 +80,6 @@ struct SetupRole {
     let mapContext = NativeSettingsInteractionContext(visit: UUID(), section: "moku")
     var contrastBackdrop = false
     var handoffComplete = false
-    @ObservationIgnored var panelFrame = CGRect.zero
-    @ObservationIgnored var panelSamples: [CGRect] = []
     var host: SetupAgent { SetupAgent(rawValue: coordination.draft.value["moku"]!["hostHarnessPreference"]!.stringValue!)! }
     var targets: Set<SetupAgent> {
         Set(coordination.draft.value["moku"]!["targetHarnessIds"]!.arrayValue!.map { SetupAgent(rawValue: $0.stringValue!)! })
@@ -94,12 +89,11 @@ struct SetupRole {
     var report = SetupRole()
     let landing = LandingFixture()
     var openControls: () -> Void = {}
-    @ObservationIgnored var controlFrames: [String: CGRect] = [:]
     var available: [SetupAgent] { SetupAgent.allCases.filter { installed.contains($0) } }
     var canContinue: Bool { !scanning && !installed.isEmpty && !targets.isEmpty }
 
     func reset(empty: Bool = false, onlyCodex: Bool = false) {
-        handoffComplete = false; panelSamples = []
+        handoffComplete = false
         installed = empty ? [] : (onlyCodex ? [.codex] : [.codex, .claude, .opencode])
         coordination.discardForReload()
         coordination = Self.makeCoordination(installed: installed)
@@ -147,7 +141,7 @@ struct SetupRole {
                 .object(Dictionary(uniqueKeysWithValues: SetupAgent.allCases.map { agent in
                     (JSONText(agent.rawValue), JSONValue.object(["status": .text(installed.contains(agent) ? "installed" : "missing")]))
                 }))
-            }, installHarness: { _ in })
+            })
         let plugins: [JSONValue] = (SetupAgent.allCases.map(\.rawValue)).map { id in
             .object(["key": .text("harness:" + id), "enabled": .bool(true),
                      "harnessRoles": .array(["agent", "moku", "tag.settings", "report.settings"].map(JSONValue.text))])

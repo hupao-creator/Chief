@@ -1,5 +1,4 @@
 import Foundation
-import CryptoKit
 
 /// One client owns its subscriptions; only explicit start/retry can launch the shared service.
 public actor RuntimeClient {
@@ -377,12 +376,14 @@ public actor RuntimeClient {
         do {
             // Keep the buffer in its single bounded store while refetching. Do not
             // call acceptMutation here: its gap recovery would await this same task.
-            for attempt in 0...1 {
+            var refetched = false
+            while true {
                 let snapshot = try RuntimeState.admittingSnapshot(await invoke("state:load"))
                 try assertHydrationCurrent(generation: expected, epoch: epoch, stream: id)
                 guard let applied = try RuntimeState.replaying(bufferedMutations, over: snapshot) else {
-                    if attempt == 0 { continue }
-                    throw RuntimeError("REVISION_GAP", "Runtime snapshot could not close the buffered mutation gap")
+                    if refetched { throw RuntimeError("REVISION_GAP", "Runtime snapshot could not close the buffered mutation gap") }
+                    refetched = true
+                    continue
                 }
                 let merged = applied.last?.state ?? snapshot
                 // Install and drain without suspending. The shared task resolves only
@@ -395,7 +396,6 @@ public actor RuntimeClient {
                 for entry in applied { emit(.mutation(entry.mutation, state: entry.state, authority: stateAuthority, replayed: true)) }
                 return merged
             }
-            throw RuntimeError("REVISION_GAP", "Runtime snapshot requires a new subscription")
         } catch {
             // Revoke transport availability before ending synchronization. A
             // settings draft can resume on the false event, so that event must
@@ -442,7 +442,7 @@ public actor RuntimeClient {
         setStatus(.disconnected)
         starting?.cancel(); reconnectTask?.cancel(); retireStream()
         for command in activeCommands.values { command.cancel() }
-        connection = nil; contentResources.removeAll(); setStatus(.disconnected)
+        connection = nil; contentResources.removeAll()
         for observer in observers.values { observer.continuation.finish() }; observers.removeAll()
     }
     public func stopService() async throws {

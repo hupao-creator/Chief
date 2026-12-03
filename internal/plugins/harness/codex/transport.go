@@ -17,11 +17,10 @@ import (
 	"time"
 )
 
-// RPCError preserves app-server error codes and structured diagnostic data.
+// RPCError preserves the native app-server error code and message.
 type RPCError struct {
 	Code    int
 	Message string
-	Data    any
 }
 
 func (e *RPCError) Error() string { return fmt.Sprintf("Codex app-server (%d): %s", e.Code, e.Message) }
@@ -288,7 +287,7 @@ func (s *AppServer) route(f Map) {
 	}
 	reply := rpcReply{result: obj(f["result"])}
 	if e, ok := f["error"].(map[string]any); ok {
-		reply.err = &RPCError{Code: int(num(e["code"])), Message: str(e["message"]), Data: e["data"]}
+		reply.err = &RPCError{Code: int(num(e["code"])), Message: str(e["message"])}
 	}
 	ch <- reply
 }

@@ -67,9 +67,6 @@ public struct NativeOverviewBounds: Equatable, Codable, Sendable {
     public let width: Double
     public let height: Double
 
-    public var centerX: Double { left + width / 2 }
-    public var centerY: Double { top + height / 2 }
-
     public init(column: Int, row: Int, columns: Int, rows: Int,
                 left: Double, top: Double, width: Double, height: Double) {
         self.column = column
@@ -117,8 +114,6 @@ public enum NativeOverviewLayout {
     public static var columnWidth: Double { metrics.columnWidth }
     public static var rowHeight: Double { metrics.rowHeight }
     public static var gap: Double { metrics.gap }
-    public static var columnPitch: Double { metrics.columnPitch }
-    public static var rowPitch: Double { metrics.rowPitch }
 
     /// Packing keeps the preferred side margins. A grid that fits in the window
     /// with one card gap on either side can stay centered without scrolling.
@@ -430,12 +425,6 @@ public enum NativeOverviewLayout {
                 throw NativeOverviewLayoutError.invalidInput("Overview grid multiplication exceeds safe integers")
             }
         }
-    }
-}
-
-public extension NativeOverviewBounds {
-    var contentRect: NativeOverviewContentRect {
-        .init(left: left, top: top, width: width, height: height)
     }
 }
 

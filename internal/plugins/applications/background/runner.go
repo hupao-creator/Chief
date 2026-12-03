@@ -37,32 +37,16 @@ func (r BatchRequest) MarshalEvents() ([]byte, error) {
 	return json.Marshal(r.Events)
 }
 
-type BatchPlan struct {
-	Events []plugin.LifecycleEvent
-	Skip   bool
-	Finish func(context.Context, string) error
-}
 type Behavior struct {
 	// SessionKey isolates a changed private context contract from old native history.
 	// Empty uses the shared default.
 	SessionKey   string
 	SettingsID   string
-	ID           string
 	Consumer     plugin.LifecycleConsumerDefinition
 	Instructions []string
 	Tools        func(context.Context) []plugin.ToolBinding
 	Message      func(context.Context, BatchRequest) (model.AgentInput, error)
 	Initialize   func(context.Context) error
-	// LazyInitialize defers Initialize until the first pending event or work.
-	// Scope agents use it so an idle scope does not inventory or open a model
-	// session at startup.
-	LazyInitialize bool
-	// IdleDispose closes the native session after each settled batch. The
-	// durable runner and its subscription stay alive and reopen on the next
-	// event, so an idle scope does not retain a model process.
-	IdleDispose     bool
-	Prepare         func(context.Context, BatchRequest) (BatchPlan, error)
-	AcceptsSteering func(plugin.LifecycleEvent) bool
 }
 
 // Runner serializes one durable inbox and private native session. Only admission
@@ -74,7 +58,6 @@ type Runner struct {
 	consumer      plugin.LifecycleConsumer
 	sessions      plugin.BackgroundSessionsCapability
 	configuration plugin.BackgroundConfigurationCapability
-	environment   plugin.BackgroundEnvironmentCapability
 	mu            sync.Mutex
 	ctx           context.Context
 	cancel        context.CancelFunc
@@ -100,15 +83,11 @@ func NewRunner(ctx plugin.BackgroundAgentContext, behavior Behavior) (*Runner, e
 	if err != nil {
 		return nil, err
 	}
-	environment, err := plugin.Require[plugin.BackgroundEnvironmentCapability](ctx.Capabilities, plugin.BackgroundEnvironmentCapabilityKey)
-	if err != nil {
-		return nil, err
-	}
 	consumer, err := lifecycle.Register(behavior.Consumer)
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{settings: ctx.Settings, behavior: behavior, consumer: consumer, sessions: sessions, configuration: configuration, environment: environment, wake: make(chan struct{}, 1)}, nil
+	return &Runner{settings: ctx.Settings, behavior: behavior, consumer: consumer, sessions: sessions, configuration: configuration, wake: make(chan struct{}, 1)}, nil
 }
 func (r *Runner) WriteOptions(ctx context.Context, invocationID string) (plugin.DomainCommandOptions, error) {
 	if err := ctx.Err(); err != nil {
@@ -161,7 +140,7 @@ func (r *Runner) Start(ctx context.Context, _ plugin.RuntimeStartContext) error 
 	r.cancel = cancel
 	r.done = make(chan struct{})
 	r.initialized = false
-	unsubscribe, err := r.consumer.Subscribe(lifetime, func(plugin.LifecycleNotification) { r.notify() }, nil)
+	unsubscribe, err := r.consumer.Subscribe(lifetime, r.notify, nil)
 	if err != nil {
 		cancel()
 		r.cancel = nil
@@ -241,22 +220,7 @@ func (r *Runner) loop(ctx context.Context, done chan struct{}) {
 				continue
 			}
 			work := r.consumer.Work()
-			if lifecycle, ok := r.consumer.(interface{ ServiceDraining() bool }); ok && lifecycle.ServiceDraining() {
-				// A current native execution may finish and settle its batch. A
-				// queued/new batch stays durable without consuming retry attempts.
-				r.mu.Lock()
-				handle := r.handle
-				r.mu.Unlock()
-				if work == nil || handle == nil || !busy(handle.Observation()) {
-					if !wait(ctx, 500*time.Millisecond) {
-						return
-					}
-					continue
-				}
-			}
-			// A lazy agent stays uninitialized while idle by design; it must
-			// still settle the loop instead of polling for work every tick.
-			if work == nil && len(pending) == 0 && (r.initialized || r.behavior.LazyInitialize) {
+			if work == nil && len(pending) == 0 {
 				break
 			}
 			delay := 50 * time.Millisecond
@@ -268,6 +232,11 @@ func (r *Runner) loop(ctx context.Context, done chan struct{}) {
 			}
 			if !wait(ctx, delay) {
 				return
+			}
+			// The timer uses elapsed time. Check the persisted wall-clock deadline
+			// again if the system clock moved backwards during a long cooldown.
+			if work != nil && time.Now().UnixMilli() < work.NextAttemptAt {
+				continue
 			}
 			attempt, cancel := context.WithCancelCause(ctx)
 			r.mu.Lock()
@@ -319,9 +288,6 @@ func (r *Runner) RefreshSettings() {
 }
 
 func (r *Runner) enabled() (bool, error) {
-	if r.behavior.SettingsID == "" {
-		return true, nil
-	}
 	value, err := r.settings.Read(r.behavior.SettingsID)
 	if err != nil {
 		return false, err
@@ -343,7 +309,7 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 	ctx, cancel := context.WithTimeout(shutdown, runTimeout)
 	defer cancel()
 	defer func() {
-		if returned != nil || !r.behavior.IdleDispose || errors.Is(context.Cause(shutdown), errAgentDisabled) {
+		if returned != nil || errors.Is(context.Cause(shutdown), errAgentDisabled) {
 			return
 		}
 		if err := r.dispose(); err != nil {
@@ -351,7 +317,7 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		}
 	}()
 	if !r.initialized {
-		if r.behavior.LazyInitialize && r.consumer.Work() == nil {
+		if r.consumer.Work() == nil {
 			pending, err := r.consumer.Pending(plugin.PendingEventsQuery{Limit: 1})
 			if err != nil {
 				return err
@@ -382,10 +348,6 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		}
 		created, err := r.consumer.Begin(ctx, ids)
 		if err != nil {
-			var failure *model.Error
-			if errors.As(err, &failure) && failure.Code == "SERVICE_DRAINING" {
-				return nil
-			}
 			return err
 		}
 		work = &created
@@ -403,16 +365,10 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 	}()
 	counted := false
 	recovered := false
-	var plan BatchPlan
 	finish := func(outcome string) error {
 		current := r.consumer.Work()
 		if current == nil || current.ID != work.ID {
 			return errors.New("Background batch replaced")
-		}
-		if plan.Finish != nil {
-			if err := plan.Finish(ctx, outcome); err != nil {
-				return err
-			}
 		}
 		if err := r.consumer.Settle(ctx, work.ID, outcome); err != nil {
 			return err
@@ -429,8 +385,8 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 			return
 		}
 		var failure *model.Error
-		if errors.As(returned, &failure) && (failure.Code == "SERVICE_DRAINING" || failure.Code == "BACKGROUND_AGENT_DISABLED") {
-			// Drain can win after the loop's preflight. Preserve the admitted
+		if errors.As(returned, &failure) && failure.Code == "BACKGROUND_AGENT_DISABLED" {
+			// Disable can win after the loop's preflight. Preserve the admitted
 			// inbox and roll back only this unstarted attempt; no work failed.
 			if counted {
 				work.Attempts--
@@ -447,8 +403,11 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 				// Keep receipts and execution identity; only a user's interrupted
 				// attempt is refunded, so repeated toggles cannot exhaust retries.
 				current := r.consumer.Work()
-				if current != nil && current.ID == work.ID && current.Attempts > 0 {
+				if current != nil && current.ID == work.ID && current.Attempts > 0 && (counted || current.NextAttemptAt == 0) {
 					current.Attempts--
+					// A late native quota failure can follow this refund. Keep the
+					// execution bound and record that its attempt was already returned.
+					current.NextAttemptAt = max(current.NextAttemptAt, time.Now().UnixMilli())
 					cleanup, cancel := context.WithTimeout(context.WithoutCancel(shutdown), 30*time.Second)
 					_ = r.updateWork(cleanup, current)
 					cancel()
@@ -472,6 +431,14 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		current := r.consumer.Work()
 		if current == nil || current.ID != work.ID {
 			returned = nil
+			return
+		}
+		var quota *quotaFailure
+		if errors.As(returned, &quota) {
+			returned = r.deferQuotaRetry(shutdown, current, quota.retryAt)
+			if returned == nil {
+				phase = "retry_scheduled"
+			}
 			return
 		}
 		if !counted && current.Attempts >= maxAttempts {
@@ -499,15 +466,6 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 	for _, entry := range entries {
 		events = append(events, entry.LifecycleEvent)
 	}
-	if r.behavior.Prepare != nil {
-		plan, err = r.behavior.Prepare(ctx, BatchRequest{BatchID: work.ID, Events: events})
-		if err != nil {
-			return err
-		}
-	}
-	if plan.Skip && work.ExecutionID == "" {
-		return finish("processed")
-	}
 	session, err := r.sessions.Read(r.sessionKey())
 	if err != nil {
 		return err
@@ -517,10 +475,20 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		observation = session.Record.Observation
 	}
 	execution := observation.LatestExecution
-	if work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID && execution.Status == "completed" && observation.BackgroundWork == nil {
+	// A crash can separate the durable native failure from scheduling its retry.
+	// Reopen a session with surviving background work so normal cleanup drains it.
+	if deadline := quotaDeadline(session, work.ExecutionID); deadline > work.NextAttemptAt && observation.BackgroundWork == nil {
+		err := r.deferQuotaRetry(ctx, work, deadline)
+		if err == nil {
+			phase = "retry_scheduled"
+		}
+		return err
+	}
+	ownedExecution := work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID
+	if ownedExecution && execution.Status == "completed" && observation.BackgroundWork == nil {
 		return finish("processed")
 	}
-	recovering := work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID && busy(observation)
+	recovering := ownedExecution && busy(observation)
 	recovered = recovering
 	if !recovering {
 		if work.Attempts >= maxAttempts {
@@ -541,6 +509,16 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		handle = prepared.handle
 		observation = handle.Observation()
 		execution = observation.LatestExecution
+		// Open may have reconciled an execution that was still running on disk.
+		if recovering && execution != nil && execution.ExecutionID == work.ExecutionID && execution.Status == "failed" {
+			latest, err := r.sessions.Read(r.sessionKey())
+			if err != nil {
+				return err
+			}
+			if deadline := quotaDeadline(latest, work.ExecutionID); deadline > work.NextAttemptAt {
+				return &quotaFailure{retryAt: deadline}
+			}
+		}
 		if work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID && (execution.Status == "completed" || busy(observation)) {
 			if err = r.waitForSettlement(ctx, handle, work.ExecutionID); err != nil {
 				return err
@@ -574,9 +552,6 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		}
 		counted = true
 	}
-	if plan.Events != nil {
-		events = plan.Events
-	}
 	admission, err := r.sendEvents(ctx, handle, work.ID, events, false)
 	if err != nil {
 		return err
@@ -586,6 +561,35 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 	}
 	return finish("processed")
 }
+
+type quotaFailure struct{ retryAt int64 }
+
+func (*quotaFailure) Error() string { return "Background execution failed" }
+
+// Keep the ordinary first retry's ten-second minimum for a very short quota
+// hint. The native finish time anchors it even after an offline restart.
+func quotaDeadline(session *plugin.PrivateSessionSnapshot, executionID string) int64 {
+	if session == nil || session.RetryAt == 0 {
+		return 0
+	}
+	execution := session.Record.Observation.LatestExecution
+	if execution == nil || execution.ExecutionID != executionID || execution.Status != "failed" {
+		return 0
+	}
+	finished := *execution.FinishedAt
+	return max(session.RetryAt, min(model.MaximumSafeInteger, finished+(10*time.Second).Milliseconds()))
+}
+
+// A new execution clears NextAttemptAt. Recording the deadline and refund
+// together lets recovery preserve both the batch and any earlier failed attempts.
+func (r *Runner) deferQuotaRetry(ctx context.Context, work *plugin.LifecycleWork, retryAt int64) error {
+	if work.NextAttemptAt == 0 {
+		work.Attempts = max(0, work.Attempts-1)
+	}
+	work.NextAttemptAt = retryAt
+	return r.updateWork(ctx, work)
+}
+
 func (r *Runner) updateWork(ctx context.Context, work *plugin.LifecycleWork) error {
 	return r.consumer.Update(ctx, plugin.LifecycleWorkUpdate{ID: work.ID, EventIDs: work.EventIDs, Attempts: work.Attempts, NextAttemptAt: work.NextAttemptAt, ExecutionID: work.ExecutionID})
 }
@@ -765,14 +769,17 @@ func (r *Runner) sendEvents(ctx context.Context, handle plugin.PrivateSessionHan
 				work.EventIDs = append(work.EventIDs, event.ID)
 			}
 		}
-		work.ExecutionID = admission.ExecutionID
+		if work.ExecutionID != admission.ExecutionID {
+			work.ExecutionID = admission.ExecutionID
+			work.NextAttemptAt = 0
+		}
 		return r.updateWork(ctx, work)
 	})
 }
 func (r *Runner) waitForSettlement(ctx context.Context, handle plugin.PrivateSessionHandle, executionID string) error {
 	wake := make(chan struct{}, 1)
 	ref := handle.Ref()
-	unsubscribe, err := r.consumer.Subscribe(ctx, func(plugin.LifecycleNotification) {
+	unsubscribe, err := r.consumer.Subscribe(ctx, func() {
 		select {
 		case wake <- struct{}{}:
 		default:
@@ -803,21 +810,18 @@ func (r *Runner) waitForSettlement(ctx context.Context, handle plugin.PrivateSes
 			return errors.New("Background execution replaced")
 		}
 		if execution.Status == "failed" || execution.Status == "interrupted" || execution.Status == "waiting-for-user" {
-			return &executionFailure{status: execution.Status, nativeErrorSet: execution.Error != nil && *execution.Error != ""}
+			if deadline := quotaDeadline(session, executionID); deadline != 0 {
+				return &quotaFailure{retryAt: deadline}
+			}
+			return errors.New("Background execution " + execution.Status)
 		}
 		if execution.Status == "running" {
 			events, err := r.consumer.Pending(plugin.PendingEventsQuery{ExcludeIDs: work.EventIDs, ExcludeTypes: []string{"settings.changed"}, Limit: batchSize})
 			if err != nil {
 				return err
 			}
-			eligible := []plugin.LifecycleEvent{}
-			for _, event := range events {
-				if r.behavior.AcceptsSteering == nil || r.behavior.AcceptsSteering(event) {
-					eligible = append(eligible, event)
-				}
-			}
-			if len(eligible) > 0 {
-				admission, err := r.sendEvents(ctx, handle, work.ID, eligible, true)
+			if len(events) > 0 {
+				admission, err := r.sendEvents(ctx, handle, work.ID, events, true)
 				if err != nil {
 					return err
 				}

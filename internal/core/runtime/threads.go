@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -332,7 +333,7 @@ func (h *threadHandle) Read() json.RawMessage {
 	return model.CloneRaw(t.SessionState)
 }
 
-var errClosingTerminal = errors.New("discard delayed terminal snapshot from closing owner")
+var errKeepCommittedState = errors.New("keep the committed session state")
 
 func (h *threadHandle) Commit(ctx context.Context, state json.RawMessage) error {
 	return h.commit(ctx, state, "")
@@ -375,7 +376,7 @@ func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancel
 					// Generation cancellation can start native shutdown before
 					// close reaches this handle. Keep the first durable outcome.
 					if closing || r.operational() != nil {
-						return errClosingTerminal
+						return errKeepCommittedState
 					}
 					return errors.New("terminal execution cannot change")
 				}
@@ -401,17 +402,26 @@ func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancel
 		if t.HarnessID != h.harness.Descriptor().ID {
 			return errors.New("session harness identity changed")
 		}
-		if cancellationID != "" {
-			if observation.LatestExecution == nil || observation.LatestExecution.ExecutionID != cancellationID {
-				return errors.New("cancellation identity does not match native admission")
+		if cancellationID != "" && (observation.LatestExecution == nil || observation.LatestExecution.ExecutionID != cancellationID) {
+			return errors.New("cancellation identity does not match native admission")
+		}
+		// A native frame can leave the persisted reader state unchanged. Compare
+		// inside the writer, after the ownership and admission fences, so an
+		// exact retry can acknowledge the existing durable version.
+		if (cancellationID == "" || cancellationID == t.CancellationID) && bytes.Equal(state, t.SessionState) && same(observation, t.Observation) {
+			if err := ctx.Err(); err != nil {
+				return err
 			}
+			return errKeepCommittedState
+		}
+		if cancellationID != "" {
 			t.CancellationID = cancellationID
 		}
 		t.SessionState = model.CloneRaw(state)
 		t.Observation = observation
 		return nil
 	})
-	if errors.Is(err, errClosingTerminal) {
+	if errors.Is(err, errKeepCommittedState) {
 		return nil
 	}
 	if err != nil {
@@ -461,7 +471,7 @@ func (h *threadHandle) Accept(ctx context.Context, project func(string) (json.Ra
 	if cancellation.cancelling || cancellation.pending() {
 		return "", errors.New("thread input admission is pending or cancelling")
 	}
-	releaseService, err := h.runtime.beginServiceAdmission(false)
+	releaseService, err := h.runtime.beginServiceAdmission()
 	if err != nil {
 		return "", err
 	}
@@ -505,7 +515,7 @@ func (h *threadHandle) Accept(ctx context.Context, project func(string) (json.Ra
 		return "", err
 	}
 	if h.runtime.config.Workspaces != nil {
-		if _, err := h.runtime.config.Workspaces.AdmitThread(ctx, t); err != nil {
+		if err := h.runtime.config.Workspaces.AdmitThread(ctx, t); err != nil {
 			return "", err
 		}
 	}
@@ -713,7 +723,7 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 		return CreatedThread{}, fmt.Errorf("harness %s cannot participate in %s", request.HarnessID, role)
 	}
 	// Reject a fenced creation before allocating its workspace or durable shell.
-	releaseService, err := r.beginServiceAdmission(false)
+	releaseService, err := r.beginServiceAdmission()
 	if err != nil {
 		return CreatedThread{}, err
 	}
@@ -752,15 +762,12 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 					cwd, err = os.MkdirTemp(filepath.Join(r.config.DataDir, "workspaces"), "thread-")
 				}
 			}
-			if err != nil {
-				return CreatedThread{}, err
-			}
 		}
 	} else {
 		cwd, err = validateCwd(cwd)
-		if err != nil {
-			return CreatedThread{}, err
-		}
+	}
+	if err != nil {
+		return CreatedThread{}, err
 	}
 	if request.Worktree != nil && request.Worktree.Enabled != nil && *request.Worktree.Enabled {
 		if request.Cwd == "" {
@@ -828,7 +835,7 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	}
 	durable = true
 	published()
-	r.refreshScopeAgents(ctx)
+	r.refreshScopeAgents()
 	created := func(record model.ThreadRecord, execution SendResult, ack json.RawMessage) CreatedThread {
 		result := CreatedThread{Record: record, Execution: execution, Acknowledgement: ack}
 		if preparation != nil {
@@ -907,10 +914,16 @@ func (r *Runtime) sendLocked(ctx context.Context, id string, input model.AgentIn
 	return r.sendLockedAdmitted(ctx, id, input, injection, nil, nil)
 }
 func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection, entries []plugin.ContextEntry, onAdmitted func(SendResult) error) (_ SendResult, returned error) {
-	ctx = diagnostics.EnsureTrace(ctx)
-	diagnostics.Event(ctx, "runtime.thread_send", "admitting")
-	defer func() { diagnostics.End(ctx, "runtime.thread_send", returned) }()
-	ctx, releaseClaim, err := r.claimSend(ctx, id)
+	traceCtx := diagnostics.EnsureTrace(ctx)
+	diagnostics.Event(traceCtx, "runtime.thread_send", "admitting")
+	defer func() {
+		if returned == plugin.ErrMokuIdle {
+			diagnostics.Event(traceCtx, "runtime.thread_send", "follow_up_deferred")
+		} else {
+			diagnostics.End(traceCtx, "runtime.thread_send", returned)
+		}
+	}()
+	ctx, releaseClaim, err := r.claimSend(traceCtx, id)
 	if err != nil {
 		return SendResult{}, err
 	}
@@ -932,7 +945,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 		return SendResult{}, errors.New("Chief history is read-only")
 	}
 	if r.config.Workspaces != nil {
-		if _, err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
+		if err := r.config.Workspaces.AdmitThread(ctx, t); err != nil {
 			return SendResult{}, err
 		}
 		if t.Worktree != nil {
@@ -1010,7 +1023,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			return SendResult{}, err
 		}
 	}
-	releaseService, err := r.beginServiceAdmission(!started)
+	releaseService, err := r.beginServiceAdmission()
 	if err != nil {
 		unlockAdmission()
 		return SendResult{}, err
@@ -1115,20 +1128,29 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			delete(owner.sendCancels, admission)
 			owner.mu.Unlock()
 		}()
+		dispatch := func() error {
+			diagnostics.Event(ctx, "runtime.thread_send", "native_send")
+			switch t.HarnessID {
+			case "codex", "claude", "pi", "opencode", "agy":
+				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
+			}
+			err := r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
+			switch {
+			case err == plugin.ErrExecutionEnded:
+				diagnostics.Event(ctx, "harness.send", "execution_ended")
+			case err == plugin.ErrFollowUpUnavailable:
+				diagnostics.Event(ctx, "harness.send", "follow_up_unavailable")
+			case err != nil:
+				diagnostics.End(ctx, "harness.send", err)
+			}
+			return err
+		}
 		var err error
 		if attempt, ok := ctx.Value(mokuDeliveryAttemptKey{}).(func() error); ok {
 			err = attempt()
 		}
 		if err == nil {
-			diagnostics.Event(ctx, "runtime.thread_send", "native_send")
-			switch t.HarnessID {
-			case "codex", "claude", "pi", "opencode":
-				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
-			}
-			err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
-			if err != nil {
-				diagnostics.End(ctx, "harness.send", err)
-			}
+			err = dispatch()
 		}
 		// Only an untouched, unadmitted input may move to a new reservation.
 		// Exact equality deliberately excludes joined failures.
@@ -1144,7 +1166,8 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 				if err == nil {
 					executionID, started = nextID, true
 					request.ExecutionID = nextID
-					err = r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
+					diagnostics.Event(ctx, "runtime.thread_send", "successor_reserved")
+					err = dispatch()
 				}
 			}
 		}
@@ -1203,7 +1226,7 @@ func (r *Runtime) renewSendAdmission(ctx context.Context, owner *threadHandle, a
 	if cancellation.cancelling {
 		return "", model.NewError("EXECUTION_CANCELLING", "The observed execution is being stopped")
 	}
-	releaseService, err := r.beginServiceAdmission(false)
+	releaseService, err := r.beginServiceAdmission()
 	if err != nil {
 		return "", err
 	}
@@ -1252,7 +1275,7 @@ func (r *Runtime) admitMokuExecution(ctx context.Context, owner *threadHandle, t
 	if !thread.Moku {
 		return nil
 	}
-	err := r.checkMokuSendConfiguration(thread)
+	err := r.checkMokuSendConfiguration()
 	if err == nil {
 		if owner.admitNewExecution == nil {
 			err = plugin.ErrMokuConfigurationPending
@@ -1264,22 +1287,6 @@ func (r *Runtime) admitMokuExecution(ctx context.Context, owner *threadHandle, t
 		return &plugin.MokuAdmissionRejectedError{Cause: err}
 	}
 	return err
-}
-
-func (r *Runtime) checkMokuSendConfiguration(thread model.ThreadRecord) error {
-	if !thread.Moku {
-		return nil
-	}
-	change, err := r.MokuConfigurationChange(thread.HarnessID)
-	if err != nil {
-		return err
-	}
-	if change.Applied != nil && change.Pending {
-		// The old execution may finish after the coordinator prepares its
-		// follow-up. Return before reserving a successor with that old profile.
-		return plugin.ErrMokuConfigurationPending
-	}
-	return nil
 }
 
 func (r *Runtime) settleSendFailure(owner *threadHandle, id string, cause error) {

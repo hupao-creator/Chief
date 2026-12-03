@@ -8,8 +8,7 @@ import SwiftUI
 public struct PiHarnessPlugin: HarnessPlugin {
     public init() {}
     public var descriptor: HarnessPluginDescriptor {
-        HarnessPluginDescriptor(id: "pi", displayName: "Pi Agent", threadCapabilities:
-            HarnessThreadCapabilities(instructions: true, threadContext: true, sendContext: true, toolModes: [.exclusive]),
+        HarnessPluginDescriptor(id: "pi", displayName: "Pi Agent",
             installationGuide: URL(string: "https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent")!)
     }
     public var themeColor: Color? { PiLogo.themeColor }
@@ -42,10 +41,6 @@ public struct PiHarnessPlugin: HarnessPlugin {
         guard let turn = state.executions.first(where: { $0.executionID == executionID }) else { return nil }
         let excerpt = piOverviewMessage(state, executionID: executionID, status: turn.status, exactExecution: true)?.text ?? ([.running, .waitingForUser].contains(turn.status) ? "" : turn.summary ?? "")
         return try .init(startedAt: turn.startedAt, finishedAt: turn.finishedAt, running: turn.status == .running || turn.status == .waitingForUser, excerpt: excerpt)
-    }
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-        let usage = try PiState(thread.sessionState).executionUsage[executionID]
-        return usage.map { HarnessExecutionTokenUsage(value: JSONText(piCompactTokens($0.total)), count: $0.total, suffix: "tokens") }
     }
     public func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation? { piMokuPresentation(try PiState(input.thread.sessionState)) }
     public func threadView(input: HarnessThreadInput, actions: HarnessThreadActions, context: HarnessRenderContext) -> some View {

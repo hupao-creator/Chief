@@ -67,7 +67,7 @@ func Run(ctx context.Context, repo string, args []string) error {
 	destination := f.String("destination", "", "install destination")
 	noOpen := f.Bool("no-open", false, "build without launching")
 	fresh := f.Bool("fresh", false, "start with a clean development data directory; previous data moves to <data>.previous")
-	rebuild := f.Bool("rebuild", false, "force packaging (all fast runs package fresh artifacts)")
+	f.Bool("rebuild", false, "force packaging (all fast runs package fresh artifacts)")
 	if err := f.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return nil
@@ -80,14 +80,12 @@ func Run(ctx context.Context, repo string, args []string) error {
 	if *fresh && command != "dev" && command != "fast" {
 		return fmt.Errorf("--fresh requires the dev or fast command")
 	}
-	_ = rebuild
 	switch command {
 	case "alpha":
 		if *channel != "alpha" || *configuration != "release" || *skipBuild || *skipRuntime || *zip {
 			return fmt.Errorf("alpha builds a fresh Release DMG; channel/configuration overrides, build skipping and --zip are unsupported")
 		}
-		_, err := Alpha(ctx, repo, *output, *buildNumber)
-		return err
+		return Alpha(ctx, repo, *output, *buildNumber)
 	case "build":
 		_, err := Build(ctx, repo, *configuration, *product, *skipRuntime)
 		return err
@@ -148,7 +146,7 @@ func Run(ctx context.Context, repo string, args []string) error {
 					fmt.Println("Previous development data moved to", previous)
 				}
 			}
-			_, err = LaunchDevelopment(ctx, application)
+			err = LaunchDevelopment(ctx, application)
 		}
 		return err
 	case "watch-main":
@@ -164,7 +162,7 @@ func Run(ctx context.Context, repo string, args []string) error {
 		if !exists(*app) {
 			return fmt.Errorf("installed application not found: %s", *app)
 		}
-		_, err = run(ctx, repo, nil, "/usr/bin/open", *app)
+		_, err = run(ctx, repo, "/usr/bin/open", *app)
 		return err
 	case "smoke":
 		p, err := ProductConfiguration(*channel)

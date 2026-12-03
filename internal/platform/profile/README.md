@@ -58,8 +58,6 @@ single-link files. Existing entries are checked before opening; after locking,
 the descriptor is checked again against the named entry through the directory
 descriptor, including device and inode. These files are permanent: release closes descriptors;
 it never unlinks or replaces a lock file, including after profile rotation.
-`ClientLeasePath` exposes the current canonical lock path for diagnostics and
-isolated verification; computing that path grants no authority.
 
 ## Factory reset
 

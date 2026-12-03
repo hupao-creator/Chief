@@ -8,6 +8,8 @@
 
 A **Super Thread** is a report that **Super Thread Agent** puts together from completed work in the same project folder. Its card shows up to three lines of the introduction, including when you browse a collection. Click the card to read the report, then open **Related executions** if the list is closed. If Super Thread Agent updates the report while you’re reading, the new content appears in the open report and the related list stays where you left it.
 
+If Super Thread Agent uses OpenCode and reaches a free usage limit with a reset time, Chief keeps the work for that folder and tries again after the limit resets. You can quit and reopen Chief during the wait. A change to the agent or model in Settings applies to the next batch of work.
+
 A Super Thread can cite one run per source conversation. Each related card shows that run's title, a reply excerpt, and its duration when available. The status tells you how the source conversation is doing now.
 
 Click the related card to open the source conversation's latest run beside the Super Thread. It may be newer than the cited run or still in progress. Use **Conversation contents** on the left edge of the source conversation to switch between its current run and earlier runs. The Super Thread stays open beside it. When you follow a link in a reply from Chief, a visible collection containing the Super Thread turns to its page before it opens. The side panel opens at the top of the run named in the reply, even if the related card cites a different run. If a related card fails to open, click it again to retry. The list shows when a conversation or run is unavailable.
@@ -52,4 +54,4 @@ Click the card to open the conversation and ask the agent about its changes.
 
 [Back to the product guide](README.md)
 
-If you already enabled keyboard navigation, hold **⌘** while reading the Super Thread to choose a source by number. [Keyboard navigation in a Super Thread](keyboard-navigation.md#read-the-sources-of-a-super-thread)
+With **Vim navigation** on in **Settings → General**, hold **⌘** while reading the Super Thread to choose a source by number. [Keyboard navigation in a Super Thread](keyboard-navigation.md#read-the-sources-of-a-super-thread)

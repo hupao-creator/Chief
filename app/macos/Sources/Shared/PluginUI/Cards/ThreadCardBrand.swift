@@ -13,7 +13,6 @@ public struct ThreadCardProviderStatus: View {
     public static let diameter: CGFloat = 44
     public static let cornerClearance: CGFloat = diameter + 8
     public let label: String
-    public let brandKey: String
     public let emoji: String?
     public let terminal: ThreadCardTerminalStatus?
     public let running: Bool
@@ -22,10 +21,10 @@ public struct ThreadCardProviderStatus: View {
     @Environment(\.locale) private var locale
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
-    public init(label: String, brandKey: String, emoji: String? = nil,
+    public init(label: String, emoji: String? = nil,
                 terminal: ThreadCardTerminalStatus? = nil, completedBackground: Bool = false,
                 emojiUsesLiquidGlass: Bool = false, running: Bool = false) {
-        self.label = label; self.brandKey = brandKey; self.emoji = emoji; self.terminal = terminal
+        self.label = label; self.emoji = emoji; self.terminal = terminal
         self.running = running
         self.completedBackground = completedBackground
         self.emojiUsesLiquidGlass = emojiUsesLiquidGlass
@@ -160,10 +159,9 @@ public struct ThreadCardBrandLogo: View {
     @Environment(\.threadCardLogo) private var nativeLogo
     public let logoSource: String
     public let label: String
-    public let brandKey: String
     @State private var loadedImage: CGImage?
-    public init(logoSource: String, label: String, brandKey: String) {
-        self.logoSource = logoSource; self.label = label; self.brandKey = brandKey
+    public init(logoSource: String, label: String) {
+        self.logoSource = logoSource; self.label = label
     }
     public var body: some View {
         Group {

@@ -14,7 +14,6 @@ import (
 
 type snapshotData struct {
 	revision          uint64
-	eventRevision     uint64
 	lifecycleRevision uint64
 	records           *indexNode[*storedRecord]
 	orders            *indexNode[*storedOrder]
@@ -71,15 +70,8 @@ func (s Snapshot) Revision() uint64 {
 	return s.data.revision
 }
 
-// EventRevision and LifecycleRevision are change markers within one open Store,
-// not durable cursors. Reopening initializes both to the persisted revision.
-// Work and outcomes change only LifecycleRevision; events change both markers.
-func (s Snapshot) EventRevision() uint64 {
-	if s.data == nil {
-		return 0
-	}
-	return s.data.eventRevision
-}
+// LifecycleRevision marks event, work, and outcome changes within one open
+// Store. Reopening initializes it to the persisted revision.
 func (s Snapshot) LifecycleRevision() uint64 {
 	if s.data == nil {
 		return 0
@@ -349,10 +341,7 @@ func (t *Tx) snapshot() Snapshot {
 		*data = *t.base.data
 	}
 	for key, value := range t.writes {
-		if strings.HasPrefix(key, eventPrefix) {
-			data.eventRevision = data.revision + 1
-			data.lifecycleRevision = data.revision + 1
-		} else if strings.HasPrefix(key, workPrefix) || strings.HasPrefix(key, outcomePrefix) {
+		if strings.HasPrefix(key, eventPrefix) || strings.HasPrefix(key, workPrefix) || strings.HasPrefix(key, outcomePrefix) {
 			data.lifecycleRevision = data.revision + 1
 		}
 		data.lifecycle.update(key, value)

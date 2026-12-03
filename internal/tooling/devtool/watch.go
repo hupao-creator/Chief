@@ -11,7 +11,7 @@ import (
 )
 
 func git(ctx context.Context, repo string, args ...string) (string, error) {
-	out, err := run(ctx, repo, nil, "git", args...)
+	out, err := run(ctx, repo, "git", args...)
 	return strings.TrimSpace(out), err
 }
 func WatchMain(ctx context.Context, repo string, noOpen bool) error {
@@ -130,7 +130,7 @@ func runDevelopmentTool(ctx context.Context, checkout string, noOpen bool) error
 	if !exists(filepath.Join(checkout, target, "main.go")) {
 		target = "./cmd/mokusei-dev"
 	}
-	if err = runVisible(ctx, checkout, nil, goExecutable(), "build", "-o", executable, target); err != nil {
+	if err = runVisible(ctx, checkout, goExecutable(), "build", "-o", executable, target); err != nil {
 		return err
 	}
 	args := []string{"fast"}

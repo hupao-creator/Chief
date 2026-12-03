@@ -25,7 +25,6 @@ type ServeOptions struct {
 	Profile   profile.Profile
 	Bootstrap Bootstrap
 	Output    io.Writer
-	Overview  *transport.OverviewBroker
 }
 
 func Serve(ctx context.Context, options ServeOptions) (returned error) {
@@ -118,7 +117,7 @@ func Serve(ctx context.Context, options ServeOptions) (returned error) {
 		if stopping {
 			openErr = context.Canceled
 		} else {
-			server, openErr = transport.Start(transport.Options{Profile: options.Profile, Epoch: owner.Epoch, Host: host, Overview: options.Overview, RequestStop: stop})
+			server, openErr = transport.Start(transport.Options{Profile: options.Profile, Epoch: owner.Epoch, Host: host, RequestStop: stop})
 			if openErr == nil {
 				openErr = profile.PublishConnection(options.Profile, server.Connection)
 			}

@@ -54,13 +54,14 @@ public enum RuntimeState {
               let oldRevision = current["revision"]?.intValue, mutation["type"]?.stringValue == "state-patched",
               current.objectValue != nil else { throw RuntimeError("INVALID_EVENT", "Runtime state mutation is malformed") }
         if revision <= oldRevision { return current }
-        guard base == oldRevision, revision > base else { throw RuntimeError("REVISION_GAP", "Runtime state requires a fresh snapshot") }
+        guard base == oldRevision else { throw RuntimeError("REVISION_GAP", "Runtime state requires a fresh snapshot") }
         let current = try admittingSnapshot(current)
         var next = current.objectValue!
         for field in ["threads", "applicationThreads"] {
             if let patch = mutation[field] {
-                next[JSONText(field)] = try collection(current[field], patch: patch, kind: field == "threads" ? .thread
-                    : .applicationThread)
+                guard case .catalog(let records) = current[field] else { preconditionFailure("Admitted catalog missing") }
+                let kind: RecordKind = field == "threads" ? .thread : .applicationThread
+                next[JSONText(field)] = try collection(records, patch: patch, kind: kind)
             }
         }
         for field in ["tagRedirects", "defaultCwd", "executions", "agentRuns", "settings", "settingsRevision", "dispatchPresentationVersions", "plugins"] {
@@ -74,20 +75,10 @@ public enum RuntimeState {
 
     private enum RecordKind { case thread, applicationThread }
 
-    private static func collection(_ current: JSONValue?, patch: JSONValue, kind: RecordKind) throws -> JSONValue {
-        guard let current, current.isArray, let upserts = patch["upserts"]?.arrayValue,
+    private static func collection(_ current: RuntimeRecordCollection<JSONValue>, patch: JSONValue, kind: RecordKind) throws -> JSONValue {
+        guard let upserts = patch["upserts"]?.arrayValue,
               let removed = patch["removedIds"]?.arrayValue else { throw RuntimeError("INVALID_EVENT", "Invalid runtime collection patch") }
-        var records: RuntimeRecordCollection<JSONValue>
-        if let indexed = current.catalogValue { records = indexed }
-        else {
-            records = .init()
-            for record in current.arrayValue! {
-                guard case .string(let id) = record["id"], records[id] == nil else {
-                    throw RuntimeError("INVALID_EVENT", "Missing or duplicate runtime record identity")
-                }
-                records.updateValue(record, forKey: id)
-            }
-        }
+        var records = current
         let identifiedUpserts = try upserts.map { record -> (JSONText, JSONValue) in
             guard case .string(let id) = record["id"] else { throw RuntimeError("INVALID_EVENT", "Invalid upsert identity") }
             return (id, record)

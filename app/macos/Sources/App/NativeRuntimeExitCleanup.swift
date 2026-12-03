@@ -7,6 +7,7 @@ import Synchronization
 /// headless copy to finish cooperative shutdown after this process has exited.
 /// Explicit Quit disarms it after the workspace has stopped successfully.
 final class NativeRuntimeExitCleanup: Sendable {
+    let diagnosticTrace = DevDiagnostics.makeTrace()
     private let completed = Mutex(false)
     private let helperStarted = Mutex(false)
     private let helperFinished = DispatchGroup()
@@ -32,29 +33,41 @@ final class NativeRuntimeExitCleanup: Sendable {
         guard first else { return }
         DispatchQueue.global(qos: .utility).async { [self] in
             defer { helperFinished.leave() }
-            let epoch = quittingEpoch.withLock { $0 } ?? (try? profile.readConnection())?.epoch ?? ""
+            let epoch = quittingEpoch.withLock { $0 } ?? currentEpoch()
             let process = Process()
             process.executableURL = executable
             process.arguments = ["--finish-runtime", profile.dataDirectory.path, epoch]
             process.standardInput = FileHandle.nullDevice
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
-            try? process.run()
+            do { try process.run() }
+            catch { DevDiagnostics.event("workspace.quit", "helper_launch_failed", trace: diagnosticTrace) }
         }
     }
     // Capture before asynchronous cleanup: discovery may already belong to a
     // reopened application by the time this process reaches atexit.
     func captureEpoch() {
-        let epoch = (try? profile.readConnection())?.epoch ?? ""
+        let epoch = currentEpoch()
         quittingEpoch.withLock { $0 = epoch }
+    }
+    private func currentEpoch() -> String {
+        do { return try profile.readConnection()?.epoch ?? "" }
+        catch {
+            DevDiagnostics.event("workspace.quit", "discovery_failed", trace: diagnosticTrace)
+            return ""
+        }
     }
     func disarm() { completed.withLock { $0 = true } }
 
     static func finish(directory: URL, epoch: String) async {
+        let trace = DevDiagnostics.makeTrace()
         let lease: RuntimeProfileClientLease
         do { lease = try await acquireCleanupLease(directory) }
         catch {
-            // Admission failed before any profile-local access.
+            // A busy profile can be retried until the lease deadline. Only its
+            // final refusal reaches here; no Runtime stop has been attempted.
+            let phase: StaticString = (error as? RuntimeError)?.code == "PROFILE_MAINTENANCE" ? "lease_timed_out" : "lease_failed"
+            DevDiagnostics.event("workspace.exit_helper", phase, trace: trace)
             return
         }
         defer { withExtendedLifetime(lease) {} }
@@ -62,7 +75,10 @@ final class NativeRuntimeExitCleanup: Sendable {
             let profile = lease.profile
             // Never stop a replacement owner started after the old application exited.
             try await RuntimeProcessManager(profile: profile).stop(expectedEpoch: epoch)
-        } catch {}
+        } catch {
+            let phase: StaticString = (error as? RuntimeError)?.code == "STOP_TIMEOUT" ? "stop_timed_out" : "stop_failed"
+            DevDiagnostics.event("workspace.exit_helper", phase, trace: trace)
+        }
     }
 
     private static func acquireCleanupLease(_ directory: URL) async throws -> RuntimeProfileClientLease {

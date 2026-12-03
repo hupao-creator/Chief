@@ -20,6 +20,7 @@ selection, Undo, label activation and the draft close/save gate.
 
 | Settings surface | Native interactions |
 | --- | --- |
+| General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
 | Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
 | Tag and Super Thread | Off/inherited/independent filled choices, Harness seats, native execution fields and live capability animations |
 
@@ -63,7 +64,7 @@ up to 640 points wide, extending up to 40 points beyond each side of the
 560-point form. The Settings scroll document reserves at least 30 points on
 each side of the panel. The illustrations have 16-point horizontal and 14-point
 vertical padding over a noninteractive regular Liquid Glass backdrop with a
-29-point corner radius. The backdrop uses the panel’s dark appearance, with an
+29-point corner radius. The backdrop uses the panel’s appearance, with an
 opaque settings color and a fine outline under Reduce Transparency. At narrow
 widths, the panel fits the viewport and the illustration canvas scales
 proportionally below 500 points of inner width so the composition and its hit
@@ -116,8 +117,8 @@ Without Saving. The existing bounded cleanup deadline and repeated Quit remain
 available.
 The Runtime publishes each Harness’s eligible roles in the plugin catalog. The coordination map lays out the Chief Host row and the Agent Thread dispatch row independently. Keyboard travel, character handoff and the start of each connection use the host row. Connection endpoints and selection feedback use the dispatch row. Tag and Super Thread use their own role rosters for both the illustration and the independent picker. Onboarding shares these controls. [Harness role declarations](../../../../../internal/plugins/harness/README.md#3-声明可用角色和能力)
 
-The horizontal header starts with Chief Agent, followed by Auto-Categorization, Super Thread and any
-other enabled application sections. Each opening selects Chief Agent, including after
+The horizontal header starts with Chief Agent, followed by Auto-Categorization, Super Thread, any
+other enabled application sections and General. Each opening selects Chief Agent, including after
 disconnection. The coordinating Harness form labels its model selector Chief Model.
 Native tab semantics, a selected underline and roving keyboard
 focus are shared at every width; the header scrolls when its tabs no longer fit.
@@ -129,11 +130,11 @@ Horizontal padding keeps controls clear of the native gutter. Chief starts with
 the coordination map. Tag and Super Thread start with their capability
 illustrations. Each form follows its illustration, with inline Harness fields
 and advanced options.
-Unavailable selections fall back to Chief and normalize when the available sections change or the page mounts. When disconnected, the selected tab stays in place and the form shows a connection notice until the Runtime is available.
+Unavailable selections fall back to Chief and normalize when the available sections change or the page mounts. When disconnected, the selected tab stays in place and Agent forms show a connection notice until the Runtime is available. General stays editable offline.
 Thread archive data and commands remain independent of Settings.
 
-The expanded Dock supplies a local dark appearance to the Settings page, its
-form controls and their menus and help popovers. Onboarding shares the form
+The expanded Dock passes the workspace appearance to the Settings page, its
+header eyes, form controls, menus and help popovers. Onboarding shares the form
 components and supplies its own local dark appearance. The selected Harness
 mark on the black Chief character uses its dark-surface colors throughout a host switch.
 
@@ -328,7 +329,7 @@ options. The compact onboarding map leaves routing guidance disabled.
 Moku rows use 12pt vertical padding instead of the default 15pt; label hierarchy,
 advanced disclosure padding and description spacing retain their existing metrics.
 The Custom editor places a transparent multiline AppKit viewport over a
-16-point rounded Regular Liquid Glass backdrop. The backdrop uses the panel’s dark
+16-point rounded Regular Liquid Glass backdrop. The backdrop uses the panel’s
 appearance and uses an opaque, outlined background with Reduce Transparency. The
 editor shares [Chief's animated insertion point](../../Shared/PluginUI/README.md#cards-composer-and-forms),
 using the adaptive label color for its core. The text viewport uses symmetric
@@ -461,11 +462,12 @@ separate verification boundaries.
 [`E2E-SETTINGS-001`](../../../../../tools/e2e/README.md) operates the actual
 `moku.routingPreset.economy|balanced|performance|custom` mounted action controls.
 The fresh connected profile uses real Runtime and Codex discovery. From Overview,
-the runner opens Settings, verifies that Chief Agent is selected and that the only tabs
-are Chief Agent, Auto-Categorization and Super Thread, then activates an unselected Economy or Performance
+the runner opens Settings, verifies that Chief Agent is selected, opens General after the two role tabs,
+checks the three defaults and the effective AppKit appearance after selecting Dark, Light and Follow System,
+then returns to Chief Agent and activates an unselected Economy or Performance
 capsule using its observed handle, and observes its selected value after refresh.
 It closes through the normal save gate, checks the exact saved preset through
-public `state:load`, then reopens on Chief Agent and observes the same selection. The four
+public `state:load`, then reopens on Chief Agent and observes the same selection. The `settings-general.json` and
 `settings-before/edited/persisted/reopened.json` artifacts and UI/API transcripts
 retain the criterion inputs.
 
@@ -476,6 +478,6 @@ Mounted-control automation invokes the production callback, not a JSON mutation.
 Run receipts establish measured status; a source-level scenario definition or
 successful non-GUI preparation does not establish a desktop pass.
 
-## Vim keyboard navigation
+## General preferences
 
-The Chief section starts with the Agent configuration. Vim keyboard navigation is controlled by the [desktop profile preference](../Overview/README.md#vim-keyboard-navigation).
+General applies each edit immediately in the native workspace profile, independently of the Agent draft and Runtime connection. Follow System is the default interface theme. [Vim navigation](../Overview/README.md#vim-keyboard-navigation) and [full-screen wallpaper](../WindowNavigation/README.md#window-and-reading-navigation) default to off. A saved Vim choice is honored. Enabling wallpaper opens the current display’s picture immediately so macOS can mediate folder access. The demo holds all three preferences for its process lifetime.

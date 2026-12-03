@@ -26,8 +26,8 @@ no authority to stop a newer execution. The Overview editor gives Send priority 
 trailing seat otherwise shows Stop for a running Chief or disabled Send when idle. Stop is cancellation, without pause/resume semantics.
 
 Agent detail keeps its editor pinned and uses the panel Close control for navigation. Text editing, IME composition and candidate selection belong to the focused control. Return inserts a newline in the draft. The Send button submits committed input. With Vim keyboard navigation enabled, Command–Return invokes the same enabled Send action and Escape leaves the draft in place. A blank
-panel-margin click closes detail only after a completed press. Reader,
-Sidecards, capsule and directory candidates keep their normal actions. Press
+panel-margin click closes detail only after a completed press. The reader,
+Sidecards and capsule keep their normal actions. Press
 ownership survives AppKit committing marked text or dismissing a popup.
 TOC selection changes drafts without stealing focus. Opening Overview or showing
 its empty-workspace input leaves the editor available for a click or Tab. The
@@ -55,8 +55,7 @@ Source: [workspace](../app/macos/Sources/Host/Shell/NativeWorkspaceView.swift),
 ## Geometry and surfaces
 
 The Dock uses one persistent character/eyes owner and one glass shell. The
-168×44pt resident capsule, expanded editor, Agent directory suggestions and
-actions share production layout. Below 260pt available width, the editor gets the top
+168×44pt resident capsule, expanded editor and actions share production layout. Below 260pt available width, the editor gets the top
 row and the identity, attachment and action seats share the bottom row without
 replacing the NSTextView. Each measured execution column retains the scene width
 that produced its coordinates. On window resize the trailing sidecard keeps
@@ -77,11 +76,8 @@ its return to a visible card begins after the eyes settle.
 The editor reveals its input ink at its settled position during expansion.
 See the [Dock contract](../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer).
 
-The Agent editor starts directory discovery when a focused caret enters an
-eligible `@` query. A highlighted result removes that query and adds its
-directory in one durable edit. The caret returns to the start of the query and
-the surrounding text stays in place. Typing further in the same menu filters
-the loaded candidates. A new menu requests a fresh catalog.
+The editor preserves typed and pasted `@` as ordinary text. The attachment
+chooser adds folder references as separate parts of the draft.
 
 Native horizontal travel retains the current position on retargeting and moves
 directly to the committed destination column. A route owns column markers;
@@ -142,8 +138,8 @@ source draft settles its receipt before the Dock moves the editable next draft
 to the accepted execution. Both Dock layouts identify the same mounted editor
 so it retains focus and its selection while SwiftUI replaces the source layout.
 Existing destination text precedes the new edits and shifts the caret with them.
-The focused editor applies a pending directory selection in its source text,
-then reads and writes the accepted draft from the moment ownership moves.
+The focused editor reads and writes the accepted draft from the moment
+ownership moves.
 The editor ignores queued source updates to its text, selection and actions.
 With no source edits to move, the Dock reads the destination's saved revision
 and pins its attachments before binding the editor, without advancing the

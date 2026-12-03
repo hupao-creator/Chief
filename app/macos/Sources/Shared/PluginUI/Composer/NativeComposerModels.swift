@@ -6,10 +6,6 @@ public struct NativeComposerDirectory: Hashable, Sendable, Identifiable {
     public let path: JSONText
     enum Source: Hashable, Sendable { case catalog, devicePicker, host(String) }
     let source: Source
-    public var hostID: String? {
-        if case .host(let id) = source { return id }
-        return nil
-    }
     public var id: JSONText { path }
 
     public init(name: JSONText, path: JSONText, hostID: String? = nil) {
@@ -79,9 +75,6 @@ public struct NativeComposerAttachment: Hashable, Sendable, Identifiable {
     public let preview: NativeComposerPreview?
     public init(id: JSONText, name: JSONText, status: Status, preview: NativeComposerPreview? = nil) {
         self.id = id; self.name = name; self.status = status; self.preview = preview
-    }
-    public init(attachment: NativeComposerStoredAttachment) {
-        self.init(id: attachment.id, name: attachment.name, status: .ready(attachment))
     }
     /// `preview` is presentation-only and deliberately excluded: a preview that
     /// lands while a send is awaiting its receipt must not make an already-sent

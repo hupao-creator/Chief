@@ -32,8 +32,7 @@ struct PerforationRangeSample: View {
     }()
 
     var body: some View {
-        let brand = ThreadCardHarnessBrand(brandKey: plugin.descriptor.id.string,
-            label: plugin.descriptor.displayName.string, logoSource: plugin.logoSource)
+        let brand = ThreadCardHarnessBrand(label: plugin.descriptor.displayName.string, logoSource: plugin.logoSource)
         let identity = ThreadCardIdentityView(title: "让启动动画无缝过渡到 Overview 页面", harness: brand,
             model: "gpt-6.2-astra", effort: "high", runtime: .init(startedAt: 0, endedAt: 186_000),
             excerpt: "Optimizing geometry and state management\n\nRefining state initialization and lifecycle\n\nDesigning state management with closures")

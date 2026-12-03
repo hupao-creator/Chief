@@ -20,6 +20,12 @@ When the bar is folded, watch the three dots beneath it while Chief thinks or us
 
 If Chief needs your permission or an answer, a request appears above the bar. For a question, fill in each required answer to enable **Submit**. If Claude asks you to confirm in a browser and there are no fields, choose **Decline** or **Cancel** above Chief Bar to close the request.
 
+## Check account usage
+
+From **Overview**, click Chief’s eyes and ask, “How much Antigravity quota do I have left, and when does it reset?” Chief checks the account signed in to `agy` on your Mac. Its reply can give you the percentage remaining for each model group’s five-hour or weekly allowance and the reset time when available. Ask again for a fresh reading, including after you switch accounts in Antigravity.
+
+This check requires Antigravity CLI 1.5.22 or later. To update, run `agy update` in Terminal. If Chief still can’t read your quota, check your sign-in in `agy`, then run `agy usage` in Terminal to see which allowances your account shows. [Antigravity model quotas](https://antigravity.google/docs/cli/commands/usage/)
+
 To check your OpenCode account, ask Chief how much of your Go subscription is left or how much prepaid credit you have in Zen. You can keep your usual default model. For Zen, run `/connect` in OpenCode and choose your Console workspace in the browser. Chief can report the workspace's prepaid balance even if you have no Go subscription. With only an API key, Chief leaves the Zen balance unknown. [Connect OpenCode to a workspace](https://opencode.ai/docs/console/workspaces/#connect-opencode)
 
 After you switch accounts in OpenCode, Chief checks the new account on your next message. If the reading is still pending, ask again after the refresh finishes.
@@ -76,7 +82,7 @@ You can revisit these messages after restarting Chief in the same profile, inclu
 
 - **Replies.** When Chief assigns your request, look here for what it handed off. Check back for the result or anything Chief needs from you. Chief shows a short reply on the compact bar for one minute. The bar grows to about six lines. If a reply extends below the visible area, scroll inside the bar to read the rest. You can select the text or click a link to open the run with the details. Right-click the bar to read the full saved reply.
 - **When Chief cannot finish.** The compact bar shows the reason. You can also read it in the left-hand reply below your request in the conversation. If Chief asks you to change its host or model, do that in Settings first. Click **Resend** to the right of the reason in either bubble to send the original request with its attachments. **Resent** means Chief accepted the request again. Your draft stays in the input box. Earlier failures remain in the conversation, including after a restart. Resend is available for saved requests in the current Chief session while Chief is idle.
-- **Task updates.** Watch the bar for **Dispatching task**, or right-click it to follow the handoff in your conversation. The same bubble updates to **Thread started** when the agent accepts the task, or **Dispatch failed** if the handoff fails. You can reopen the conversation to check the outcome after the notice closes. Open the task card in Overview to see how the work is going.
+- **Starting a task.** Watch the compact Chief Bar for **Dispatching task**, then **Thread started** when the agent accepts the task or **Dispatch failed** if the handoff fails. These notices appear only in the compact bar. Open the task card in Overview to follow its progress.
 - **Links to a run.** Click the capsule with the arrow in the compact reply or in your conversation with Chief. The capsule shows Chief’s label or the task name. Each link opens the run it names, even if the agent has since started another. If the task belongs to one Super Thread, the run opens beside that report. Otherwise it opens in the task conversation. Both readers start at the top of the run. Choose **View → Overview** to return to the board. If the run is unavailable, you can still read the original message in your conversation with Chief.
 
 ## Stop Chief or a delegated task

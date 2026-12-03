@@ -176,7 +176,7 @@ public struct NativeOverviewWorkspaceView: View {
     }
 
     private func chromePresentation(edge: Edge) -> some ViewModifier {
-        OverviewChromePresentation(edge: edge, interactive: chromeVisible, travel: readingMotion?.parentTravel)
+        OverviewChromePresentation(edge: edge, interactive: chromeVisible, motion: readingMotion)
     }
 
     public static func viewport(in size: CGSize, hasFilters: Bool, hasDock: Bool) -> NativeOverviewViewport {
@@ -203,16 +203,15 @@ public struct NativeOverviewWorkspaceView: View {
 private struct OverviewChromePresentation: ViewModifier {
     let edge: Edge
     let interactive: Bool
-    let travel: NativeReadingPageMotion.ParentTravel?
+    let motion: NativeReadingPageMotion?
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: travel == nil)) { _ in
-            let position = travel?.visibility(at: CACurrentMediaTime()) ?? (interactive ? 1 : 0)
-            let offset = 16 * (position - 1)
-            content.geometryGroup()
-                .offset(x: edge == .leading ? offset : 0, y: edge == .top ? offset : 0)
-                // The reading stack already fades its entire parent during travel.
-                .opacity(interactive || travel != nil ? 1 : 0)
+        Group {
+            if let motion {
+                OverviewChromeTravel(edge: edge, interactive: interactive, travel: motion.parentTravel, content: content)
+            } else {
+                content.opacity(interactive ? 1 : 0)
+            }
         }
         .allowsHitTesting(interactive)
         .accessibilityHidden(!interactive)
@@ -228,7 +227,6 @@ private struct NativeOverviewWorkspaceCard: View {
     @State private var lifetime = PluginLifetime()
     @State private var error: String?
     @State private var archivePending = false
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
 
     var body: some View {

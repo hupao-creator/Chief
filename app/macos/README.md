@@ -54,7 +54,7 @@ factory-reset recovery or exit cleanup. All other workspace flags are inert on t
 Help → Open Demo Workspace requests a new instance of the same app bundle with this argument.
 The demo uses the production window style, dimensions, traffic lights and full-content surface.
 The Overview leaves the space between cards transparent so the window material can sample the desktop.
-In native full screen, Demo Overview uses the [window’s still wallpaper or solid fallback](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
+Demo keeps its General settings in memory. Full-screen wallpaper starts off and can be enabled for the current demo visit. [Window backdrop](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
 Exit Demo is in the application menu (Command-Q). Closing the window also terminates that instance.
 The demo owns its directory, per-directory tag and reader selection in memory and disables window restoration.
 
@@ -224,10 +224,10 @@ New shared features register once through `NativePlugins.make()`. Platform-speci
 
 ## System appearance and language
 
-AppKit supplies the appearance for the workspace, auxiliary windows and native
-panels. SwiftUI and WebKit reading surfaces inherit the workspace color scheme.
-The first-run panel uses a local dark appearance. The Dock’s local dark appearance extends
-to the expanded Settings panel, its header character and its form controls.
+General’s interface theme controls the application’s AppKit appearance. Follow System
+leaves the appearance inherited. Light and Dark set Aqua and Dark Aqua for this process.
+Settings, auxiliary windows and SwiftUI and WebKit reading surfaces inherit the
+workspace appearance. The first-run panel, Chief Bar and Chief conversation use local dark chrome.
 
 Chief uses the first language in macOS's global preferred-language list. Chinese
 language identifiers, across scripts and regions, resolve to Simplified Chinese
@@ -256,12 +256,11 @@ service. Settings presents its own connection guidance where configuration
 requires the service.
 
 `desktop-preferences.json` stores the selected thread, last Overview space,
-each directory's last tag (including an explicit Running choice), onboarding and reading activity.
+each directory's last tag (including an explicit Running choice), General preferences, onboarding and reading activity.
 Each client applies its edit to the current file under the profile directory lock.
 Report visits update the individual report record. [Desktop preferences](Sources/Core/README.md)
 
-The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Saved appearance and language fields are ignored on read and omitted
-from subsequent writes. A preexisting profile still establishes prior use unless
+The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Legacy nested appearance and language overrides are ignored. General stores its theme in the separate top-level `interfaceTheme` field. A preexisting profile still establishes prior use unless
 the file explicitly marks onboarding as pending.
 
 See the [system presentation replay](../../tools/e2e/README.md#system-appearance-and-language)
@@ -280,6 +279,15 @@ before retaining any profile-local state. Fresh rotation uses the same
 cross-process admission and lifetime locks; offline preferences and drafts
 therefore remain protected independently of the runtime service's ownership.
 
+In the development bundle, `workspace.startup` records failures while reading
+launch options, admitting the profile, recovering a pending reset or preparing
+the workspace. A maintenance lock refusal during initial admission emits
+`profile_maintenance`. Once the session has a model and presentation it emits
+`workspace_prepared`. Launches requesting a PID receipt then emit
+`receipt_written` or `receipt_failed` on the same trace. Runtime connection
+and the launcher's three-second survival check finish independently.
+[Development diagnostics](../../internal/platform/diagnostics/README.md)
+
 Quit remains available during Reload and never requires successful runtime cleanup. It gives local cleanup up to three seconds before requesting process exit; a second Quit skips pending application/drain waits while admitting the Runtime cleanup helper. The epoch-fenced exit helper continues cooperative service cleanup. Workspace teardown releases local clients even when service shutdown reports an error. Reopening waits for a retiring service and starts a fresh owner without clearing saved data.
 Quit revokes the pending Reload's publication identity before cancelling it.
 The retiring presentation's resource cleanup remains tracked until it drains;
@@ -289,6 +297,17 @@ the workspace without discarding the unsaved Settings draft.
 Once exit is accepted, ordinary exit admits the Runtime helper through atexit.
 A separate 750ms background deadline forces exit if helper launch or exit handlers
 block. A second Quit uses the same bounded exit path.
+
+Development diagnostics group `workspace.quit` events on the app's exit trace.
+`discovery_failed` marks a failed read of the owner's epoch.
+`stop_failed` marks a failed workspace stop, `cleanup_deadline_reached` marks
+expiry of the app's three-second Quit budget after Settings, and
+`helper_launch_failed` means the app could not start its cleanup helper.
+The helper runs under its own trace. Its terminal `workspace.exit_helper`
+event distinguishes a profile lease failure or maintenance timeout
+(`lease_failed`, `lease_timed_out`) from a cooperative stop failure or owner
+wait timeout (`stop_failed`, `stop_timed_out`). Normal returns, including
+finding no owner or preserving a replacement owner, are silent.
 
 Before Runtime teardown, Quit flushes pending valid Settings edits. Invalid or
 failed saves expose an explicit continue-editing or quit-without-saving choice.

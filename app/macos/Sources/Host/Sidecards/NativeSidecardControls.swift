@@ -2,131 +2,204 @@ import ChiefPluginUI
 import SwiftUI
 import AppKit
 
-struct NativeSidecardDivider: View {
+struct NativeSidecardDivider: NSViewRepresentable {
     let width: CGFloat
     let maximumWidth: CGFloat
-    let onWidthChange: (CGFloat) -> Void
-    let onDraggingChange: (Bool) -> Void
-
-    var body: some View {
-        SidecardDividerBridge(width: width, maximumWidth: maximumWidth,
-                              onWidthChange: onWidthChange, onDraggingChange: onDraggingChange)
-            .frame(width: 6)
-            .frame(maxHeight: .infinity)
-    }
-}
-
-private struct SidecardDividerBridge: NSViewRepresentable {
-    let width: CGFloat
-    let maximumWidth: CGFloat
+    let edge: NativeSidecardDividerEdge
+    let active: Bool
+    var label = "Sidecard width"
     let onWidthChange: (CGFloat) -> Void
     let onDraggingChange: (Bool) -> Void
 
     func makeNSView(context: Context) -> SidecardDividerView { SidecardDividerView() }
 
     func updateNSView(_ view: SidecardDividerView, context: Context) {
-        view.width = width
-        view.maximumWidth = max(320, maximumWidth)
-        view.onWidthChange = onWidthChange
-        view.onDraggingChange = onDraggingChange
-        view.setAccessibilityValue(Int(width.rounded()))
-        view.setAccessibilityMinValue(320)
-        view.setAccessibilityMaxValue(Int(view.maximumWidth.rounded()))
+        view.configure(self)
     }
 
     static func dismantleNSView(_ view: SidecardDividerView, coordinator: Void) {
-        view.finishDragging(deferred: true)
+        view.detach()
     }
 }
 
-private final class SidecardDividerView: NSView {
-    var width: CGFloat = 320
-    var maximumWidth: CGFloat = 320
-    var onWidthChange: (CGFloat) -> Void = { _ in }
-    var onDraggingChange: (Bool) -> Void = { _ in }
+final class SidecardDividerView: NSView {
+    private weak var edge: NativeSidecardDividerEdge?
+    private let ink = CALayer()
+    private var width: CGFloat = 320
+    private var maximumWidth: CGFloat = 320
+    private var active = false
+    private var onWidthChange: (CGFloat) -> Void = { _ in }
+    private var onDraggingChange: (Bool) -> Void = { _ in }
     private var dragStart: (width: CGFloat, x: CGFloat)?
-    private var hovering = false
     private var hoverTracking: NSTrackingArea?
+    private var hovering = false
 
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool { draggableWidth != nil }
+    override var isFlipped: Bool { true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        setAccessibilityElement(true)
+        wantsLayer = true
+        ink.cornerRadius = 1
+        ink.isHidden = true
         setAccessibilityRole(.splitter)
         setAccessibilityOrientation(.vertical)
-        setAccessibilityLabel("Sidecard width")
         setAccessibilityHelp("Use Left Arrow to widen the sidecard and Right Arrow to narrow it.")
     }
 
     required init?(coder: NSCoder) { nil }
 
-    override func draw(_ dirtyRect: NSRect) {
-        let palette = NativeAppKitPalette.thread
-        let active = hovering || dragStart != nil || window?.firstResponder === self
-        guard active else { return }
-        palette.accent.setFill()
-        NSBezierPath(roundedRect: NSRect(x: bounds.midX - 1, y: bounds.midY - 18, width: 2, height: 36),
-                     xRadius: 1, yRadius: 1).fill()
+    func configure(_ divider: NativeSidecardDivider) {
+        let geometryUpdated = edge !== divider.edge || width != divider.width
+            || maximumWidth != divider.maximumWidth || active != divider.active
+        if edge !== divider.edge {
+            detach()
+            edge = divider.edge
+            layer?.addSublayer(divider.edge.layer)
+            divider.edge.layer.addSublayer(ink)
+            divider.edge.onGeometryChange = { [weak self] in self?.geometryChanged() }
+        }
+        let resignsFocus = active && !divider.active && window?.firstResponder === self
+        width = divider.width
+        maximumWidth = max(320, divider.maximumWidth)
+        active = divider.active
+        if !active { finishDragging(deferred: true) }
+        if resignsFocus {
+            // The retained hit surface leaves the keyboard loop when folded.
+            Task { @MainActor [weak self] in
+                guard let self, !self.active, let window = self.window, window.firstResponder === self else { return }
+                window.makeFirstResponder(nil)
+            }
+        }
+        onWidthChange = divider.onWidthChange
+        onDraggingChange = divider.onDraggingChange
+        setAccessibilityLabel(divider.label)
+        setAccessibilityMinValue(320)
+        setAccessibilityMaxValue(Int(maximumWidth.rounded()))
+        if geometryUpdated { geometryChanged() }
+    }
+
+    func detach() {
+        finishDragging(deferred: true)
+        edge?.onGeometryChange = nil
+        edge?.layer.removeFromSuperlayer()
+        ink.removeFromSuperlayer()
+        edge = nil
+    }
+
+    // A full-to-split opening starts with less than the minimum card width.
+    // Admit the handle once a press can take over at the displayed width.
+    private var draggableWidth: CGFloat? {
+        guard active, let mainWidth = edge?.presentedWidth else { return nil }
+        let visible = bounds.width - mainWidth - 16
+        guard visible >= 320 - 0.01, visible <= maximumWidth + 0.01 else { return nil }
+        return min(max(visible, 320), maximumWidth)
+    }
+
+    private var strip: CGRect? {
+        guard let card = draggableWidth else { return nil }
+        return CGRect(x: bounds.width - card - 11, y: 0, width: 6, height: bounds.height)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        strip?.contains(convert(point, from: superview)) == true ? self : nil
+    }
+
+    override func isAccessibilityElement() -> Bool { draggableWidth != nil }
+
+    override func accessibilityFrame() -> NSRect {
+        guard let window, let strip else { return .zero }
+        return window.convertToScreen(convert(strip, to: nil))
+    }
+
+    override func accessibilityValue() -> Any? { draggableWidth.map { Int($0.rounded()) } }
+
+    override func layout() {
+        super.layout()
+        geometryChanged()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateInk()
+    }
+
+    private func geometryChanged() {
+        guard let window else { return }
+        let pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        hovering = strip?.contains(pointer) == true
+        window.invalidateCursorRects(for: self)
+        updateInk()
+    }
+
+    private func updateInk() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // The edge owns the horizontal CA track. The grip is centered 8pt
+        // beyond the moving paper, halfway across the inter-column gap.
+        ink.frame = CGRect(x: 7, y: bounds.midY - 18, width: 2, height: 36)
+        ink.backgroundColor = NativeAppKitPalette.thread.accent.cgColor
+        ink.isHidden = draggableWidth == nil || !(hovering || dragStart != nil || window?.firstResponder === self)
+        CATransaction.commit()
     }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .resizeLeftRight)
+        // During travel the static NSWindow cursor rect would remain behind
+        // the edge. Actual pointer samples own the resize cursor until settle.
+        if edge?.layer.animationKeys()?.isEmpty != false, let strip {
+            addCursorRect(strip, cursor: .resizeLeftRight)
+        }
     }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverTracking { removeTrackingArea(hoverTracking) }
         let tracking = NSTrackingArea(rect: .zero,
-                                      options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-                                      owner: self)
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self)
         addTrackingArea(tracking)
         hoverTracking = tracking
     }
 
-    override func mouseEntered(with event: NSEvent) { hovering = true; needsDisplay = true }
-    override func mouseExited(with event: NSEvent) { hovering = false; needsDisplay = true }
+    private func updateHover(_ event: NSEvent) {
+        let inside = strip?.contains(convert(event.locationInWindow, from: nil)) == true
+        if inside { NSCursor.resizeLeftRight.set() }
+        guard inside != hovering else { return }
+        hovering = inside
+        window?.invalidateCursorRects(for: self)
+        updateInk()
+    }
+
+    override func mouseMoved(with event: NSEvent) { updateHover(event) }
+    override func mouseEntered(with event: NSEvent) { updateHover(event) }
+    override func mouseExited(with event: NSEvent) { hovering = false; updateInk() }
 
     override func becomeFirstResponder() -> Bool {
-        needsDisplay = true
+        DispatchQueue.main.async { [weak self] in self?.updateInk() }
         return true
     }
 
     override func resignFirstResponder() -> Bool {
-        needsDisplay = true
+        DispatchQueue.main.async { [weak self] in self?.updateInk() }
         return true
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard let visible = draggableWidth else { return }
         window?.makeFirstResponder(self)
-        dragStart = (width, logicalPointerX(event))
+        dragStart = (visible, convert(event.locationInWindow, from: nil).x)
         onDraggingChange(true)
-        needsDisplay = true
+        changeWidth(visible)
+        updateInk()
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let dragStart else { return }
-        changeWidth(dragStart.width - (logicalPointerX(event) - dragStart.x))
+        changeWidth(dragStart.width - (convert(event.locationInWindow, from: nil).x - dragStart.x))
     }
 
     override func mouseUp(with event: NSEvent) {
-        if let dragStart {
-            changeWidth(dragStart.width - (logicalPointerX(event) - dragStart.x))
-        }
+        mouseDragged(with: event)
         finishDragging()
-    }
-
-    private func logicalPointerX(_ event: NSEvent) -> CGFloat {
-        var ancestor = superview
-        while let view = ancestor {
-            if view.identifier?.rawValue == "chief-native-content-viewport" {
-                return view.convert(event.locationInWindow, from: nil).x
-            }
-            ancestor = view.superview
-        }
-        // The divider itself moves during resize, so its local coordinate
-        // system cannot be used to measure a drag from the original position.
-        return window?.contentView?.convert(event.locationInWindow, from: nil).x ?? event.locationInWindow.x
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -136,32 +209,36 @@ private final class SidecardDividerView: NSView {
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
-        case 123: changeWidth(width + 24)
-        case 124: changeWidth(width - 24)
+        case 123, 124:
+            if !adjustWidth(by: event.keyCode == 123 ? 24 : -24) { super.keyDown(with: event) }
         case 53 where dragStart != nil: finishDragging()
         default: super.keyDown(with: event)
         }
     }
 
-    override func accessibilityPerformIncrement() -> Bool { changeWidth(width + 24); return true }
-    override func accessibilityPerformDecrement() -> Bool { changeWidth(width - 24); return true }
+    override func accessibilityPerformIncrement() -> Bool { adjustWidth(by: 24) }
+    override func accessibilityPerformDecrement() -> Bool { adjustWidth(by: -24) }
 
-    func finishDragging(deferred: Bool = false) {
-        guard dragStart != nil else { return }
-        dragStart = nil
-        if deferred {
-            let callback = onDraggingChange
-            Task { @MainActor in callback(false) }
-        } else { onDraggingChange(false) }
-        needsDisplay = true
+    private func adjustWidth(by delta: CGFloat) -> Bool {
+        guard let visible = draggableWidth else { return false }
+        changeWidth(visible + delta)
+        return true
     }
 
-    private func changeWidth(_ proposedWidth: CGFloat) {
-        let nextWidth = min(max(320, proposedWidth), max(320, maximumWidth))
-        guard nextWidth != width else { return }
-        width = nextWidth
-        setAccessibilityValue(Int(nextWidth.rounded()))
-        onWidthChange(nextWidth)
+    private func finishDragging(deferred: Bool = false) {
+        guard dragStart != nil else { return }
+        dragStart = nil
+        let callback = onDraggingChange
+        if deferred { Task { @MainActor in callback(false) } }
+        else { callback(false) }
+        updateInk()
+    }
+
+    private func changeWidth(_ proposed: CGFloat) {
+        let next = min(max(320, proposed), maximumWidth)
+        guard next != width else { return }
+        width = next
+        onWidthChange(next)
     }
 }
 

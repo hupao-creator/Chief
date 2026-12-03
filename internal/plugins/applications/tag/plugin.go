@@ -48,7 +48,7 @@ func newAgent(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, err
 		agentID = "tag.agent"
 	}
 	var runner *background.Runner
-	runner, err = background.NewRunner(ctx, background.Behavior{SessionKey: "title-classification", SettingsID: "tag.settings", ID: agentID, Consumer: plugin.LifecycleConsumerDefinition{ID: "events", Replay: "pending", Filter: plugin.LifecycleScope{{Sources: []string{"application", "user"}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}, Types: []string{"thread.input-accepted", "thread.title-changed", "thread.restored"}}, {Sources: []string{agentID}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}, Types: []string{"thread.inventory"}}}}, Instructions: []string{instructions}, Initialize: writes.EnsureInventory, LazyInitialize: true, IdleDispose: true,
+	runner, err = background.NewRunner(ctx, background.Behavior{SessionKey: "title-classification", SettingsID: "tag.settings", Consumer: plugin.LifecycleConsumerDefinition{ID: "events", Replay: "pending", Filter: plugin.LifecycleScope{{Sources: []string{"application", "user"}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}, Types: []string{"thread.input-accepted", "thread.title-changed", "thread.restored"}}, {Sources: []string{agentID}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}, Types: []string{"thread.inventory"}}}}, Instructions: []string{instructions}, Initialize: writes.EnsureInventory,
 		Message: func(callCtx context.Context, request background.BatchRequest) (model.AgentInput, error) {
 			locale, err := environment.OutputLocale(callCtx)
 			if err != nil {

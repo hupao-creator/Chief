@@ -22,7 +22,7 @@ def native_module_cache(repo):
 
 
 class NativeReplay:
-    def __init__(self, repo, name, bundle_id, configuration="debug", production_product="Chief"):
+    def __init__(self, repo, name, bundle_id, configuration="debug", production_product="Chief", *, accessory=False):
         if configuration not in {"debug", "release"}:
             raise ValueError("Native replay configuration must be debug or release")
         self.temporary = tempfile.TemporaryDirectory(prefix="chief-native-replay-")
@@ -83,10 +83,15 @@ class NativeReplay:
             target = self.build / f"include-{index}"
             shutil.copytree(package / ".build/checkouts" / relative, target)
             self.includes.append(target)
+        info = {"CFBundleIdentifier": bundle_id, "CFBundleName": name,
+                "CFBundleExecutable": name, "CFBundlePackageType": "APPL",
+                "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "26.0"}
+        # LaunchServices classifies the bundle before AppKit enters main.
+        # Offscreen recordings must register as accessory apps at that first lookup.
+        if accessory:
+            info["LSUIElement"] = True
         with (self.application / "Contents/Info.plist").open("wb") as output:
-            plistlib.dump({"CFBundleIdentifier": bundle_id, "CFBundleName": name,
-                          "CFBundleExecutable": name, "CFBundlePackageType": "APPL",
-                          "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "26.0"}, output)
+            plistlib.dump(info, output)
 
     def compile(self, sources, extra_args=()):
         staged = []

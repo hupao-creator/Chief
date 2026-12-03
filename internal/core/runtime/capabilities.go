@@ -33,9 +33,6 @@ func (c capabilityAccess) Require(key plugin.CapabilityKey) (any, error) {
 }
 func (r *Runtime) RuntimeCapabilities(pluginID string) plugin.CapabilityAccess {
 	values := map[string]any{plugin.OrdinaryTaskReadCapabilityKey.ID: taskReadCapability{runtime: r, binding: plugin.ScopeBinding{Kind: plugin.GlobalScope}}, plugin.SemanticTagsReadCapabilityKey.ID: tagsReadCapability{r, directorytag.InboxScope}, plugin.SemanticTagsWriteCapabilityKey.ID: tagsWriteCapability{runtime: r, source: pluginID, scope: directorytag.InboxScope}, plugin.LifecycleCapabilityKey.ID: scopedLifecycle{base: r.lifecycle, owner: plugin.BackgroundAgentRef{PluginID: pluginID, AgentID: pluginID, Binding: plugin.ScopeBinding{Kind: plugin.GlobalScope}}}}
-	for id, value := range r.config.ExtraCapabilities {
-		values[id] = value
-	}
 	if r.config.ProcessFactory != nil {
 		values[plugin.ApplicationProcessCapabilityKey.ID] = r.config.ProcessFactory(filepath.Join(r.config.DefaultCwd, "plugins", pluginID))
 	}
@@ -92,53 +89,8 @@ func (c taskReadCapability) CaptureList(ctx context.Context, includeArchived boo
 	}
 	return result, nil
 }
-func (c taskReadCapability) Get(ctx context.Context, ref model.ThreadRef) (*plugin.OrdinaryTaskSnapshot, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return taskSnapshotCapability{runtime: c.runtime, snapshot: c.runtime.config.Store.Snapshot(), binding: &c.binding}.Get(ref)
-}
-func (c taskReadCapability) ReadThread(ctx context.Context, ref model.ThreadRef, question string) (string, error) {
-	task, err := c.Get(ctx, ref)
-	if err != nil {
-		return "", err
-	}
-	if task == nil {
-		return "", errors.New("unknown ordinary task")
-	}
-	return c.runtime.ReadThread(ctx, ref.ThreadID, question)
-}
-func (c taskReadCapability) CaptureHistory(ctx context.Context, ref model.ThreadRef) (plugin.TaskHistorySnapshot, error) {
-	task, err := c.Get(ctx, ref)
-	if err != nil {
-		return plugin.TaskHistorySnapshot{}, err
-	}
-	if task == nil {
-		return plugin.TaskHistorySnapshot{}, errors.New("unknown ordinary task")
-	}
-	t, err := c.runtime.Thread(ref.ThreadID)
-	if err != nil {
-		return plugin.TaskHistorySnapshot{}, err
-	}
-	h := c.runtime.config.Harnesses[t.HarnessID]
-	if h == nil {
-		return plugin.TaskHistorySnapshot{}, errors.New("unknown thread harness")
-	}
-	content, err := h.SessionState().ReadContext(t.SessionState)
-	if err != nil {
-		return plugin.TaskHistorySnapshot{}, err
-	}
-	return plugin.TaskHistorySnapshot{Task: *task, Content: string(content)}, nil
-}
-func (c taskReadCapability) ResolveExecution(ctx context.Context, ref model.ExecutionRef) (*model.PublicExecution, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return taskSnapshotCapability{runtime: c.runtime, snapshot: c.runtime.config.Store.Snapshot(), binding: &c.binding}.ResolveExecution(ref)
-}
 
 type taskSnapshotCapability struct {
-	binding  *plugin.ScopeBinding
 	runtime  *Runtime
 	snapshot store.Snapshot
 	issue    func(string, int64) (plugin.MutationScope, error)
@@ -165,7 +117,7 @@ func (c taskSnapshotCapability) record(ref model.ThreadRef) (*model.ThreadRecord
 			return nil, err
 		}
 	}
-	if !ok || t.Moku || t.MokuHistory || (c.binding != nil && !c.binding.Allows(directorytag.Scope(t.Cwd))) {
+	if !ok || t.Moku || t.MokuHistory {
 		return nil, nil
 	}
 	return &t, nil

@@ -24,9 +24,7 @@ type executionScope struct {
 	cancel   context.CancelFunc
 }
 type userAdmission struct {
-	ctx     context.Context
-	cancel  context.CancelFunc
-	entered bool
+	cancel context.CancelFunc
 }
 type coordinatorEvent struct {
 	record     *model.ThreadRecord
@@ -68,7 +66,7 @@ type Coordinator struct {
 }
 
 func New(config Configuration) (*Coordinator, error) {
-	if config.Settings == nil || config.Threads == nil || config.Thread == nil || config.UpdateThread == nil || config.EnsureSession == nil || config.ReplaceSession == nil || config.OpenSession == nil || config.CloseSession == nil || config.SendSession == nil || config.SubscribeCommitted == nil {
+	if config.Settings == nil || config.Threads == nil || config.OrdinaryThreadSummaries == nil || config.Thread == nil || config.UpdateThread == nil || config.EnsureSession == nil || config.ReplaceSession == nil || config.OpenSession == nil || config.CloseSession == nil || config.SendSession == nil || config.SubscribeCommitted == nil {
 		return nil, errors.New("Chief requires complete durable session capabilities")
 	}
 	if config.Workspace == "" {
@@ -423,7 +421,7 @@ func (c *Coordinator) submit(ctx context.Context, request SubmitRequest, voice *
 		defer release()
 	}
 	admissionCtx, cancel := context.WithCancel(ctx)
-	admission := &userAdmission{ctx: admissionCtx, cancel: cancel}
+	admission := &userAdmission{cancel: cancel}
 	c.mu.Lock()
 	c.admissions[admission] = true
 	c.mu.Unlock()
@@ -477,7 +475,6 @@ func (c *Coordinator) submit(ctx context.Context, request SubmitRequest, voice *
 			}
 
 			c.mu.Lock()
-			admission.entered = true
 			injection := c.injection
 			c.mu.Unlock()
 			if resend != nil {
@@ -531,9 +528,8 @@ func (c *Coordinator) submit(ctx context.Context, request SubmitRequest, voice *
 	})
 }
 
-// CancelTarget is the user-facing cancellation path. Cancel below is reserved
-// for lifecycle teardown and verification, where stopping every pending input
-// is intentional rather than derived from a potentially stale UI snapshot.
+// CancelTarget applies the user's observed cancellation identity to the current
+// Chief session. A stale presentation cannot interrupt a replacement.
 func (c *Coordinator) CancelTarget(ctx context.Context, request model.CancellationRequest) (model.CancellationResult, error) {
 	ctx, finish, err := c.begin(ctx)
 	if err != nil {
@@ -553,38 +549,6 @@ func (c *Coordinator) CancelTarget(ctx context.Context, request model.Cancellati
 	return c.config.InterruptThreadTarget(ctx, request.ThreadID, request.ExpectedCancellationID)
 }
 
-func (c *Coordinator) Cancel(ctx context.Context) error {
-	ctx, finish, err := c.begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer finish()
-	c.mu.Lock()
-	claimed := false
-	for admission := range c.admissions {
-		claimed = true
-		admission.cancel()
-	}
-	c.mu.Unlock()
-	record, err := c.current()
-	if err != nil {
-		if claimed {
-			return nil
-		}
-		return err
-	}
-	execution := record.Observation.LatestExecution
-	if (execution == nil || execution.Terminal()) && claimed {
-		return nil
-	}
-	if execution == nil || execution.Terminal() {
-		return errors.New("Chief 当前没有 active Execution")
-	}
-	if c.config.InterruptThread == nil {
-		return errors.New("Chief interruption capability unavailable")
-	}
-	return c.config.InterruptThread(ctx, record.ID)
-}
 func (c *Coordinator) Clear(ctx context.Context) error {
 	ctx, finish, err := c.begin(ctx)
 	if err != nil {
@@ -614,7 +578,7 @@ func (c *Coordinator) Clear(ctx context.Context) error {
 		}
 		settings, revision, err := c.config.Settings()
 		if err == nil && c.config.PrepareSettings != nil {
-			settings, revision, err = c.config.PrepareSettings(ctx, record.HarnessID)
+			settings, revision, err = c.config.PrepareSettings(ctx)
 		}
 		if err != nil {
 			return err
@@ -673,7 +637,7 @@ func (c *Coordinator) ensurePrepared(ctx context.Context) (model.ThreadRecord, e
 	}
 	current, currentErr := c.current()
 	if (currentErr != nil || !live(current)) && c.config.PrepareSettings != nil {
-		settings, revision, err = c.config.PrepareSettings(ctx, current.HarnessID)
+		settings, revision, err = c.config.PrepareSettings(ctx)
 		if err != nil {
 			return current, err
 		}
