@@ -100,6 +100,7 @@ public final class NativeVimNavigation {
     }
     private func eligible(_ window: NSWindow) -> Bool {
         guard window.isKeyWindow, NSApp.modalWindow == nil, window.attachedSheet == nil,
+              !(window.childWindows ?? []).contains(where: { $0.isVisible && $0.canBecomeKey }),
               currentPage() != .inactive else { return false }
         if let text = window.firstResponder as? NSTextView, text.isEditable { return false }
         if let client = window.firstResponder as? NSTextInputClient, client.hasMarkedText() { return false }
@@ -140,9 +141,9 @@ public final class NativeVimNavigation {
         }
         if numbers != nil {
             if event.keyCode == 53 { cancel(); return true }
-            if modifiers == [.command], let typed = event.charactersIgnoringModifiers, typed.utf8.count == 1,
+            if !selection.isEmpty, modifiers == [.command], let typed = event.charactersIgnoringModifiers, typed.utf8.count == 1,
                let digit = typed.utf8.first, (48...57).contains(digit) {
-                guard !event.isARepeat, !selection.isEmpty else { return true }
+                guard !event.isARepeat else { return true }
                 digits += typed
                 if let (key, _) = selection[digits] { choose(key) }
                 else if !selection.keys.contains(where: { $0.hasPrefix(digits) }) { cancel() }

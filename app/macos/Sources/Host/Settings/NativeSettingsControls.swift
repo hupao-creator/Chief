@@ -2,6 +2,18 @@ import AppKit
 import ChiefPluginUI
 import SwiftUI
 
+typealias SettingsGroup = NativeSettingsGroup
+
+struct SettingsRow<Content: View>: View {
+    var label: String
+    var stacked = false
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        NativeSettingsRow(label: label, layout: stacked ? .stacked : .inline, content: content)
+    }
+}
+
 struct SettingsNotice<Content: View>: View {
     var error = false
     var text: String
@@ -45,6 +57,7 @@ struct SettingsTextArea: NSViewRepresentable {
     var placeholder: String? = nil
     var invalid = false
     var focusRequest = 0
+    var onEscape: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeNSView(context: Context) -> NSScrollView {
@@ -80,6 +93,7 @@ struct SettingsTextArea: NSViewRepresentable {
             guard let view else { return }
             coordinator?.compositionChanged(composing, editor: view)
         }
+        view.escape = { [weak coordinator = context.coordinator] in coordinator?.parent.onEscape() }
         scroll.documentView = view
         return scroll
     }
@@ -198,6 +212,7 @@ struct SettingsTextArea: NSViewRepresentable {
     }
     final class Editor: NativeCaretTextView {
         var compositionChanged: ((Bool) -> Void)?
+        var escape: (() -> Void)?
         var placeholder: String? { didSet { if oldValue != placeholder { needsDisplay = true } } }
         override func draw(_ dirtyRect: NSRect) {
             super.draw(dirtyRect)
@@ -227,6 +242,9 @@ struct SettingsTextArea: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             compositionChanged?(window != nil && hasMarkedText())
+        }
+        override func cancelOperation(_ sender: Any?) {
+            if hasMarkedText() { super.cancelOperation(sender) } else { escape?() }
         }
     }
 }

@@ -66,6 +66,8 @@ struct NativeMokuComposerInput: View {
     var cwd: JSONText = ""
     var disabled = false
     var awaitingContinuation = false
+    // A native Return can arrive on the settlement stack before SwiftUI
+    // refreshes the editor callback. Read the draft's live send barrier.
     private var submissionPending: Bool { draft.submitting || awaitingContinuation }
     var targetsThread = false
     var sidecardComposer: SidecardComposerRequest?
@@ -76,6 +78,7 @@ struct NativeMokuComposerInput: View {
     var automaticFocus = true
     var focusRequestKey = 0
     var suppressInitialFocus = false
+    var onFocusRequestAcquired: ((Int, NSTextView) -> Void)? = nil
     var maxHeight: CGFloat = 126
     var landing = false
     var compact = false
@@ -88,8 +91,10 @@ struct NativeMokuComposerInput: View {
     var initialSelection: NSRange?
     var onEditorStateChange: ((NativeComposerEditorState) -> Void)?
     var onEditorSeatChange: ((CGFloat) -> Void)?
+    var onEscape: (() -> Void)?
     let onSend: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.nativeVimNavigation) private var vim
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Namespace private var composerSpace
     @State private var editorID = UUID()
@@ -198,17 +203,17 @@ struct NativeMokuComposerInput: View {
             focusEnabled: focusEnabled, automaticFocus: automaticFocus,
             focusRequestKey: focusRequestKey, focusContext: "moku-dock",
             suppressInitialFocus: suppressInitialFocus,
+            onFocusRequestAcquired: onFocusRequestAcquired,
             minHeight: compact ? 32 : (landing ? 76 : 58), maxHeight: compact ? max(32, maxHeight - 40) : maxHeight,
             fontSize: landing ? 16 : 14, lineHeight: landing ? 24 : 20,
             insets: .init(top: compact ? 6 : (landing ? 26 : 19), left: 6,
                          bottom: compact ? 6 : (landing ? 26 : 19), right: 6),
+            onSubmit: { if showsSend && sendEnabled { onSend() } }, onEscape: sidecardComposer?.cancel ?? (vim == nil ? onEscape : nil),
             onFiles: importFiles, preparePaste: preparePaste,
             initialSelection: initialSelection, preservesSelection: true, onEditorStateChange: { state in
                 updateComposition(state.composing)
                 onEditorStateChange?(state)
-            }, onCommandReturn: {
-                if showsSend && sendEnabled { onSend() }
-            }, onTypingKey: NativeMokuTypingSound.play,
+            }, onTypingKey: NativeMokuTypingSound.play, submitOnReturn: vim == nil,
             emphasizedInsertionPoint: true, onEditorHold: onEditorHold)
             .help(editorHelp)
     }
@@ -230,7 +235,8 @@ struct NativeMokuComposerInput: View {
     }
     private var editorHelp: String {
         if sidecardComposer != nil {
-            return localize("描述当前网页选区，然后点击发送", "Describe the selected area, then click Send")
+            if vim != nil { return localize("描述当前网页选区，然后按 ⌘Return 发送", "Describe the selected area, then press ⌘Return to send") }
+            return localize("描述当前网页选区；Return 发送，Shift+Return 换行，Esc 取消标注", "Describe the selected page area; Return sends, Shift+Return adds a line, Escape cancels annotation")
         }
         return targetsThread
             ? localize("输入内容将直接发送给此 Thread", "Input is sent directly to this thread")

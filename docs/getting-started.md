@@ -54,7 +54,7 @@ Chief can reply directly or assign the work to an agent. When it creates a task 
 
 ## Update Chief Alpha
 
-Quit Chief Alpha before updating. In Finder, use **Go → Go to Folder** to open `~/Library/Application Support`. Back up the data folder you find there, **Chief Alpha** or **Mokusei Alpha**. If both exist, back up both. Chief Alpha uses the **Mokusei Alpha** data folder when it exists.
+Press **⌘Q** to quit Chief Alpha before updating. In Finder, use **Go → Go to Folder** to open `~/Library/Application Support`. Back up the data folder you find there, **Chief Alpha** or **Mokusei Alpha**. If both exist, back up both. Chief Alpha uses the **Mokusei Alpha** data folder when it exists.
 
 Replace **Chief Alpha.app** in **Applications** with the copy from the new disk image. If your installed copy is named **Mokusei Alpha.app**, move it out of **Applications** first. Open Chief Alpha and check that your conversations and settings appear.
 
