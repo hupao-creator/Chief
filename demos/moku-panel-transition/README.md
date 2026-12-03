@@ -362,7 +362,7 @@ checks the six-point divider hit strip and presses it at its displayed location.
 A 12 pt leftward drag must settle there with the same displacement. The document
 must still receive hits at the divider's original destination. The replay switches
 back with the related-executions launcher, folds the list and clicks the same
-launcher while the fold is still moving. FFmpeg samples the Sidecard's leading
+launcher while the fold is still moving. FFmpeg samples the Sidecard's right
 edge through the recorded window during an 80 ms main-thread hold. It must
 advance through at least three distinct positions. On reversal the visible edge must
 travel back through intermediate positions without a one-frame jump across half
