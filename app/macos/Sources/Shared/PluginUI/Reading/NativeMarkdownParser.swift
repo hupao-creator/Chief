@@ -265,7 +265,6 @@ enum MarkdownParser {
                 || (last == ")" && candidate.filter({ $0 == ")" }).count > candidate.filter({ $0 == "(" }).count) {
                 candidate.removeLast(); range.length -= 1
             }
-            guard !candidate.isEmpty else { continue }
             if range.location > cursor {
                 var plain = style; plain.text = ns.substring(with: NSRange(location: cursor, length: range.location - cursor)); result.append(plain)
             }
@@ -302,7 +301,6 @@ enum MarkdownParser {
                 var candidate = raw.substring(with: match.range)
                 while let last = candidate.last, ".,:;!?*_'\"".contains(last)
                     || (last == ")" && candidate.filter({ $0 == ")" }).count > candidate.filter({ $0 == "(" }).count) { candidate.removeLast() }
-                guard !candidate.isEmpty else { continue }
                 let range = NSRange(location: match.range.location, length: candidate.utf16.count)
                 let label = unescapedURLLabel(candidate).map { "\\[]*_`~|".contains($0) ? "\\" + String($0) : String($0) }.joined()
                 // Preserve source escapes for cmark to decode once. Generated
