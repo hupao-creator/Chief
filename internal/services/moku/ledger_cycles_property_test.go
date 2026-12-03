@@ -16,19 +16,12 @@ func TestLedgerCycleAttributionProperties(t *testing.T) {
 	rapidcheck.Check(t, func(rt *rapid.T) {
 		ctx := context.Background()
 		path := filepath.Join(t.TempDir(), "ledger.json")
-		open := func() *TelemetryLedger {
-			l, err := OpenTelemetryLedger(path, LedgerOptions{})
-			if err != nil {
-				rt.Fatal(err)
-			}
-			return l
-		}
-		ledger := open()
+		ledger := OpenTelemetryLedger(path)
 		reopen := func() {
 			if err := ledger.Close(ctx); err != nil {
 				rt.Fatal(err)
 			}
-			ledger = open()
+			ledger = OpenTelemetryLedger(path)
 		}
 		record := func(sample map[string]any) {
 			b, err := json.Marshal(sample)

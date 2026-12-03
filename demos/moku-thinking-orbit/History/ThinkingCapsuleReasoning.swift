@@ -128,7 +128,7 @@ struct ThinkingCapsuleReasoning: NSViewRepresentable {
     }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func configure(content: HistoricalReasoningContent?, dark: Bool, motion: Bool = true, capsuleSize: CGSize = CGSize(width: 168, height: 44)) {
+    func configure(content: HistoricalReasoningContent?, dark: Bool, motion: Bool, capsuleSize: CGSize) {
         guard !stopped else { return }
         self.content = content; self.dark = dark; self.motion = motion; self.capsuleSize = capsuleSize
         configureReader(); updateVisibility(); needsDisplay = true

@@ -6,8 +6,8 @@ import CoreText
 struct HistoricalResidentContent {
     var glyphs: [HistoricalResidentGlyph] = []
     var toolName = ""
-    var center = -110.0
-    var span = 288.0
+    static let arcCenter = -110.0
+    static let arcSpan = 288.0
 }
 
 /// CoreText and CoreGraphics replace Canvas2D while retaining its authored
@@ -89,10 +89,8 @@ struct HistoricalResidentContent {
             context.setAlpha(historicalResidentClamp(p["dotAlpha"]))
             circle(context, x: p["dotX"], y: p["dotY"], radius: max(1, p["dotRadius"]) * (0.8 + historicalResidentClamp(p["dotAlpha"]) * 0.2))
             context.setFillColor(color(p["dotRed"], p["dotGreen"], p["dotBlue"]))
-            if p["dotStroke"] > 0.1 {
-                context.setStrokeColor(MokuGeometry.eyeColor.cgColor); context.setLineWidth(p["dotStroke"])
-                context.drawPath(using: .fillStroke)
-            } else { context.fillPath() }
+            context.setStrokeColor(MokuGeometry.eyeColor.cgColor); context.setLineWidth(8)
+            context.drawPath(using: .fillStroke)
             context.restoreGState()
         }
         context.saveGState()
@@ -113,8 +111,8 @@ struct HistoricalResidentContent {
             context.translateBy(x: p["x"] * 0.35, y: p["y"] * 0.35 + p["arcOffset"])
             for glyph in content.glyphs {
                 let group = min(2, Int(floor(glyph.position * 3)))
-                let seed = p["arcCenter"] + Double(group - 1) * content.span / 3 * p["arcGroupSpan"]
-                let unfolded = content.center + (glyph.position - 0.5) * content.span
+                let seed = p["arcCenter"] + Double(group - 1) * HistoricalResidentContent.arcSpan / 3 * p["arcGroupSpan"]
+                let unfolded = HistoricalResidentContent.arcCenter + (glyph.position - 0.5) * HistoricalResidentContent.arcSpan
                 let angle = (unfolded + (seed - unfolded) * historicalResidentClamp(p["arcGather"])) * .pi / 180
                 let distance = abs(glyph.position * 3 - Double(group) - 0.5) * 2
                 let reveal = historicalResidentClamp((p["arcReveal"] * 1.25 - distance) / 0.25)
@@ -138,12 +136,7 @@ struct HistoricalResidentContent {
             context.saveGState()
             context.setAlpha(historicalResidentClamp(p["toolAlpha"]))
             context.translateBy(x: p["x"] * 0.35, y: p["y"] * 0.35 + p["toolOffset"])
-            var name = content.toolName
-            if measure(name, font: toolFont) > 108 {
-                var characters = Array(name)
-                while !characters.isEmpty && measure(String(characters) + "…", font: toolFont) > 108 { characters.removeLast() }
-                name = String(characters) + "…"
-            }
+            let name = content.toolName
             let nameWidth = measure(name, font: toolFont), opened = historicalResidentClamp(p["toolReveal"])
             context.setFillColor(color(155, 163, 147))
             text("()", context: context, font: toolFont, x: p["toolX"] + (nameWidth + 3) * opened, y: 121)

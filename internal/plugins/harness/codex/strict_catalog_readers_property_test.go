@@ -31,7 +31,7 @@ func TestStrictCatalogReaderProperties(t *testing.T) {
 		var failure error
 		synctest.Test(t, func(t *testing.T) {
 			ctx := t.Context()
-			catalog := NewCatalog(nil)
+			catalog := &Catalog{}
 			defer catalog.Close()
 			generation, rounds, native := 0, 0, 0
 			sourceID := func(gen int) string {
@@ -60,7 +60,7 @@ func TestStrictCatalogReaderProperties(t *testing.T) {
 				return catalogSource{identity: sourceID(captured), cacheStamp: stamp(captured),
 					current:      func(context.Context) (string, error) { advance(); return sourceID(generation), nil },
 					currentCache: func() nativeCatalogStamp { advance(); return stamp(generation) },
-					factory: func(ctx context.Context, _, _ string) (*AppServer, error) {
+					open: func(ctx context.Context) (*AppServer, error) {
 						native++
 						return StartAppServer(ctx, LaunchOptions{Executable: peer, Cwd: root, Version: "codex-cli 0.171.0",
 							Environment: []string{fmt.Sprintf("FIXTURE_MODEL=model-%d", captured)}})

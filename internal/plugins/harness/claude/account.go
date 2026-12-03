@@ -26,15 +26,13 @@ func readAccountSettings(path string) (model.Object, error) {
 	return parsed, nil
 }
 
-func usesNativeAccount(ctx context.Context, cwd string, environment map[string]string, homeDirectory string) (bool, error) {
+func usesNativeAccount(ctx context.Context, cwd string, environment map[string]string) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if homeDirectory == "" {
-		homeDirectory, _ = os.UserHomeDir()
-	}
 	root := environment["CLAUDE_CONFIG_DIR"]
 	if root == "" {
+		homeDirectory, _ := os.UserHomeDir()
 		root = filepath.Join(homeDirectory, ".claude")
 	}
 	settingsEnvironment := map[string]string{}

@@ -28,8 +28,6 @@ type CreateThreadRequest struct {
 	Cwd             string
 	Settings        json.RawMessage
 	Worktree        *model.WorktreeOptions
-	Moku            bool
-	Injection       *plugin.Injection
 	ResolveSettings func(context.Context, string) (json.RawMessage, error)
 }
 type CreatedThread struct {
@@ -715,12 +713,8 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	if err != nil {
 		return CreatedThread{}, err
 	}
-	role := plugin.AgentThreadRole
-	if request.Moku {
-		role = plugin.ChiefHostRole
-	}
-	if !h.Descriptor().SupportsRole(role) {
-		return CreatedThread{}, fmt.Errorf("harness %s cannot participate in %s", request.HarnessID, role)
+	if !h.Descriptor().SupportsRole(plugin.AgentThreadRole) {
+		return CreatedThread{}, fmt.Errorf("harness %s cannot participate in %s", request.HarnessID, plugin.AgentThreadRole)
 	}
 	// Reject a fenced creation before allocating its workspace or durable shell.
 	releaseService, err := r.beginServiceAdmission()
@@ -782,7 +776,7 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 		}
 		preparation = &p
 	}
-	record := model.ThreadRecord{SessionRecord: model.SessionRecord{ID: id, HarnessID: request.HarnessID, SessionState: json.RawMessage("null"), Settings: model.CloneRaw(request.Settings), Cwd: cwd, CreatedAt: time.Now().UnixMilli(), UpdatedAt: time.Now().UnixMilli()}, Tags: []string{}, TagEmojis: map[string]string{}, Moku: request.Moku, Transcript: []json.RawMessage{}}
+	record := model.ThreadRecord{SessionRecord: model.SessionRecord{ID: id, HarnessID: request.HarnessID, SessionState: json.RawMessage("null"), Settings: model.CloneRaw(request.Settings), Cwd: cwd, CreatedAt: time.Now().UnixMilli(), UpdatedAt: time.Now().UnixMilli()}, Tags: []string{}, TagEmojis: map[string]string{}, Transcript: []json.RawMessage{}}
 	if preparation != nil {
 		record.Worktree = &preparation.Worktree
 	}
@@ -852,7 +846,7 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	defer releaseClaim()
 	lock := r.threadLock(id)
 	lock.Lock()
-	result, err := r.sendLocked(ctx, id, request.Input, request.Injection)
+	result, err := r.sendLocked(ctx, id, request.Input)
 	if err != nil {
 		// While this creation owns the command lock, any committed execution belongs
 		// to its initial dispatch. Expose its identity even if the native reply failed.
@@ -908,10 +902,10 @@ func (r *Runtime) sendThread(ctx context.Context, id string, input model.AgentIn
 	lock := r.threadLock(id)
 	lock.Lock()
 	defer lock.Unlock()
-	return r.sendLocked(ctx, id, input, nil)
+	return r.sendLocked(ctx, id, input)
 }
-func (r *Runtime) sendLocked(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection) (SendResult, error) {
-	return r.sendLockedAdmitted(ctx, id, input, injection, nil, nil)
+func (r *Runtime) sendLocked(ctx context.Context, id string, input model.AgentInput) (SendResult, error) {
+	return r.sendLockedAdmitted(ctx, id, input, nil, nil, nil)
 }
 func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model.AgentInput, injection *plugin.Injection, entries []plugin.ContextEntry, onAdmitted func(SendResult) error) (_ SendResult, returned error) {
 	traceCtx := diagnostics.EnsureTrace(ctx)

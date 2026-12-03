@@ -539,7 +539,7 @@ func toolResult(t *Message, content, nativeError any, failed bool) {
 		}
 	}
 }
-func (s *State) MergeMessages(messages []any, session, execution string, inherited bool) {
+func (s *State) MergeMessages(messages []any, session, execution string) {
 	for _, value := range messages {
 		v := object(value)
 		id := str(v["id"])
@@ -550,7 +550,7 @@ func (s *State) MergeMessages(messages []any, session, execution string, inherit
 		if kind == "user" {
 			s.observeUserMessage(&Message{ID: id, NativeMessageID: id, NativeSessionID: session,
 				ExecutionID: execution, Role: "user", Presentation: messagePresentation(object(v["metadata"])),
-				Text: str(v["text"]), CreatedAt: int64(number(object(v["time"])["created"])), Inherited: inherited})
+				Text: str(v["text"]), CreatedAt: int64(number(object(v["time"])["created"]))})
 			continue
 		}
 		known := s.message(kind, id, session)
@@ -566,7 +566,6 @@ func (s *State) MergeMessages(messages []any, session, execution string, inherit
 			continue
 		}
 		m := s.assistant(id, session, owner, at)
-		m.Inherited = m.Inherited || inherited
 		ref := object(v["model"])
 		m.Provider = str(ref["providerID"])
 		m.Model = str(ref["id"])

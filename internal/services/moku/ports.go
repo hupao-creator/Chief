@@ -17,7 +17,6 @@ type CreateThreadRequest struct {
 	HarnessID       string
 	Input           model.AgentInput
 	Cwd             string
-	Settings        json.RawMessage
 	Worktree        *model.WorktreeOptions
 }
 type CreatedThread struct {

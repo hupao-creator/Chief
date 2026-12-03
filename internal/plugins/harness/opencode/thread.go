@@ -879,7 +879,7 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 		}
 		t.state.background(session, status)
 	}
-	t.state.MergeMessages(array(snapshot["messages"]), id, t.state.NativeExecutions[id], false)
+	t.state.MergeMessages(array(snapshot["messages"]), id, t.state.NativeExecutions[id])
 	t.state.NativeTranscript = frozenTranscript(snapshot)
 	current := t.state.Active()
 	candidate := ""
@@ -901,7 +901,7 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 				return err
 			}
 			t.mu.Lock()
-			t.state.MergeMessages(array(child["messages"]), session, t.state.NativeExecutions[session], false)
+			t.state.MergeMessages(array(child["messages"]), session, t.state.NativeExecutions[session])
 			t.mu.Unlock()
 		}
 		var permissions, forms []Object
@@ -1286,7 +1286,7 @@ func (t *Thread) stopResources(ctx context.Context, outcome, reason string) erro
 		if snapshot, err := runtime.Snapshot(cleanupCtx, id); err == nil {
 			t.mu.Lock()
 			t.state.NativeTranscript = frozenTranscript(snapshot)
-			t.state.MergeMessages(array(snapshot["messages"]), id, t.state.NativeExecutions[id], false)
+			t.state.MergeMessages(array(snapshot["messages"]), id, t.state.NativeExecutions[id])
 			t.mu.Unlock()
 		}
 		if unsubscribe != nil {
