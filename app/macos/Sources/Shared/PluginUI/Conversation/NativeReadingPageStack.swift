@@ -22,7 +22,8 @@ public final class NativeReadingPageMotion {
         let emphasized: Bool
 
         /// Apply the same normalized visibility to a layer property in its own units.
-        public func animate(_ layer: CALayer, keyPath: String, visible: CGFloat, covered: CGFloat) {
+        public func animate(_ layer: CALayer, keyPath: String, visible: CGFloat, covered: CGFloat,
+                            delegate: CAAnimationDelegate? = nil) {
             let animation = CABasicAnimation(keyPath: keyPath)
             animation.fromValue = covered + (visible - covered) * from
             animation.toValue = returning ? visible : covered
@@ -31,6 +32,10 @@ public final class NativeReadingPageMotion {
             animation.timingFunction = emphasized ? NativeReadingPageTiming.emphasizedOpening
                 : NativeReadingPageTiming.replacementTimingFunction
             animation.fillMode = .backwards
+            if let delegate {
+                animation.delegate = delegate
+                animation.setValue(start, forKey: "readingTravelStart")
+            }
             layer.add(animation, forKey: keyPath)
         }
 

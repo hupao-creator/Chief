@@ -27,13 +27,14 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
     static func dismantleNSView(_ view: NativeReadingParentView, coordinator: ()) { view.retire() }
 }
 
-@MainActor final class NativeReadingParentView: NSView {
+@MainActor final class NativeReadingParentView: NSView, CAAnimationDelegate {
     fileprivate let surface = NSView()
     private let shade = CALayer()
     private let blur = CIFilter(name: "CIGaussianBlur")!
     private let radiusKey = "filters.readingBlur.inputRadius"
     private var lastVisibility: CGFloat?
     private var submitted: NativeReadingPageMotion.ParentTravel?
+    private var finished: (@MainActor (NativeReadingPageMotion.ParentTravel) -> Void)?
     private let hosting = NSHostingView(rootView: AnyView(EmptyView()))
     private var freezeRequested = false
     private var hideScheduled = false
@@ -58,11 +59,15 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
     }
     required init?(coder: NSCoder) { nil }
 
-    func present(visibility: CGFloat, travel: NativeReadingPageMotion.ParentTravel?,
+    func present(visibility restingVisibility: CGFloat, travel: NativeReadingPageMotion.ParentTravel?,
                  finished: @escaping @MainActor (NativeReadingPageMotion.ParentTravel) -> Void) {
+        // SwiftUI can publish a new travel before its resting progress update.
+        // The command owns its model endpoint for the entire leg.
+        let visibility = travel.map { $0.returning ? CGFloat(1) : 0 } ?? restingVisibility
         guard visibility != lastVisibility || travel != submitted, let layer = surface.layer else { return }
         lastVisibility = visibility
         submitted = travel
+        self.finished = travel == nil ? nil : finished
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -75,15 +80,19 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
         guard let travel else { layer.filters = nil; return }
         blur.setValue(5 * (1 - visibility), forKey: kCIInputRadiusKey)
         layer.filters = [blur]
-        CATransaction.setCompletionBlock {
-            Task { @MainActor [weak self] in
-                guard let self, !retired, submitted == travel else { return }
-                finished(travel)
-            }
-        }
-        travel.animate(layer, keyPath: "opacity", visible: 1, covered: 0)
+        travel.animate(layer, keyPath: "opacity", visible: 1, covered: 0, delegate: self)
         travel.animate(layer, keyPath: radiusKey, visible: 0, covered: 5)
         travel.animate(shade, keyPath: "opacity", visible: 0, covered: 0.14)
+    }
+
+    // A cancelled animation can complete its transaction as soon as its
+    // replacement is installed. Only a finished opacity leg may freeze the tree.
+    nonisolated func animationDidStop(_ animation: CAAnimation, finished flag: Bool) {
+        guard flag, let start = animation.value(forKey: "readingTravelStart") as? TimeInterval else { return }
+        Task { @MainActor [weak self] in
+            guard let self, !retired, let command = submitted, command.start == start else { return }
+            finished?(command)
+        }
     }
 
     func update(content: AnyView, frozen: Bool) {
