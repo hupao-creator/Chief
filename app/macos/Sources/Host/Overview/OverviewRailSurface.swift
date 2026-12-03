@@ -150,37 +150,55 @@ struct OverviewRailSurface: NSViewRepresentable {
             titleHost.frame = titleClip.bounds
             let resized = fittedWidth != width
             guard resized || expanded != control.expanded else { return }
-            let from = pressBounds.width
-            let fromOpacity = (aperture.presentation() ?? aperture).opacity
             let wasPlaced = fittedWidth > 0
             let animate = wasPlaced && window != nil && expanded != control.expanded
             fittedWidth = width
             expanded = control.expanded
             revision += 1
-            if !expanded && wasPlaced {
+            let ticket = revision
+            let collapsed = control.onCollapsed
+            if animate {
+                // Fitting the native glass needs its final layer geometry. SwiftUI is
+                // still rendering its parent here; lay it out after this update.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, revision == ticket else { return }
+                    place(animated: true, onCollapsed: collapsed)
+                }
+            } else {
+                place(animated: false, onCollapsed: wasPlaced ? collapsed : nil)
+            }
+        }
+
+        private func place(animated: Bool, onCollapsed: (() -> Void)?) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer { CATransaction.commit() }
+            let from = pressBounds.width
+            let fromOpacity = (aperture.presentation() ?? aperture).opacity
+            let width = fittedWidth
+            if !expanded, let onCollapsed {
                 let ticket = revision
                 // Keep the scroll viewport wide enough to show the retreating corner.
-                let collapsed = control.onCollapsed
                 CATransaction.setCompletionBlock { [weak self] in
                     Task { @MainActor in
-                        if self?.revision == ticket { collapsed() }
+                        if self?.revision == ticket { onCollapsed() }
                     }
                 }
             }
             let target = expanded ? width : diameter
 
-            fitGlass(to: target, animated: animate)
+            fitGlass(to: target, animated: animated)
             badgeSeat.frame = CGRect(x: inset, y: -inset, width: width, height: diameter + 2 * inset)
             badgeHost.frame = badgeSeat.bounds
 
             let offset = target - width
             let badge = badgeSeat.layer!
             badge.sublayerTransform = CATransform3DMakeTranslation(offset, 0, 0)
-            transition(badge, "sublayerTransform.translation.x", from: from - width, to: offset, animated: animate)
+            transition(badge, "sublayerTransform.translation.x", from: from - width, to: offset, animated: animated)
             aperture.bounds.size = CGSize(width: target - diameter, height: diameter)
-            transition(aperture, "bounds.size.width", from: from - diameter, to: target - diameter, animated: animate)
+            transition(aperture, "bounds.size.width", from: from - diameter, to: target - diameter, animated: animated)
             aperture.opacity = expanded ? 1 : 0
-            transition(aperture, "opacity", from: CGFloat(fromOpacity), to: CGFloat(aperture.opacity), animated: animate)
+            transition(aperture, "opacity", from: CGFloat(fromOpacity), to: CGFloat(aperture.opacity), animated: animated)
         }
 
         private func fitGlass(to target: CGFloat, animated: Bool) {
@@ -192,8 +210,10 @@ struct OverviewRailSurface: NSViewRepresentable {
                 }
             }
             glass.frame = CGRect(x: inset, y: 0, width: target, height: diameter)
-            glass.layoutSubtreeIfNeeded()
-            glass.displayIfNeeded()
+            if animated {
+                glass.layoutSubtreeIfNeeded()
+                glass.displayIfNeeded()
+            }
             // Keep one live, interactive material. AppKit owns its final layout. Animate only
             // public layer geometry that actually moved, including the native rim and backdrop.
             visitGlass { layer in
