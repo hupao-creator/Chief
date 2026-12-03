@@ -368,6 +368,9 @@ the replay holds the main thread for 230ms. In each hold, WindowServer must deli
 three distinct glass-edge positions and at least 8pt of travel in the requested direction.
 `rail-hover.json` records the hold intervals, edge samples and frame numbers. The captured
 intervals bound the observed transition without measuring hardware
-refresh rate. This option can run alongside `--header-glass` in one command.
+refresh rate. Both `--rail-hover` and `--tag-read` check the mounted process’s SwiftUI log between two replay markers.
+Both markers must arrive. Any skipped reentrant layout with a rail frame in the replay executable’s
+stack fails the check. `rail-layout-log.json` retains the markers, symbolicated callers and process ID.
+This option can run alongside `--header-glass` in one command.
 
 Run `python3 demos/moku-landing/verify_conversation.py --failure-resend --output .build/e2e/failure-resend` after building the production artifacts with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`. The private loopback peer fails two Chief turns. The mounted window clicks Resend in the compact Bar and conversation, checks that the button sits to the right of the reason at regular and minimum window sizes, captures both surfaces, then checks the successful Talk, restart, redaction and duplicate rejection.

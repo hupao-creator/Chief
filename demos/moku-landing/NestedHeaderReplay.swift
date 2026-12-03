@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import ScreenCaptureKit
 import SwiftUI
 import Vision
@@ -209,6 +210,9 @@ private final class WheelSample: NSEvent {
         if CommandLine.arguments.contains("--tag-read") {
             window.center()
             try await focusReplayWindow(window)
+            let log = Logger(subsystem: "dev.chief.rail-layout-replay", category: "replay")
+            log.notice("rail-layout begin")
+            defer { log.notice("rail-layout end") }
             try await tagRead(window, directory: directory, authority: authority)
             return
         }

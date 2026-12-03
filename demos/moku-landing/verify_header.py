@@ -18,6 +18,7 @@ from report import sha256
 from native_replay import NativeReplay
 from gate.runner import lease
 from gate.ux import native_lease
+from rail_layout_log import check_rail_layout
 
 
 @contextmanager
@@ -157,6 +158,8 @@ with lease() if release_reader else nullcontext(), native_lease():
             if args.completed_card or args.bar_swipe or args.talk_link or args.conversation_performance or args.conversation_opening:
                 timeout = 150
             status = replay.run(arguments, timeout=timeout)
+            if (args.rail_hover or args.tag_read) and not check_rail_layout(replay, args.output):
+                status = status or 1
     finally:
         try:
             replay.export(args.output)

@@ -1,5 +1,6 @@
 import AppKit
 import CoreMedia
+import OSLog
 import QuartzCore
 import ScreenCaptureKit
 import SwiftUI
@@ -108,6 +109,9 @@ private func rowInk(_ frame: HoverFrame, roi: CGRect, centerY: CGFloat, leading:
 }
 
 @MainActor func replayRailHover(in original: NSWindow, evidence: URL) async throws {
+    let log = Logger(subsystem: "dev.chief.rail-layout-replay", category: "replay")
+    log.notice("rail-layout begin")
+    defer { log.notice("rail-layout end") }
     let size = CGSize(width: 512, height: 330)
     let window = HoverWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless,
                              backing: .buffered, defer: false)
