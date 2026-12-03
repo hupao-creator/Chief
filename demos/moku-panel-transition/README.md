@@ -326,7 +326,10 @@ Build the runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-a
 The replay uses standard motion. It tags a completed Inbox task, creates a Super Thread and opens
 its related list in a 1280 × 820 pt native workspace. It presses the Report’s
 Close button, returns to Overview, then interrupts another Close by reopening
-the same Report through the workspace. At rest, native window hit testing must reach
+the same Report through the workspace. It opens that Report again 60ms into the
+filter retreat and checks that the original motion continues to completion.
+The reopen event records the second request in `repeatSeconds`.
+At rest, native window hit testing must reach
 the top tag and left status button through their separate chrome hosts and pass a
 Report card’s center through to the canvas. During the interrupted return, neither
 filter receives the pointer and its mounted actions stay unavailable. Both filters

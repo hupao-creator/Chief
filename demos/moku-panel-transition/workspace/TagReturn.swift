@@ -92,8 +92,18 @@ extension ReportFollowup {
                 }
                 record("reopen")
                 host.open(report)
-                try await Task.sleep(for: .milliseconds(700))
-                guard host.selected == report, !host.messageMotion.active, !controls.hasButtons else {
+                try await Task.sleep(for: .milliseconds(60))
+                guard let retreat = host.messageMotion.parentTravel, !retreat.returning else {
+                    throw PluginContractError("The filter retreat ended before the repeated Open")
+                }
+                events[events.count - 1]["repeatSeconds"] = CACurrentMediaTime() - start
+                host.open(report)
+                guard host.messageMotion.parentTravel == retreat else {
+                    throw PluginContractError("A repeated Open interrupted or restarted the filter retreat")
+                }
+                try await Task.sleep(for: .milliseconds(640))
+                guard host.selected == report, !host.messageMotion.active,
+                      host.messageMotion.parentTravel == nil, !controls.hasButtons else {
                     throw PluginContractError("Interrupted Close released the reader or its input")
                 }
                 try close()

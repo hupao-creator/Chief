@@ -236,7 +236,10 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
                         motion: motion, visibility: usesLayerBackdrop ? 1 - progress : 1,
                         travel: usesLayerBackdrop ? motion.parentTravel : nil,
                         finished: { command in
-                            if motion.phase == .idle && motion.parentTravel == command { motion.parentTravel = nil }
+                            // A retreat can finish while another Close prepares its source.
+                            if !command.returning && panelTransition == nil && motion.parentTravel == command {
+                                motion.parentTravel = nil
+                            }
                         }, content: parent)
                 } else { parent }
             }
@@ -350,7 +353,11 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
         // Complete that visit's intent, but never close a replacement route or
         // turn an explicit cancellation into navigation.
         let finishClose = finishingClose && motion.isReturning && open && mountedIdentity == identity
-        let retreat = cancelReturn && !finishingClose && open && motion.parentTravel?.returning == true
+        let reopening = cancelReturn && !finishingClose && open ? motion.parentTravel : nil
+        let retreat = reopening?.returning == true
+        // Once the reader is restored, another Open leaves the independent
+        // backdrop retreat on its original clock, even during Close preparation.
+        let continuingRetreat = usesLayerBackdrop && reopening?.returning == false && panelTransition == nil
         animationTask?.cancel(); animationTask = nil
         frames.stop()
         generation += 1
@@ -361,8 +368,10 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             if retreat {
                 motion.moveParent(returning: false, duration: duration)
                 if usesLayerBackdrop { progress = 1 }
+            } else {
+                if !continuingRetreat { motion.parentTravel = nil }
+                progress = open ? 1 : 0
             }
-            else { motion.parentTravel = nil; progress = open ? 1 : 0 }
             panelTransition = nil
             historyTravel = nil
             panelContentReady = open

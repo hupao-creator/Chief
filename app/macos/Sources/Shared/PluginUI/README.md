@@ -1641,7 +1641,8 @@ its current opacity in place through the same return.
 Both carriers use the stack's monotonic start time, duration and Agent return
 curve `(0.3, 0, 0.2, 1)`. Native completion remains generation-fenced. Cancelling return restores the
 untransformed reader and lets the partially revealed Overview backdrop fade
-back out. Its native host stays drawable until that reversal finishes. A new
+back out. Opening the same Report again during that reversal preserves its original
+completion time. Its native host stays drawable until the reversal finishes. A new
 transition supersedes the pending freeze. The [Overview filters](../../Host/Overview/README.md#tags-and-filter-transitions)
 share this return and reversal clock. Route unmount retires the hosting content. There is one live reader per surface, without a bitmap copy.
 The [Overview return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
