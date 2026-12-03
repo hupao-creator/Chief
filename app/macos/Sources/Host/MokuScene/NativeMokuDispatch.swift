@@ -23,18 +23,9 @@ public struct NativeMokuDispatch: Equatable, Sendable {
             "Chief runtime restarted before the tool completed", "Chief execution terminated before tool completion",
             "Chief execution was interrupted during restart"
         ].contains(reason ?? "")
-        self.init(target: arguments?["target"], pending: !completed && executionIsActive, startedID: startedID,
-                  status: receipt?["status"]?.stringValue ?? (interrupted ? "uncertain" : nil),
-                  child: Self.text(receipt?["threadId"]))
-    }
-
-    init?(conversation value: JSONValue, receipt: NativeMokuTargetReceipt?) {
-        self.init(target: value["target"], pending: value["pending"] == .bool(true),
-                  startedID: Self.text(value["startedThreadId"]), status: value["status"]?.stringValue, child: receipt?.threadID)
-    }
-
-    private init?(target: JSONValue?, pending: Bool, startedID: String?, status: String?, child: String?) {
-        guard let target = target?.objectValue, target.count == 1, let selected = target.first,
+        let status = receipt?["status"]?.stringValue ?? (interrupted ? "uncertain" : nil)
+        let child = Self.text(receipt?["threadId"])
+        guard let target = arguments?["target"]?.objectValue, target.count == 1, let selected = target.first,
               selected.value.objectValue != nil, Self.text(.string(selected.key)) != nil else { return nil }
         harnessID = selected.key
         let options = selected.value
@@ -44,7 +35,7 @@ public struct NativeMokuDispatch: Equatable, Sendable {
             thinking = mode == "effort" ? Self.text(options["thinking"]?["effort"]) : mode
         } else { thinking = nil }
         if startedID != nil || status == "accepted" { phase = .started }
-        else if pending { phase = .dispatching }
+        else if !completed && executionIsActive { phase = .dispatching }
         else if child != nil { phase = .created }
         else if status == "uncertain" { phase = .uncertain }
         else if status == "not-called" { phase = .notCalled }
