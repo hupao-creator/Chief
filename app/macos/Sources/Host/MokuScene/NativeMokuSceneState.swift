@@ -131,7 +131,7 @@ import ChiefPluginUI
     public var readingPanelVisible = false {
         didSet {
             if readingPanelVisible { cancelConversationPreparation() }
-            if !dockRouteVisible { setInputOpen(false); dockHitRects = []; dockMentionHitRect = nil }
+            if !dockRouteVisible { setInputOpen(false); dockHitRects = [] }
         }
     }
     public var dockRouteVisible: Bool { overviewVisible || readingPanelVisible }
@@ -141,7 +141,7 @@ import ChiefPluginUI
             talkPresentation.setPresented(false)
             cancelPendingTalkReading()
             setInputOpen(false)
-            if !dockRouteVisible { dockHitRects = []; dockMentionHitRect = nil }
+            if !dockRouteVisible { dockHitRects = [] }
             if !dockRouteVisible, dockInteractionVisible { setDockInteractionVisible(false, question: false) }
         }
     }
@@ -160,7 +160,6 @@ import ChiefPluginUI
     @ObservationIgnored var capsuleSealed = false
     public private(set) var windowVisible = false
     @ObservationIgnored var dockHitRects: [CGRect] = []
-    @ObservationIgnored var dockMentionHitRect: CGRect?
     @ObservationIgnored private(set) var inputHandledOutsideClick = false
     @ObservationIgnored var capsuleFrame = CGRect.zero
     private(set) var dockInteractionVisible = false

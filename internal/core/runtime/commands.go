@@ -203,7 +203,8 @@ func (r *Runtime) Invoke(ctx context.Context, channel string, args []json.RawMes
 	case "harness:detect-installations":
 		return r.DetectInstallations(ctx)
 	case "workspace:list-known-directories":
-		return r.KnownDirectories(ctx)
+		// Protocol 11 clients can request candidates when opening the editor.
+		return []any{}, nil
 	case "harness:install":
 		var id string
 		if err := model.Unmarshal(args[0], &id); err != nil {

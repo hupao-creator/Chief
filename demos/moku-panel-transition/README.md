@@ -322,18 +322,30 @@ keeps its own draft and focus.
 
 ### Overview filters on Report Close
 
+The offscreen Agent and Report recorders declare `LSUIElement` in their signed
+temporary bundles. LaunchServices registers them as accessory apps on startup.
+After AppKit finishes launching, each recorder orders its nonactivating panel
+behind the other windows. The foreground receipt identifies the initial and
+final owners, the activation policy at startup and after launch, and any recorder
+activation. The recordings require the original foreground owner to remain at
+the end and the recorder itself to stay inactive.
+
 Build the runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`.
-The replay runs with normal motion and again with Reduce Motion enabled in the
-replay window. It tags a completed Inbox task, creates a Super Thread and opens
+The replay uses standard motion. It tags a completed Inbox task, creates a Super Thread and opens
 its related list in a 1280 × 820 pt native workspace. It presses the Report’s
 Close button, returns to Overview, then interrupts another Close by reopening
-the same Report through the workspace. The mounted filter actions must stay
-unavailable during that return and reappear after the final Close.
+the same Report through the workspace. It opens that Report again 60ms into the
+filter retreat and checks that the original motion continues to completion.
+The reopen event records the second request in `repeatSeconds`.
+At rest, native window hit testing must reach
+the top tag and left status button through their separate chrome hosts and pass a
+Report card’s center through to the canvas. During the interrupted return, neither
+filter receives the pointer and its mounted actions stay unavailable. Both filters
+regain input after Close.
 
 ```sh
 python3 demos/moku-panel-transition/workspace/report_followup.py --tag-return /private/tmp/report-tags
 python3 demos/moku-panel-transition/workspace/check_tag_return.py /private/tmp/report-tags/tag-return
-python3 demos/moku-panel-transition/workspace/check_tag_return.py /private/tmp/report-tags/tag-return-reduced --reduced
 ```
 
 The checker uses FFmpeg and NumPy. It locates the left status icon using the
@@ -342,10 +354,38 @@ left status icon and top tag label with
 their original positions in the same window recording and writes offsets in
 points and relative contrast for every encoded frame to `filter-frames.csv`.
 At rest, both landmarks must be within 1pt of their reference. Travel
-requires intermediate positions in each direction with either system Reduce
-Motion setting.
+requires intermediate positions in each direction.
 The [Overview contract](../../app/macos/Sources/Host/Overview/README.md#tags-and-filter-transitions)
 defines the motion and input handoff.
+
+### Report Sidecard folds
+
+Build the Debug app and Runtime as above, then run this mode in a fresh output
+directory on a macOS desktop with Screen Recording access.
+
+```sh
+python3 demos/moku-panel-transition/workspace/report_followup.py --sidecard-fold /private/tmp/report-sidecards
+```
+
+The nonactivating workspace opens a Super Thread with one completed source through
+the mounted Overview's `thread.open` action. `sidecard-fold/entry.json` records its
+card geometry and the responder chain under the projected center.
+A link in its mounted WebKit document opens the Browser. During that split the replay
+checks the six-point divider hit strip and presses it at its displayed location.
+A 12 pt leftward drag must settle there with the same displacement. The document
+must still receive hits at the divider's original destination. The replay switches
+back with the related-executions launcher, folds the list and clicks the same
+launcher while the fold is still moving. FFmpeg samples the Sidecard's right
+edge through the recorded window during an 80 ms main-thread hold. It must
+advance through at least three distinct positions. On reversal the visible edge must
+travel back through intermediate positions without a one-frame jump across half
+the full launcher distance. The replay checks that the same WebKit view
+recovers its earlier width, then selects the original execution and waits for
+its native editor. Closing the Report must return to Overview.
+`sidecard-fold/window.mp4` and `sidecard-fold/events.json` record the visible
+window and the sampled widths in points. `sidecard-fold/displayed-hold.json`
+contains the pixel-derived edge positions and frame timestamps. The fixture uses a loopback model peer.
+[Report and execution Sidecards](../../design/reading.md#report-and-execution-sidecards)
 
 ### Report identity flip
 
@@ -507,7 +547,8 @@ typing `@` opens no completion UI and that bare `@` and messages with and withou
 feeds host metadata to the draft action used by the directory picker's
 **Choose** button and checks that the explicit selection stays structured.
 The replay checks the production macOS panel's selection settings, then exercises
-the mounted plus with fixture selections. It checks cancellation, a folder-only
+the mounted plus with fixture selections. Mouse down and up reach the offscreen
+window on separate AppKit event-loop turns. It checks cancellation, a folder-only
 send and a mixed selection with two files against the submitted parts.
 The app prints the covered cases and exits nonzero on a failed assertion.
 The isolated callback captures the payload without starting a Runtime.
@@ -549,8 +590,10 @@ the admission result. It never opens a Runtime connection.
 Send, the next insertion, rejection and another insertion can all occur on the
 same event stack. Assertions compare the native text, the saved draft and the
 peer's captured payloads, including duplicate presses, equal successive text,
-composition and reselecting the same directory through `@` completion. For
-delayed receipts the fixture waits only for the send operation to settle.
+composition and selecting the same device folder for two successive messages.
+While the first Send is pending, a second draft owner selects the folder for the
+next message through the device picker action with a fixture result. For delayed
+receipts the fixture waits only for the send operation to settle.
 Two mounted native editors share a saved scope. While the first holds marked
 `pin`, the second inherits it and adds only a directory, adds only a fixture
 attachment, or selects the body and replaces it with `B` or the same `pin`.

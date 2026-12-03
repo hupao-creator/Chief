@@ -165,7 +165,3 @@ type AgentInput struct {
 	Annotations  json.RawMessage  `json:"annotations,omitempty"`
 	Presentation string           `json:"presentation,omitempty"`
 }
-type KnownDirectory struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
-}

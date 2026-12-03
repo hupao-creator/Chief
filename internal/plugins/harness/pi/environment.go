@@ -2,8 +2,6 @@ package pi
 
 import (
 	"context"
-	"errors"
-	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"os"
 	"strings"
@@ -26,15 +24,4 @@ func inheritedEnvironment(ctx context.Context, host plugin.HostContext) (map[str
 		}
 	}
 	return env, nil
-}
-
-func readObject(path string) (model.Object, error) {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return model.Object{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return model.DecodeObject(data)
 }

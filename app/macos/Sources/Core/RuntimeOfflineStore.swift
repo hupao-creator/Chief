@@ -209,9 +209,8 @@ public struct RuntimeDraftStore: Sendable {
         }
     }
 
-    /// Only the editable body and its directory mentions change. Receipt fields,
-    /// pending attachments and collector ownership stay in the same CAS replacement.
-    public func updateEditor(text: JSONText, textEditID: UUID, directories: [JSONValue]?,
+    /// A text edit preserves the manifest’s directory, receipt and attachment fields.
+    public func updateEditor(text: JSONText, textEditID: UUID,
                              expectedRevision: String, revision: String) throws {
         try RuntimeAttachmentLease.withExclusiveOwnership(in: storageDirectory) {
             let current = try readEnvelope()
@@ -222,7 +221,6 @@ public struct RuntimeDraftStore: Sendable {
             fields["text"] = .string(text)
             fields["textEditID"] = .text(textEditID.uuidString)
             fields["revision"] = .text(revision)
-            if let directories { fields["directories"] = .array(directories) }
             let value = JSONValue.object(fields)
             if previews.hasInlinePreviews(value) {
                 // Installed Alpha drafts migrate on their first successful edit.

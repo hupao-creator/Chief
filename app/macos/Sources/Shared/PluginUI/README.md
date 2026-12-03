@@ -136,9 +136,12 @@ generation and cancellation ownership; a late completion cannot close a replacem
 to coalesce hidden display work while retaining native controls and authoritative
 state reception. Its opt-in `isolatesParent` surface keeps that state in a
 separate native host. Once a panel settles and its live heading owns the identity
-ink, it hides the live host without capturing a bitmap. The parent fades fully
-out during panel travel, exposing the window's existing ultra-thin material;
-no Overview cards remain behind a settled reading panel. Resizing leaves the
+ink, it hides the live host without capturing a bitmap. During travel the
+[retained Overview surface](Conversation/NativeReadingParentSurface.swift) submits
+Core Animation tracks for its opacity, a black shade reaching 14% opacity, and a
+Gaussian blur reaching 5 points. The parent fades fully out, exposing the window’s
+existing ultra-thin material. The displayed parent opacity supplies the starting
+visibility when a return reverses. The settled host releases its blur filter. Resizing leaves the
 hidden card tree's viewport unchanged. Return preparation unhides the same host,
 applies the latest environment and viewport, and waits for the existing canvas
 receipt before sampling the destination. Return travel fades the refreshed cards
@@ -391,7 +394,7 @@ Inventory and integration boundaries:
 | Shared conversation / execution Sidecard | Timeline, activities, Markdown code and tables | SwiftUI wrapper; the timeline owns scroll position, follow behavior and cursor deferral |
 | Shared composer | Native multiline editor, attachment strip, host file picker | AppKit subclass and control-scoped List adapter; attachment indicators remain hidden |
 | Settings and shared selects | Main form, section strip, agent/error detail, native textareas, option and model menus | Wrapper/subclass only; bindings, validation and menu focus unchanged |
-| Moku | Directory completion, Talk and interaction bodies | Wrapper; completion uses native drag/accessibility instead of its old custom thumb |
+| Moku | Talk and interaction bodies | SwiftUI wrapper |
 | Overview | Horizontal folder bar | Native scroll wrapper with hidden indicators. The Host routes vertical filter swipes across the window. |
 | Git | Worktree/file list, diff reader and synchronized horizontal code panes | Wrapper/subclass; line selection and horizontal synchronization remain owned by Git |
 | Plugins | Report relations, OpenCode process, Browser annotation list | Wrapper; Browser comment TextEditor also uses the control-scoped adapter |
@@ -670,9 +673,9 @@ The footer stays absent while either catalog activity or the scoped Harness
 content still reports execution running, since these subscriptions can update
 independently.
 
-The Sidecard-to-main handoff first uses `NativeSidecardTiming.foldAnimation` to
-fold the Sidecard back to its launcher while widening the main panel. After fold
-completion and content readiness, `NativeReadingPageTiming` supplies the compositor
+The Sidecard-to-main handoff first folds the native Sidecard back to its launcher
+while widening the main panel. After Core Animation completes the current fold
+and the destination content is ready, `NativeReadingPageTiming` supplies the compositor
 curve for the downward scroll to the latest execution. No absorption motion remains.
 `NativeReadingContentHandoff` scopes a readiness callback to the exact execution;
 `ThreadConversation` forwards it only through that row. Mounted production content
@@ -768,7 +771,7 @@ Remote Markdown images use URLSession HTTP caching and revalidation, with no pro
 
 ## Cards, composer and forms
 
-The editor can report printable and delete key-downs to its owner after the local directory completion has handled its keys. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
+The editor can report printable and delete key-downs to its owner. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
 
 The native composer applies a focus request once to its attached AppKit
 editor when editing is available. That window owns its first responder and
@@ -1518,25 +1521,26 @@ ignores closure allocation so ordinary redraws cannot republish a fresh
 navigation action. Folding the card
 removes the preference. The Host keeps Close and browser-first cancellation.
 
-Agent and Report Sidecards share `NativeSidecardWorkspaceGeometry`,
-`NativeSidecardFold` and `NativeSidecardToggle` in Conversation. The shared
-geometry retains the 16pt gap and switches to vertically stacked panes below
-760pt; the fold owns the visible and interactive aperture without resizing the
-native document on each animation frame. Agent aperture shapes and native frame
-markers interpolate at the rendering leaves; only the bounded opacity curve has
-an animatable view modifier. This avoids placing the retained document again on
-every fold tick, even when its proposed size is already fixed. Report retains
-its existing per-frame return-pose memo for closing during a fold. All use
-`NativeSidecardTiming.foldAnimation`:
-380ms, cubic Bézier `(0.22, 1, 0.36, 1)`. The shared duration also supplies the
-Agent native-content interaction gate.
-See the [layout-placement follow-up](../../../../../design/reading.md)
-for the implemented layout/admission boundaries.
-Report's linked Browser uses a close fade through `fadesOnClose`;
-this changes only return presentation, not opening geometry or timing. Its shell
-is retained before the first URL, so first opening and reopening use the same
-host selection transaction as the other sidecards and the main pane. There is
-no Browser-specific opening state, layout-stage callback or completion reset.
+Agent and Report use `NativeSidecardWorkspaceGeometry` for the 16pt gap and
+the vertical stack below 760pt. [NativeSidecardFold](Conversation/NativeSidecardFold.swift)
+hosts each destination-sized document inside a movable native seat. Core
+Animation moves the seat, changes its opacity and opens its rounded mask
+from the measured launcher. Hit testing and native frame probes read that
+presentation aperture on demand. Input, reversals and Report return preparation
+evaluate the submitted tracks at the current monotonic media time. This includes
+the opacity ramp and rounded mask when a fold resumes after a busy main thread.
+Window resize and divider drag fit the panes directly.
+
+The fold and the main column share a 380ms cubic Bézier `(0.22, 1, 0.36, 1)`.
+The [Agent main shell](Conversation/NativeSidecardMainSurface.swift) animates
+its bounds and the retained document’s horizontal center. The Report shell
+animates its bounds and fits the live WebKit viewport to its displayed width
+on each frame of column travel. The Agent native-content gate uses the same
+duration. See the [reading layout contract](../../../../../design/reading.md).
+
+Report’s linked Browser opens from its launcher and fades in place on dismissal.
+Its shell is mounted before the first URL, so first opening, switching and
+reopening all follow the Report’s active selection.
 
 The production opening paths share these owners:
 
@@ -1565,11 +1569,11 @@ their own sequencing policies. External pages keep their
 authored animations. No web content, native suppression, focus, media or navigation
 policy is changed to force content to appear before it is ready.
 
-Code review
-can establish shared interpolation and transaction ownership, but cannot certify
-rendered frame pacing, WebKit mask composition or rapid reversal appearance on a
-WindowServer. Wide/stacked openings, switches, first-link/reopen,
-resize and close/reversal still need visual acceptance when that scope is allowed.
+The [mounted Report replay](../../../../../demos/moku-panel-transition/README.md#report-sidecard-folds)
+exercises a wide workspace, the first Browser link, the moving divider and a
+rapid reversal initiated after a main-thread hold. It measures the outside
+edge of the sidecard in the window recording. Stacked layouts and system-wide
+pointer routing require separate visual coverage.
 
 Report commits its initial folded layout through `NativeReadingEntranceStage`
 after primary reading travel. Document and execution readiness govern content
@@ -1630,21 +1634,20 @@ execution continuation do not opt into this retention policy.
 calls the same `NativeReadingPanelReturn` as Agent. The carrier travels with a
 rounded aperture; its reader scales uniformly and fades over the first 80%.
 Travel ends at 86%, followed by the shared shell handoff through the final 14%.
-WebKit bounds stay fixed from
-return preparation through completion; no GeometryEffect or implicit animation
-transaction is required across the panel/route hosting boundaries. The document
-frame memo retains the last interpolated size if Close interrupts width travel.
-Report Sidecards opt into the same native host inside `NativeSidecardFold`; their
-carrier changes opacity only while the fold memo retains its aperture/offset.
-Agent Sidecards do not mount this additional Report host.
+Return preparation freezes WebKit at the displayed column size.
+Each Report Sidecard retains its displayed seat and rounded mask, and fades
+its current opacity in place through the same return.
 Both carriers use the stack's monotonic start time, duration and Agent return
 curve `(0.3, 0, 0.2, 1)`. Native completion remains generation-fenced. Cancelling return restores the
 untransformed reader and lets the partially revealed Overview backdrop fade
-back out. Its native host stays drawable until that reversal finishes. A new
+back out. Opening the same Report again during that reversal preserves its original
+completion time. Its native host stays drawable until the reversal finishes. A new
 transition supersedes the pending freeze. The [Overview filters](../../Host/Overview/README.md#tags-and-filter-transitions)
 share this return and reversal clock. Route unmount retires the hosting content. There is one live reader per surface, without a bitmap copy.
-No native carrier-return correctness replay is configured for this surface path. See [Report Close](../../../../../design/reading.md)
-for the native-host return and ownership contract.
+The [Overview return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
+exercises the Report Close control and reopening during the return. It measures
+the two filters and checks input ownership. The [Report Close contract](../../../../../design/reading.md)
+describes the reader carriers and their ownership.
 
 `NativeRelatedExecutionEntrance` owns Report referenced-reader admission. It
 reuses `NativeReadingContentPreparation` to wait for real row content and native

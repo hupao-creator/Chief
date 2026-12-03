@@ -70,11 +70,12 @@ import SwiftUI
         let scene = host.scene
         try await wait("Workspace did not load") { model.hasInitialContent && scene.overviewVisible }
 
-        func sendKey(_ value: String, code: UInt16, to window: NSWindow) {
+        func sendKey(_ value: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
+                     unmodified: String? = nil, to window: NSWindow) {
             for kind in [NSEvent.EventType.keyDown, .keyUp] {
-                let event = NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [],
+                let event = NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: modifiers,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                    characters: value, charactersIgnoringModifiers: value, isARepeat: false, keyCode: code)!
+                    characters: value, charactersIgnoringModifiers: unmodified ?? value, isARepeat: false, keyCode: code)!
                 window.sendEvent(event)
             }
         }
@@ -93,7 +94,8 @@ import SwiftUI
         var saved: [String: String] = [:]
         for thread in [first, second, first] {
             try await wait("Card did not become interactive") {
-                host.canvas.visibleFrame(for: thread) != nil && host.canvas.allowsActivation(cardID: thread)
+                scene.overviewVisible && !host.messageMotion.active && !scene.interactionPaused
+                    && host.canvas.visibleFrame(for: thread) != nil && host.canvas.allowsActivation(cardID: thread)
             }
             let card = host.canvas.visibleFrame(for: thread)!
             clickReplayWindow(panel, at: CGPoint(x: card.midX, y: view.bounds.height - card.midY))
@@ -107,8 +109,20 @@ import SwiftUI
                   host.dockDraft.text == saved[thread, default: ""] else {
                 throw PluginContractError("Unexpected task, execution status or restored draft")
             }
-            try type("a", code: 0)
             let editor = panel.firstResponder as! NSTextView
+            if thread == second {
+                sendKey("@", code: 19, modifiers: .shift, unmodified: "2", to: panel)
+                // Deliver Return after SwiftUI has had a turn to lay out the typed draft.
+                try await Task.sleep(for: .milliseconds(20))
+                view.layoutSubtreeIfNeeded()
+                sendKey("\r", code: 36, to: panel)
+                guard panel.firstResponder === editor, editor.string == "@\n",
+                      host.dockDraft.text == editor.string, host.dockDraft.inputDirectories.isEmpty else {
+                    throw PluginContractError("Agent Return after @ must insert a newline and leave the folder selection empty")
+                }
+                print("Agent Return inserted a newline after literal @ with no selected folders")
+            }
+            try type("a", code: 0)
             if thread == second {
                 let draft = host.dockDraft.text
                 view.rootView = workspace.environment(\.scenePhase, .inactive)

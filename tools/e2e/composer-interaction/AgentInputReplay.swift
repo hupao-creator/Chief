@@ -18,18 +18,13 @@ import SwiftUI
     guard ready() else { throw NSError(domain: "MountedComposer", code: 1, userInfo: [NSLocalizedDescriptionKey: message()]) }
 }
 
-@MainActor func replayAgentCompletion(in workspace: URL, services: NativeWorkspaceServices) async throws {
+@MainActor func replayAgentInput(in workspace: URL) async throws {
     let scene = NativeMokuSceneState()
     let profile = workspace.appendingPathComponent("agent-composer")
-    let persistence = NativeComposerDraftPersistence(storageDirectory: profile, scope: "mention-replay")
+    let persistence = NativeComposerDraftPersistence(storageDirectory: profile, scope: "agent")
     let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }), persistence: persistence)
     scene.setComposerContext(draft, opensInput: true, keepsInputOpen: true, autofocus: false)
-    let history = workspace.appendingPathComponent("home/.claude/projects/completion/selected.jsonl")
-    let candidates = ["first", "fresh"].map {
-        NativeComposerDirectory(name: "Work", path: JSONText(workspace.appendingPathComponent($0 + "/Work").path))
-    }
-    var visits = 0
-    var catalog: [String] = []
+    var sent: [JSONValue] = []
     let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 420),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.isReleasedWhenClosed = false
@@ -37,27 +32,19 @@ import SwiftUI
     panel.setFrameOrigin(CGPoint(x: (NSScreen.screens.map(\.frame.maxX).max() ?? 0) + 20, y: 100))
     let root = NSHostingView(rootView: NativeMokuScene(state: scene) { Color.clear } dock: {
         NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", threadID: "agent",
-            loadMentionDirectories: {
-                visits += 1
-                let directories = try await services.knownDirectories()
-                catalog = directories.map { $0.path.string }
-                return directories
-            },
-            onSend: { _ in }, onCancel: {})
+                      onSend: { sent.append($0.input) }, onCancel: {})
     } settings: { EmptyView() }.environment(\.scenePhase, .active))
     panel.contentView = root
     panel.orderBack(nil)
     defer { panel.close() }
     func editor() -> NSTextView? { descendant(root) { (input: NSTextView) in input.isEditable } }
     func require(_ value: Bool, _ message: String) throws {
-        if !value { throw NSError(domain: "AgentCompletion", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
+        if !value { throw NSError(domain: "AgentInput", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
     }
     try await awaitState("Agent editor did not mount") { editor() != nil && scene.inputInteractionReady }
     let input = editor()!
     try require(panel.makeFirstResponder(input), "Agent editor did not acquire focus")
     input.insertText("🙂 before  after", replacementRange: NSRange(location: 0, length: 0))
-    try await Task.sleep(for: .milliseconds(160))
-    try require(visits == 0, "Opening or typing an ordinary follow-up requested the catalog")
     let selection = NSRange(location: 3, length: 3)
     input.setSelectedRange(selection)
     func rowsApart() -> Bool? {
@@ -69,48 +56,29 @@ import SwiftUI
     try await awaitState("A genuinely narrow Dock did not put its editor above Send") { rowsApart() == true }
     panel.setContentSize(NSSize(width: 720, height: 420))
     try await awaitState("The wide Dock did not restore its input row") { rowsApart() == false }
-    try require(editor() === input && panel.firstResponder === input && input.selectedRange() == selection && visits == 0,
-                "Width changes replaced the focused editor, selection or ordinary input policy")
+    try require(editor() === input && panel.firstResponder === input && input.selectedRange() == selection,
+                "Width changes replaced the focused editor or selection")
     print("Passed genuine 244 pt compact and 720 pt ordinary Dock rows with the same focused editor and selection.")
     let prefix = "🙂 before "
     let caret = prefix.utf16.count
-    var observations: [[String: Any]] = []
-    for (index, candidate) in candidates.enumerated() {
-        try JSONSerialization.data(withJSONObject: ["cwd": candidate.path.string]).write(to: history, options: .atomic)
-        input.setSelectedRange(NSRange(location: caret, length: 0))
-        let start = DispatchTime.now().uptimeNanoseconds
-        input.insertText("@", replacementRange: input.selectedRange())
-        let label = candidate.name.string + ", " + candidate.path.string
-        try await awaitState("Active @ did not load the requested catalog") {
-            visits == index + 1 && catalog.contains(candidate.path.string) && scene.dockMentionHitRect?.isEmpty == false
-        }
-        let displayed = try await mountedButton(label)
-        guard let frame = displayed["frame"], !NSRectFromString(frame).isEmpty else {
-            throw NSError(domain: "Candidate has no displayed accessibility frame", code: 1)
-        }
-        observations.append(["visit": index + 1, "loaderCalls": visits, "candidate": candidate.path.string, "accessibilityFrame": frame,
-                             "elapsedMilliseconds": Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000])
-        input.insertText("Work", replacementRange: input.selectedRange())
-        try await Task.sleep(for: .milliseconds(130))
-        let tab = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-            windowNumber: panel.windowNumber, context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48)!
-        input.keyDown(with: tab)
-        try await awaitState("Tab did not select the matching directory") { draft.directories.contains(candidate) }
-        try await awaitState("Query replacement moved the caret") { input.selectedRange() == NSRange(location: caret, length: 0) }
-        try require(visits == index + 1 && draft.text == prefix + " after", "Query refinement reloaded or changed adjacent text")
-        try require(try persistence.loadText()?.textValue.string == draft.text, "The editor published partial mention text")
-    }
-    // A selected range inside an @ token suppresses a new completion.
-    panel.makeFirstResponder(nil)
-    draft.text = prefix + "@Wo after"
-    try await awaitState("Blurred editor did not install the selection fixture") { input.string == draft.text }
-    input.setSelectedRange(.init(location: caret + 1, length: 2))
-    panel.makeFirstResponder(input)
-    try await Task.sleep(for: .milliseconds(160))
-    try require(visits == 2 && input.selectedRange().length == 2, "Nonempty selection opened completion or lost selection")
-    try JSONSerialization.data(withJSONObject: observations, options: [.sortedKeys, .prettyPrinted])
-        .write(to: workspace.appendingPathComponent("completion.json"))
-    print("Passed mounted ordinary Agent typing, lazy fresh catalog, Tab, UTF-16 caret and nonempty selection.")
+    input.setSelectedRange(NSRange(location: caret, length: 0))
+    input.insertText("@", replacementRange: input.selectedRange())
+    try require(input.string == prefix + "@ after" && input.selectedRange() == NSRange(location: caret + 1, length: 0),
+                "Typing @ changed the surrounding text or caret")
+    let controls = try await button("moku-send", "moku-directory-completion")
+    try require(controls.count == 1 && controls[0]["id"] == "moku-send" && controls[0]["enabled"] == "true",
+                "Expected the enabled Send button and no directory list after @, got \(controls)")
+    input.insertText("Work", replacementRange: input.selectedRange())
+    let expected = prefix + "@Work after"
+    try require(input.string == expected && draft.text == expected && draft.directories.isEmpty,
+                "Typing a directory name changed the literal draft")
+    try require(try persistence.loadText()?.textValue.string == expected, "Saved draft lost the literal @ text")
+    try await pressReplaySend(in: panel)
+    try await awaitState("Literal Agent draft did not dispatch") { !sent.isEmpty && !draft.submitting }
+    try require(sent == [.object(["parts": .array([.object(["kind": .text("text"), "text": .text(expected)])])])],
+                "Agent Send changed the text or added a directory")
+    try JSONValue.array(sent).encodedData().write(to: workspace.appendingPathComponent("agent-input.json"))
+    print("Passed mounted Agent literal @ editing, UTF-16 caret, saved draft and Send.")
 }
 
 @MainActor func replayMountedTextLimits() async throws {

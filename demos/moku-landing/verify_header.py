@@ -18,6 +18,7 @@ from report import sha256
 from native_replay import NativeReplay
 from gate.runner import lease
 from gate.ux import native_lease
+from rail_layout_log import check_rail_layout
 
 
 @contextmanager
@@ -149,11 +150,16 @@ with lease() if release_reader else nullcontext(), native_lease():
             helper = accessibility_client(replay, args.output, "ConversationAccessibilityProbe", "conversation-accessibility.log")
         with helper:
             # The combined visit also runs card fitting, status rail and Landing scenarios.
-            timeout = 75 if args.status_only else 60
+            timeout = 60
+            if args.status_only:
+                # The full capture reads every status and both appearances with Vision.
+                timeout = 240 if args.capture else 75
             # Screen capture is followed by Vision analysis of each settled window.
             if args.completed_card or args.bar_swipe or args.talk_link or args.conversation_performance or args.conversation_opening:
                 timeout = 150
             status = replay.run(arguments, timeout=timeout)
+            if (args.rail_hover or args.tag_read) and not check_rail_layout(replay, args.output):
+                status = status or 1
     finally:
         try:
             replay.export(args.output)

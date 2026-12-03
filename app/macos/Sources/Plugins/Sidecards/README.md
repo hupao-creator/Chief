@@ -56,38 +56,30 @@ Agent Sidecards have no independent Close icon. The corresponding right-side
 launcher toggles open/closed and selecting another launcher switches activity.
 The main Thread's Close remains separate. Conversation and Browser retain
 their programmatic dismissal without ending execution, drafts or media.
-The host's animated
-[NativeSidecardFold](../../Shared/PluginUI/Conversation/NativeSidecardFold.swift) resolves the
-corresponding launcher's actual bounds through SwiftUI layout anchors. One
-interpolated presentation step moves the rounded paint and pointer aperture from
-that button to the panel and back, including stacked layouts, retained widths
-and workspace scaling. The source follows current launcher layout; if a button
-loses availability during return, its last real bounds remain the destination.
-The document stays mounted at panel size rather than stretching its text through
-the launcher. The shell remains visible until the final part of folding.
-Ordinary toggles and card choices admit each reader's destination size once,
-including when retained widths differ. The main reading column's center and
-outer shell animate separately, while its Close stays fixed at the upper-left;
-TextKit and SwiftUI document layout keeps its admitted width through fold ticks. Line wrapping therefore settles at the start of travel rather than
-continuously reflowing. Only size changes clear inherited animation; subsequent
-reader-owned animation transactions remain intact. Sidecard interpolation owns
-only paint, hit aperture, opacity and the native aperture marker, with travel applied as a rendering
-offset outside the document layout. Execution promotion also keeps each native
-document at a fixed width while its shell moves.
-The common opening uses a 380ms cubic Bézier `(0.22, 1, 0.36, 1)` for
-aperture, offset and opacity. The Agent workspace keeps each shell mounted
-while the launcher rail publishes its measured frames. Each shell animates
-its own change in expanded state. The
-[shared opening-path audit](../../Shared/PluginUI/README.md) also covers Report
-references, HTML link/new-window entry, retained Browser reopening and the
-separate native/WebKit content gates. Divider dragging
-settles geometry without travel.
-The existing selected/suppressed gates disable folded, retiring and covered
-cards; native document suppression, resizing, sessions and dismissal callbacks
-keep their ownership. Completion handoff still promotes the retained execution
-reader into the main panel.
-See the [fold performance contract](../../../../../design/reading.md)
-for the current content admission boundaries.
+The host resolves the selected launcher's measured bounds through SwiftUI
+layout anchors. If a launcher disappears during return, its last measured
+bounds remain the destination. [NativeSidecardFold](../../Shared/PluginUI/Conversation/NativeSidecardFold.swift)
+moves a retained native seat and animates its rounded mask and opacity with
+Core Animation. The shell stays visible until the final part of folding.
+Pointer hits and native frame probes follow the displayed aperture, including
+in stacked layouts. Reversing a toggle or switching cards uses each seat's
+current presentation. On wide layouts the 6pt divider hit strip follows the
+displayed main edge, centered in the 16pt gap. A drag can take over as soon as
+the displayed Sidecard width reaches its 320pt minimum. It retains that width
+on press and follows the pointer directly. Resizing the window fits both panes
+immediately.
+
+Each reader takes its destination width once per choice. TextKit and SwiftUI
+lay out the retained document at that width throughout travel. The main shell
+changes size and the document moves to its new horizontal center while Close
+stays at the upper-left. These tracks share the fold’s 380ms cubic Bézier
+`(0.22, 1, 0.36, 1)`. See the [shared opening paths](../../Shared/PluginUI/README.md)
+for Report references, HTML links and the separate native/WebKit content gates.
+
+Selected and suppressed state govern access to folded, retiring and covered
+cards. Completion handoff waits for the current fold's native completion
+and the incoming execution's readiness before promoting the retained reader.
+See the [reading contract](../../../../../design/reading.md).
 
 To check active entry in a native window, open an Agent card from Overview
 with a completed reply and a second execution still running. Watch the

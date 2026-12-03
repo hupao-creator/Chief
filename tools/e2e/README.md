@@ -48,6 +48,32 @@ layout warning, an unattributable warning or missing readiness evidence fails th
 The [Settings return replay](../../demos/moku-panel-transition/remaining/README.md)
 checks the shell, eyes and gradient through a fold at two window sizes.
 
+## Development command diagnostics
+
+Build the signed development bundle, then run the headless replay on macOS.
+
+```sh
+make dev ARGS='--no-open'
+python3 tools/e2e/dev-diagnostics/run.py --app 'app/macos/dist/Chief Native Dev.app'
+```
+
+The [replay](dev-diagnostics/run.py) sends authenticated loopback requests to
+two isolated profiles using the same Runtime executable, once inside its
+development bundle and once as a standalone copy. It checks HTTP outcomes and
+reads the macOS unified log for the two process IDs. The traced state read
+must reach the Host and complete. Invalid JSON, an incomplete command envelope
+and an oversized request must end before invocation with the corresponding
+failure label. An invalid untraced read must emit a single failure with a fresh
+trace. A successful untraced poll, an unauthorized request, an unknown
+route and the standalone process must leave no command events. Output identifies
+the package revision, executable and collector hashes, and observed phases.
+
+The same replay starts the packaged native exit helper with a stale epoch and
+checks that the live Runtime still serves reads. Separate invocations use an
+unusable profile directory and invalid discovery metadata. Their failure phases
+are checked in the native category by helper PID.
+[Development diagnostics](../../internal/platform/diagnostics/README.md)
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)
@@ -958,6 +984,7 @@ to verify the same geometry in both documents.
 Run `python3 demos/moku-panel-transition/workspace/composer_focus.py /private/tmp/chief-agent-focus` with a new output directory on macOS.
 The replay builds the current workspace and holds two private Codex tasks in their first execution with a loopback provider.
 It clicks the visible cards and Close controls in a mounted workspace, types through the window's first responder, clicks back into the editor, revisits the first draft and opens Compose on Overview.
+In the second Agent draft, pressing Return after a literal `@` must insert a newline and leave the folder selection empty.
 A second offscreen panel receives a key while the workspace is hidden and its scene is inactive. On return the next key must reach the original Agent draft.
 The panels use window-local AppKit events and stay outside system key-window arbitration. System activation and physical input methods require separate evidence.
 The output includes the build receipts, observed drafts in `focus.txt` and owned-process cleanup. [Composer focus ownership](../../design/composer.md#route-input-and-focus)

@@ -1,10 +1,5 @@
 # OpenCode Go adapter
 
-One workspace directory request reads the native project and managed-worktree
-lists from one SQLite connection. Both the candidate paths and the exclusion
-policy use those lists. Each request rereads the database and configuration
-files so a newly added project or exclusion takes effect on the next lookup.
-
 Direct ordinary input retains `followUp` when `Send` targets an already active
 execution. Its existing `createdAt` is the captured submission time, not an
 acceptance or model-processing time. Before native I/O, `steerInputs` durably
@@ -32,7 +27,7 @@ checkpoints fail without sending. See
 [Report continuation](../../../../design/reading.md).
 
 `New(plugin.HostContext)` composes the OpenCode Harness, settings, native model catalog,
-installation, workspace discovery, isolated completion, fork/read and Moku telemetry.
+installation, isolated completion, fork/read and Moku telemetry.
 The adapter accepts stable OpenCode 2.x releases beginning with 2.0.25. Protocol routes,
 native event shapes and the descending session allocator follow the installed
 `@opencode/protocol` and `@opencode/schema` 2.0.25 definitions.

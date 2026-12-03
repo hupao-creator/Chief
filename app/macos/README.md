@@ -280,6 +280,15 @@ before retaining any profile-local state. Fresh rotation uses the same
 cross-process admission and lifetime locks; offline preferences and drafts
 therefore remain protected independently of the runtime service's ownership.
 
+In the development bundle, `workspace.startup` records failures while reading
+launch options, admitting the profile, recovering a pending reset or preparing
+the workspace. A maintenance lock refusal during initial admission emits
+`profile_maintenance`. Once the session has a model and presentation it emits
+`workspace_prepared`. Launches requesting a PID receipt then emit
+`receipt_written` or `receipt_failed` on the same trace. Runtime connection
+and the launcher's three-second survival check finish independently.
+[Development diagnostics](../../internal/platform/diagnostics/README.md)
+
 Quit remains available during Reload and never requires successful runtime cleanup. It gives local cleanup up to three seconds before requesting process exit; a second Quit skips pending application/drain waits while admitting the Runtime cleanup helper. The epoch-fenced exit helper continues cooperative service cleanup. Workspace teardown releases local clients even when service shutdown reports an error. Reopening waits for a retiring service and starts a fresh owner without clearing saved data.
 Quit revokes the pending Reload's publication identity before cancelling it.
 The retiring presentation's resource cleanup remains tracked until it drains;
@@ -289,6 +298,17 @@ the workspace without discarding the unsaved Settings draft.
 Once exit is accepted, ordinary exit admits the Runtime helper through atexit.
 A separate 750ms background deadline forces exit if helper launch or exit handlers
 block. A second Quit uses the same bounded exit path.
+
+Development diagnostics group `workspace.quit` events on the app's exit trace.
+`discovery_failed` marks a failed read of the owner's epoch.
+`stop_failed` marks a failed workspace stop, `cleanup_deadline_reached` marks
+expiry of the app's three-second Quit budget after Settings, and
+`helper_launch_failed` means the app could not start its cleanup helper.
+The helper runs under its own trace. Its terminal `workspace.exit_helper`
+event distinguishes a profile lease failure or maintenance timeout
+(`lease_failed`, `lease_timed_out`) from a cooperative stop failure or owner
+wait timeout (`stop_failed`, `stop_timed_out`). Normal returns, including
+finding no owner or preserving a replacement owner, are silent.
 
 Before Runtime teardown, Quit flushes pending valid Settings edits. Invalid or
 failed saves expose an explicit continue-editing or quit-without-saving choice.

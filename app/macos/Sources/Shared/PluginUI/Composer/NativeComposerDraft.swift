@@ -228,19 +228,6 @@ public final class NativeComposerDraft {
         insertDirectories([directory])
     }
 
-    /// Selecting an @ result replaces the query and adds its chip as one edit.
-    public func replaceDirectoryMention(_ directory: NativeComposerDirectory, withText newText: String) -> Bool {
-        restoring = true
-        let accepted = insertDirectory(directory)
-        if accepted { text = newText }
-        restoring = false
-        guard accepted else { return false }
-        textEditID = UUID()
-        persist(editorOnly: true, includeDirectories: true)
-        synchronizeEditors()
-        return true
-    }
-
     private func insertDirectories(_ selection: [NativeComposerDirectory], operation: AttachmentImport? = nil) -> Bool {
         guard !isDisposed, selection.allSatisfy({ !$0.path.codeUnits.isEmpty }) else { return false }
         let used = Set(directories.map(\.path)).union(pending?.original.directories.map(\.path) ?? [])
@@ -758,12 +745,12 @@ public final class NativeComposerDraft {
         operationError = cause.localizedDescription
     }
 
-    private func persist(semanticChange: Bool = true, editorOnly: Bool = false, includeDirectories: Bool = false) {
+    private func persist(semanticChange: Bool = true, editorOnly: Bool = false) {
         guard !restoring, !isDisposed, let persistence else { return }
         let revision = semanticChange ? UUID().uuidString : savedRevision ?? UUID().uuidString
         do {
             if editorOnly, let expected = savedRevision, !saveFailed {
-                try persistence.saveEditor(text: text, textEditID: textEditID, directories: includeDirectories ? directories : nil,
+                try persistence.saveEditor(text: text, textEditID: textEditID,
                                            expectedRevision: expected, revision: revision)
                 savedRevision = revision
             } else {
