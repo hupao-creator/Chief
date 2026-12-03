@@ -1289,11 +1289,11 @@ failure stays nonzero. The workflow publishes evidence on failure as well as
 success and fails when expected artifacts are absent. This workflow is not part
 of `Complete coverage`, and its existence is not a claim of a hosted passing run.
 
-## Fieldless Claude questions in Chief Bar
+## Waiting Chief executions
 
-The [mounted composer interaction replay](composer-interaction/README.md) presses
-Decline and Cancel on separate fieldless Claude questions. Its temporary Runtime
-and deterministic stdio peer expose both the public execution and the native response.
+The [mounted composer interaction replay](composer-interaction/README.md) checks
+the compact Bar while a local Claude peer requests permission or an answer.
+It presses Stop and observes the interrupted execution in the isolated Runtime.
 
 ## Composer system-input boundary
 
@@ -1432,7 +1432,7 @@ python3 tools/e2e/product-rules/run.py OpenCodeEmail
 
 `TagCatalog` loads a legacy snapshot into a new workspace and applies a mutation to an open catalog. It checks the original Thread envelope, fallback icons, combined filter membership and saved tag selection. [Tag names and decoration](../../internal/services/taglabel/README.md)
 
-`OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The Chief Bar questionnaire exercises its own required-answer check. Both replays use isolated profiles and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)
+`OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The replay uses an isolated profile and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)
 
 ## Workspace menu shortcuts
 

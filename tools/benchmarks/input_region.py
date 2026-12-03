@@ -4,7 +4,7 @@ import math
 from contracts.model import integer, number
 
 
-def background_point(owner, fixture, require_all=True):
+def background_point(owner, fixture, require_all):
     if owner.get('axTruncated') is not False:
         raise ValueError('complete accessibility geometry unavailable for drag preparation')
     window=owner['bounds']

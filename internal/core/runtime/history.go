@@ -425,7 +425,7 @@ func (r *Runtime) ClearHistory(ctx context.Context) error {
 			owners = append(owners, moku.ID)
 		}
 		if err = r.config.Attachments.RetainOwners(ctx, owners); err == nil {
-			_ = r.config.Attachments.CollectOrphans(ctx, 0)
+			_ = r.config.Attachments.CollectOrphans(ctx)
 		}
 	}
 	if r.config.Workspaces != nil {

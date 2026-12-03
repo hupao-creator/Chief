@@ -35,7 +35,7 @@ def lease():
         yield
 
 
-def command(argv, path, *, cwd=ROOT, timeout=120, env=None, graceful=False):
+def command(argv, path, *, cwd=ROOT, timeout, env=None, graceful=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     receipt = {'argv': list(map(str, argv)), 'startedAt': utc(), 'exitCode': None}
     start = time.monotonic()

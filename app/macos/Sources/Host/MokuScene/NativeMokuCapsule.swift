@@ -43,11 +43,6 @@ enum NativeMokuCapsuleLayout {
         surface(in: frame(in: viewport), expanded: false, height: idleSize.height)
     }
 
-    static func panel(in viewport: CGRect, above surface: CGRect, question: Bool) -> CGRect {
-        let width = min(question ? 760 : 480, max(0, viewport.width - 48))
-        let height = min(question ? 440 : 280, max(0, surface.minY - viewport.minY - 42))
-        return CGRect(x: viewport.midX - width / 2, y: surface.minY - 18 - height, width: width, height: height)
-    }
 }
 
 /// The resident character's painted canvas and the seat it occupies. Moku's
@@ -135,7 +130,7 @@ enum NativeMokuCapsuleTint {
     ]
 }
 
-/// The resident Bar and its intervention panel use the same material at their presented size.
+/// The resident Bar material follows its presented size.
 struct NativeMokuCapsuleGlass<Orb: View>: View {
     let interactive: Bool
     let strength: Double

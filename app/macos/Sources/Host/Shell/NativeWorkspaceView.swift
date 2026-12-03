@@ -303,7 +303,7 @@ public final class NativeWorkspacePresentation {
 
     public func openTalkExecution(_ reference: ApplicationExecutionRef) {
         guard selected == nil, scene.overviewVisible, !scene.dockCovered, !browsingCollection,
-              !onboarding.blocksWorkspace, !scene.dockInteractionVisible else { return }
+              !onboarding.blocksWorkspace else { return }
         // The public catalog excludes private background agents. Failed and
         // interrupted ordinary threads remain valid explicit reading targets.
         guard reference.thread.typeID == "agent",
@@ -610,7 +610,7 @@ public final class NativeWorkspacePresentation {
     }
 
     private func captureSteer(_ submission: NativeComposerSubmission, thread: HarnessThread?,
-                              from executionID: JSONText? = nil) -> ApplicationExecutionRef? {
+                              from executionID: JSONText?) -> ApplicationExecutionRef? {
         guard workspace.supportsFollowUpRowIdentity, let thread, let run = thread.observation.latestExecution,
               run.status == .running, executionID == nil || executionID == run.executionID else { return nil }
         let target = ApplicationExecutionRef(thread: .init(threadID: thread.id, typeID: "agent"), executionID: run.executionID)
@@ -882,7 +882,7 @@ public final class NativeWorkspacePresentation {
         readingEntranceAdmitted = true
         publishPresence()
         configureDockInput(in: scene)
-        if dockThreadID != nil, !scene.dockCovered, !scene.dockInteractionVisible {
+        if dockThreadID != nil, !scene.dockCovered {
             scene.setInputOpen(true)
         }
         return true
@@ -965,7 +965,6 @@ public final class NativeWorkspacePresentation {
     fileprivate var overviewBarAvailable: Bool {
         started && scene.overviewVisible && !workspace.stopping && !scene.dockCovered
             && !onboarding.blocksWorkspace && scene.windowVisible && scene.inputInteractionReady
-            && !scene.dockInteractionVisible && moku.interaction == nil
             && !browsingCollection && !messageMotion.active
     }
 
@@ -1054,7 +1053,6 @@ public struct NativeWorkspaceView: View {
             // preference lends its Agent composer. The resident input stays
             // non-covering throughout that handoff, including unavailable links.
             || (presentation.scene.inputOpen && presentation.dockThreadID == nil && presentation.selected?.typeID != "report.document")
-            || presentation.moku.interaction != nil
     }
 
     private var visibleRuntimeSurface: RuntimeSurfacePhase? {
@@ -1065,8 +1063,7 @@ public struct NativeWorkspaceView: View {
     private var vimPage: NativeVimPage {
         let scene = presentation.scene
         guard !scene.settingsOpen, !presentation.onboarding.blocksWorkspace, !model.stopping,
-              !presentation.messageMotion.active, !scene.conversationOpen,
-              !scene.dockInteractionVisible, presentation.moku.interaction == nil else { return .inactive }
+              !presentation.messageMotion.active, !scene.conversationOpen else { return .inactive }
         if presentation.browsingCollection { return .members }
         if let selected = presentation.selected {
             guard presentation.readingEntranceAdmitted else { return .inactive }
@@ -1191,7 +1188,6 @@ public struct NativeWorkspaceView: View {
                     replyKey: detail == nil ? presentation.moku.replyKey : nil,
                     disabled: disabled || (detail.map { !model.canExecute($0) || (!presentation.dockInputAvailable
                         && !presentation.retainsReportComposer && !presentation.retainsContinuationComposer) } ?? false),
-                    interaction: presentation.moku.interaction, interactionIsQuestion: presentation.moku.interactionIsQuestion,
                     presentation: presentation.moku,
                     overviewAllowsIdleReading: {
                         presentation.overviewBarAvailable && (presentation.scene.inputOpen || presentation.scene.inputLeaving

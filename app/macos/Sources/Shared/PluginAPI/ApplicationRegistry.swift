@@ -229,9 +229,9 @@ public struct ApplicationPluginModule {
 public final class ApplicationPluginRegistry {
     public let modules: [ApplicationPluginModule]
     private let threads: [JSONText: AnyApplicationThreadPlugin]
-    private let settings: [JSONText: AnyApplicationSettingsPlugin]
     public init(_ modules: [ApplicationPluginModule]) throws {
-        var ids: Set<JSONText> = [], threadIndex: [JSONText: AnyApplicationThreadPlugin] = [:], settingsIndex: [JSONText: AnyApplicationSettingsPlugin] = [:]
+        var ids: Set<JSONText> = [], settingIDs: Set<JSONText> = []
+        var threadIndex: [JSONText: AnyApplicationThreadPlugin] = [:]
         for module in modules {
             guard ids.insert(module.manifest.id).inserted else { throw PluginContractError("Duplicate application plugin") }
             for thread in module.threads {
@@ -239,11 +239,10 @@ public final class ApplicationPluginRegistry {
                 threadIndex[thread.id] = thread
             }
             for setting in module.settings {
-                guard settingsIndex[setting.id] == nil else { throw PluginContractError("Duplicate application settings") }
-                settingsIndex[setting.id] = setting
+                guard settingIDs.insert(setting.id).inserted else { throw PluginContractError("Duplicate application settings") }
             }
         }
-        self.modules = modules; threads = threadIndex; settings = settingsIndex
+        self.modules = modules; threads = threadIndex
     }
     public func requireThread(_ id: JSONText) throws -> AnyApplicationThreadPlugin {
         guard let result = threads[id] else { throw PluginContractError("Application thread type is not registered: \(id.string)") }; return result

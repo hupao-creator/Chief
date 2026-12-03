@@ -8,20 +8,8 @@ struct CloudMetalCompiler: BuildToolPlugin {
         let source = target.directoryURL.appending(path: "Shaders/CloudLoading.metal")
         let palette = target.directoryURL.appending(path: "Resources/Palette.xcassets")
         try validatePalette(palette, sources: context.package.directoryURL.appending(path: "Sources"))
-        var commands: [Command] = []
-        for sdk in ["macosx"] {
-            let library = context.pluginWorkDirectoryURL.appending(path: "CloudLoading-\(sdk).metallib")
-            let cache = context.pluginWorkDirectoryURL.appending(path: "ModuleCache-\(sdk)")
-            let deployment = "-mmacosx-version-min=26.0"
-            commands.append(.buildCommand(
-                displayName: "Compile \(sdk) cloud loading Metal shader",
-                executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
-                arguments: ["-sdk", sdk, "metal", "-std=metal3.0", deployment,
-                            "-fmodules-cache-path=\(cache.path)", source.path, "-o", library.path],
-                inputFiles: [source], outputFiles: [library]
-            ))
-
-        }
+        let library = context.pluginWorkDirectoryURL.appending(path: "CloudLoading-macosx.metallib")
+        let cache = context.pluginWorkDirectoryURL.appending(path: "ModuleCache-macosx")
         let generated = context.pluginWorkDirectoryURL.appending(path: "Palette-macosx")
         let contents = generated.appending(path: "PaletteResources-macosx.bundle/Contents")
         let resources = contents.appending(path: "Resources")
@@ -31,14 +19,22 @@ struct CloudMetalCompiler: BuildToolPlugin {
         let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
         let infoURL = contents.appending(path: "Info.plist")
         if (try? Data(contentsOf: infoURL)) != data { try data.write(to: infoURL) }
-        commands.append(.prebuildCommand(
-            displayName: "Compile adaptive SwiftUI palette",
-            executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
-            arguments: ["-sdk", "macosx", "actool", palette.path, "--compile", resources.path,
-                        "--platform", "macosx", "--minimum-deployment-target", "26.0"],
-            outputFilesDirectory: generated
-        ))
-        return commands
+        return [
+            .buildCommand(
+                displayName: "Compile macosx cloud loading Metal shader",
+                executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
+                arguments: ["-sdk", "macosx", "metal", "-std=metal3.0", "-mmacosx-version-min=26.0",
+                            "-fmodules-cache-path=\(cache.path)", source.path, "-o", library.path],
+                inputFiles: [source], outputFiles: [library]
+            ),
+            .prebuildCommand(
+                displayName: "Compile adaptive SwiftUI palette",
+                executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
+                arguments: ["-sdk", "macosx", "actool", palette.path, "--compile", resources.path,
+                            "--platform", "macosx", "--minimum-deployment-target", "26.0"],
+                outputFilesDirectory: generated
+            )
+        ]
     }
 
     private func validatePalette(_ palette: URL, sources: URL) throws {

@@ -676,7 +676,7 @@ public struct NativeOverviewCanvas<Content: View>: View {
 
     private func setMotion(_ id: String, from: OverviewCardPose, to: OverviewCardPose,
                            duration: Double, delay: Double = 0, curve: OverviewCardMotion.Curve,
-                           layoutSize: CGSize?, start: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+                           layoutSize: CGSize?, start: TimeInterval) {
         cardPoses[id] = to
         let motion = OverviewCardMotion(from: from, to: to, start: start, delay: delay, duration: duration,
                                         curve: curve, layoutSize: layoutSize)

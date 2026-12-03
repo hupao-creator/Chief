@@ -233,22 +233,22 @@ func assertRegistered(ctx context.Context, base, root string) error {
 	}
 	return paths.assertRegistered(root)
 }
-func detachedHEAD(ctx context.Context, root, expected string) (string, error) {
+func verifyDetachedHEAD(ctx context.Context, root, expected string) error {
 	name, err := runGit(ctx, root, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
-		return "", err
+		return err
 	}
 	if name != "HEAD" {
-		return "", fmt.Errorf("managed worktree is no longer detached: %s", name)
+		return fmt.Errorf("managed worktree is no longer detached: %s", name)
 	}
 	oid, err := runGit(ctx, root, "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
-		return "", err
+		return err
 	}
 	if expected != "" && expected != oid {
-		return "", fmt.Errorf("worktree HEAD changed (expected %s, actual %s)", expected, oid)
+		return fmt.Errorf("worktree HEAD changed (expected %s, actual %s)", expected, oid)
 	}
-	return oid, nil
+	return nil
 }
 func headDirectoryPath(ctx context.Context, root, subdir string) error {
 	path := ""

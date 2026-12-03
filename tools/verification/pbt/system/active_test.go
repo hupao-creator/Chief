@@ -34,7 +34,7 @@ func startChain(ctx context.Context, invoke systemInvoke, mock *provider) (model
 	return next, verifyFanout(next, mock.workspaces)
 }
 
-func heldFollowup(ctx context.Context, invoke systemInvoke, mock *provider, id, marker string) (*responseBarrier, string, error) {
+func heldFollowup(ctx context.Context, invoke systemInvoke, mock *provider, id, marker string) (*responseBarrier, error) {
 	gate := mock.armBarrier(marker)
 	var receipt struct {
 		ExecutionID         string
@@ -54,7 +54,7 @@ func heldFollowup(ctx context.Context, invoke systemInvoke, mock *provider, id, 
 	if err != nil {
 		gate.unblock()
 	}
-	return gate, receipt.ExecutionID, err
+	return gate, err
 }
 
 func activeRemoval(ctx context.Context, invoke systemInvoke, host actionHost, mock *provider, state model.AppState, action string, index int) (model.AppState, error) {
@@ -63,7 +63,7 @@ func activeRemoval(ctx context.Context, invoke systemInvoke, host actionHost, mo
 		return state, errors.New("active removal requires source")
 	}
 	id := children[0].ID
-	gate, _, err := heldFollowup(ctx, invoke, mock, id, fmt.Sprintf("SYSTEM_REMOVE_%d_END", index))
+	gate, err := heldFollowup(ctx, invoke, mock, id, fmt.Sprintf("SYSTEM_REMOVE_%d_END", index))
 	defer gate.unblock()
 	if err != nil {
 		return state, err

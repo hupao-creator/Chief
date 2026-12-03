@@ -84,16 +84,7 @@ def check(directory, name, target):
     eyes_travel = len(located) >= .85 * len(frames) and eye_step is not None and eye_step < 45
     axis = 3 if abs(w - target[0]) <= 2 else 2
     sizes = [b[axis] for b in boxes]
-    if name == "talk-permission":
-        # The permission panel briefly covers the top of the old Talk shell.
-        # The lower band belongs to the Bar throughout this particular visit.
-        sizes = []
-        for image, _ in frames:
-            columns = np.flatnonzero(np.any(image[311:316] < 80, axis=0))
-            sizes.append(int(columns[-1] - columns[0] + 1))
-        continuous = travels(sizes) and any(
-            image[140, 360] < 80 and size > target[0] + 4 for (image, _), size in zip(frames, sizes))
-    elif short:
+    if short:
         continuous = all(abs(bw - w) <= 2 and abs(bh - h) <= 2 for _, _, bw, bh in boxes)
     elif name.endswith("-redirect"):
         turn = sizes.index(min(sizes))
@@ -132,7 +123,7 @@ if __name__ == "__main__":
     cv2.setNumThreads(1)
     cases = {"talk-dismiss": (168, 44), "dispatch-expire": (168, 44), "talk-compose": (560, 58),
              "dispatch-compose": (560, 58), "talk-dispatch": (400, 58), "dispatch-redirect": (560, 58),
-             "short-talk-compose": (560, 58), "talk-permission": (168, 44),
+             "short-talk-compose": (560, 58),
              "dispatch-settings": (672, 312), "dispatch-settings-redirect": (672, 312)}
     results = {name: check(directory, name, target) for name, target in cases.items()}
     (directory / "notice-exit.json").write_text(json.dumps({

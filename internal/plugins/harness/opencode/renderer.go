@@ -102,14 +102,14 @@ func rendererMessage(message *Message, source rendererSource) Object {
 	return result
 }
 func rendererToolArguments(message *Message, source rendererSource) (string, bool) {
-	raw := source.field("messages", message.ID, "arguments")
+	raw := source.messageField(message.ID, "arguments")
 	if raw == nil && message.Arguments == nil {
 		return "", false
 	}
 	return rendererToolDisplay(raw, message.Arguments), true
 }
 func rendererToolResult(message *Message, source rendererSource) (string, bool) {
-	raw := source.field("messages", message.ID, "result")
+	raw := source.messageField(message.ID, "result")
 	text := contentText(message.Result)
 	if text == "" && (raw != nil || message.Result != nil) {
 		text = rendererToolDisplay(raw, message.Result)

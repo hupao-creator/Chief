@@ -1,4 +1,4 @@
-"""Claude stdio peer for the fieldless elicitation. Log the response actually received."""
+"""Scripted Claude peer for waiting Chief executions."""
 import json
 from pathlib import Path
 import sys

@@ -469,7 +469,7 @@ func (c tagsWriteCapability) apply(tx *store.Tx, op plugin.SemanticTagOperation)
 				return nil, errors.New("duplicate thread in tag assignment batch")
 			}
 			seen[entry.Thread] = true
-			if _, err := c.classifiable(tx, entry.Thread); err != nil {
+			if err := c.checkClassifiable(tx, entry.Thread); err != nil {
 				return nil, err
 			}
 			if len(entry.Tags) != 1 {
@@ -571,22 +571,22 @@ func (r *Runtime) applyTagSourceChanges(tx *store.Tx, sources []plugin.ThreadTag
 	return applications.ApplySemanticTags(tx, plugin.SemanticTagEffect{Partial: true, SourceThreads: sources, Removed: removed})
 }
 
-func (c tagsWriteCapability) classifiable(tx *store.Tx, ref model.ThreadRef) (*model.ThreadRecord, error) {
+func (c tagsWriteCapability) checkClassifiable(tx *store.Tx, ref model.ThreadRef) error {
 	if ref.TypeID != "agent" {
-		return nil, errors.New("only ordinary threads can be classified")
+		return errors.New("only ordinary threads can be classified")
 	}
 	var thread model.ThreadRecord
 	ok, err := tx.Get("thread:"+ref.ThreadID, &thread)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !ok || thread.Moku || thread.MokuHistory || archived(&thread) {
-		return nil, errors.New("thread cannot be classified")
+		return errors.New("thread cannot be classified")
 	}
 	if directorytag.Scope(thread.Cwd) != c.scopeID() {
-		return nil, errors.New("thread belongs to a different tag scope")
+		return errors.New("thread belongs to a different tag scope")
 	}
-	return &thread, nil
+	return nil
 }
 
 func tagScope(scope string) string {

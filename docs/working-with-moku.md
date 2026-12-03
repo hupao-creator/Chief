@@ -20,7 +20,7 @@ When Chief's input is at the bottom of Overview, click outside it or press **Esc
 
 When the bar is folded, watch the three dots beneath it while Chief thinks or uses a tool. They brighten in turn, lift off and circle the bar once as Chief’s eyes follow. The dots settle back into a row and Chief briefly squints before the sequence repeats. Switching tools keeps the rhythm. The dots fade out when the work ends.
 
-If Chief needs your permission or an answer, a request appears above the bar. For a question, fill in each required answer to enable **Submit**. If Claude asks you to confirm in a browser and there are no fields, choose **Decline** or **Cancel** above Chief Bar to close the request.
+If Chief itself is waiting for permission or an answer, the run stays paused. To end it, hover over the folded bar in **Overview** and click **Stop Chief**. For a request from a task agent, open that task’s conversation to respond. [Agent conversations](task-conversations.md)
 
 ## Check account usage
 
