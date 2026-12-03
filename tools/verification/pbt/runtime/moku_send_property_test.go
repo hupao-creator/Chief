@@ -68,6 +68,7 @@ func TestMokuSendProperties(t *testing.T) {
 		check(err)
 		waiting, err := create(r)
 		check(err)
+		checkCommitScopes(t, ctx, r, chief.ID, history.ID, running.Record.ID)
 		terminalStatus := rapid.SampledFrom([]string{"completed", "failed", "interrupted"}).Draw(t, "terminal-status")
 		for _, fixture := range []struct{ id, status string }{{terminal.Record.ID, terminalStatus}, {waiting.Record.ID, "waiting-for-user"}} {
 			native := peer.ordinary[fixture.id].open.SessionState
@@ -223,4 +224,39 @@ func TestMokuSendProperties(t *testing.T) {
 			t.Fatal("durable admissions differ from ordered successful sends")
 		}
 	})
+}
+
+// The injected coordinator uses the durable outbox for ordinary terminal events.
+// A full subscriber can coexist with its Chief-only subscription.
+func checkCommitScopes(t *rapid.T, ctx context.Context, r *core.Runtime, chief, history, ordinary string) {
+	t.Helper()
+	var generic, scoped []model.ThreadRecord
+	defer r.OnThreadCommitted(func(record model.ThreadRecord) { generic = append(generic, record) })()
+	defer r.OnMokuThreadCommitted(func(record model.ThreadRecord) { scoped = append(scoped, record) })()
+	for _, id := range rapid.Permutation([]string{ordinary, chief, history}).Draw(t, "commit-order") {
+		generic, scoped = nil, nil
+		if err := r.UpdateThread(ctx, id, func(*model.ThreadRecord) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		committed, err := r.Thread(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(generic) != 1 || !bytes.Equal(raw(generic[0]), raw(committed)) {
+			t.Fatalf("generic subscriber missed committed Thread %s revision %d", id, committed.Revision)
+		}
+		if id != chief {
+			if len(scoped) != 0 {
+				t.Fatalf("Chief subscriber received %s", id)
+			}
+			continue
+		}
+		if len(scoped) != 1 || !bytes.Equal(raw(scoped[0]), raw(committed)) {
+			t.Fatalf("Chief subscriber missed current owner revision %d", committed.Revision)
+		}
+		scoped[0].SessionState[0] ^= 1
+		if !bytes.Equal(generic[0].SessionState, committed.SessionState) {
+			t.Fatal("subscribers share mutable session history")
+		}
+	}
 }
