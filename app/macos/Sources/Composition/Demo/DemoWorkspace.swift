@@ -95,21 +95,71 @@ private struct DemoCatalog {
     }
 }
 
+@MainActor @Observable public final class DemoOverviewSelection {
+    private var directories: [String] = []
+    private var selectedDirectory: String?
+    private var choices: [String: NativeOverviewRailChoice] = [:]
+    private let onInput: () -> Void
+
+    public init(onInput: @escaping () -> Void = {}) { self.onInput = onInput }
+
+    public var directoryID: String? { selectedDirectory ?? directories.first }
+    public func choice(in directory: String) -> NativeOverviewRailChoice? { choices[directory] }
+
+    fileprivate func mount(_ filters: [NativeOverviewFilter]) { directories = filters.map(\.id) }
+
+    fileprivate func selectDirectory(_ id: String) {
+        onInput()
+        if directoryID == id { choices.removeValue(forKey: id) }
+        selectedDirectory = id
+    }
+
+    fileprivate func selectRail(_ choice: NativeOverviewRailChoice, in directory: String) {
+        guard directory == directoryID else { return }
+        onInput()
+        choices[directory] = choice
+    }
+
+    public func stepDirectory(forward: Bool) -> Bool {
+        guard let index = directories.firstIndex(where: { $0 == directoryID }) else { return false }
+        let next = index + (forward ? 1 : -1)
+        if directories.indices.contains(next) { selectDirectory(directories[next]) }
+        return true
+    }
+}
+
 public struct DemoWorkspace: View {
     @State private var catalog = Result { try DemoCatalog() }
     @State private var canvas = NativeOverviewCanvasState()
     @State private var reportSidecards = NativeReportSidecardPresentation()
     @State private var shell = DemoWorkspaceShell()
-    @State private var directoryID: String?
-    @State private var selection: [String: NativeOverviewRailChoice] = [:]
+    @State private var selection: DemoOverviewSelection
     @State private var reading: DemoCatalog.Card?
     @State private var reportExecution: ApplicationExecutionRef?
     @State private var reportExecutionBack: (() -> Void)?
     @State private var sourceFrame: CGRect?
     @Environment(\.colorScheme) private var scheme
-    private let locale = DesktopLocale.system
+    private let locale: DesktopLocale
+    private let demoControls: NativeOverviewChromeInteractions?
+    private let overviewOnly: Bool
 
-    public init() {}
+    public init() {
+        locale = .system
+        demoControls = nil
+        overviewOnly = false
+        _selection = State(initialValue: DemoOverviewSelection())
+    }
+
+    #if OVERVIEW_MOTION_DEMO
+    public init(controls: NativeOverviewChromeInteractions, canvas: NativeOverviewCanvasState,
+                selection: DemoOverviewSelection? = nil) {
+        locale = .english
+        demoControls = controls
+        overviewOnly = selection != nil
+        _selection = State(initialValue: selection ?? DemoOverviewSelection())
+        _canvas = State(initialValue: canvas)
+    }
+    #endif
 
     public var body: some View {
         Group {
@@ -140,7 +190,7 @@ public struct DemoWorkspace: View {
                     reportExecutionBack = nil
                     shell.showOverview()
                 }) {
-                if let folder = catalog.filters.first(where: { $0.id == directoryID }) ?? catalog.filters.first {
+                if let folder = catalog.filters.first(where: { $0.id == selection.directoryID }) ?? catalog.filters.first {
                     overview(catalog, folder: folder)
                 }
             } front: {
@@ -152,6 +202,7 @@ public struct DemoWorkspace: View {
                 onThreadClose: reportExecutionBack ?? closeReader, mode: detail?.thread.observation.isExecutionActive == true ? .running : .idle,
                 running: detail?.thread.observation.isExecutionActive == true, disabled: true,
                 onSend: { _ in throw DemoThread.readOnly }, onCancel: {})
+                .allowsHitTesting(!overviewOnly)
         } settings: {
             if shell.scene.settingsOpen { shell.settingsPage(locale: locale, plugins: catalog.plugins) }
         }
@@ -159,11 +210,14 @@ public struct DemoWorkspace: View {
             NativeWindowNavigationView(action: nil, hidden: reading != nil, suspended: shell.scene.settingsOpen)
         }
         .nativeOverviewWallpaper(in: shell.scene)
-        .onAppear { shell.showOverview() }
+        .onAppear {
+            selection.mount(catalog.filters)
+            shell.showOverview()
+        }
     }
 
     private func overview(_ catalog: DemoCatalog, folder: NativeOverviewFilter) -> some View {
-        let choice = selection[folder.id]
+        let choice = selection.choice(in: folder.id)
         let tag: NativeOverviewFilter? = if case .tag(let tag) = choice { tag } else { nil }
         let cards = catalog.cards.filter { card in
             guard card.scope.string == folder.scope else { return false }
@@ -175,7 +229,9 @@ public struct DemoWorkspace: View {
             }
         }
         let items = cards.map { NativeOverviewItem(id: $0.id, columns: $0.footprint.columns, rows: $0.footprint.rows) }
-        return GeometryReader { geometry in
+        let choices = folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)]
+        let openSettings: (() -> Void)? = overviewOnly ? nil : { shell.openSettings() }
+        let board = GeometryReader { geometry in
             let viewport = NativeOverviewWorkspaceView.viewport(in: geometry.size, hasFilters: true, hasDock: true)
             NativeOverviewCanvas(items: items, sceneKey: folder.id + (choice?.id ?? ""), state: canvas,
                 selectionID: tag?.id ?? folder.id, toolbarBottom: viewport.toolbarBottom,
@@ -187,6 +243,7 @@ public struct DemoWorkspace: View {
                     cardView(card).nativeNumberTarget(.overview, id: item.id, title: card.title,
                         available: { canvas.allowsActivation(cardID: item.id) }) { open(card) }
                         .environment(\.threadCardNativeDecorationsEnabled, true)
+                        .allowsHitTesting(!overviewOnly)
                 }
             }
             .overlay {
@@ -195,31 +252,27 @@ public struct DemoWorkspace: View {
                 }
             }
             .overlay(alignment: .leading) {
-                NativeOverviewChrome.rail(choices: folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)],
+                NativeOverviewChrome.rail(choices: choices,
                     selectedID: choice?.id, viewportWidth: geometry.size.width, strings: .init(locale: locale),
-                    onSelect: { selection[folder.id] = $0 }, onClearUnread: { _ in })
+                    onSelect: { selection.selectRail($0, in: folder.id) }, onClearUnread: { _ in }, interactions: demoControls)
                     .opacity(reading == nil ? 1 : 0)
             }
             .overlay(alignment: .top) {
                 NativeOverviewChrome(filters: catalog.filters, viewportHeight: geometry.size.height,
                     selectedTag: tag?.tag ?? folder.tag, selectedScope: folder.scope, selectedKind: tag == nil ? .directory : .semantic,
                     strings: .init(locale: locale), onTagChange: { next in
-                        guard let next else { return }
-                        if next.id == folder.id { selection.removeValue(forKey: next.id) }
-                        directoryID = next.id
-                    }, onSettings: shell.openSettings)
+                        if let next { selection.selectDirectory(next.id) }
+                    }, onSettings: openSettings, interactions: demoControls)
                     .opacity(reading == nil ? 1 : 0)
             }
         }
-        .nativeVimCommands(.overview, active: reading == nil && !shell.scene.inputOpen) { command in
+        return board.nativeVimCommands(.overview, active: reading == nil && !shell.scene.inputOpen) { command in
             switch command {
             case .top(let direction):
-                guard let i = catalog.filters.firstIndex(where: { $0.id == folder.id }) else { return false }
-                if catalog.filters.indices.contains(i + direction) { directoryID = catalog.filters[i + direction].id }
+                return selection.stepDirectory(forward: direction > 0)
             case .filter(let direction):
-                let choices = folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)]
                 let i = (choices.firstIndex { $0.id == choice?.id } ?? (direction > 0 ? -1 : 0)) + direction
-                if choices.indices.contains(i) { selection[folder.id] = choices[i] }
+                if choices.indices.contains(i) { selection.selectRail(choices[i], in: folder.id) }
             case .pan(let direction):
                 canvas.camera.scroll(by: Double(direction) * canvas.cardRegionInWindow.width * 0.8)
             default: return false

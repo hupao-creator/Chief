@@ -116,7 +116,27 @@ struct OverviewCardFrame<Content: View>: View {
         self.content = content()
     }
 
+    #if OVERVIEW_MOTION_DEMO
+    @Environment(\.overviewDemoTimeline) private var demoTimeline
+    #endif
+
     var body: some View {
+        #if OVERVIEW_MOTION_DEMO
+        if demoTimeline { sampled } else { composited }
+        #else
+        composited
+        #endif
+    }
+
+    @ViewBuilder private var composited: some View {
+        if let motion, motion.layoutSize == nil {
+            sampled
+        } else {
+            OverviewCompositedFrame(pose: pose, motion: motion, visible: visible, content: content)
+        }
+    }
+
+    private var sampled: some View {
         TimelineView(.animation(paused: motion == nil || !visible)) { context in
             let current = motion?.sample(at: OverviewCardTickClock.shared.time(for: context.date)) ?? pose
             let size = motion?.layoutSize ?? current.frame.size
@@ -134,3 +154,15 @@ struct OverviewCardFrame<Content: View>: View {
 extension NativeOverviewPlacement {
     var cardFrame: CGRect { cardFrame(using: .standard) }
 }
+
+#if OVERVIEW_MOTION_DEMO
+private enum OverviewDemoTimelineKey: EnvironmentKey {
+    static let defaultValue = false
+}
+public extension EnvironmentValues {
+    var overviewDemoTimeline: Bool {
+        get { self[OverviewDemoTimelineKey.self] }
+        set { self[OverviewDemoTimelineKey.self] = newValue }
+    }
+}
+#endif
