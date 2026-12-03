@@ -112,7 +112,7 @@ private struct OverviewRailButton: View {
                     .frame(width: expanded ? width : diameter, alignment: .leading)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(OverviewRailGlyphStyle())
             .overviewTagAnchor(id)
             .padding(.top, badgeRise)
             .contentShape(.accessibility, Rectangle())
@@ -136,6 +136,12 @@ private struct OverviewRailButton: View {
             reserveExpandedWidth = false
         }
     }
+}
+
+// The reading backdrop fades the whole rail. Closing keyboard and AX input
+// must not apply a second disabled-state fade to the glyph.
+private struct OverviewRailGlyphStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 // Canvas labels can lie over white even in Dark Mode. Keep the edge centered

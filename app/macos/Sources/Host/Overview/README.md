@@ -345,6 +345,8 @@ their resting positions together, traveling 16pt inward from the left and top
 over the duration of the panel return. Their [live control hosts](NativeOverviewChromeTravel.swift)
 submit layer translations with the retained parent’s media start and timing curve.
 Each host admits pointer input over the controls and leaves the canvas exposed in the gaps.
+The retained parent supplies the fade for both groups while reading closes input.
+The rail’s keyboard button preserves the glyph’s intensity throughout that fade.
 They regain input and accessibility when Overview owns the route. Reopening the
 reader during return withdraws both groups from their current positions.
 [Native Report return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
