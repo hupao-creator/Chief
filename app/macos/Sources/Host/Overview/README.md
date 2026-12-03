@@ -218,18 +218,21 @@ workspace card leaves, the Dock's landing composer takes input immediately
 while the empty canvas layout finishes the card's exit. The [Settings factory
 reset](../Settings/README.md) returns to first-time setup after restart.
 
-Card motion starts, interruption samples and display samples all use
-`ProcessInfo.systemUptime`. A MainActor clock shares one uptime sample for each
-exact SwiftUI timeline date across the shell and semantic planes. Dates are only
-tick identifiers, so wall-clock drift or adjustments cannot accumulate into the
-motion's elapsed time. The clock retains the 64 most recent distinct ticks.
+For fixed-layout card content, each camera plane hosts its card in an
+[AppKit carrier](NativeOverviewCompositedFrame.swift). The carrier covers the
+union of the start and end frames and retains the content at its layout size.
+After layout acknowledgement, both planes submit the canvas's transform and
+opacity curve to Core Animation. The canvas supplies the same monotonic start
+and delay to both planes and reprojects interrupted poses into the newly
+installed camera. Each carrier converts that start into its layer's time.
+A crossing of the 1% visibility threshold updates the carrier's accessibility
+state. Interaction returns when the canvas settles.
 
-The spatial frame builds its content when receiving new inputs and reuses that
-view value across animation ticks. Ticks only sample the pose and apply its
-geometry, opacity and accessibility state; they do not rerun the shell/semantic
-content builder. New card inputs still replace the value without changing its
-mounted identity, and child state, Observation and environment updates remain
-live.
+A motion that requests live content resizing uses the [sampled spatial
+frame](NativeOverviewCardMotion.swift). Its shell and semantic views share
+one uptime sample per exact SwiftUI timeline date. The
+[native comparison](../../../../../demos/overview-card-comparison/README.md)
+also exposes this driver for fixed-layout cards in the comparison build.
 
 [NativeOverviewStageCoordinator](NativeOverviewStageCoordinator.swift) serializes card spatial motion with Moku.
 
