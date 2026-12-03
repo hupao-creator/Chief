@@ -201,6 +201,12 @@ public struct InteractionQuestionField: View {
                     answers.closeOther(question)
                 }
             }
+            .onKeyPress(.escape) {
+                guard other && style != .form && !interactionDisabled else { return .ignored }
+                answers.closeOther(question)
+                editorFocused = false
+                return .handled
+            }
     }
 
     @ViewBuilder private func editorControl(other: Bool) -> some View {

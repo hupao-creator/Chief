@@ -64,7 +64,11 @@ See the [native full-screen replay](../../../../../tools/e2e/README.md#workspace
 
 Current Report panels keep those controls visible while the HTML document
 scrolls, with document clearance owned by the panel Close. There is no full-window navigation portal or capsule-expansion replay.
-WebKit owns document keyboard input, including native editing in closed Shadow DOM. The View menu provides Overview navigation.
+WebKit retains Option-Left
+for native word movement, including editors hidden inside closed Shadow DOM.
+Escape stays with native form inputs, actual editable elements in the composed
+event path, and open HTML dialogs before the document's back action is considered.
+The Overview command remains available as the global return shortcut.
 In a Report panel, main-frame HTTP(S) link clicks and new-window HTTP(S) GET
 links open a separate browser card, leaving the Report mounted with its reading
 position. The card shares Agent Browser navigation chrome, WebKit URL/download
@@ -73,7 +77,8 @@ annotation controls, drafts or execution-send capability. Its partition belongs
 to the reading visit. Closing folds the retained page; the Browser launcher
 reopens it. Wide workspaces initially split Report and Browser equally, subject
 to the shared minimum widths, and allow resizing with the shared divider. Narrow
-workspaces stack the two panels. The Browser launcher folds the linked page.
+workspaces stack the two panels. Escape from the Report or linked webpage folds an open card
+before closing the Report; editable elements and dialogs retain key priority.
 Same-document anchors (including HTTP pages) and non-link navigations retain WebKit behavior.
 The linked Browser opens with the same `NativeSidecardFold` aperture and
 launcher travel as Agent Execution/Browser and Report related executions:
@@ -133,18 +138,23 @@ before admitting Moku input and Sidecards. Markdown draws in full once parsed
 and the panel is admitted. Nested history, including an empty/error page, holds
 content readiness until its own travel finishes. Report admits its auxiliary
 card after primary travel and a committed folded layout. See the
-[admission contract](../../../../../design/reading.md).
+[admission contract](../../../../../design/reading.md). No panel-scale or WebKit Escape assertion replay is configured in this tree.
 
 Direct execution requests enter through Report/application `openExecution`,
 explicit `openThread` reading targets, or Talk `openTalkExecution`. All four
 Harnesses forward these requests to the shared conversation reader. The requested
 document owns the route's entry Back action, independently of start/result scroll
 position, current/history mode, or whether a newer execution already exists.
-Back (including the unavailable page's close action) exits through
+Back (including Escape and the unavailable page's close action) exits through
 the Host's return action without inventing a visit to the current document.
 Explicit TOC navigation relinquishes that entry ownership, even when reselecting
 the same historical row; Back then restores the current document before leaving.
 A new request, including a repeated link, starts a fresh entry visit.
+The mounted active history document handles Escape in its own window even if
+result positioning leaves no SwiftUI focus target. Focus outside its viewport,
+editing, IME composition, native menus and visible child windows that can take
+keyboard focus retain priority. Hidden or transitioning documents cannot consume
+another page's Escape.
 
 Talk links from the notification and conversation share the typed `ApplicationExecutionLink` parser and `openTalkExecution` action. The host handles these URLs inside the workspace.
 This entry admits public ordinary threads, including archived and
@@ -175,11 +185,13 @@ remaining handles.
 
 Agent and Report readers use a panel-owned Close rather than a Back control beside the
 traffic lights. A Report opened from the member grid uses a panel-owned Back
-arrow in that seat and returns to the same grid. An Agent opened from a Talk link uses Close in that seat. Agent history executions have no dedicated upper-left Back button,
+arrow in that seat and returns to the same grid. An Agent opened from a Talk link uses Close in that seat. Escape in the cited document returns to Overview. Agent history executions have no dedicated upper-left Back button,
 including when the shared history document has no navigation host. History retains
-TOC navigation and its close action with the existing route-visit fence.
+TOC navigation, Escape and its close action with the existing route-visit fence.
 Other application navigation retains its own window-navigation behavior.
-Report panel HTML keeps its native editing and dialogs. Scrolling leaves the traffic lights in place. Opening an application from an
+Report panel HTML keeps its trusted
+DOM Escape/editing/dialog handling without installing the scroll-driven window
+navigation portal; scrolling never moves the traffic lights. Opening an application from an
 Agent still restores that Agent and its reading target on Close. Overview entry
 remembers the actual source card, and refreshes
 its return frame after resize. These routes share panel margins, source-frame
@@ -206,6 +218,11 @@ Moku, remain above it. The backdrop is inactive during reading motion or coverin
 Moku interactions, and native sheets/popovers keep their dismissing press.
 Outside dismissal uses the panel's existing Close route: an application opened
 from an Agent returns to that Agent rather than dropping its reading target.
+Escape in the current Agent document has the same native fallback as history;
+nested history and Sidecards retain their existing cancellation order.
+Application panel chrome also accepts Escape while loaded WebKit content keeps
+its trusted DOM editor/dialog handling. Native editors, IME, menus, sheets,
+popovers and sibling Moku focus take precedence over reading cancellation.
 
 Snapshot rehydration, disconnection and appearance changes stop reading motion
 with `finishingClose: true`: an already accepted Close completes its current
@@ -246,7 +263,11 @@ controls, and supplies the Report launcher's seat in its local coordinates.
 Both cards share one active/pending selection: opening either replaces the
 other, including the related list. Close and replacement win over delayed
 admission; document revisions, retries, covering and departure retire old work.
-The related list is the default Report view. Back to related executions restores the list. Folding
+`NativeReadingAuxiliaryBackKey` forwards the current auxiliary Back action upward;
+native and HTML Escape fold a linked browser or return from an opened execution
+to references before closing the Report. The related list is part of its default
+view: with no execution open, Escape closes the Report directly, including while
+the list is pending admission or after reopening it through its launcher. Folding
 the list remains an explicit launcher action. A pending related card with a
 retained execution still cancels before opening and restores launcher focus.
 The auxiliary action exists only for an active/pending related card with a
@@ -262,7 +283,8 @@ for readiness and cancellation boundaries.
 
 An expanded referenced execution lends its exact identity and destination column
 to the resident composer. Returning to references, folding, replacing it with a
-Browser, covering or leaving revokes that input target. Accepted input selects the resulting
+Browser, covering or leaving revokes that input target. Editor Escape uses the
+same auxiliary Back action as the reader. Accepted input selects the resulting
 exact execution in the same Report sidecard only while the same Report/composer
 and sidecard-selection visit still owns navigation. Catalog publication may
 arrive after the command receipt; the Report route and HTML remain mounted.

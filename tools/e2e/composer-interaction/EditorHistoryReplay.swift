@@ -55,6 +55,8 @@ import SwiftUI
             input.string == text && draft.text == text
         }
     }
+    let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+        context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
     edit("ORIGINAL")
     try checkpoint("typed", "ORIGINAL")
     input.setSelectedRange(.init(location: 2, length: 3))
@@ -66,8 +68,8 @@ import SwiftUI
     try checkpoint("ordinary undo", "")
     try await action("redo", expecting: "ORIGINAL")
     try checkpoint("ordinary redo", "ORIGINAL")
-    try await pressReplaySend(in: panel)
-    try await awaitState("Send did not open the pending send") { receipt != nil }
+    input.keyDown(with: enter)
+    try await awaitState("Return did not open the pending send") { receipt != nil }
     receipt?.resume()
     receipt = nil
     try await awaitState("Accepted draft did not settle") { !draft.submitting && input.string.isEmpty }
@@ -80,8 +82,8 @@ import SwiftUI
     try await action("redo", expecting: "NEXT🙂")
     try checkpoint("successor redo", "NEXT🙂")
 
-    try await pressReplaySend(in: panel)
-    try await awaitState("Second Send did not start the rejected send") { receipt != nil }
+    input.keyDown(with: enter)
+    try await awaitState("Second Return did not start the rejected send") { receipt != nil }
     let missing = NSRange(location: NSNotFound, length: 0)
     for marked in ["n", "ni", "ni'hao"] {
         input.setMarkedText(marked, selectedRange: .init(location: marked.utf16.count, length: 0), replacementRange: missing)
@@ -106,7 +108,7 @@ import SwiftUI
     // A second live writer can update chips or replace the same UTF-16 body.
     // Their distinct edit identities determine which native history survives.
     for replaceBody in [false, true] {
-        try await pressReplaySend(in: panel)
+        input.keyDown(with: enter)
         try await awaitState("Peer case did not start a send") { receipt != nil }
         edit("same text")
         guard let localID = try store.load()?.contents.textEditID else { throw NSError(domain: "Missing local body revision", code: 1) }

@@ -50,7 +50,7 @@ struct DemoReport {
         let document = ApplicationIsolatedHTML { html, failure in
             NativeApplicationHTMLSurface(source: html, thread: entry.ref, theme: theme, suppressed: false, locale: locale,
                 readDocument: { _ in .init(html: JSONText(story.document), contentRevision: "brief-1") },
-                openExternal: { _ in throw DemoThread.readOnly }, onBack: {},
+                openExternal: { _ in throw DemoThread.readOnly }, onBack: {}, onSettings: {},
                 onNativeNavigationChange: { _ in }, onFailure: failure)
                 .environment(\.nativeApplicationReadingPanel, true)
         }

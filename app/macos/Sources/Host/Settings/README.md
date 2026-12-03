@@ -167,7 +167,7 @@ Super Thread covers and card text keep
 their normal contrast beneath the animated workspace blur and shade, including
 the clear frames before expansion and at the end of the return.
 The [populated Overview replay](../../../../../tools/e2e/README.md#settings-over-a-populated-overview)
-checks these frames in both directions. Close and backdrop click share
+checks these frames in both directions. Close, Escape and backdrop click share
 `NativeSettingsNavigation`'s draft gate; backdrop clicks never reach Overview.
 Native menus and IME retain their Escape priority. The composer retains its draft beneath Settings.
 Incoming messages and interventions cannot replace Settings. On release, a
@@ -190,7 +190,7 @@ keeps its own SwiftUI blur and shade. The [mounted window replay](../../../../..
 samples the advancing shell during a real main-thread hold. Its return recordings
 check the shell, both eyes and the modal handoff against the Bar before opening.
 
-The Settings menu item is enabled only for a loaded Overview. Direct
+The application menu and Cmd+, are enabled only for a loaded Overview. Direct
 presentation and semantic requests enforce the same boundary; reading and initial connection/recovery pages cannot open Settings or implicitly
 navigate to Overview. A previously loaded Overview can open Settings while
 disconnected.
@@ -204,7 +204,7 @@ completion, reconnect, explicit retry and saves from other sections exclude thes
 unaccepted role edits. Other application settings and onboarding retain their
 existing persistence behavior.
 
-Close, backdrop and semantic navigation accept the three roles in one
+Close, Escape, backdrop and semantic navigation accept the three roles in one
 settings snapshot. Quit also accepts and awaits that snapshot before teardown.
 Invalid guidance, active IME composition or incomplete active model choices block
 closing and keep the editor available. Plugin-local incomplete profiles and Claude
@@ -391,7 +391,8 @@ immediately. A mounted global editor keeps a settled failure available for
 retry across visits. Thread editors retain their activation refresh. OpenCode execution editors await model availability filtering on the original read or an explicit retry. Ordinary Thread settings can present the early native list and reread while filtering finishes. The shared Agent configuration loading notice uses the compact skillet beside its localized text for every Harness and the Chief roster.
 
 AppKit owns the system select's menu tracking, keyboard navigation and cancellation.
-Embedded popovers handle selection, focus and cancellation within their own controls.
+Settings keeps its existing page Escape handler; embedded model popovers retain
+`NativeSettingsEscapeCancelling` for document-level navigation.
 
 The production [onboarding panel](../Onboarding/README.md) and Settings mount
 the same `NativeRoleConfigurationPanel`, map, Harness fields and typed application
