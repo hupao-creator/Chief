@@ -254,7 +254,7 @@ public struct NativeMokuDock: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if displayedMessage == message { failureContentHeight = $0 } }
         } else if let dispatch = message.dispatch {
-            NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch), exchangesInBar: true)
+            NativeMokuDispatchContent(dispatch: dispatch, harness: dispatchHarness(dispatch))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 32)
                 .clipped()
@@ -578,9 +578,6 @@ public struct NativeMokuDock: View {
             .onPreferenceChange(NativeSettingsPreferredHeightKey.self) { height in
                 settingsPreferredHeight = max(900, ceil(height))
             }
-            .onPreferenceChange(NativeMokuConversationHeightKey.self) { height in
-                if !state.settingsOpen { conversationContentHeight = min(height, maximumConversationHeight) }
-            }
             .onPreferenceChange(NativeSettingsHeaderScrollKey.self) { offset in
                 settingsHeaderScroll = offset
             }
@@ -780,7 +777,7 @@ public struct NativeMokuDock: View {
             if !state.dockCovered, interaction == nil, threadID == nil, !state.readingPanelVisible,
                let presentation, let source = NativeMokuSceneState.ConversationSource(presentation.workspace) {
                 NativeMokuConversationReader(state: state, presentation: presentation, source: source, draft: draft,
-                    limit: readerLimit, contentHeight: conversationContentHeight, rowHeight: rowHeight,
+                    limit: readerLimit, contentHeight: $conversationContentHeight, rowHeight: rowHeight,
                     scrollerStyle: talkScrollbarStyle,
                     prepareWhileIdle: canPrepareHistory && composerMounted,
                     visible: conversationVisible)

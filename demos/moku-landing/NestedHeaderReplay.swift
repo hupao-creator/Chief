@@ -326,7 +326,6 @@ private final class WheelSample: NSEvent {
         struct Fixture: Decodable {
             let messages: [String]
             let attachment: String
-            let dispatchConfiguration: String?
             let draft: String
         }
         let profile = workspace.client.storageDirectory
@@ -370,6 +369,10 @@ private final class WheelSample: NSEvent {
             let point = window.convertFromBacking(CGRect(x: floor(pixel.minX) + 0.5, y: floor(pixel.minY) + 0.5, width: 0, height: 0)).origin
             try await postClick(window, at: point, secondary: true)
             try await wait("Right-click did not open conversation") { scene.conversationOpen && scene.inputOpen }
+        }
+        func dismissHistory() async throws {
+            try await postClick(window, at: monitor.windowPoint(CGPoint(x: 45, y: 85)))
+            try await wait("Outside click did not close the conversation") { !scene.conversationOpen && !scene.inputOpen }
         }
         func spokenRows() -> [String] {
             conversationElements(in: window).filter { $0.id == "moku-conversation-message" }.map { $0.label.isEmpty ? $0.value : $0.label }
@@ -425,13 +428,11 @@ private final class WheelSample: NSEvent {
             try await capture(window, to: evidence.appending(path: "failure-resent.png"))
             return
         }
-        var expected = fixture.messages.enumerated().map { index, text in
+        let expected = fixture.messages.enumerated().map { index, text in
             (index == 0 || index == 2 ? workspace.locale.text("你, ", "You, ") : "Chief, ") + text + (index == 2 ? ", " + fixture.attachment : "")
         }
-        guard let configuration = fixture.dispatchConfiguration else { throw ReplayError("Missing dispatch configuration") }
-        expected.insert("Chief, " + workspace.locale.text("Thread 已启动", "Thread started") + ", " + configuration, at: 1)
         try await openHistory()
-        let initial = restart ? expected : Array(expected.prefix(3))
+        let initial = restart ? expected : Array(expected.prefix(2))
         try await wait("Expected \(initial.count) messages on opening, found \(labels())") { labels() == initial }
         guard let field = descendant(NSTextView.self, in: content, matching: { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor })
             else { throw ReplayError("Missing native composer") }
@@ -519,8 +520,7 @@ private final class WheelSample: NSEvent {
             let rejectedEyeOffset = try await checkEyes("above the send error")
             try JSONEncoder().encode(["error": rejection, "draft": field.string]).write(to: evidence.appending(path: "rejected-send.json"))
             try FileManager.default.moveItem(at: held, to: bytes)
-            try click(window, at: CGPoint(x: window.frame.width / 2, y: window.frame.height - 8))
-            try await wait("Panel did not dismiss") { !scene.conversationOpen && !scene.inputOpen }
+            try await dismissHistory()
             guard let dock = descendant(MokuHorizontalTravelView.self, in: content) else { throw ReplayError("Missing Dock host") }
             try await focusReplayWindow(window)
             var eyes = CGRect.null
@@ -618,13 +618,12 @@ private final class WheelSample: NSEvent {
                 throw ReplayError("The native composer could not stage its attachment: \(presentation.dockDraft.error ?? "missing attachment")")
             }
             try await pressReplaySend(in: window)
-            try await wait("Expected the admitted message and Talk after Return, found \(labels())") {
+            try await wait("Expected the admitted message and Talk after Send, found \(labels())") {
                 labels() == expected && field.string.isEmpty && scene.conversationOpen
             }
             field.insertText(fixture.draft, replacementRange: field.selectedRange())
             try await wait("Next draft missing") { presentation.dockDraft.text == fixture.draft }
-            try await postClick(window, at: monitor.windowPoint(CGPoint(x: 45, y: 85)))
-            try await wait("Outside click did not close the panel") { !scene.conversationOpen }
+            try await dismissHistory()
             try await Task.sleep(for: .milliseconds(650))
             try await openHistory()
             try await wait("Reopened history differs") { labels() == expected }
@@ -670,8 +669,8 @@ private final class WheelSample: NSEvent {
             return ["windowWidth": bounds.width, "windowHeight": bounds.height, "panelHeight": shell.height,
                     "topMargin": bounds.maxY - shell.maxY, "bottomMargin": shell.minY - bounds.minY,
                     "documentHeight": timeline.documentView?.bounds.height ?? 0,
-                    "listHeight": list.height, "editorHeight": editorFrame.height, "attachmentBubbleHeight": rows[3].height,
-                    "speakerChangeGap": rows[3].minY - rows[4].maxY, "sameSpeakerGap": rows[4].minY - rows[5].maxY,
+                    "listHeight": list.height, "editorHeight": editorFrame.height, "attachmentBubbleHeight": rows[2].height,
+                    "speakerChangeGap": rows[2].minY - rows[3].maxY, "sameSpeakerGap": rows[3].minY - rows[4].maxY,
                     "distanceFromEnd": max(0, distanceFromEnd)]
         }
         observed["regular"] = try measure()
@@ -704,8 +703,7 @@ private final class WheelSample: NSEvent {
             throw ReplayError("History did not scroll independently of the multiline editor")
         }
         editor.insertText(fixture.draft, replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
-        try click(window, at: CGPoint(x: window.frame.width / 2, y: window.frame.height - 8))
-        try await wait("Outside click did not close the headerless conversation") { !scene.conversationOpen }
+        try await dismissHistory()
         guard presentation.dockDraft.text == fixture.draft else { throw ReplayError("Outside dismissal discarded the draft") }
         try JSONSerialization.data(withJSONObject: observed, options: [.prettyPrinted, .sortedKeys])
             .write(to: evidence.appending(path: "conversation-" + stage + ".json"))
@@ -1556,13 +1554,19 @@ private final class WheelSample: NSEvent {
                      "role": .text(user ? "user" : "chief")])
         }
         let rows = [row("Can we finish this tomorrow?", -120, user: true), row("One more thing.", -60, user: true),
-                    row("I saved the notes.", 60, user: false), row("Ready to continue?", 959, user: false),
+                    row("Thread started", 60, user: false), row("Ready to continue?", 959, user: false),
                     row("Let’s send them.", 1859, user: true)]
         try cache.saveContent(.object(["messages": .array(rows), "before": .text("message--120")]),
                               thread: "moku", scope: .mokuConversation(before: nil))
+        let dispatch: JSONValue = .object(["id": .text("dispatch"), "role": .text("chief"), "text": .text("Thread started"),
+            "createdAt": .integer((midnight - 1800) * 1000),
+            "dispatch": .object(["target": .object(["codex": .object([:])]), "startedThreadId": .text("child")]),
+            "targetReceipts": .array([.object(["receiptId": .text("create/0"), "status": .text("accepted"), "threadId": .text("child")])])])
+        try cache.saveContent(.object(["messages": .array([dispatch]), "before": .text("dispatch")]),
+                              thread: "moku", scope: .mokuConversation(before: "message--120"))
         let earlier = (1...20).map { index in row("Earlier plan \(index)", -7200 + index * 60, user: false) }
         try cache.saveContent(.object(["messages": .array(earlier)]),
-                              thread: "moku", scope: .mokuConversation(before: "message--120"))
+                              thread: "moku", scope: .mokuConversation(before: "dispatch"))
     }
 
     private func talkLinks(_ window: NSWindow, directory: URL, authority: UUID) async throws {
@@ -2063,26 +2067,39 @@ private final class WheelSample: NSEvent {
         try await postScroll(window, barPoint, y: 40, phase: nil, momentum: .begin)
         try await postScroll(window, barPoint, y: 0, phase: nil, momentum: .end)
         guard !scene.conversationOpen, wholeFolderSelected else { throw ReplayError("Upward Bar swipe took action") }
-        try await postClick(window, at: barPoint, secondary: true)
-        guard scene.conversationOpen, scene.inputOpen,
-              wholeFolderSelected, camera.scrollOffset == startOffset else {
-            throw ReplayError("The Bar right-click did not open the conversation directly")
+        let eyes = window.convertFromScreen(try filterButton("moku-open-input", in: window).frame)
+        try await postClick(window, at: center(eyes), secondary: true)
+        guard scene.conversationOpen, wholeFolderSelected, camera.scrollOffset == startOffset else {
+            throw ReplayError("Right-click at \(eyes) left visit=\(scene.conversationOpen), folder=\(wholeFolderSelected), offset=\(camera.scrollOffset)/\(startOffset)")
         }
+        try await wait("The cached conversation did not present its editor", timeout: .seconds(3)) { scene.inputOpen }
         try await Task.sleep(for: .milliseconds(650))
         let page = conversationElements(in: window)
         let periods = page.filter { $0.id == "moku-conversation-period" }
-        guard let shell = page.first(where: { $0.id == "moku-capsule" })?.frame, periods.count == 3,
+        guard page.contains(where: { $0.id == "moku-conversation-message" && ($0.label + $0.value).contains(", Thread started — ") }),
+              let shell = page.first(where: { $0.id == "moku-capsule" })?.frame, periods.count == 3,
               periods.allSatisfy({ abs($0.frame.midX - shell.midX) < 1.5 }),
               page.filter({ $0.id == "moku-conversation-message" }).allSatisfy({
                   $0.frame.minX >= shell.minX + 10 && $0.frame.maxX <= shell.maxX - 10
               }) else { throw ReplayError("Messages or date headings did not fit the capsule: \(page)") }
         try await capture(window, to: directory.appending(path: "conversation-periods.png"))
         var readingOffsets = [CGFloat]()
-        for (button, message) in [("moku-conversation-earlier", "Earlier plan 20"), ("moku-conversation-newer", "Let’s send them.")] {
+        let earlier = "moku-conversation-earlier", newer = "moku-conversation-newer"
+        let visits: [(String, String?)] = [(earlier, nil), (earlier, "Earlier plan 20"), (newer, nil), (newer, "Let’s send them.")]
+        for (button, message) in visits {
             guard let pageButton = conversationElements(in: window).first(where: {
                 $0.role == "AXButton" && $0.id == button
             }) else { throw ReplayError("Missing \(button) in the conversation timeline") }
             try await postClick(window, at: window.convertPoint(fromScreen: CGPoint(x: pageButton.frame.midX, y: pageButton.frame.midY)))
+            guard let message else {
+                try await wait("A task creation page must expose both paging buttons and no bubbles", timeout: .seconds(3)) {
+                    let ids = Set(conversationElements(in: window).map(\.id))
+                    return ids.contains(earlier) && ids.contains(newer) && ids.isDisjoint(with: [
+                        "moku-conversation-message", "moku-conversation-period", "moku-target-receipt"
+                    ])
+                }
+                continue
+            }
             let pageDeadline = ContinuousClock.now + .seconds(3)
             while !conversationElements(in: window).contains(where: {
                 $0.id == "moku-conversation-message" && ($0.label + $0.value).contains(", " + message + " — ")
@@ -2090,7 +2107,7 @@ private final class WheelSample: NSEvent {
                 guard ContinuousClock.now < pageDeadline else { throw ReplayError("Could not read \(message) via \(button)") }
                 try await Task.sleep(for: .milliseconds(40))
             }
-            if button == "moku-conversation-earlier" {
+            if button == earlier {
                 let point = monitor.windowPoint(center(scene.capsuleFrame))
                 let timeline = try await conversationScroller(in: content, at: point)
                 let bottom = timeline.contentView.bounds.minY
