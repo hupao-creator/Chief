@@ -158,22 +158,24 @@ extension ReportFollowup {
             destination = end.minX - 8
             strip = window.convertFromScreen(candidate.accessibilityFrame())
             handle = candidate
-            return abs(strip.width - 6) <= 0.5 && strip.midX > min(startingX, destination) + 15
-                && strip.midX < max(startingX, destination) - 15
+            let remaining = abs(strip.midX - destination)
+            return abs(strip.width - 6) <= 0.5 && remaining > 15 && remaining < abs(startingX - destination) / 4
         }
         guard let handle else { throw PluginContractError("Missing Browser divider") }
         func hit(_ x: CGFloat) -> NSView? {
             let point = CGPoint(x: x, y: strip.midY)
             return root.hitTest(root.superview?.convert(point, from: nil) ?? point)
         }
-        let press = strip.midX
-        let inner = [-2.0, 2.0].map { hit(press + $0) === handle }
-        let outer = [-4.0, 4.0].map { hit(press + $0) === handle }
+        func center() -> CGFloat { window.convertFromScreen(handle.accessibilityFrame()).midX }
+        // AX and hit testing sample a live edge. Give every input probe its
+        // own current reference, including the press after the four root walks.
+        let inner = [-2.0, 2.0].map { hit(center() + $0) === handle }
+        let outer = [-4.0, 4.0].map { hit(center() + $0) === handle }
         let documentHit = hit(destination)
         guard inner.allSatisfy({ $0 }), !outer.contains(true),
               documentHit === document || documentHit?.isDescendant(of: document) == true else {
             let target = documentHit.map { String(describing: type(of: $0)) } ?? "nil"
-            throw PluginContractError("Divider at \(press) had inner hits \(inner), outer hits \(outer), "
+            throw PluginContractError("Divider from \(strip.midX) to \(center()) had inner hits \(inner), outer hits \(outer), "
                 + "and \(target) at the document point \(destination)")
         }
         func send(_ type: NSEvent.EventType, x: CGFloat) throws {
@@ -184,6 +186,7 @@ extension ReportFollowup {
             }
             window.sendEvent(event)
         }
+        let press = center()
         try send(.leftMouseDown, x: press)
         try send(.leftMouseDragged, x: press - 12)
         try send(.leftMouseUp, x: press - 12)

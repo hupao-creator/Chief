@@ -1570,11 +1570,11 @@ their own sequencing policies. External pages keep their
 authored animations. No web content, native suppression, focus, media or navigation
 policy is changed to force content to appear before it is ready.
 
-Code review
-can establish shared interpolation and transaction ownership, but cannot certify
-rendered frame pacing, WebKit mask composition or rapid reversal appearance on a
-WindowServer. Wide/stacked openings, switches, first-link/reopen,
-resize and close/reversal still need visual acceptance when that scope is allowed.
+The [mounted Report replay](../../../../../demos/moku-panel-transition/README.md#report-sidecard-folds)
+exercises a wide workspace, the first Browser link, the moving divider and a
+rapid reversal initiated after a main-thread hold. It measures the outside
+edge of the sidecard in the window recording. Stacked layouts and system-wide
+pointer routing require separate visual coverage.
 
 Report commits its initial folded layout through `NativeReadingEntranceStage`
 after primary reading travel. Document and execution readiness govern content
@@ -1644,8 +1644,10 @@ untransformed reader and lets the partially revealed Overview backdrop fade
 back out. Its native host stays drawable until that reversal finishes. A new
 transition supersedes the pending freeze. The [Overview filters](../../Host/Overview/README.md#tags-and-filter-transitions)
 share this return and reversal clock. Route unmount retires the hosting content. There is one live reader per surface, without a bitmap copy.
-No native carrier-return correctness replay is configured for this surface path. See [Report Close](../../../../../design/reading.md)
-for the native-host return and ownership contract.
+The [Overview return replay](../../../../../demos/moku-panel-transition/README.md#overview-filters-on-report-close)
+exercises the Report Close control and reopening during the return. It measures
+the two filters and checks input ownership. The [Report Close contract](../../../../../design/reading.md)
+describes the reader carriers and their ownership.
 
 `NativeRelatedExecutionEntrance` owns Report referenced-reader admission. It
 reuses `NativeReadingContentPreparation` to wait for real row content and native
