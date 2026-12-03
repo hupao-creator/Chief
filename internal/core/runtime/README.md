@@ -88,6 +88,16 @@ replacement Chief. General subscribers receive all committed Thread roles.
 Each matching subscriber receives its own observation, native state, settings,
 metadata and transcript bytes.
 
+### Repeated Harness snapshots
+
+`SessionState.Commit` checks the session owner and execution transition inside
+the serialized writer. An exact retry acknowledges the existing durable version
+when the native JSON bytes, projected observation and requested cancellation
+identity already match. Public Threads and private sessions keep their revision
+and modification time in that case. A changed transcript is persisted even when
+it projects to the same public execution status. Native admission also persists
+a newly reserved cancellation identity before returning.
+
 Interaction replies claim their execution/interaction identity durably before
 native I/O. Only an explicit adapter guarantee that no I/O began releases that
 claim; an uncertain acknowledgement never permits duplicate submission. Public

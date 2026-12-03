@@ -53,7 +53,7 @@ func TestRemoveWorktreeProperties(t *testing.T) {
 			return strings.TrimSuffix(string(out), "\n")
 		}
 		write := func(path, value string) { check(os.WriteFile(path, []byte(value), 0600)) }
-		repo := filepath.Join(tmp, "repo")
+		repo := filepath.Join(tmp, rapid.SampledFrom([]string{"repo", "repo with space", "repo\nwith newline"}).Draw(t, "repository-name"))
 		base := filepath.Join(repo, "sub")
 		check(os.MkdirAll(base, 0700))
 		git(repo, "init", "-q", "-b", "main")

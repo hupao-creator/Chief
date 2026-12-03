@@ -154,7 +154,7 @@ func (r *registry) Command(d plugin.CommandDefinition) error {
 	if d.Plan == nil || d.Reduce == nil {
 		return errors.New("command planner/reducer missing")
 	}
-	if !slices.Contains([]string{"deny", "batch-required", "allow-unbatched"}, d.Audience.Background) {
+	if !slices.Contains([]string{"deny", "batch-required", "allow-unbatched", "reconcile"}, d.Audience.Background) {
 		return errors.New("invalid command audience")
 	}
 	if _, ok := r.host.commands[d.ID]; ok {

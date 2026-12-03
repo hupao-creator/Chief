@@ -76,7 +76,7 @@ struct RuntimeOfflineStore: Sendable {
                 // First publication for this reading scope.
             }
         }
-        try RuntimePrivateFile.write(data, to: file)
+        try RuntimePrivateFile.write(data, to: file, reusingCachePages: true)
         try trim(keeping: file)
     }
 
@@ -350,18 +350,28 @@ enum RuntimePrivateFile {
         try checkDirectory(directory)
     }
 
-    static func write(_ data: Data, to file: URL) throws {
+    static func write(_ data: Data, to file: URL, reusingCachePages: Bool = false) throws {
         let directory = file.deletingLastPathComponent()
         try prepareDirectory(directory)
         let temporary = directory.appendingPathComponent(".\(UUID().uuidString).tmp")
         defer { try? FileManager.default.removeItem(at: temporary) }
-        let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
-        guard FileManager.default.createFile(atPath: temporary.path, contents: nil, attributes: attributes) else {
-            throw RuntimeError("CLIENT_STORAGE_INVALID", "Could not create a private client record")
+        let cloned = try reusingCachePages && cloneLargeCacheFile(file, to: temporary, replacementSize: data.count)
+        if !cloned {
+            let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
+            guard FileManager.default.createFile(atPath: temporary.path, contents: nil, attributes: attributes) else {
+                throw RuntimeError("CLIENT_STORAGE_INVALID", "Could not create a private client record")
+            }
         }
         let handle = try FileHandle(forWritingTo: temporary)
         defer { try? handle.close() }
-        try handle.write(contentsOf: data)
+        if cloned {
+            try updateCacheClone(temporary, with: data, handle: handle)
+            // clonefile also copies mtime. A repeated publication still makes
+            // this entry recent for the cache’s eviction order.
+            guard futimens(handle.fileDescriptor, nil) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        } else {
+            try handle.write(contentsOf: data)
+        }
         try handle.synchronize()
         try handle.close()
         guard rename(temporary.path, file.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
@@ -369,5 +379,61 @@ enum RuntimePrivateFile {
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { close(descriptor) }
         guard fsync(descriptor) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+
+    // A filesystem clone shares unchanged extents while the new inode remains
+    // private until rename. Small records and volumes without cloning use the
+    // same full-file publication as other client records.
+    private static func cloneLargeCacheFile(_ source: URL, to temporary: URL, replacementSize: Int) throws -> Bool {
+        let minimumBytes = 64 * 1024
+        guard replacementSize >= minimumBytes else { return false }
+        let fd = open(source.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_mode & 0o7777 == 0o600, info.st_flags == 0, info.st_size >= minimumBytes,
+              info.st_size <= RuntimeProtocol.maxResponseBytes + 1024 else { return false }
+        guard fclonefileat(fd, AT_FDCWD, temporary.path, UInt32(CLONE_NOOWNERCOPY)) == 0 else { return false }
+
+        // A clone may carry an unaccounted resource fork or other application
+        // metadata. Only the system provenance marker occurs on fresh entries.
+        let provenance = "com.apple.provenance".utf8CString
+        var attributes = [CChar](repeating: 0, count: provenance.count)
+        let count = listxattr(temporary.path, &attributes, attributes.count, XATTR_NOFOLLOW)
+        guard count == 0 || (count == provenance.count && attributes.elementsEqual(provenance)) else {
+            try FileManager.default.removeItem(at: temporary)
+            return false
+        }
+        return true
+    }
+
+    private static func updateCacheClone(_ temporary: URL, with next: Data, handle: FileHandle) throws {
+        let previous = try Data(contentsOf: temporary, options: .mappedIfSafe)
+        let overlap = min(previous.count, next.count)
+        // Compare the staged clone itself. A process replacing the published
+        // file cannot invalidate this comparison or expose a partial edit.
+        try previous.withUnsafeBytes { (old: UnsafeRawBufferPointer) in
+            try next.withUnsafeBytes { (new: UnsafeRawBufferPointer) in
+                var dirtyStart: Int?
+                let blockSize = 16 * 1024
+                for offset in stride(from: 0, to: overlap, by: blockSize) {
+                    let count = min(blockSize, overlap - offset)
+                    if memcmp(old.baseAddress! + offset, new.baseAddress! + offset, count) != 0 {
+                        if dirtyStart == nil { dirtyStart = offset }
+                    } else if let start = dirtyStart {
+                        try handle.seek(toOffset: UInt64(start))
+                        try handle.write(contentsOf: next.dropFirst(start).prefix(offset - start))
+                        dirtyStart = nil
+                    }
+                }
+                let tail = dirtyStart ?? overlap
+                if tail < next.count {
+                    try handle.seek(toOffset: UInt64(tail))
+                    try handle.write(contentsOf: next.dropFirst(tail))
+                }
+            }
+        }
+        if previous.count > next.count { try handle.truncate(atOffset: UInt64(next.count)) }
     }
 }

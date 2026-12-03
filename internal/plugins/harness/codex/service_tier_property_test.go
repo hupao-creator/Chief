@@ -46,7 +46,7 @@ func TestExecutionServiceTierProperties(t *testing.T) {
 		}
 		for _, pinned := range []string{"", "default", "priority", "ultrafast", "fast", "unknown"} {
 			for _, native := range []string{"fast", "default", "priority", "ultrafast", "unknown"} {
-				observed := Map{"models": models, "configuration": Map{"model": "astra", "service_tier": native}}
+				observed := catalogEntry{models: models, configuration: Map{"model": "astra", "service_tier": native}}
 				current := Map{"model": "astra", "permissionMode": "full-access"}
 				want := pinned
 				if pinned != "" {
@@ -64,8 +64,8 @@ func TestExecutionServiceTierProperties(t *testing.T) {
 				if err != nil || got["serviceTier"] != want {
 					t.Fatalf("tiers %v, pin %q, config %q: want %s, got %v, %v", ids, pinned, native, want, got, err)
 				}
-				// A later execution validates the retained profile without config/read.
-				retained, err := executionThreadSettings(got, Map{"models": models}, false)
+				// A pinned profile retains its tier without importing one from native configuration.
+				retained, err := executionThreadSettings(got, catalogEntry{models: models}, false)
 				if err != nil || retained["serviceTier"] != want {
 					t.Fatalf("pinned tier %s: got %v, %v", want, retained, err)
 				}

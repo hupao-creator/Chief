@@ -17,7 +17,12 @@ discovery seeds or automatic sibling-worktree scans.
 Each reconciliation uses an attempt timestamp after the latest persisted
 attempt, including after a monitor restart or wall-clock rollback. This keeps
 fresh observations and deletions moving forward while rejecting late batches
-from earlier attempts.
+from earlier attempts. Each poll submits a fresh observation without a retry ID.
+The host commits the worktree records and lifecycle events atomically. A poll
+with unchanged facts inside the 60-second refresh window and an unchanged
+error leaves the store revision unchanged. Calls that supply a stable request
+ID retain their durable replay result, including receipts already on disk.
+Clearing history retires those receipts.
 
 The extension displays changed-file count, signed added/deleted line totals,
 branch name and up to three recent files with their own line counts. Aggregate

@@ -248,6 +248,17 @@ assistant's optional `replyError` carries the protocol diagnostic across SSE,
 history reconciliation and reopening. Failed tool results can carry both output
 and a native diagnostic. A permission with an empty resource list keeps its native actions in the reading view. [Thread Markdown](../README.md#thread-markdown)
 
+A root `session.execution.failed` for the active execution supplies a private
+quota deadline when the native error has type `provider.free-limit`, HTTP
+status 429 and a positive integer `retryAfterMs`. The adapter adds the delay
+to the event's creation time when the resulting Unix milliseconds fit the
+safe-integer range. The next execution clears the deadline. Public execution
+and renderer data retain their existing fields.
+
+When recovering a root session from an export, only the latest failed idle
+record at the matching native idle timestamp can supply the deadline. Other
+provider failures and display messages retain the ordinary retry policy.
+
 ## Initial response cards
 
 The overview renderer supplies `initialResponseScope`, computed from the full
@@ -335,6 +346,13 @@ Native enumeration evidence is described in the [catalog guide](../../../service
 Production discovery captures its absolute executable and environment through the
 same `captureLaunch` helper as ordinary startup. It passes those captured values
 directly to the runtime, rather than invoking a closure that resolves them again.
+Catalog and account telemetry reads start a short-lived native server in the
+requested working directory. Chief disables OpenCode's file watchers for these
+reads. The bridge registers its credential and Console RPCs and returns an empty
+tool inventory for the observation. Ordinary execution uses its live watchers
+according to the native configuration and loads the session's tool inventory.
+OpenCode still loads the directory's native plugins, and can initialize its
+configured MCP services during startup.
 Before publication and after discovery, the source resolver is checked again;
 changed launch/configuration/account identities discard the observation. The
 reader can acquire the new source once. A second change fails the read. Each
