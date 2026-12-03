@@ -13,6 +13,7 @@ struct NativeMokuHistorySeat: Equatable {
     var visit: UUID?
     var row: Row
     var reading: Bool
+    var compact: Bool  // Measured before the Landing scale is applied.
     var shell: CGRect
     var face: CGPoint
     var viewport: CGSize
@@ -27,6 +28,7 @@ struct NativeMokuHistorySeat: Equatable {
 
 @MainActor final class NativeMokuHistoryReveal {
     private let material: NativeMokuBarMaterial
+    private let travel: NativeMokuHorizontalTravelHandle
     private let aperture = CALayer()
     private let opening = CALayer()
     private let outsideInk = CAShapeLayer()
@@ -41,8 +43,9 @@ struct NativeMokuHistorySeat: Equatable {
     private(set) var active = false
     private let key = "chief.history.reveal"
 
-    init(material: NativeMokuBarMaterial) {
+    init(material: NativeMokuBarMaterial, travel: NativeMokuHorizontalTravelHandle) {
         self.material = material
+        self.travel = travel
         aperture.addSublayer(opening)
         aperture.addSublayer(outsideInk)
         opening.backgroundColor = CGColor(gray: 0, alpha: 1)
@@ -53,7 +56,10 @@ struct NativeMokuHistorySeat: Equatable {
         guard previous != next, let rendered = hosting.layer else { return nil }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
+        defer {
+            CATransaction.commit()
+            reportCompactShell()
+        }
         material.place(in: next.shell, hosting: hosting, enabled: next.usesBarMaterial, opaque: next.opaque, hovered: next.hovered)
         let old = previous
         previous = next
@@ -99,6 +105,7 @@ struct NativeMokuHistorySeat: Equatable {
             MainActor.assumeIsolated {
                 guard let self, self.sequence == token else { return }
                 self.stop()
+                self.reportCompactShell()
             }
         }
         let animation = NativeMokuShellAnimation(key: key, duration: duration,
@@ -171,6 +178,22 @@ struct NativeMokuHistorySeat: Equatable {
         return nil
     }
 
+    private var compactShellPresented: Bool? {
+        guard let previous, previous.available else { return nil }
+        return !active && previous.compact
+    }
+
+    private func reportCompactShell() {
+        // The fitted row is already compact while the compositor is still folding.
+        // Publish outside the representable update and let a replacement leg win.
+        let compact = compactShellPresented
+        guard compact != travel.compactShellPresented else { return }
+        Task { @MainActor [weak self] in
+            guard let self, compact == self.compactShellPresented else { return }
+            self.travel.compactShellPresented = compact
+        }
+    }
+
     func stop() {
         sequence &+= 1
         guard active else { return }
@@ -189,5 +212,6 @@ struct NativeMokuHistorySeat: Equatable {
     func retire() {
         stop()
         previous = nil
+        reportCompactShell()
     }
 }

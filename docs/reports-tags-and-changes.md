@@ -20,7 +20,7 @@ When the source conversation opens on the right, Chief Bar glides beneath it and
 
 When the run finishes successfully, its completion time appears beneath the final reply. The panel keeps your message as its heading until Chief has a title for this run. The title and the conversation’s emoji then appear together.
 
-If the run is active, your message and its timestamp slide gently into place beside the report. If you switch runs before sending, select the same run again to pick up your draft. Click **Back to related executions** to see the cards and their available excerpts together. The bar folds and glides back to the center. If the excerpts are still loading, the list shows Chief’s skillet until the cards are ready.
+If the run is active, your message and its timestamp slide gently into place beside the report. If you switch runs before sending, select the same run again to pick up your draft. Click **Back to related executions** to see the cards and their available excerpts together. The input bar folds in place beneath the source conversation. Once compact, it glides back to the center of the window. If the excerpts are still loading, the list shows Chief’s skillet until the cards are ready.
 
 When you close the report with a source conversation open, the input bar folds beneath that conversation with the agent logo still visible. The compact bar stays in place while the logo flips back to Chief’s eyes. If the report card is still visible, the report then shrinks back to it. If reading the report removed it from **Unread**, the report and side panel fade together as soon as you close them. The bar returns to the center of Overview. It moves horizontally first, then rises to its resting height. Click the report’s **×** to return to Overview.
 

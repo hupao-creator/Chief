@@ -51,6 +51,7 @@ private final class ReportReplayPanel: NSPanel {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         defer { panel.orderOut(nil) }
         panel.ignoresMouseEvents = true
+        if args[5] == "list-return" { panel.hidesOnDeactivate = false }
         // Keep two points on the display so WindowServer continues composing
         // the full-size independent window without bringing it to the foreground.
         panel.setFrameOrigin(CGPoint(x: screen.frame.maxX - 2, y: screen.visibleFrame.minY))
@@ -65,7 +66,7 @@ private final class ReportReplayPanel: NSPanel {
         try await wait("Initial catalog did not mount") { model.hasInitialContent && host.scene.overviewVisible }
         let report = ApplicationThreadRef(threadID: JSONText(args[2]), typeID: "report.document")
         let source = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[3]), typeID: "agent"), executionID: JSONText(args[4]))
-        if args[5] != "report-send" {
+        if args[5] != "report-send" && args[5] != "list-return" {
             switch args[5] {
             case "report-switch":
                 let current = ApplicationExecutionRef(thread: source.thread, executionID: JSONText(args[6]))
@@ -93,6 +94,31 @@ private final class ReportReplayPanel: NSPanel {
             host.dockExecution == source && host.dockInputAvailable && host.scene.inputOpen && host.scene.capsuleFrame.midX > 800
         }
         try await Task.sleep(for: .milliseconds(600))
+        if args[5] == "list-return" {
+            guard let column = host.scene.executionDockPlacement.frame else {
+                throw PluginContractError("Missing selected execution column")
+            }
+            let movie = try await DockMovieCapture(window: panel, folder: args[5], continuousSamples: true)
+            try await Task.sleep(for: .milliseconds(250))
+            let beforeBack = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            // Click the Back button in the top leading corner of the mounted execution.
+            clickReplayWindow(panel, at: CGPoint(x: column.minX + 30, y: panel.frame.height - column.minY - 30))
+            try await Task.sleep(for: .seconds(2))
+            try await movie.finish()
+            let shell = host.scene.capsuleFrame
+            guard host.selected == report, cards.selectedExecution == nil, !host.scene.inputOpen,
+                  shell.width == 168, shell.midX == panel.frame.width / 2 else {
+                throw PluginContractError("Back ended with execution \(String(describing: cards.selectedExecution)), input \(host.scene.inputOpen), shell \(shell), source column \(column)")
+            }
+            let afterBack = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            guard foreground.unchanged, let beforeBack, beforeBack == afterBack else {
+                throw PluginContractError("Report replay changed the foreground application during the visit")
+            }
+            let observation = ["windowWidthPt": panel.frame.width, "compactWidthPt": shell.width,
+                               "centerXPt": shell.midX]
+            try JSONEncoder().encode(observation).write(to: movie.directory.appendingPathComponent("observations.json"))
+            return
+        }
         guard let field = editor(in: view), panel.makeFirstResponder(field) else { throw PluginContractError("Missing native Report editor") }
         let prompt = "修复完成了吗"
         field.insertText(prompt, replacementRange: field.selectedRange())

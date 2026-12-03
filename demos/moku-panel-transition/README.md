@@ -186,6 +186,27 @@ The replay uses real rendering and native editor state with synthetic routes
 and no Runtime or system input. Pixel review is manual. A reused output
 directory, missing window capture or failed semantic check cannot establish a pass.
 
+### Back to related executions
+
+Build the production modules with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`.
+In a macOS graphical session, run the [mounted Report workspace](workspace/report_followup.py)
+with a fresh output directory. It selects a finished execution and clicks the
+Back button in its right-hand reader. The Report stays open and the related list regains the column.
+
+```sh
+python3 demos/moku-panel-transition/workspace/report_followup.py --list-return /private/tmp/chief-list-return
+python3 demos/moku-panel-transition/check_workspace_folds.py --list-return /private/tmp/chief-list-return/list-return/window.mp4 /private/tmp/chief-list-return/positions.csv
+```
+
+The frame check follows the [Dock contract](../../app/macos/Sources/Host/MokuScene/README.md#dock-and-composer).
+It measures the glass along its lower highlight during both legs. Its center must stay within
+two points of the execution column through the fold. At compact width it must
+travel directly to the window center at a steady height. The CSV records every
+encoded frame. The capture uses the private Runtime and deterministic peer.
+The lower-rim reference measurements use OpenCV 4.6.0 with libavcodec
+58.134.100. Record the decoder version with the CSV. H.264 decoders can
+assign different luminance values to pixels along the same antialiased rim.
+
 ### Capture diagnostics
 
 The movie records the replay's own borderless window. This keeps AppKit's
