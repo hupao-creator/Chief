@@ -572,6 +572,9 @@ session is available. Built-in enumeration covers local discovery and target
 admission. Provider execution and real account state need separate evidence.
 [Catalog identity contract](../../internal/plugins/harness/opencode/README.md).
 
+The [OpenCode HTTP and watcher replay](../verification/local-http/README.md#opencode-catalog-and-file-watchers)
+exercises per-directory refresh and observes the installed engine's file watchers.
+
 ### System appearance and language
 
 Use a private profile and a disposable macOS session for system-wide setting
