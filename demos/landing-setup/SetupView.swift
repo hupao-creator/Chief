@@ -236,7 +236,7 @@ struct SetupSurface: View {
                         }.font(.system(size: 12, weight: .medium)).frame(minWidth: 116, minHeight: 24)
                     }
                     .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
-                    .disabled(!fixture.canContinue).keyboardShortcut(.defaultAction)
+                    .disabled(!fixture.canContinue)
                     .opacity(panelStep == .discovery && fixture.scanning ? 0 : 1)
                     .accessibilityHidden(panelStep == .discovery && fixture.scanning)
                     .setupControl("setup-next", fixture: fixture)

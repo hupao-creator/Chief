@@ -12,7 +12,6 @@ import SwiftUI
     let harnessSettings: (NativeHarnessSettingsRequest) -> AnyView
     var controller: MokuCharacterController?
     var onCoordinatorFrame: (CGRect?, Bool) -> Void
-    var onCloseRequest: () -> Void
     enum Presentation { case settings, compact }
     // Compact panels keep the same map and character without group explanations.
     var presentation = Presentation.settings
@@ -323,8 +322,7 @@ import SwiftUI
         return SettingsTextArea(text: Binding(get: { moku[field]?.stringValue ?? "" }, set: { text in
             changeMoku(field, .text(text), textEdit: true)
         }), accessibilityLabel: label, placeholder: label, invalid: error != nil,
-           focusRequest: model.draft.firstInvalidField == field ? focusRequest : 0,
-           onEscape: onCloseRequest)
+           focusRequest: model.draft.firstInvalidField == field ? focusRequest : 0)
             .nativeSettingsControl(field)
             .frame(height: height)
             .background {

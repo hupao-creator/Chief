@@ -60,7 +60,7 @@ retain their status presentation. For an unarchived ordinary Thread whose latest
 execution was explicitly interrupted by user Stop, with no pending input or
 background work, the badge becomes an independent Archive conversation button.
 Hovering the card or focusing that button replaces the emoji with a close icon;
-Return/Space and accessibility activation archive without opening the reader.
+Activating the button archives without opening the reader.
 The Host rechecks current catalog eligibility, blocks duplicate requests and
 displays failures on the card. Other interruption sources, including unknown
 historical provenance, do not acquire this action. Badges have no Send swap or
@@ -68,7 +68,7 @@ draft callback. The Harness overview renderer receives only an existing-interact
 response callback plus ordinary reading navigation, rather than full thread
 actions. Permission/question responses remain available; those are bound to a
 current pending interaction. There is no per-card message editor, text/file drop
-target or send shortcut. Horizontal scrolling, Return-to-open and card activation share the mounted canvas. The independent Moku composer,
+target or send shortcut. Horizontal scrolling and card activation share the mounted canvas. The independent Moku composer,
 Thread-detail Moku input, Browser annotation sends and general Runtime APIs
 remain owned by their existing boundaries. Moku tool operations do not decorate
 card borders; returning from a reader must not replay an operation-completion
@@ -146,7 +146,7 @@ See the [native decoration contract](../../Shared/PluginUI/README.md#native-over
 
 The canvas groups its accessibility children and exposes horizontal scroll actions.
 Each Agent card groups its title, status and embedded actions before attaching its
-open gesture. Tab can focus cards and buttons. Return opens a focused Agent card.
+open gesture. Tab can focus cards and buttons. The card exposes its Open conversation accessibility action.
 Entering Overview leaves keyboard focus to the normal window responder chain.
 
 ## Layout, motion and input
@@ -297,8 +297,7 @@ A trackpad contributes its horizontal delta, including native momentum. For
 canvas travel, a horizontal line wheel moves 40 window points per line. Pointer presses interrupt inertia. Dragging the
 window header moves the window. Empty canvas presses leave the offset alone.
 Native editors, the horizontally scrolling top filter bar, the Dock and carousel cover retain their own input.
-Settings, readers and active text entry gate canvas scrolling. Card focus keeps
-horizontal arrow navigation and Return available. Opening the Chief input
+Settings, readers and active text entry gate canvas scrolling. Opening the Chief input
 explicitly hands focus to its editor.
 
 A superseded layout worker cannot pause input after a newer layout has settled or reused its geometry. Geometry reuse applies when the current membership and viewport are unchanged; a structural slot refresh then updates content without invoking the solver. Recovery from an interrupted entry, resize or exit samples the current poses and starts the latest presentation, so transparent entrants and retired snapshots are released. No reading-position edge seat is retained.
@@ -391,16 +390,7 @@ when its filters first appear. With no spaces, Overview shows eligible untagged 
 An empty result uses the sleeping skillet and the localized running empty state.
 An empty or unloaded catalog leaves the saved choice intact for the next nonempty catalog.
 
-Shift-Command-[ and Shift-Command-] move one top-row space left or right in
-display order and stop at the ends. The selected directory supplies the starting
-position when one of its left filters is active. A keyboard step uses the same
-selection path as clicking the destination chip. The overflowing row reveals
-the new selection. The key window handles the shortcuts while Overview is
-active and the Chief Bar input and conversation are closed. Native text
-editors, marked text and modal windows retain their input. The keyboard input
-source supplies the bracket character, using the Command layer without Shift
-when the shifted character is a brace. Option and Control are excluded.
-See the [mounted key replay](../../../../../demos/moku-landing/README.md#top-row-tag-space-shortcuts).
+The selected top-row chip is revealed when its row overflows. The directory and tag controls activate their mounted selection actions. See the [top-row input replay](../../../../../demos/moku-landing/README.md#top-row-tag-space-input).
 
 The directory-wide selection includes Agent Threads awaiting classification. Its top button keeps its name and folder-wide unread count when
 a child is selected. A project directory named Inbox and a semantic tag named
@@ -826,7 +816,7 @@ height preserves 360:308, with a separate metadata region. No panel dimension ca
 extend beyond the host viewport. Reduce Transparency gives the panel an opaque
 reading surface matched to the current appearance.
 The carousel pauses through opening and return; closing starts a fresh dwell.
-Escape, Close and blank-margin clicks reverse the panel into the current card
+Close and blank-margin clicks reverse the panel into the current card
 frame. The count is behind the expanded surface, not a second floating control.
 Activating a member gives the Report reading stack its visible card frame in
 workspace coordinates. The stack expands the same native panel as an Overview
@@ -1008,7 +998,13 @@ presses and clicks, trackpad phase samples, wheel input and resizing in the
 mounted workspace. It also filters a scrolled grid down to four columns,
 checks their exact fit, narrows the window by 1pt and then widens it from
 the trailing edge. Wheel, trackpad and momentum samples leave fitting cards centered.
-Its optional keyboard check focuses a card through system
-accessibility, scrolls one column per arrow key and opens the focused card with
-Return. Physical device performance needs separate evidence.
+The optional keyboard check focuses a card through system accessibility and observes the camera and route after unbound arrow and Return events. Physical device performance needs separate evidence.
 [Desktop scenarios](../../../../../tools/e2e/README.md) · [Window replay](../../../../../demos/moku-landing/README.md#nested-workspace-header-replay)
+
+## Vim keyboard navigation
+
+Vim keyboard navigation defaults to off when the desktop profile has no saved value. A saved `vimNavigationEnabled: true` in `desktop-preferences.json` enables a per-window AppKit event monitor. Settings does not expose this preference. A bare Command hold of 300 ms snapshots the visible actionable regions of the current page, ordered by their top edge and then their left edge. One hold uses one fixed-width number map. Each choice rechecks its identity, availability and visibility before calling the card’s existing open action. Releasing Command, changing route or key window, scrolling, Escape, and unrelated Command chords end the hold. Number previews do not call open or mark a card read.
+
+Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. Uppercase H/L select adjacent entries of the top Tag Space strip. K/J select adjacent entries of the left rail. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
+
+The shared window monitor and mounted region views live in [ChiefPluginUI](../../Shared/PluginUI/Conversation/NativeVimNavigation.swift). [E2E-VIM-001](../../../../../tools/e2e/README.md#keyboard-navigation) checks the default and Settings surface, then exercises visible numbering, collection return and Super Thread source selection with a saved enabled preference in an isolated product window.

@@ -31,6 +31,7 @@ import collection
 import onboarding
 import operator_input
 import overview_spaces
+import vim_navigation
 from report import save, sha256, finish, verify
 
 
@@ -50,7 +51,7 @@ def source_identity():
     def git(*args):
         return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True, timeout=15).strip()
     paths = list((ROOT / "tools/e2e").glob("*.py")) + [ROOT / path for path in (
-        "tools/e2e/scenarios.json", "tools/e2e/onboarding.swift", "tools/benchmarks/adapter.py",
+        "tools/e2e/scenarios.json", "tools/e2e/onboarding.swift", "tools/e2e/vim_keyboard.swift", "tools/benchmarks/adapter.py",
         "tools/benchmarks/gate/runner.py", "tools/benchmarks/provider.py",
         "tools/benchmarks/reading/public.py", "tools/native-interaction/client.py",
         "tools/e2e/README.md", ".github/workflows/e2e.yml",
@@ -97,17 +98,18 @@ def run(args):
     specs = json.loads((Path(__file__).parent / "scenarios.json").read_text())["scenarios"]
     suites = {"supported": {"E2E-CHIEF-001", "E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-READ-001", "E2E-SETTINGS-001"}, "composer": {"E2E-COMPOSER-001"},
               "collection": {"E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-COLLECTION-001"}, "onboarding": {"E2E-ONBOARDING-001"},
-              "overview-spaces": {"E2E-OVERVIEW-005"}}
+              "overview-spaces": {"E2E-OVERVIEW-005"}, "vim-navigation": {"E2E-VIM-001"}}
     suites["all"] = suites["supported"] | suites["composer"] | suites["collection"]
     specs = [s for s in specs if s["id"] in suites[args.suite]]
     requested = {s["id"] for s in specs}
+    uses_reports = bool(requested & {"E2E-COLLECTION-001", "E2E-VIM-001"})
     save(output / "scenario-contract.json", specs)
     source = source_identity()
     save(output / "source.json", source)
     rows = [{"id": s["id"], "status": "not-run", "functionality": "unknown", "reason": "not reached"} for s in specs]
     report = {"version": 1, "source": source, "validity": "incomplete", "scenarios": rows,
               "startedAt": time.time(), "suite": args.suite, "deadlineSeconds": args.timeout,
-              "inputEvidence": {"mode": ("system-accessibility" if args.suite == "onboarding" else
+              "inputEvidence": {"mode": ("system-accessibility" if args.suite in ("onboarding", "vim-navigation") else
                                          "operator-assisted-system-input" if args.operator_composer else "mounted-semantic-controls"),
                                 "operatorStages": {}}}
     session = None
@@ -178,7 +180,7 @@ def run(args):
         save(output / "artifact.json", artifact)
         session = Session(args.runtime.resolve(), output, uuid.uuid4().hex, event)
         app = None
-        if args.suite in ("onboarding", "overview-spaces") and not args.prepare_only:
+        if args.suite in ("onboarding", "overview-spaces", "vim-navigation") and not args.prepare_only:
             app = acquire_exclusive_desktop()
         if args.suite == "onboarding":
             if args.prepare_only:
@@ -191,7 +193,7 @@ def run(args):
             session.prepare()
             session.start()
             session.configure()
-            if "E2E-COLLECTION-001" in requested:
+            if uses_reports:
                 session.peer.prepare_collection()
             elif "E2E-OVERVIEW-005" in requested:
                 session.peer.prepare_overview(count=4, project_count=3)
@@ -221,10 +223,12 @@ def run(args):
             catalog = wait_for(session.runtime.state, lambda state: peer.tagged_ids <= {
                 t["id"] for t in state["threads"] if t.get("tags")}, 90)
             collection.enable_agent(session, "tag", False)
-            if "E2E-COLLECTION-001" in requested:
+            if uses_reports:
                 standalone = {thread, peer.receipts["bench_create_10"]["threadId"]}
                 peer.report_sources = {t["id"]: t["observation"]["latestExecution"]["executionId"]
                                        for t in catalog["threads"] if t["id"] in peer.tagged_ids - standalone}
+                if "E2E-VIM-001" in requested:
+                    peer.related_source = (peer.receipts["bench_create_02"]["threadId"], {"threadId": thread, "executionId": initial})
                 collection.enable_agent(session, "report", True)
                 reports = collection.prepare(session)
             event("prepared", thread=thread, execution=initial)
@@ -238,7 +242,7 @@ def run(args):
                 app = operator_input.bundle(app, session, "overview-spaces-bundle.json")
                 overview_spaces.launch(session, app)
             else:
-                if args.operator_composer or "E2E-COLLECTION-001" in requested:
+                if args.operator_composer or uses_reports:
                     app = operator_input.bundle(app, session)
                 session.app = session.spawn([app, "--runtime", session.binary, "--data-dir", session.profile,
                     "--automation-socket", session.root / "ui.sock", "--benchmark-scenario", "overview"], "app")
@@ -250,7 +254,7 @@ def run(args):
                 # LaunchServices/AX activation belongs to the external operator.
                 # A new unique bundle can have a socket before its window mounts.
                 wait_for(desktop.request, lambda s: s["mounted"] and s["runtimeAvailable"], 300)
-            elif "E2E-COLLECTION-001" in requested:
+            elif uses_reports:
                 collection.activate(session)
 
             def followup():
@@ -261,6 +265,8 @@ def run(args):
                 save(output / "followup-oracle.json", read_turn(session, thread, latest, session.peer.followup_body(), "followup-content.json"))
                 return latest
 
+            if "E2E-VIM-001" in requested:
+                execute("E2E-VIM-001", lambda: vim_navigation.journey(desktop, app, reports, thread, initial, followup()))
             if "E2E-OVERVIEW-002" in requested:
                 execute("E2E-OVERVIEW-002", lambda: desktop.overview_scroll(thread))
             if "E2E-OVERVIEW-004" in requested:
@@ -339,7 +345,7 @@ def main():
     execute = sub.add_parser("run")
     execute.add_argument("--runtime", type=Path, required=True)
     execute.add_argument("--output", type=Path, required=True, help="new evidence directory; never overwrite")
-    execute.add_argument("--suite", choices=("supported", "all", "composer", "collection", "onboarding", "overview-spaces"), default="supported")
+    execute.add_argument("--suite", choices=("supported", "all", "composer", "collection", "onboarding", "overview-spaces", "vim-navigation"), default="supported")
     execute.add_argument("--timeout", type=int)
     execute.add_argument("--prepare-only", action="store_true", help="do not launch GUI; exits 2 because interactions remain uncovered")
     execute.add_argument("--app", type=Path)
@@ -356,7 +362,7 @@ def main():
     if args.onboarding_host and args.suite != "onboarding":
         parser.error("--onboarding-host requires --suite onboarding")
     if args.timeout is None:
-        args.timeout = 600 if args.suite in ("collection", "all") else 240
+        args.timeout = 600 if args.suite in ("collection", "all", "vim-navigation") else 240
     if not 1 <= args.timeout <= 900:
         parser.error("timeout must be 1..900 seconds")
     return run(args)

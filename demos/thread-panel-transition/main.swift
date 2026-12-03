@@ -27,7 +27,7 @@ struct DemoThread: Identifiable {
     let presentation = try! composeThreadCard(.standard(identity: .init(), extensions: []), layoutContext: .init(availableCols: 3))
     let threads = [
         DemoThread(id: "让阅读回到工作现场", emoji: "🌱", excerpt: "让 Agent Thread 从原卡片展开，保留工作区与 Moku。", reply: "## 让上下文留在身边\n\n展开后的对话是工作区中的一个面板。原来的卡片仍留在原处，其他任务退到背景，Moku 始终在底部。\n\n### 熟悉的阅读布局\n\n标题与 emoji 从原卡片连续移动到阅读位置，正文载入后直接显示。面板两侧保留相同的空间。\n\n### 为阅读留出空间\n\n标签筛选收起，设置入口退场。右侧的继续对话、浏览器和语音讨论以纵向工具组呈现。\n\n这是一份可交互的原生设计提案。"),
-        DemoThread(id: "整理原生交互细节", emoji: "🪴", excerpt: "执行中 · 定位最新消息。", reply: "## 原生交互细节\n\n面板保留独立关闭入口。按 Escape 或点击关闭按钮，回到刚才的卡片。\n\n- 窗口红绿灯仍属于窗口\n- 面板有自己的关闭按钮\n- Moku 输入保持可用\n- 窗口改变大小时，面板跟随可用空间调整\n\n卡片外壳展开时，标题与 emoji 保持连续；正文加载完成后直接显示。\n\n### 当前进展\n\n已完成窗口层级检查，正在检查收起后的再次进入。\n\n底部是这次执行的最新消息。页面打开时会跟随到这里。", running: true),
+        DemoThread(id: "整理原生交互细节", emoji: "🪴", excerpt: "执行中 · 定位最新消息。", reply: "## 原生交互细节\n\n面板保留独立关闭入口。点击关闭按钮，回到刚才的卡片。\n\n- 窗口红绿灯仍属于窗口\n- 面板有自己的关闭按钮\n- Moku 输入保持可用\n- 窗口改变大小时，面板跟随可用空间调整\n\n卡片外壳展开时，标题与 emoji 保持连续；正文加载完成后直接显示。\n\n### 当前进展\n\n已完成窗口层级检查，正在检查收起后的再次进入。\n\n底部是这次执行的最新消息。页面打开时会跟随到这里。", running: true),
         DemoThread(id: "梳理工作区信息层级", emoji: "🔭", excerpt: "将当前阅读与背景任务分层，保持位置记忆。", reply: "## 工作区中的阅读\n\n背景卡片保留原有布局，弱化后作为空间参照。\n\n阅读面板与右侧工具栏之间留出清晰间距，底部留给常驻的 Moku bar。\n\n### 返回来源\n\n关闭阅读后，原卡片、筛选栏与设置入口一起恢复，继续浏览其他任务。")
     ]
     var selected: DemoThread?
@@ -155,7 +155,7 @@ private struct PanelDemo: View {
                             .opacity(state.expanded && !state.closing ? 1 : 0)
                             .allowsHitTesting(!state.closing)
                         tools(target: bounds)
-                        NativeReadingPanelCloseButton(label: "关闭 Thread · Esc", onClose: state.close)
+                        NativeReadingPanelCloseButton(label: "关闭 Thread", onClose: state.close)
                             .position(x: split.main.minX + 30, y: split.main.minY + 30)
                             .opacity(state.chromeVisible ? 1 : 0)
                             .allowsHitTesting(state.chromeVisible && !state.closing)
@@ -176,7 +176,6 @@ private struct PanelDemo: View {
         .environment(\.nativeThreadIdentityRegistry, state.productionMode ? state.identityRegistry : nil)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(state.dark ? .dark : .light)
-        .onExitCommand { if state.sidecards?.selected != nil { state.sidecards?.choose(nil) } else { state.close() } }
     }
     private var overview: some View {
         NativeOverviewCanvas(items: state.visibleThreads.map { .init(id: $0.id, columns: state.presentation.size.cols, rows: state.presentation.size.rows) },
@@ -220,7 +219,7 @@ private struct PanelDemo: View {
                     .environment(\.nativeThreadUsesLoadingSkeleton, true)
                     .nativeReadingPanelViewport(balancedVerticalInsets: true, clearsCloseHorizontally: true)
                     .nativeReadingPanelClose(label: "关闭 Thread", onClose: state.close)
-                    .nativeReadingEscape(perform: state.close)
+
                     .frame(width: split.main.width, height: split.main.height)
                     .background(NativePalette.thread.canvas.swiftUI, in: RoundedRectangle(cornerRadius: 22))
                     .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -232,7 +231,6 @@ private struct PanelDemo: View {
     }
     private func carrier(_ thread: DemoThread, target: CGRect) -> some View {
         let rect = state.expanded ? target : state.source
-        let escape: (() -> Void)? = state.expanded && state.sidecards?.selected == nil ? { state.close() } : nil
         return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 22).fill(state.expanded ? NativePalette.thread.canvas.swiftUI : NativePalette.overview.surface.swiftUI)
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(NativePalette.thread.line.swiftUI.opacity(0.6)))
@@ -252,7 +250,7 @@ private struct PanelDemo: View {
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .opacity(state.shellVisible ? 1 : 0)
         .allowsHitTesting(!state.closing)
-        .nativeReadingEscape(perform: escape)
+
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel-stage")) } action: { state.panelFrame = $0 }
         .position(x: rect.midX, y: rect.midY)
     }
@@ -346,10 +344,10 @@ private struct PanelDemo: View {
         }.nativeWorkspaceWindowStyle().defaultSize(width: 1200, height: 820)
         .commands {
             CommandMenu("演示") {
-                Button("打开第一个 Thread") { controller.state.open(controller.state.threads[0]) }.keyboardShortcut("1")
-                Button("关闭面板") { controller.state.close() }.keyboardShortcut("w", modifiers: [.command, .shift])
-                Toggle("慢速转场", isOn: Binding(get: { controller.state.slow }, set: { controller.state.slow = $0 })).keyboardShortcut("s", modifiers: [.command, .shift])
-                Toggle("深色外观", isOn: Binding(get: { controller.state.dark }, set: { controller.state.dark = $0 })).keyboardShortcut("d", modifiers: [.command, .shift])
+                Button("打开第一个 Thread") { controller.state.open(controller.state.threads[0]) }
+                Button("关闭面板") { controller.state.close() }
+                Toggle("慢速转场", isOn: Binding(get: { controller.state.slow }, set: { controller.state.slow = $0 }))
+                Toggle("深色外观", isOn: Binding(get: { controller.state.dark }, set: { controller.state.dark = $0 }))
             }
         }
     }

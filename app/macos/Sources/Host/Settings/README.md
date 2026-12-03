@@ -160,22 +160,36 @@ defines the erase scope and recovery. [The mounted reset replay](../../../../../
 drives the header and both sheet buttons.
 
 The scene blurs Overview and blocks pointer, keyboard and accessibility access
-until the capsule finishes returning. Super Thread covers and card text keep
+to the canvas until the capsule finishes returning. While Settings is open,
+the native Dock exposes the mounted form's own accessibility controls.
+Super Thread covers and card text keep
 their normal contrast beneath the animated workspace blur and shade, including
 the clear frames before expansion and at the end of the return.
 The [populated Overview replay](../../../../../tools/e2e/README.md#settings-over-a-populated-overview)
-checks these frames in both directions. Close, Escape and backdrop click share
+checks these frames in both directions. Close and backdrop click share
 `NativeSettingsNavigation`'s draft gate; backdrop clicks never reach Overview.
 Native menus and IME retain their Escape priority. The composer retains its draft beneath Settings.
 Incoming messages and interventions cannot replace Settings. On release, a
 pending intervention takes its ordinary priority over the retained composer.
 
-`NativeSettingsTransition` owns the 420 ms capsule transition lifetime. The live
-page lays out at its final size; closing fades its ink before panel contraction. Reversals fence obsolete completions. Resize, inactivity and
-explicit settling retire the current animation without leaving the modal gate
-stuck. Opening and return both report transitioning to semantic callers.
+[NativeSettingsTransition](NativeSettingsTransition.swift) admits and retires
+the modal visit. The resident Dock fits the underlying Bar to the current viewport
+while the live page keeps its expanded layout. [NativeSettingsReveal](NativeSettingsReveal.swift)
+moves the resident material, page aperture and unscaled face on one spring.
+When a notice is on screen, the Bar keeps its layout while the form mounts.
+If the notice is already folding, Settings takes over at the displayed shell
+and eye positions when the form is fitted.
+The eye seat converts the host's motion to its own layer coordinates. The
+charcoal fill, rim and shadow stay on the Bar through the frame that retires the page.
+The 420 ms smooth spring drives the shell while the live form fades in over
+220 ms or out over 120 ms. Redirecting an open or return uses the currently
+displayed bounds and keeps the same form, scroll position and editor. Viewport
+resize, inactivity and Reduce Motion settle the requested endpoint. Overview
+keeps its own SwiftUI blur and shade. The [mounted window replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+samples the advancing shell during a real main-thread hold. Its return recordings
+check the shell, both eyes and the modal handoff against the Bar before opening.
 
-The application menu and Cmd+, are enabled only for a loaded Overview. Direct
+The Settings menu item is enabled only for a loaded Overview. Direct
 presentation and semantic requests enforce the same boundary; reading and initial connection/recovery pages cannot open Settings or implicitly
 navigate to Overview. A previously loaded Overview can open Settings while
 disconnected.
@@ -189,7 +203,7 @@ completion, reconnect, explicit retry and saves from other sections exclude thes
 unaccepted role edits. Other application settings and onboarding retain their
 existing persistence behavior.
 
-Close, Escape, backdrop and semantic navigation accept the three roles in one
+Close, backdrop and semantic navigation accept the three roles in one
 settings snapshot. Quit also accepts and awaits that snapshot before teardown.
 Invalid guidance, active IME composition or incomplete active model choices block
 closing and keep the editor available. Plugin-local incomplete profiles and Claude
@@ -376,8 +390,7 @@ immediately. A mounted global editor keeps a settled failure available for
 retry across visits. Thread editors retain their activation refresh. OpenCode execution editors await model availability filtering on the original read or an explicit retry. Ordinary Thread settings can present the early native list and reread while filtering finishes. The shared Agent configuration loading notice uses the compact skillet beside its localized text for every Harness and the Chief roster.
 
 AppKit owns the system select's menu tracking, keyboard navigation and cancellation.
-Settings keeps its existing page Escape handler; embedded model popovers retain
-`NativeSettingsEscapeCancelling` for document-level navigation.
+Embedded popovers handle selection, focus and cancellation within their own controls.
 
 The production [onboarding panel](../Onboarding/README.md) and Settings mount
 the same `NativeRoleConfigurationPanel`, map, Harness fields and typed application
@@ -462,3 +475,7 @@ conflict/error recovery, other preferences or model-selection effectiveness.
 Mounted-control automation invokes the production callback, not a JSON mutation.
 Run receipts establish measured status; a source-level scenario definition or
 successful non-GUI preparation does not establish a desktop pass.
+
+## Vim keyboard navigation
+
+The Chief section starts with the Agent configuration. Vim keyboard navigation is controlled by the [desktop profile preference](../Overview/README.md#vim-keyboard-navigation).

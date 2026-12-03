@@ -25,13 +25,6 @@ struct NativeMokuConversationReader: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var scheduled: (layout: Layout, reader: UUID)?
     @State private var preparation: Task<Void, Never>?
-    @State private var fitted: FittedPage?
-
-    private struct FittedPage: Equatable {
-        let reader: UUID
-        let revision: NativeMokuConversationRevision
-    }
-
     private struct Layout: Hashable {
         let source: NativeMokuSceneState.ConversationSource
         let limit: CGSize
@@ -80,13 +73,6 @@ struct NativeMokuConversationReader: View {
             if let reader {
                 NativeMokuConversation(presentation: presentation, owner: source.owner, readingSize: viewport,
                                        maximumHeight: limit.height, interactive: visible)
-                    .onPreferenceChange(NativeMokuConversationFit.self) { revision in
-                        let next = revision.map { FittedPage(reader: reader, revision: $0) }
-                        guard next != fitted, next != nil || fitted?.reader == reader else { return }
-                        guard next == nil || owns(reader, layout: layout) else { return }
-                        if state.idleConversationLayout?.reader == reader { state.idleConversationLayout = nil }
-                        fitted = next
-                    }
                     .onPreferenceChange(NativeMokuConversationAtLatestEnd.self) { fitted in
                         // Only this mounted reader can release its seat during a fold.
                         if fitted {
@@ -101,7 +87,6 @@ struct NativeMokuConversationReader: View {
                     .onDisappear {
                         if state.idleConversationReader?.id == reader { state.idleConversationReader = nil }
                         if state.anchoredConversationReader == reader { state.anchoredConversationReader = nil }
-                        if fitted?.reader == reader { fitted = nil }
                     }
                     .id(source.owner)
                     .id(reader)
@@ -115,12 +100,12 @@ struct NativeMokuConversationReader: View {
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
         .animation(nil, value: visible)
-        .background {
-            if let reader, let fitted, fitted.reader == reader {
-                // Only the native commit stage is replaced when the page or its
-                // geometry changes. The reader and its accessibility tree stay mounted.
+        .backgroundPreferenceValue(NativeMokuConversationFit.self) { revision in
+            if let reader, let revision {
+                // Bind the native commit directly to the currently mounted page.
+                // A retiring reader's preference callback cannot clear its replacement.
                 ConversationEntrance(state: state, source: source, reader: reader, ownsReader: { owns(reader, layout: layout) })
-                    .id(Commit(reader: reader, layout: layout, viewport: viewport, page: fitted.revision))
+                    .id(Commit(reader: reader, layout: layout, viewport: viewport, page: revision))
             }
         }
         .onChange(of: demand, initial: true) { _, next in

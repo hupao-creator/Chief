@@ -25,9 +25,7 @@ mentions. Import/submission/unavailable gates still apply. Historical input has
 no authority to stop a newer execution. The Overview editor gives Send priority whenever its draft can submit. Its single
 trailing seat otherwise shows Stop for a running Chief or disabled Send when idle. Stop is cancellation, without pause/resume semantics.
 
-Escape and outside click do not fold a pinned Agent editor. Escape first lets
-IME, completion, menus/sheets/popovers and explicit control cancellation act;
-otherwise the bound current route closes through normal reading motion. A blank
+Agent detail keeps its editor pinned and uses the panel Close control for navigation. Text editing, IME composition and candidate selection belong to the focused control. Return inserts a newline in the draft. The Send button submits committed input. With Vim keyboard navigation enabled, Command–Return invokes the same enabled Send action and Escape leaves the draft in place. A blank
 panel-margin click closes detail only after a completed press. Reader,
 Sidecards, capsule and directory candidates keep their normal actions. Press
 ownership survives AppKit committing marked text or dismissing a popup.
@@ -44,7 +42,7 @@ the Chief draft and stays open through admission and the reply. See the
 [Chief Bar conversation contract](../app/macos/Sources/Host/MokuScene/README.md#chief-bar-conversation).
 
 An unselected Super Thread document/list denies input expansion through the
-shared scene gate, including capsule, shortcut/menu and automation requests.
+shared scene gate, including capsule, menu and automation requests.
 Its associated execution borrows the pinned Agent composer after content/column
 admission. Folding, Back, Browser replacement or departure retires that input.
 Browser annotation uses the resident composer beneath its actual Browser column;

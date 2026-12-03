@@ -528,8 +528,16 @@ private struct CardQuestionField: View {
                     .help(option.description ?? option.label)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-                if question.options.isEmpty || (question.allowOther && otherOpen) {
+                if question.options.isEmpty {
                     textInput
+                } else if question.allowOther && otherOpen {
+                    HStack(spacing: 6) {
+                        textInput
+                        InteractionOtherAnswerCancel(label: sectionText(locale, "放弃其他回答", "Discard other answer")) {
+                            answers.other.removeValue(forKey: question.id)
+                            textFocused = false
+                        }
+                    }
                 } else if question.allowOther {
                     Button {
                         answers.openOther(for: question)
@@ -572,12 +580,6 @@ private struct CardQuestionField: View {
                     answers.other.removeValue(forKey: question.id)
                 }
             }
-        }
-        .onKeyPress(.escape) {
-            guard !disabled, !question.options.isEmpty else { return .ignored }
-            answers.other.removeValue(forKey: question.id)
-            textFocused = false
-            return .handled
         }
     }
 

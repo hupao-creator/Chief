@@ -59,8 +59,8 @@ struct VoiceMenu: NSViewRepresentable {
         let model: Workspace
         private let voiceMenu = NSMenu(title: "语音演示")
         private let entry = NSMenuItem(title: "语音演示", action: nil, keyEquivalent: "")
-        private let toggle = NSMenuItem(title: "", action: #selector(toggleVoice(_:)), keyEquivalent: "V")
-        private let sample = NSMenuItem(title: "模拟说一句", action: #selector(playSample(_:)), keyEquivalent: "P")
+        private let toggle = NSMenuItem(title: "", action: #selector(toggleVoice(_:)), keyEquivalent: "")
+        private let sample = NSMenuItem(title: "模拟说一句", action: #selector(playSample(_:)), keyEquivalent: "")
         private let interrupt = NSMenuItem(title: "打断回复", action: #selector(interruptReply(_:)), keyEquivalent: "")
         private let mute = NSMenuItem(title: "", action: #selector(toggleMicrophone(_:)), keyEquivalent: "")
         private let route = NSMenuItem(title: "", action: #selector(toggleTask(_:)), keyEquivalent: "")
@@ -71,8 +71,6 @@ struct VoiceMenu: NSViewRepresentable {
             voiceMenu.autoenablesItems = false
             voiceMenu.delegate = self
             entry.submenu = voiceMenu
-            toggle.keyEquivalentModifierMask = [.command, .shift]
-            sample.keyEquivalentModifierMask = [.command, .shift]
             for item in [toggle, sample, interrupt, mute, NSMenuItem.separator(), route] {
                 item.target = self
                 voiceMenu.addItem(item)

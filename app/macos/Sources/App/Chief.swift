@@ -61,16 +61,15 @@ private struct WorkspaceApp: App {
                 }
                 Link(session.locale.text("Chief 使用指南（英文）", "Chief User Guide"),
                      destination: URL(string: "https://github.com/hupao-creator/Chief/blob/main/docs/README.md")!)
-                    .keyboardShortcut("?")
             }
             CommandGroup(replacing: .appTermination) {
-                Button(session.locale.text("退出", "Quit")) { session.quit() }.keyboardShortcut("q").disabled(session.resetting)
+                Button(session.locale.text("退出", "Quit")) { session.quit() }.disabled(session.resetting)
             }
             CommandGroup(after: .toolbar) {
-                Button(session.locale.text("重新载入", "Reload")) { session.performWebCommand("chiefReloadFocusedWebContent:") { session.reload() } }.keyboardShortcut("r").disabled(session.busy)
-                Button(session.locale.text("实际大小", "Actual Size")) { session.performWebCommand("chiefResetFocusedWebContentZoom:") }.keyboardShortcut("0")
-                Button(session.locale.text("放大", "Zoom In")) { session.performWebCommand("chiefZoomInFocusedWebContent:") }.keyboardShortcut("+")
-                Button(session.locale.text("缩小", "Zoom Out")) { session.performWebCommand("chiefZoomOutFocusedWebContent:") }.keyboardShortcut("-")
+                Button(session.locale.text("重新载入", "Reload")) { session.performWebCommand("chiefReloadFocusedWebContent:") { session.reload() } }.disabled(session.busy)
+                Button(session.locale.text("实际大小", "Actual Size")) { session.performWebCommand("chiefResetFocusedWebContentZoom:") }
+                Button(session.locale.text("放大", "Zoom In")) { session.performWebCommand("chiefZoomInFocusedWebContent:") }
+                Button(session.locale.text("缩小", "Zoom Out")) { session.performWebCommand("chiefZoomOutFocusedWebContent:") }
             }
         }
     }

@@ -180,6 +180,7 @@ public struct HarnessMessageTimeline: View {
     @Environment(\.locale) private var locale
     @Environment(\.nativeReadingNavigation) private var readingNavigation
     @Environment(\.nativeThreadBodyEntranceHidden) private var bodyEntranceHidden
+    @Environment(\.nativeReadingInteractionActive) private var vimReaderActive
     @Environment(\.threadRelatedExecution) private var relatedExecution
     @State private var previousReadingNavigation: NativeReadingNavigationState?
     @State private var readingSource = UUID()
@@ -281,6 +282,23 @@ public struct HarnessMessageTimeline: View {
                     .frame(maxWidth: .infinity)
                     .coordinateSpace(name: "thread-timeline-content")
                     .environment(\.nativeReadingPageCapacity, readingPageCapacity(bounds.size))
+                    .nativeVimCommands(relatedExecution ? .source : .thread, active: !suspended && vimReaderActive) { command in
+                        guard case let .scroll(movement) = command else { return false }
+                        let maximum = max(0, geometry.height - geometry.viewport)
+                        let y: CGFloat
+                        switch movement {
+                        case .up: y = geometry.top - 48
+                        case .down: y = geometry.top + 48
+                        case .halfUp: y = geometry.top - geometry.viewport * 0.5
+                        case .halfDown: y = geometry.top + geometry.viewport * 0.5
+                        case .start: y = 0
+                        case .end: y = maximum
+                        }
+                        userPositioned = true
+                        following = false
+                        position.scrollTo(y: min(maximum, max(0, y)))
+                        return true
+                    }
                     .background(TimelineCursorAttachment(active: !suspended).allowsHitTesting(false))
                 }
                 .scrollIndicators(.automatic)

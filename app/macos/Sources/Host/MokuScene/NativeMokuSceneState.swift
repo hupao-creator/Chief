@@ -95,7 +95,6 @@ import ChiefPluginUI
     }
     private(set) var composerFocusRequest: ComposerFocusRequest?
     @ObservationIgnored private var composerFocusSequence = 0
-    @ObservationIgnored private var composeKeys: NativeMokuComposeKeyHandoff?
     @ObservationIgnored private var composerIdentity: ObjectIdentifier?
     @ObservationIgnored private weak var continuedEditorSource: NativeComposerDraft?
     private var editorVisit = UUID()
@@ -112,6 +111,8 @@ import ChiefPluginUI
     public private(set) var settingsClosing = false
     public private(set) var settingsTransitioning = false
     var settingsExpanded = false
+    var settingsFitted = false
+    @ObservationIgnored weak var settingsReveal: NativeSettingsReveal?
     private(set) var settingsTransitionRequest = 0
     @ObservationIgnored var settingsSettle: (() -> Void)?
     public private(set) var flightActive = false
@@ -215,14 +216,17 @@ import ChiefPluginUI
         // Compose accepts typing during the ink animation. In a pinned Agent
         // editor it can refocus even when TOC navigation suppressed autofocus.
         if refocusingPinnedInput || opening && focusOnOpening {
-            focusOpenComposer(bufferOpeningKeys: opening && !inputPinnedOpen)
+            focusOpenComposer()
         }
     }
-    func focusOpenComposer(bufferOpeningKeys: Bool = false) {
+    public func beginComposing() {
+        if inputOpen { focusOpenComposer() }
+        else { toggleInput(focusOnOpening: true) }
+    }
+    func focusOpenComposer() {
         guard inputOpen, inputInteractionReady, dockRouteVisible, !dockCovered else { return }
         let key = nextComposerFocusKey()
         composerFocusRequest = .init(key: key, generation: composerGeneration)
-        if bufferOpeningKeys { composeKeys = .init(key: key) }
     }
     func nextComposerFocusKey() -> Int {
         composerFocusSequence += 1
@@ -230,12 +234,6 @@ import ChiefPluginUI
     }
     func cancelComposerFocusRequest() {
         composerFocusRequest = nil
-        composeKeys?.cancel()
-        composeKeys = nil
-    }
-    func composerDidAcquireFocus(key: Int, editor: NSTextView) {
-        guard composeKeys?.key == key else { return }
-        composeKeys?.focused(editor)
     }
     /// Draft ownership changes synchronously with navigation. Retiring ink and
     /// editor selection must never cross from Moku or one Thread to another.
@@ -310,7 +308,7 @@ import ChiefPluginUI
         let openingEditor = !inputOpen
         conversation?.layoutCommit = commit
         setInputOpen(true)
-        if openingEditor { focusOpenComposer(bufferOpeningKeys: true) }
+        if openingEditor { focusOpenComposer() }
     }
 
     func cancelConversationPreparation(for visit: UUID? = nil) {
@@ -364,18 +362,6 @@ import ChiefPluginUI
         // Composition or a transient control owns this press, even if AppKit
         // commits the mark or removes the popup before mouse-up.
         inputHandledOutsideClick = true
-    }
-    /// Reading and the Dock share cancellation priority even after focus has
-    /// moved away from the editor. Landing retains input, just as for outside clicks.
-    /// This retires presentation, never its draft.
-    func dismissInputForEscape() -> Bool {
-        guard inputOpen || conversationOpen, !inputPinnedOpen, !landingActive || conversationOpen, dockContentVisible, !dockInteractionVisible else { return false }
-        if conversation?.presented == false {
-            cancelConversationPreparation()
-            return true
-        }
-        closeConversation()
-        return true
     }
     public func receiveTalk(_ message: NativeMokuTalkMessage?) { talkPresentation.receive(message) }
     func setTalkPresented(_ visible: Bool) { talkPresentation.setPresented(visible) }
@@ -453,7 +439,7 @@ import ChiefPluginUI
     func finishSettingsTransition() {
         settingsTransitioning = false
         guard settingsClosing else { return }
-        settingsClosing = false; settingsOpen = false
+        settingsClosing = false; settingsOpen = false; settingsFitted = false
         if dockInteractionVisible { cancelPendingTalkReading(); setInputOpen(false) }
         onSettingsOpenChange?(false)
     }

@@ -83,7 +83,7 @@ public struct BrowserSidecardPane: View {
                     .disabled(presentation.pending.isEmpty)
                     .accessibilityLabel(localized("查看 {count} 条待发送批注", value: presentation.pending.count))
                 TextField(presentation.context.translate("补充说明…"), text: $presentation.supplementalText).textFieldStyle(.plain)
-                    .disabled(presentation.sending).onSubmit { presentation.send() }.accessibilityLabel(presentation.context.translate("补充说明"))
+                    .disabled(presentation.sending).accessibilityLabel(presentation.context.translate("补充说明"))
                 Button { presentation.send() } label: { NativeIcon(name: "ArrowUp", size: 15).frame(width: 28, height: 28) }
                     .buttonStyle(.plain).background(NativeAppKitPalette.thread.ink.swiftUI, in: Circle()).foregroundStyle(NativeAppKitPalette.thread.surfaceStrong.swiftUI)
                     .disabled(!presentation.canSend).opacity(presentation.canSend ? 1 : 0.35).accessibilityLabel(presentation.context.translate(presentation.sending ? "发送中" : "发送批注"))

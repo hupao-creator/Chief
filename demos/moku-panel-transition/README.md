@@ -315,7 +315,7 @@ mouse-transparent capture panel must retain queued Talk through a click
 posted to a second, hidden window in the same replay process.
 Missing or fully occluded motion cannot establish a visual pass. These frames
 exercise synthetic routes and in-memory drafts without a Runtime or system input.
-After capture, the focused Agent editor sends via Return and commits a new
+After capture, the Agent composer sends through its Send button and commits a new
 draft through AppKit marked text. The fixture returns to Overview and rejects
 the earlier send. It checks the exact restored Agent draft and that Overview
 keeps its own draft and focus.
@@ -460,15 +460,13 @@ Run the preview executable with `--capture-overview --english --control-ink`
 under the shared desktop and performance leases. A nonactivating panel records
 its own production Dock. The fixture inserts ten characters through the native
 editor, clears the draft, reverses a Send reveal after 55 ms, folds the editor
-and delivers pending, started and failed dispatch projections. The movie and
+and delivers pending, started and failed dispatch projections. A small animated mark outside the measured areas keeps the native capture sampling between changes. The movie and
 event times are written to `control-ink` beside the disposable bundle.
 The replay checks the native draft, responder and foreground owner. The
 [frame checker](check_control_ink.py) reads each encoded frame. It checks
 action ink against the settled Stop and Send seats, measures reversal and
-compares status ink with the settled labels. Run it with the capture directory
-and a JSON output path. Add `--reduced-motion` to record the same events with
-the local SwiftUI accessibility setting enabled. Both settings must keep the
-intermediate action and status ink. These fixture operations do not call a Harness.
+compares status ink with an independent settled reference before each handoff. The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
+and a JSON output path. Use the standard motion setting to verify intermediate action and status ink. The fixture also accepts `--reduced-motion` for an optional comparison. These fixture operations do not call a Harness.
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
 
@@ -503,7 +501,7 @@ It delivers an input key while marked text is active, updates and commits the ma
 range through AppKit, and checks that composing callbacks, navigation and draft
 restoration add no requests. This exercises the native client callbacks without
 selecting a system IME or measuring speaker output. It delivers local AppKit key events, pastes through a private
-pasteboard, edits the text and submits through Return. The replay checks that
+pasteboard, edits the text and clicks Send. The replay checks that
 typing `@` opens no completion UI and that bare `@` and messages with and without
 `@` reach the submission callback as exact text parts. A reopened draft sends a saved catalog path as plain text. The replay
 feeds host metadata to the draft action used by the directory picker's
@@ -558,7 +556,7 @@ Two mounted native editors share a saved scope. While the first holds marked
 attachment, or selects the body and replaces it with `B` or the same `pin`.
 Each case runs with acceptance and rejection. The first editor commits `拼`
 and inserts `C` on the same event stack. Assertions cover native text, model,
-reopened draft, chips and the exact payload of the next explicit Return. An
+reopened draft, chips and the exact payload of the next explicit Send. An
 additional acceptance case finishes composition with AppKit’s `unmarkText`.
 Separate writer and reader processes share a temporary draft scope: the writer
 exits before admission, and each local recovery choice must yield the expected
@@ -594,11 +592,11 @@ replaces the saved destination. It runs the Go collector in another process
 and reads both files while the editor holds the move's attachment token.
 
 The [Super Thread follow-up scenario](ReportSendReplay.swift) mounts the Report
-sidecard and native editor, presses Return on a finished execution, and holds
+sidecard and native editor, clicks Send on a finished execution, and holds
 the Go response for at least 900ms. The new heading and a single inline
 connection label must land before the receipt. OCR locates the label below the
 submitted heading. The accepted reader must take over in the same visit. The
-replay also checks duplicate Return, continued typing, rejection and restoration,
+replay also checks duplicate Send, continued typing, rejection and restoration,
 and leaving before the reply. The document and source are fixtures. The accepted
 reader uses a Go-reduced Codex turn. AppKit captures the mounted pixels while
 Vision recognizes earlier frames off the main actor. Before the 50-second

@@ -12,10 +12,41 @@ current Debug product and mounts the production eye layers and Dock in isolated,
 non-key panels. Each visit records its PID, the foreground application and the
 collector and executable fingerprints.
 
+## Notice exits
+
+Record the production Dock in a 720 × 360-point Overview window and analyze
+the movies with Python, OpenCV and NumPy. Capture requests up to 120 samples
+per second so the recorder can accept consecutive display updates.
+
+```sh
+python3 demos/moku-panel-transition/remaining/run.py .build/notice-exits notice-exit
+python3 demos/moku-panel-transition/remaining/check_notice_exit.py .build/notice-exits/notice-exit
+```
+
+The fixture posts an outside click over a multiline Talk, lets a started dispatch
+reach its ten-second deadline, and opens the editor over each kind of notice.
+It also replaces Talk with a dispatch or a permission request, opens Settings,
+and redirects a folding notice into the editor or Settings. The operation data
+and permission request are local fixtures.
+
+The checker measures the shell and the resident eyes in every recorded frame.
+It requires eye pairs in at least 85% of frames and steps below 45 points on
+each axis. The three colored running dots must appear below the Bar during the
+expiry fold, and the permission panel must become visible during its fold.
+Each leg with a change
+in size needs at least six distinct sizes and no step of half its travel. A
+single-line Talk and the editor must fit the same shell. The outgoing lettering
+must pass through intermediate contrast at its original position. On entry to
+the editor, the old and new text must each fade through that seat with no
+overlap above 15% of their settled contrast. The movies and `notice-exit.json`
+retain the window images, bounds and contrast samples.
+
+## Other visits
+
 - `eyes` compares the compact expression layers with the original renderer at matched phases
   and during main-thread holds. It also holds the main thread across a three-expression
   reversal and an expression that overlaps a scheduled blink, and checks for distinct
-  on-screen eye shapes while the display link sleeps.
+  on-screen eye shapes throughout each hold.
 - `routes` and `routes-reduced` mount a reply, permission and questionnaire
   controls. An external AX client restricted
   to the fixture's own PID presses the controls. Submit must report disabled for an unanswered required question, and pressing it must produce no response. After selection, Submit must report enabled and deliver the chosen answer. The visits check first-key
@@ -24,9 +55,38 @@ collector and executable fingerprints.
   interaction checks entirely beyond the desktop and records AppKit view
   bitmaps. These images document layout and do not measure composited glass.
 
+- `settings-reveal` clicks the real Overview gear and Settings close button,
+  verifies the composing draft gate, redirects a return without replacing the
+  form, resizes during return and reopens a short window with Reduce Motion.
+  `settings-holds.json` records WindowServer display and receipt times and
+  leading, center and trailing dark-pixel counts during separate 310 ms
+  main-thread holds. The two outer regions must show at least three different
+  counts, growing on open and falling on return. Pixels below 128/255 green
+  separate the dark shell from the light backdrop throughout its 8% shade. The static white fixture
+  backdrop separates the dark shell from other animation. The run retains the
+  fully expanded image and measured close-button coordinates.
+- `settings-return` records two normal-speed closes through the mounted gear and
+  close button. One uses an 820 × 640-point window. The other opens at that size
+  and resizes to 1280 × 1060 before closing. Each has a reference image of the
+  idle Bar at the destination size. A corner marker changes color when Settings
+  releases the modal. Recording includes the frames on both sides of that change.
+  Run both commands on macOS with OpenCV and NumPy available to the analysis script.
+
+  ```sh
+  python3 demos/moku-panel-transition/remaining/run.py .build/settings-return settings-return
+  python3 demos/moku-panel-transition/remaining/check_settings_return.py .build/settings-return/settings-return
+  ```
+
+  The check measures every window frame at one pixel per point. Each return needs
+  a single dark shell, two eyes at least 13 points tall with four points of vertical
+  clearance, and at least eight distinct widths along the fold. The last compact
+  frames must match the reference bounds and eye center within three points and
+  its two charcoal samples within eight gray levels. Shell and eye position may
+  move by at most one point across modal release. The movies, per-frame CSV files
+  and `return.json` accompany the [Settings contract](../../../app/macos/Sources/Host/Settings/README.md).
 - `orbit-fade` mounts the production 168 × 44-point Dock entirely offscreen.
   Catalog fixtures start, interrupt, reverse, replace and complete executions.
-  The replay advances the production display-frame step by 25ms. Every visible
+  The replay advances the paused production clock by 25ms and renders the mounted orbit layers. Every visible
   sample must match the authored compact geometry, stay in phase with an
   uninterrupted peer and paint the three dots at their faded pulse opacity.
   The full-cycle visit checks the top of the lap, the landing row, the

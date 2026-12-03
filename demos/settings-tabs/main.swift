@@ -29,8 +29,6 @@ private struct DemoControls: View {
                 Button("窄窗口") { resize(.init(width: 620, height: 760)) }
             }
             Divider()
-            Text("⌘0 通用 · ⌘1 Moku · ⌘2 Tag · ⌘3 Report")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
             Text("三个配置页直接访问，选择在切换后保留。关闭面板后，点击右上角设置入口可重新打开。")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
         }.padding(24).frame(width: 340).buttonStyle(.bordered)
@@ -88,17 +86,15 @@ private struct DemoControls: View {
         .nativeWorkspaceWindowStyle().defaultLaunchBehavior(.presented).defaultSize(width: 1080, height: 840)
         .commands {
             CommandMenu("演示") {
-                Button("演示控制…", action: delegate.showControls).keyboardShortcut("d")
+                Button("演示控制…", action: delegate.showControls)
                 Divider()
-                Button("General") { delegate.fixture.tab = .general; delegate.fixture.open = true }.keyboardShortcut("0")
-                Button("Moku") { delegate.fixture.tab = .moku; delegate.fixture.open = true }.keyboardShortcut("1")
-                Button("Tag") { delegate.fixture.tab = .tag; delegate.fixture.open = true }.keyboardShortcut("2")
-                Button("Report") { delegate.fixture.tab = .report; delegate.fixture.open = true }.keyboardShortcut("3")
+                Button("General") { delegate.fixture.tab = .general; delegate.fixture.open = true }
+                Button("Moku") { delegate.fixture.tab = .moku; delegate.fixture.open = true }
+                Button("Tag") { delegate.fixture.tab = .tag; delegate.fixture.open = true }
+                Button("Report") { delegate.fixture.tab = .report; delegate.fixture.open = true }
                 Divider()
                 Toggle("深色外观", isOn: Binding(get: { delegate.fixture.setup.landing.dark }, set: { delegate.fixture.setup.landing.dark = $0 }))
-                    .keyboardShortcut("4")
                 Toggle("高对比背景", isOn: Binding(get: { delegate.fixture.setup.contrastBackdrop }, set: { delegate.fixture.setup.contrastBackdrop = $0 }))
-                    .keyboardShortcut("5")
             }
         }
     }

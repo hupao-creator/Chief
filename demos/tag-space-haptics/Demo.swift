@@ -76,12 +76,11 @@ private struct DemoError: Error, CustomStringConvertible {
                         .fixedSize()
                         Text("滑动请求 \(swipeRequests)").monospacedDigit()
                         Spacer()
-                        Text("一指贴住触控板，按 ⌘T").foregroundStyle(.secondary)
+                        Text("一指贴住触控板，用鼠标点按测试按钮").foregroundStyle(.secondary)
                         Button("测试轻触（\(testRequests)）") {
                             NativeOverviewVerticalSwipe.playFeedback(pattern)
                             testRequests += 1
                         }
-                        .keyboardShortcut("t", modifiers: .command)
                     }
                     .padding(10)
                     .background(.regularMaterial)

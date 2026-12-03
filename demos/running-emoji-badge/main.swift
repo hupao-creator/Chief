@@ -48,7 +48,7 @@ import SwiftUI
         let menu = NSMenu()
         let item = NSMenuItem()
         item.submenu = NSMenu()
-        item.submenu?.addItem(withTitle: "退出徽章预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.submenu?.addItem(withTitle: "退出徽章预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         menu.addItem(item)
         app.mainMenu = menu
         let delegate = Delegate()

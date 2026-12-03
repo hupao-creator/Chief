@@ -8,17 +8,11 @@ both interface languages, including their Accessibility labels.
 Question choices use the full visible rounded rectangle as their button hit
 shape, including padding and the empty space beside the answer text.
 
-Settings uses the SwiftUI [reveal overlay](../Settings/NativeSettingsTransition.swift)
-inside the persistent scene. Scene state retains Settings through return and
-reports its transition lifetime; the overlay owns animation completion and
-settling, without restoring the retired AppKit scene host.
-The Settings content suppresses inherited animation only for changes to the
-expanded state, so its final layout remains stable during the shell morph while
-subsequent child-owned animations retain their own transactions.
-A geometry group outside that transaction resolves the shell's animated page
-placement first. Closing therefore carries the fixed-size page with the shell
-instead of immediately centering its Map, title and form in the collapsed Dock's
-width. Compositing alone does not provide this layout boundary.
+[Settings](../Settings/README.md) occupies the resident Dock throughout an
+open or returning visit. The [native reveal](../Settings/NativeSettingsReveal.swift)
+moves the shell aperture, material, resident face and fitted page on the
+same compositor spring. SwiftUI owns the underlying Overview blur and the
+form's own controls. Closing keeps the live form until the return completes.
 
 Chief communicates through the Dock. Historical tool records stay in the audit. Current recognized operations drive the Bar. Talk links open ordinary Agent executions or the associated Super Thread. The current Chief Thread and retained coordinator sessions are unavailable as workspace readers.
 
@@ -47,7 +41,7 @@ owners and their verification entries. Each replay exercises a subset.
 | Entry or change | Visible property and ownership | Verification entry |
 | --- | --- | --- |
 | First-run handoff, empty Landing, first or last eligible card | Onboarding prepares input under the contracting cover. Landing scales the shell and eye seat together and moves to the bottom on the first card. | [First-run and first-card workspace](../../../../../demos/moku-panel-transition/README.md#joint-workspace-replay) |
-| Overview capsule, Compose command, Escape, outside click, send and rejection | The bottom-center shell folds on its geometry curve. Editor ink follows expansion. Focus, selection and cancellation belong to the native input. | [Overview window](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) · [Pending sends](../../../../../demos/moku-panel-transition/README.md#pending-send-replay) |
+| Overview capsule, Compose command, outside click, send and rejection | The bottom-center shell folds on its geometry curve. Editor ink follows expansion. Focus, selection and cancellation belong to the native input. | [Overview window](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) · [Pending sends](../../../../../demos/moku-panel-transition/README.md#pending-send-replay) |
 | Agent card, history, continuation, Super Thread related execution, Browser annotation, Git, unselected Report | Reader travel, identity flip and input admission have separate owners. Drag/resize fits the current column directly. Annotation uses the cancel seat. Git follows ordinary Chief routing. Unselected Report suppresses input. | [Reader and column visits](../../../../../demos/moku-panel-transition/README.md#agent-entrance-replay) · [Report workspace](../../../../../demos/moku-panel-transition/README.md#host-receipt-replay) |
 | Idle, unread/read reply, active execution, tool/reasoning, permission, completion, failure and interruption | The character controller retargets expression, color, blink and orbit. Consecutive tool updates keep the orbit clock. Input suppresses outside ink. | [Orbit and projected tools](../../../../../demos/moku-panel-transition/remaining/README.md) |
 | Compact pointer enter/leave, keyboard and accessibility focus | Hover shadow and Stop square ease locally. Focus can reveal Stop independently. Its target follows the live seat. | [Overview and system input](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) |
@@ -62,7 +56,7 @@ owners and their verification entries. Each replay exercises a subset.
 The resident Dock editor plays Apple keyboard clicks for printable keys and the
 delete sound for Backspace and forward Delete. Each delivered key-down,
 including auto-repeat, can request one sound. IME updates, pastes, draft
-restoration and shortcut handling do not independently request sound.
+restoration does not independently request sound.
 
 On Apple Silicon macOS 26 or later, [the player](NativeMokuTypingSound.swift)
 decodes the installed iOSSupport UIKitCore click and delete CAFs. The two
@@ -144,7 +138,7 @@ The small downward reading-seat shift uses the existing native travel host,
 with a 420ms ease-in/ease-out curve rather than SwiftUI layout animation. Reader
 preparation cannot stall submitted travel frames. Both axes share sampled
 replacement geometry, completion fencing and moving-control hit protection;
-shell sizing and composer expansion remain owned by SwiftUI.
+SwiftUI measures the destination. The native host plays an admitted composer fold; direct resize and other layout changes use the placement transaction.
 Rapid replacement retains the current mark during travel. The same Harness
 reuses a settled or in-flight flip. Reopening during a return waits for the
 Harness mark to settle before the editor expands, even with the same draft.
@@ -190,27 +184,14 @@ Removing the last directory from an otherwise empty idle draft removes the
 43-point strip above the editor. The bottom of the Overview capsule stays
 anchored while the top moves. Send dims in place beside the editor. Attachment
 and recovery rows contribute their fitted height directly to the Dock;
-the action fade changes only glyph opacity.
+the action fade changes only glyph opacity. Send and Stop use separate native opacity layers in the same seat. An interrupted fade starts at the displayed opacity, and typing further characters with the same action leaves the fade running.
 Return in the editor only attempts submission. The ordinary Dock carries Stop
 from 22 points inside the compact edge to the center of the editor’s action seat,
 29 points inside the expanded edge. Hover or focus reveals it when folded. The editor uses its final
-width throughout the 420ms motion. Its ink fades in during the last tenth
-of expansion and fades out over the same part of the return. Closing ends
+width throughout the 420ms motion. In standalone Overview input, Core Animation reveals the fitted row over 100ms after a 160ms delay and fades it out over 75ms on return. The moving face clears the artwork to its right during entry. Closing ends
 editing immediately. See the [Overview Dock replay](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay).
 
-The foreground workspace's Compose command (⌘⇧B) requests focus when it
-admits an opening. The mounted editor can receive keystrokes during the ink
-transition. Once the focused editor is visible, its insertion mark appears with
-the input ink. The Overview capsule button also requests editor focus on activation. Closing the
-input or replacing its draft invalidates an unfinished command request. An
-open pinned editor uses Compose to request focus again. See the
-[Chief shortcut replay](../../../../../tools/e2e/README.md#chief-compose-shortcut).
-
-When an ordinary keyboard opening leaves the key window itself as responder
-until the editor attaches, printable typing waits for that request's native
-editor. The handoff sends those events in order to the same key window.
-Pointer input, other key commands, loss of the key window and route retirement
-end the handoff.
+The Compose menu item and Overview capsule request focus when opening the editor. A pinned editor can receive focus again through Compose. Closing the input or replacing its draft invalidates the focus request. The mounted editor accepts native text at its caret. [Compose input replay](../../../../../tools/e2e/README.md#chief-compose-input)
 
 A secondary click on the Overview Bar during a conversation fold can request a new history visit. Closing immediately hides the outgoing reader and removes its hit and accessibility targets. Its native text views stay mounted through the fold. A reversal can reuse the live reader when its latest page is fitted, stationary and at the end. An earlier page or a scrolled viewport gets a fresh reader. Each visit waits for the native layout commit before presenting. Rail navigation waits until the fold finishes.
 
@@ -253,8 +234,7 @@ filtering to no results does not. Landing eligibility does not depend on the
 separate [first-run onboarding](../Onboarding/README.md) completion marker.
 
 Landing opens input once on entry. Submitting uses the ordinary sealed-draft
-collapse; failure reopens the preserved draft. Escape keeps landing input open;
-IME and native transient controls retain their cancellation
+collapse; failure reopens the preserved draft. IME and native transient controls retain their cancellation
 priority. Input reopening and Stop use the same paths as the bottom Dock.
 Outside clicks keep landing input open, including clicks in another window or
 app, without consuming the click or losing the draft. Bottom-Dock input still
@@ -353,11 +333,15 @@ keeps the history subscription. A changed page, including a correction with
 unchanged row IDs, must fit again. A press during loading or fitting keeps the
 mounted idle reader and its subscription. Before that reader mounts, the
 press starts the latest-page read immediately. The Bar holds its current shape
-until the requested layout commits. Both paths use the same 420 ms expansion. A stationary latest reader
+until the requested layout commits. The native commit stage reads the mounted page’s fit directly from its layout preference, including when a scrolled reader is replaced during a fold. Both paths use the same 420 ms expansion.
+The reader holds its final line layout. A rounded aperture on the native host
+reveals the page while its charcoal shell and the resident eyes follow the
+same motion. The face can travel beyond the final compact clip during a fold.
+The ordinary shell keeps one live glass surface throughout the visit. Its inset highlight follows the presented outline at a fixed 0.8-point width, including during an interrupted return. The live editor stays at its destination while its ink appears. On Overview, the text and buttons share a short fade as the eyes clear the row. A stationary latest reader
 can also stay in its seat across a completed fold and prepare the compact
 shell for the next press.
 Empty pages, read failures and an offline page without a cached copy open
-with their measured status. Escape cancels a pending visit. The same reader
+with their measured status. The same reader
 stays mounted as the bottom-anchored shell reveals it.
 Execution links reserve their inline dimensions during layout. Their solid
 buttons mount as the row approaches the viewport or accessibility visits its
@@ -369,7 +353,7 @@ Solid blue user messages appear on the right and solid gray Chief messages on th
 
 On the newest page, a live running Chief execution shows a small incoming balloon with three gently rising dots below the messages. The indicator leaves the layout when the execution stops running or the Runtime becomes unavailable. It belongs to the scroll document and uses the same end-following and reading-position rules as the message rows. It has its own accessibility label and no message ID, date or history entry.
 
-Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Return, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. Escape or an outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
+Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. An outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
 
 Each visible `create_thread` operation has one incoming status bubble. The mounted page updates that bubble when the admission receipt arrives. Reopening reads the saved outcome and requested configuration under the same audit ID. The compact Bar’s presentation deadline only affects the notice.
 
@@ -388,21 +372,18 @@ Entry and retirement apply a 550ms fade to the dots. Reversing a fade or replaci
 the current phase. Retiring dots keep their last contour until fully hidden.
 Pausing freezes both the eyes and the dots.
 
-[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 420ms. Ordinary expression changes take 420ms and running/thinking handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Same-segment text updates keep their current role. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
+[NativeMokuCharacterMotion](NativeMokuCharacterMotion.swift) owns the logical clock for the persistent eye and decoration seats. Focus and shell-size changes use 420ms. Ordinary expression changes take 420ms and running handoffs take 550ms. Interrupted transitions inherit the sampled geometry and velocity. Inactive, hidden and occluded scenes pause the clock. The Dock and composer use the same [native blink layers](NativeMokuCapsuleBlink.swift). Each eye keeps its centre, tilt and rounded outline as its height follows the blink.
 
-Static character targets are cached until their input changes. Core Animation plays the 320ms blink on the original 4.2-second wall-clock phase. Its path keyframes trace the original sine down to 9% height and back to open; corner radii use the original eye shape at each height. The display link stays asleep throughout an idle blink. The
+Static character targets are cached until their input changes. Core Animation plays the 320ms blink on the original 4.2-second wall-clock phase. Its path keyframes trace the original sine down to 9% height and back to open; corner radii use the original eye shape at each height. The
 [first-run handoff](../Onboarding/README.md) schedules a single blink on the
 mounted face and sets its next idle blink one full period later. App activation,
 scene state and the face's AppKit visibility govern that first blink.
-Losing eligibility clears it immediately, including
-while the display link sleeps. The next idle blink keeps its scheduled time.
+Losing eligibility clears it immediately. The next idle blink keeps its scheduled time.
 Hidden or inactive faces remove their tracks. A visible face rejoins the scheduled blink phase.
 Both eyes play position, tilt and rounded outline on Core Animation, including reversals,
 blinks that cross an expression change, and changes while other decorations are moving.
 The running cycle and the wall blink have different periods. A serial queue submits the
-combined lid contours ahead of each running blink. Streaming reasoning text and its arc
-still use AppKit display callbacks while their ink changes. The callbacks do not drive the
-eye or dot layers. The [Chief Bar replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+combined lid contours ahead of each running blink. The [Chief Bar replay](../../../../../demos/moku-panel-transition/remaining/README.md)
 checks rendered phases, visibility, real main-thread holds and the original responder.
 
 Talk and live transcript prose use semibold, centered layout.
@@ -425,13 +406,7 @@ names, call IDs and results. Completion, failure,
 interruption, waiting for input and runtime disconnect retire loading through
 the existing execution and surface ownership state.
 
-The public Harness foreground still supplies
-[MokuReasoningContent](../Moku/MokuReasoningContent.swift), identified by Thread,
-Harness, execution and foreground sequence with its UTF-16 source offset.
-Assistant/tool foreground changes, terminal states and disconnects retire that
-live projection. The Arc model, painter and layout exist; the Dock does not
-admit or paint their text. Ordinary Agent Thread readers own
-their trace rendering.
+Agent Thread readers render the Harness reasoning trace.
 
 ## Talk and dispatch
 
@@ -458,12 +433,26 @@ is a maximum inside a flexible, leading-aligned document, so persistent scroller
 cannot expand it past the control row.
 
 
+Each compact notice keeps its live text and links under its own opacity mask.
+On dismissal, expiry or replacement, the outgoing row holds its fitted size and
+fades for 60ms from the display transaction. It releases its text when the
+compositor finishes the fade. A replacement dispatch fades in over the next
+60ms, or over 110ms for Talk. Only the current message accepts input.
+
+The notice, compact Bar and editor share one Core Animation surface. The shell
+and eyes move from their displayed positions when a notice gives way to another
+row, including when the user opens input during a fold. A one-line Talk can
+give way to the editor at the same size. Its text fades before the input appears.
+Settings holds the displayed shell while its page is being fitted. The permission
+panel and running dots can appear outside the moving shell.
+[Notice exit replay](../../../../../demos/moku-panel-transition/remaining/README.md#notice-exits)
+
 The compact Talk shell adds 9 points above and below its measured content.
 Inline links include their own clearance within the text line. Short messages
 are vertically centered at the row's minimum height (58 points in Overview,
 76 on Landing).
 The Dock's Stop
-square is revealed by pointer hover, keyboard focus or VoiceOver focus. A scoped 120ms SwiftUI ease-in/out animation fades the square.
+square is revealed by pointer hover, keyboard focus or VoiceOver focus. Core Animation fades the glyph in place over 120ms. Pointer hover also changes the exterior black shadow’s blur radius from 13 to 17 points over 120ms, with a fixed six-point downward offset.
 The surrounding Button owns cancellation and stays in the accessibility tree, while pointer
 hit testing follows the visual state so an invisible square cannot be clicked.
 Running messages reserve a 48-point trailing inset even before hover/focus,
@@ -536,6 +525,10 @@ viewport-bounded centered surface with a 780-point preferred width and a
 panel uses the opaque adaptive Settings fill and a subtle border, without Liquid
 Glass. The resident eyes move into the header's reserved leading seat and track
 the Settings scroll offset.
+The [resident Bar material](NativeMokuBarMaterial.swift) fits its charcoal gradient,
+rim and shadow to the same moving contour through Settings, input and history.
+Closing Settings carries the eyes from the header into the current Bar seat,
+including after resizing the open window.
 The scene blurs and disables Overview, while the capsule and retained input
 visit stay mounted. Closing uses the Settings draft gate and restores the
 previous valid surface; pending interventions resume only after Settings exits.
@@ -548,8 +541,8 @@ Browser card. The same native destination marker and travel host center it below
 card, fitting its column. Page focus remains with selection until an element or
 region is chosen, then the text editor receives focus. A separate ephemeral text
 draft describes that selection; normal Thread and Moku drafts remain retained.
-Return/Send captures and submits the annotation through Browser's existing
-attachment/send route. Escape, the accessible Cancel annotation control and the
+Send captures and submits the annotation through Browser's existing
+attachment/send route. The accessible Cancel annotation control and the
 Browser toolbar cancel only this mode. Switching/folding cards, page navigation,
 covering or closing returns to the ordinary draft and send route. Annotation
 input admits text without file or directory controls. Failed capture
@@ -602,9 +595,7 @@ control at its invisible destination.
 Switching columns can also change input width. The editor adopts that width
 once, inside its own geometry group, while the shell retains its existing size
 and vertical animation. The eyes and Harness mark flip in a single shell-local seat.
-The live glass, mark and editor share the shell's bottom-anchored SwiftUI
-layout through Landing, Overview and reader transitions. A busy main thread
-can delay shell layout. The complete Dock owns its
+SwiftUI measures the bottom-anchored destination through Landing, Overview and reader transitions. The native host plays admitted history and input folds after measurement. A busy main thread can delay destination layout and submission. The complete Dock owns its
 state and geometry within one hosting tree, including Settings height
 preferences and input hit regions.
 The hosting root stays fixed while observable content carries outer updates;
@@ -631,15 +622,14 @@ Within an admitted Agent reader, TOC selection and Back replace the editor's
 draft without folding the pinned shell or readmitting its settled Harness mark.
 Input readiness still follows the selected document.
 Automatic focus follows the current composer visit's ink reveal. The Dock
-requests focus when the reveal reaches 10% opacity. Admitted click and Tab
-focus remain available during opening. Cmd+Shift+B explicitly focuses a pinned Agent editor after TOC navigation,
+requests focus near the start of the standalone Overview fade or when the geometry-driven reveal reaches 10% opacity on a reading route. Admitted click and Tab
+focus remain available during opening. The Compose menu explicitly focuses a pinned Agent editor after TOC navigation,
 without changing its draft, send generation or suppressed automatic-focus policy;
 accepted Close suspends input hit testing/focus as the shell folds. The fitted Dock
 bottom moves down by up to 16pt, keeping at least
 12pt below it; Super Thread admits the expanded composer only for a selected
 associated Thread; Git retains its normal input policy in that same lower seat.
-Landing and Settings keep their existing positions. The bottom-anchored editor,
-reasoning envelope and hit regions still use the fitted surface. See the
+Landing and Settings keep their existing positions. The bottom-anchored editor and its hit regions use the fitted surface. See the
 [reading choreography](../../../../../design/reading.md).
 
 The same resident Dock remains mounted and interactive while an ordinary Agent
@@ -660,7 +650,7 @@ and accessibility hit testing. Both directions of the horizontal-axis turn use t
 in its first half and reveals the new mark in its second half. Changing Harness
 flips to the new mark; changing Threads within the same Harness keeps it steady.
 Overview and Report/Git restore Moku's theme. Settings uses the resident eyes.
-Both marks share one animated angle. Reopening during the fold retains the Harness mark. Reopening during the
+Two resident artwork planes rotate around the center of the same seat. Core Animation shows only the viewer-facing side and keeps the mark centered during the 420 ms turn. A Report return waits for the outgoing mark even when its Overview card has no current frame. Both marks share one animated angle. Reopening during the fold retains the Harness mark. Reopening during the
 turn reverses the angle, so only the side facing the viewer can draw. A hidden side uses an
 identity transform to keep its coordinate space invertible. If a third Harness
 is requested mid-turn, its artwork takes the hidden seat once the turn lands.
@@ -698,12 +688,7 @@ admitting the replacement draft. Returning to Overview or Git restores the exist
 An unselected Super Thread keeps the resident Moku capsule compact and denies
 input expansion. No Overview card send entrance is added.
 
-Agent detail pins the composer open: Escape, outside clicks, the input toggle
-and successful sends cannot fold it. The editor's Escape callback closes the
-current detail through its existing reading motion, fenced to that route/target;
-the Dock's native fallback uses the same callback after focus moves to its controls.
-Reading/document/Sidecard Escape skips resident-input folding and retains its own
-nested cancellation order. An ordinary click in the blank panel margin closes
+Agent detail pins the composer open across sends and outside clicks. An ordinary click in the blank panel margin closes
 that detail on the first completed press; clicking inside the reader, Sidecards,
 capsule or directory candidates retains their normal interaction.
 
@@ -713,7 +698,7 @@ in Agent detail an outside press also dismisses completion first without folding
 the editor or closing the reader. Native transient/IME-owned presses are recorded
 before delivery so mouse-up cannot close the reading panel after AppKit commits a
 mark or removes a popup. The window-sharing indicator can stay visible while
-the reader handles a blank-margin click or the composer handles Escape. Only
+the reader handles a blank-margin click. Only
 child windows that can take keyboard focus claim those actions.
 Existing Moku interventions/covering routes keep their surface priority and release
 the Agent editor afterward; its draft remains owned by the same Thread.
@@ -731,8 +716,7 @@ Report execution details borrow that same Agent composer and native column
 placement. Exact-execution drafts are shared with Agent history/result readers
 for the same Thread/execution pair. The editor opens after its horizontal travel
 settles. Returning to the list, folding, Browser selection or departure
-restores Moku and retains the draft;
-editor Escape follows Report's auxiliary Back. Only the viewed current active
+restores Moku and retains the draft. Only the viewed current active
 execution exposes Stop; historical input cannot stop a newer execution. The shared sender uses the existing expected-execution admission fence. An
 explicit pre-admission `EXECUTION_CHANGED` rejection takes the historical fork
 path once; uncertain writes are never automatically resent. A failed follow-up
@@ -809,7 +793,7 @@ the whole shell so navigation remains accessible. No scrollbar is hidden to fit
 content.
 
 Super Thread document/list state does not admit Moku input. The shared scene
-admission gate blocks capsule clicks, Compose menu/shortcut actions, scripted
+admission gate blocks capsule clicks, Compose menu actions, scripted
 toggles and direct open requests; its compact capsule exposes no input launcher
 or hint. Selecting an associated execution still borrows and pins the ordinary
 Agent composer after reading/content admission. During a follow-up the submitted
@@ -817,8 +801,7 @@ page holds the expanded composer's source column and draft until the destination
 reader and exact input are admitted. A ready-to-ready handoff at the same frame
 changes input ownership in place, including when a fork changes Thread. Returning to the list, folding
 or replacing the associated reader immediately retires input, including pending
-focus work. Escape retains the report's auxiliary Back or normal close; IME,
-completions and covering routes keep their existing precedence. Overview and
+focus work. IME, completions and covering routes keep their existing precedence. Overview and
 exact-execution drafts retain their existing storage identities. No associated
 Agent receives unselected input.
 
@@ -860,3 +843,5 @@ benchmarks. A scenario definition is not evidence that a particular commit ran.
 ### Chief failure replies
 
 The compact Talk surface and the incoming conversation balloon share the failure content and resend action. A warning symbol leads the full localized reason. Resend or its receipt sits at the trailing edge, beside the wrapping text. The compact glass fits the measured row height. The compact failure has no expiry timer and follows Talk’s replacement and dismissal behavior. Reading history preserves the original request, failure and later replies. Resend passes the failure identity directly to the coordinator and leaves the composer draft alone. Ordinary task errors remain in the task reader.
+
+When Vim keyboard navigation is on, opening a reader leaves reading commands available. The explicit compose command focuses the current editor. Command–Return uses the same availability and action as the Send button. Plain Return inserts a newline. After marked text and completion have handled Escape, leaving the editor keeps its draft and folds an unpinned bar.

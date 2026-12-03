@@ -63,7 +63,7 @@ struct OverviewTagPointerPress: NSViewRepresentable {
             swipeRegions?.pressedTag = self
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 MainActor.assumeIsolated {
-                    if let self, event.window === self.window, event.keyCode == 53 { self.cancelPress() }
+                    if let self, event.window === self.window { self.cancelPress() }
                 }
                 return event
             }

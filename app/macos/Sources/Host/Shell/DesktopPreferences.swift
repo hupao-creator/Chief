@@ -14,6 +14,7 @@ public final class DesktopPreferences {
     public private(set) var applicationLastOpened: [String: Double] = [:]
     public private(set) var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
     @ObservationIgnored private(set) var collectionReadingRevision: UInt64 = 0
+    public private(set) var vimNavigationEnabled = false
     public private(set) var onboardingCompleted = false
     public private(set) var onboardingPending = false
     public private(set) var readError: String?
@@ -32,6 +33,7 @@ public final class DesktopPreferences {
         var overviewSelection: NativeOverviewTagSelection?
         var overviewDirectoryTags: [String: String] = [:]
         var overviewRunningDirectories: Set<String> = []
+        var vimNavigationEnabled: Bool?
         var onboardingCompleted: Bool?
         var applicationLastOpened: [String: Double] = [:]
         var applicationCollectionReading: [String: ApplicationCollectionReading] = [:]
@@ -44,6 +46,7 @@ public final class DesktopPreferences {
             overviewSelection = try values.decodeIfPresent(NativeOverviewTagSelection.self, forKey: .overviewSelection)
             overviewDirectoryTags = try values.decodeIfPresent([String: String].self, forKey: .overviewDirectoryTags) ?? [:]
             overviewRunningDirectories = try values.decodeIfPresent(Set<String>.self, forKey: .overviewRunningDirectories) ?? []
+            vimNavigationEnabled = try values.decodeIfPresent(Bool.self, forKey: .vimNavigationEnabled)
             onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted)
             applicationLastOpened = try values.decodeIfPresent([String: Double].self, forKey: .applicationLastOpened) ?? [:]
             applicationCollectionReading = try values.decodeIfPresent([String: ApplicationCollectionReading].self, forKey: .applicationCollectionReading) ?? [:]
@@ -59,6 +62,7 @@ public final class DesktopPreferences {
         fileURL = directory.appendingPathComponent("desktop-preferences.json")
         do {
             guard let state = try Self.readState(at: fileURL) else { return }
+            vimNavigationEnabled = state.vimNavigationEnabled ?? false
             selectedThreadID = state.selectedThreadId
             overviewSelection = state.overviewSelection
             overviewDirectoryTags = state.overviewDirectoryTags
@@ -215,6 +219,7 @@ public final class DesktopPreferences {
         savedFile = lstat(fileURL.path, &info) == 0 ? (state.overviewSelection, info) : nil
         overviewDirectoryTags = state.overviewDirectoryTags
         overviewRunningDirectories = state.overviewRunningDirectories
+        vimNavigationEnabled = state.vimNavigationEnabled ?? false
         installReading(state.applicationCollectionReading)
         return result
     }

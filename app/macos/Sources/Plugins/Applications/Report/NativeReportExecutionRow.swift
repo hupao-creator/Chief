@@ -12,6 +12,7 @@ struct NativeReportExecutionRow: View {
     let excerpt: String
     let visible: Bool
     let open: () -> Void
+    @Environment(\.nativeCardNumber) private var number
     @State private var hovered = false
     @State private var visibility = ThreadCardAnimationVisibility(isVisible: false)
 
@@ -19,8 +20,9 @@ struct NativeReportExecutionRow: View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(item.emoji ?? "📝")
-                        .font(.system(size: 16))
+                    Text(verbatim: number ?? item.emoji ?? "📝")
+                        .font(.system(size: 16).monospacedDigit())
+                        .frame(minWidth: 20)
                         .accessibilityHidden(true)
                     Text(item.title.string)
                         .font(NativeTypography.inter(size: 13, weight: 600))

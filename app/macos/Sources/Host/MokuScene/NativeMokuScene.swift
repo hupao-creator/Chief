@@ -8,6 +8,7 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
     private let settings: Settings
     private let closeSettings: () -> Void
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var dockMounted: Bool
     @State private var visibilityGeneration = 0
     @State private var inkVisible: Bool
@@ -29,8 +30,10 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
                 .allowsHitTesting(!state.settingsOpen)
                 .accessibilityHidden(state.settingsOpen)
                 .blur(radius: state.settingsExpanded ? 12 : 0)
+                .animation(reducesMotion ? nil : NativeMokuCapsuleLayout.overviewExpansionAnimation, value: state.settingsExpanded)
             if state.settingsOpen {
                 Color.black.opacity(state.settingsExpanded ? 0.08 : 0)
+                    .animation(reducesMotion ? nil : NativeMokuCapsuleLayout.overviewExpansionAnimation, value: state.settingsExpanded)
                     .contentShape(Rectangle())
                     .onTapGesture { if !state.settingsClosing { closeSettings() } }
                     .accessibilityHidden(true)
@@ -70,7 +73,6 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
         .modifier(NativeSettingsTransition(state: state))
         .environment(\.nativeExecutionDockPlacement, state.executionDockPlacement)
         .environment(\.nativeCanvasInputRegions, state.canvasInputRegions)
-        .environment(\.nativeReadingInputCancellation, { state.dismissInputForEscape() })
         .onAppear { state.setWindowVisible(true) }
         .onDisappear { state.setWindowVisible(false) }
     }

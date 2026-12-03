@@ -66,7 +66,6 @@ struct DemoWorkspace: View {
                 NativeMokuDock(state: model.scene, draft: forTask ? model.agentDraft : model.chiefDraft,
                     cwd: "/demo", threadID: forTask ? Workspace.threadID : nil,
                     threadHarness: forTask ? model.harness : nil,
-                    onThreadClose: forTask ? { model.showTask(false) } : nil,
                     onSend: { model.receive($0, forTask: forTask) }, onCancel: {})
                     .environment(\.chiefVoiceDock, VoiceDockControls(phase: model.voice.phase,
                         microphoneMuted: model.voice.microphoneMuted,

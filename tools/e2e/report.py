@@ -90,6 +90,7 @@ def finish(directory, report):
              "", "Boundary: real Runtime / HTTP+NDJSON / SQLite / real Codex CLI; deterministic external provider.",
              "Overview uses camera actions and mounted filter controls. Reading, Settings and Collection use mounted controls. Composer uses operator-assisted system input.",
              "Onboarding uses system AXPress and checks page changes against 1,000 ms and the final Dock handoff against 1,560 ms.",
+             "Numbered navigation uses PID-bound keyboard events and AX controls on the isolated foreground window.",
              "Only passing rows are certified for this attempt; real external-provider behavior is not covered.", "",
              "| Scenario | Status | Functionality | Reason |", "| --- | --- | --- | --- |"]
     for row in report["scenarios"]:

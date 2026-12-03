@@ -24,17 +24,29 @@ extension EnvironmentValues {
     @Entry var nativeMokuHorizontalTravel: NativeMokuHorizontalTravelHandle? = nil
 }
 
+extension View {
+    /// AppKit can start an accessibility session after the nested host was mounted.
+    /// Preserve that host's active session when forwarding the workspace environment.
+    func nativeMokuHostEnvironment(_ inherited: EnvironmentValues) -> some View {
+        transformEnvironment(\.self) { values in
+            let accessible = values.accessibilityEnabled
+            values = inherited
+            values.accessibilityEnabled = accessible || inherited.accessibilityEnabled
+        }
+    }
+}
+
 /// Preserve the Dock's hosting root and update its observable content. Replacing
 /// rootView during an outer update can settle the shell's layout while its face
 /// is still animating in the previous coordinate space.
-/// The compositor owns column travel and the compact reading-seat descent;
-/// SwiftUI retains shell resizing, composer expansion and identity animation.
+/// The compositor moves the column and reading seat. History and Settings
+/// configure their own shell tracks on the same stable host.
 struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
     @ViewBuilder var content: Content
     func makeNSView(context: Context) -> MokuHorizontalTravelView { MokuHorizontalTravelView() }
     func updateNSView(_ view: MokuHorizontalTravelView, context: Context) {
         view.updateContent(AnyView(content.environment(\.nativeMokuHorizontalTravel, view.handle)
-            .environment(\.self, context.environment)), transaction: context.transaction)
+            .nativeMokuHostEnvironment(context.environment)), transaction: context.transaction)
     }
     static func dismantleNSView(_ view: MokuHorizontalTravelView, coordinator: ()) { view.retire() }
 }
@@ -42,10 +54,14 @@ struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
 struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     let destination: NativeMokuHorizontalDestination
     let hitRects: [CGRect]
+    var history: NativeMokuHistorySeat? = nil
+    var settings: (NativeSettingsSeat, NativeMokuSceneState)? = nil
     let onSettled: (NativeMokuHorizontalDestination) -> Void
     @Environment(\.nativeMokuHorizontalTravel) private var handle
     func makeNSView(context: Context) -> NSView { NSView() }
     func updateNSView(_ view: NSView, context: Context) {
+        let departure = history.flatMap { handle?.view?.configureHistory($0) }
+        if let settings { handle?.view?.configureSettings(settings.0, state: settings.1, openingFrom: departure) }
         handle?.view?.configure(destination: destination, hitRects: hitRects, onSettled: onSettled)
     }
 }
@@ -55,6 +71,9 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var hosting: NSHostingView<MokuHorizontalContent>?
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
+    let material = NativeMokuBarMaterial()
+    private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material)
+    private(set) lazy var settingsReveal = NativeSettingsReveal(material: material)
     let handle = NativeMokuHorizontalTravelHandle()
     private var hitRects: [CGRect] = []
     private var onSettled: ((NativeMokuHorizontalDestination) -> Void)?
@@ -105,6 +124,15 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private func placeSurface() {
         let frame = bounds.offsetBy(dx: destination?.offset ?? 0, dy: heldLift)
         if surface.frame != frame { surface.frame = frame }
+    }
+
+    func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState, openingFrom departure: NativeSettingsSeat.Pose?) {
+        state.settingsReveal = settingsReveal
+        if let hosting { settingsReveal.update(seat, hosting: hosting, state: state, openingFrom: departure) }
+    }
+
+    func configureHistory(_ seat: NativeMokuHistorySeat) -> NativeSettingsSeat.Pose? {
+        hosting.flatMap { historyReveal.update(seat, hosting: $0) }
     }
 
     func configure(destination next: NativeMokuHorizontalDestination, hitRects: [CGRect],
@@ -192,6 +220,11 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
+        if let covered = settingsReveal.coversDuringTravel(local) {
+            // The live form is already laid out at its destination. Do not
+            // send a pointer press to a field still travelling through it.
+            return covered ? self : nil
+        }
         if travelling {
             // The controls already have destination coordinates. Absorb presses
             // on both seats so a moving bar cannot click the reading backdrop.
@@ -210,6 +243,9 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     override func mouseUp(with event: NSEvent) {}
 
     func retire() {
+        settingsReveal.retire()
+        historyReveal.retire()
+        material.detach()
         generation += 1; destination = nil; onSettled = nil; handle.view = nil
         heldLift = 0
         activeAxes.removeAll()

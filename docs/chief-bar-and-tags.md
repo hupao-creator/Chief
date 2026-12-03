@@ -1,12 +1,12 @@
 # Use Chief Bar and switch tags
 
-Press **⌘K** to open **Overview**. Look for the pair of eyes at the bottom of the window. That’s Chief Bar. The clips show the Simplified Chinese interface.
+Choose **View → Overview**. Look for the pair of eyes at the bottom of the window. That’s Chief Bar. The clips show the Simplified Chinese interface.
 
 [简体中文版](../GUIDE.zh-CN.md)
 
 ## Click Chief Bar to type a request
 
-Click Chief’s eyes once. The bar expands and the cursor appears in the text box. Type your request, then press **Return** or click the up arrow to send it. The bar folds back to the eyes.
+Click Chief’s eyes once. The bar expands and the cursor appears in the text box. Type your request, then click the up arrow to send it. The bar folds back to the eyes.
 
 ![Chief Bar expands into a text field, a weather question is typed, and the bar folds after sending.](images/chief-bar-input.gif)
 
@@ -18,7 +18,7 @@ Chief glances to the right while it connects. The first time, allow Chief to use
 
 As you speak, the white ring brightens and the blue cloud moves with your voice. Incoming audio also moves the cloud.
 
-Click the orb to mute your microphone. Its blue color fades while you’re muted. Click again to speak, or right-click the orb to end the call. **Control-click** also ends it. **⇧⌘V** starts Voice Mode from the bar, cancels a pending connection or ends an active call.
+Click the orb to mute your microphone. Its blue color fades while you’re muted. Click again to speak, or right-click the orb to end the call. **Control-click** also ends it.
 
 Voice goes to the **Chief Agent** selected in Settings, even when you open another task. Typing in that task still sends to the task, and opening Voice Mode keeps your draft and selection. You may hear a brief acknowledgement. Chief’s replies appear as text. Right-click Chief Bar to read them in the conversation. Ending the call lets accepted work continue. [Choose your Chief Agent](settings.md)
 
@@ -28,9 +28,9 @@ Voice Mode needs a microphone, audio output and a Codex installation signed in w
 
 ## Right-click Chief Bar to chat
 
-Right-click the eyes, or hold **Control** and click. The bar waits for your latest messages to be ready, then expands with the latest reply already scrolled into view above the input field. Press **Esc** while you wait to cancel. Your messages appear in blue on the right and Chief’s replies appear on the left. Click a link marked ↗ in a reply to open the referenced execution or web page.
+Right-click the eyes, or hold **Control** and click. The bar waits for your latest messages to be ready, then expands with the latest reply already scrolled into view above the input field. Your messages appear in blue on the right and Chief’s replies appear on the left. Click a link marked ↗ in a reply to open the referenced execution or web page.
 
-The chat panel stays dark in both Mac appearances. Type a follow-up in the field at the bottom. The dim send arrow lights up when your message is ready. Click it or press **Return** to keep chatting in the panel. Press **Esc** to close it. To reopen it while it’s folding, right-click the bar again.
+The chat panel stays dark in both Mac appearances. Type a follow-up in the field at the bottom. The dim send arrow lights up when your message is ready. Click it to send. Click an empty part of Overview to close the panel. To reopen it while it’s folding, right-click the bar again.
 
 ![Chief Bar opens into a conversation with a blue question on the right, Chief’s reply on the left, and the input below.](images/chief-bar-chat.gif)
 
@@ -38,9 +38,7 @@ The chat panel stays dark in both Mac appearances. Type a follow-up in the field
 
 Click a project folder or an Inbox tag in the top row. The button you choose lights up and the cards below change. In the clip, clicking **股票行情** (stock prices) brings up a stock quote task. Clicking **天气预报** (weather forecast) brings back the weekend forecast.
 
-You can click a folder or tag while a compact reply or the Chief conversation is visible. The cards switch and the message stays visible. Click an empty part of Overview to dismiss it.
-
-From Overview, press **⇧⌘[** to move one space left or **⇧⌘]** to move one space right. The top row scrolls to show your selection, and the shortcuts stop at either end. Close Chief Bar’s input or return from a reader or Settings before using these shortcuts. If your keyboard layout requires **Option** to type brackets, click the folder or tag at the top.
+You can click a folder or tag while a compact reply or the Chief conversation is visible. The cards switch and the message stays visible. Click an empty part of Overview to dismiss it. The bar folds back around Chief’s eyes.
 
 ![The pointer clicks the stock prices tag and then the weather forecast tag. The card changes to match each selection.](images/overview-top-tags.gif)
 
