@@ -30,13 +30,15 @@ type modelPresentation struct {
 	disabled         bool
 }
 type catalog struct {
-	nativeAccount bool
-	sourceProof   plugin.CatalogSourceEvidence
-	identity      string
-	CLI           map[string]any      `json:"cli"`
-	Models        []modelPresentation `json:"models"`
+	ModelsRestricted bool `json:"modelsRestricted,omitempty"`
+	nativeAccount    bool
+	sourceProof      plugin.CatalogSourceEvidence
+	identity         string
+	CLI              map[string]any      `json:"cli"`
+	Models           []modelPresentation `json:"models"`
 }
 type settingsAdapter struct {
+	plugin.ExplicitThreadModel
 	harness         *Harness
 	catalogs        discovery.Cache[catalog]
 	routingCatalogs discovery.Cache[catalog]
@@ -502,6 +504,15 @@ func (a *settingsAdapter) Presentation(ctx context.Context, r plugin.SettingsPre
 			return nil, err
 		}
 		r.ModelReferences(refs)
+	}
+	if r.ModelVisible != nil {
+		models := make([]modelPresentation, 0, len(c.Models))
+		for _, m := range c.Models {
+			if r.ModelVisible("", m.Value) {
+				models = append(models, m)
+			}
+		}
+		c.Models, c.ModelsRestricted = models, true
 	}
 	return json.Marshal(c)
 }

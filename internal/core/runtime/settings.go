@@ -173,6 +173,7 @@ func (r *Runtime) canValidateRepeatedSettings(settings model.Settings) bool {
 // The public command decodes embedded JSON objects before the runtime sees its
 // draft. Key order alone must not turn the same choices into a queued edit.
 func sameSettingsDraft(stored, draft model.Settings) bool {
+	retainTaskOrchestration(&draft.Moku, stored.Moku)
 	if same(stored, draft) {
 		return true
 	}
@@ -186,6 +187,7 @@ func (r *Runtime) validateSettingsSave(ctx context.Context, settings, previous m
 	if err != nil {
 		return model.Settings{}, err
 	}
+	retainTaskOrchestration(&settings.Moku, previous.Moku)
 	settings, err = r.retainExecutionProfiles(settings, previous)
 	if err != nil {
 		return model.Settings{}, err
@@ -249,6 +251,9 @@ func (r *Runtime) validateSettingsSave(ctx context.Context, settings, previous m
 			return model.Settings{}, err
 		}
 		settings = validated
+	}
+	if err := r.validateTaskOrchestration(ctx, settings, previous); err != nil {
+		return model.Settings{}, err
 	}
 	if err := r.validateBackgroundProfiles(settings, previous); err != nil {
 		return model.Settings{}, err
@@ -544,10 +549,21 @@ func (r *Runtime) SettingsPresentation(ctx context.Context, raw json.RawMessage)
 			value, err = r.RequestDispatchUpdate(ctx, request.HarnessID, request.Refresh)
 		}
 	} else {
-		value, err = h.Settings().Presentation(ctx, plugin.SettingsPresentationRequest{
+		presentation := plugin.SettingsPresentationRequest{
 			Settings: harnessSettings, Cwd: cwd, ThreadSettings: threadSettings,
 			Refresh: request.Refresh, ExecutionProfile: executionProfile,
-		})
+		}
+		if _, restricted := settings.Moku.ModelAllowlists[request.HarnessID]; restricted && threadSource != nil && !threadSource.Moku && !threadSource.MokuHistory {
+			current, err := threadModel(h, threadSettings)
+			if err != nil {
+				return nil, err
+			}
+			presentation.ModelVisible = func(provider, modelID string) bool {
+				choice := model.DispatchModel{Provider: provider, Model: modelID}
+				return choice == current || settings.Moku.AllowsDispatchModel(request.HarnessID, choice)
+			}
+		}
+		value, err = h.Settings().Presentation(ctx, presentation)
 	}
 	if err != nil {
 		return nil, err

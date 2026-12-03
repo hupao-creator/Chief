@@ -93,7 +93,11 @@ public final class NativeSettingsDraft {
     }
 
     public var firstInvalidField: String? {
-        validationError("routingGuidance", locale: .chinese) == nil ? nil : "routingGuidance"
+        if validationError("routingGuidance", locale: .chinese) != nil { return "routingGuidance" }
+        let roles = value["moku"]?["taskRoles"]?.arrayValue ?? []
+        if let role = roles.first(where: { taskRoleIssue($0, in: roles, locale: .english) != nil }),
+           let id = role["id"]?.stringValue { return "role." + id }
+        return nil
     }
 
     public var incompleteEditorScope: String? {
@@ -382,14 +386,35 @@ public final class NativeSettingsDraft {
             for key in Set(before.keys).union(local.keys) where before[key] != local[key] { merged[key] = local[key] }
             result = settingsReplacing(result, path: path, value: .object(merged))
         }
-        let before = keyedEntries(base["pluginSettings"]), local = keyedEntries(draft["pluginSettings"])
-        var merged = keyedEntries(latest["pluginSettings"])
+        // Independent roles and Harness allowlists can arrive from another client
+        // while a Settings visit still owns a draft. A clear has an explicit empty
+        // collection on the wire, which older clients are allowed to omit.
+        let allowPath = ["moku", "modelAllowlists"]
+        if let changed = settingsAt(draft, path: allowPath), changed != settingsAt(base, path: allowPath) {
+            let before = settingsAt(base, path: allowPath)?.objectValue ?? [:]
+            let local = changed.objectValue ?? [:]
+            var merged = settingsAt(latest, path: allowPath)?.objectValue ?? [:]
+            for key in Set(before.keys).union(local.keys) where before[key] != local[key] { merged[key] = local[key] }
+            result = settingsReplacing(result, path: allowPath, value: .object(merged))
+        }
+        let rolePath = ["moku", "taskRoles"]
+        if let local = settingsAt(draft, path: rolePath), local != settingsAt(base, path: rolePath) {
+            result = settingsReplacing(result, path: rolePath, value: mergeRecords(base: settingsAt(base, path: rolePath),
+                draft: local, latest: settingsAt(latest, path: rolePath)))
+        }
+        return settingsReplacing(result, path: ["pluginSettings"],
+            value: mergeRecords(base: base["pluginSettings"], draft: draft["pluginSettings"], latest: latest["pluginSettings"]))
+    }
+
+    private static func mergeRecords(base: JSONValue?, draft: JSONValue?, latest: JSONValue?) -> JSONValue {
+        let before = keyedEntries(base), local = keyedEntries(draft)
+        var merged = keyedEntries(latest)
         for key in Set(before.keys).union(local.keys) where before[key] != local[key] { merged[key] = local[key] }
-        var ordered = (latest["pluginSettings"]?.arrayValue ?? []).compactMap { $0["id"] }
-        for entry in draft["pluginSettings"]?.arrayValue ?? [] {
+        var ordered = (latest?.arrayValue ?? []).compactMap { $0["id"] }
+        for entry in draft?.arrayValue ?? [] {
             if let id = entry["id"], !ordered.contains(id) { ordered.append(id) }
         }
-        return settingsReplacing(result, path: ["pluginSettings"], value: .array(ordered.compactMap { merged[$0] }))
+        return .array(ordered.compactMap { merged[$0] })
     }
 
     private static func keyedEntries(_ value: JSONValue?) -> [JSONValue: JSONValue] {

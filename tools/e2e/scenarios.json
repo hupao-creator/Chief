@@ -71,6 +71,18 @@
       ]
     },
     {
+      "id": "E2E-SETTINGS-002",
+      "implementation": "implemented",
+      "title": "Restrict a model and save, reopen and remove a task role",
+      "doc": "app/macos/Sources/Host/Settings/README.md#e2e-contract",
+      "evidence": [
+        "orchestration-edited.json",
+        "orchestration-saved.json",
+        "orchestration-reopened.json",
+        "orchestration-cleared.json"
+      ]
+    },
+    {
       "id": "E2E-COLLECTION-001",
       "implementation": "implemented",
       "title": "Read reports, collect the oldest under space pressure and release them as the grid gains space",

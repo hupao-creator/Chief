@@ -628,5 +628,5 @@ func (r *Runtime) validateBackgroundProfiles(settings, previous model.Settings) 
 	return nil
 }
 func sameMokuConfiguration(a, b model.Settings) bool {
-	return same(a.Harnesses, b.Harnesses) && same(a.Moku.ExecutionHarnesses, b.Moku.ExecutionHarnesses) && a.Moku.HostHarnessPreference == b.Moku.HostHarnessPreference && same(a.Moku.TargetHarnessIDs, b.Moku.TargetHarnessIDs) && same(a.Moku.RoutingGuidance, b.Moku.RoutingGuidance) && a.Moku.RoutingPreset == b.Moku.RoutingPreset
+	return same(a.Harnesses, b.Harnesses) && same(a.Moku, b.Moku)
 }

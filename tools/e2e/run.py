@@ -30,6 +30,7 @@ from lease import DesktopLease
 import collection
 import onboarding
 import operator_input
+import orchestration_settings
 import overview_spaces
 import vim_navigation
 from report import save, sha256, finish, verify
@@ -96,7 +97,8 @@ def run(args):
     output = args.output.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     specs = json.loads((Path(__file__).parent / "scenarios.json").read_text())["scenarios"]
-    suites = {"supported": {"E2E-CHIEF-001", "E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-READ-001", "E2E-SETTINGS-001"}, "composer": {"E2E-COMPOSER-001"},
+    suites = {"supported": {"E2E-CHIEF-001", "E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-READ-001", "E2E-SETTINGS-001", "E2E-SETTINGS-002"},
+              "settings": {"E2E-SETTINGS-001", "E2E-SETTINGS-002"}, "composer": {"E2E-COMPOSER-001"},
               "collection": {"E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-COLLECTION-001"}, "onboarding": {"E2E-ONBOARDING-001"},
               "overview-spaces": {"E2E-OVERVIEW-005"}, "vim-navigation": {"E2E-VIM-001"}}
     suites["all"] = suites["supported"] | suites["composer"] | suites["collection"]
@@ -281,7 +283,10 @@ def run(args):
                 execute("E2E-CHIEF-001", desktop.chief_controls)
             if "E2E-READ-001" in requested:
                 execute("E2E-READ-001", lambda: desktop.read(thread, initial, followup))
+            if "E2E-SETTINGS-001" in requested:
                 execute("E2E-SETTINGS-001", desktop.settings)
+            if "E2E-SETTINGS-002" in requested:
+                execute("E2E-SETTINGS-002", lambda: orchestration_settings.journey(desktop))
             if args.suite in ("all", "composer"):
                 def composer():
                     if not args.operator_composer:
@@ -345,7 +350,7 @@ def main():
     execute = sub.add_parser("run")
     execute.add_argument("--runtime", type=Path, required=True)
     execute.add_argument("--output", type=Path, required=True, help="new evidence directory; never overwrite")
-    execute.add_argument("--suite", choices=("supported", "all", "composer", "collection", "onboarding", "overview-spaces", "vim-navigation"), default="supported")
+    execute.add_argument("--suite", choices=("supported", "settings", "all", "composer", "collection", "onboarding", "overview-spaces", "vim-navigation"), default="supported")
     execute.add_argument("--timeout", type=int)
     execute.add_argument("--prepare-only", action="store_true", help="do not launch GUI; exits 2 because interactions remain uncovered")
     execute.add_argument("--app", type=Path)

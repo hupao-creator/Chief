@@ -30,6 +30,16 @@ Use **Task Orchestration Preferences** to guide which models Chief chooses when 
 
 Chief can use Artificial Analysis measurements for the specific model and reasoning effort it matched. If you ask Chief to compare models, it can compare Intelligence Index scores and cost per task when their published index versions match. A model with an unknown version stays available for assignment.
 
+## Choose models and roles for tasks
+
+Open **Settings → Task Orchestration** to set which models an agent can use for ordinary tasks and to give recurring work a named role.
+
+Under **Allowed Models**, choose an **Agent** and turn on **Only allow selected models**. Check each model you want Chief to use. When two providers offer the same model, choose the entry for the provider you want. Leaving the list empty stops that agent from taking new tasks. Turn the switch off to allow all models again. An existing conversation can continue on its saved model.
+
+Under **Task Roles**, click **Add Role**. For example, give a role the name `Reviewer` and enter `Review a completed change for regressions` under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. Under **Instructions (optional)**, you could enter `List findings in order of severity and include the file for each one.` Chief uses **When to use** to choose a role and gives the instructions to the agent doing the work.
+
+Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use Reviewer to check my latest change.” A role uses its saved agent and model when it starts a task. If you later exclude that model, open the role and choose another model or add it back to **Allowed Models**. The agent must also be enabled as a task target on **Chief Agent**.
+
 ## Set up Tag Agent and Super Thread Agent
 
 Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up Super Thread Agent. Each page lists the installed agents that can run that role. You can use Antigravity for ordinary tasks alongside either role. When an agent is available, an illustration on a rounded glass panel plays above the role's settings. In the Super Thread illustration, several documents come together into one page with three diagrams. You can turn either role on independently. Hover over a choice marked with an info icon to see what it does.

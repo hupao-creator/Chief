@@ -23,6 +23,7 @@ import (
 )
 
 type CreateThreadRequest struct {
+	TaskRole        *model.TaskRole
 	HarnessID       string
 	Input           model.AgentInput
 	Cwd             string
@@ -813,6 +814,9 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	archived := false
 	record.Archived = &archived
 	_, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
+		if err := r.checkTaskConfiguration(tx, request.HarnessID, record.Settings, nil, request.TaskRole); err != nil {
+			return err
+		}
 		if err := tx.Put("thread:"+id, record); err != nil {
 			return err
 		}

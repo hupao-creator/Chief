@@ -76,21 +76,27 @@ private struct NativeSettingsPopup: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: Popup, context: Context) {
-        view.removeAllItems()
-        for (index, option) in options.enumerated() {
-            // AppKit's title-based convenience API coalesces duplicate labels.
-            // Menu items keep opaque JSON identities separate from display text.
-            let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
-            item.tag = index; item.isEnabled = !option.disabled
-            view.menu?.addItem(item)
+        let index = options.firstIndex(where: { $0.id == selection })
+        let missingSelection = index == nil ? selection : nil
+        // Typing in an adjacent role field can update this view on every key.
+        // Keep the existing AppKit menu when its model catalog is unchanged.
+        if view.displayedOptions != options || view.missingSelection != missingSelection {
+            view.displayedOptions = options
+            view.missingSelection = missingSelection
+            view.removeAllItems()
+            for (index, option) in options.enumerated() {
+                // AppKit's title-based convenience API coalesces duplicate labels.
+                let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
+                item.tag = index; item.isEnabled = !option.disabled
+                view.menu?.addItem(item)
+            }
+            if let missingSelection {
+                let item = NSMenuItem(title: missingSelection.string, action: nil, keyEquivalent: "")
+                item.tag = -1; item.isEnabled = false
+                view.menu?.insertItem(item, at: 0)
+            }
         }
-        if let index = options.firstIndex(where: { $0.id == selection }) {
-            view.selectItem(at: index)
-        } else {
-            let item = NSMenuItem(title: selection.string, action: nil, keyEquivalent: "")
-            item.tag = -1; item.isEnabled = false
-            view.menu?.insertItem(item, at: 0); view.selectItem(at: 0)
-        }
+        view.selectItem(at: index ?? 0)
         view.isEnabled = enabled && options.contains { !$0.disabled }
         view.setAccessibilityIdentifier(controlID.map { scope.isEmpty ? $0 : scope + "." + $0 })
         view.setAccessibilityLabel(label); view.setAccessibilityHelp(description)
@@ -103,6 +109,8 @@ private struct NativeSettingsPopup: NSViewRepresentable {
     static func dismantleNSView(_ view: Popup, coordinator: ()) { view.install(nil); view.choose = nil }
 
     @MainActor final class Popup: NSPopUpButton {
+        var displayedOptions: [NativeSettingsOption]?
+        var missingSelection: JSONText?
         var choose: ((Int) -> Void)?
         private weak var activation: NativeSettingsFieldActivation?
         private let owner = UUID()

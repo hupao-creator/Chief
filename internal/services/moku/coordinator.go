@@ -903,7 +903,7 @@ func textInput(value string) model.AgentInput {
 }
 
 func sameMokuSettings(a, b model.Settings) bool {
-	return reflect.DeepEqual(a.Harnesses, b.Harnesses) && reflect.DeepEqual(a.Moku.ExecutionHarnesses, b.Moku.ExecutionHarnesses) && a.Moku.HostHarnessPreference == b.Moku.HostHarnessPreference && reflect.DeepEqual(a.Moku.TargetHarnessIDs, b.Moku.TargetHarnessIDs) && reflect.DeepEqual(a.Moku.RoutingGuidance, b.Moku.RoutingGuidance) && a.Moku.RoutingPreset == b.Moku.RoutingPreset
+	return reflect.DeepEqual(a.Harnesses, b.Harnesses) && reflect.DeepEqual(a.Moku, b.Moku)
 }
 
 func (c *Coordinator) harnessOrder() []string {

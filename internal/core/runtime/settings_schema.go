@@ -120,7 +120,7 @@ func parseSettingsShell(value any) (model.Settings, error) {
 	if err != nil {
 		return result, err
 	}
-	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset"}, []string{"hostHarnessPreference", "targetHarnessIds", "routingGuidance"})
+	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset", "modelAllowlists", "taskRoles"}, []string{"hostHarnessPreference", "targetHarnessIds", "routingGuidance"})
 	if err != nil {
 		return result, err
 	}
@@ -156,6 +156,18 @@ func parseSettingsShell(value any) (model.Settings, error) {
 			return result, schemaError("invalid model routing preset")
 		}
 		result.Moku.RoutingPreset = preset
+	}
+	if raw, exists := moku["modelAllowlists"]; exists {
+		result.Moku.ModelAllowlists, err = parseModelAllowlists(raw)
+		if err != nil {
+			return result, err
+		}
+	}
+	if raw, exists := moku["taskRoles"]; exists {
+		result.Moku.TaskRoles, err = parseTaskRoles(raw)
+		if err != nil {
+			return result, err
+		}
 	}
 	result.Moku.RoutingGuidance, err = normalizedGuidance(moku["routingGuidance"])
 	if err != nil {

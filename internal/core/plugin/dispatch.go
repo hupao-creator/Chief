@@ -1,6 +1,26 @@
 package plugin
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
+)
+
+// ThreadModelSource projects the model selected by already-resolved native
+// thread settings. An empty model denotes the native engine's own default.
+type ThreadModelSource interface {
+	ThreadModel(json.RawMessage) (model.DispatchModel, error)
+}
+
+// ExplicitThreadModel serves settings adapters whose resolved selector is
+// encoded in the same provider/model fields as their ordinary dispatch options.
+type ExplicitThreadModel struct{}
+
+func (ExplicitThreadModel) ThreadModel(raw json.RawMessage) (model.DispatchModel, error) {
+	var choice model.DispatchModel
+	err := json.Unmarshal(raw, &choice)
+	return choice, err
+}
 
 // DispatchOptions describes the wire contract independently of native discovery.
 type DispatchOptions interface {

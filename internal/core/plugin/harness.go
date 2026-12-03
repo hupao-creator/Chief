@@ -323,6 +323,9 @@ type UpdateSettingsRequest struct {
 	Cwd        string
 }
 type SettingsPresentationRequest struct {
+	// Supplied for ordinary thread editors with a model allowlist. Includes
+	// their current selector so unrelated settings remain editable.
+	ModelVisible func(provider, modelID string) bool
 	// The provider can attach advisory model references from this same observation.
 	ModelReferences  func(json.RawMessage)
 	ExecutionProfile bool // Chief or background-role execution settings, including independent previews

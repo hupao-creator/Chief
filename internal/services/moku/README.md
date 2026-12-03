@@ -30,7 +30,7 @@ native failures cannot authorize replay or clear an uncertain outbox attempt.
 
 ## Tools and creation
 
-[tool_schema.go](tool_schema.go) composes tool schemas from Harness declarations. `create_thread` takes a `target` object with exactly one Harness key containing its native settings. Each Harness has its own named property, so model-facing fields and catalog descriptions retain their ownership even when a host discards root composition keywords. Inclusive property hints expose model/thinking choices only within that Harness; native fields are never merged across targets. The target's union selects a key without validating other Harnesses' options, keeping bounded error output focused on the supplied target. [schema_validation.go](schema_validation.go) and each Harness validate the actual request before execution; the parser decodes the one key into the existing internal Harness/options pair. Before validation, [schema_validation.go](schema_validation.go) repairs one narrow serialization fault: a container that a Harness stringified where the schema declares object/array is decoded, while declared strings, invalid JSON and values hidden behind `$ref`/`$defs` or conditional keywords pass through unchanged so the original schema error still surfaces.
+[tool_schema.go](tool_schema.go) composes tool schemas from Harness declarations. `create_thread` accepts either a `target` object with exactly one Harness key containing its native settings, or a saved `roleId` when task roles are configured. Each Harness has its own named property, so model-facing fields and catalog descriptions retain their ownership even when a host discards root composition keywords. Inclusive property hints expose model/thinking choices only within that Harness; native fields are never merged across targets. The target's union selects a key without validating other Harnesses' options, keeping bounded error output focused on the supplied target. [schema_validation.go](schema_validation.go) and each Harness validate the actual request before execution; the parser decodes the one key into the existing internal Harness/options pair. Before validation, [schema_validation.go](schema_validation.go) repairs one narrow serialization fault: a container that a Harness stringified where the schema declares object/array is decoded, while declared strings, invalid JSON and values hidden behind `$ref`/`$defs` or conditional keywords pass through unchanged so the original schema error still surfaces.
 
 Fixed tool schemas compile once per installed binding and are reused for that
 configuration generation. Published option changes are delivered through context and preserve the installed bindings.
@@ -134,8 +134,10 @@ coalescing, previous delivery and native rejection at the coordinator port.
 The runtime also pins the expected execution and enforces follow-up-only
 delivery at native admission.
 
-Both creation/follow-up prompt schemas carry target-routing guidance: explicit
-user choices take precedence over general routing guidance and belong under the single Harness key in `create_thread.target`. Moku addresses the receiving Agent
+Both creation/follow-up prompt schemas carry target-routing guidance. Explicit
+user choices take precedence over general routing preferences within the allowed
+models. A new task can use a saved `roleId` or native options under the single
+Harness key in `create_thread.target`. Moku addresses the receiving Agent
 with the actual work and omits only dispatch requirements already fulfilled by
 that selection. A target-model choice alone is not a request for a child Agent.
 Explicit child-Agent, parallel-work and role requirements, and model names or
@@ -455,6 +457,26 @@ cost-effective models; balanced adds no routing guidance. Performance prioritize
 for routine tasks. These are general priorities, with
 no fixed model mapping, candidate groups or preset-specific admission restrictions.
 Published configurations describe model choices. Native execution reports the dispatch outcome.
+
+The user can restrict ordinary task dispatch to exact native model IDs per
+Harness. Multi-provider Harnesses also match the native provider ID. A missing
+Harness key preserves unrestricted dispatch, including unpublished IDs. An
+explicit empty list permits no model for that Harness. Chief's dispatch context
+only includes published rows that satisfy the current configuration's list and
+identifies allowed choices even when discovery is offline. The creation tool
+checks its requested model against the latest saved policy during resolution;
+Runtime separately checks the resolved model before it publishes the new Thread.
+
+Saved task roles have a stable ID, name, purpose, fixed Harness and native
+creation options, and optional instructions. The dispatch context tells Chief
+when to choose each eligible role. It marks roles with a disabled target or
+excluded model as ineligible. A named role goes in `create_thread.roleId`
+instead of `target`. Chief resolves that ID from current settings and supplies
+the role's options to the adapter. The receiving Thread's initial input
+contains the original task and, when configured, a separate text part with
+the role instructions. The routing purpose stays with the coordinator.
+A role change during creation requires a new dispatch. Previously created
+Threads keep their own configuration and task history.
 
 [routing_preferences.go](routing_preferences.go) generates the guidance solely from
 settings. The coordinator appends nonempty guidance after the base prompt with the

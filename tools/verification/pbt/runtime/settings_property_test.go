@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -44,6 +45,10 @@ func (calls settingsCall) await(ctx context.Context) error {
 type delayedSettings struct {
 	plugin.HarnessSettings
 	reads settingsCall
+}
+
+func (s delayedSettings) DispatchSchema() json.RawMessage {
+	return s.HarnessSettings.(plugin.DispatchOptions).DispatchSchema()
 }
 
 func (s delayedSettings) SnapshotExecution(context.Context, plugin.SettingsRequest, bool) (json.RawMessage, error) {
@@ -174,6 +179,43 @@ func TestSettingsPresentationProperties(t *testing.T) {
 		prior, revision, err := r.Settings()
 		if err != nil {
 			t.Fatal(err)
+		}
+		// A saved native role survives a rejected replacement and profile reopen.
+		name := fmt.Sprintf("Reviewer-%d", rounds)
+		role := model.TaskRole{ID: "review", Name: name, WhenToUse: "Review changes", HarnessID: "claude",
+			Options: raw(map[string]any{"model": "review-model", "thinking": map[string]string{"mode": "fixed"}})}
+		prior.Moku.TaskRoles = []model.TaskRole{role}
+		saved, err := r.UpdateSettings(ctx, revision, prior)
+		if err != nil || saved.Status != "saved" || saved.SettingsRevision != revision+1 {
+			t.Fatalf("valid role not saved: %v %v", saved.Status, err)
+		}
+		prior, revision = saved.Settings, saved.SettingsRevision
+		candidate := prior
+		candidate.Moku.TaskRoles = []model.TaskRole{role}
+		// Reuse the generated trace length so existing minimized traces can replay
+		// through profile reopen without needing any further random input.
+		switch rounds {
+		case 1:
+			other := role
+			other.ID, other.Name = "another-role", strings.ToUpper(name)
+			candidate.Moku.TaskRoles = append(candidate.Moku.TaskRoles, other)
+		case 2:
+			candidate.Moku.TaskRoles[0].Options = raw(map[string]any{"model": "review-model", "thinking": map[string]string{"mode": "fixed"}, "executablePath": "/unexpected"})
+		case 3:
+			candidate.Moku.TaskRoles[0].Options = raw(map[string]any{"model": "review-model", "thinking": map[string]string{"mode": "effort"}})
+		case 4:
+			candidate.Moku.ModelAllowlists = map[string][]model.DispatchModel{"claude": {{Model: " "}}}
+		case 5:
+			candidate.Moku.ModelAllowlists = map[string][]model.DispatchModel{"claude": {{Model: "review-model"}, {Model: "review-model"}}}
+		case 6:
+			candidate.Moku.ModelAllowlists = map[string][]model.DispatchModel{"claude": {{Provider: "unlisted", Model: "review-model"}}}
+		}
+		if _, err := r.Invoke(ctx, "app:update-settings", []json.RawMessage{raw(map[string]any{"settings": candidate, "expectedSettingsRevision": revision})}); err == nil {
+			t.Fatal("invalid task orchestration settings accepted")
+		}
+		after, rev, err := r.Settings()
+		if err != nil || rev != revision || string(raw(after)) != string(raw(prior)) {
+			t.Fatalf("rejected settings changed a saved choice or revision: %v", err)
 		}
 		if err = r.Close(ctx); err != nil {
 			t.Fatal(err)

@@ -39,10 +39,11 @@ type CreateRequest struct {
 	WorktreeName string
 	HarnessID    string
 	Options      json.RawMessage
+	RoleID       string
 }
 
 // DescribeThreadCreation composes each selected adapter's static option contract.
-func DescribeThreadCreation(targets []TargetDescription, cwd string) (ThreadCreationDescription, error) {
+func DescribeThreadCreation(targets []TargetDescription, cwd string, roles ...model.TaskRole) (ThreadCreationDescription, error) {
 	var result ThreadCreationDescription
 	if len(targets) == 0 {
 		return result, nil
@@ -92,6 +93,15 @@ func DescribeThreadCreation(targets []TargetDescription, cwd string) (ThreadCrea
 		"target": targetSchema,
 	}
 	schema := mokuObjectSchema(properties, "target", "worktree", "prompt")
+	if len(roles) > 0 {
+		ids := make([]string, 0, len(roles))
+		for _, role := range roles {
+			ids = append(ids, role.ID)
+		}
+		properties["roleId"] = map[string]any{"type": "string", "enum": ids, "description": "Select a saved task role from the dispatch context. Supply roleId alone in place of target; Chief applies its fixed Harness, model, options and instructions."}
+		schema = mokuObjectSchema(properties, "worktree", "prompt")
+		schema["oneOf"] = []any{map[string]any{"required": []string{"target"}}, map[string]any{"required": []string{"roleId"}}}
+	}
 	// worktree is a required boolean. A single conditional expresses both
 	// cases without a root allOf, which can hide the entire tool in Claude.
 	schema["if"] = map[string]any{"properties": map[string]any{"worktree": map[string]any{"const": true}}}
@@ -110,7 +120,7 @@ func ParseCreateRequest(raw json.RawMessage) (CreateRequest, error) {
 	var result CreateRequest
 	o, err := model.DecodeObject(raw)
 	invalid := errors.New("create_thread 参数无效")
-	if err != nil || !mokuAllowedKeys(o, "prompt", "cwd", "worktree", "worktreeName", "target") {
+	if err != nil || !mokuAllowedKeys(o, "prompt", "cwd", "worktree", "worktreeName", "target", "roleId") {
 		return result, invalid
 	}
 	prompt, ok := o["prompt"].(string)
@@ -149,6 +159,13 @@ func ParseCreateRequest(raw json.RawMessage) (CreateRequest, error) {
 		if result.WorktreeName != "" && !worktree {
 			return result, errors.New("create_thread worktreeName 仅用于 worktree:true；请删除 worktreeName 或改为 worktree:true")
 		}
+	}
+	if id, present := o["roleId"]; present {
+		if _, provided := o["target"]; provided {
+			return result, errors.New("create_thread accepts exactly one of roleId and target")
+		}
+		result.RoleID, err = toolText(id, "roleId", 128)
+		return result, err
 	}
 	targets, ok := o["target"].(map[string]any)
 	if !ok || len(targets) != 1 {
@@ -244,7 +261,7 @@ func ToolSchemas(description ThreadCreationDescription, usageHarnessIDs []string
 		}, "harnessId")))
 	}
 	if len(description.TargetHarnessIDs) > 0 {
-		add("create_thread", "Create a normal Agent Thread using native Harness settings and dispatch its first task. "+managedWorktreePromptGuidance+" Only prompt, target, cwd, worktree and worktreeName are accepted. target contains exactly one Harness key whose value is that Harness's explicit native settings. worktreeName is only valid with worktree:true and names the managed worktree directory; Unicode letters/digits are kept, other characters become '-', it is capped at 48 runes, collisions get numeric then random suffixes, and a blank value keeps the generated name. The result reports worktreeName, worktreeNameAdjusted and notice when the effective name differs. Do not send title or name: titles are generated automatically. "+threadCreationWorktreeGuidance+" Omit cwd with worktree:false for a unique temporary workspace. Returns workspace.cwd and, for a Git worktree, workspace.worktreeCwd; use worktreeCwd when present as the execution directory. Returns a hint about automatic execution terminal notifications. "+dispatchReplyGuidance+" If only delegated work remains, end your turn and wait for the terminal event. Do not query repeatedly for progress reports or readiness for review, validation, completion, or delivery.", description.InputSchema)
+		add("create_thread", "Create a normal Agent Thread using native Harness settings and dispatch its first task. "+managedWorktreePromptGuidance+" Choose a saved roleId when offered, or supply target with exactly one Harness key and its explicit native settings. worktreeName is only valid with worktree:true and names the managed worktree directory; Unicode letters/digits are kept, other characters become '-', it is capped at 48 runes, collisions get numeric then random suffixes, and a blank value keeps the generated name. The result reports worktreeName, worktreeNameAdjusted and notice when the effective name differs. Do not send title or name: titles are generated automatically. "+threadCreationWorktreeGuidance+" Omit cwd with worktree:false for a unique temporary workspace. Returns workspace.cwd and, for a Git worktree, workspace.worktreeCwd; use worktreeCwd when present as the execution directory. Returns a hint about automatic execution terminal notifications. "+dispatchReplyGuidance+" If only delegated work remains, end your turn and wait for the terminal event. Do not query repeatedly for progress reports or readiness for review, validation, completion, or delivery.", description.InputSchema)
 	}
 	add("remove_worktree", "On an explicit cleanup request, remove the clean managed Git worktree belonging to this ordinary Thread. Use its threadId from create_thread or list_threads. The Thread must be idle and its detached commits saved to a branch or tag. Keeps the conversation and base project folder; start a new Thread for further work.", mokuRaw(mokuObjectSchema(map[string]any{"threadId": idSchema}, "threadId")))
 	add("get_thread_status", "Read one committed Thread status snapshot for an explicit immediate progress request, blocked coordination, or fault diagnosis. Completion, failure, and interruption arrive automatically as terminal events. Do not repeatedly query to report progress or decide whether work is ready for review, validation, completion, or delivery; use facts already available.", mokuRaw(mokuObjectSchema(map[string]any{"threadId": idSchema}, "threadId")))

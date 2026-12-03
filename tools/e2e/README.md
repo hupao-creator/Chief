@@ -327,6 +327,7 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu activation, eye placement and the click target require native window observation. |
 | `E2E-READ-001` | Open the prepared Agent from Overview; observe its ready, nonempty mounted turn; deliver an external follow-up; observe its mounted successor; activate the first history entry; Back returns to the successor; Overview closes the reader | Fresh profile, real Codex directory, settled source reply; `creation.json`, scoped content, `ui-initial/current/history/return/overview.json`, `ui-events.jsonl` | Navigation callbacks, content acquisition and mounted turn identity; HTTP follow-up input, not composer submission. Semantic readiness is not proof of exact rendered pixels or text layout |
 | `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
+| `E2E-SETTINGS-002` | Open Task Orchestration, add a Codex role, restrict the allowed models to one published selection, choose its thinking option, and close Settings. Reopen to inspect the saved model and thinking option, remove the role and disable the restriction. | A connected native Codex catalog in the isolated profile. `orchestration-{edited,saved,reopened,cleared}.json`, mounted control receipts and public settings revisions. | Uses real Settings controls and persistence. Runtime properties cover actual role dispatch. The scripted peer supplies deterministic work to prepare the workspace. |
 | `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The Library and Studio fixtures contain eight and four tagged reports respectively. Each cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
 | `E2E-COMPOSER-001` | Type a follow-up and activate the actual Send button; observe accepted draft clearing and completed output; send a held task, observe Stop in the empty action seat, activate it and observe interruption and an editable empty composer without navigating away | Exclusive desktop, accessible isolated bundle, external operator; `operator-send/stop.json` AX observations, exact persisted prompts, `composer-send-content/oracle/ui.json`, `composer-running/stopped/stop-content/stop-ui.json` | Operator-assisted OS input, not unattended CI; current ordinary Thread text input and cancellation only, not pause/resume, historical forks, IME or uncertain receipt recovery |
 
@@ -635,8 +636,8 @@ owns resolution, profile compatibility and window appearance.
    that the next command publishes after the obstruction is removed. See the
    [profile publication contract](../../app/macos/Sources/Core/README.md).
 3. Open Settings from loaded Overview and confirm Chief Agent is selected and the
-   English tabs read Chief Agent, Auto-Categorization, Super Thread and General, in order.
-   In Chinese, check Chief Agent, 自动归类, 超级线程 and 通用. At normal and narrow widths,
+   English tabs read Chief Agent, Task Orchestration, Auto-Categorization, Super Thread and General, in order.
+   In Chinese, check Chief Agent, 任务编排, 自动归类, 超级线程 and 通用. At normal and narrow widths,
    select each tab and check its content and selection indicator. On Chief Agent,
    choose an available model under Chief Model (Chief 模型 in Chinese). Check the
    selected value after switching away and back. Close Settings from another
@@ -1134,7 +1135,7 @@ python3 tools/e2e/overview_shared_reading.py --runtime .build/e2e/chief-runtime 
 ```
 
 Output directories must be new; no rerun overwrites evidence. The default
-`supported` suite requests Overview, Reading and Settings. Use `--suite collection` on the
+`supported` suite requests Overview, Reading and Settings. Use `--suite settings` for the two Settings journeys. Use `--suite collection` on the
 same run command to check the populated camera and report grouping under its real clock. It enables
 the isolated Super Thread Agent, activates the uniquely bundled test application and waits for the mounted reader to own foreground before timing visits.
 `all` additionally requests collection and Composer. Composer requires `--operator-composer` and real external

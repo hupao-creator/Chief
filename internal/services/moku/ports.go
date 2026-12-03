@@ -18,6 +18,7 @@ type CreateThreadRequest struct {
 	Input           model.AgentInput
 	Cwd             string
 	Worktree        *model.WorktreeOptions
+	TaskRole        *model.TaskRole
 }
 type CreatedThread struct {
 	Record          model.ThreadRecord

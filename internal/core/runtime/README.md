@@ -194,6 +194,16 @@ At startup a fresh profile receives defaults for every registered Harness at rev
 
 The [Settings DTO](../model/state.go) contains ordinary Harness defaults, Moku's separate concrete execution profiles, plugin settings and desired plugin enablement. Ordinary thread settings are saved session configuration, not a live reference to global defaults. Thread configuration has its own CAS revision. Moku and background agents retain the configuration of already admitted work; newer saved settings apply at their next admission boundary.
 
+[Ordinary task admission](task_orchestration.go) checks the latest model
+allowlist against the destination Harness's resolved provider/model in the same
+transaction that inserts the Thread or commits a model change. Dispatch by role
+also requires that the saved role still matches the one selected for this task
+and that its Harness is still a target. Forks check the inherited model before
+native preparation and the resulting model before publication. An existing
+Thread can continue or change other settings with its current model. Its
+editor offers its existing model and the permitted catalog choices. An open
+ordinary editor reloads these choices after its Harness allowlist changes.
+
 Changing Moku's Harness preference requires idle ordinary Agent Threads and
 Moku: running or waiting executions, native background work and pending inputs
 reject the save without changing settings. Actual cross-Harness replacement
@@ -409,6 +419,27 @@ admission. Missing/custom keeps existing manual routing guidance. Selecting a
 preset preserves that guidance for later restoration; the Moku service owns
 general routing priorities and instruction generation.
 
+### Task orchestration settings
+
+The ordinary task model allowlists and role presets share the settings revision
+and Moku configuration admission. A save that omits either field retains the
+stored field. An explicit `modelAllowlists: {}` clears all model restrictions
+and `taskRoles: []` removes all task roles. Inside `modelAllowlists`, an empty
+array for a particular Harness disallows every model for that Harness.
+Entries are unique by provider and model ID and are stored in sorted order.
+The registered dispatch schema determines whether an entry requires a provider
+(OpenCode and Pi) or accepts the model alone (Codex, Claude and Antigravity).
+Unpublished native IDs remain eligible for storage.
+
+A role requires a registered ordinary Harness, a name unique ignoring case,
+an intended use and a native model choice. A save admits up to 64 roles, with
+128 UTF-16 units each for the role ID and name, 2,000 for the intended use and
+12,000 for optional execution instructions. New or changed options must pass
+the target's static dispatch schema and native dispatch conversion. Model
+discovery and live native execution remain separate. Removing an allowed
+model or disabling a dispatch target keeps the saved role for editing.
+[Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go)
+
 ## Property boundaries
 
 **PBT-RUNTIME-SETTINGS** orders a pinned execution or ordinary defaults
@@ -416,7 +447,8 @@ presentation around public saves of routing guidance and optional Claude model e
 The native capture and the real Claude save normalizer can serialize the same
 fields in different orders. Completions before commit, after commit or
 through cancellation check which source may be returned and which operation may
-advance the revision. **PBT-RUNTIME-ROLE-SETTINGS** checks read-only independent
+advance the revision. A generated invalid orchestration edit leaves a saved native
+task role and its settings revision intact, including after a profile reopen. **PBT-RUNTIME-ROLE-SETTINGS** checks read-only independent
 previews, conflicting saves and retention across retry. It also checks that cold
 initialization captures only the missing slot and that an adapter with exclusive tools can opt into just one of the two background roles. The
 [properties](../../../tools/verification/pbt/runtime/settings_property_test.go)

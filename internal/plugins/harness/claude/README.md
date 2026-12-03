@@ -74,9 +74,11 @@ a custom model absent from the latest publication.
 The [native Claude settings view](../../../../app/macos/Sources/Plugins/Harnesses/Claude/ClaudeSettings.swift)
 reuses the settings page's group, defaults toggle, select, input and notice
 components. Model, reasoning and permission choices use the same select surface.
-An explicit custom-model choice reveals the shared text input; opening that
-editor does not change the configured model. Saved models absent from the native
-catalog remain visible and editable. Menu action tokens are separate from native
+With unrestricted model selection, choosing a custom model opens a text input
+and a saved model outside the native catalog remains editable. An ordinary
+Thread subject to a model allowlist offers the permitted catalog choices and
+shows the current model, including a retained selection. Its model field
+disables custom entry. Menu action tokens are separate from native
 model identifiers, and catalog selections retain the exact identifier.
 
 Thread thinking choices and execution-profile effort remain distinct contracts.

@@ -53,11 +53,14 @@ func (r *Runtime) DispatchConfigurationChanged(ctx context.Context, id string) {
 	}
 }
 func (r *Runtime) DispatchOptions(ids []string) json.RawMessage { return r.dispatch.Options(ids) }
-func (r *Runtime) DispatchBenchmarks(id string) json.RawMessage {
-	if v := r.dispatch.Read(id).Benchmarks; len(v) > 0 {
-		return v
+func (r *Runtime) DispatchBenchmarks(id string, settings model.MokuSettings) json.RawMessage {
+	publication := r.dispatch.Read(id)
+	if _, restricted := settings.ModelAllowlists[id]; !restricted {
+		return publication.ModelBenchmarks(nil)
 	}
-	return json.RawMessage(`{"models":[]}`)
+	return publication.ModelBenchmarks(func(provider, name string) bool {
+		return settings.AllowsDispatchModel(id, model.DispatchModel{Provider: provider, Model: name})
+	})
 }
 func (r *Runtime) SubscribeDispatchOptions() (<-chan struct{}, func()) { return r.dispatch.Subscribe() }
 

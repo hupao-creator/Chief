@@ -26,7 +26,14 @@ final class DemoWorkspaceShell {
         settings = NativeSettingsModel(settings: .object(["moku": .object([
             "hostHarnessPreference": .text("codex"), "targetHarnessIds": .array([.text("codex")])])]),
             revision: 1, save: { .saved(settings: $0, revision: $1 + 1) },
-            loadInstallations: { .object(["codex": .object(["status": .text("installed")])]) })
+            loadInstallations: { .object(["codex": .object(["status": .text("installed")])]) },
+            loadDispatchOptions: {
+                let choices = (Self.codexPresentation["models"]?.arrayValue ?? []).map { row -> JSONValue in
+                    .object(["model": row["value"] ?? .null, "name": row["displayName"] ?? .null,
+                             "thinking": row["thinking"] ?? .null, "serviceTiers": row["serviceTiers"] ?? .null])
+                }
+                return .object(["codex": .array(choices)])
+            })
         let codex: JSONValue = .object(["key": .text("harness:codex"), "enabled": .bool(true),
             "harnessRoles": .array(["agent", "moku", "tag.settings", "report.settings"].map(JSONValue.text))])
         settings.receive(snapshot: .object(["plugins": .array([codex])]), runtimeAvailable: true)

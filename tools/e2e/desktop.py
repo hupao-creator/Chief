@@ -228,7 +228,7 @@ class Desktop:
         def wait_for_chief():
             state = self.stable(lambda s: s["page"] == "settings")
             assert state["settingsSection"] == "moku", state["settingsSection"]
-            assert state["settingsSections"] == ["moku", "tag.settings", "report.settings", "general"], state["settingsSections"]
+            assert state["settingsSections"] == ["moku", "orchestration", "tag.settings", "report.settings", "general"], state["settingsSections"]
 
         state = self.stable()
         if state["page"] != "overview":

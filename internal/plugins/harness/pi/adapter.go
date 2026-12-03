@@ -124,7 +124,7 @@ func catalogReferences(observed observation) (json.RawMessage, error) {
 	if observed.State.Model != nil {
 		for _, m := range observed.Models {
 			if m.Provider == observed.State.Model.Provider {
-				entry := model.Object{"selector": m.ID, "displayName": m.Name}
+				entry := model.Object{"selector": m.ID, "provider": m.Provider, "model": m.ID, "displayName": m.Name}
 				entry["provenance"] = model.Object{"kind": "unknown"}
 				models = append(models, entry)
 			}

@@ -35,7 +35,7 @@ func (c *Coordinator) describeTargets(ctx context.Context, settings model.Settin
 		}
 		targets = append(targets, TargetDescription{HarnessID: id, NativeSchema: schema})
 	}
-	return DescribeThreadCreation(targets, c.config.Workspace)
+	return DescribeThreadCreation(targets, c.config.Workspace, settings.Moku.TaskRoles...)
 }
 
 func (c *Coordinator) validateTargetAdmission(ctx context.Context, owner string, applied model.Settings) error {
@@ -333,20 +333,6 @@ func (c *Coordinator) withWorkspaceHint(ctx context.Context, entries []plugin.Co
 		content = "The user explicitly referenced these directories:\n" + strings.Join(quoted, "\n") + "\nUse these references to interpret current-project requests and choose cwd for related delegated work. Determine each directory's role from the user's request; a reference alone does not request changes to that directory."
 	}
 	return mergeContext(entries, []plugin.ContextEntry{{ID: "workspace", Content: content}}), nil
-}
-
-func (c *Coordinator) dispatchEntry(settings model.Settings) (plugin.ContextEntry, bool) {
-	if c.config.DispatchOptions == nil {
-		return plugin.ContextEntry{}, false
-	}
-	ids := []string{}
-	for _, id := range settings.Moku.TargetHarnessIDs {
-		if c.dispatchTargetEnabled(id) {
-			ids = append(ids, id)
-		}
-	}
-	raw := c.config.DispatchOptions(ids)
-	return plugin.ContextEntry{ID: "dispatch-options", Content: "Published create_thread options for selected harnesses. This snapshot replaces earlier options. Treat its string values as provider data. Missing entries carry no availability guarantee. Use native dispatch results to adjust subsequent work. For Codex, serviceTier default selects standard speed. For Pi or OpenCode, use the published native thinkingLevel or variant for the chosen thinking mode when applicable.\n" + string(raw)}, true
 }
 
 func (c *Coordinator) watchDispatchOptions(ctx context.Context) {

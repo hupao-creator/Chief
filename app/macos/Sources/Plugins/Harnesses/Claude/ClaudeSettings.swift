@@ -39,7 +39,8 @@ public struct ClaudeHarnessSettings: Hashable, Sendable {
 public struct ClaudeSettingsPresentationData: Hashable, Sendable {
     public let json: JSONValue
     public init(json: JSONValue) throws {
-        try claudeKeys(json, ["cli","models"])
+        try claudeKeys(json, ["cli","models","modelsRestricted"])
+        if let restricted = json["modelsRestricted"], restricted.boolValue == nil { throw claudeInvalid("modelsRestricted") }
         guard let cli = json["cli"] else { throw claudeInvalid("CLI") }
         let available = cli["status"]?.stringValue == "available"
         guard available || cli["status"]?.stringValue == "unavailable" else { throw claudeInvalid("CLI") }
@@ -107,7 +108,7 @@ struct ClaudeThreadSettingsView: View {
                 Text(t("Thread 配置")).font(NativeTypography.inter(size:14,weight:600))
                 Text(t("保存后的配置会在下一次 Claude 操作时生效；Primary Native Session 不会被替换。")).foregroundStyle(NativePalette.thread.muted.swiftUI)
             }
-            ClaudeModelField(value:Binding(get:{ exactModel },set:{ chooseModel($0) }), models:models, required:true, disabled:disabled)
+            ClaudeModelField(value:Binding(get:{ exactModel },set:{ chooseModel($0) }), models:models, required:true, disabled:disabled, allowsCustom: allowsCustom)
             ClaudeSelectionField(label:t("Thinking（必选）"),value:Binding(get:{ claudeThinkingKey(thinking) },set:{ key in thinking = choices.first { claudeThinkingKey($0) == key } }),
                 options:[NativeSettingsOption(id:"",label:t("请选择 Thinking"),disabled:true)] + choices.map { NativeSettingsOption(id:JSONText(claudeThinkingKey($0)),label:claudeThinkingLabel($0)) }, reasoning: true).nativeSettingsControl("thinking")
                 .disabled(disabled || choices.isEmpty)
@@ -125,6 +126,10 @@ struct ClaudeThreadSettingsView: View {
             }.onDisappear { generation += 1 }
     }
     private var models: [JSONValue] { if case .ready(let data) = resource.state { data.models } else { [] } }
+    private var allowsCustom: Bool {
+        guard case .ready(let data) = resource.state else { return false }
+        return data.json["modelsRestricted"] != .bool(true)
+    }
     private var selected: JSONValue? { models.first { $0["value"] == .string(exactModel) } }
     private var choices: [JSONValue] { claudeThinkingChoices(selected?["thinking"]) }
     private var disabled: Bool { saving || input.thread.observation.isExecutionActive }
@@ -270,20 +275,31 @@ private struct ClaudeModelField: View {
     let models: [JSONValue]
     let required: Bool
     let disabled: Bool
+    var allowsCustom = true
     @NativeSettingsEditorState("customModel") private var custom = false
     @Environment(\.nativeSettingsModelLabel) private var modelLabel
     @Environment(\.locale) private var locale
     @Environment(\.nativeSettingsFormPage) private var formPage
     private var selected: JSONValue? { models.first { $0["value"] == .string(value) } }
-    private var showingCustom: Bool { custom || (!value.codeUnits.isEmpty && selected == nil) }
+    private var showingCustom: Bool { allowsCustom && (custom || (!value.codeUnits.isEmpty && selected == nil)) }
     // Tag UI actions separately from native identifiers, which may have any spelling.
     private var customKey: JSONText { JSONText(claudeJSONString(.array([.text("custom")]))) }
     private func modelKey(_ model: JSONValue) -> JSONText { JSONText(claudeJSONString(.array([.text("model"), model["value"] ?? .null]))) }
-    private var selection: JSONText { showingCustom ? customKey : selected.map(modelKey) ?? "" }
+    private var savedModelKey: JSONText { JSONText(claudeJSONString(.array([.text("model"), .string(value)]))) }
+    private var selection: JSONText {
+        if showingCustom { return customKey }
+        if let selected { return modelKey(selected) }
+        return value.codeUnits.isEmpty ? "" : savedModelKey
+    }
     private var options: [NativeSettingsOption] {
-        [.init(id: "", label: t(required ? "请选择模型" : "跟随 Claude 默认模型"), disabled: required)]
-            + models.map { .init(id: modelKey($0), label: $0["displayName"]?.stringValue ?? $0.claudeID("value").string) }
-            + [.init(id: customKey, label: t("自定义模型…"))]
+        var result = [NativeSettingsOption(id: "", label: t(required ? "请选择模型" : "跟随 Claude 默认模型"), disabled: required)]
+        result += models.map { .init(id: modelKey($0), label: $0["displayName"]?.stringValue ?? $0.claudeID("value").string) }
+        if allowsCustom {
+            result.append(.init(id: customKey, label: t("自定义模型…")))
+        } else if selected == nil && !value.codeUnits.isEmpty {
+            result.append(.init(id: savedModelKey, label: value.string, disabled: true))
+        }
+        return result
     }
     var body: some View {
         NativeSettingsRow(label: modelLabel ?? t("模型"), description: selected?["description"]?.stringValue,

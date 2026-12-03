@@ -22,6 +22,7 @@ selection, Undo, label activation and the draft close/save gate.
 | --- | --- |
 | General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
 | Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
+| Task Orchestration | Per-agent allowed-model controls and named task roles with native model options |
 | Tag and Super Thread | Off/inherited/independent filled choices, Harness seats, native execution fields and live capability animations |
 
 Tag and Super Thread each offer Agent off, Use Chief and Configure separately
@@ -117,7 +118,7 @@ Without Saving. The existing bounded cleanup deadline and repeated Quit remain
 available.
 The Runtime publishes each Harness’s eligible roles in the plugin catalog. The coordination map lays out the Chief Host row and the Agent Thread dispatch row independently. Keyboard travel, character handoff and the start of each connection use the host row. Connection endpoints and selection feedback use the dispatch row. Tag and Super Thread use their own role rosters for both the illustration and the independent picker. Onboarding shares these controls. [Harness role declarations](../../../../../internal/plugins/harness/README.md#3-声明可用角色和能力)
 
-The horizontal header starts with Chief Agent, followed by Auto-Categorization, Super Thread, any
+The horizontal header starts with Chief Agent, followed by Task Orchestration, Auto-Categorization, Super Thread, any
 other enabled application sections and General. Each opening selects Chief Agent, including after
 disconnection. The coordinating Harness form labels its model selector Chief Model.
 Native tab semantics, a selected underline and roving keyboard
@@ -481,3 +482,23 @@ successful non-GUI preparation does not establish a desktop pass.
 ## General preferences
 
 General applies each edit immediately in the native workspace profile, independently of the Agent draft and Runtime connection. Follow System is the default interface theme. [Vim navigation](../Overview/README.md#vim-keyboard-navigation) and [full-screen wallpaper](../WindowNavigation/README.md#window-and-reading-navigation) default to off. A saved Vim choice is honored. Enabling wallpaper opens the current display’s picture immediately so macOS can mediate folder access. The demo holds all three preferences for its process lifetime.
+
+## Task Orchestration
+
+The tab reads all published ordinary-task models through `harness:dispatch-options`
+on entry and when presentation versions change. It uses the full catalog to edit
+each agent’s allowed models and that agent’s allowed subset to configure a role.
+Published names are display labels. The saved model identity includes the native
+provider where offered. A retained entry outside the catalog remains visible and
+removable. Selecting **Only allow selected models** starts an empty selection;
+clearing the switch removes that agent’s restriction.
+
+**Add Role** opens an inline draft. Selecting a model initializes its supported
+thinking and service settings from the published choices. A role can carry a
+Pi thinking level, an OpenCode variant or a Codex service tier. Antigravity
+encodes effort in its model ID. Changing agent clears the model and its options.
+The role editor distinguishes its routing description (**When to use**) from
+the optional instructions for the worker. Settings close commits the draft and
+returns to an incomplete role when its required fields need attention. Changes
+to allowed models keep the saved roles, including any excluded model, visible
+for repair. [Moku dispatch](../../../../../internal/services/moku/README.md)

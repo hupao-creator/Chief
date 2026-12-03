@@ -43,7 +43,7 @@ func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 		SubscribeUserThreadActions: r.SubscribeUserThreadActions,
 		RemoveWorktree:             r.RemoveWorktree,
 		CreateThread: func(ctx context.Context, request moku.CreateThreadRequest) (moku.CreatedThread, error) {
-			result, err := r.CreateThread(ctx, core.CreateThreadRequest{ResolveSettings: request.ResolveSettings, HarnessID: request.HarnessID, Input: request.Input, Cwd: request.Cwd, Worktree: request.Worktree})
+			result, err := r.CreateThread(ctx, core.CreateThreadRequest{ResolveSettings: request.ResolveSettings, TaskRole: request.TaskRole, HarnessID: request.HarnessID, Input: request.Input, Cwd: request.Cwd, Worktree: request.Worktree})
 			return moku.CreatedThread{Record: result.Record, Execution: result.Execution, Acknowledgement: result.Acknowledgement, WorktreeName: result.WorktreeName, WorktreeNameAdjusted: result.WorktreeNameAdjusted, WorktreeNameNotice: result.WorktreeNameNotice}, err
 		},
 		SendThread: r.SendThread, AskThread: r.ReadThread, InterruptThreadFromMokuTool: r.InterruptThreadFromMokuTool, InterruptThreadTarget: r.InterruptThreadTarget, ClaimThreadInput: r.ClaimThreadInput, RespondThread: r.RespondThread,
@@ -64,7 +64,9 @@ func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 				if b.disabled[id] != "" {
 					continue
 				}
-				catalogs = append(catalogs, plugin.BoundModelCatalog{ID: id, DisplayName: h.Descriptor().DisplayName, Load: func(ctx context.Context) (json.RawMessage, error) { return r.DispatchBenchmarks(id), ctx.Err() }})
+				catalogs = append(catalogs, plugin.BoundModelCatalog{ID: id, DisplayName: h.Descriptor().DisplayName, Load: func(ctx context.Context) (json.RawMessage, error) {
+					return r.DispatchBenchmarks(id, settings.Moku), ctx.Err()
+				}})
 			}
 			return b.contexts.CollectMokuContexts(ctx, phase, catalogs)
 		},

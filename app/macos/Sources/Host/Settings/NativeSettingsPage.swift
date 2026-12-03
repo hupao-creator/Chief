@@ -272,6 +272,8 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     @ViewBuilder private func sectionBody(illustrationWidth: CGFloat) -> some View {
         if activeSection == "general" {
             NativeGeneralSettings(preferences: general ?? $samplePreferences, locale: locale)
+        } else if activeSection == "orchestration", model.runtimeAvailable {
+            NativeTaskOrchestrationSettings(model: model, harnesses: harnesses, locale: locale, focusRequest: navigation.focusRequest)
         } else if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {
@@ -300,6 +302,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
         navigation.requestClose(model: model, onClose: onClose)
     }
     private func sectionLabel(_ id: String) -> String {
+        if id == "orchestration" { return locale.text("任务编排", "Task Orchestration") }
         if id == "general" { return locale.text("通用", "General") }
         return NativeSettingsRole(section: id)?.tabLabel(locale)
             ?? activeApplications.first(where: { $0.id == id }).map { locale.text($0.label, $0.englishLabel) }

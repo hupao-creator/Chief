@@ -69,6 +69,7 @@ public final class NativeHarnessHost {
         set { settingsLifetime.surfaces = newValue }
     }
     private var settingsAuthority: UUID?
+    private var taskModelAllowlists: JSONValue?
     public let settingsLifetime = NativeHarnessSettingsLifetime()
     private var allowedGlobalSettings: [NativeHarnessSettingsConfiguration: NativeHarnessSettingsConfiguration]?
 
@@ -87,7 +88,7 @@ public final class NativeHarnessHost {
             case .ready(let value): resource.publish(.ready(value))
             case .error(let message): resource.publish(.error(message))
             }
-        case .snapshot(_, let authority), .mutation(_, _, let authority, _):
+        case .snapshot(let state, let authority), .mutation(_, let state, let authority, _):
             if settingsAuthority != authority {
                 releaseGlobalSettings()
                 settingsAuthority = authority
@@ -97,10 +98,16 @@ public final class NativeHarnessHost {
                 guard let surface = weakSurface.value else { surfaces[id] = nil; continue }
                 if !surface.hasAuthority { surface.invalidate() }
             }
+            let allowlists = state["settings"]?["moku"]?["modelAllowlists"]
             for (id, weakSurface) in settingsSurfaces {
                 guard let surface = weakSurface.value else { settingsSurfaces[id] = nil; continue }
                 surface.reconcileAuthority()
+                if case .thread = surface.configuration.scope {
+                    let harness = surface.configuration.harnessID.string
+                    if taskModelAllowlists?[harness] != allowlists?[harness] { surface.taskModelsChanged() }
+                }
             }
+            taskModelAllowlists = allowlists
         case .connection(let status):
             if status != .connected { setSettingsAvailable(false) }
         case .synchronizing, .overviewFilter, .failure: break
