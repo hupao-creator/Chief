@@ -1437,7 +1437,7 @@ python3 tools/e2e/product-rules/run.py OpenCodeEmail
 
 Build the app and Runtime with the e2e builder below, then run
 `python3 tools/e2e/workspace_shortcuts.py --output /private/tmp/chief-menu-keys`
-with a fresh output directory. The replay verifies the [workspace shortcuts](../../docs/keyboard-navigation.md#use-the-workspace-shortcuts) in isolated profiles with Vim explicitly off and on. It reads the native menu, opens Settings with Command-comma, closes it with Escape and sends Command-Q. It also quits a separate demo. The PID-bound keyboard driver records the menu and input in `vim-input.jsonl`. Each mode must exit with status zero before cleanup. This local macOS replay requires Accessibility and permission to post events.
+with a fresh output directory. The replay verifies the [workspace shortcuts](../../docs/keyboard-navigation.md#use-the-workspace-shortcuts) in isolated profiles with Vim explicitly off and on. It waits for the mounted Overview to offer Settings and for its window to receive keyboard focus. It then reads the native menu, opens Settings with Command-comma, closes it with Escape and sends Command-Q. It also quits a separate demo. The PID-bound keyboard driver records the menu and input in `vim-input.jsonl`. Each mode must exit with status zero before cleanup. This local macOS replay requires Accessibility and permission to post events.
 
 ## Keyboard navigation
 
