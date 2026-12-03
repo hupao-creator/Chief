@@ -447,7 +447,7 @@ func (b *benchmark) consume() {
 		event.DequeuedUnixNano, event.DequeuedElapsedNanoseconds = task.Dequeued.UnixNano, task.Dequeued.ElapsedNano
 		event.EnqueuedUptimeNanoseconds, event.DequeuedUptimeNanoseconds = task.Enqueued.UptimeNanoseconds, task.Dequeued.UptimeNanoseconds
 		var updated model.ThreadRecord
-		_, err := executeSourceEvent(b.ctx, b.origin, event, func() error {
+		err := executeSourceEvent(b.ctx, b.origin, event, func() error {
 			var err error
 			updated, err = updateRecord(record, b.options.condition, b.options.seed, task.Index%activeCount, event.Sequence, time.Now().UnixMilli(), b.adapter)
 			return err

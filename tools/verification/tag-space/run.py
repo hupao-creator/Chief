@@ -34,7 +34,7 @@ def production_sha():
     return digest.hexdigest()
 
 
-def build(directory, source=COLLECTOR):
+def build(directory, source):
     directory.mkdir(parents=True, exist_ok=False)
     production = production_sha()
     collector = digest(source)
@@ -55,7 +55,7 @@ def build(directory, source=COLLECTOR):
         replay.close()
 
 
-def measure(directory, output, source=COLLECTOR):
+def measure(directory, output, source):
     manifest = json.loads((directory / "build.json").read_text())
     if output.exists():
         raise ValueError("Sample already exists: " + str(output))

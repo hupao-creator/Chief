@@ -278,29 +278,29 @@ type rpcResult struct {
 // rpcTransport owns framing, request correlation and a detached process group.
 // Native meaning, run admission and settlement belong to Session.
 type rpcTransport struct {
-	version      string
-	cmd          *exec.Cmd
-	stdin        io.WriteCloser
-	stdout       io.ReadCloser
-	stderr       io.ReadCloser
-	diagnostics  *diagnosticTail
-	stderrDone   chan struct{}
-	bridge       *hostBridge
-	bridgeConn   net.Conn
-	done         chan struct{}
-	readDone     chan struct{}
-	closed       chan struct{}
-	closeOnce    sync.Once
-	closeErr     error
-	writeGate    chan struct{}
-	mu           sync.Mutex
-	failure      error
-	sequence     int64
-	nextListener int64
-	pending      map[string]chan rpcResult
-	responses    map[string]func(rpcResult)
-	events       map[int64]func(map[string]any)
-	failures     map[int64]func(error)
+	version     string
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	stdout      io.ReadCloser
+	stderr      io.ReadCloser
+	diagnostics *diagnosticTail
+	stderrDone  chan struct{}
+	bridge      *hostBridge
+	bridgeConn  net.Conn
+	done        chan struct{}
+	readDone    chan struct{}
+	closed      chan struct{}
+	closeOnce   sync.Once
+	closeErr    error
+	writeGate   chan struct{}
+	mu          sync.Mutex
+	failure     error
+	sequence    int64
+
+	pending   map[string]chan rpcResult
+	responses map[string]func(rpcResult)
+	events    []func(map[string]any)
+	failures  []func(error)
 }
 
 func startRPC(ctx context.Context, options ProcessOptions) (*rpcTransport, error) {
@@ -342,8 +342,7 @@ func startRPC(ctx context.Context, options ProcessOptions) (*rpcTransport, error
 	}
 	defer closeChildPipes()
 	rpc := &rpcTransport{version: version, cmd: cmd, stdin: stdin, stdout: stdout, stderr: stderr, writeGate: make(chan struct{}, 1),
-		done: make(chan struct{}), readDone: make(chan struct{}), closed: make(chan struct{}), pending: map[string]chan rpcResult{},
-		events: map[int64]func(map[string]any){}, failures: map[int64]func(error){}}
+		done: make(chan struct{}), readDone: make(chan struct{}), closed: make(chan struct{}), pending: map[string]chan rpcResult{}}
 	var childSocket *os.File
 	if options.Bridge != nil {
 		fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
@@ -488,12 +487,9 @@ func (r *rpcTransport) fail(err error) {
 		delete(r.pending, id)
 		delete(r.responses, id)
 	}
-	listeners := make([]func(error), 0, len(r.failures))
-	for _, listener := range r.failures {
-		listeners = append(listeners, listener)
-	}
-	r.failures = map[int64]func(error){}
-	r.events = map[int64]func(map[string]any){}
+	listeners := r.failures
+	r.failures = nil
+	r.events = nil
 	r.mu.Unlock()
 	for _, listener := range listeners {
 		safelyNotify(listener, err)
@@ -576,10 +572,7 @@ func (r *rpcTransport) read() {
 				response <- result
 			}
 		} else {
-			listeners := make([]func(map[string]any), 0, len(r.events))
-			for _, listener := range r.events {
-				listeners = append(listeners, listener)
-			}
+			listeners := r.events
 			r.mu.Unlock()
 			// These listeners are protocol bookkeeping, not application callbacks.
 			// Decode before reading the next frame so a stale settlement cannot
@@ -719,37 +712,23 @@ func (r *rpcTransport) requestObserved(ctx context.Context, command map[string]a
 	}
 }
 
-func (r *rpcTransport) subscribe(listener func(map[string]any)) func() {
+func (r *rpcTransport) subscribe(listener func(map[string]any)) {
 	r.mu.Lock()
-	r.nextListener++
-	id := r.nextListener
 	if r.failure == nil {
-		r.events[id] = listener
+		r.events = append(r.events, listener)
 	}
 	r.mu.Unlock()
-	return func() {
-		r.mu.Lock()
-		delete(r.events, id)
-		r.mu.Unlock()
-	}
 }
 
-func (r *rpcTransport) onFailure(listener func(error)) func() {
+func (r *rpcTransport) onFailure(listener func(error)) {
 	r.mu.Lock()
-	r.nextListener++
-	id := r.nextListener
 	err := r.failure
 	if err == nil {
-		r.failures[id] = listener
+		r.failures = append(r.failures, listener)
 	}
 	r.mu.Unlock()
 	if err != nil {
 		safelyNotify(listener, err)
-	}
-	return func() {
-		r.mu.Lock()
-		delete(r.failures, id)
-		r.mu.Unlock()
 	}
 }
 

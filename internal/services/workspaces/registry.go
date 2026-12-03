@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"sync"
 	"syscall"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -176,110 +175,4 @@ func (m *Manager) RehydratePersistedOwners(ctx context.Context, threads []model.
 		}
 	}
 	return m.loadRecoveryCandidates(ctx, records)
-}
-
-// RehydrateOwners explicitly completes full recovery. Unlike normal startup,
-// it inspects every supplied owner, with bounded parallelism and ordered errors.
-func (m *Manager) RehydrateOwners(ctx context.Context, records []PersistedOwner) []RecoveryFailure {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.loaded {
-		if len(m.proofs) > 0 {
-			return []RecoveryFailure{{Err: errors.New("ownership registry already initialized")}}
-		}
-		return nil
-	}
-	loaded, err := m.load()
-	m.loaded = true
-	if err != nil {
-		m.registryErr = err
-		out := []RecoveryFailure{{Err: fmt.Errorf("ownership registry unavailable: %w", err)}}
-		for _, r := range records {
-			out = append(out, RecoveryFailure{r.OwnerThreadID, err})
-		}
-		return out
-	}
-	var failures []RecoveryFailure
-	m.retainUnpublished(loaded, records)
-	type inspected struct {
-		owner    PersistedOwner
-		snapshot snapshot
-		valid    bool
-		err      error
-	}
-	all := make([]inspected, len(records))
-	// Each inspection is read-only and owns its Git processes. Keep the
-	// manager locked until every worker is joined and the complete recovery
-	// is validated/persisted; no authority may observe partial results.
-	workers := min(4, len(records))
-	var pending sync.WaitGroup
-	for worker := range workers {
-		pending.Add(1)
-		go func() {
-			defer pending.Done()
-			for i := worker; i < len(records); i += workers {
-				r := records[i]
-				entry := &all[i]
-				entry.owner = r
-				entry.err = ownerID(r.OwnerThreadID)
-				if entry.err == nil {
-					entry.snapshot, entry.err = inspect(ctx, r.BaseCwd, r.Worktree, "", nil)
-				}
-				entry.valid = entry.err == nil
-			}
-		}()
-	}
-	pending.Wait()
-	ownerCounts := map[string]int{}
-	rootCounts := map[string]int{}
-	// Inspection failures do not cancel other owners. Aggregate in input
-	// order, independently of worker completion order.
-	for _, entry := range all {
-		ownerCounts[entry.owner.OwnerThreadID]++
-		if entry.err != nil {
-			failures = append(failures, RecoveryFailure{entry.owner.OwnerThreadID, entry.err})
-			continue
-		}
-		rootCounts[entry.snapshot.Root]++
-	}
-	proofOwnerCounts := map[string]int{}
-	proofRootCounts := map[string]int{}
-	byOwner := map[string]ownershipProof{}
-	for _, p := range loaded.Entries {
-		proofOwnerCounts[p.OwnerThreadID]++
-		proofRootCounts[p.Snapshot.Root]++
-		byOwner[p.OwnerThreadID] = p
-	}
-	next := map[string]ownershipProof{}
-	for _, entry := range all {
-		if !entry.valid {
-			continue
-		}
-		r, s := entry.owner, entry.snapshot
-		p, ok := byOwner[r.OwnerThreadID]
-		err = nil
-		if ownerCounts[r.OwnerThreadID] != 1 || rootCounts[s.Root] != 1 {
-			err = errors.New("trusted managed owner/root is not unique")
-		} else if !ok || proofOwnerCounts[r.OwnerThreadID] != 1 || proofRootCounts[s.Root] != 1 || p.Snapshot.Root != s.Root {
-			err = errors.New("managed worktree lacks unique exact owner/root proof")
-		} else if err = proofMatches(s, p); err == nil && p.InitialGrantPending && p.CreationHeadOID != s.HeadOID {
-			err = errors.New("managed worktree HEAD changed before first execution admission")
-		}
-		if err != nil {
-			failures = append(failures, RecoveryFailure{r.OwnerThreadID, err})
-			continue
-		}
-		p.CurrentHeadOID = s.HeadOID
-		next[s.Root] = p
-	}
-	if err = ctx.Err(); err != nil {
-		m.registryErr = err
-		return append(failures, RecoveryFailure{Err: err})
-	}
-	if err = m.persist(next); err != nil {
-		m.registryErr = err
-		return append(failures, RecoveryFailure{Err: fmt.Errorf("ownership registry recovery prune/update: %w", err)})
-	}
-	m.proofs = next
-	return failures
 }

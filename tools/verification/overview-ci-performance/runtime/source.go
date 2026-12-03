@@ -208,18 +208,12 @@ func produceSource(ctx context.Context, start int64, count int, interval time.Du
 // dequeue is a failed completed task with no sent timestamp. Once commit returns
 // success, a later context cancellation cannot erase the accepted mutation.
 func executeSourceEvent(ctx context.Context, origin clockObservation, event sourceEvent, prepare, commit func() error,
-	observe func(sourceEvent)) (sourceEvent, error) {
-	return executeSourceEventWithClock(ctx, event, prepare, commit, observe,
-		func() (sourceInstant, error) { return sourceNow(origin) })
-}
-
-func executeSourceEventWithClock(ctx context.Context, event sourceEvent, prepare, commit func() error,
-	observe func(sourceEvent), now func() (sourceInstant, error)) (sourceEvent, error) {
+	observe func(sourceEvent)) error {
 	observe(event)
 	err := ctx.Err()
 	if err == nil {
 		var mark sourceInstant
-		mark, err = now()
+		mark, err = sourceNow(origin)
 		if err == nil {
 			event.SentUnixNano, event.SentElapsedNanoseconds, event.SentUptimeNanoseconds = mark.UnixNano, mark.ElapsedNano, mark.UptimeNanoseconds
 			observe(event)
@@ -228,7 +222,7 @@ func executeSourceEventWithClock(ctx context.Context, event sourceEvent, prepare
 	}
 	if err == nil {
 		var mark sourceInstant
-		mark, err = now()
+		mark, err = sourceNow(origin)
 		if err == nil {
 			event.StoreUpdateStartedUnixNano, event.StoreUpdateStartedElapsedNanoseconds, event.StoreUpdateStartedUptimeNanoseconds = mark.UnixNano, mark.ElapsedNano, mark.UptimeNanoseconds
 			observe(event)
@@ -238,14 +232,14 @@ func executeSourceEventWithClock(ctx context.Context, event sourceEvent, prepare
 	}
 	if err == nil {
 		var mark sourceInstant
-		mark, err = now()
+		mark, err = sourceNow(origin)
 		if err == nil {
 			event.AcceptedUnixNano, event.AcceptedElapsedNanoseconds, event.AcceptedUptimeNanoseconds = mark.UnixNano, mark.ElapsedNano, mark.UptimeNanoseconds
 		} else {
 			err = fmt.Errorf("Store.Update succeeded but its accepted clock read failed: %w", err)
 		}
 	}
-	mark, clockErr := now()
+	mark, clockErr := sourceNow(origin)
 	if clockErr == nil {
 		event.CompletedUnixNano, event.CompletedElapsedNanoseconds, event.CompletedUptimeNanoseconds = mark.UnixNano, mark.ElapsedNano, mark.UptimeNanoseconds
 	}
@@ -254,7 +248,7 @@ func executeSourceEventWithClock(ctx context.Context, event sourceEvent, prepare
 		event.Error = err.Error()
 	}
 	observe(event)
-	return event, err
+	return err
 }
 
 func consumeSource(ctx context.Context, queue *sourceQueue, apply func(sourceTask) error) error {

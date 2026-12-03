@@ -149,11 +149,11 @@ import ScreenCaptureKit
         let point = CGPoint(x: window.contentLayoutRect.midX, y: window.contentLayoutRect.midY)
         try await postWheel(in: window, at: point, dy: dy, phase: phase, momentum: momentum, dx: dx)
     }
-    func moveToEdge(_ index: Int, top: Bool) async throws {
+    func moveToBottom(_ index: Int) async throws {
         let clip = try viewport(index).contentView
         let edges = Reader.limits(of: clip)
         let point = CGPoint(x: window.contentLayoutRect.midX, y: window.contentLayoutRect.midY)
-        try await scrollViewport(in: window, at: point, clip: clip, to: top ? edges.lowerBound : edges.upperBound)
+        try await scrollViewport(in: window, at: point, clip: clip, to: edges.upperBound)
     }
     func shot(_ name: String) async throws {
         try await captureWindow(window, to: output.appendingPathComponent(name + ".png"))
@@ -172,7 +172,7 @@ import ScreenCaptureKit
         try record("arrived at heading", index)
     }
     func turnFromTable() async throws {
-        try await moveToEdge(3, top: false)
+        try await moveToBottom(3)
         let timeline = try viewport(3)
         // The only nested viewport in this reply is its final Markdown table.
         // Start a fresh contact on a cell, as an actual AppKit hit test sees it.
@@ -252,7 +252,7 @@ import ScreenCaptureKit
         try await wheel(0, .cancelled)
         try await pause(450)
         try require(window.reader.pull == nil, "Cancelled overlay remained mounted")
-        try await moveToEdge(2, top: false)
+        try await moveToBottom(2)
         try record("ordinary scroll to bottom", 2)
         try await wheel(-54, [], momentum: 1)
         try await wheel(-48, [], momentum: 2)
@@ -278,7 +278,7 @@ import ScreenCaptureKit
 
         // Reversing can scroll back into the text. Reach the bottom again
         // before measuring a fresh, exact outward distance.
-        try await moveToEdge(2, top: false)
+        try await moveToBottom(2)
         try await waitForRest(restingClip, top: false)
         try await wheel(0, .began)
         try await wheel(-60, .changed)
@@ -298,7 +298,7 @@ import ScreenCaptureKit
         try await pause(650)
         try arrival(3)
         try await shot("destination")
-        try await moveToEdge(3, top: false)
+        try await moveToBottom(3)
         try await waitForRest(try viewport(3).contentView, top: false)
         try await wheel(0, .began)
         for _ in 0..<4 { try await wheel(-36, .changed) }
@@ -361,7 +361,7 @@ import ScreenCaptureKit
         try arrival(1)
         for index in 1...3 {
             if index != 1 {
-                try await moveToEdge(index - 1, top: false)
+                try await moveToBottom(index - 1)
                 try await drag(-36, from: index - 1)
             }
             let clip = try viewport(index).contentView
@@ -393,7 +393,7 @@ import ScreenCaptureKit
         try arrival(3)
         try await drag(36, from: 3)
         try arrival(2)
-        try await moveToEdge(2, top: false)
+        try await moveToBottom(2)
         try await waitForRest(try viewport(2).contentView, top: false)
         try await wheel(0, .began)
         try await wheel(-132, .changed)

@@ -159,7 +159,7 @@ enum MarkdownParser {
                 return textSpans(collapsedWhitespace(text.string), style: style)
             case let code as InlineCode:
                 style.text = code.code; style.code = true
-                if !style.linkContext, style.link == nil {
+                if !style.linkContext {
                     let url = URL(string: code.code)
                     let web = ["http", "https"].contains(url?.scheme?.lowercased() ?? "")
                         && url?.host != nil && !code.code.contains(where: \.isWhitespace)
@@ -207,9 +207,10 @@ enum MarkdownParser {
                 if match.range.location > cursor {
                     result += autolinks(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)), style: style)
                 }
-                if !references.contains(id) { references.append(id) }
+                let index = references.firstIndex(of: id) ?? references.endIndex
+                if index == references.endIndex { references.append(id) }
                 var span = style
-                span.text = String((references.firstIndex(of: id) ?? 0) + 1)
+                span.text = String(index + 1)
                 referenceCounts[id, default: 0] += 1
                 span.superscript = true; span.link = "#chief-footnote-\(anchorID(id))"
                 span.anchor = "chief-footnote-reference-\(anchorID(id))-\(referenceCounts[id]!)"
@@ -257,12 +258,11 @@ enum MarkdownParser {
     }
 
     private static func autolinks(_ text: String, style: MarkdownSpan) -> [MarkdownSpan] {
-        guard !style.linkContext, style.link == nil, !style.code else { var span = style; span.text = text; return [span] }
+        guard !style.linkContext else { var span = style; span.text = text; return [span] }
         let ns = text as NSString
         var result: [MarkdownSpan] = []; var cursor = 0
         for match in autolinkExpression.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             let candidate = trimmedAutolink(ns.substring(with: match.range))
-            guard !candidate.isEmpty else { continue }
             let range = NSRange(location: match.range.location, length: candidate.utf16.count)
             if range.location > cursor {
                 var plain = style; plain.text = ns.substring(with: NSRange(location: cursor, length: range.location - cursor)); result.append(plain)
@@ -316,7 +316,6 @@ enum MarkdownParser {
                 }
                 cursor = NSMaxRange(match.range); coveredEnd = cursor
                 let candidate = trimmedAutolink(raw.substring(with: match.range))
-                guard !candidate.isEmpty else { continue }
                 let range = NSRange(location: match.range.location, length: candidate.utf16.count)
                 let label = unescapedURLLabel(candidate).map { "\\[]*_`~|".contains($0) ? "\\" + String($0) : String($0) }.joined()
                 // Preserve source escapes for cmark to decode once. Generated

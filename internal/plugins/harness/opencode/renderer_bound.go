@@ -845,7 +845,7 @@ func rendererBoundForegrounds(value any, limits rendererLimits) []Object {
 		}
 		switch kind {
 		case "reasoning":
-			body["text"] = rendererTruncateUTF16(rendererText(foreground["text"]), 32_768)
+			body["text"] = rendererForegroundText(rendererText(foreground["text"]))
 			if offset, ok := rendererInteger(foreground["textOffset"]); ok && offset >= 0 {
 				body["textOffset"] = offset
 			}
@@ -1221,10 +1221,8 @@ func rendererValidPublicIdentity(value string) bool {
 	return true
 }
 
-func rendererTruncateUTF16(text string, limit int) string {
-	if limit <= 0 {
-		return ""
-	}
+func rendererForegroundText(text string) string {
+	const limit = 32_768
 	text = strings.ReplaceAll(text, "\x00", "")
 	units := 0
 	for index, point := range text {

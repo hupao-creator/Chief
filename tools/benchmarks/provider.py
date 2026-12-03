@@ -223,7 +223,7 @@ class Provider:
         return events + [{"type": "response.output_item.done", "output_index": 0, "item": item},
                          {"type": "response.completed", "response": final}]
 
-    def prepare_stream(self, workload, waiting=False):
+    def prepare_stream(self, workload, waiting):
         token = uuid.uuid4().hex
         workload["terminal"] = []
         for card in range(1,self.count+1):

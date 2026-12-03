@@ -5,8 +5,8 @@ import ChiefPluginAPI
 extension NativeHarnessHost {
     func boundActions(threadID: JSONText, harnessID: JSONText,
                       observedCancellationID: JSONText?,
-                      source: NativeHarnessConversationSource? = nil,
-                      routes: @escaping () -> NativeHarnessThreadRoutes? = { nil },
+                      source: NativeHarnessConversationSource?,
+                      routes: @escaping () -> NativeHarnessThreadRoutes?,
                       checkLifetime: @escaping () throws -> Void) -> HarnessThreadActions {
         HarnessThreadActions(
             interrupt: { [weak self] in
