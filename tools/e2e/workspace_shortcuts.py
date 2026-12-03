@@ -21,7 +21,7 @@ from vim_navigation import keyboard
 
 def run(session, executable, driver, runtime, mode):
     profile = session.root / mode
-    profile.mkdir()
+    profile.mkdir(mode=0o700)
     socket = profile / "ui.sock"
     command = [str(executable)]
     if mode == "demo":
