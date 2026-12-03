@@ -5,9 +5,6 @@
 The composer uses the Chief name in
 both interface languages, including their Accessibility labels.
 
-Question choices use the full visible rounded rectangle as their button hit
-shape, including padding and the empty space beside the answer text.
-
 [Settings](../Settings/README.md) occupies the resident Dock throughout an
 open or returning visit. The [native reveal](../Settings/NativeSettingsReveal.swift)
 moves the shell aperture, material, resident face and fitted page on the
@@ -32,8 +29,7 @@ The [mounted interaction replay](../../../../../demos/global-voice-mode/README.m
 
 ### State and transition map
 
-The [workspace](../Shell/NativeWorkspaceView.swift) supplies the route, draft,
-execution and intervention. The [scene](NativeMokuScene.swift) owns
+The [workspace](../Shell/NativeWorkspaceView.swift) supplies the route, draft and execution. The [scene](NativeMokuScene.swift) owns
 route visibility. The [Dock](NativeMokuDock.swift) measures the shell and
 places its persistent seats. The following map lists the actual presentation
 owners and their verification entries. Each replay exercises a subset.
@@ -49,7 +45,6 @@ owners and their verification entries. Each replay exercises a subset.
 | Talk, replacement, expiry and Compose over a notice | The shell fits the message. Talk ink fades while native text layout and scrolling update at their reading width. Opening input consumes a presented notice. | [Overview window](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) |
 | Dispatching, started, failed and superseding operation | The status seat fades through clear. The operation owns its deadline, configuration, Harness mark and 48-point trailing reservation. | [Control ink recording](../../../../../demos/moku-panel-transition/README.md#control-ink-recording) |
 | Settings command, close, reopen, short viewport | Shell and face travel to the page header, glass yields to the system background and page ink fades. Settings owns the save gate. | [Settings](../Settings/README.md) |
-| Permission or questionnaire, step, choice, other answer, submit | The panel fades at its own seat. Selection tint, borders, pressed and enabled states use local feedback. Answer text updates at native input speed. Submit remains disabled for pointer and accessibility users until the questionnaire is valid. | [Mounted intervention controls](../../../../../demos/moku-panel-transition/remaining/README.md) |
 | Collection, covered/absent route, return during withdrawal | Collection owns its page fade. The scene retains the native Dock through route opacity retirement and revokes interaction at withdrawal. A return redirects that opacity. | [Collection](../Overview/README.md) · [Route reversal](../../../../../demos/moku-panel-transition/remaining/README.md) |
 | Reduce Transparency, hidden/inactive window | Reduced transparency selects the opaque capsule. Hidden/inactive windows suspend character and travel work. | [Mounted Dock routes](../../../../../demos/moku-panel-transition/remaining/README.md) |
 
@@ -93,9 +88,8 @@ follow that seat when the Settings shell scrolls in a short viewport.
 
 The collapsed Overview Dock is a 168×44-point eye capsule. The resident Bar uses one
 [charcoal glass surface](NativeMokuCapsule.swift) from the eyes through input, Talk,
-dispatch, interventions and expanded conversation. The regular glass, cool tint,
-subtle lower rim and content clip follow the presented capsule bounds. A separate
-intervention panel uses the same surface. Reduce Transparency makes the tint opaque.
+dispatch and expanded conversation. The regular glass, cool tint,
+subtle lower rim and content clip follow the presented capsule bounds. Reduce Transparency makes the tint opaque.
 During a call the voice orb shares the glass container and clears the tint only where
 it overlaps the Bar. Settings fades the resident surface into its opaque page background.
 The character's state colors, expressions, blink timing and Settings/onboarding
@@ -269,11 +263,10 @@ also ends landing. Existing workspaces hydrate at the bottom. The same surface
 owns the transition.
 
 
-Chief Bar presents a fieldless public question when the current Chief execution
-offers a deny or cancel action. The panel displays the original title and action
-labels and sends the corresponding public interaction and action IDs with no
-answers. Regular questionnaires keep their required fields and permission
-requests keep their own actions.
+A Chief execution waiting for a permission or question keeps its request in the
+Runtime. The compact Bar shows the curious eyes and offers Stop for that execution.
+Chief Bar has no request panel or response action. Task cards and Agent readers
+own their respective request controls. [Mounted replay](../../../../../tools/e2e/composer-interaction/README.md)
 
 On macOS, native paste/drop imports files. The Dock has no Moku context menu on right-click or Control-click. An accepted send consumes only its submitted draft revision; failure retains it.
 
@@ -363,7 +356,7 @@ Solid blue user messages appear on the right and solid gray Chief messages on th
 
 On the newest page, a live running Chief execution shows a small incoming balloon with three gently rising dots below the messages. The indicator leaves the layout when the execution stops running or the Runtime becomes unavailable. It belongs to the scroll document and uses the same end-following and reading-position rules as the message rows. It has its own accessibility label and no message ID, date or history entry.
 
-Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Return, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. Escape or an outside click dismisses it and preserves the draft. Landing returns to its input. Interventions, readers and Settings retain their existing priority.
+Earlier and newer controls are at the top and bottom of the list. The [Runtime scope](../../../../../internal/core/runtime/README.md#chief-conversation) owns message identity, order and recovery. A mounted page receives live revisions and uses the profile’s existing reading cache when offline. The Dock keeps its draft, attachment picker, IME, Return, Send, Stop and receipt handling. Sending from the panel keeps it open. The latest page shows the window’s captured Chief input while admission is pending, including when opened from the compact Bar. Its command-derived row ID lets the persisted message take its place in either receipt/content order. Earlier pages keep their own position and contents. A rejected or uncertain send removes provisional ink and leaves recovery to the composer. Older services that return pages without command row identity continue to supply the visible rows themselves. Escape or an outside click dismisses it and preserves the draft. Landing returns to its input. Readers and Settings retain their existing priority.
 
 The compact Bar shows task creation notices. The [conversation reader](NativeMokuConversation.swift) filters the structured `dispatch` rows from live and cached pages before grouping messages or laying out bubbles. The scroll view reports the resulting document height for both sizing the Dock and admitting the fitted reader. Page controls remain available when a page contains only dispatches. The Runtime retains the operation and its first-input receipt.
 
@@ -453,8 +446,7 @@ The notice, compact Bar and editor share one Core Animation surface. The shell
 and eyes move from their displayed positions when a notice gives way to another
 row, including when the user opens input during a fold. A one-line Talk can
 give way to the editor at the same size. Its text fades before the input appears.
-Settings holds the displayed shell while its page is being fitted. The permission
-panel and running dots can appear outside the moving shell.
+Settings holds the displayed shell while its page is being fitted. Running dots can appear outside the moving shell.
 [Notice exit replay](../../../../../demos/moku-panel-transition/remaining/README.md#notice-exits)
 
 The compact Talk shell adds 9 points above and below its measured content.
@@ -543,7 +535,7 @@ Closing Settings carries the eyes from the header into the current Bar seat,
 including after resizing the open window.
 The scene blurs and disables Overview, while the capsule and retained input
 visit stay mounted. Closing uses the Settings draft gate and restores the
-previous valid surface; pending interventions resume only after Settings exits.
+previous valid surface.
 Only loaded Overview admits Settings, including menu and semantic entry points.
 
 ## Reading-panel Dock
@@ -647,7 +639,7 @@ Landing and Settings keep their existing positions. The bottom-anchored editor a
 The same resident Dock remains mounted and interactive while an ordinary Agent
 Thread, Report or Git detail is presented in a reading panel. `dockRouteVisible` combines Overview and
 reading-panel eligibility without admitting Settings on a reading route.
-The composer, Talk and pending interventions use that shared eligibility; other
+The composer and Talk use that shared eligibility; other
 application pages and covering routes still hide the Dock. Returning to Overview publishes eligibility in an order that retains native
 input/hit-region ownership. Agent detail keeps its input expanded. Its leading
 identity seat reveals the actual Harness plugin's native logo, which remains
@@ -715,7 +707,7 @@ before delivery so mouse-up cannot close the reading panel after AppKit commits 
 mark or removes a popup. The window-sharing indicator can stay visible while
 the reader handles a blank-margin click or the composer handles Escape. Only
 child windows that can take keyboard focus claim those actions.
-Existing Moku interventions/covering routes keep their surface priority and release
+Covering routes keep their surface priority and release
 the Agent editor afterward; its draft remains owned by the same Thread.
 Execution Sidecards stay usable
 beside the open composer and own no text/attachment input.

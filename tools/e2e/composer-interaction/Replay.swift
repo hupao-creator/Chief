@@ -43,10 +43,13 @@ private struct MountedDock: View {
     let host: NativeWorkspacePresentation
     var body: some View {
         let moku = host.moku
+        let thread = host.workspace.catalog.moku
         NativeMokuScene(state: host.scene) { Color.clear } dock: {
             NativeMokuDock(state: host.scene, draft: host.dockDraft, cwd: "/fixture", mode: moku.dockMode,
-                running: moku.running, interaction: moku.interaction, interactionIsQuestion: moku.interactionIsQuestion,
-                presentation: moku, onSend: { _ in }, onCancel: {})
+                running: moku.running,
+                presentation: moku, onSend: { _ in }, onCancel: {
+                    if let thread { host.cancelMoku(observed: thread) }
+                })
         } settings: { EmptyView() }
     }
 }
@@ -113,39 +116,36 @@ private struct MountedDock: View {
     panel.orderFrontRegardless()
     defer { panel.orderOut(nil); panel.close() }
     var reports: [[String: String]] = []
-    for (scenario, action) in [("url", "deny"), ("url", "cancel"), ("question", "submit"), ("permission", "allow")] {
-        let trigger = "Composer replay " + scenario + " " + action
+    for scenario in ["url", "question", "permission"] {
+        let trigger = "Composer replay " + scenario
         _ = try await client.invoke("moku:submit", args: [.object(["input": .object(["parts": .array([
             .object(["kind": .text("text"), "text": .text(trigger)])])])])])
-        let identifier = "moku-interaction-action-" + action
-        try await until("The Dock did not show the active interaction") { host.scene.dockInteractionVisible }
-        let displayed = try await mountedButton(identifier)
-        guard let request = host.moku.intervention, request.harnessID == "claude",
-              request.isQuestion == (scenario != "permission") else { throw Failure("Wrong intervention owner or kind") }
-        if scenario == "url" {
-            let submit = try await button("moku-interaction-action-submit")
-            guard request.request.questions.isEmpty && submit.isEmpty else { throw Failure("Unsupported fieldless Submit") }
-        } else if scenario == "question" {
-            guard !request.request.questions.isEmpty && displayed["enabled"] == "false" else {
-                throw Failure("Required answer was initially submittable")
-            }
-            try await pressMounted("First option")
-            let deadline = ContinuousClock.now.advanced(by: .seconds(8))
-            while try await mountedButton(identifier)["enabled"] != "true" {
-                guard ContinuousClock.now < deadline else { throw Failure("Selected answer did not enable Submit") }
-                try await Task.sleep(for: .milliseconds(10))
-            }
+        try await until("Chief did not receive the waiting request") {
+            model.catalog.moku?.observation.latestExecution?.status == .waitingForUser
         }
-        try await pressMounted(identifier)
-        try await until("Response did not release the same execution") {
+        guard let thread = model.catalog.moku, let execution = thread.observation.latestExecution,
+              let request = execution.interactions.first,
+              request.kind == (scenario == "permission" ? .permission : .question),
+              request.kind == .permission || request.questions.isEmpty == (scenario == "url") else {
+            throw Failure("Unexpected Claude request for " + scenario)
+        }
+
+        _ = try await mountedButton("moku-stop")
+        let controls = try await button("moku-interaction-action-deny", "moku-interaction-action-cancel",
+                                        "moku-interaction-action-submit", "moku-interaction-action-allow")
+        guard controls.isEmpty, host.scene.dockHitRects.count == 1 else {
+            throw Failure("A waiting request added controls above Chief Bar")
+        }
+        try await pressMounted("moku-stop")
+        try await until("Stop did not interrupt the waiting Chief execution") {
             let latest = model.catalog.moku?.observation.latestExecution
-            return latest?.executionID == request.executionID && latest?.status == .completed && host.moku.intervention == nil
+            return latest?.executionID == execution.executionID && latest?.status == .interrupted
         }
-        reports.append(["thread": request.threadID.string, "execution": request.executionID.string,
-                        "interaction": request.request.id.string, "action": action, "kind": scenario, "status": "completed"])
+        reports.append(["thread": thread.id.string, "execution": execution.executionID.string,
+                        "interaction": request.id.string, "kind": scenario, "status": "interrupted"])
     }
     try JSONSerialization.data(withJSONObject: reports, options: [.sortedKeys, .prettyPrinted])
-        .write(to: workspace.appendingPathComponent("responses.json"))
+        .write(to: workspace.appendingPathComponent("interruptions.json"))
     await client.close()
     if !editingFailures.isEmpty { throw Failure(editingFailures.joined(separator: "\n")) }
 }
