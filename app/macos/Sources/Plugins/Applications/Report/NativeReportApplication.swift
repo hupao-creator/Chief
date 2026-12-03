@@ -114,6 +114,8 @@ struct NativeReportDetail: View {
     @Environment(\.nativeReadingAuxiliarySuppressed) private var suppressed
     @Environment(\.nativeReportPanelReturn) private var returning
     @Environment(\.nativeReadingAuxiliaryLauncherPosition) private var launcherPosition
+    @Environment(\.nativeReportLayoutSizes) private var outerLayout
+    @Environment(\.scenePhase) private var scenePhase
     private var locale: JSONText { props.context.locale }
     private var sidecards: NativeReportSidecardPresentation { sharedSidecards ?? localSidecards }
     private var selected: ApplicationExecutionRef? { sidecards.selectedExecution }
@@ -126,7 +128,7 @@ struct NativeReportDetail: View {
         let excerptPreparation = (expanded || peeking) && !suppressed && returning == nil ? excerptSources : nil
         let listVisible = excerptsReady && referencesRevealed
         GeometryReader { geometry in
-            let layout = NativeSidecardWorkspaceGeometry(size: geometry.size, open: expanded,
+            let layout = NativeSidecardWorkspaceGeometry(size: outerLayout?.content ?? geometry.size, open: expanded,
                 preferredWidth: selected == nil ? 0.3 : 0.5)
             let source = launcherPosition.map { CGRect(x: $0.x - 21, y: $0.y - 21, width: 42, height: 42) }
             ZStack(alignment: .topLeading) {
@@ -137,7 +139,11 @@ struct NativeReportDetail: View {
                               readiness.source.contentRevision == props.entry.view.contentRevision else { return }
                         sidecards.updateDocument(readiness)
                     }
-                    .modifier(NativeReportDocumentFrame(size: CGSize(width: layout.mainWidth, height: layout.mainHeight)))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .nativeReadingPanelViewport(topInset: 8, balancedVerticalInsets: true)
+                    .nativeReportMainReturn(size: CGSize(width: layout.mainWidth, height: layout.mainHeight),
+                        workspaceSize: outerLayout?.workspace ?? geometry.size,
+                        column: sidecards.column, animated: scenePhase == .active && !suppressed)
                 VStack(alignment: .leading, spacing: 0) {
                     if let selected {
                         let visit = sidecards.executionVisit
@@ -185,7 +191,8 @@ struct NativeReportDetail: View {
                 .modifier(NativeSidecardFold(progress: expanded ? 1 : 0, source: source,
                     destination: CGRect(x: layout.surfaceX, y: layout.surfaceY,
                         width: layout.surfaceWidth, height: layout.surfaceHeight),
-                    frameIdentifier: "report-executions-sidecard", reportReturn: true))
+                    frameIdentifier: "report-executions-sidecard", reportReturn: true,
+                    animated: scenePhase == .active && !suppressed, selection: sidecards.column))
                 // Retain the execution reader while folded, but exclude native
                 // controls and accessibility until this surface is expanded.
                 .allowsHitTesting(expanded && !suppressed)
@@ -201,9 +208,6 @@ struct NativeReportDetail: View {
                         .background(NativePalette.thread.surface.swiftUI, in: RoundedRectangle(cornerRadius: 22))
                 }
             }
-            .animation(NativeSidecardTiming.foldAnimation, value: expanded)
-            .animation(NativeSidecardTiming.foldAnimation, value: selected)
-            .animation(NativeSidecardTiming.foldAnimation, value: layout.stacked)
             .background {
                 NativeReadingEntranceStage(enabled: entranceReady && !suppressed && !entranceAdmitted) {
                     entranceAdmitted = true
@@ -459,45 +463,5 @@ struct NativeReportDetail: View {
         case .success(let view): view
         case .failure(let error): NativeApplicationFailure(message: error.localizedDescription).nativeReadingContentReady()
         }
-    }
-}
-
-/// HTML must receive the shell's presented size, not its final size ahead of
-/// travel: a centered responsive page otherwise jumps before the shell moves.
-/// Keep interpolation below the retained document so only its viewport relayouts.
-private struct NativeReportDocumentFrame: ViewModifier, @MainActor Animatable {
-    var size: CGSize
-    @Environment(\.nativeReportPanelReturn) private var returning
-    @State private var presentation = ReportDocumentPresentation()
-
-    var animatableData: CGSize.AnimatableData {
-        get { size.animatableData }
-        set { size.animatableData = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        let size = presentation.size(size, retaining: returning != nil)
-        content
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .nativeReadingPanelViewport(topInset: 8, balancedVerticalInsets: true)
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .background(NativePalette.thread.canvas.swiftUI, in: RoundedRectangle(cornerRadius: 22))
-            .clipShape(RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(NativePalette.thread.line.swiftUI.opacity(0.6)))
-            // `size` already contains this animation frame's interpolation.
-            // A second implicit animation would put WebKit behind its shell.
-            .transaction(value: size) { $0.animation = nil }
-            .nativeReportMainReturn(size: size)
-    }
-}
-
-/// A render-only memo, not observable application state. Save the interpolated
-/// size below the animation boundary so Close during width travel retains the
-/// last presented document layout instead of snapping to its destination width.
-@MainActor private final class ReportDocumentPresentation {
-    private var presented: CGSize?
-    func size(_ proposed: CGSize, retaining: Bool) -> CGSize {
-        if !retaining || presented == nil { presented = proposed }
-        return presented ?? proposed
     }
 }
