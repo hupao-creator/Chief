@@ -25,14 +25,13 @@ python3 demos/moku-panel-transition/remaining/check_notice_exit.py .build/notice
 
 The fixture posts an outside click over a multiline Talk, lets a started dispatch
 reach its ten-second deadline, and opens the editor over each kind of notice.
-It also replaces Talk with a dispatch or a permission request, opens Settings,
-and redirects a folding notice into the editor or Settings. The operation data
-and permission request are local fixtures.
+It also replaces Talk with a dispatch, opens Settings,
+and redirects a folding notice into the editor or Settings. The operation data comes from local fixtures.
 
 The checker measures the shell and the resident eyes in every recorded frame.
 It requires eye pairs in at least 85% of frames and steps below 45 points on
 each axis. The three colored running dots must appear below the Bar during the
-expiry fold, and the permission panel must become visible during its fold.
+expiry fold.
 Each leg with a change
 in size needs at least six distinct sizes and no step of half its travel. A
 single-line Talk and the editor must fit the same shell. The outgoing lettering
@@ -47,12 +46,10 @@ retain the window images, bounds and contrast samples.
   and during main-thread holds. It also holds the main thread across a three-expression
   reversal and an expression that overlaps a scheduled blink, and checks for distinct
   on-screen eye shapes throughout each hold.
-- `routes` and `routes-reduced` mount a reply, permission and questionnaire
-  controls. An external AX client restricted
-  to the fixture's own PID presses the controls. Submit must report disabled for an unanswered required question, and pressing it must produce no response. After selection, Submit must report enabled and deliver the chosen answer. The visits check first-key
+- `routes` and `routes-reduced` mount a reply and use a fixture-scoped AX client to open the editor. The visits check first-key
   delivery, a Command-Return newline, Escape folding the default-mode editor,
   UTF-16 selection, marked-text commit and draft restoration across
-  reversal and retirement. A Talk visit opens Settings, interrupts its close and uses the restored close control. The fixture supplies the projected requests. `routes-offscreen` runs the same normal-motion
+  reversal and retirement. A Talk visit opens Settings, interrupts its close and uses the restored close control. `routes-offscreen` runs the same normal-motion
   interaction checks entirely beyond the desktop and records AppKit view
   bitmaps. These images document layout and do not measure composited glass.
 
@@ -107,8 +104,7 @@ retain the window images, bounds and contrast samples.
 - `tool-feedback` mounts the production Dock and delivers Codex catalog fixtures
   to its workspace presentation. The check observes painted dots, the mounted
   character and its animation input across consecutive named calls and reasoning.
-  It checks the foreground call IDs and names, retirement on completion, failure and interruption, both
-  intervention panels and the pending dispatch notification. Results are in
+  It checks the foreground call IDs and names, retirement on completion, failure and interruption, the compact waiting face for permissions and questions and the pending dispatch notification. Results are in
   `tool-feedback/tool-feedback.json`; no model or external tool runs.
 
 The [transition study](../../../design/research/chief-bar-remaining.md) records

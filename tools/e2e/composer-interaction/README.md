@@ -1,13 +1,12 @@
-# Fieldless Claude questions in Chief Bar
+# Chief Bar and composer interactions
 
 This macOS replay starts the production Runtime in a disposable profile and
-connects a mounted Chief Bar through its normal workspace client. A local
-Claude stdio peer supplies two URL elicitations. The replay presses the public
-Decline and Cancel buttons through the shared native replay helper. The helper queries and presses the mounted buttons through the macOS accessibility API. It
-checks the original thread, distinct executions, displayed question and native
-response for each, then waits for the service to finish that execution. An
-ordinary required question and a tool permission exercise their original answer
-and tool-use identities. The same visit reopens persisted drafts, checks
+mounts Chief Bar through its workspace client. A scripted Claude stdio peer
+issues a URL elicitation, a required question and a tool permission request
+in separate executions. For each waiting execution the replay checks that
+the Bar has one hit region and exposes no request actions. It presses Stop
+through the macOS accessibility API and checks that the same execution is
+interrupted. The same visit reopens persisted drafts, checks
 attachment ownership with the Go collector and exercises both Send and Return
 before and after shortening an oversized Agent or Chief message. A focused
 native editor exercises typing, selection, Undo, Redo and the empty editor
@@ -31,9 +30,8 @@ graphical session with Accessibility access for the native replay helper, under 
 ```sh
 python3 tools/e2e/build.py --go ./scripts/go.sh
 xcrun swift build --package-path app/macos --product Chief
-python3 tools/e2e/composer-interaction/run.py --runtime .build/e2e/chief-runtime --output /private/tmp/chief-fieldless-results
+python3 tools/e2e/composer-interaction/run.py --runtime .build/e2e/chief-runtime --output /private/tmp/chief-composer-results
 ```
 
-The output includes the observed public identities in `responses.json`, the
-peer's stdio frames in `native-responses.jsonl`, the service and Dock logs, and
-the native replay isolation receipt. The peer uses local scripted responses.
+The output includes the observed execution and request IDs in `interruptions.json`,
+the service and Dock logs, and the native replay isolation receipt.
