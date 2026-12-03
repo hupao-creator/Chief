@@ -59,8 +59,9 @@ private struct MountedDock: View {
     guard case let .string(id) = record["id"], case let .string(path) = record["path"] else {
         throw Failure("Missing staged attachment identity")
     }
-    let chip = NativeComposerAttachment(attachment: .init(id: id, path: path, name: "attachment.txt",
-        mimeType: "text/plain", size: 19, kind: .file))
+    let attachment = NativeComposerStoredAttachment(id: id, path: path, name: "attachment.txt",
+        mimeType: "text/plain", size: 19, kind: .file)
+    let chip = NativeComposerAttachment(id: attachment.id, name: attachment.name, status: .ready(attachment))
     let contents = NativeComposerDraftPersistence.Contents(textValue: "draft", textEditID: UUID(), directories: [], attachments: [chip])
     var owners: [(NativeComposerDraftPersistence, String)] = []
     for scope: JSONText in ["owner-a", "owner-b"] {
