@@ -8,7 +8,6 @@ import random
 import statistics
 
 VERSION = 1
-PHASES = ('prepare', 'execute', 'collect', 'validate', 'judge', 'report', 'upload')
 
 
 def require(condition, message):

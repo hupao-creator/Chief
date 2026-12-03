@@ -32,7 +32,6 @@ type Object = map[string]any
 type Options struct {
 	CWD, ConfigurationCWD, ExecutablePath string
 	Environment                           map[string]string
-	Config                                Object
 	IsolateConfig                         bool
 	observationOnly                       bool
 }

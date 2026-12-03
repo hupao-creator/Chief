@@ -5,7 +5,7 @@ import SwiftUI
 
 public struct ClaudeHarnessPlugin: HarnessPlugin {
     public init() {}
-    public var descriptor: HarnessPluginDescriptor { .init(id: "claude", displayName: "Claude", threadCapabilities: .init(instructions: true, threadContext: true, sendContext: true, toolModes: [.extend,.exclusive]), installationGuide: URL(string: "https://code.claude.com/docs/en/setup")!) }
+    public var descriptor: HarnessPluginDescriptor { .init(id: "claude", displayName: "Claude", installationGuide: URL(string: "https://code.claude.com/docs/en/setup")!) }
     public func logo(size: CGFloat) -> some View { ClaudeLogo(size:size) }
     public var themeColor: Color? { ClaudeLogo.themeColor }
     public var logoSource: String { ClaudeLogo.source }
@@ -28,7 +28,6 @@ public struct ClaudeHarnessPlugin: HarnessPlugin {
         let excerpt = claudeOverviewAgentMessage([turn])?.text ?? (turn.status == "running" ? JSONText("") : JSONText(turn.lastAssistantText))
         return try .init(startedAt: turn.createdAt, finishedAt: turn.finishedAt, running: turn.status == "running", excerpt: excerpt)
     }
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? { try claudeExecutionTokenUsage(thread: thread, executionID: executionID) }
     public func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation? { claudeMoku(try ClaudeState(input.thread.sessionState)) }
     public func threadView(input: HarnessThreadInput, actions: HarnessThreadActions, context: HarnessRenderContext) -> some View {
         ClaudeThreadView(input: input, actions: actions, context: context)

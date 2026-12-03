@@ -220,8 +220,6 @@ func (l *TelemetryLedger) Flush(ctx context.Context) error {
 	}
 }
 
-func (l *TelemetryLedger) Drain(ctx context.Context) error { return l.Flush(ctx) }
-
 // Close revokes new samples synchronously and shares one durable shutdown among
 // callers. A canceled waiter does not abandon the underlying persistence work.
 func (l *TelemetryLedger) Close(ctx context.Context) error {

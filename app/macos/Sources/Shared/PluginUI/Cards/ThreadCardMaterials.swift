@@ -42,10 +42,8 @@ private struct NativeRegularCardGlass<S: Shape>: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if reduceTransparency {
             content.background(opaque, in: shape)
-        } else if #available(macOS 26, *) {
-            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
         } else {
-            content.background(.regularMaterial, in: shape)
+            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
         }
     }
 }

@@ -10,29 +10,24 @@ public final class MokuBodyMaterial {
     struct Surface: Equatable {
         var path: Path
         var frame: CGRect
-        var opacity: Double
     }
     private let canvasInverse: CGAffineTransform
-    private(set) var surfaces: [Surface] = []
+    private(set) var surface: Surface?
 
     init(in context: CGContext) { canvasInverse = context.ctm.inverted() }
 
-    static func fill(_ path: CGPath, in context: CGContext, opacity: Double = 1,
-                     material: MokuBodyMaterial?) {
-        guard opacity > 0.001 else { return }
+    static func fill(_ path: CGPath, in context: CGContext, material: MokuBodyMaterial?) {
         guard let material else {
             context.saveGState()
-            context.setAlpha(opacity)
+            context.setAlpha(1)
             context.setFillColor(MokuGeometry.bodyColor.cgColor)
             context.addPath(path); context.fillPath()
             context.restoreGState()
             return
         }
-        // The body used to cover orbit strokes painted earlier in this pass.
-        // Remove their covered pixels from the transparent foreground so they
-        // remain behind the fully tinted material, including satellite fades.
+        // Leave the body transparent in the foreground so the glass below shows through.
         context.saveGState()
-        context.setBlendMode(.destinationOut); context.setAlpha(opacity)
+        context.setBlendMode(.destinationOut); context.setAlpha(1)
         context.setFillColor(NativePlatformColor.black.cgColor)
         context.addPath(path); context.fillPath()
         context.restoreGState()
@@ -42,7 +37,7 @@ public final class MokuBodyMaterial {
         guard !frame.isEmpty, !frame.isInfinite, !frame.isNull else { return }
         var local = CGAffineTransform(translationX: -frame.minX, y: -frame.minY)
         guard let localPath = transformed.copy(using: &local) else { return }
-        material.surfaces.append(Surface(path: Path(localPath), frame: frame, opacity: opacity))
+        material.surface = Surface(path: Path(localPath), frame: frame)
     }
 }
 
@@ -69,81 +64,35 @@ public final class MokuBodyMaterial {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func update(_ material: MokuBodyMaterial) {
-        guard state.surfaces != material.surfaces else { return }
-        // The character's timeline already supplies interpolation. Present the
-        // new silhouette with the foreground drawn in this same pass. Suppress
-        // animation only for paint updates; the body must still be an animated
-        // destination when the action effects merge back into it.
+        guard state.surface != material.surface else { return }
         withTransaction(Transaction(animation: nil)) {
-            state.surfaces = material.surfaces
+            state.surface = material.surface
             hosting.layoutSubtreeIfNeeded()
         }
     }
-
-    func update(actions: MokuGlassActions?) {
-        guard state.actions != actions else { return }
-        let visibilityChanged = (state.actions?.visible == true) != (actions?.visible == true)
-        let animation: Animation? = visibilityChanged ? .smooth(duration: 0.38) : nil
-        withAnimation(animation) { state.actions = actions }
-    }
 }
 
-/// Preserve the hosting root and namespace while effects are being removed.
 @MainActor @Observable final class MokuGlassBodyState {
-    var surfaces: [MokuBodyMaterial.Surface] = []
-    var actions: MokuGlassActions?
+    var surface: MokuBodyMaterial.Surface?
 }
 
 struct MokuGlassBodyContent: View {
     var state: MokuGlassBodyState
-    @Namespace private var namespace
 
     var body: some View {
-        let surfaces = state.surfaces
-        let actions = state.actions
-        ZStack(alignment: .topLeading) {
-            GlassEffectContainer(spacing: actions == nil ? 0 : NativeMokuDockAction.glassSpacing) {
-                ZStack(alignment: .topLeading) {
-                    if let surface = surfaces.first {
-                        silhouette(surface, id: "body")
-                    }
-                    if let actions, actions.visible {
-                        ForEach(Array(NativeMokuDockAction.allCases.enumerated()), id: \.element) { index, action in
-                            let frame = actions.frames[index]
-                            NativeIcon(name: action.icon, size: 17)
-                                .foregroundStyle(MokuGeometry.eyeColor.swiftUI)
-                                .frame(width: frame.width, height: frame.height)
-                                .glassEffect(.regular.tint(MokuGeometry.bodyColor.swiftUI).interactive(), in: Circle())
-                                .glassEffectID(action.rawValue, in: namespace)
-                                .glassEffectTransition(.matchedGeometry)
-                                .position(x: frame.midX, y: frame.midY)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-            // Satellites retain their original separation from the character.
-            if surfaces.count > 1 {
-                GlassEffectContainer(spacing: 0) {
-                    ZStack(alignment: .topLeading) {
-                        ForEach(surfaces.indices.dropFirst(), id: \.self) { index in
-                            silhouette(surfaces[index], id: "satellite-\(index)")
-                        }
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        GlassEffectContainer(spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                if let surface = state.surface {
+                    Color.clear
+                        .frame(width: surface.frame.width, height: surface.frame.height)
+                        .glassEffect(.regular.tint(MokuGeometry.bodyColor.swiftUI), in: MokuGlassOutline(path: surface.path))
+                        .position(x: surface.frame.midX, y: surface.frame.midY)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    private func silhouette(_ surface: MokuBodyMaterial.Surface, id: String) -> some View {
-        Color.clear
-            .frame(width: surface.frame.width, height: surface.frame.height)
-            .glassEffect(.regular.tint(MokuGeometry.bodyColor.swiftUI), in: MokuGlassOutline(path: surface.path))
-            .glassEffectID(id, in: namespace)
-            .opacity(surface.opacity)
-            .position(x: surface.frame.midX, y: surface.frame.midY)
     }
 }
 

@@ -5,9 +5,6 @@ from pathlib import Path
 import statistics
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "overview-input"))
-from performance_support import interfering_process as inherited_interference
-
 CONDITIONS = [
     ["all-on", "shell-off", "all-off"], ["all-off", "shell-off", "all-on"],
     ["shell-off", "all-on", "all-off"], ["all-off", "all-on", "shell-off"],
@@ -17,7 +14,13 @@ METRICS = ["cpuPercentOneCore", "footprintMiB", "rssMiB", "wakeLatenessP95MsNotF
 
 
 def interfering_process(process, own_pid):
-    return process["name"].strip().lower() != "replayd" and inherited_interference(process, own_pid)
+    name = process["name"].strip().lower()
+    if process["pid"] == own_pid or name == "replayd":
+        return False
+    native = any(part in name for part in (
+        "replay", "xctest", "overviewinput", "readingpresent", "mokuseinativepa", "probe", "xctrace")) or name.endswith(".test")
+    compiler = name in {"swift-frontend", "clang", "compile", "link"} or name.startswith("clang-")
+    return native or (compiler and process["cpu"] >= 20)
 
 
 def percentile(values, fraction):

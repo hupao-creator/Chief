@@ -81,7 +81,7 @@ func (h *Host) startAgent(ctx context.Context, start plugin.RuntimeStartContext,
 // RefreshScopeAgents instantiates agents for scopes discovered after startup.
 // Existing scope agents are left untouched. New agents inherit the host
 // generation lifetime so a transient caller context cannot stop them.
-func (h *Host) RefreshScopeAgents(ctx context.Context) error {
+func (h *Host) RefreshScopeAgents() error {
 	h.mu.Lock()
 	running := h.running && !h.stopping
 	lifetime := h.generationCtx

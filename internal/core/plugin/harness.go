@@ -261,12 +261,6 @@ type Injection struct {
 	Tools             *ToolInjection
 }
 
-// ThreadReadingLength counts readable conversation text across the retained
-// history. Only the count crosses the background-agent boundary.
-type ThreadReadingLength interface {
-	ReadableCharacters(json.RawMessage) (int, error)
-}
-
 // BackgroundRetrySchedule exposes the latest execution's native retry deadline
 // to its private background owner without changing the public execution schema.
 type BackgroundRetrySchedule interface {
@@ -279,7 +273,6 @@ type BackgroundRetrySchedule interface {
 type SessionStateAdapter interface {
 	Project(state json.RawMessage) (model.PublicObservation, error)
 	ProjectRenderer(state json.RawMessage, scope model.RendererScope) (json.RawMessage, error)
-	ReadContext(state json.RawMessage) (json.RawMessage, error)
 	ResolveExecution(state json.RawMessage, executionID string) (*model.PublicExecution, error)
 	Settle(SettleRequest) (json.RawMessage, error)
 }
@@ -406,16 +399,6 @@ type DirectoryPolicy struct {
 	ExcludedRoots []string
 	Excludes      func(string) bool
 }
-type ModelCatalogSource interface {
-	ModelCatalog(context.Context, SettingsRequest) (json.RawMessage, error)
-}
-
-// CachedModelCatalogSource is an advisory snapshot: cold reads must not wait
-// for native catalog or account I/O. Full ModelCatalog remains authoritative.
-type CachedModelCatalogSource interface {
-	CachedModelCatalog(context.Context, SettingsRequest) (json.RawMessage, error)
-}
-
 type MokuContextContributor interface {
 	MokuContext(context.Context, string, SettingsRequest, TelemetryLedger) (string, error)
 }
@@ -425,4 +408,10 @@ type MokuContextContributor interface {
 type MokuMessageTelemetrySource interface {
 	MokuContextContributor
 	MokuMessageTelemetry(context.Context, SettingsRequest, TelemetryLedger) (string, error)
+}
+
+// AccountUsageReader reads current native account quota on request. Its result
+// is returned to Chief and retained in the calling execution's tool transcript.
+type AccountUsageReader interface {
+	ReadAccountUsage(ctx context.Context, cwd string) (json.RawMessage, error)
 }

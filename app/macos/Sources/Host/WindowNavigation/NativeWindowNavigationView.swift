@@ -66,8 +66,6 @@ public enum NativeWindowNavigationGeometry {
     public static let nativeButtonLeft: CGFloat = 24
     public static let nativeButtonTop: CGFloat = 31
     public static let hiddenOffset: CGFloat = -66
-    public static let hideAfter = NativeReadingNavigationState.hideAfter
-    public static let showWithin = NativeReadingNavigationState.showWithin
 }
 
 @MainActor

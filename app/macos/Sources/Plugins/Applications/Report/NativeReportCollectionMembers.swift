@@ -136,8 +136,6 @@ private struct CollectionMemberCard: View {
 
     var body: some View {
         NativeReportCard(props: member,
-            projection: .init(previewText: member.entry.view.shortDescription,
-                              relatedThreadCount: member.entry.view.relatedExecutions.count),
             openThread: openThread, coverPlayback: visible && !exiting && collectionPanel?.readingMember == nil ? .playingOnce : .paused,
             coverReplayID: replayID, coverInitiallyFinished: initiallyFinished,
             onCoverPlaybackCompleted: onPlaybackCompleted,

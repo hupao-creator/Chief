@@ -7,7 +7,6 @@ import SwiftUI
 public struct OpenCodeThreadView: View {
     @Environment(\.threadAgentDetail) private var agentDetail
     @Environment(\.threadExecutionPresence) private var executionPresence
-    @Environment(\.threadDetailVisibility) private var visibility
     public let input: HarnessThreadInput
     public let actions: HarnessThreadActions
     public let context: HarnessRenderContext

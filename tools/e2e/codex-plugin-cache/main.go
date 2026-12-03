@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/hupao-creator/Chief/internal/plugins/harness/codex"
@@ -22,14 +23,12 @@ func run() (err error) {
 	executable, root, mode := os.Args[1], os.Args[2], os.Args[3]
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	home := os.Getenv("CODEX_HOME")
 	launch := codex.LaunchOptions{Executable: executable, Environment: os.Environ(), Cwd: root}
 	if mode != "ordinary" {
 		prepared, err := codex.PrepareIsolatedLaunch(ctx, executable, launch.Environment, filepath.Join(root, "harness"), os.Args[4], root)
 		if err != nil {
 			return err
 		}
-		home = prepared.Home
 		launch.Environment, launch.ConfigOverrides = prepared.Environment, prepared.ConfigOverrides
 		launch.Dispose, launch.AuthSource = prepared.Dispose, prepared.AuthSource
 	}
@@ -45,6 +44,16 @@ func run() (err error) {
 	config, _ := result["config"].(map[string]any)
 	features, _ := config["features"].(map[string]any)
 	disabled := features["plugins"] == false
+	home := ""
+	for _, setting := range launch.Environment {
+		if value, ok := strings.CutPrefix(setting, "CODEX_HOME="); ok {
+			home = value
+			break
+		}
+	}
+	if home == "" {
+		return errors.New("native launch is missing its replay CODEX_HOME")
+	}
 	marker := filepath.Join(home, ".tmp", "plugins", "fixture-catalog")
 	deadline := time.Now().Add(8 * time.Second)
 	var found bool

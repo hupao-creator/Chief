@@ -12,7 +12,7 @@ import SwiftUI
     let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }))
     let settings = NativeSettingsModel(settings: .object([:]), revision: 0,
         save: { value, revision in .saved(settings: value, revision: revision + 1) },
-        loadInstallations: { .object([:]) }, installHarness: { _ in })
+        loadInstallations: { .object([:]) })
     var request: PublicInteraction?
     var responses: [HarnessRespondRequest] = []
     var replyKey: JSONText?
@@ -22,7 +22,7 @@ import SwiftUI
     }
     var intervention: NativeMokuDockIntervention? {
         request.map { .init(threadID: "chief", harnessID: "local", executionID: "sample", threadTitle: "Fixture",
-                            request: $0, questions: PublicInteractionQuestionnaire.specs(for: $0),
+                            request: $0,
                             submitActionID: $0.actions.first(where: { $0.intent == .submit })?.id) }
     }
 }

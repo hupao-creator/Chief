@@ -17,7 +17,6 @@ type PreparedLaunch struct {
 	Environment     []string
 	ConfigOverrides []string
 	Dispose         func() error
-	Home            string
 	AuthSource      *LaunchOptions
 }
 
@@ -118,7 +117,7 @@ func PrepareIsolatedLaunch(ctx context.Context, executable string, env []string,
 	// Native marketplace synchronization starts before the first thread request.
 	// Apply exclusive mode's plugin restriction when the app-server starts.
 	overrides := []string{"model_catalog_json=" + string(quoted), `cli_auth_credentials_store="ephemeral"`, "features.plugins=false"}
-	return PreparedLaunch{Environment: ceEnvironmentList(values), ConfigOverrides: overrides, Dispose: dispose, Home: directory,
+	return PreparedLaunch{Environment: ceEnvironmentList(values), ConfigOverrides: overrides, Dispose: dispose,
 		AuthSource: &LaunchOptions{Executable: executable, Cwd: cwd, Environment: env}}, nil
 }
 

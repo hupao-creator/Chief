@@ -1014,13 +1014,6 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 		return text, result.Outcome == "failed", nil
 	}
 }
-func (h *Harness) ModelCatalog(ctx context.Context, r plugin.SettingsRequest) (json.RawMessage, error) {
-	catalog, e := h.settings.load(ctx, "claude", r.Cwd, false)
-	if e != nil {
-		return nil, e
-	}
-	return catalogReferences(catalog)
-}
 func catalogReferences(c catalog) (json.RawMessage, error) {
 	models := []any{}
 	if str(c.CLI["status"]) == "available" {

@@ -90,7 +90,6 @@ func Tool(lifetime context.Context, name, description string, properties model.O
 }
 
 type pageEntry struct {
-	key   string
 	text  []uint16
 	ready chan struct{}
 	err   error
@@ -142,7 +141,7 @@ func JSONPage(lifetime context.Context, name, description string, properties mod
 		fresh := offset == 0
 		if fresh {
 			cache.remove(key)
-			entry = &pageEntry{key: key, ready: make(chan struct{})}
+			entry = &pageEntry{ready: make(chan struct{})}
 			cache.entries[key] = entry
 			cache.touch(key)
 			cache.trim()

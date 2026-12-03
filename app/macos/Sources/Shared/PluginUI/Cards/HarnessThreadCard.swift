@@ -75,9 +75,6 @@ public struct HarnessThreadCard: View {
                    + CGFloat(max(0, presentation.size.cols - 1)) * NativeGeometry.overviewCardGap,
                idealHeight: CGFloat(presentation.size.rows) * NativeGeometry.overviewCard.height
                    + CGFloat(max(0, presentation.size.rows - 1)) * NativeGeometry.overviewCardGap)
-        .background {
-            ThreadCardCloud(running: status?.kind == .running)
-        }
         .onHover { hovered = $0 }
         .environment(\.threadCardUsesFlatMaterials, true)
         .animation(.easeOut(duration: 0.22), value: presentation.key)
@@ -132,7 +129,7 @@ private struct ThreadCardIdentity: View {
             if identity.harness != nil || identity.model != nil || effort != nil || identity.fastMode {
                 HStack(spacing: 5) {
                     if let harnessLogo { harnessLogo.frame(width: 12, height: 12) }
-                    else if let harness = identity.harness { ThreadCardBrandLogo(logoSource: harness.logoSource, label: harness.label, brandKey: harness.brandKey) }
+                    else if let harness = identity.harness { ThreadCardBrandLogo(logoSource: harness.logoSource, label: harness.label) }
                     HStack(spacing: 0) {
                         if let model = identity.model { Text(model).cardFont(size: 11, weight: 580).foregroundStyle(NativePalette.pair(0x10110f, 0xe0e5da, alpha: 0.58).swiftUI) }
                         if effort != nil || identity.fastMode {
@@ -186,13 +183,13 @@ private struct ThreadCardIdentity: View {
                 Group {
                     if let providerStatus { providerStatus }
                     else if let status {
-                        ThreadCardProviderStatus(label: status.providerLabel(identity.harness?.label, locale: locale), brandKey: identity.harness?.brandKey ?? "", emoji: emoji,
+                        ThreadCardProviderStatus(label: status.providerLabel(identity.harness?.label, locale: locale), emoji: emoji,
                                                  terminal: status.terminal, emojiUsesLiquidGlass: emojiUsesLiquidGlass, running: status.kind == .running)
                     } else if let providerStatus = identity.providerStatus {
-                        ThreadCardProviderStatus(label: providerStatus, brandKey: identity.harness?.brandKey ?? "", emoji: emoji,
+                        ThreadCardProviderStatus(label: providerStatus, emoji: emoji,
                                                  emojiUsesLiquidGlass: emojiUsesLiquidGlass)
                     } else if emoji != nil {
-                        ThreadCardProviderStatus(label: identity.title, brandKey: identity.harness?.brandKey ?? "", emoji: emoji,
+                        ThreadCardProviderStatus(label: identity.title, emoji: emoji,
                                                  emojiUsesLiquidGlass: emojiUsesLiquidGlass)
                     }
                 }

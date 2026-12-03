@@ -38,7 +38,7 @@ extension NativeApplicationHost {
                   let conversation = try? conversation(current), let thread = conversation.thread else { return false }
             let key = JSONText(codeUnits: JSONText("harness:").codeUnits + thread.harnessID.codeUnits)
             let harness = workspace.catalog.plugins.first { $0["key"] == .string(key) }
-            return canExecute(owner, entry: current) && harness?["enabled"] != .bool(false)
+            return canExecute(owner) && harness?["enabled"] != .bool(false)
                 && (harness?["unavailableReason"] == nil || harness?["unavailableReason"] == .null)
         })
     }

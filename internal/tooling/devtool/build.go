@@ -19,7 +19,7 @@ func BinaryDirectory(ctx context.Context, repo, configuration string) (string, e
 	if err := validateConfiguration(configuration); err != nil {
 		return "", err
 	}
-	out, err := run(ctx, repo, nil, "/usr/bin/xcrun", "swift", "build", "--package-path", filepath.Join(repo, "app", "macos"), "--configuration", configuration, "--arch", "arm64", "--show-bin-path")
+	out, err := run(ctx, repo, "/usr/bin/xcrun", "swift", "build", "--package-path", filepath.Join(repo, "app", "macos"), "--configuration", configuration, "--arch", "arm64", "--show-bin-path")
 	return strings.TrimSpace(out), err
 }
 func BuildRuntime(ctx context.Context, repo string) error {
@@ -34,7 +34,7 @@ func BuildRuntime(ctx context.Context, repo string) error {
 	}
 	// Go can reuse unchanged link output only while its stable destination exists.
 	// Keep that compiler-owned file separate from the atomically published runtime.
-	if err = runVisible(ctx, repo, nil, goExecutable(), "build", "-trimpath", "-o", intermediate, "./cmd/chief-runtime"); err != nil {
+	if err = runVisible(ctx, repo, goExecutable(), "build", "-trimpath", "-o", intermediate, "./cmd/chief-runtime"); err != nil {
 		return err
 	}
 	// Publish only a fully linked binary so parallel development launches never see a partial executable.
@@ -69,7 +69,7 @@ func Build(ctx context.Context, repo, configuration, product string, skipRuntime
 	default:
 		return "", fmt.Errorf("unknown native product %q", product)
 	}
-	sdk, err := run(ctx, repo, nil, "/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version")
+	sdk, err := run(ctx, repo, "/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version")
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,7 @@ func Build(ctx context.Context, repo, configuration, product string, skipRuntime
 	} else if !exists(filepath.Join(repo, ".build/go/chief-runtime")) {
 		return "", fmt.Errorf("missing Go runtime; run make runtime first")
 	}
-	if err = runVisible(ctx, repo, nil, "/usr/bin/xcrun", "swift", "build", "--package-path", filepath.Join(repo, "app", "macos"), "--configuration", configuration, "--arch", "arm64", "--product", product); err != nil {
+	if err = runVisible(ctx, repo, "/usr/bin/xcrun", "swift", "build", "--package-path", filepath.Join(repo, "app", "macos"), "--configuration", configuration, "--arch", "arm64", "--product", product); err != nil {
 		return "", err
 	}
 	if err = unchangedBuildInputs(repo, true, inputs); err != nil {

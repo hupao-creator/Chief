@@ -10,8 +10,6 @@ public struct CodexHarnessPlugin: HarnessPlugin {
     public init() {}
     public var descriptor: HarnessPluginDescriptor {
         HarnessPluginDescriptor(id: "codex", displayName: "Codex",
-            threadCapabilities: HarnessThreadCapabilities(instructions: true, threadContext: true,
-                sendContext: true, toolModes: [.extend, .exclusive]),
             installationGuide: URL(string: "https://developers.openai.com/codex/cli/")!)
     }
     public var themeColor: Color? { CodexLogo.themeColor }
@@ -46,9 +44,6 @@ public struct CodexHarnessPlugin: HarnessPlugin {
         guard let turn = state.turns.first(where: { $0.executionId == executionID }) else { return nil }
         let excerpt = CodexOverviewProjector.overviewMessage([turn])?.codexIdentity("text") ?? (turn.active ? "" : JSONText(turn.answer))
         return try .init(startedAt: turn.createdAt, finishedAt: turn.finishedAt, running: turn.active, excerpt: excerpt)
-    }
-    public func executionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-        try codexExecutionTokenUsage(thread: thread, executionID: executionID)
     }
     public func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation? {
         projectCodexMokuPresentation(state: try CodexState(input.thread.sessionState, createdAt: input.thread.createdAt).raw)

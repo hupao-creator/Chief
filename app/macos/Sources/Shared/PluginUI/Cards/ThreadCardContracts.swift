@@ -13,11 +13,10 @@ public struct ThreadCardLayoutContext: Hashable, Sendable {
     public init(availableCols: Int) { self.availableCols = availableCols }
 }
 public struct ThreadCardHarnessBrand: Hashable, Sendable {
-    public let brandKey: String
     public let label: String
     public let logoSource: String
-    public init(brandKey: String, label: String, logoSource: String) {
-        self.brandKey = brandKey; self.label = label; self.logoSource = logoSource
+    public init(label: String, logoSource: String) {
+        self.label = label; self.logoSource = logoSource
     }
 }
 /// Milliseconds since the Unix epoch, matching the plugin protocol.
@@ -203,9 +202,8 @@ public struct ThreadCardSlot: Hashable, Sendable, Identifiable {
     public let col: Int
     public let row: Int
     public let size: ThreadCardSize
-    public let className: String?
-    public init(id: String, col: Int, row: Int, size: ThreadCardSize, className: String? = nil) {
-        self.id = id; self.col = col; self.row = row; self.size = size; self.className = className
+    public init(id: String, col: Int, row: Int, size: ThreadCardSize) {
+        self.id = id; self.col = col; self.row = row; self.size = size
     }
 }
 public struct ThreadCardSlotLayout: Hashable, Sendable {

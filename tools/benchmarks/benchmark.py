@@ -65,7 +65,7 @@ def main():
         parser.error('duplicate counts require separate experiment directories')
     if args.command=='compare-badge':
         from badge_comparison import run as compare_badges
-        summary=compare_badges(tools,args.app.resolve(),args.output.resolve(),args.count,args.scenario,args.seconds,
+        compare_badges(tools,args.app.resolve(),args.output.resolve(),args.count,args.scenario,args.seconds,
             args.capabilities.resolve() if args.capabilities else None,args.pacing,args.chunk_bytes,args.message_bytes,
             args.warmup_seconds,bounds)
         print(args.output.resolve()/'badge-comparison.md')

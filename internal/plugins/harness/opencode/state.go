@@ -928,13 +928,6 @@ func (StateAdapter) Project(raw json.RawMessage) (model.PublicObservation, error
 	}
 	return out, nil
 }
-func (StateAdapter) ReadContext(raw json.RawMessage) (json.RawMessage, error) {
-	s, err := DecodeState(raw)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(Object{"messages": s.Messages, "executions": s.Executions})
-}
 func (StateAdapter) ResolveExecution(raw json.RawMessage, id string) (*model.PublicExecution, error) {
 	s, err := DecodeState(raw)
 	if err != nil {

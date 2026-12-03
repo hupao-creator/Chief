@@ -241,21 +241,14 @@ func (t *Turn) foreground(kind string, fields map[string]any) {
 	}
 	t.Foreground = f
 }
-func (t *Turn) text(delta, id string, synthetic bool) {
+func (t *Turn) resultText(delta string) {
 	delta = strings.ReplaceAll(delta, "\x00", "")
 	if delta == "" {
 		return
 	}
-	if id != "" {
-		for _, item := range t.Timeline {
-			if str(item["kind"]) == "assistant" && str(item["messageId"]) == id && str(item["status"]) == "complete" {
-				return
-			}
-		}
-	}
 	if len(t.Timeline) > 0 {
 		last := t.Timeline[len(t.Timeline)-1]
-		if str(last["kind"]) == "assistant" && str(last["messageId"]) == id && str(last["status"]) == "streaming" {
+		if str(last["kind"]) == "assistant" && str(last["messageId"]) == "" && str(last["status"]) == "streaming" {
 			last["content"] = clip(str(last["content"])+delta, 4000000)
 			t.at()
 			t.StatusLabel = ""
@@ -263,11 +256,7 @@ func (t *Turn) text(delta, id string, synthetic bool) {
 			return
 		}
 	}
-	fields := map[string]any{"content": delta, "status": "streaming"}
-	if id != "" {
-		fields["messageId"] = id
-	}
-	t.append("assistant", fields)
+	t.append("assistant", map[string]any{"content": delta, "status": "streaming"})
 	t.StatusLabel = ""
 	t.foreground("assistant-text", nil)
 }
@@ -776,13 +765,6 @@ func (StateAdapter) Project(raw json.RawMessage) (model.PublicObservation, error
 		return model.PublicObservation{}, e
 	}
 	return s.observation(), nil
-}
-func (StateAdapter) ReadContext(raw json.RawMessage) (json.RawMessage, error) {
-	s, e := ParseState(raw)
-	if e != nil {
-		return nil, e
-	}
-	return json.Marshal(s.Turns)
 }
 func (StateAdapter) ResolveExecution(raw json.RawMessage, id string) (*model.PublicExecution, error) {
 	s, e := ParseState(raw)
