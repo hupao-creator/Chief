@@ -132,9 +132,16 @@ extension ReportFollowup {
             failure = error
             record("failed: " + String(describing: error))
         }
-        try await movie.finish()
         try JSONSerialization.data(withJSONObject: events, options: [.prettyPrinted, .sortedKeys])
             .write(to: movie.directory.appendingPathComponent("events.json"))
+        do {
+            try await movie.finish()
+        } catch {
+            if let failure {
+                throw PluginContractError("\(failure) (recording also failed: \(error))")
+            }
+            throw error
+        }
         if let failure { throw failure }
     }
 
