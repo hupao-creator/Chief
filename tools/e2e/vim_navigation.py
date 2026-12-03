@@ -244,7 +244,7 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
     release()
     assert {f["id"]: f["unreadCount"] for f in page("overview")["overview"]["filters"]} == unread
     assert hold() == cards
-    collection_number = next(k for k, title in cards.items() if "collection" in title.lower() or "合集" in title)
+    [collection_number] = [k for k, title in cards.items() if title in {"Super Thread collection", "Super Thread 合集"}]
     choose(collection_number)
     page("collection")
     members = hold()
