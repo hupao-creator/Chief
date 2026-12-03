@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import Observation
 import QuartzCore
 import SwiftUI
 
@@ -18,7 +19,7 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
     func updateNSView(_ view: NativeReadingParentView, context: Context) {
         motion.backdropLayer = travel == nil ? nil : view.surface.layer
         view.present(visibility: visibility, travel: travel, finished: finished)
-        view.update(content: AnyView(content.environment(\.self, context.environment)), frozen: frozen)
+        view.update(content: AnyView(content.environment(\.self, context.environment)), frozen: frozen, transaction: context.transaction)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NativeReadingParentView, context: Context) -> CGSize? {
         guard let width = proposal.width, let height = proposal.height else { return nil }
@@ -35,7 +36,16 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
     private var lastVisibility: CGFloat?
     private var submitted: NativeReadingPageMotion.ParentTravel?
     private var finished: (@MainActor (NativeReadingPageMotion.ParentTravel) -> Void)?
-    private let hosting = NSHostingView(rootView: AnyView(EmptyView()))
+
+    // Keep AppKit’s host root stable across filter and card updates so events
+    // continue into the live Overview controls after navigation.
+    @Observable fileprivate final class Document { var content = AnyView(EmptyView()) }
+    private struct Root: View {
+        let document: Document
+        var body: some View { document.content }
+    }
+    private let document = Document()
+    private lazy var hosting = NSHostingView(rootView: Root(document: document))
     private var freezeRequested = false
     private var hideScheduled = false
     private var retired = false
@@ -95,7 +105,7 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
         }
     }
 
-    func update(content: AnyView, frozen: Bool) {
+    func update(content: AnyView, frozen: Bool, transaction: Transaction) {
         freezeRequested = frozen
         if frozen {
             guard !hosting.isHidden, !hideScheduled else { return }
@@ -111,7 +121,7 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
                 self.hosting.isHidden = true
             }
         } else {
-            hosting.rootView = content
+            withTransaction(transaction) { document.content = content }
             fitContent()
             hosting.isHidden = false
         }
@@ -142,6 +152,6 @@ struct NativeReadingParentSurface<Content: View>: NSViewRepresentable {
     }
     func retire() {
         retired = true
-        hosting.rootView = AnyView(EmptyView())
+        document.content = AnyView(EmptyView())
     }
 }

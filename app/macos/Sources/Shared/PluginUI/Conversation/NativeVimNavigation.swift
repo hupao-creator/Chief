@@ -100,7 +100,7 @@ public final class NativeVimNavigation {
     }
     private func eligible(_ window: NSWindow) -> Bool {
         guard window.isKeyWindow, NSApp.modalWindow == nil, window.attachedSheet == nil,
-              !(window.childWindows ?? []).contains(where: { $0.isVisible && $0.canBecomeKey }),
+              !window.hasInputOwningChild,
               currentPage() != .inactive else { return false }
         if let text = window.firstResponder as? NSTextView, text.isEditable { return false }
         if let client = window.firstResponder as? NSTextInputClient, client.hasMarkedText() { return false }
