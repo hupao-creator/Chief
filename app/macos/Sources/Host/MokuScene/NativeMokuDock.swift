@@ -57,6 +57,7 @@ public struct NativeMokuDock: View {
     public let cwd: JSONText
     public var threadID: JSONText?
     public var threadHarness: AnyHarnessPlugin?
+    public var onThreadClose: (() -> Void)?
     public var sidecardComposer: SidecardComposerRequest?
     public var landing: Bool
     public var mode: MokuCharacterMode
@@ -112,7 +113,7 @@ public struct NativeMokuDock: View {
 
     public init(state: NativeMokuSceneState, draft: NativeComposerDraft, cwd: JSONText,
                 landing: Bool = false, threadID: JSONText? = nil,
-                threadHarness: AnyHarnessPlugin? = nil,
+                threadHarness: AnyHarnessPlugin? = nil, onThreadClose: (() -> Void)? = nil,
                 sidecardComposer: SidecardComposerRequest? = nil,
                 awaitingContinuation: Bool = false,
                 mode: MokuCharacterMode = .idle, running: Bool = false,
@@ -128,7 +129,7 @@ public struct NativeMokuDock: View {
         self.awaitingContinuation = awaitingContinuation
         self.landing = landing
         self.threadID = threadID
-        self.threadHarness = threadHarness
+        self.threadHarness = threadHarness; self.onThreadClose = onThreadClose
         self.sidecardComposer = sidecardComposer
         self.talk = talk; self.replyKey = replyKey; self.disabled = disabled; self.interaction = interaction
         self.interactionIsQuestion = interactionIsQuestion
@@ -599,6 +600,9 @@ public struct NativeMokuDock: View {
             }
         }
         .background(NativeSettingsWindowVisibility { windowExposed = $0 })
+        .nativeReadingEscape(perform: !state.inputPinnedOpen && (state.inputOpen || state.conversationOpen) && state.dockContentVisible && interaction == nil ? {
+            escapeInput()
+        } : nil)
         .onChange(of: landing, initial: true) { _, active in
             guard state.updateLanding(active) else { return }
             if active {
@@ -910,6 +914,11 @@ public struct NativeMokuDock: View {
             if !nativeShadow { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .nativeCanvasNavigationRegion()
+        // In detail, only Dock focus may use this close route. A window-sized
+        // fallback would race the reader's nested history/Sidecard cancellation.
+        .nativeReadingEscape(perform: state.inputPinnedOpen && state.inputOpen && state.dockContentVisible && interaction == nil ? {
+            escapeInput()
+        } : nil)
         .accessibilityElement(children: .contain).accessibilityLabel(state.settingsOpen ? localize("设置", "Settings") : "Chief")
         .accessibilityHint(state.settingsOpen || !state.inputInteractionReady ? "" :
             state.overviewVisible && rowControlAvailable
@@ -930,6 +939,19 @@ public struct NativeMokuDock: View {
     private func dispatchHarness(_ dispatch: NativeMokuDispatch) -> AnyHarnessPlugin? {
         try? presentation?.workspace.plugins.harnesses.require(dispatch.harnessID)
     }
+    private func escapeInput() {
+        guard state.ownsComposer(draft) else { return }
+        if state.inputPinnedOpen {
+            // Editor key handling arrives after IME composition, but AppKit can
+            // still address an anchor while a native transient owns Escape.
+            guard let window = NSApp.currentEvent?.window ?? NSApp.keyWindow,
+                  window.attachedSheet == nil, NSApp.modalWindow == nil,
+                  !(window.childWindows ?? []).contains(where: { $0.isVisible && $0.canBecomeKey }) else { return }
+            if let sidecardComposer { sidecardComposer.cancel() }
+            else { onThreadClose?() }
+        }
+        else { _ = state.dismissInputForEscape() }
+    }
     private func composer(room: CGFloat, compact: Bool) -> some View {
         // The ink reveal owns only automatic acquisition. An admitted
         // editor must accept clicks/Tab without a delayed update blurring it.
@@ -939,10 +961,12 @@ public struct NativeMokuDock: View {
             onEditorHold: composerVoiceStart,
             readOnly: state.inputLeaving, focusEnabled: composerCanFocus && (sidecardComposer?.ready ?? true),
             automaticFocus: false,
-            // A later layout pass can attach the editor after the focus request.
+            // Keep the Compose key through the input's lifetime so installing
+            // the editor in a later layout pass still sees the same request.
             focusRequestKey: max(explicitFocusRequest?.key ?? 0,
                 focusGeneration == state.composerGeneration ? focusRequest : 0),
             suppressInitialFocus: !state.composerAutofocus,
+            onFocusRequestAcquired: state.composerDidAcquireFocus,
             maxHeight: min(landing ? 156 : 126, room), landing: landing, compact: compact,
             retainedText: retaining ? state.retainedText : nil,
             retainedAttachments: retaining ? state.retainedAttachments : nil,
@@ -956,7 +980,7 @@ public struct NativeMokuDock: View {
                 state.retainSelection(editor.selection, text: editor.text)
             },
             onEditorSeatChange: state.ownsComposer(draft) && state.inputOpen ? { editorBottomInset = $0 } : nil,
-            onSend: send)
+            onEscape: escapeInput, onSend: send)
     }
 
     private func send() {

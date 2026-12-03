@@ -34,7 +34,7 @@ The badge uses the shared 44pt diameter and top 12pt / trailing 17pt seat.
 surface without creating a route or a native child window. Its environment
 presentation owns one UUID-scoped visit, uses native source/viewport anchors to
 convert camera geometry, and delegates travel, resize settling,
-blank-margin dismissal to the existing reading stack.
+blank-margin dismissal and Escape arbitration to the existing reading stack.
 Explicit Close refreshes the carousel source frame. The grid is the retained parent of a
 member reader. Its activated card supplies the source and return frame for the
 workspace’s shared Report transition. Back reveals the same grid and resumes
@@ -106,7 +106,23 @@ Overview workflow cards and Thread settings hints also consume thread surface
 and muted colors, so those shared consumers use the same dark values. See the
 [shared reading palette](../../../../../design/reading.md).
 
-Reading routes expose Close, Back and their panel or sidecard controls. The history sidebar handles standard keyboard movement and activation within its focused list.
+`nativeReadingEscape` preserves native editor/IME, menu, sheet, popup and WebKit
+cancellation before reading navigation. Hosts can supply
+`nativeReadingInputCancellation` to fold resident input first when native reading
+owns Escape; returning `true` consumes that Escape without navigating the reader.
+Pinned Agent-detail input returns `false` so the existing document/Sidecard
+cancellation proceeds without folding that editor. Its host-owned editor/Dock
+Escape callback closes the detail; generic reader cancellation stays unchanged.
+The host's own input surface can use the same fallback after editor focus moves
+to its controls. The callback does not bypass viewport/focus or transient-control
+ownership checks and defaults to absent outside the host's scene.
+`nativeReadingExitCommand` applies the same resident-input priority to SwiftUI's
+focused-child exit route (including execution Sidecards and nested history),
+using the shared native editor/marked-text/transient-control boundary. It does
+not install another global key monitor or replace editor-specific exit actions.
+The focusable history sidebar uses this route too: foldable resident input gets
+first refusal; otherwise Escape returns to the current document directly.
+Its Arrow/Return navigation and document-owned cancellation remain independent.
 
 Thread and Report panels share
 [`NativeReadingPanelCloseButton`](Conversation/NativeReadingPanelCloseButton.swift).
@@ -126,7 +142,8 @@ focus ring and caller-owned localized help/accessibility labels. Close uses
 activation-only focus: pointer clicks do not acquire focus or flash the ring,
 while system Keyboard Navigation retains focus indication and Space/Return
 activation. Callers keep
-their own close callback. Agent Sidecards use the corresponding right-side
+their own close callback and Escape/navigation ownership; the button installs
+no global keyboard shortcut. Agent Sidecards use the corresponding right-side
 launcher as their open/close toggle and have no independent Close icon. Browser retains their activity toolbars and media/document actions.
 
 `NativeReadingPageStack` optionally reports whether its retained parent is
@@ -626,11 +643,11 @@ neither streaming/error text nor another execution supplies a fallback.
 The shared `NativeScrollView` retains native viewport behavior with hidden TOC
 indicators. Up/Down and Home/End move focus; Return/Space activates the focused
 entry. One stable keyboard
-responder survives entry recycling.
+responder survives entry recycling, and Escape retains the document Back action.
 Accessible names include the ordinal and prompt, and the selected/current states
 are exposed separately.
 Selecting history uses the existing scoped document without a dedicated upper-left
-Back button. The history close action restores the retained current scroll
+Back button. Escape and the history close action restore the retained current scroll
 position for completed or non-Agent reading; returning to a running Agent
 execution resumes at the latest content bottom. TOC selection remains available.
 This shared behavior applies to Codex, Claude, Pi and OpenCode, including
@@ -729,7 +746,8 @@ panel travel and history replacement retain their existing owners. Display or
 main-thread stalls can still delay presentation; this removes the independently
 scheduled producer rather than promising every intermediate pose is displayed.
 
-An external result request is the host route's entry document, so its Back action uses that route's return action. It gains an internal history return only
+An external result request is the host route's entry document, so its Back and
+Escape use that route's return action. It gains an internal history return only
 after explicit TOC navigation. Each mounted row owns an independent content
 handle, even when the retained current document and result render the same row;
 closing one cannot revoke the other's content.
@@ -767,13 +785,16 @@ is absent; completion restores the previous visibility behavior. Historical and
 result visits compare their own execution identity with the running execution. The author comes from the actual Harness-rendered body, including runtime model
 overrides; manifests cannot invent it. Completion time, duration and usage remain
 in the footer. Inherited transcripts containing several turns retain each turn's
-author locally. The replay waits for the selected history visit to become interactive before returning.
+author locally. Its keyboard events pass through `NSApplication` so Escape reaches the same
+current-event/window arbitration as application input. Return selects a history
+row before its travel completes; the replay waits for that visit's existing
+interaction-ready state before sending the next Escape.
 
 Remote Markdown images use URLSession HTTP caching and revalidation, with no process-wide URL-only body cache. New document loads therefore honor `Cache-Control: no-store`; mounted images retain their current raster. The streamed 24 MiB body limit and decoded pixel limit remain enforced.
 
 ## Cards, composer and forms
 
-The editor can report printable and delete key-downs to its owner. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
+The editor can report printable and delete key-downs to its owner after composer shortcuts have had a chance to consume them. Only the active Chief Bar opts into [typing feedback](../../Host/MokuScene/README.md#dock-and-composer).
 
 The native composer applies a focus request once to its attached AppKit
 editor when editing is available. That window owns its first responder and
@@ -903,7 +924,7 @@ buffer and an error until it reopens the durable draft. Its stale revision
 cannot overwrite the winning draft or prevent that draft from consuming a send.
 
 A mounted editor receives these changes synchronously on the main actor.
-Send captures only committed input. While a failed send is being
+Send and Return capture only committed input. While a failed send is being
 restored during composition, the input method keeps its marked range. The
 draft saves the recovered prefix and the composing text, then installs the
 prefix and adjusts the native selection when composition finishes. The saved
@@ -912,7 +933,8 @@ changes directory or attachment chips keeps the inherited body identity. The
 first editor can then commit its candidate once alongside those chips. If the
 second editor replaces the body, even with identical text, its edit survives
 as a separate paragraph above the committed candidate. Rejection also restores
-the submitted text above both edits. The caret stays with the committed text. A double-click cannot retry the previous send. Each native editor keeps
+the submitted text above both edits. The caret stays with the committed text. A held
+Return or double-click cannot retry the previous send. Each native editor keeps
 its own undo history. Normal typing, equal text updates and selection changes
 retain AppKit’s edit groups. Replacing the editing buffer retires its old
 range-based actions. When a rejected send restores a prefix ahead of the
@@ -920,7 +942,8 @@ focused editor’s typed successor, Undo removes that successor as one edit and
 Redo restores its text and selection. Other composer callers
 retain receipt-time clearing.
 
-The native paste action belongs to the focused composer. Common window ancestry and overlapping geometry cannot
+Attachment paste shortcuts bind to the exact mounted native composer through a
+shared editor identity. Common window ancestry and overlapping geometry cannot
 authorize a retained/covered composer to paste into its draft. Provider decoding
 and staging keep the draft captured at paste admission. See the
 [attachment ownership contract](../../../../../design/composer.md)
@@ -991,7 +1014,7 @@ Marked text uses the native caret, and line changes bypass interpolation. Select
 loss of focus, hidden windows and detachment release the layer and its animations.
 Text, scroll clipping, selection and input-method ownership remain native.
 
-Clipboard file/image paste reserves the draft synchronously before any item-provider decoding. The same draft-owned preparation lasts through attachment validation and staging, including oversized batches; the Send control remains blocked until that operation resolves. Retired preparation cannot mutate a cleared or disposed draft. Clipboard TIFF preparation precedes attachment admission. Invalid TIFF does not
+Clipboard file/image paste reserves the draft synchronously before any item-provider decoding. The same draft-owned preparation lasts through attachment validation and staging, including oversized batches; Return and toolbar sends remain blocked until that operation resolves. Retired preparation cannot mutate a cleared or disposed draft. Clipboard TIFF preparation precedes attachment admission. Invalid TIFF does not
 consume a slot or fall through to generic image-file import; accompanying text
 remains available. Every published or persisted draft stays within the 20-file
 limit, including while policy discovery, image preparation or staging is pending.
@@ -1263,6 +1286,10 @@ because variant names do not imply an intensity order. Other form controls are
 independent. Existing Settings interaction IDs and discrete-change admission are
 preserved. AppKit owns popover dismissal, native slider actions and accessibility;
 capability changes, detachment and parent scrolling retire open popovers.
+The anchor and content implement `NativeSettingsEscapeCancelling` so a document-level
+Escape monitor can follow the responder chain and cancel the popover before
+leaving the page, even when AppKit
+addresses the key event to the anchor window.
 
 Current Settings pages and compact configuration use `NativeSettingsSelect`.
 The direct embedded-popover/slider components are separate from the current
@@ -1401,12 +1428,19 @@ Hosts interrupting motion for recovery can request `cancelAll(finishingClose: tr
 to complete an accepted return for its current visit. Default cancellation still
 preserves the page, and recovery never revives a previously cancelled return.
 
+`nativeReadingEscape` shares the conversation reader’s native viewport-scoped
+Escape owner. It rejects events owned by editing/IME, menus or
+sibling surfaces. HTML panels keep their isolated trusted DOM key boundary.
+
 The shared stack's optional `onPanelOutsideClick` installs a separate native
 backdrop beneath the front controls, outside the panel rectangle. It consumes a
 completed blank-margin click without forwarding it to Overview; panel whitespace
 and Sidecard dividers are excluded. Motion and covering interactions disable the
 callback. Hosts supply the existing route Close action, preserving application
 return ownership. Native sheets/popovers keep priority over backdrop dismissal.
+Panel chrome can use `nativeReadingEscape` alongside HTML: the native fallback
+leaves a WebKit responder to its trusted DOM handler and respects inherited
+disabled state, native sheets and visible child windows.
 
 Thread opening starts data-only prefetch outside the deferred front. Ordinary
 Agent card entries then preload the primary reader after native animation-start
@@ -1590,7 +1624,7 @@ Once admitted, the same WebKit view can finish a revision reload with the
 current card and its input owner in place. Coverage and departure retire admission.
 Folding retains the selected execution reader, with hit testing and accessibility
 excluded until reopening. Returning from an execution restores the reference
-list. Its launcher folds it and regains focus.
+list; the next Escape folds it and returns focus to its launcher.
 `NativeReadingAuxiliaryToolbarKey` contributes the Report launcher to the host's
 reserved rail, alongside a retained Browser launcher when links have been opened.
 `nativeReadingAuxiliaryLauncherPosition` supplies its actual workspace seat to

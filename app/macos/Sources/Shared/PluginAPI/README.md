@@ -112,6 +112,9 @@ identifiers).
 
 [SidecardAttachmentImport.swift](SidecardAttachmentImport.swift) provides lifetime-bound device-local file/byte staging plus the runtime attachment policy. Browser annotations retain the existing URL-only staging capability. Agent detail input uses the Host-owned Moku composer and its attachment service; Conversation is an execution display.
 
+The workspace supplies `SidecardContext.backToOverview` so the Browser can return
+to Overview when a page leaves the navigation shortcut unhandled.
+
 `SidecardContext.executionReveal` is a visit-scoped detail-send request: its UUID
 is stable across admission. The previous execution identifies content the card
 may retain while opening. Its optional receipt supplies the exact accepted

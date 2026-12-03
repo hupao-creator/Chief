@@ -54,6 +54,7 @@ struct OpenCodeInteractionPanel: View {
         }.font(NativeTypography.inter(size: 12)).foregroundStyle(NativePalette.thread.ink.swiftUI)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+            .onSubmit { if complete, let submit = interaction.actions.first(where: { $0.intent == .submit }) { respond(submit) } }
     }
     private func respond(_ action: PublicInteractionAction) {
         guard busy == nil else { return }

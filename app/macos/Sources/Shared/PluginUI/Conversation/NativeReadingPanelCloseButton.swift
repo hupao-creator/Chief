@@ -12,6 +12,7 @@ public struct NativeReadingPanelCloseButton: View {
     private let onClose: () -> Void
     private let isBack: Bool
     private let overlaysContent: Bool
+    @Environment(\.isEnabled) private var enabled
     @FocusState private var focused: Bool
     @Environment(\.nativeReadingPanelClosing) private var closing
     @Environment(\.nativeThreadPreparing) private var preparing
@@ -38,6 +39,11 @@ public struct NativeReadingPanelCloseButton: View {
         .focusable(interactions: .activate)
         .focused($focused)
         .focusEffectDisabled()
+        .onKeyPress(keys: [.space, .return], phases: .down) { _ in
+            guard focused && enabled else { return .ignored }
+            onClose()
+            return .handled
+        }
         .overlay {
             Circle().stroke(NativePalette.thread.accent.swiftUI, lineWidth: focused ? 2 : 0)
                 .padding(-3).allowsHitTesting(false)
