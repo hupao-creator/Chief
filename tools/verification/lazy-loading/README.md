@@ -19,20 +19,9 @@ calibrated threshold.
   and native transitions. The panel uses fixture bodies without transport.
   [Registry](../../../app/macos/Sources/Shared/PluginAPI/README.md) ·
   [Reading](../../../design/reading.md)
-- The [directory workload](directories/main.go) seeds a private SQLite store
-  with 256 Codex Threads of 16 completed executions each. Default cwd and all
-  Thread cwds identify one directory. It calls the public Runtime after normal
-  catalog initialization, five more times, then immediately after insertion and
-  deletion of an unlisted Thread. It moves an existing Thread, replaces it
-  with a malformed record, repairs it and checks cancellation. The oracle
-  checks the full sorted response and the lookup errors. The Harness supplies
-  its real projections and exposes no
-  external discovery interface. Wall time and Go process allocations cover
-  the call, including any concurrent publication. A separate OpenCode database
-  checks five ordered results as a project is added, excluded by a managed
-  symlink, made eligible again and removed. [Runtime](../../../internal/core/runtime/README.md)
-- Run the directory fixture with `-moku-list` to exercise the Runtime read
-  and [Moku list response](directories/list.go) on the same 256 long histories.
+- The [Moku list fixture](directories/main.go) seeds a private SQLite store
+  with 256 Codex Threads of 16 completed executions each. It measures the
+  Runtime summary read and [Moku list response](directories/list.go).
   Each fresh process reads one result, repeats three times and follows its
   cursor. Subsequent reads observe insertion outside the order, renaming,
   updated background status and semantic tag filtering, archive, malformed
@@ -58,7 +47,6 @@ xcrun swift build --package-path app/macos
 python3 tools/verification/lazy-loading/native.py --output /private/tmp/chief-lazy-native
 ./scripts/go.sh build -trimpath -o /private/tmp/chief-directories ./tools/verification/lazy-loading/directories
 ./scripts/go.sh build -trimpath -o /private/tmp/chief-renderer ./tools/verification/lazy-loading/renderer
-GOMAXPROCS=2 /private/tmp/chief-directories
 GOMAXPROCS=2 /private/tmp/chief-directories -moku-list
 GOMAXPROCS=2 /private/tmp/chief-renderer
 ```

@@ -201,9 +201,9 @@ public struct NativeComposerDraftPersistence: Sendable {
         }
     }
 
-    @MainActor func saveEditor(text: String, textEditID: UUID, directories: [NativeComposerDirectory]?,
+    @MainActor func saveEditor(text: String, textEditID: UUID,
                                expectedRevision: String, revision: String) throws {
-        try store.updateEditor(text: JSONText(text), textEditID: textEditID, directories: directories.map(directoryValues),
+        try store.updateEditor(text: JSONText(text), textEditID: textEditID,
                                expectedRevision: expectedRevision, revision: revision)
     }
 

@@ -230,20 +230,6 @@ func (a *Adapter) Close() error {
 	}
 	return errors.Join(errs...)
 }
-func (a *Adapter) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, error) {
-	env, e := a.environment(ctx)
-	if e != nil {
-		return nil, e
-	}
-	return DiscoverWorkspaceDirectories(ctx, env)
-}
-func (a *Adapter) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
-	env, e := a.environment(ctx)
-	if e != nil {
-		return plugin.DirectoryPolicy{}, e
-	}
-	return plugin.DirectoryPolicy{ExcludedRoots: WorkspaceExcludedRoots(env), Excludes: ExcludesWorkspaceDirectory}, nil
-}
 func raw(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 func rawMap(b json.RawMessage) Map {
 	var m Map

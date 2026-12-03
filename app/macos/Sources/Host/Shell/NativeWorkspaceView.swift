@@ -1172,7 +1172,6 @@ public struct NativeWorkspaceView: View {
                             || presentation.canvas.interactionPauseReasons.isEmpty)
                     },
                     openExecution: presentation.openTalkExecution,
-                    loadMentionDirectories: detail == nil ? nil : { try await model.services.knownDirectories() },
                     onSend: { submission in
                         if let sidecardComposer {
                             guard presentation.sidecardComposer?.id == sidecardComposer.id,

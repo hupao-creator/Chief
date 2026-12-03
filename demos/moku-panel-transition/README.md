@@ -507,7 +507,8 @@ typing `@` opens no completion UI and that bare `@` and messages with and withou
 feeds host metadata to the draft action used by the directory picker's
 **Choose** button and checks that the explicit selection stays structured.
 The replay checks the production macOS panel's selection settings, then exercises
-the mounted plus with fixture selections. It checks cancellation, a folder-only
+the mounted plus with fixture selections. Mouse down and up reach the offscreen
+window on separate AppKit event-loop turns. It checks cancellation, a folder-only
 send and a mixed selection with two files against the submitted parts.
 The app prints the covered cases and exits nonzero on a failed assertion.
 The isolated callback captures the payload without starting a Runtime.
@@ -549,8 +550,10 @@ the admission result. It never opens a Runtime connection.
 Send, the next insertion, rejection and another insertion can all occur on the
 same event stack. Assertions compare the native text, the saved draft and the
 peer's captured payloads, including duplicate presses, equal successive text,
-composition and reselecting the same directory through `@` completion. For
-delayed receipts the fixture waits only for the send operation to settle.
+composition and selecting the same device folder for two successive messages.
+While the first Send is pending, a second draft owner selects the folder for the
+next message through the device picker action with a fixture result. For delayed
+receipts the fixture waits only for the send operation to settle.
 Two mounted native editors share a saved scope. While the first holds marked
 `pin`, the second inherits it and adds only a directory, adds only a fixture
 attachment, or selects the body and replaces it with `B` or the same `pin`.

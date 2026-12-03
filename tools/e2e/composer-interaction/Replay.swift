@@ -89,6 +89,8 @@ private struct MountedDock: View {
     var editingFailures: [String] = []
     do { try await replayEditorHistory(in: workspace) }
     catch { editingFailures.append(String(describing: error)); print(error) }
+    do { try await replayAgentInput(in: workspace) }
+    catch { editingFailures.append(String(describing: error)); print(error) }
     let profile = try RuntimeProfile(dataDirectory: workspace.appendingPathComponent("profile"))
     guard try profile.readConnection() != nil else { throw Failure("Missing isolated Runtime") }
     let client = RuntimeClient(profile: profile)
@@ -99,8 +101,6 @@ private struct MountedDock: View {
     host.start()
     try await client.start()
     try await until("Workspace did not install the service catalog") { model.runtimeAvailable && model.state != nil }
-    do { try await replayAgentCompletion(in: workspace, services: model.services) }
-    catch { editingFailures.append(String(describing: error)); print(error) }
     try await checkCollector(client, profile: profile.dataDirectory, workspace: workspace)
     guard let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else { throw Failure("Missing screen") }
     let panel = NSPanel(contentRect: NSRect(x: screen.frame.maxX + 12, y: 0, width: 820, height: 640),
