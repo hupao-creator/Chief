@@ -276,20 +276,13 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		return e
 	}
 	h.mu.Lock()
-	var turn *Turn
 	if followup && current.Status != "running" {
 		h.mu.Unlock()
 		return errors.New("Claude execution ended before follow-up admission")
 	}
-	if followup {
-		turn = current
-		turn.addPrompt(r.Input, r.FollowUpRowID)
-	} else {
-		turn = h.state.NewTurn(r.ExecutionID, r.Input, settings)
-		h.parsers[r.ExecutionID] = newParser(settings.requestedPermissionMode())
-	}
-	index := len(turn.Prompts) - 1
 	if !followup {
+		h.state.NewTurn(r.ExecutionID, r.Input, settings)
+		h.parsers[r.ExecutionID] = newParser(settings.requestedPermissionMode())
 		executionCtx, executionCancel := context.WithCancel(h.ctx)
 		h.executionCancel = executionCancel
 		if h.bridge != nil {
@@ -298,27 +291,32 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 				return e
 			}
 		}
+		if e = h.commitLocked(sendCtx); e != nil {
+			h.mu.Unlock()
+			return e
+		}
 	}
 	goal := h.state.GoalPromptPending
 	transport := h.transport
-	if e = h.commitLocked(sendCtx); e != nil {
-		h.mu.Unlock()
-		return e
-	}
 	h.mu.Unlock()
 	input := withContext(r.Input, r.ContextEntries, goal)
 	priority := "now"
 	if followup {
 		priority = "next"
 	}
-	messageID, e := transport.SendWithAdmission(sendCtx, r.ExecutionID, input, priority, func(messageID string) error {
+	_, e = transport.SendWithAdmission(sendCtx, r.ExecutionID, input, priority, func(messageID string) error {
 		h.mu.Lock()
 		turn := h.state.Find(r.ExecutionID)
 		if turn == nil || turn.Status != "running" {
 			h.mu.Unlock()
 			return errors.New("Claude execution ended before input admission")
 		}
-		turn.checkpoint(index, messageID)
+		// A previous result may arrive while native settings are checked.
+		// Retain the follow-up only after its own boundary is reserved.
+		if followup {
+			turn.addPrompt(r.Input, r.FollowUpRowID)
+		}
+		turn.checkpoint(len(turn.Prompts)-1, messageID)
 		err := h.commitLocked(sendCtx)
 		h.mu.Unlock()
 		if err != nil {
@@ -330,12 +328,7 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		return nil
 	})
 	h.mu.Lock()
-	turn = h.state.Find(r.ExecutionID)
 	if e != nil {
-		if turn != nil {
-			turn.fail(e.Error())
-			turn.settle("failed", time.Now().UnixMilli(), h.state.background())
-		}
 		if h.executionCancel != nil {
 			h.executionCancel()
 			h.executionCancel = nil
@@ -347,12 +340,15 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		h.mu.Unlock()
 		_ = transport.Close()
 		h.mu.Lock()
+		// Close joins queued native callbacks. Supply a send failure only
+		// when none of them has already settled this execution.
+		if turn := h.state.Find(r.ExecutionID); turn != nil && turn.Status == "running" {
+			turn.fail(e.Error())
+			turn.settle("failed", time.Now().UnixMilli(), h.state.background())
+		}
 		commitErr := h.commitLocked(context.WithoutCancel(h.ctx))
 		h.mu.Unlock()
 		return errors.Join(e, commitErr)
-	}
-	if turn != nil {
-		turn.checkpoint(index, messageID)
 	}
 	h.state.PrimarySessionID = h.transportSession
 	h.state.PendingFork = nil
@@ -513,7 +509,7 @@ func (h *Handle) onEvent(e NativeEvent) {
 		parser.onUsage = h.recordUsage
 		parser.apply(h.state, turn, e.Frame, canonical)
 	}
-	if e.Outcome != "" && turn != nil {
+	if e.Outcome != "" && turn != nil && turn.Status == "running" {
 		if e.Error != "" {
 			turn.fail(e.Error)
 		}

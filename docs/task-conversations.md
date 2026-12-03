@@ -44,6 +44,8 @@ In an agent follow-up, type `@` at the start of a word to find a known directory
 
 If a length message appears, shorten the text or split it across messages. Your draft stays in the box until you can send it.
 
+If a Claude run ends while you are sending a follow-up, Chief may tell you the message was not accepted. You can still read the run's original result. Review your draft and send it again in the same conversation to start a new run.
+
 Click **+** to attach files or point the agent to a folder on your Mac. Command-click to select several items together. Their names or image previews appear above your draft. Supported attachments vary by agent. If the agent rejects an attachment, remove it and try a supported type or describe it in text. You can return to finish an unsent draft after opening a different conversation.
 
 When a follow-up appears in the conversation, click **Show full text** to see its attachments. Available images appear as thumbnails. Click a thumbnail to view the original in Quick Look, where you can open it in an app. Other files and images that Chief can't read appear by filename. Click **Collapse text** to return to the compact message.

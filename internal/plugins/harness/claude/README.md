@@ -150,6 +150,11 @@ system context, even while this Harness is running. An explicit follow-up-only
 Send returns `ErrFollowUpUnavailable` before retaining or dispatching anything;
 ordinary inputs keep their existing behavior.
 
+A follow-up enters the turn history when Claude has reserved its input
+boundary. If the run finishes before then, the send returns its admission
+error. The thread retains the original result and its accepted prompts.
+A later send can start a new execution on the same thread.
+
 `search.go` supplies completed-execution public passages with their execution IDs
 for Moku grep. Existing index text joins the same passages, preserving its prior
 exclusions. This extracts only retained Chief state, not complete native history;
