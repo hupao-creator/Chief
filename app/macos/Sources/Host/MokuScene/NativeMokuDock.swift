@@ -222,6 +222,7 @@ public struct NativeMokuDock: View {
     /// the shift returns to zero as the shell contracts.
     private func face(_ input: NativeMokuCharacterInput) -> some View {
         NativeMokuCharacterSurface(controller: character, input: input, seat: .face)
+            .modifier(NativeMokuDispatchEyes(controller: character, input: input, messageID: displayedMessage?.id))
             .scaleEffect(landing && expanded && !state.settingsFitted ? NativeMokuCapsuleLayout.landingScale : 1)
             .frame(width: NativeMokuFaceLayout.canvas.width, height: NativeMokuFaceLayout.canvas.height)
             .frame(width: NativeMokuFaceLayout.seat.width, height: NativeMokuFaceLayout.seat.height)
@@ -599,6 +600,7 @@ public struct NativeMokuDock: View {
             talkScrollbarStyle = NSScroller.preferredScrollerStyle
         }
         .onChange(of: incomingTalk, initial: true) { _, message in state.receiveTalk(message) }
+        .modifier(NativeMokuDispatchMotion(message: displayedMessage))
         .onAppear { state.dockCharacter = character }
         .onChange(of: visibleTalk?.id, initial: true) { _, id in
             state.setTalkPresented(id != nil)
@@ -839,9 +841,18 @@ public struct NativeMokuDock: View {
         // to the idle size on the first frame.
         .background(alignment: .bottom) {
             NativeMokuMessageInk(message: displayedMessage, size: CGSize(width: messageWidth, height: min(rowHeight, surface.height))) { notice, size in
-                rowMessage(notice, size: size)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, notice.dispatch == nil ? NativeMokuTalkTypography.centeredInset : NativeMokuTalkTypography.leading)
+                if let dispatch = notice.dispatch {
+                    let accent = dispatchHarness(dispatch)?.themeColor ?? NativePalette.settings.accent.swiftUI
+                    NativeMokuDispatchInk(message: notice, size: size, accent: accent) { layer in
+                        rowMessage(layer, size: size)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, NativeMokuTalkTypography.leading)
+                    }
+                } else {
+                    rowMessage(notice, size: size)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, NativeMokuTalkTypography.centeredInset)
+                }
             }
             .allowsHitTesting(displayedMessage != nil)
             .accessibilityHidden(displayedMessage == nil)

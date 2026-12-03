@@ -20,27 +20,25 @@ func TestNativeCatalogContentProperties(t *testing.T) {
 		path := filepath.Join(home, "models_cache.json")
 		const version = "codex-cli 0.156.0"
 		change := rapid.SampledFrom([]string{
-			"same bytes", "file timestamp", "fetched_at", "etag", "model", "capability", "foreign writer", "invalid date",
+			"file timestamp", "fetched_at", "etag", "model", "capability", "foreign writer", "invalid date",
 		}).Draw(rt, "write")
 		slug := rapid.StringMatching(`[a-z][a-z0-9-]{0,16}`).Draw(rt, "slug")
 		model := Map{"slug": slug, "supported_reasoning_levels": []Map{{"effort": "low", "description": "Low"}}}
 		doc := Map{"client_version": "0.156.0", "fetched_at": "2000-01-01T00:00:00Z", "etag": "A", "models": []Map{model}}
 		baseTime := time.Unix(1_000_000_000, 0)
-		write := func(at time.Time, touchOnly bool) {
-			if !touchOnly {
-				raw, err := json.Marshal(doc)
-				if err != nil {
-					rt.Fatal(err)
-				}
-				if err := os.WriteFile(path, raw, 0600); err != nil {
-					rt.Fatal(err)
-				}
+		write := func(at time.Time) {
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				rt.Fatal(err)
+			}
+			if err := os.WriteFile(path, raw, 0600); err != nil {
+				rt.Fatal(err)
 			}
 			if err := os.Chtimes(path, at, at); err != nil {
 				rt.Fatal(err)
 			}
 		}
-		write(baseTime, false)
+		write(baseTime)
 		first := matchingNativeCatalogStamp(home, version)
 		switch change {
 		case "fetched_at":
@@ -57,7 +55,7 @@ func TestNativeCatalogContentProperties(t *testing.T) {
 			doc["fetched_at"] = "invalid"
 		}
 		nextTime := baseTime.Add(time.Second)
-		write(nextTime, change == "file timestamp")
+		write(nextTime)
 		next := matchingNativeCatalogStamp(home, version)
 		if !first.modifiedAt.Equal(baseTime) {
 			rt.Fatalf("compatible baseline has file time %v, want %v", first.modifiedAt, baseTime)

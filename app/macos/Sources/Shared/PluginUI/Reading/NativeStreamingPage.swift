@@ -15,7 +15,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Block metrics for streamed page breaks and unvisited reading sections.
+/// Streamed page measurement and the block spacing shared by reading views.
 ///
 /// A page is one visible reading viewport, expressed in points (not source
 /// lines). Measurements mirror the production renderer's line heights and

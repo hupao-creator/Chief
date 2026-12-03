@@ -264,7 +264,7 @@ HTTP destination.
 
 ## Resource validation
 
-The packaging tool preserves Swift resource bundles, checks the skillet animation artwork and cloud Metal library, validates
+The packaging tool preserves Swift resource bundles, checks the skillet animation artwork and both the cloud and dispatch Metal libraries, validates
 fonts and icon geometry, checks architecture and dynamic dependencies, and removes nonportable
 SwiftPM rpaths. Release packaging strips the Swift linker's debug map from the
 staged executable before signing. The UI looks up resources relative to the

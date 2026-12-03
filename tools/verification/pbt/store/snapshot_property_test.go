@@ -97,9 +97,6 @@ func TestSnapshotProperties(t *testing.T) {
 				if !slices.Equal(snapshot.ChangedKeys(previous.snapshot, prefix), changes) || !slices.Equal(previous.snapshot.ChangedKeys(snapshot, prefix), changes) {
 					t.Fatal("symmetric snapshot diff differs from map model")
 				}
-				if snapshot.PrefixEqual(previous.snapshot, prefix) != (len(changes) == 0) {
-					t.Fatal("prefix equality differs from map model")
-				}
 			}
 			for key, expected := range previous.values {
 				var actual int

@@ -497,7 +497,7 @@ private struct Controls: View {
         try await Task.sleep(for: .seconds(spring.settlingDuration + 0.25))
         mark("started")
         dispatch("first", .object(["ok": .bool(true), "threadId": .text("fixture")]))
-        try await pause(400)
+        try await pause(1900)
         // A new pending operation can supersede the settled notification.
         mark("next-dispatch")
         dispatch("second", nil)
@@ -505,6 +505,14 @@ private struct Controls: View {
         mark("failed")
         dispatch("second", .object(["error": .text("fixture")]), failed: true)
         try await pause(420)
+        // A fast operation can first reach the Dock as an accepted receipt.
+        let accepted: JSONValue = .object(["ok": .bool(true), "threadId": .text("fast-child")])
+        mark("accepted-first")
+        dispatch("fast", accepted)
+        try await pause(470)
+        mark("repeat-receipt")
+        dispatch("fast", accepted)
+        try await pause(1550)
         try await movie.finish()
         let retained = NSWorkspace.shared.frontmostApplication?.processIdentifier == foreground
         let receipt: [String: Any] = ["events": events, "foregroundUnchanged": retained, "reduceMotion": model.reducedMotion,

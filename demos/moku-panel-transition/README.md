@@ -521,13 +521,13 @@ Run the preview executable with `--capture-overview --english --control-ink`
 under the shared desktop and performance leases. A nonactivating panel records
 its own production Dock. The fixture inserts ten characters through the native
 editor, clears the draft, reverses a Send reveal after 55 ms, folds the editor
-and delivers pending, started and failed dispatch projections. A small animated mark outside the measured areas keeps the native capture sampling between changes. The movie and
+and delivers pending, started and failed dispatch projections, followed by an already accepted operation and a repeat of that receipt. A small animated mark outside the measured areas keeps the native capture sampling between changes. The movie and
 event times are written to `control-ink` beside the disposable bundle.
 The replay checks the native draft, responder and foreground owner. The
 [frame checker](check_control_ink.py) reads each encoded frame. It checks
 action ink against the settled Stop and Send seats, measures reversal and
-compares status ink with an independent settled reference before each handoff. The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
-and a JSON output path. Use the standard motion setting to verify intermediate action and status ink. The fixture also accepts `--reduced-motion` for an optional comparison. These fixture operations do not call a Harness.
+compares status and configuration glyphs with their settled references throughout each handoff. The accepted receipt must cross the glass from left to right, reaching the status before the model. Both accepted operations must sweep once, including the one whose pending state never reached the Dock. The waiting and failed states keep the glass still. The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
+and a JSON output path. Use standard motion to verify the traveling glyph exchange. Run the same checker on the `--reduced-motion` capture to verify a direct exchange. These fixture operations do not call a Harness.
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
 

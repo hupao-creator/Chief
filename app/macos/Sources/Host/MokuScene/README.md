@@ -44,7 +44,7 @@ owners and their verification entries. Each replay exercises a subset.
 | Compact pointer enter/leave, keyboard and accessibility focus | Hover shadow and Stop square ease locally. Focus can reveal Stop independently. Its target follows the live seat. | [Overview and system input](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) |
 | Editing, whitespace, IME, file import, submit readiness, offline and receipt recovery | The trailing glyphs and enabled Send opacity change in place. Control ownership switches on the input event. Text, caret, marked range and selection update immediately. Chips and recovery rows take their measured space. | [Input and action replay](../../../../../demos/moku-panel-transition/README.md#chief-input-replay) · [Pending sends](../../../../../demos/moku-panel-transition/README.md#pending-send-replay) |
 | Talk, replacement, expiry and Compose over a notice | The shell fits the message. Talk ink fades while native text layout and scrolling update at their reading width. Opening input consumes a presented notice. | [Overview window](../../../../../demos/moku-panel-transition/README.md#overview-dock-replay) |
-| Dispatching, started, failed and superseding operation | The status seat fades through clear. The operation owns its deadline, configuration, Harness mark and 48-point trailing reservation. | [Control ink recording](../../../../../demos/moku-panel-transition/README.md#control-ink-recording) |
+| Dispatching, started, failed and superseding operation | Pending configuration and eyes breathe in place. Acceptance sends one Harness-colored wave through the fitted text. The operation owns its deadline, configuration, Harness mark and 48-point trailing reservation. | [Control ink recording](../../../../../demos/moku-panel-transition/README.md#control-ink-recording) |
 | Settings command, close, reopen, short viewport | Shell and face travel to the page header, glass yields to the system background and page ink fades. Settings owns the save gate. | [Settings](../Settings/README.md) |
 | Collection, covered/absent route, return during withdrawal | Collection owns its page fade. The scene retains the native Dock through route opacity retirement and revokes interaction at withdrawal. A return redirects that opacity. | [Collection](../Overview/README.md) · [Route reversal](../../../../../demos/moku-panel-transition/remaining/README.md) |
 | Reduce Transparency, hidden/inactive window | Reduced transparency selects the opaque capsule. Hidden/inactive windows suspend character and travel work. | [Mounted Dock routes](../../../../../demos/moku-panel-transition/remaining/README.md) |
@@ -74,8 +74,7 @@ The composer layout reserves attachment/action seats and the resident eye seat
 the remaining width to the editor; long placeholder text cannot displace Stop.
 Dispatch status remains a single line with tail truncation and retains the
 Dock's separate trailing control inset. Its configuration adapts within that
-reserved content seat as described below. During a phase change the outgoing
-status fades through clear before the next label appears in the same seat.
+reserved content seat as described under [Talk and dispatch](#talk-and-dispatch).
 
 Moku’s Dock (idle, landing, composer, conversation, Talk and dispatch) and its interaction
 panel use a dark SwiftUI environment. The Dock supplies that scheme at the
@@ -437,11 +436,10 @@ is a maximum inside a flexible, leading-aligned document, so persistent scroller
 cannot expand it past the control row.
 
 
-Each compact notice keeps its live text and links under its own opacity mask.
-On dismissal, expiry or replacement, the outgoing row holds its fitted size and
-fades for 60ms from the display transaction. It releases its text when the
-compositor finishes the fade. A replacement dispatch fades in over the next
-60ms, or over 110ms for Talk. Only the current message accepts input.
+Consecutive compact dispatch updates share a mounted ink surface. When a notice
+is dismissed, expires or gives way to another kind of notice, the outgoing row
+holds its fitted size and fades for 60ms. The incoming row then fades in over
+60ms for dispatch or 110ms for Talk. The current notice owns input and accessibility.
 
 The notice, compact Bar and editor share one Core Animation surface. The shell
 and eyes move from their displayed positions when a notice gives way to another
@@ -480,6 +478,16 @@ first input was accepted. A durable child without that acknowledgement shows
 unconfirmed or unattempted dispatch. Older completed successes use the saved
 `ok` and `threadId`. The 400×58-point notification keeps the selected
 configuration and contracts for narrow viewports.
+
+While dispatch is pending, the requested configuration and eyes breathe in
+place on a 1.85-second cycle. The first accepted receipt for the visible operation
+starts one 1.62-second left-to-right sweep. The fitted outgoing and incoming
+glyphs exchange along its crest while the eyes glance right and return. The
+current status is available to accessibility immediately. The sweep takes its
+color from the operation’s target Harness, with the adaptive Settings accent as
+the fallback. Other outcomes show their reported status directly. Reduce Motion
+uses steady text and a brief tinted outline on acceptance. The two visual seats
+sample the same [operation clock](NativeMokuDispatchMotion.swift).
 
 For follow-ups to existing Threads, [receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation show each target’s delivery status. Selecting a known accepted target opens
 its execution. A known ordinary Thread with an unconfirmed input can be

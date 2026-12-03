@@ -6,13 +6,15 @@ issues a URL elicitation, a required question and a tool permission request
 in separate executions. For each waiting execution the replay checks that
 the Bar has one hit region and exposes no request actions. It presses Stop
 through the macOS accessibility API and checks that the same execution is
-interrupted. The same visit reopens persisted drafts, checks
+interrupted. The same visit checks
 attachment ownership with the Go collector and exercises both Send and Return
 before and after shortening an oversized Agent or Chief message. A focused
 native editor exercises typing, selection, Undo, Redo and the empty editor
 after an accepted send. During a rejected send the replay drives the AppKit
 text client through marked text and a Chinese candidate. It checks the native
 body, caret and reopened draft after Undo and Redo in `editor-history.json`.
+The [Chief input replay](../../../demos/moku-panel-transition/README.md#chief-input-replay)
+checks draft recovery from disk and the UTF-16 limits on serialized messages.
 
 The mounted Agent editor accepts a literal `@` in the middle of a draft. The
 replay checks the caret after an emoji, the visible Send action and the absence

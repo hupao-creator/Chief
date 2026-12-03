@@ -300,7 +300,7 @@ private struct ReaderSurface: View {
     try reader.toggleWork()
     try await check("expanded", paragraphs: final, work: true, filter: true, status: "Completed")
     reader.close()
-    try await update("reopen")
+    if harness == "opencode" { try await update("reconciled") }
     await reader.open()
     try await check("reopen", paragraphs: final, work: false, filter: true, status: "Completed")
     if harness == "codex" {

@@ -91,7 +91,7 @@ def main():
         from runner import overview_probe
         navigation = []
         for maximum in (0, 1, 119, 120, 121, 240, 400):
-            for offset in (0, maximum, maximum / 2, rng.randrange(maximum + 1)):
+            for offset in sorted({0, maximum, maximum / 2, rng.randrange(maximum + 1)}):
                 scroll = {'maximum': maximum, 'offset': offset}
                 room = max(offset, maximum - offset)
                 try:
@@ -158,15 +158,16 @@ def main():
                         'policySHA256': digest(manifest_policy), 'revision': 'b'*40, 'reportSHA256': 'a'*64,
                         'reviewer': f'generated-{rng.randrange(1000000)}', 'reason': 'synthetic only', 'approvedAt': '2026-11-18T00:00:00+00:00'}
             manifest = path / 'baseline-input.json'
-            fields = list(approval)
+            field = list(approval)[index % len(approval)]
             for variant in ('shape', 'missing', 'type', 'valid'):
                 value = copy.deepcopy(approval)
                 if variant == 'shape':
                     value = rng.choice(([], None, True, rng.randrange(100), 'invalid'))
                 elif variant == 'missing':
-                    del value[fields[index % len(fields)]]
+                    del value[field]
                 elif variant == 'type':
-                    value[fields[index % len(fields)]] = rng.choice(([], {}, None, True, rng.randrange(100)))
+                    wrong_scalar = '1' if field == 'schemaVersion' else rng.randrange(100)
+                    value[field] = rng.choice(([], {}, None, True, wrong_scalar))
                 write(manifest, value)
                 output = path / ('baseline-' + variant)
                 cli(['--catalog', manifest_policy, 'run', '--suite', 'manifest-control', '--baseline-manifest', manifest,
@@ -204,11 +205,16 @@ def main():
         for name, action in (
             ('changed-evidence', lambda p: (p / '0-baseline.json').write_text('{}')),
             ('absent-evidence', lambda p: (p / '0-baseline.json').unlink()),
-            ('duplicate-json', lambda p: (p / 'campaign.json').write_text('{"schemaVersion":1,"schemaVersion":1}')),
-            ('nonfinite-json', lambda p: (p / 'campaign.json').write_text('{"bad":NaN}')),
         ):
             path = args.output / name
             fixture(path); action(path)
+            cli(['judge', path], 2, path)
+            checks.append(name)
+        for name, field in (('duplicate-json', '"schemaVersion":1'), ('nonfinite-json', '"extra":NaN')):
+            path = args.output / name
+            campaign = fixture(path)
+            # A permissive JSON reader would accept this otherwise passing campaign.
+            (path / 'campaign.json').write_text('{' + field + ',' + json.dumps(campaign)[1:])
             cli(['judge', path], 2, path)
             checks.append(name)
         path = args.output / 'changed-normalization'
@@ -223,7 +229,6 @@ def main():
         import xml.etree.ElementTree as ET
         for index in range(12):
             start, width = rng.randrange(10000), rng.randrange(1, 10000)
-            durations = []
             for variant, shift in (('original', 0), ('translated', 100000)):
                 tree = ET.Element('trace-query-result')
                 schema = ET.SubElement(tree, 'schema', name='metal-gpu-intervals')
@@ -242,8 +247,6 @@ def main():
                 cli(['trace-analyze', xml, '--pid', 55, '--output', result], 0)
                 observation = read(result)
                 assert observation['value'] == width/1e9 and observation['gateEligible'] is False
-                durations.append(observation['value'])
-            assert durations[0] == durations[1]
         checks.append('GPU-ownership-duplicate-translation-properties:12')
         path = args.output / 'promotion'
         fixture(path)
@@ -282,8 +285,15 @@ def main():
         assert snapshot.read_bytes() == snapshot_bytes and digest(snapshot) == approval['reportSHA256']
         checks.append('promotion-exclusive-immutable-snapshot-output-failure-and-rejudgment')
         path = args.output / 'unsupported-command'
-        cli(['run', '--suite', 'external-overview', '--baseline', 'b'*40, '--candidate', 'c'*40, '--output', path], 2, path)
-        cli(['run', '--suite', 'external-overview', '--baseline', 'b'*40, '--candidate', 'c'*40, '--output', path], 2)
+        report = cli(['run', '--suite', 'external-overview', '--baseline', 'b'*40, '--candidate', 'c'*40, '--output', path], 2, path)
+        assert report['validity'] == 'unsupported'
+
+        def stored_files():
+            return {p.relative_to(path): p.read_bytes() for p in path.rglob('*') if p.is_file()}
+
+        original = stored_files()
+        cli(['run', '--suite', 'external-overview', '--baseline', 'b'*40, '--candidate', 'd'*40, '--output', path], 2)
+        assert stored_files() == original, 'collection changed an existing campaign'
         checks.append('unsupported-command-and-output-exclusivity')
     except BaseException as error:
         write(args.output / 'verification.json', {'kind': 'synthetic-gate-verification', 'passed': False,

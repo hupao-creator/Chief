@@ -61,3 +61,7 @@ Copyright 2026 hupao-creator.
 ## 社区
 
 - **[LINUX DO](https://linux.do/)** — 分享项目、交流开发经验的中文社区。
+
+## 相关项目
+
+[浏览编程 Agent 社区的相关项目（英文）](RELATED_PROJECTS.md)。

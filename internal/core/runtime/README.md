@@ -515,8 +515,8 @@ scope/tag isolation, source preservation and unchanged retained facts after
 reopening the profile. These expectations correspond to the lifecycle/settings
 contracts above and the [Report](../../plugins/applications/report/README.md),
 [Tag](../../plugins/applications/tag/README.md) and [Moku](../../services/moku/README.md)
-module contracts. Active-delete/active-clear/recreate actions are outside this
-generator even though its scenario helper supports them. No Context acquisition,
+module contracts. Active deletion, active clearing and recreation are outside
+the generated action domain. No Context acquisition,
 real model service, all Harness matrix or crash recovery is claimed.
 The model peer reads Report's lifecycle batch separately from its appended
 Statusbar. Tag discovery uses `read_statusbar`; `create_tag`/`assign_threads`
