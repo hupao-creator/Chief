@@ -1,5 +1,4 @@
-import ChiefPluginAPI
-import SwiftUI
+import Foundation
 
 /// Settings' coordinator choreography, in the source's unscaled CSS units.
 /// The coordinator anchor supplies the outer 1.7 scale; eye offsets use the
@@ -115,10 +114,6 @@ enum NativeMokuSettingsMotion {
             y: from.y + (to.y - from.y) * travel + lift)
     }
 
-    static func dispatchDashPhase(nowMilliseconds: Double) -> CGFloat {
-        CGFloat(-nowMilliseconds.truncatingRemainder(dividingBy: 1100) / 1100 * 24)
-    }
-
     private static let liftFrames: [(Double, CGFloat)] = [
         (0, 0), (0.2, -6), (0.44, -14), (0.68, 2), (0.84, -3), (1, 0)
     ]
@@ -142,7 +137,7 @@ enum NativeMokuSettingsMotion {
         (0, Mark(opacity: 1, scale: 1)), (0.65, Mark(opacity: 0.2, scale: 0.8)),
         (0.7, Mark(opacity: 0, scale: 0.6)), (1, Mark(opacity: 0, scale: 0.6))
     ]
-    private static let idleFrames: [(Double, Transform)] = {
+    static let idleFrames: [(Double, Transform)] = {
         let gestures: [(Double, [Transform])] = [
             (6000, [Transform(), Transform(x: 3, y: -1, rotationDegrees: 7),
                 Transform(x: 3, y: -1, rotationDegrees: 7), Transform()]),
@@ -263,33 +258,5 @@ enum NativeMokuSettingsMotion {
         }
         let p = (low + high) / 2
         return 3 * (1 - p) * p * p + p * p * p
-    }
-}
-
-/// A clock-free 12-point engine layer. Its owner retains the old driver until
-/// the handoff completes and passes the same elapsed time as the receipt pose.
-@MainActor struct NativeMokuEngineHandoff: View {
-    let current: AnyHarnessPlugin
-    let previous: AnyHarnessPlugin?
-    let elapsedMilliseconds: Double
-
-    var body: some View {
-        let changing = previous.map { $0.descriptor.id != current.descriptor.id } ?? false
-        let frame = NativeMokuSettingsMotion.engine(elapsedMilliseconds: elapsedMilliseconds)
-        ZStack {
-            if let previous, changing {
-                previous.logo(size: 12)
-                    .scaleEffect(frame.departing.scale)
-                    .opacity(frame.departing.opacity)
-            }
-            current.logo(size: 12)
-                .scaleEffect(changing ? frame.arriving.scale : 1)
-                .opacity(changing ? frame.arriving.opacity : 1)
-        }
-        // Both marks sit on the black character throughout the handoff.
-        .environment(\.colorScheme, .dark)
-        .frame(width: 12, height: 12)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

@@ -1,4 +1,3 @@
-import QuartzCore
 import SwiftUI
 
 /// A retained follow-up is a reading entry, not proof of native admission or model processing.
@@ -7,6 +6,7 @@ public struct ThreadSteerMessage: View {
     public let createdAt: Double?
     public let details: AnyView?
     @State private var expanded = false
+    @Environment(\.threadSteerCapture) private var capturedAt
     @Environment(\.locale) private var locale
 
     public init(content: String, createdAt: Double? = nil, details: AnyView? = nil) {
@@ -14,6 +14,10 @@ public struct ThreadSteerMessage: View {
     }
 
     public var body: some View {
+        ThreadSteerRowSurface(content: row, capturedAt: capturedAt, expanded: expanded)
+    }
+
+    private var row: some View {
         Group {
             if expanded || details != nil || content.contains(where: \.isNewline) {
                 messageBody(canExpand: true)
@@ -52,7 +56,7 @@ public struct ThreadSteerMessage: View {
                 Spacer(minLength: 4)
                 if canExpand {
                     Button(localize(expanded ? "收起全文" : "展开全文")) {
-                        withAnimation(.easeInOut(duration: 0.18)) { expanded.toggle() }
+                        expanded.toggle()
                     }.buttonStyle(.plain).foregroundStyle(NativePalette.thread.accent.swiftUI)
                 }
             }.font(NativeTypography.inter(size: 10)).frame(minHeight: 12)
@@ -62,32 +66,15 @@ public struct ThreadSteerMessage: View {
     private func localize(_ text: String) -> String { NativePluginLocalization.localize(text, locale: locale) }
 }
 
-/// Capture, receipt and retained chronology can each remount the row. Drawing
-/// from the original capture instant preserves one entrance across those updates.
+private extension EnvironmentValues {
+    @Entry var threadSteerCapture: TimeInterval?
+}
+
+/// Receipt and transcript refreshes retain the original capture time.
 struct ThreadSteerEntrance: ViewModifier {
     let capturedAt: TimeInterval?
-    @State private var settledCapture: TimeInterval?
 
     func body(content: Content) -> some View {
-        if let capturedAt {
-            let duration = NativeReadingPageTiming.duration
-            let end = capturedAt + duration
-            let settled = settledCapture == capturedAt || CACurrentMediaTime() >= end
-            TimelineView(.animation(paused: settled)) { _ in
-                let elapsed = CACurrentMediaTime() - capturedAt
-                let progress = settled ? 1 : NativeReadingPageTiming.replacementProgress(at: elapsed / duration)
-                content
-                    .opacity(progress)
-                    .offset(y: NativeStreamingPageMetrics.entranceTravel * (1 - progress))
-            }
-            .task(id: capturedAt) {
-                guard !settled else { return }
-                let remaining = end - CACurrentMediaTime()
-                if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
-                if !Task.isCancelled { settledCapture = capturedAt }
-            }
-        } else {
-            content
-        }
+        content.environment(\.threadSteerCapture, capturedAt)
     }
 }

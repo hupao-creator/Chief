@@ -91,6 +91,7 @@ paths rather than checkboxes. The last selected target remains fully opaque
 while removal is disabled.
 
 In Settings the two rows, character and paths use the shared illustration panel.
+Core Animation owns the host handoff, engine exchange, target feedback, scripted gaze, idle poses and dashed connections. Changing hosts retargets each curve from its current source position. Window visibility controls the recurring dash and idle tracks. Natural eye blinks and small random glances keep their independent one-shot clock.
 Each animated dashed path takes the adaptive accent of its current target
 Harness. A Harness without a theme color uses the Settings accent.
 The coordination and dispatch accessibility group contains the individual
@@ -122,7 +123,10 @@ The horizontal header starts with Chief Agent, followed by Task Orchestration, A
 other enabled application sections and General. Each opening selects Chief Agent, including after
 disconnection. The coordinating Harness form labels its model selector Chief Model.
 Native tab semantics, a selected underline and roving keyboard
-focus are shared at every width; the header scrolls when its tabs no longer fit.
+focus are shared at every width. The header scrolls when its tabs no longer fit.
+The 18 × 2 point underline uses the measured center of the selected button. Core Animation
+moves its layer with a 220 ms perceptual spring and redirects an interrupted move from its
+visible position. Reduce Motion places it directly under the selection.
 Switching sections scrolls the whole padded form to its top, retaining the same
 18-point content inset whether the selected form fits or overflows. In short viewports the outer shell scrolls back to its top as well. Form width follows the
 panel rather than SwiftUI's overflow-dependent scroller proposal, keeping its
@@ -187,7 +191,9 @@ The 420 ms smooth spring drives the shell while the live form fades in over
 220 ms or out over 120 ms. Redirecting an open or return uses the currently
 displayed bounds and keeps the same form, scroll position and editor. Viewport
 resize, inactivity and Reduce Motion settle the requested endpoint. Overview
-keeps its own SwiftUI blur and shade. The [mounted window replay](../../../../../demos/moku-panel-transition/remaining/README.md)
+keeps its native hosting view through the visit. Core Animation moves its blur
+to 12 points and its black overlay to 8% opacity. An interrupted open or close
+resumes from the displayed values. The [mounted window replay](../../../../../demos/moku-panel-transition/remaining/README.md)
 samples the advancing shell during a real main-thread hold. Its return recordings
 check the shell, both eyes and the modal handoff against the Bar before opening.
 

@@ -1217,8 +1217,8 @@ public struct NativeWorkspaceView: View {
                     })
                     .environment(\.chiefVoiceDock, presentation.canStartVoice || presentation.voiceDockControls.phase != .idle
                         ? presentation.voiceDockControls : nil)
-                    .opacity(presentation.collectionPanel.parentVisible || presentation.selected != nil ? 1 : 0)
-                    .animation(NativeReadingPageTiming.openingAnimation, value: presentation.collectionPanel.parentVisible)
+                    .nativeCollectionDockVisibility(parentVisible: presentation.collectionPanel.parentVisible,
+                        reading: presentation.selected != nil)
                     .modifier(StartupSkilletChrome())
                     .opacity(presentation.onboarding.dockVisible ? 1 : 0)
                     .animation(nil, value: presentation.onboarding.dockVisible)

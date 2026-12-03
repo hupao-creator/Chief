@@ -158,8 +158,8 @@ content and error admission policies remain owned by their existing boundaries.
 See the [reading lifecycle](../../design/reading.md)
 for ownership and admission boundaries.
 
-Report HTML fades in over 200ms after its first successful WebKit load in a
-reader visit. A body revision reloads the same WebKit view after the matching
+The Report document viewport fades in with a 200ms Core Animation opacity track
+after its first successful WebKit load in a reader visit. A body revision reloads the same WebKit view after the matching
 HTML arrives. The displayed page stays visible during the read, and the related
 sidecard keeps its selection and width. A failed read or load exposes Retry.
 The Super Thread's selected associated execution uses a persistent composer
@@ -202,7 +202,8 @@ within the selected Thread, then follow openable sources in card order at its en
 The Report prepares and retains the
 current Markdown excerpts while its related sidecard is open, including during
 execution detail. The list shows a loading indicator if those excerpts are still
-preparing and fades in once on its first reveal in a Report visit. Folded and
+preparing. A Core Animation opacity mask reveals the mounted list once, on its
+first admission in the Report visit. Folded and
 covered sidecards suspend excerpt work, and clocks only tick in the visible list.
 Each selected execution waits for its scoped row and Markdown
 parse readiness, then fades its entire native reader in once over 200ms. A visible

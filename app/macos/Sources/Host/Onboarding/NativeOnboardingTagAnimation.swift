@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SpriteKit
 import SwiftUI
 import ChiefPluginAPI
@@ -19,7 +20,6 @@ struct NativeOnboardingTagAnimation: View {
     @State private var windowVisible = true
     @State private var viewport = CGSize(width: 560, height: 250)
     @State private var scene = NativeOnboardingTagScene()
-    @State private var staticFrameReady = false
     @State private var playbackStarted = false
     private var started: Bool {
         get { visitPlaybackStarted?.wrappedValue ?? playbackStarted }
@@ -35,7 +35,7 @@ struct NativeOnboardingTagAnimation: View {
     }
 
     private var animation: some View {
-        NativeOnboardingTagSurface(scene: scene, isPaused: staticFrameReady)
+        NativeOnboardingTagSurface(scene: scene)
             .frame(height: 250)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
             .allowsHitTesting(false)
@@ -44,15 +44,10 @@ struct NativeOnboardingTagAnimation: View {
             .accessibilityIdentifier("tag-capability-animation")
             .background(NativeSettingsWindowVisibility { windowVisible = $0 })
             .task(id: Playback(size: viewport, dark: colorScheme == .dark, active: active, locale: locale, harnesses: harnesses.map { $0.descriptor.id.string })) {
-                staticFrameReady = false
                 scene.prepare(size: viewport, dark: colorScheme == .dark, harnesses: harnesses, locale: locale)
                 guard NativeCapabilityPlayback.shouldPlay(active: active,
                                                            started: Binding(get: { started }, set: { started = $0 })) else {
                     scene.organize(animated: false)
-                    // Let SpriteKit draw updated textures before pausing its renderer,
-                    // including appearance changes made from the separate demo window.
-                    do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
-                    staticFrameReady = true
                     return
                 }
                 do {
@@ -66,49 +61,66 @@ struct NativeOnboardingTagAnimation: View {
                     }
                     try await Task.sleep(for: .milliseconds(2400))
                     scene.organize(animated: true)
-                    try await Task.sleep(for: .milliseconds(1600))
-                    staticFrameReady = true
                 } catch { return }
             }
             .onDisappear { scene.stop() }
     }
 }
 
-/// The native surface must be transparent before SpriteKit submits its first frame.
-@MainActor struct NativeOnboardingTagSurface: NSViewRepresentable {
-    let scene: SKScene
-    let isPaused: Bool
+/// The transparent physics renderer and the grouped layer tree share unflipped scene coordinates.
+@MainActor private struct NativeOnboardingTagSurface: NSViewRepresentable {
+    let scene: NativeOnboardingTagScene
 
-    func makeNSView(context: Context) -> TransparentView {
-        let view = TransparentView(frame: .zero)
-        view.allowsTransparency = true
-        view.wantsLayer = true
-        view.layer?.isOpaque = false
-        view.layer?.backgroundColor = NSColor.clear.cgColor
-        view.presentScene(scene)
-        view.isPaused = isPaused
-        return view
-    }
-
-    func updateNSView(_ view: TransparentView, context: Context) {
-        if view.scene !== scene {
-            view.presentScene(scene)
-        }
-        view.isPaused = isPaused
-    }
-
-    static func dismantleNSView(_ view: TransparentView, coordinator: ()) {
-        view.isPaused = true
-        view.presentScene(nil)
-    }
+    func makeNSView(context: Context) -> Canvas { Canvas(frame: .zero) }
+    func updateNSView(_ view: Canvas, context: Context) { view.install(scene) }
+    static func dismantleNSView(_ view: Canvas, coordinator: ()) { view.install(nil) }
 
     final class TransparentView: SKView {
         override var isOpaque: Bool { false }
     }
+
+    final class Canvas: NSView {
+        private let physics = TransparentView(frame: .zero)
+        private let grouping = NSView(frame: .zero)
+        private var scene: NativeOnboardingTagScene?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            physics.allowsTransparency = true
+            for child in [physics as NSView, grouping] {
+                child.wantsLayer = true
+                child.layer?.isOpaque = false
+                child.layer?.backgroundColor = NSColor.clear.cgColor
+                addSubview(child)
+            }
+        }
+        required init?(coder: NSCoder) { nil }
+
+        func install(_ next: NativeOnboardingTagScene?) {
+            guard scene !== next else { return }
+            scene?.groupedPlane.removeFromSuperlayer()
+            scene = next
+            physics.presentScene(next)
+            physics.isPaused = next?.groupedPlane.isHidden != true
+            physics.isHidden = physics.isPaused
+            if let next { grouping.layer?.addSublayer(next.groupedPlane) }
+            needsLayout = true
+        }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            physics.frame = bounds
+            grouping.frame = bounds
+            scene?.groupedPlane.frame = grouping.bounds
+            CATransaction.commit()
+        }
+    }
 }
 
-/// Physics owns positions until grouping begins; the same nodes then animate into tags.
 @MainActor private final class NativeOnboardingTagScene: SKScene {
+    let groupedPlane = CALayer()
     private let categories: [(String, Color)] = [
         ("设计", .purple), ("开发", .blue), ("调研", .orange), ("文档", .teal), ("维护", .green)
     ]
@@ -131,15 +143,17 @@ struct NativeOnboardingTagAnimation: View {
     private var locale = DesktopLocale.chinese
     private let content = SKNode()
     private var tokens: [Int: SKSpriteNode] = [:]
-    private var labels: [SKSpriteNode] = []
+    private var labels: [CGImage] = []
     private var textures: [SKTexture] = []
-    private var groupedTextures: [SKTexture] = []
+    private var groupedImages: [CGImage] = []
     private var tokenSize = CGSize(width: 106, height: 34)
 
     override init() {
         super.init(size: .init(width: 560, height: 250))
         scaleMode = .resizeFill
         backgroundColor = .clear
+        groupedPlane.isHidden = true
+        groupedPlane.masksToBounds = true
         physicsWorld.gravity = .init(dx: 0, dy: -7.8)
     }
     required init?(coder: NSCoder) { fatalError("Onboarding scene is created in code") }
@@ -147,6 +161,7 @@ struct NativeOnboardingTagAnimation: View {
     func prepare(size: CGSize, dark: Bool, harnesses: [AnyHarnessPlugin], locale: DesktopLocale) {
         stop()
         self.harnesses = harnesses; self.locale = locale
+        guard size.width > 40, size.height > 0 else { return }
         self.size = size
         tokenSize.width = min(106, size.width / 5 - 6)
         // The walls extend above the visible scene so entries can fall through its top.
@@ -156,10 +171,10 @@ struct NativeOnboardingTagAnimation: View {
         physicsBody?.restitution = 0.22
         let scheme: ColorScheme = dark ? .dark : .light
         textures = tasks.map { task in
-            texture(tokenLabel(task, grouped: false, dark: dark).environment(\.colorScheme, scheme))
+            SKTexture(cgImage: image(tokenLabel(task, grouped: false, dark: dark).environment(\.colorScheme, scheme)))
         }
-        groupedTextures = tasks.map { task in
-            texture(tokenLabel(task, grouped: true, dark: dark).environment(\.colorScheme, scheme))
+        groupedImages = tasks.map { task in
+            image(tokenLabel(task, grouped: true, dark: dark).environment(\.colorScheme, scheme))
         }
         labels = categories.enumerated().map { index, category in
             let label = VStack(spacing: 10) {
@@ -168,29 +183,15 @@ struct NativeOnboardingTagAnimation: View {
                     .background(category.1.opacity(dark ? 0.18 : 0.09), in: Capsule())
                 Capsule().fill(category.1.opacity(0.25)).frame(width: 1, height: 12)
             }.environment(\.colorScheme, scheme)
-            let texture = texture(label)
-            let pixels = texture.size()
-            return SKSpriteNode(texture: texture, size: .init(width: pixels.width / 2, height: pixels.height / 2))
+            return image(label)
         }
-        reset()
-    }
-
-    func reset() {
-        removeAllActions()
-        content.removeAllActions()
-        content.removeAllChildren()
-        tokens.removeAll()
-        content.alpha = 1
         if content.parent == nil { addChild(content) }
-        for (index, label) in labels.enumerated() {
-            label.removeAllActions()
-            label.alpha = 0
-            label.position = .init(x: size.width / 5 * (CGFloat(index) + 0.5), y: size.height - 32)
-            content.addChild(label)
-        }
+        view?.isHidden = false
+        view?.isPaused = false
     }
 
     func drop(_ index: Int) {
+        guard textures.indices.contains(index) else { return }
         let node = makeToken(index)
         let fractions: [CGFloat] = [0.28, 0.64, 0.40, 0.75, 0.22, 0.57, 0.46, 0.82, 0.33, 0.70, 0.18, 0.52, 0.62, 0.38, 0.79]
         let margin = tokenSize.width / 2 + 12
@@ -209,39 +210,82 @@ struct NativeOnboardingTagAnimation: View {
     }
 
     func organize(animated: Bool) {
-        for label in labels {
-            if animated { label.run(.fadeIn(withDuration: 0.3)) }
-            else { label.alpha = 1 }
-        }
-        for index in tasks.indices {
-            let node = tokens[index] ?? makeToken(index)
-            let category = tasks[index].1
-            let row = tasks[..<index].filter { $0.1 == category }.count
-            let destination = CGPoint(x: size.width / 5 * (CGFloat(category) + 0.5), y: size.height - 101 - CGFloat(row) * 48)
-            // Stop the solver before applying layout actions; otherwise gravity and
-            // the category animation would both write each token's transform.
-            node.physicsBody = nil
-            node.removeAllActions()
-            node.texture = groupedTextures[index]
+        guard groupedImages.count == tasks.count else { return }
+        // The solver's last poses are the presentation starts. No physics step or
+        // asynchronous frame submission can race the handoff to the grouped tree.
+        view?.isPaused = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        groupedPlane.sublayers = nil
+        let start = groupedPlane.convertTime(CACurrentMediaTime(), from: nil)
+        for (index, image) in labels.enumerated() {
+            let point = CGPoint(x: size.width / 5 * (CGFloat(index) + 0.5), y: size.height - 32)
+            let layer = groupedLayer(image, size: CGSize(width: CGFloat(image.width) / 2,
+                                                         height: CGFloat(image.height) / 2), at: point)
             if animated {
-                let movement = SKAction.group([
-                    .move(to: destination, duration: 0.95),
-                    .rotate(toAngle: 0, duration: 0.75, shortestUnitArc: true)
-                ])
-                movement.timingMode = .easeInEaseOut
-                node.run(.sequence([.wait(forDuration: Double(index) * 0.035), movement]))
-            } else {
-                node.position = destination
-                node.zRotation = 0
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 0
+                fade.toValue = 1
+                fade.duration = 0.3
+                fade.beginTime = start
+                fade.timingFunction = CAMediaTimingFunction(name: .linear)
+                layer.add(fade, forKey: "tag.label")
             }
         }
+        let entries = tasks
+        // Keep the collision renderer's insertion order while the cards cross.
+        for arrival in Self.arrivals {
+            let index = arrival.index
+            let category = entries[index].1
+            let row = entries[..<index].filter { $0.1 == category }.count
+            let destination = CGPoint(x: size.width / 5 * (CGFloat(category) + 0.5), y: size.height - 101 - CGFloat(row) * 48)
+            let layer = groupedLayer(groupedImages[index], size: tokenSize, at: destination)
+            guard animated, let node = tokens[index] else { continue }
+            let move = CABasicAnimation(keyPath: "position")
+            move.fromValue = node.position
+            move.toValue = destination
+            move.duration = 0.95
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.fromValue = atan2(sin(node.zRotation), cos(node.zRotation))
+            turn.toValue = 0
+            turn.duration = 0.75
+            let travel = CAAnimationGroup()
+            travel.animations = [move, turn]
+            travel.duration = move.duration
+            travel.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            travel.beginTime = start + Double(index) * 0.035
+            travel.fillMode = .backwards
+            layer.add(travel, forKey: "tag.organize")
+        }
+        groupedPlane.isHidden = false
+        view?.isHidden = true
+        content.removeAllChildren()
+        tokens.removeAll()
+        CATransaction.commit()
+    }
+
+    private func groupedLayer(_ image: CGImage, size: CGSize, at position: CGPoint) -> CALayer {
+        let layer = CALayer()
+        layer.contents = image
+        layer.contentsScale = 2
+        layer.bounds = CGRect(origin: .zero, size: size)
+        layer.position = position
+        groupedPlane.addSublayer(layer)
+        return layer
     }
 
     func stop() {
-        removeAllActions()
-        content.removeAllActions()
+        view?.isPaused = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        groupedPlane.isHidden = true
+        groupedPlane.sublayers = nil
+        CATransaction.commit()
         content.removeAllChildren()
         tokens.removeAll()
+        textures.removeAll()
+        groupedImages.removeAll()
+        labels.removeAll()
     }
 
     private func makeToken(_ index: Int) -> SKSpriteNode {
@@ -263,11 +307,10 @@ struct NativeOnboardingTagAnimation: View {
         }
     }
 
-    private func texture<Content: View>(_ content: Content) -> SKTexture {
+    private func image<Content: View>(_ content: Content) -> CGImage {
         let renderer = ImageRenderer(content: content)
         renderer.scale = 2
         guard let image = renderer.cgImage else { preconditionFailure("Could not render the onboarding token") }
-        let texture = SKTexture(cgImage: image)
-        return texture
+        return image
     }
 }

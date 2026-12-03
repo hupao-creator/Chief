@@ -470,7 +470,7 @@ public struct ThreadConversation: View {
         GeometryReader { _ in
             NativeReadingPageStack(open: readingPage, identity: readingIdentity, motion: pageMotion,
                                    axis: .vertical,
-                                   direction: pageDirection,
+                                   direction: pageDirection, historyPageID: selectedPage?.id,
                                    onClose: finishClosingHistory) {
                 if hasMountedCurrentDocument || !readingPage || !entryRoute {
                     HarnessMessageTimeline(timelineKey: threadId, edgeHeadingVisit: edgeHeadingVisit,

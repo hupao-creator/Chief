@@ -157,10 +157,11 @@ private struct NativeCollectionPanelHost: ViewModifier {
         let open = presentation.owner != nil
         let interactive = open && presentation.readingMember == nil
         ZStack {
-            content
-                .opacity(presentation.parentVisible ? 1 : 0)
-                .animation(NativeReadingPageTiming.openingAnimation, value: presentation.parentVisible)
-                .allowsHitTesting(!open).disabled(open).accessibilityHidden(open)
+            NativeCollectionSurface(.overview, visible: presentation.parentVisible, interactive: !open) {
+                content.coordinateSpace(name: "workspace")
+                    .allowsHitTesting(!open).disabled(open).accessibilityHidden(open)
+            }
+            .allowsHitTesting(!open).accessibilityHidden(open)
             NativeReadingPageStack(open: open, identity: "collection-members", motion: presentation.motion,
                 stationaryParent: true, emphasizedOpening: true, panel: true, panelUsesGlass: true,
                 panelSource: { presentation.source }, threadPanelMotion: true,

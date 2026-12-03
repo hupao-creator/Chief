@@ -12,9 +12,7 @@ struct NativeOnboardingSurface: View {
     @State private var mapMotion = NativeMokuSettingsAnimationState()
     @State private var panelStep = NativeOnboardingStep.discovery
     @State private var presentedStep = NativeOnboardingStep.discovery
-    @State private var contentVisible = true
-    @State private var collapsed = false
-    @State private var panelVisible = true
+    @State private var stage = OnboardingPanelStage.form
     private let ink = NativePalette.settings.text.swiftUI
     private let secondary = NativePalette.settings.muted.swiftUI
     private var motion: Animation { .easeInOut(duration: 0.32) }
@@ -27,30 +25,11 @@ struct NativeOnboardingSurface: View {
             let fallback = NativeMokuCapsuleLayout.surface(in: NativeMokuCapsuleLayout.frame(
                 in: CGRect(origin: .zero, size: geometry.size), landing: true), expanded: true, height: 76, centered: true)
             let destination = scene.capsuleFrame.width > 0 ? scene.capsuleFrame : fallback
-            panel
-                .frame(width: panelSize.width, height: panelSize.height)
-                .opacity(contentVisible ? 1 : 0)
-                .frame(width: collapsed ? destination.width : panelSize.width,
-                       height: collapsed ? destination.height : panelSize.height)
-                // Once the form ink has retired, carry the capsule's material
-                // color through the contraction so the Dock can appear behind it.
-                .background {
-                    (collapsed ? Color(white: 0.10) : Color(nsColor: .windowBackgroundColor))
-                        .opacity(reduceTransparency || contrast == .increased ? 1 : 0.96)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius))
-                .overlay {
-                    RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius)
-                        .strokeBorder(.primary.opacity(0.12), lineWidth: 0.8)
-                        .opacity(collapsed ? 0 : 1)
-                }
-                .shadow(color: .black.opacity(0.13), radius: collapsed ? 13 : 30, y: collapsed ? 6 : 16)
-                .position(x: collapsed ? destination.midX : geometry.size.width / 2,
-                          y: collapsed ? destination.midY : geometry.size.height / 2)
-                .opacity(panelVisible ? 1 : 0)
+            NativeOnboardingPanel(panelSize: panelSize, destination: destination, stage: stage,
+                fillOpacity: reduceTransparency || contrast == .increased ? 1 : 0.96,
+                completed: handoffCompleted) { panel }
                 .allowsHitTesting(state.step != .landing)
                 .accessibilityHidden(state.step == .landing)
-                .animation(motion, value: panelSize)
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
@@ -62,7 +41,7 @@ struct NativeOnboardingSurface: View {
         .nativeSettingsTextEditing(onComposition: { state.settings.draft.composing = $0 }, onBlur: { state.settings.draft.flushText() })
         .onAppear { state.mounted = true; state.admitIfNeeded() }
         .onDisappear { state.mounted = false }
-        .task(id: state.step) { await transition() }
+        .onChange(of: state.step, initial: true) { _, step in transition(to: step) }
     }
 
     private func size(in viewport: CGSize) -> CGSize {
@@ -74,30 +53,33 @@ struct NativeOnboardingSurface: View {
             .first(where: { $0["id"] == panelStep.settingID.map(JSONValue.text) })?["value"]?["mode"] == .text("override") ? 740 : 640
         case .landing: height = 640
         }
-        return .init(width: min(680, viewport.width - 64), height: min(height, viewport.height - 136))
+        return .init(width: max(0, min(680, viewport.width - 64)), height: max(0, min(height, viewport.height - 136)))
     }
 
     private var panel: some View {
         let isBackgroundRole = panelStep == .tag || panelStep == .report
         let navigationTopInset: CGFloat = 8
         return VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                ForEach(NativeOnboardingStep.allCases, id: \.rawValue) { step in
-                    Capsule().fill(step.rawValue <= panelStep.rawValue ? ink : secondary.opacity(0.2))
-                        .frame(width: step == panelStep ? 32 : 20, height: 3)
-                }
-            }.frame(height: 28).padding(.top, 16).padding(.bottom, 10)
+            NativeOnboardingProgress(step: panelStep, active: ink, upcoming: secondary.opacity(0.2))
+                .frame(width: NativeOnboardingProgress.width, height: 3)
+                .frame(height: 28).padding(.top, 16).padding(.bottom, 10)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(locale.text("第 \(panelStep.rawValue + 1) 步，共 5 步", "Step \(panelStep.rawValue + 1) of 5"))
             GeometryReader { viewport in
                 // Balance the space below the picker with the insets above the buttons.
-                ScrollViewReader { scroll in
-                    scrollContent(minHeight: isBackgroundRole ? viewport.size.height : nil,
-                                  bottomInset: isBackgroundRole
-                                    ? NativeApplicationBackgroundEditor.agentPickerBottomInset - navigationTopInset : 20)
-                        .onPreferenceChange(NativeSettingsEditableModelAnchor.self) { id in
-                            guard let id, let role = panelStep.settingID, id.hasPrefix(role + ".") else { return }
-                            scroll.scrollTo(id)
-                        }
+                let step = panelStep
+                NativeOnboardingPages(step: step, travel: 10, completed: { page in
+                    if state.step == page { presentedStep = page }
+                }) {
+                    ScrollViewReader { scroll in
+                        scrollContent(step: step, minHeight: isBackgroundRole ? viewport.size.height : nil,
+                                      bottomInset: isBackgroundRole
+                                        ? NativeApplicationBackgroundEditor.agentPickerBottomInset - navigationTopInset : 20)
+                            .onPreferenceChange(NativeSettingsEditableModelAnchor.self) { id in
+                                guard let id, let role = step.settingID, id.hasPrefix(role + ".") else { return }
+                                scroll.scrollTo(id)
+                            }
+                    }
                 }
             }
             HStack {
@@ -128,7 +110,7 @@ struct NativeOnboardingSurface: View {
         }.foregroundStyle(ink)
     }
 
-    private func scrollContent(minHeight: CGFloat?, bottomInset: CGFloat) -> some View {
+    private func scrollContent(step: NativeOnboardingStep, minHeight: CGFloat?, bottomInset: CGFloat) -> some View {
         ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
@@ -142,17 +124,18 @@ struct NativeOnboardingSurface: View {
                                 }
                             }.buttonStyle(.borderless))).padding(.bottom, 12)
                     }
-                    if state.admitted && panelStep == .discovery { discovery.padding(.top, 22) }
+                    if state.admitted && step == .discovery { discovery.padding(.top, 22) }
                     else if state.admitted {
-                        NativeRoleConfigurationPanel(role: panelStep == .moku ? .moku : panelStep == .tag ? .tag : .report,
+                        NativeRoleConfigurationPanel(role: step == .moku ? .moku : step == .tag ? .tag : .report,
                             harnesses: state.installed.filter { harness in
-                                panelStep.settingID.map { state.settings.supports(harness, role: .application(JSONText($0))) } ?? true
+                                step.settingID.map { state.settings.supports(harness, role: .application(JSONText($0))) } ?? true
                             }, locale: locale, showsHeading: true) {
-                            configurationForStep(panelStep).disabled(state.busy)
+                            configurationForStep(step).disabled(state.busy)
                         }
                     }
                 }
-                .id(panelStep).transition(.opacity.combined(with: .offset(y: 10)))
+                .id(step)
+                .disabled(!pageReady || step != state.step)
                 .allowsHitTesting(pageReady)
                 .accessibilityHidden(!pageReady)
                 .frame(maxWidth: 560).padding(.horizontal, 30).padding(.bottom, bottomInset)
@@ -247,14 +230,14 @@ struct NativeOnboardingSurface: View {
     }
 
     private func configurationForStep(_ step: NativeOnboardingStep) -> some View {
-        configuration.environment(\.nativeSettingsReadiness, state.editors[step])
+        configuration(for: step).environment(\.nativeSettingsReadiness, state.editors[step])
     }
 
-    @ViewBuilder private var configuration: some View {
-        if panelStep == .moku {
+    @ViewBuilder private func configuration(for step: NativeOnboardingStep) -> some View {
+        if step == .moku {
             NativeMokuSettings(model: state.settings, harnesses: state.installed, locale: locale, focusRequest: 0, motion: mapMotion,
                 harnessSettings: { $0.editor(in: state.workspace) })
-        } else if let id = panelStep.settingID, let section = applicationSections.first(where: { $0.id == id }) {
+        } else if let id = step.settingID, let section = applicationSections.first(where: { $0.id == id }) {
             section.content(state.settings.applicationValueBinding(id))
                 .environment(\.nativeSettingsInteractionScope, id)
         } else {
@@ -268,47 +251,44 @@ struct NativeOnboardingSurface: View {
             catch { state.error = error.localizedDescription } }
     }
 
-    @MainActor private func transition() async {
-        let destination = state.step
-        guard destination == .landing else {
-            guard panelStep != destination else { return }
-            await animate(motion) { panelStep = destination }
-            guard !Task.isCancelled, state.step == destination else { return }
-            presentedStep = destination
-            return
-        }
+    private func transition(to step: NativeOnboardingStep) {
+        if step == .landing { beginLandingHandoff() }
+        else { panelStep = step }
+    }
 
+    private func beginLandingHandoff() {
+        guard stage == .form else { return }
+        // Remounting after the final save retires the last form at its real size.
+        panelStep = .report
         // Prepare the hidden Dock while the form fades. Its actual geometry is
         // then available for the contraction to the existing composer seat.
         scene.disabled = !state.workspace.runtimeAvailable
         state.mountDock = true
         scene.setInputOpen(true)
         state.markHandoff(.fade)
-        await animate(.easeOut(duration: 0.14)) { contentVisible = false }
-        guard !Task.isCancelled else { return }
-        state.markHandoff(.contract)
-        await animate(.timingCurve(0.22, 1, 0.36, 1, duration: 0.78)) { collapsed = true }
-        guard !Task.isCancelled else { return }
-        // The Dock appears at full opacity behind the still-opaque panel, so
-        // fading the panel never exposes the light workspace between them.
-        state.markHandoff(.reveal)
-        state.dockVisible = true
-        let revealDuration = 0.18
-        if scene.windowVisible {
-            scene.dockCharacter?.scheduleOnboardingBlink(at: .now.addingTimeInterval(revealDuration))
-        }
-        await animate(.easeInOut(duration: revealDuration)) { panelVisible = false }
-        guard !Task.isCancelled else { return }
-        state.markHandoff(.finished)
-        state.finishHandoff()
-        if scene.windowVisible && NSApp.isActive { scene.focusOpenComposer() }
+        stage = .fadingForm
     }
 
-    @MainActor private func animate(_ animation: Animation, _ updates: () -> Void) async {
-        await withCheckedContinuation { continuation in
-            // Ease curves reach their destination at logical completion.
-            // Descendant illustrations can keep animating after input opens.
-            withAnimation(animation, completionCriteria: .logicallyComplete, updates) { continuation.resume() }
+    private func handoffCompleted(_ completed: OnboardingPanelStage) {
+        guard state.step == .landing, stage == completed, state.mounted else { return }
+        switch completed {
+        case .form: break
+        case .fadingForm:
+            state.markHandoff(.contract)
+            stage = .contracting
+        case .contracting:
+            // The real editor is mounted at its measured seat behind the cover.
+            state.markHandoff(.reveal)
+            state.dockVisible = true
+            if scene.windowVisible {
+                scene.dockCharacter?.scheduleOnboardingBlink(at: .now.addingTimeInterval(OnboardingPanelStage.revealing.duration))
+            }
+            stage = .revealing
+        case .revealing:
+            state.markHandoff(.finished)
+            state.finishHandoff()
+            if scene.windowVisible && NSApp.isActive { scene.focusOpenComposer() }
         }
     }
+
 }

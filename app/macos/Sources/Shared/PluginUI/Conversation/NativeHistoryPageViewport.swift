@@ -1,4 +1,5 @@
 import AppKit
+import ChiefCore
 import QuartzCore
 import SwiftUI
 
@@ -13,6 +14,11 @@ struct HistoryPageTravel: Equatable {
 struct NativeHistoryPageViewport<Current: View, History: View>: View {
     let current: Current
     let history: History
+    let identity: JSONText
+    let document: JSONText
+    let acceptsHistory: Bool
+    let replacement: HistoryPageReplacement?
+    let onReplacement: (HistoryPageReplacement) -> Void
     let progress: CGFloat
     let direction: CGFloat
     let stationaryParent: Bool
@@ -23,39 +29,56 @@ struct NativeHistoryPageViewport<Current: View, History: View>: View {
     // The conversation rail consumes document margins and the outer reader consumes
     // content readiness. Forward both across the two native hosting boundaries.
     @State private var currentMargin: CGFloat?
-    @State private var historyMargin: CGFloat?
+    @State private var historyMargin: (id: JSONText, value: CGFloat?)?
     @State private var currentStatus = NativeReadingContentStatus()
-    @State private var historyStatus = NativeReadingContentStatus()
+    @State private var historyStatus: (id: JSONText, value: NativeReadingContentStatus)?
 
     var body: some View {
         HistoryPageHosts(current: current
             .onPreferenceChange(ThreadDocumentLeadingMargin.self) { currentMargin = $0 }
             .onPreferenceChange(NativeReadingContentStatusKey.self) { currentStatus = $0 },
-            history: history
-                .onPreferenceChange(ThreadDocumentLeadingMargin.self) { historyMargin = $0 }
-                .onPreferenceChange(NativeReadingContentStatusKey.self) { historyStatus = $0 },
+            history: history, identity: identity, document: document, acceptsHistory: acceptsHistory,
+            replacement: replacement, onReplacement: onReplacement,
             progress: progress, direction: direction, stationaryParent: stationaryParent,
-            open: open, travel: travel, onCompletion: onCompletion)
+            open: open, travel: travel, onCompletion: onCompletion,
+            onHistoryMargin: { historyMargin = (identity, $0) },
+            onHistoryStatus: { historyStatus = (identity, $0) })
             .preference(key: ThreadDocumentLeadingMargin.self,
-                        value: [currentMargin, open ? historyMargin : nil].compactMap { $0 }.min())
-            .preference(key: NativeReadingContentStatusKey.self, value: open ? historyStatus : currentStatus)
+                        value: [currentMargin, open && historyMargin?.id == identity ? historyMargin?.value : nil]
+                            .compactMap { $0 }.min())
+            .preference(key: NativeReadingContentStatusKey.self, value: open
+                ? (historyStatus?.id == identity ? historyStatus?.value : nil) ?? .init()
+                : currentStatus)
     }
 }
 
 private struct HistoryPageHosts<Current: View, History: View>: NSViewRepresentable {
     let current: Current
     let history: History
+    let identity: JSONText
+    let document: JSONText
+    let acceptsHistory: Bool
+    let replacement: HistoryPageReplacement?
+    let onReplacement: (HistoryPageReplacement) -> Void
     let progress: CGFloat
     let direction: CGFloat
     let stationaryParent: Bool
     let open: Bool
     let travel: HistoryPageTravel?
     let onCompletion: (HistoryPageTravel) -> Void
+    let onHistoryMargin: (CGFloat?) -> Void
+    let onHistoryStatus: (NativeReadingContentStatus) -> Void
 
     func makeNSView(context: Context) -> HistoryPageHostView { HistoryPageHostView() }
     func updateNSView(_ view: HistoryPageHostView, context: Context) {
-        view.current.page.content = AnyView(current.environment(\.self, context.environment))
-        view.history.page.content = AnyView(history.environment(\.self, context.environment))
+        view.current.show(AnyView(current.environment(\.self, context.environment)))
+        // SwiftUI may deliver the new identity before its onChange has retired
+        // the old navigation command. Keep the old mounted page until admission.
+        if acceptsHistory {
+            view.history.show(open ? identity : nil, document: document, content: history, environment: context.environment,
+                              replacement: replacement, onCompletion: onReplacement,
+                              onMargin: onHistoryMargin, onStatus: onHistoryStatus)
+        }
         view.configure(progress: progress, direction: direction, stationaryParent: stationaryParent,
                        open: open, travel: travel, onCompletion: onCompletion)
     }
@@ -74,8 +97,8 @@ private struct HostedHistoryContent: View {
     var body: some View { page.content }
 }
 
-private final class HistoryPageSeat: NSView {
-    let page = HistoryPageContent()
+class HistoryPageSeat: NSView {
+    private let page = HistoryPageContent()
     private lazy var host = NSHostingView(rootView: HostedHistoryContent(page: page))
     override var isFlipped: Bool { true }
     override init(frame: NSRect) {
@@ -86,12 +109,13 @@ private final class HistoryPageSeat: NSView {
         addSubview(host)
     }
     required init?(coder: NSCoder) { nil }
+    func show(_ content: AnyView) { page.content = content }
     override func layout() { super.layout(); host.frame = bounds }
 }
 
 private final class HistoryPageHostView: NSView {
     let current = HistoryPageSeat()
-    let history = HistoryPageSeat()
+    let history = NativeHistoryReplacementViewport()
     private var progress: CGFloat = 0
     private var direction: CGFloat = 1
     private var stationaryParent = false
@@ -173,19 +197,21 @@ private final class HistoryPageHostView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard travel == nil else { return nil }
-        let seat = open ? history : current
+        guard travel == nil, !history.replacing else { return nil }
+        let seat: NSView = open ? history : current
         return seat.hitTest(convert(point, from: superview))
     }
 
     override func accessibilityChildren() -> [Any]? {
-        travel == nil ? [open ? history : current] : []
+        guard travel == nil, !history.replacing else { return [] }
+        return open ? [history] : [current]
     }
 
     func retire() {
         travel = nil
         submitted = nil
         onCompletion = nil
+        history.retire()
         current.layer?.removeAnimation(forKey: animationKey)
         history.layer?.removeAnimation(forKey: animationKey)
     }

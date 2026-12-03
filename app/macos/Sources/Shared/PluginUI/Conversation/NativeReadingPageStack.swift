@@ -56,7 +56,6 @@ public final class NativeReadingPageMotion {
         parentTravel = ParentTravel(start: start, duration: duration, from: from,
                                     returning: returning, emphasized: emphasized)
     }
-    fileprivate var replacementDirection: CGFloat = 1
     @ObservationIgnored fileprivate var closeAction: (() -> Void)?
     @ObservationIgnored fileprivate var cancelAction: ((Bool) -> Void)?
     public init() { Self.registry.removeAll { $0.value == nil }; Self.registry.append(WeakMotion(self)) }
@@ -87,6 +86,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
     public var duration: TimeInterval
     public var axis: Axis
     public var direction: CGFloat
+    private let historyPageID: JSONText?
     public var onClose: () -> Void
     public var onParentPresentationChange: ((Bool) -> Void)?
     public var prepareParent: (() async -> Void)?
@@ -104,6 +104,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
     @Environment(\.nativeReadingEntranceReady) private var parentEntranceReady
     @State private var progress = 0.0
     @State private var historyTravel: HistoryPageTravel?
+    @State private var historyReplacement: HistoryPageReplacement?
     @State private var panelTransition: NativeReadingPanelTransition?
     @State private var panelContentReady = false
     @State private var panelReaderPreloading = false
@@ -123,7 +124,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
                 requiresPanelSource: Bool = false,
                 duration: TimeInterval = NativeReadingPageTiming.duration,
                 axis: Axis = .horizontal,
-                direction: CGFloat = 1,
+                direction: CGFloat = 1, historyPageID: JSONText? = nil,
                 onParentPresentationChange: ((Bool) -> Void)? = nil,
                 prepareParent: (() async -> Void)? = nil,
                 onPanelOutsideClick: (() -> Void)? = nil,
@@ -141,6 +142,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
         self.threadPanelMotion = threadPanelMotion
         self.axis = axis
         self.direction = direction
+        self.historyPageID = historyPageID
         self.onParentPresentationChange = onParentPresentationChange; self.prepareParent = prepareParent
         self.onPanelOutsideClick = onPanelOutsideClick
         self.onClose = onClose; self.parent = parent(); self.front = front()
@@ -161,7 +163,11 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
                         .allowsHitTesting(!open && enabled)
                         .disabled(open && progress == 1 && !openingOrClosing)
                         .accessibilityHidden(open),
-                        history: historyPage(height: bounds.size.height),
+                        history: front
+                            .environment(\.nativeReadingEntranceReady, parentEntranceReady && !motion.active),
+                        identity: identity, document: historyPageID ?? identity,
+                        acceptsHistory: mountedIdentity == nil || mountedIdentity == identity || !open,
+                        replacement: historyReplacement, onReplacement: finishHistoryReplacement,
                         progress: progress, direction: direction, stationaryParent: stationaryParent,
                         open: open, travel: historyTravel, onCompletion: finishHistoryTravel)
                 } else {
@@ -204,15 +210,15 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             bindActions()
             if open && mountedIdentity != identity {
                 settle()
-                if axis == .vertical && direction != 0 && enabled { trackReplacement() }
+                if axis == .vertical && !panel && direction != 0 && enabled && scenePhase == .active {
+                    motion.phase = .replacing
+                    historyReplacement = HistoryPageReplacement(generation: generation, direction: direction, duration: duration)
+                }
             }
             mountedIdentity = identity
         }
         .onChange(of: scenePhase) { _, value in if value != .active { settle(finishingClose: true) } }
-        .onChange(of: direction, initial: true) { _, value in
-            motion.replacementDirection = value
-            bindActions()
-        }
+        .onChange(of: direction, initial: true) { _, _ in bindActions() }
         .onChange(of: enabled) { _, value in
             bindActions()
             if !value { settle() }
@@ -292,26 +298,6 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
         }
     }
 
-    @ViewBuilder private func historyPage(height: CGFloat) -> some View {
-        if open {
-            ZStack {
-                ForEach([identity], id: \.self) { _ in
-                    front
-                        .environment(\.nativeReadingEntranceReady, parentEntranceReady && !motion.active)
-                        .transition(.asymmetric(
-                            insertion: .modifier(
-                                active: ReadingPageReplacementOffset(travel: height, motion: motion),
-                                identity: ReadingPageReplacementOffset(travel: 0, motion: motion)),
-                            removal: .modifier(
-                                active: ReadingPageReplacementOffset(travel: -height, motion: motion),
-                                identity: ReadingPageReplacementOffset(travel: 0, motion: motion))))
-                }
-            }
-            .animation(direction != 0 ? curve : nil, value: identity)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
     private func bindActions() {
         motion.closeAction = { requestClose() }
         motion.cancelAction = { settle(finishingClose: $0, cancelReturn: true) }
@@ -374,6 +360,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             }
             panelTransition = nil
             historyTravel = nil
+            historyReplacement = nil
             panelContentReady = open
             panelReaderPreloading = false
             reportReturnStartedAt = nil
@@ -392,15 +379,10 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
 
     private var curve: Animation { .timingCurve(0.42, 0, 0.58, 1, duration: duration) }
 
-    private func trackReplacement() {
-        motion.phase = .replacing
-        let token = generation
-        animationTask = Task { @MainActor in
-            do { try await Task.sleep(for: .seconds(duration + 2.0 / 60)) } catch { return }
-            guard generation == token else { return }
-            motion.phase = .idle
-            animationTask = nil
-        }
+    private func finishHistoryReplacement(_ replacement: HistoryPageReplacement) {
+        guard historyReplacement == replacement, generation == replacement.generation else { return }
+        historyReplacement = nil
+        motion.phase = .idle
     }
 
     private func preloadPanelReader(_ token: Int) {
@@ -467,6 +449,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             return
         }
         if axis == .vertical {
+            historyReplacement = nil
             animationTask?.cancel(); animationTask = nil
             generation += 1
             historyTravel = HistoryPageTravel(generation: generation, closing: closing,
@@ -520,20 +503,6 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
                 if closing { onClose() }
             }
         }
-    }
-}
-
-/// A departing view retains its insertion-time transition. Read the live
-/// direction so reversing TOC order does not send both pages to the same edge.
-private struct ReadingPageReplacementOffset: ViewModifier, @MainActor Animatable {
-    var travel: CGFloat
-    let motion: NativeReadingPageMotion
-    var animatableData: CGFloat {
-        get { travel }
-        set { travel = newValue }
-    }
-    func body(content: Content) -> some View {
-        content.offset(y: travel * motion.replacementDirection)
     }
 }
 

@@ -22,13 +22,9 @@ import AppKit
                            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
                            pressure: type == .leftMouseDown ? 1 : 0)!
     }
-    let up = event(.leftMouseUp)
-    NSApp.postEvent(up, atStart: true)
+    // Keep this release paired with its press when the next chip is clicked.
     window.sendEvent(event(.leftMouseDown))
-    if NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false) === up {
-        _ = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true)
-        window.sendEvent(up)
-    }
+    window.sendEvent(event(.leftMouseUp))
 }
 
 @MainActor private func sendBracket(_ bracket: String, in window: NSWindow) throws {

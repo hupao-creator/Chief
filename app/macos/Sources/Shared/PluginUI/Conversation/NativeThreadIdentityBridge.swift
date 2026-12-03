@@ -392,9 +392,7 @@ public struct NativeThreadPreparedReader<Content: View>: View {
                     // Reuse the layout-commit gate so the transparent pose is
                     // rendered before admission, including warm reader opens.
                     NativeReadingEntranceStage(enabled: !preparing && bodyLayoutReady && contentReady && !revealed) {
-                        withAnimation(scenePhase == .active ? .easeOut(duration: 0.2) : nil) {
-                            revealed = true
-                        }
+                        revealed = true
                     }
                 }
                 .transaction { transaction in

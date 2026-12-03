@@ -167,7 +167,9 @@ suppression during selected-execution handoff.
 List state uses a 3:7 Sidecard-to-Report ratio; exact execution detail uses 5:5,
 subject to shared width/stacking constraints. HTML stays mounted, anchored left,
 and its viewport follows the Core Animation shell bounds through a display link
-while the column is moving. Closing the Report freezes the current viewport
+while the column is moving. The retained document reflows at intermediate sizes;
+pointer hits and an active text-selection drag use the shell at event time.
+Closing the Report freezes the current viewport
 and the Sidecard aperture together. A selected execution waits for
 scoped content and Markdown readiness, then fades one retained host over 200ms.
 Hidden controls/accessibility cannot act. Streaming/retry does not replay the
@@ -190,8 +192,9 @@ The Report document stays mounted and Back returns to the related list.
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
-the current excerpt sources, with a progress indicator while preparation is
-pending. Back reuses ready text even when the list rows remount. Preparation is
+the first related-list result and its current excerpt sources, with a progress
+indicator during preparation. Its first display uses a 200ms Core Animation
+opacity track. Back reuses ready text even when the list rows remount. Preparation is
 cancellable on source changes, folding, coverage and exit. Unchanged source text
 is reused within the visit, and a source with no eligible excerpt needs no parse.
 

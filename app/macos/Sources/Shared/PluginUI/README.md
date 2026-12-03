@@ -41,8 +41,10 @@ workspace’s shared Report transition. Back reveals the same grid and resumes
 its controls. Callers refresh the contents when member facts change and retain
 their own selection, playback and
 data lifetimes.
-The collection parent remains mounted for those updates while drawing, input and
-accessibility are suppressed. The shared compositor's auxiliary lane stays
+The collection parent remains mounted for those updates. Core Animation fades
+the live Overview and Dock carriers over 420ms while the panel owns input and
+accessibility. A return redirects each carrier from its current presentation
+opacity. The shared compositor's auxiliary lane stays
 outside the collection's regular Liquid Glass panel. The compositor carries
 the glass through opening and return and uses an opaque reading fill with
 Reduce Transparency. Close floats over the panel and
@@ -183,8 +185,11 @@ its environment comes from the enclosing SwiftUI surface and its layout width
 stays at the destination width throughout return travel. Reversal samples native
 presentation layers, and generation-fenced completion cannot admit or close a
 replacement route. Resize, cancellation and inactive scenes
-settle through the reading stack's existing ownership. Conversation history opens and returns on native carriers. History-to-history
-replacement uses its SwiftUI identity transition and completion timer. Horizontal
+settle through the reading stack's existing ownership. Conversation history opens and returns on native carriers.
+When one historical execution replaces another, the [replacement viewport](Conversation/NativeHistoryReplacementViewport.swift)
+retains both documents and slides them vertically on separate layers. A reversal
+starts at their displayed positions. Only the destination can report readiness
+or receive input on arrival. Horizontal
 non-panel navigation samples its shared progress on display callbacks. Returning refreshes the retained Overview
 before starting a settled panel's close.
 
@@ -207,8 +212,9 @@ reader visit, so streaming, retries and history changes do not replay the fade.
 The timeline toolbar (including title, emoji and header controls), history rail
 and scroll container stay visible; the title/emoji handoff never fades again.
 The transparent preparation frame excludes hit testing and accessibility.
-The fade changes only opacity and preserves layout and scroll ownership. Inactive scenes settle the fade
-immediately while preserving readiness rules. See the
+A Core Animation opacity mask reveals the mounted rows. Their scroll anchors,
+layout, focus and reading preferences stay in the timeline. Inactive scenes
+settle the fade immediately while preserving readiness rules. See the
 [reading choreography](../../../../../design/reading.md)
 for lifecycle and readiness details.
 
@@ -329,6 +335,7 @@ tall at full extension. It shares the Thread heading’s fixed 44-point emoji
 and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
 a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
 paints the strip over the document and Close button.
+The strip follows each claimed outward delta directly. On release, Core Animation carries the mounted strip past its edge over 160 ms. A new pull immediately takes over at its own measured distance.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
 contact. After 144 points of accumulated outward travel the strip offers
@@ -454,9 +461,12 @@ keeps their position as a reply finishes. The jump button appears at a bottom
 distance of 64 pt or more when the live reader allows it. Explicit reading scroll
 controls take ownership of the offset. Returning to the running document or
 choosing “Jump to latest” enables following again. Ordinary following and initial
-positioning are immediate. The explicit jump animates to a fixed offset and then
-aligns to the current bottom to include any growth during the animation. A new
-manual scroll takes ownership. Hiding the reader invalidates the old completion.
+positioning are immediate. The explicit jump uses the native clip view’s Core
+Animation bounds-origin animator for 350 ms. The glass button fades while the
+clip view moves to its fixed destination. AppKit retains scroll geometry, text
+layout and selection. Completion aligns to the current bottom to include any
+growth during the jump. A new manual scroll takes ownership at the displayed
+offset. Hiding the reader invalidates the old completion.
 Explicit reading visits retain position ownership while their anchors
 resolve, including when an inline historical execution stops pausing follow.
 Generic execution changes cannot supersede that visit. This does not change
@@ -609,8 +619,12 @@ identity and OpenCode child-session input stay hidden; Claude's unscoped inherit
 transcript has no per-execution prompt index and is not guessed into follow-ups.
 The window supplies locally captured input to the same transcript layout in
 ordinary Agent and Report execution readers. The command-derived occurrence
-ID joins the local and retained occurrences. The [live steer entrance](../../../../../design/reading.md#content-and-execution-identity) uses the local capture time to preserve visual progress across receipt and content updates. The normal
-composer retains ownership of pending/error/unknown command receipts.
+ID joins the local and retained occurrences. The [live steer entrance](../../../../../design/reading.md#content-and-execution-identity)
+reserves the measured height and submits the 18 pt travel and opacity to Core
+Animation at the local capture time. A remounted row resumes that same 420 ms
+interval. Expanding or collapsing selects the new content at its measured height
+and crossfades the row for 180 ms. The normal composer owns pending, error and
+unknown command receipts.
 
 [ThreadDetailFrame.swift](Conversation/ThreadDetailFrame.swift) and shared typography retain reading insets and the centered column. [NativeReadingPageStack.swift](Conversation/NativeReadingPageStack.swift) owns retained page transitions, with host navigation described [here](../../Host/WindowNavigation/README.md).
 
@@ -1033,11 +1047,10 @@ Harnesses remain responsible for available options and dependent selections.
 ## Motion and materials
 
 The timeline’s “Jump to latest” button uses the same native regular interactive
-Liquid Glass as other floating actions, with a downward arrow and a six-point
-rounded shape. The package requires macOS 26, so no older-system fallback
-is needed. SwiftUI owns light/dark appearance and accessibility material
-adaptation; the button keeps its localized accessibility label and help, native button semantics and
-`jumpLatest` reading action, with no change to following or scroll behavior.
+Liquid Glass as other floating actions, with a downward arrow in a 42-point
+circle. SwiftUI owns appearance and material adaptation. The button exposes its
+localized accessibility label and help, native button semantics and the
+`jumpLatest` reading action. Reduce Motion positions the document immediately.
 
 [Thread-card numbers](Cards/ThreadCardMetrics.swift) retain positional cells from
 right to left while usage changes. Changed digits enter from above and retire
@@ -1091,22 +1104,23 @@ parsed preview; partial windows, rewrites, message replacement and transport-win
 shifts keep the ordinary preview path. Each resumed buffer has a new session so
 an obsolete reveal or hold cannot install a prior presentation.
 
-The 280ms ink reveal uses the built-in offset effect to translate its two
-`ThreadCardInkMask` gradient masks. The Report collection reuses that mask with
-its own shared 460ms cover progress and mirrors it for backward paging; excerpt
-buffer ownership, 280ms timing and its fixed reveal direction are unchanged.
-The mask view itself does not interpolate progress, removing
-that cause of per-frame body evaluation. Buffer advancement, reveal
-ownership, disabled-animation resets and the 800ms hold remain leaf-owned.
-Each new reveal key replaces only its two stateless visual layers, retiring
-the previous offset animation's presentation before the incoming mask starts
-at zero. The excerpt owner, buffer and tasks remain mounted; appends within
-the same window and local width changes retain the current visual identity.
+The 280ms excerpt reveal moves two Core Animation gradient masks over the
+actual previous and incoming text. Both receive the settled text’s height
+proposal, truncation and raster tier. The Report collection uses the same
+gradient profile on its 460ms cover exchange and mirrors it for backward
+paging. The excerpt keeps its buffer and hold schedule across the reveal.
+Appends to the current window and width changes use the same animation clock.
 
-One title transition consumes the latest pending value at each completed beat;
-new titles do not cancel its wait, so sustained updates cannot starve display. Hiding, backgrounding or detaching cancels that owner and settles the latest title. Cancelling an active transition replaces only its stateless animated text leaf,
-so an in-flight fade-in is retired even when its model phase is already settled;
-the transition owner and card keep their identity. Text updates continue while card decorations are paused. The [motion contract](../../../../../design/motion.md)
+The title exchanges two text layers in 150ms beats. Core Animation schedules
+their opacity, 4pt travel and 2pt blur on a common clock. The outgoing beat can
+accept a newer incoming title. Updates during the incoming beat wait for the
+next exchange. Hiding, backgrounding or detaching settles the latest title.
+The card keeps its own accessibility label and text layout throughout the exchange.
+
+Standard card extensions keep their controls mounted through a 220ms layer fade
+and 16pt entrance from the adjoining cell edge. Retiring cells release input
+and accessibility immediately. Reappearing cells redirect the same carrier from
+its current presentation. The [motion contract](../../../../../design/motion.md)
 describes Collection member opening and card removal. Native framework defaults
 and external Report HTML/CSS remain renderer-owned.
 
@@ -1569,8 +1583,10 @@ Window resize and divider drag fit the panes directly.
 The fold and the main column share a 380ms cubic Bézier `(0.22, 1, 0.36, 1)`.
 The [Agent main shell](Conversation/NativeSidecardMainSurface.swift) animates
 its bounds and the retained document’s horizontal center. The Report shell
-animates its bounds and fits the live WebKit viewport to its displayed width
-on each frame of column travel. The Agent native-content gate uses the same
+animates its bounds. A display link fits the retained WebKit viewport to the
+shell track for the upcoming frame during column travel, so responsive CSS
+reevaluates at intermediate widths. A pointer hit, captured drag or mouse-up
+synchronizes the live layout to the event-time shell before dispatch. The Agent native-content gate uses the same
 duration. See the [reading layout contract](../../../../../design/reading.md).
 
 Report’s linked Browser opens from its launcher and fades in place on dismissal.

@@ -52,6 +52,25 @@ struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
     static func dismantleNSView(_ view: MokuHorizontalTravelView, coordinator: ()) { view.retire() }
 }
 
+extension View {
+    func nativeCollectionDockVisibility(parentVisible: Bool, reading: Bool) -> some View {
+        background {
+            NativeCollectionDockVisibility(parentVisible: parentVisible, reading: reading)
+                .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+private struct NativeCollectionDockVisibility: NSViewRepresentable {
+    let parentVisible: Bool
+    let reading: Bool
+    @Environment(\.nativeMokuHorizontalTravel) private var handle
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        handle?.view?.configureCollectionVisibility(parentVisible: parentVisible, reading: reading)
+    }
+}
+
 struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     let destination: NativeMokuHorizontalDestination
     let hitRects: [CGRect]
@@ -72,6 +91,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var hosting: NSHostingView<MokuHorizontalContent>?
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
+    private var collectionParentVisible: Bool?
     let material = NativeMokuBarMaterial()
     private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material, travel: handle)
     private(set) lazy var settingsReveal = NativeSettingsReveal(material: material)
@@ -125,6 +145,21 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private func placeSurface() {
         let frame = bounds.offsetBy(dx: destination?.offset ?? 0, dy: heldLift)
         if surface.frame != frame { surface.frame = frame }
+    }
+
+    func configureCollectionVisibility(parentVisible: Bool, reading: Bool) {
+        guard let layer = surface.layer else { return }
+        // Entering a member reader immediately admits its Dock. Only the parent
+        // handoff itself owns a fade, on the surface that carries the live glass.
+        let animate = collectionParentVisible.map { $0 != parentVisible } ?? false
+        collectionParentVisible = parentVisible
+        NativeCollectionAppearance.overview.setVisible(parentVisible || reading, on: layer,
+            animated: animate && window != nil)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { surface.layer?.removeAnimation(forKey: "collection.opacity") }
     }
 
     func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState, openingFrom departure: NativeSettingsSeat.Pose?) {

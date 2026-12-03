@@ -80,6 +80,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
     private var column: NativeReportColumn?
     private var targetSize = CGSize.zero
     private var displayLink: CADisplayLink?
+    private let pointer = NativeSidecardPointerTracking()
     private var splitVisit = 0
     private let splitKey = "report.document.split"
     private weak var dividerEdge: NativeSidecardDividerEdge?
@@ -196,14 +197,24 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         let link = self.displayLink(target: self, selector: #selector(fitDocument(_:)))
         displayLink = link
         link.add(to: .main, forMode: .common)
+        pointer.start(in: self) { [weak self] in
+            guard let self else { return }
+            fitViewport(to: displayedSize(), forInput: true)
+        }
     }
 
     @objc private func fitDocument(_ link: CADisplayLink) {
         guard link === displayLink else { return }
-        let size = displayedSize()
-        guard host.frame.size != size else { return }
+        fitViewport(to: displayedSize(at: link.targetTimestamp))
+    }
+
+    private func fitViewport(to size: CGSize, forInput: Bool = false) {
+        guard displayLink != nil else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        host.setFrameSize(size)
+        if host.frame.size != size { host.setFrameSize(size) }
+        // WebKit may already own the drag. Its selection and mouse-up need the
+        // current event's coordinates before the next display-link callback.
+        if forInput { host.layoutSubtreeIfNeeded() }
         CATransaction.commit()
     }
 
@@ -226,6 +237,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         splitVisit += 1
         displayLink?.invalidate()
         displayLink = nil
+        pointer.stop()
     }
 
     override func viewDidMoveToWindow() {
@@ -272,11 +284,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         guard path.contains(local) else { return nil }
         // The shell's model bounds already have the target width. Dispatch through
         // the live viewport directly so that AppKit can hit its still-visible edge.
-        if displayLink != nil && host.frame.size != size {
-            CATransaction.begin(); CATransaction.setDisableActions(true)
-            host.setFrameSize(size)
-            CATransaction.commit()
-        }
+        fitViewport(to: size, forInput: true)
         return host.hitTest(document.convert(local, from: self)) ?? self
     }
     override func accessibilityChildren() -> [Any]? {

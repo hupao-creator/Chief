@@ -8,8 +8,9 @@ both interface languages, including their Accessibility labels.
 [Settings](../Settings/README.md) occupies the resident Dock throughout an
 open or returning visit. The [native reveal](../Settings/NativeSettingsReveal.swift)
 moves the shell aperture, material, resident face and fitted page on the
-same compositor spring. SwiftUI owns the underlying Overview blur and the
-form's own controls. Closing keeps the live form until the return completes.
+same compositor spring. The [settings backdrop](../Settings/NativeSettingsBackdrop.swift)
+blurs and shades the live Overview on its own layer. The form retains its
+SwiftUI controls until the return completes.
 
 Chief communicates through the Dock. Historical tool records stay in the audit. Current recognized operations drive the Bar. Talk links open ordinary Agent executions or the associated Super Thread. The current Chief Thread and retained coordinator sessions are unavailable as workspace readers.
 

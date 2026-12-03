@@ -43,7 +43,7 @@ import SwiftUI
     private var settledSequence = 0
     private var sequence = 0
     private var hostID: String?
-    private var visible = true
+    private(set) var visible = true
     private var hadDispatchTargets = false
     @ObservationIgnored private var handoffTask: Task<Void, Never>?
     @ObservationIgnored private var quietTask: Task<Void, Never>?
@@ -142,17 +142,6 @@ import SwiftUI
         if ready && !pendingFeedback && visible {
             if idleStartedAt == nil { idleStartedAt = Self.now }
         } else { idleStartedAt = nil }
-    }
-}
-
-struct NativeMokuSettingsTransform: ViewModifier {
-    let pose: NativeMokuSettingsMotion.Transform
-    var scale: CGFloat = 1.7
-    var anchor = UnitPoint(x: 0.5, y: 0.8)
-    func body(content: Content) -> some View {
-        content.scaleEffect(x: pose.scaleX, y: pose.scaleY, anchor: anchor)
-            .rotationEffect(.degrees(pose.rotationDegrees), anchor: anchor)
-            .offset(x: pose.x * scale, y: pose.y * scale)
     }
 }
 

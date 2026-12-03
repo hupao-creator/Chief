@@ -10,7 +10,7 @@ public extension Scene {
     }
 }
 
-private struct OverviewWallpaperPreference: PreferenceKey {
+struct OverviewWallpaperPreference: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }

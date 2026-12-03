@@ -2,6 +2,7 @@ import AppKit
 import ChiefCore
 import ChiefPluginAPI
 import ChiefPluginUI
+import QuartzCore
 import SwiftUI
 
 struct NativeReportCollection: View {
@@ -14,7 +15,6 @@ struct NativeReportCollection: View {
     @Environment(\.collectionReadingSource) private var readingSource
     @State private var selection: ApplicationThreadRef
     @State private var currentMembers: Set<ApplicationThreadRef>
-    @State private var direction = 1
     @State private var interacting = false
     @State private var hovered = false
     @State private var showingMembers = false
@@ -25,9 +25,8 @@ struct NativeReportCollection: View {
     @State private var trackingMenus: Set<ObjectIdentifier> = []
     @FocusState private var focusedControl: Control?
     @AccessibilityFocusState private var accessibilityFocusedControl: Control?
-    @State private var outgoingID: ApplicationThreadRef?
-    @State private var progress = 1.0
-    @State private var motionEpoch = UUID()
+    @State private var turn: NativeReportCarouselTurn?
+    private var outgoingID: ApplicationThreadRef? { turn?.outgoing }
     @State private var readyCovers: Set<CoverIdentity> = []
     @State private var playbackStarted: CoverIdentity?
     @Environment(\.threadCardAnimationVisibility) private var visibility
@@ -86,13 +85,10 @@ struct NativeReportCollection: View {
         // Native menus can retain old View/action values across a collection update;
         // read membership through State so those actions see the latest admission.
         guard active, outgoingID == nil, currentMembers.contains(id), id != selected else { return }
-        self.direction = direction
-        // Cover and ink retain the old identity on one shared clock.
+        // The old and new live pages remain mounted until the compositor finishes.
         var transaction = Transaction(); transaction.disablesAnimations = true
         withTransaction(transaction) {
-            outgoingID = selected
-            progress = 0
-            motionEpoch = UUID()
+            turn = NativeReportCarouselTurn(outgoing: selected, direction: direction, duration: 0.46 * (slow ? 3 : 1))
             selection = id
         }
         onSelection(id)
@@ -107,15 +103,17 @@ struct NativeReportCollection: View {
                     // inherits these horizontal offsets or cover clipping bounds.
                     ZStack {
                         ForEach(rendered, id: \.entry.ref) { member in
-                            cover(member)
+                            let incoming = member.entry.ref == selected
+                            let visible = incoming || member.entry.ref == outgoingID
+                            NativeReportCarouselPlane(part: .cover, turn: visible ? turn : nil, outgoing: !incoming,
+                                finished: { id in if incoming && turn?.id == id { turn = nil } }) {
+                                    cover(member)
+                                }
                                 .frame(width: geometry.size.width, height: coverHeight)
-                                .modifier(NativeReportCollectionCoverOffset(direction: Double(direction), incoming: member.entry.ref != outgoingID,
-                                    moving: outgoingID != nil, width: geometry.size.width, progress: progress))
-                                .opacity(member.entry.ref == selected || member.entry.ref == outgoingID ? 1 : 0)
+                                .opacity(visible ? 1 : 0)
                         }
                     }.frame(height: coverHeight).clipped().allowsHitTesting(false).accessibilityHidden(true)
-                    NativeReportCollectionBody(props: rendered, selected: selected, outgoingID: outgoingID,
-                        direction: direction, progress: progress, visualEpoch: motionEpoch, active: active,
+                    NativeReportCollectionBody(props: rendered, selected: selected, turn: turn, active: active,
                         allowsActions: { active && outgoingID == nil && $0 == selected }, openThread: openThread)
                         .frame(maxHeight: .infinity).clipped()
                 }
@@ -202,6 +200,14 @@ struct NativeReportCollection: View {
         }
         .background(NativeCollectionPanelAnchor(panelSource))
         .background {
+            if let preparing = turn, preparing.start == nil {
+                NativeReadingEntranceStage(enabled: true) {
+                    guard turn?.id == preparing.id, turn?.start == nil else { return }
+                    turn?.start = CACurrentMediaTime()
+                }.id(preparing.id)
+            }
+        }
+        .background {
             if let readingSource, selected == readingSource.member, outgoingID == nil {
                 NativeReadingEntranceStage(enabled: true, onReady: readingSource.onReady).id(readingSource.id)
             }
@@ -227,7 +233,7 @@ struct NativeReportCollection: View {
             guard let menu = notification.object as? NSMenu else { return }
             trackingMenus.remove(ObjectIdentifier(menu))
         }
-        .onDisappear { hovered = false; showingMembers = false; memberPresentation?.dismiss(owner: panelOwner); trackingMenus.removeAll() }
+        .onDisappear { hovered = false; showingMembers = false; memberPresentation?.dismiss(owner: panelOwner); trackingMenus.removeAll(); settle() }
         .onChange(of: returnMember, initial: true) { _, ref in restoreReturnMember(ref) }
         .onChange(of: readingSource?.id, initial: true) { _, _ in revealReadingSource() }
         .onChange(of: outgoingID) { _, outgoing in if outgoing == nil { revealReadingSource() } }
@@ -254,19 +260,6 @@ struct NativeReportCollection: View {
                 // its workspace panel is open. Only pause the carousel here.
                 hovered = false; settle()
             }
-        }
-        .task(id: motionEpoch) {
-            guard outgoingID != nil else { return }
-            do {
-                // Commit the initial pair of native pages before animating it.
-                try await Task.sleep(for: .milliseconds(20))
-                let epoch = motionEpoch
-                withAnimation(.easeInOut(duration: 0.46 * (slow ? 3 : 1)), completionCriteria: .removed) {
-                    progress = 1
-                } completion: {
-                    if motionEpoch == epoch { outgoingID = nil }
-                }
-            } catch { /* View identity owns and cancels this transition. */ }
         }
         .task(id: clockKey) {
             guard clockKey.playing else { return }
@@ -338,8 +331,8 @@ struct NativeReportCollection: View {
     private func settle() {
         var transaction = Transaction(); transaction.disablesAnimations = true
         withTransaction(transaction) {
-            outgoingID = nil; progress = 1; interacting = false
-            motionEpoch = UUID()
+            turn = nil
+            interacting = false
         }
     }
     @ViewBuilder private func cover(_ member: ApplicationThreadProps<NativeReportView>) -> some View {
@@ -376,52 +369,26 @@ struct NativeReportCollection: View {
 struct NativeReportCollectionBody: View {
     let props: [ApplicationThreadProps<NativeReportView>]
     let selected: ApplicationThreadRef
-    let outgoingID: ApplicationThreadRef?
-    let direction: Int
-    let progress: Double
-    let visualEpoch: UUID
+    let turn: NativeReportCarouselTurn?
     let active: Bool
     let allowsActions: (ApplicationThreadRef) -> Bool
     let openThread: (ApplicationThreadRef) -> Void
 
     var body: some View {
         ZStack {
-            ForEach(props.filter { $0.entry.ref == selected || $0.entry.ref == outgoingID }, id: \.entry.ref) { member in
-                NativeReportCard(props: member,
-                    openThread: { openThread(member.entry.ref) }, showsCover: false,
-                    allowsActions: { allowsActions(member.entry.ref) })
-                    .mask {
-                        ThreadCardInkMask(progress: CGFloat(progress), outgoing: member.entry.ref == outgoingID)
-                            .scaleEffect(x: direction < 0 ? -1 : 1, y: 1)
-                            // Retire only the mask's animation presentation. Keep
-                            // subscriptions and in-flight card actions mounted.
-                            .id(visualEpoch).transition(.identity)
-                    }
-                    .zIndex(member.entry.ref == outgoingID ? 1 : 0)
-                    .allowsHitTesting(active && outgoingID == nil && member.entry.ref == selected)
-                    .accessibilityHidden(!active || outgoingID != nil || member.entry.ref != selected)
-                    .disabled(!active)
+            ForEach(props.filter { $0.entry.ref == selected || $0.entry.ref == turn?.outgoing }, id: \.entry.ref) { member in
+                let outgoing = member.entry.ref == turn?.outgoing
+                NativeReportCarouselPlane(part: .metadata, turn: turn, outgoing: outgoing, interactive: active && turn == nil && !outgoing) {
+                    NativeReportCard(props: member,
+                        openThread: { openThread(member.entry.ref) }, showsCover: false,
+                        allowsActions: { allowsActions(member.entry.ref) })
+                        .disabled(!active)
+                }
+                .zIndex(outgoing ? 1 : 0)
+                .allowsHitTesting(active && turn == nil && !outgoing)
+                .accessibilityHidden(!active || turn != nil || outgoing)
             }
         }
-    }
-}
-
-/// Keep WebKit identities mounted. A settled pose ignores any remaining
-/// interpolated progress, so reset cannot expose a retiring offset
-/// and does not reload the cover merely to cancel its presentation animation.
-struct NativeReportCollectionCoverOffset: GeometryEffect {
-    let direction: Double
-    let incoming: Bool
-    let moving: Bool
-    let width: CGFloat
-    var progress: Double
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        let x = moving ? direction * width * (incoming ? 1 - progress : -progress) : 0
-        return ProjectionTransform(CGAffineTransform(translationX: x, y: 0))
     }
 }
 

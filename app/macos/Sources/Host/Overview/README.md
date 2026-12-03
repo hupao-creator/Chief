@@ -278,7 +278,8 @@ On direct admission from full-window loading, the empty status view takes the
 current toss pose and aligns the pan bottom with the sleeping artwork in the
 measured title layout. Throughout the 800 ms entrance the same opaque bowl and
 handle travel together. The rim hides the landing agents as the sleeping faces
-rise behind it. The filters and Dock fade in during travel. The title and z’s
+rise behind it. Core Animation fades the filters, recent Threads panel and Dock
+from the shared admission timestamp through the first 640 ms of travel. The title and z’s
 appear with the sleeping faces and the skillet joins its idle bob.
 Cards, landing,
 onboarding, restored readers, Settings and errors use their own presentations.
@@ -892,7 +893,8 @@ Both invoke the same atomic
 application archive command: hide the report and its persisted associated ordinary
 Threads. UI membership and counts follow the authoritative catalog, not optimistic
 per-card removals. While the member panel remains open, an outgoing card keeps
-its last content and grid seat for a 160ms fade and slight shrink. It immediately
+its last content and grid seat while Core Animation fades its live card and
+scales it to 98% about the center over 160ms. It immediately
 stops accepting input, leaves the accessibility tree and pauses cover playback.
 Other members and Close remain available. Each exit has its own deadline.
 A returning reference resumes in the same mounted card with the current data.

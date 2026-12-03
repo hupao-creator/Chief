@@ -9,11 +9,60 @@ struct StartupSkilletChrome: ViewModifier {
     @Environment(\.startupSkilletEntrance) private var entrance
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: entrance == nil)) { _ in
-            let progress = entrance.map { (CACurrentMediaTime() - $0.admittedAt) / NativeSkilletArrival.duration } ?? 1
-            let t = min(1, max(0, progress / 0.80))
-            content.opacity(t * t * (3 - 2 * t))
+        content.mask {
+            // Rails and the Dock draw glass shadows outside their layout seats.
+            // Keep the chrome subtree resident when admission expires.
+            Group {
+                if let entrance { StartupChromeFade(start: entrance.admittedAt) }
+                else { Color.white }
+            }
+            .padding(-64)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
+    }
+}
+
+private struct StartupChromeFade: NSViewRepresentable {
+    let start: TimeInterval
+
+    final class Surface: NSView {
+        let ink = CALayer()
+        var start: TimeInterval?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            ink.backgroundColor = CGColor(gray: 1, alpha: 1)
+            layer?.addSublayer(ink)
+            setAccessibilityElement(false)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            ink.frame = bounds
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> Surface { Surface(frame: .zero) }
+    func updateNSView(_ view: Surface, context: Context) {
+        guard view.start != start else { return }
+        view.start = start
+        view.ink.removeAnimation(forKey: "startup.chrome")
+        let duration = NativeSkilletArrival.duration * 0.80
+        guard CACurrentMediaTime() < start + duration else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = duration
+        // With linear x control points the cubic y is exactly t²(3 − 2t).
+        fade.timingFunction = CAMediaTimingFunction(controlPoints: 1 / 3, 0, 2 / 3, 1)
+        fade.beginTime = view.ink.convertTime(start, from: nil)
+        view.ink.add(fade, forKey: "startup.chrome")
     }
 }
 

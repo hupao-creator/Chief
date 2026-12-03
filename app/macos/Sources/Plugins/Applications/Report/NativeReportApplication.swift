@@ -106,6 +106,7 @@ struct NativeReportDetail: View {
     @State private var localSidecards = NativeReportSidecardPresentation()
     @State private var entranceAdmitted = false
     @Environment(\.nativeVimNavigation) private var vim
+    @State private var projectionReady = false
     @State private var referencesRevealed = false
     @State private var excerpts: [JSONText: String] = [:]
     @Environment(\.nativeReportSidecards) private var sharedSidecards
@@ -122,7 +123,9 @@ struct NativeReportDetail: View {
     private var expanded: Bool { sidecards.active == .relatedExecutions }
     var body: some View {
         let excerptSources = Set(references.compactMap { $0.preview?.excerpt }.filter { !$0.codeUnits.isEmpty })
-        let excerptsReady = excerptSources.isSubset(of: excerpts.keys)
+        // An empty set of sources is ready only after the first catalog read.
+        // A restored, expanded sidecard can mount before that read arrives.
+        let excerptsReady = projectionReady && excerptSources.isSubset(of: excerpts.keys)
         let peeking = vim?.numbers == .sources && entranceAdmitted && sidecards.admitted && !suppressed && returning == nil
         let transientList = peeking && (!expanded || selected != nil)
         let excerptPreparation = (expanded || peeking) && !suppressed && returning == nil ? excerptSources : nil
@@ -171,7 +174,8 @@ struct NativeReportDetail: View {
                             }
                     } else {
                         referencesContent(visible: expanded && !suppressed && listVisible)
-                            .opacity(listVisible ? 1 : 0)
+                            .nativeReadingEntranceOpacity(visible: referencesRevealed)
+                            .animation(nil) { $0.opacity(excerptsReady ? 1 : 0) }
                             .allowsHitTesting(listVisible)
                             .disabled(!listVisible)
                             .accessibilityHidden(!listVisible)
@@ -226,9 +230,7 @@ struct NativeReportDetail: View {
             if open { refresh() }
         }
         .onChange(of: expanded && !suppressed && selected == nil && excerptsReady, initial: true) { _, ready in
-            if ready && !referencesRevealed {
-                withAnimation(.easeOut(duration: 0.2)) { referencesRevealed = true }
-            }
+            if ready { referencesRevealed = true }
         }
         .task(id: excerptPreparation) {
             guard let sources = excerptPreparation else { return }
@@ -443,6 +445,7 @@ struct NativeReportDetail: View {
     }
     private func refreshReferences() {
         guard !sidecards.retainingForReturn else { return }
+        defer { projectionReady = true }
         do {
             references = try props.context.capabilities.require(ApplicationCapabilities.executionReferencesUI).read(props.entry.view.relatedExecutions)
             // List clicks can select a newer execution than the cited one.
