@@ -224,7 +224,7 @@ Window captures show [Running below five folder tags](evidence/overview-left-fil
 [Completed for an Inbox tag](evidence/overview-left-filters/inbox-completed.png), and
 [Running after a swipe from the right edge in full screen](evidence/overview-left-filters/fullscreen-running.png).
 
-The Inbox portion checks both empty illustrations, their text, and the 195 × 85 pt
+The Inbox portion reads the centered empty captions and checks the whole window for conflicting status text. It checks both empty illustrations and the 195 × 85 pt
 image bounds and bowl alignment. It compares the completed card's model, excerpt,
 time since completion, usage, completion badge and vertical spacing in All statuses and
 Completed in English and Chinese. The fixtures use the production workspace with
@@ -362,9 +362,20 @@ same emoji ink as their unselected counterparts.
 `--rail-hover` mounts three Chinese semantic tags on a neutral gray
 background in an active, isolated window. The replay requests 60 Hz and
 retains every complete WindowServer frame delivered through hover,
-transfer and reversal. It tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
-CJK text width and checks truncation of a longer title. The captured
+transfer, reversal and selection changes. With the pointer over the canvas, it activates
+each mounted tag in turn and measures intermediate glass-edge positions on both the
+incoming and outgoing rows. It enters hover 8pt beyond the compact edge, selects a tag
+during its hover expansion, and clicks inside and outside a shrinking capsule. The
+outside click reaches the canvas and the visible title remains clickable beyond the
+compact endpoint. The replay tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
+CJK text width, reads both complete short titles, and checks the width cap for a longer title. During an opening and a closing
+the replay holds the main thread for 230ms. In each hold, WindowServer must deliver at least
+three distinct glass-edge positions and at least 8pt of travel in the requested direction.
+`rail-hover.json` records the hold intervals, edge samples and frame numbers. The captured
 intervals bound the observed transition without measuring hardware
-refresh rate. This option can run alongside `--header-glass` in one command.
+refresh rate. Both `--rail-hover` and `--tag-read` check the mounted process’s SwiftUI log between two replay markers.
+Both markers must arrive. Any skipped reentrant layout with a rail frame in the replay executable’s
+stack fails the check. `rail-layout-log.json` retains the markers, symbolicated callers and process ID.
+This option can run alongside `--header-glass` in one command.
 
 Run `python3 demos/moku-landing/verify_conversation.py --failure-resend --output .build/e2e/failure-resend` after building the production artifacts with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`. The private loopback peer fails two Chief turns. The mounted window clicks Resend in the compact Bar and conversation, checks that the button sits to the right of the reason at regular and minimum window sizes, captures both surfaces, then checks the successful Talk, restart, redaction and duplicate rejection.

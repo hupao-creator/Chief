@@ -12,16 +12,7 @@ import SwiftUI
         override var canBecomeMain: Bool { false }
     }
 
-    static func main() {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        Task {
-            do { try await capture() }
-            catch { print("Identity return failed:", error); exit(1) }
-            app.terminate(nil)
-        }
-        app.run()
-    }
+    static func main() { ReadingReplayForeground.run(capture) }
 
     static func wait(_ failure: String, until ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(15)
@@ -39,7 +30,7 @@ import SwiftUI
         return nil
     }
 
-    static func capture() async throws {
+    static func capture(foreground: ReadingReplayForeground) async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
         guard args.count == 3, let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
@@ -49,7 +40,6 @@ import SwiftUI
         guard profile.lastPathComponent == "profile", profile.deletingLastPathComponent().lastPathComponent.hasPrefix("me2e-") else {
             throw PluginContractError("Expected an isolated e2e profile")
         }
-        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let preferences = DesktopPreferences(directory: profile)
         try preferences.setOnboardingCompleted(true)
         let model = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: profile)),
@@ -72,7 +62,7 @@ import SwiftUI
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.contentView = stage
         panel.setFrameOrigin(CGPoint(x: screen.frame.maxX - 2, y: screen.visibleFrame.minY))
-        panel.orderFrontRegardless()
+        panel.orderBack(nil)
         guard panel.backingScaleFactor == 2 else { throw PluginContractError("This capture needs a 2× display") }
         let workspaceFrame = panel.convertToScreen(view.frame)
         guard !NSScreen.screens.contains(where: { $0.frame.intersects(workspaceFrame) }) else {
@@ -111,7 +101,7 @@ import SwiftUI
             }
             func saveObservations(failure: String? = nil) throws {
                 var result: [String: Any] = ["events": events, "foregroundUnchanged":
-                    foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                    foreground.unchanged,
                     "scenePoints": [view.frame.width, view.frame.height], "backingScale": panel.backingScaleFactor]
                 if let failure { result["failure"] = failure }
                 try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
@@ -156,7 +146,7 @@ import SwiftUI
             }
             try await movie.finish()
             let resting = scene.capsuleFrame
-            let sameForeground = foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let sameForeground = foreground.unchanged
             guard sameForeground, resting.width == 168, abs(resting.midX - view.bounds.midX) < 1,
                   host.dockDraft !== draft, host.dockDraft.text.isEmpty else {
                 let failure = "Overview handoff: foreground unchanged=\(sameForeground), frame=\(resting), "
