@@ -73,10 +73,10 @@ public struct HistoricalResidentPose {
             "dotRed": tool ? 52 : 36, "dotGreen": tool ? 199 : 156,
             "dotBlue": tool ? 89 : 255,
             "dotX": 477, "dotY": 178,
-            "dotRadius": 22, "dotStroke": 8,
+            "dotRadius": 22,
             "arcAlpha": thinking ? 1 : 0, "arcOffset": thinking ? 0 : 5,
             "arcReveal": thinking ? 1 : 0, "arcGather": thinking ? 0 : 1,
-            "arcCenter": -110, "arcSpan": 192, "arcGroupSpan": 1, "arcRadius": 90,
+            "arcCenter": HistoricalResidentContent.arcCenter, "arcSpan": 192, "arcGroupSpan": 1, "arcRadius": 90,
             "toolAlpha": tool ? 1 : 0, "toolOffset": tool ? 0 : -1.5,
             "toolReveal": tool ? 1 : 0, "toolX": 271
         ])

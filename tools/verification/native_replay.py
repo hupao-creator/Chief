@@ -44,8 +44,6 @@ class NativeReplay:
         self.isolation_source = repo / "tools/verification/NativeReplayIsolation.swift"
         package = repo / "app/macos"
         production = package / f".build/{platform.machine()}-apple-macosx/{configuration}"
-        self.production = production
-        self.configuration = configuration
         link_list = production / f"{production_product}.product/Objects.LinkFileList"
         if not link_list.is_file():
             raise RuntimeError("Build current production modules first: make check")

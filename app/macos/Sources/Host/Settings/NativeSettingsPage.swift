@@ -253,7 +253,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             }
         }.padding(.horizontal, 4)
             .animation(.smooth(duration: 0.22), value: activeSection)
-            .settingsTabListAccessibility(title: locale.text("设置分类", "Settings sections"), horizontal: true,
+            .settingsTabListAccessibility(title: locale.text("设置分类", "Settings sections"),
                 tabs: sections.map { id in
                     SettingsAccessibilityTab(id: id, title: sectionLabel(id), selected: activeSection == id, focused: focusedTab == id) {
                         navigation.section = id; focusedTab = id

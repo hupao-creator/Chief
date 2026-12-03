@@ -613,9 +613,6 @@ type SettingsAPI struct {
 
 var _ plugin.HarnessSettings = (*SettingsAPI)(nil)
 
-func NewSettingsAPI(factory CatalogFactory) *SettingsAPI {
-	return &SettingsAPI{catalog: NewCatalog(factory)}
-}
 func (s *SettingsAPI) Normalize(raw json.RawMessage) (json.RawMessage, error) {
 	settings, err := model.DecodeObject(raw)
 	if err != nil {
@@ -645,7 +642,7 @@ func (s *SettingsAPI) Describe(ctx context.Context, request plugin.SettingsReque
 	if _, err := s.Normalize(request.Settings); err != nil {
 		return nil, err
 	}
-	catalog, err := s.catalog.Load(ctx, request.Cwd, "", request.RoutingCatalog)
+	catalog, err := s.catalog.Load(ctx, request.Cwd, request.RoutingCatalog)
 	if err != nil {
 		return nil, err
 	}

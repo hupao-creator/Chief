@@ -21,7 +21,6 @@ type recordReader struct {
 	issued            map[uint64]plugin.MutationScope
 	readKeys          map[string]bool
 	allowed           map[string]plugin.MutationScope // nil outside reduce
-	readOnly          bool
 	changes           map[string]recordChange
 	committedAt       int64
 	commandID         string
@@ -168,7 +167,7 @@ func (r *recordReader) Scope(collection, id string) (plugin.MutationScope, error
 }
 func (r *recordReader) Put(collection, id string, value json.RawMessage, options plugin.RecordWriteOptions) (model.VersionedRecord, error) {
 	var result model.VersionedRecord
-	if r.tx == nil || r.readOnly {
+	if r.tx == nil {
 		return result, errors.New("record writes require a transaction")
 	}
 	d, err := r.collection(collection)
@@ -250,7 +249,7 @@ func (r *recordReader) Put(collection, id string, value json.RawMessage, options
 	return result, nil
 }
 func (r *recordReader) Delete(collection, id string, expectedRevision int64) error {
-	if r.tx == nil || r.readOnly {
+	if r.tx == nil {
 		return errors.New("record writes require a transaction")
 	}
 	previous, err := r.Get(collection, id)

@@ -246,7 +246,7 @@ func StartAppServer(ctx context.Context, opt LaunchOptions) (_ *AppServer, err e
 	defer cancel()
 	s.initialized, err = s.Call(initCtx, "initialize", Map{"clientInfo": Map{"name": codexClientName, "title": "Chief", "version": "0.2.0"}, "capabilities": Map{"experimentalApi": true, "requestAttestation": false, "extensions": Map{"openai/form": Map{}}}})
 	if err == nil {
-		err = s.Notify("initialized", nil)
+		err = s.write(Map{"method": "initialized"})
 	}
 	if err == nil && opt.AuthSource != nil {
 		err = s.initializeIsolatedAuthentication(initCtx)
@@ -345,13 +345,6 @@ func (s *AppServer) Call(ctx context.Context, method string, params any) (Map, e
 		s.mu.Unlock()
 		return nil, ctx.Err()
 	}
-}
-func (s *AppServer) Notify(method string, params any) error {
-	m := Map{"method": method}
-	if params != nil {
-		m["params"] = params
-	}
-	return s.write(m)
 }
 func (s *AppServer) Reply(id any, result Map, err error) error {
 	m := Map{"id": id}

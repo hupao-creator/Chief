@@ -159,14 +159,14 @@ private func recognizeReaderText(_ image: CGImage) async throws -> [(String, CGR
     func check(_ condition: Bool, _ message: String) throws {
         if !condition { throw ReplayError(description: message) }
     }
-    func rendered(_ count: Int, matching expected: String = "Repeat this instruction") async throws -> ReaderFrame {
+    func rendered(_ count: Int) async throws -> ReaderFrame {
         let deadline = ContinuousClock.now + .seconds(3)
         var labels: [String] = []
         repeat {
             try await Task.sleep(for: .milliseconds(20))
             let frame = try await ReaderCapture(view).recognize()
             labels = frame.labels
-            if labels.filter({ $0 == expected }).count == count && !labels.isEmpty { return frame }
+            if labels.filter({ $0 == text }).count == count && !labels.isEmpty { return frame }
         } while ContinuousClock.now < deadline
         throw ReplayError(description: "Expected \(count) mounted steer rows; got \(labels)")
     }

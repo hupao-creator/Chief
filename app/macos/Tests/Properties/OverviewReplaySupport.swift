@@ -8,32 +8,20 @@ import SwiftUI
 /// planner target.
 @MainActor @Observable
 final class OverviewReplayFixture {
-    let state: NativeOverviewCanvasState
+    let state = NativeOverviewCanvasState()
     let content = NativeOverviewContentStore()
-    var scene: String
-    var selection: String?
     var size: CGSize
     var visible = true
     var layoutPaused = false
     var toolbarBottom: Double
-    var hasFilters: Bool
     var bottomReservedHeight: Double = 0
     @ObservationIgnored var frames: [String: CGRect] = [:]
-    @ObservationIgnored var appearances: [String: Int] = [:]
     @ObservationIgnored var viewport = CGSize.zero
 
-    init(items: [NativeOverviewItem] = [], scene: String = "replay", selection: String? = "all",
-         size: CGSize = .init(width: 1180, height: 780),
-         hasFilters: Bool = true,
-         toolbarBottom: Double? = nil) {
-        self.scene = scene
-        self.selection = selection
+    init() {
+        let size = CGSize(width: 1180, height: 780)
         self.size = size
-        self.hasFilters = hasFilters
-        self.toolbarBottom = toolbarBottom
-            ?? NativeOverviewWorkspaceView.viewport(in: size, hasFilters: hasFilters, hasDock: false).toolbarBottom
-        state = .init()
-        content.install(items)
+        toolbarBottom = NativeOverviewWorkspaceView.viewport(in: size, hasFilters: true, hasDock: false).toolbarBottom
     }
 
     var items: [NativeOverviewItem] { content.items }
@@ -65,8 +53,8 @@ struct OverviewReplayCanvas: View {
     let fixture: OverviewReplayFixture
     var body: some View {
         let canvas = NativeOverviewCanvas(
-            contentSource: fixture.content, sceneKey: fixture.scene, state: fixture.state,
-            selectionID: fixture.selection, toolbarBottom: fixture.toolbarBottom,
+            contentSource: fixture.content, sceneKey: "replay", state: fixture.state,
+            selectionID: "all", toolbarBottom: fixture.toolbarBottom,
             bottomReservedHeight: fixture.bottomReservedHeight,
             visible: fixture.visible, layoutPaused: fixture.layoutPaused,
             cloudAnimationsEnabled: false, interactionPaused: false, resetEpoch: 0,
@@ -75,7 +63,6 @@ struct OverviewReplayCanvas: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("overview-replay")) } action: {
                     fixture.frames[item.id] = $0
                 }
-                .onAppear { fixture.appearances[item.id, default: 0] += 1 }
                 .onDisappear { fixture.frames.removeValue(forKey: item.id) }
         }
         return canvas

@@ -80,8 +80,8 @@ import AppKit
     }
 
     /// Apply to the tab stack, excluding its heading and Back button.
-    func settingsTabListAccessibility(title: String, horizontal: Bool, tabs: [SettingsAccessibilityTab]) -> some View {
-        modifier(SettingsTabListAccessibilityModifier(title: title, horizontal: horizontal, tabs: tabs))
+    func settingsTabListAccessibility(title: String, tabs: [SettingsAccessibilityTab]) -> some View {
+        modifier(SettingsTabListAccessibilityModifier(title: title, tabs: tabs))
     }
 }
 
@@ -101,7 +101,6 @@ private struct SettingsTabFramesPreference: PreferenceKey {
 
 @MainActor private struct SettingsTabListAccessibilityModifier: ViewModifier {
     let title: String
-    let horizontal: Bool
     let tabs: [SettingsAccessibilityTab]
     @State private var frames: [String: CGRect] = [:]
 
@@ -112,20 +111,19 @@ private struct SettingsTabFramesPreference: PreferenceKey {
             }
         }.onPreferenceChange(SettingsTabFramesPreference.self) { frames = $0 }
             .accessibilityRepresentation {
-                SettingsTabGroupAccessibilityRepresentation(title: title, horizontal: horizontal, tabs: tabs, frames: frames)
+                SettingsTabGroupAccessibilityRepresentation(title: title, tabs: tabs, frames: frames)
             }
     }
 }
 
 @MainActor private struct SettingsTabGroupAccessibilityRepresentation: NSViewRepresentable {
     let title: String
-    let horizontal: Bool
     let tabs: [SettingsAccessibilityTab]
     let frames: [String: CGRect]
 
     func makeNSView(context: Context) -> SettingsTabGroupAccessibilityView { SettingsTabGroupAccessibilityView(frame: .zero) }
     func updateNSView(_ view: SettingsTabGroupAccessibilityView, context: Context) {
-        view.update(title: title, horizontal: horizontal, tabs: tabs, frames: frames, enabled: context.environment.isEnabled)
+        view.update(title: title, tabs: tabs, frames: frames, enabled: context.environment.isEnabled)
     }
     static func dismantleNSView(_ view: SettingsTabGroupAccessibilityView, coordinator: ()) {
         for tab in view.tabs { tab.activate = nil }
@@ -135,14 +133,13 @@ private struct SettingsTabFramesPreference: PreferenceKey {
 
 @MainActor private final class SettingsTabGroupAccessibilityView: NSView {
     var title = ""
-    var horizontal = false
     var tabs: [SettingsTabGroupAccessibilityLeaf] = []
     override var acceptsFirstResponder: Bool { false }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .tabGroup }
     override func accessibilityLabel() -> String? { title }
-    override func accessibilityOrientation() -> NSAccessibilityOrientation { horizontal ? .horizontal : .vertical }
+    override func accessibilityOrientation() -> NSAccessibilityOrientation { .horizontal }
     override func accessibilityChildren() -> [Any]? { tabs }
     override func accessibilityTabs() -> [Any]? { tabs }
     override func accessibilitySelectedChildren() -> [Any]? { tabs.filter(\.selected) }
@@ -151,11 +148,11 @@ private struct SettingsTabFramesPreference: PreferenceKey {
         return result
     }
 
-    func update(title: String, horizontal: Bool, tabs descriptions: [SettingsAccessibilityTab], frames: [String: CGRect], enabled: Bool) {
+    func update(title: String, tabs descriptions: [SettingsAccessibilityTab], frames: [String: CGRect], enabled: Bool) {
         let oldSelection = tabs.filter(\.selected).map(\.id)
-        let structureChanged = tabs.map(\.id) != descriptions.map(\.id) || self.horizontal != horizontal
+        let structureChanged = tabs.map(\.id) != descriptions.map(\.id)
         let old = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0) })
-        self.title = title; self.horizontal = horizontal
+        self.title = title
         tabs = descriptions.compactMap { description in
             guard let frame = frames[description.id], frame.width > 0, frame.height > 0 else { return nil }
             let tab = old[description.id] ?? SettingsTabGroupAccessibilityLeaf()

@@ -22,11 +22,11 @@ func (h *Harness) MokuContext(ctx context.Context, purpose string, r plugin.Sett
 	if purpose != "telemetry" {
 		return "", nil
 	}
-	_, env, e := h.resolveEnvironment(ctx)
+	env, e := h.resolveEnvironment(ctx)
 	if e != nil {
 		return "", e
 	}
-	nativeAccount, e := usesNativeAccount(ctx, r.Cwd, env, "")
+	nativeAccount, e := usesNativeAccount(ctx, r.Cwd, env)
 	if e != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()

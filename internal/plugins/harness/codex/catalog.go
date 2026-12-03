@@ -18,9 +18,8 @@ import (
 type CatalogTransport interface {
 	Call(context.Context, string, any) (Map, error)
 }
-type CatalogFactory func(context.Context, string, string) (*AppServer, error)
 type catalogSource struct {
-	factory      CatalogFactory
+	open         func(context.Context) (*AppServer, error)
 	identity     string
 	current      func(context.Context) (string, error)
 	cacheStamp   nativeCatalogStamp
@@ -43,15 +42,13 @@ type catalogEntry struct {
 }
 type Catalog struct {
 	source       func(context.Context, string, string, bool) (catalogSource, error)
-	factory      CatalogFactory
 	reads        discovery.Cache[catalogEntry]
 	routingReads discovery.Cache[catalogEntry]
 }
 
-func NewCatalog(factory CatalogFactory) *Catalog { return &Catalog{factory: factory} }
-func (c *Catalog) Close() error                  { return errors.Join(c.routingReads.Close(), c.reads.Close()) }
-func (c *Catalog) Load(ctx context.Context, cwd, configured string, routing ...bool) (Map, error) {
-	entry, err := c.observe(ctx, cwd, configured, false, len(routing) > 0 && routing[0])
+func (c *Catalog) Close() error { return errors.Join(c.routingReads.Close(), c.reads.Close()) }
+func (c *Catalog) Load(ctx context.Context, cwd string, routing bool) (Map, error) {
+	entry, err := c.observe(ctx, cwd, "", false, routing)
 	if err != nil {
 		return nil, err
 	}
@@ -144,19 +141,14 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 	if err := ctx.Err(); err != nil {
 		return catalogEntry{}, err
 	}
-	key := codexClientName + "\x00" + configured + "\x00" + cwd
-	source := catalogSource{factory: c.factory}
-	if c.source != nil {
-		var err error
-		source, err = c.source(ctx, cwd, configured, routing)
-		if err != nil {
-			return catalogEntry{}, err
-		}
-		key += "\x00" + source.identity
+	source, err := c.source(ctx, cwd, configured, routing)
+	if err != nil {
+		return catalogEntry{}, err
 	}
+	key := codexClientName + "\x00" + configured + "\x00" + cwd + "\x00" + source.identity
 	var verifiedForReader atomic.Bool
 	probe := func(shared context.Context) (catalogEntry, error) {
-		value, err := c.probe(shared, cwd, configured, source.factory, routing)
+		value, err := source.probe(shared, cwd, routing)
 		if err == nil {
 			value.cacheModels = source.cacheStamp.models
 			if err := source.verify(shared, value); err != nil {
@@ -176,7 +168,6 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 		return value, err
 	}
 	var entry catalogEntry
-	var err error
 	if routing {
 		// Accept native enumeration, not a remote-source attestation. Failed
 		// probes retain the last same-configuration inventory in this cache.
@@ -201,12 +192,12 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 	}
 	return entry, err
 }
-func (c *Catalog) probe(ctx context.Context, cwd, configured string, factory CatalogFactory, routing bool) (entry catalogEntry, err error) {
-	if factory == nil {
+func (s catalogSource) probe(ctx context.Context, cwd string, routing bool) (entry catalogEntry, err error) {
+	if s.open == nil {
 		return catalogEntry{}, fmt.Errorf("Codex model catalog has no target runtime")
 	}
 	started := time.Now()
-	server, err := factory(ctx, cwd, configured)
+	server, err := s.open(ctx)
 	if err != nil {
 		return catalogEntry{}, err
 	}

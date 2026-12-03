@@ -39,7 +39,8 @@ public struct PiHarnessPlugin: HarnessPlugin {
     public func executionPreview(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionPreview? {
         let state = try PiState(thread.sessionState)
         guard let turn = state.executions.first(where: { $0.executionID == executionID }) else { return nil }
-        let excerpt = piOverviewMessage(state, executionID: executionID, status: turn.status, exactExecution: true)?.text ?? ([.running, .waitingForUser].contains(turn.status) ? "" : turn.summary ?? "")
+        let excerpt = piOverviewMessages(state, executionID: executionID, status: turn.status, exactExecution: true, limit: 1).first?.text
+            ?? ([.running, .waitingForUser].contains(turn.status) ? "" : turn.summary ?? "")
         return try .init(startedAt: turn.startedAt, finishedAt: turn.finishedAt, running: turn.status == .running || turn.status == .waitingForUser, excerpt: excerpt)
     }
     public func projectMokuDock(input: HarnessThreadInput) throws -> HarnessMokuPresentation? { piMokuPresentation(try PiState(input.thread.sessionState)) }
