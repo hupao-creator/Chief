@@ -221,6 +221,13 @@ def run(args):
                                        peer.receipts["bench_create_03"]["threadId"]: peer.overview_project.name})
             elif peer.overview_project:
                 peer.tagged_ids.remove(peer.receipts["bench_create_14"]["threadId"])
+            if uses_reports:
+                # Title updates steer the live Tag session. Give it the complete
+                # collection inventory before it starts classifying report sources.
+                expected_titles = {(peer.receipts[f"bench_create_{index:02d}"]["threadId"], peer.title(index))
+                                   for index in range(1, peer.count + 1)}
+                wait_for(session.runtime.state, lambda state: expected_titles.issubset(
+                    (t["id"], t.get("title")) for t in state["threads"]), 60)
             collection.enable_agent(session, "tag", True)
             catalog = wait_for(session.runtime.state, lambda state: peer.tagged_ids <= {
                 t["id"] for t in state["threads"] if t.get("tags")}, 90)
