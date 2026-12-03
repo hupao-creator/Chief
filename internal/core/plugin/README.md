@@ -121,6 +121,11 @@ model validation may use enumeration data without asserting remote completeness.
 Moku routing also accepts successful nonempty native enumeration under the current
 policy; source evidence remains informational, not an admission prerequisite.
 
+`AccountUsageReader` lets a Harness handle an explicit Chief account-usage query.
+The call receives the execution’s context and Chief workspace directory. The
+returned JSON enters the tool transcript, so the adapter must select only the
+quota fields intended for Chief. [Tool contract](../../services/moku/README.md#tools-and-creation)
+
 `MokuMessageTelemetrySource` supplies account evidence scoped to an outgoing
 message. Its send-time read must validate local identity and keep remote I/O
 in the background. Moku can warm the provider through `MokuContextContributor`

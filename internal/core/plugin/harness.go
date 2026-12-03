@@ -420,3 +420,9 @@ type MokuMessageTelemetrySource interface {
 	MokuContextContributor
 	MokuMessageTelemetry(context.Context, SettingsRequest, TelemetryLedger) (string, error)
 }
+
+// AccountUsageReader reads current native account quota on request. Its result
+// is returned to Chief and retained in the calling execution's tool transcript.
+type AccountUsageReader interface {
+	ReadAccountUsage(ctx context.Context, cwd string) (json.RawMessage, error)
+}
