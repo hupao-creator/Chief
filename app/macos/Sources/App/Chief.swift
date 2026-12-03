@@ -91,6 +91,7 @@ final class WorkspaceSession {
     private(set) var resetting = false
     private var exitCleanup: NativeRuntimeExitCleanup?
     private var interactionServer: NativeInteractionServer?
+    private let startupTrace = DevDiagnostics.makeTrace()
     private var launchReceipt: URL?
     private var task: Task<Void, Never>?
     private(set) var reloadTask: Task<Void, Never>?
@@ -100,13 +101,16 @@ final class WorkspaceSession {
     private var quitSavingSettings = false
     private var quitDeadline: Task<Void, Never>?
     init() {
+        var failurePhase: StaticString = "launch_options_failed"
         do {
             let options = try LaunchOptions()
             launchReceipt = options.launchReceipt
             benchmarkOverview = options.benchmarkOverview
             benchmarkEmojiGlass = options.benchmarkEmojiBadge == "liquid-glass"
+            failurePhase = "profile_failed"
             let lease = try RuntimeProfileClientLease(dataDirectory: options.dataDirectory)
             if try lease.profile.hasPendingFactoryReset() {
+                failurePhase = "reset_recovery_failed"
                 guard let runtime = options.launch?.executable else {
                     throw RuntimeError("RESET_FAILED", "Reopen Chief with its Runtime to finish resetting this profile.")
                 }
@@ -119,13 +123,19 @@ final class WorkspaceSession {
                         try open(options, lease: RuntimeProfileClientLease(dataDirectory: profile.dataDirectory))
                         start()
                     } catch {
+                        DevDiagnostics.event("workspace.startup", "reset_recovery_failed", trace: startupTrace)
                         self.error = locale.text("重置未完成。请处理以下问题，然后重新打开 Chief。", "Reset did not finish. Resolve the issue below and reopen Chief.") + "\n" + error.localizedDescription
                     }
                 }
             } else {
+                failurePhase = "workspace_failed"
                 try open(options, lease: lease)
             }
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            if (error as? RuntimeError)?.code == "PROFILE_MAINTENANCE" { failurePhase = "profile_maintenance" }
+            DevDiagnostics.event("workspace.startup", failurePhase, trace: startupTrace)
+            self.error = error.localizedDescription
+        }
     }
 
     private func open(_ options: LaunchOptions, lease: RuntimeProfileClientLease) throws {
@@ -161,6 +171,7 @@ final class WorkspaceSession {
         }
         self.model = model; presentation = NativeWorkspacePresentation(workspace: model)
         if let executable = Bundle.main.executableURL { exitCleanup = NativeRuntimeExitCleanup(profile: profile, executable: executable) }
+        DevDiagnostics.event("workspace.startup", "workspace_prepared", trace: startupTrace)
     }
     #if CHIEF_WORKSPACE_LIFECYCLE_REPLAY
     init(model: NativeWorkspaceModel) {
@@ -183,7 +194,11 @@ final class WorkspaceSession {
             do {
                 let data = try JSONSerialization.data(withJSONObject: ["pid": ProcessInfo.processInfo.processIdentifier])
                 try data.write(to: launchReceipt, options: .atomic)
-            } catch { self.error = error.localizedDescription }
+                DevDiagnostics.event("workspace.startup", "receipt_written", trace: startupTrace)
+            } catch {
+                DevDiagnostics.event("workspace.startup", "receipt_failed", trace: startupTrace)
+                self.error = error.localizedDescription
+            }
             self.launchReceipt = nil
         }
     }
@@ -285,6 +300,7 @@ final class WorkspaceSession {
                 rejectQuitForSettings(RuntimeError("SETTINGS_UNSAVED", "Saving settings timed out."))
                 return
             }
+            DevDiagnostics.event("workspace.quit", "cleanup_deadline_reached", trace: exitCleanup?.diagnosticTrace)
             finishQuit()
         }
         task = Task {
@@ -301,7 +317,9 @@ final class WorkspaceSession {
             do {
                 try await model?.stop()
                 exitCleanup?.disarm()
-            } catch {}
+            } catch {
+                DevDiagnostics.event("workspace.quit", "stop_failed", trace: exitCleanup?.diagnosticTrace)
+            }
             finishQuit()
         }
     }
@@ -353,7 +371,7 @@ struct WorkspaceWindow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .disabled(session.busy)
-        .modifier(NativeWorkspaceWindowSurface())
+        .modifier(NativeWorkspaceWindowSurface(preferences: session.model?.preferences.general ?? .init(), remembersWallpaperAccess: true))
         .environment(\.locale, Locale(identifier: session.locale.rawValue))
         .onAppear { session.refreshSystemLocale(); session.start() }
         .onReceive(UserDefaults.standard.publisher(for: \.preferredInterfaceLanguages).receive(on: RunLoop.main)) { _ in

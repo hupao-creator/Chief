@@ -72,10 +72,9 @@ func Repository(start string) (string, error) {
 	}
 }
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
-func run(ctx context.Context, dir string, env []string, name string, args ...string) (string, error) {
+func run(ctx context.Context, dir, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	cmd.Env = env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -85,10 +84,9 @@ func run(ctx context.Context, dir string, env []string, name string, args ...str
 	}
 	return stdout.String(), nil
 }
-func runVisible(ctx context.Context, dir string, env []string, name string, args ...string) error {
+func runVisible(ctx context.Context, dir, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	cmd.Env = env
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

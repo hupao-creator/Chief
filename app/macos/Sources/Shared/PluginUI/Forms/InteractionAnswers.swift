@@ -178,8 +178,6 @@ public struct InteractionAnswers: Hashable, Sendable {
     /// Restores absence, allowing source-owned defaults to apply again.
     public mutating func clear(_ question: InteractionQuestionSpec) { drafts[question.id] = nil }
 
-    public mutating func removeAll() { drafts.removeAll() }
-
     /// Use for an authoritative reset/reload, not on each local edit: the wire
     /// representation cannot distinguish custom text identical to an option.
     public mutating func replaceAnswer(for question: InteractionQuestionSpec, with answer: InteractionAnswer?) {

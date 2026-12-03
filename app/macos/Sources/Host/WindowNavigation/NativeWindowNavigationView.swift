@@ -28,21 +28,32 @@ public extension View {
 /// region over the content-hosted back button.
 public struct NativeWorkspaceWindowSurface: ViewModifier {
     @State private var isFullScreen = false
-    @State private var wallpaper = NativeDesktopWallpaperSession()
+    @State private var wallpaper: NativeDesktopWallpaperSession
 
-    public init() {}
+    private let preferences: NativeGeneralPreferences
+
+    public init(preferences: NativeGeneralPreferences = .init(), remembersWallpaperAccess: Bool = false) {
+        self.preferences = preferences
+        _wallpaper = State(initialValue: NativeDesktopWallpaperSession(enabled: preferences.fullScreenWallpaperEnabled, remembersAccess: remembersWallpaperAccess))
+    }
 
     public func body(content: Content) -> some View {
         content
             .backgroundPreferenceValue(OverviewWallpaperPreference.self) { overview in
                 if isFullScreen {
                     NativePalette.pair(0xe9e7df, 0x20211f).swiftUI
-                        .overlay { if overview { wallpaper.visibleImage } }
+                        .overlay { if overview && preferences.fullScreenWallpaperEnabled { wallpaper.visibleImage } }
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
+            .onChange(of: preferences.theme, initial: true) { _, theme in
+                NSApp.appearance = theme.appearance
+            }
+            .onChange(of: preferences.fullScreenWallpaperEnabled) { _, enabled in wallpaper.setEnabled(enabled) }
+            .onDisappear { wallpaper.detach() }
+            .onPreferenceChange(OverviewWallpaperPreference.self) { wallpaper.setOverviewVisible($0) }
             .background {
                 NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
                     .allowsHitTesting(false)
@@ -66,8 +77,6 @@ public enum NativeWindowNavigationGeometry {
     public static let nativeButtonLeft: CGFloat = 24
     public static let nativeButtonTop: CGFloat = 31
     public static let hiddenOffset: CGFloat = -66
-    public static let hideAfter = NativeReadingNavigationState.hideAfter
-    public static let showWithin = NativeReadingNavigationState.showWithin
 }
 
 @MainActor

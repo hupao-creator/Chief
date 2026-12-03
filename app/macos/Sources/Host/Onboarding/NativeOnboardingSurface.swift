@@ -50,10 +50,8 @@ struct NativeOnboardingSurface: View {
                 .opacity(panelVisible ? 1 : 0)
                 .allowsHitTesting(state.step != .landing)
                 .accessibilityHidden(state.step == .landing)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("onboarding")) } action: { state.panelFrame = $0 }
                 .animation(motion, value: panelSize)
         }
-        .coordinateSpace(name: "onboarding")
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
         .environment(\.nativeSettingsCompactPresentation, true)
@@ -255,10 +253,9 @@ struct NativeOnboardingSurface: View {
     @ViewBuilder private var configuration: some View {
         if panelStep == .moku {
             NativeMokuSettings(model: state.settings, harnesses: state.installed, locale: locale, focusRequest: 0, motion: mapMotion,
-                harnessSettings: { $0.editor(in: state.workspace) }, onCoordinatorFrame: { _, _ in }, presentation: .compact)
+                harnessSettings: { $0.editor(in: state.workspace) })
         } else if let id = panelStep.settingID, let section = applicationSections.first(where: { $0.id == id }) {
-            let saved = state.settings.savedSettings["pluginSettings"]?.arrayValue?.first(where: { $0["id"] == .text(id) })?["value"] ?? .null
-            section.content(saved, state.settings.applicationValueBinding(id))
+            section.content(state.settings.applicationValueBinding(id))
                 .environment(\.nativeSettingsInteractionScope, id)
         } else {
             NativeSettingsNotice(message: locale.text("正在读取配置…", "Loading configuration…"))

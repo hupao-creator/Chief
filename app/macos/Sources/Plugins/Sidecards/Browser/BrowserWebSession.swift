@@ -12,7 +12,6 @@ import WebKit
 final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let webView: BrowserWKWebView
     var url = ""
-    var title = ""
     var pendingURL: URL?
     var loading = false
     var ready = false
@@ -24,7 +23,6 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     var annotating = false
     var annotationID = UUID()
     var selection: BrowserSelection?
-    var comment = ""
     var captureError = ""
     var capturing = false
     var suppressed = true
@@ -159,7 +157,7 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
             }
             url = current.absoluteString
         }
-        title = webView.title ?? ""; canGoBack = webView.canGoBack; canGoForward = webView.canGoForward
+        canGoBack = webView.canGoBack; canGoForward = webView.canGoForward
         // Same-document history has no response/commit callback. Its current
         // history item carries the displayable document status, including SPA paths.
         if !webView.isLoading, !navigationCommitted, webView.url == pendingURL,
@@ -406,7 +404,7 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     func beginAnnotation() {
         guard !released, !suppressed, ready, !loading, !annotating, BrowserURL.absolute(url) != nil else { return }
         annotationID = UUID()
-        annotating = true; comment = ""; captureError = ""; annotationGeneration += 1
+        annotating = true; captureError = ""; annotationGeneration += 1
         if !suppressed { webView.focusDocument() }
         let token = annotationGeneration
         annotationTask = Task { [weak self] in
@@ -444,16 +442,13 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
             throw PluginContractError("批注内容不能为空，且不能超过 10000 个字符")
         }
         guard annotating, selection != nil, !capturing, !suppressed else { throw CancellationError() }
-        self.comment = trimmed
         try await withCheckedThrowingContinuation { continuation in
             captureCompletion = continuation
-            captureAnnotation()
+            captureAnnotation(trimmedComment: trimmed)
         }
     }
 
-    func captureAnnotation() {
-        let comment = comment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !comment.isEmpty, comment.utf16.count <= 10_000, !capturing, selection != nil else { return }
+    private func captureAnnotation(trimmedComment: String) {
         let token = annotationGeneration
         capturing = true; captureError = ""
         captureTask = Task { [weak self] in
@@ -484,7 +479,7 @@ final class BrowserWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
                 try Task.checkCancellation()
                 guard self.currentAnnotation(token) else { return }
                 guard png.count <= 20 * 1024 * 1024 else { throw PluginContractError("截图超过 20 MB") }
-                try self.onAnnotation?(BrowserPendingAnnotation(id: UUID(), comment: comment, url: self.url,
+                try self.onAnnotation?(BrowserPendingAnnotation(id: UUID(), comment: trimmedComment, url: self.url,
                     title: title, selection: selection, png: png))
                 self.captureCompletion?.resume(); self.captureCompletion = nil
                 self.cancelAnnotation()

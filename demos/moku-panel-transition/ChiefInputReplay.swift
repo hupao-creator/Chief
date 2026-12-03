@@ -61,17 +61,14 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     panel.isReleasedWhenClosed = false
     panel.ignoresMouseEvents = true
     var sent: [JSONValue] = []
-    var catalogLoads = 0
     let send: (NativeComposerSubmission) async throws -> Void = {
         sent.append($0.input(knownDirectoryReferencesAsText: true))
     }
     var stops = 0
     func dock(running: Bool) -> some View {
         NativeMokuScene(state: scene) { Color.clear } dock: {
-            NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", running: running, loadMentionDirectories: {
-                catalogLoads += 1
-                return [.init(name: "Fixture", path: "/fixture/Fixture")]
-            }, onSend: send, onCancel: { stops += 1 })
+            NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", running: running,
+                           onSend: send, onCancel: { stops += 1 })
         } settings: { EmptyView() }
             .environment(\.scenePhase, .active).environment(\.locale, Locale(identifier: "en"))
     }
@@ -96,17 +93,14 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         }
         throw ChiefInputReplayFailure(description: "\(surface) did not mount its native editor")
     }
-    func click(_ point: NSPoint) {
-        func mouse(_ kind: NSEvent.EventType) -> NSEvent {
-            NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
-        }
-        let up = mouse(.leftMouseUp)
-        NSApp.postEvent(up, atStart: true)
-        panel.sendEvent(mouse(.leftMouseDown))
-        if NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false) === up {
-            _ = NSApp.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true)
-            panel.sendEvent(up)
+    func click(_ point: NSPoint) async throws {
+        // SwiftUI buttons observe down and up on separate AppKit event-loop turns.
+        for kind: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+            NSApp.postEvent(event, atStart: false)
+            try await Task.sleep(for: .milliseconds(25))
         }
     }
 
@@ -133,24 +127,24 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         let editor = try await focusEditor()
         try await Task.sleep(for: .milliseconds(500))
         let seat = try await action("moku-send", label: "Send", enabled: false)
-        func checkSeat(_ control: CGRect) throws {
+        func checkSeat(_ control: CGRect, _ phase: String) throws {
             try require(abs(control.midX - seat.midX) <= 0.5 && abs(control.midY - seat.midY) <= 0.5,
-                "Overview action moved from \(seat) to \(control)")
+                "Overview action (\(phase)) moved from \(seat) to \(control)")
         }
         guard let nativeSend = find(content, NSButton.self, matching: { $0.identifier?.rawValue == "moku-send" }) else {
             throw ChiefInputReplayFailure(description: "Missing native Send hit target")
         }
         let center = nativeSend.convert(NSPoint(x: nativeSend.bounds.midX, y: nativeSend.bounds.midY), to: nil)
-        click(center)
+        try await click(center)
         host.rootView = dock(running: true)
         editor.insertText(" \u{FEFF}", replacementRange: editor.selectedRange())
         editor.keyDown(with: key("\r", code: 36, panel: panel))
         let stop = try await action("moku-stop", label: "Stop Chief", enabled: true)
-        try checkSeat(stop)
+        try checkSeat(stop, "whitespace")
         try require(sent.isEmpty && stops == 0, "Empty Return or disabled Send performed an action")
         try await press("moku-stop")
         try require(stops == 1, "Stop Chief AXPress missed its cancellation")
-        click(center)
+        try await click(center)
         let deadline = ContinuousClock.now + .seconds(2)
         while stops == 1 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try require(stops == 2 && sent.isEmpty, "Clicking the shared seat did not stop Chief (count \(stops))")
@@ -158,14 +152,14 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         try require(editor.string.hasSuffix("\n") && stops == 2 && sent.isEmpty, "Return did not insert a newline")
         editor.selectAll(nil)
         editor.insertText("Follow up", replacementRange: editor.selectedRange())
-        try checkSeat(try await action("moku-send", label: "Send", enabled: true))
-        click(center)
+        try checkSeat(try await action("moku-send", label: "Send", enabled: true), "typed follow-up")
+        try await click(center)
         try require(sent == [textInput("Follow up")] && stops == 2, "Clicking the shared seat did not send the running follow-up")
         sent.removeAll()
         scene.setInputOpen(true)
         _ = try await focusEditor()
         try await Task.sleep(for: .milliseconds(500))
-        try checkSeat(try await action("moku-stop", label: "Stop Chief", enabled: true))
+        try checkSeat(try await action("moku-stop", label: "Stop Chief", enabled: true), "reopened")
         print("Passed Overview action at \(seat): disabled Send, whitespace Return, Stop AXPress and click, running Send click.")
     }
     let verifyActions = CommandLine.arguments.contains("--verify-actions")
@@ -180,7 +174,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     try replayTypingFeedback(editor, draft: draft, panel: panel)
     editor.keyDown(with: key("@", code: 19, modifiers: .shift, unmodified: "2", panel: panel))
     try await Task.sleep(for: .milliseconds(500))
-    try require(editor.string == "@" && draft.text == "@" && catalogLoads == 0 && scene.dockMentionHitRect == nil
+    try require(editor.string == "@" && draft.text == "@" && draft.directories.isEmpty
         && !hasCompletion(content), "\(surface) did not treat typed @ as ordinary text")
     try await pressReplaySend(in: panel)
     try require(sent == [textInput("@")], "\(surface) did not send a bare @ through Send")
@@ -220,7 +214,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         guard let seat = editor.enclosingScrollView else { throw ChiefInputReplayFailure(description: "Missing editor seat") }
         let bounds = seat.convert(seat.bounds, to: nil)
         let point = NSPoint(x: bounds.minX - 14, y: bounds.midY)
-        click(point)
+        try await click(point)
         while previous == pickerVisits || draft.importing {
             if ContinuousClock.now >= deadline {
                 let hit = content.hitTest(content.superview!.convert(point, from: nil))

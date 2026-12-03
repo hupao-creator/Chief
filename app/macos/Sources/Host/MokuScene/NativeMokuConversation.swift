@@ -3,12 +3,6 @@ import ChiefPluginUI
 import Foundation
 import SwiftUI
 
-/// The Dock fits the scroll document and its bottom spacing before clipping the list above the editor.
-struct NativeMokuConversationHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
-}
-
 /// The live page and local sends can change text without changing the last row ID or its height.
 struct NativeMokuConversationRevision: Hashable {
     let content: UUID
@@ -24,16 +18,6 @@ struct NativeMokuConversationFit: PreferenceKey {
     }
 }
 
-extension View {
-    func reportMokuConversationHeight() -> some View {
-        background {
-            GeometryReader { bounds in
-                Color.clear.preference(key: NativeMokuConversationHeightKey.self, value: bounds.size.height)
-            }
-        }
-    }
-}
-
 struct NativeMokuConversationPage: Sendable {
     struct Message: Identifiable, Sendable {
         let id: JSONText
@@ -42,15 +26,13 @@ struct NativeMokuConversationPage: Sendable {
         let text: String
         let attachments: [String]
         let receipts: [NativeMokuTargetReceipt]
-        let dispatch: NativeMokuDispatch?
         let failure: NativeMokuFailure?
         let content: NativeMessageText
 
         init(id: JSONText, fromUser: Bool, date: Date, text: String, attachments: [String], failure: NativeMokuFailure? = nil,
-             dispatch: NativeMokuDispatch? = nil, receipts: [NativeMokuTargetReceipt] = []) {
+             receipts: [NativeMokuTargetReceipt] = []) {
             self.id = id; self.fromUser = fromUser; self.date = date
             self.text = text; self.attachments = attachments
-            self.dispatch = dispatch
             self.receipts = receipts
             self.failure = failure; content = NativeMessageText(text)
         }
@@ -72,8 +54,10 @@ struct NativeMokuConversationPage: Sendable {
         commandRowIDs = value["commandRowIds"] == .bool(true)
         let invalid = RuntimeError("INVALID_RESPONSE", "Invalid Chief conversation page")
         guard let rows = value["messages"]?.arrayValue else { throw invalid }
-        messages = try rows.map { row in
+        messages = try rows.compactMap { row in
             try Task.checkCancellation()
+            // Task creation has its own compact Bar notice. Its receipt belongs to that same operation.
+            if row["dispatch"]?.objectValue != nil { return nil }
             guard case .string(let id) = row["id"], let role = row["role"]?.stringValue,
                   role == "user" || role == "chief", let ms = row["createdAt"]?.intValue,
                   let text = row["text"]?.stringValue else { throw invalid }
@@ -83,8 +67,7 @@ struct NativeMokuConversationPage: Sendable {
             }
             let receipts = (row["targetReceipts"]?.arrayValue ?? []).compactMap(NativeMokuTargetReceipt.init)
             return Message(id: id, fromUser: role == "user", date: Date(timeIntervalSince1970: Double(ms) / 1000),
-                           text: text, attachments: files, failure: NativeMokuFailure(row),
-                           dispatch: row["dispatch"].flatMap { NativeMokuDispatch(conversation: $0, receipt: receipts.first) }, receipts: receipts)
+                           text: text, attachments: files, failure: NativeMokuFailure(row), receipts: receipts)
         }
         if case .string(let cursor) = value["before"] { before = cursor } else { before = nil }
     }
@@ -116,6 +99,8 @@ struct NativeMokuConversation: View {
     let readingSize: CGSize
     let maximumHeight: CGFloat
     let interactive: Bool
+    let reportHeight: (CGFloat) -> Void
+    private let seamHeight: CGFloat = 1
     @State private var cursors: [JSONText] = []
     @Environment(\.locale) private var locale
 
@@ -124,10 +109,11 @@ struct NativeMokuConversation: View {
             VStack(spacing: 0) {
                 ConversationMessages(presentation: presentation, owner: owner, before: cursors.last, chinese: chinese,
                                      maximumHeight: maximumHeight, interactive: interactive,
+                                     reportHeight: { reportHeight($0 + seamHeight) },
                                      showEarlier: { cursors.append($0) }, showNewer: { _ = cursors.popLast() })
                     .id(cursors.last)
                 // Keep the native seam's height in the capped scroll viewport.
-                Divider().hidden().reportMokuConversationHeight()
+                Color.clear.frame(height: seamHeight)
             }
             .frame(width: readingSize.width, height: readingSize.height)
         }
@@ -147,6 +133,7 @@ private struct ConversationMessages: View {
     let chinese: Bool
     let maximumHeight: CGFloat
     let interactive: Bool
+    let reportHeight: (CGFloat) -> Void
     let showEarlier: (JSONText) -> Void
     let showNewer: () -> Void
     @State private var page: NativeMokuConversationPage?
@@ -168,10 +155,10 @@ private struct ConversationMessages: View {
                                              accepted: awaitingPublication.last?.id, typing: showsTyping) : nil
         VStack(spacing: 0) {
             if failure == nil, pageResolved,
-               let page = displayedPage, !page.messages.isEmpty || showsTyping {
+               let page = displayedPage, !page.messages.isEmpty || showsTyping || page.before != nil || before != nil {
                 NativeMokuConversationTimeline(page: page, showsTyping: showsTyping, workspace: presentation.workspace,
                                                maximumHeight: maximumHeight, revision: revision, interactive: interactive,
-                                               showEarlier: showEarlier, showNewer: before == nil ? nil : showNewer)
+                                               reportHeight: reportHeight, showEarlier: showEarlier, showNewer: before == nil ? nil : showNewer)
             } else {
                 VStack(spacing: 0) {
                     status
@@ -184,7 +171,7 @@ private struct ConversationMessages: View {
                 .disabled(!interactive)
                 .padding(.vertical, 12)
                 .fixedSize(horizontal: false, vertical: true)
-                .reportMokuConversationHeight()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reportHeight($0) }
                 .background {
                     GeometryReader { bounds in
                         Color.clear.preference(key: NativeMokuConversationFit.self,

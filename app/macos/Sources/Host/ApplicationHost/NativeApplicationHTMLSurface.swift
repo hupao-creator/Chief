@@ -421,7 +421,6 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
             if action.shouldPerformDownload {
                 decisionHandler(.cancel); rejectDownload(); return
             }
-            guard permitDirectAddress(url) else { decisionHandler(.cancel); return }
             if action.targetFrame == nil {
                 decisionHandler(.cancel)
                 openNewWindowRequest(action.request)
@@ -519,7 +518,7 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
         }
 
         private func openExternal(_ url: URL) {
-            guard active, !input.suppressed, Self.isHTTP(url), permitDirectAddress(url) else { return }
+            guard active, !input.suppressed, Self.isHTTP(url) else { return }
             let open = input.openExternal
             // Match the desktop document surface: rejected OS link opens do not
             // turn a successfully loaded document into a failed session.
@@ -527,10 +526,6 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
                 guard let self, self.active, !self.input.suppressed else { return }
                 try? await open(url)
             }
-        }
-
-        private func permitDirectAddress(_ url: URL) -> Bool {
-            return true
         }
 
         private static func isHTTP(_ url: URL) -> Bool { url.scheme == "http" || url.scheme == "https" }

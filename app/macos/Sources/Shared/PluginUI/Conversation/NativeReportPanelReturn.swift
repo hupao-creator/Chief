@@ -13,28 +13,54 @@ public struct NativeReportPanelReturn {
     }
 }
 
+public enum NativeReportColumn: Hashable, Sendable {
+    case full, browser, references, execution
+}
+
+public extension NativeReportSidecardPresentation {
+    var column: NativeReportColumn {
+        switch active {
+        case nil: .full
+        case .browser: .browser
+        case .relatedExecutions: selectedExecution == nil ? .references : .execution
+        }
+    }
+}
+
 public extension EnvironmentValues {
+    @Entry var nativeReportLayoutSizes: (content: CGSize, workspace: CGSize)?
     @Entry var nativeReportPanelReturn: NativeReportPanelReturn? = nil
 }
 
 public extension View {
-    func nativeReportMainReturn(size: CGSize) -> some View {
-        ReportReturnHost(content: self, main: true).frame(width: size.width, height: size.height)
+    func nativeReportMainReturn(size: CGSize, workspaceSize: CGSize? = nil, column: NativeReportColumn? = nil,
+                                animated: Bool = false) -> some View {
+        // Keep the shrinking edge reachable while SwiftUI lays out its siblings at their destination.
+        let coverage = workspaceSize ?? size
+        return ReportReturnHost(content: self, main: true, column: column, size: size, animated: animated)
+            .frame(width: coverage.width, height: coverage.height)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
     func nativeReportSidecardReturn(size: CGSize) -> some View {
-        ReportReturnHost(content: self, main: false).frame(width: size.width, height: size.height)
+        ReportReturnHost(content: self, main: false, column: nil, size: size, animated: false)
+            .frame(width: size.width, height: size.height)
     }
 }
 
 private struct ReportReturnHost<Content: View>: NSViewRepresentable {
     let content: Content
     let main: Bool
+    let column: NativeReportColumn?
+    let size: CGSize
+    let animated: Bool
     @Environment(\.nativeReportPanelReturn) private var returning
     func makeNSView(context: Context) -> ReportReturnView { ReportReturnView() }
     func updateNSView(_ view: ReportReturnView, context: Context) {
         view.update(content: AnyView(content.environment(\.self, context.environment)),
-            returning: returning, main: main,
-            paperColor: NativePalette.thread.canvas.swiftUI.resolve(in: context.environment).cgColor)
+            returning: returning, main: main, column: column, size: size, animated: animated,
+            dividerEdge: main && column != nil ? context.environment.nativeSidecardDividerEdge : nil,
+            paperColor: NativePalette.thread.canvas.swiftUI.resolve(in: context.environment).cgColor,
+            strokeColor: NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: context.environment).cgColor)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: ReportReturnView, context: Context) -> CGSize? {
         // The surrounding production frame owns both dimensions. Do not let an
@@ -49,7 +75,14 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
 /// transforming its hosting layer leaves WebKit bounds and line breaks untouched.
 @MainActor private final class ReportReturnView: NSView {
     private let carrier = ReportReturnCarrier()
+    private let document = ReportReturnCarrier()
     private let host = NSHostingView(rootView: AnyView(EmptyView()))
+    private var column: NativeReportColumn?
+    private var targetSize = CGSize.zero
+    private var displayLink: CADisplayLink?
+    private var splitVisit = 0
+    private let splitKey = "report.document.split"
+    private weak var dividerEdge: NativeSidecardDividerEdge?
     private let paper = CALayer()
     private let aperture = CAShapeLayer()
     private var returning: NativeReportPanelReturn?
@@ -70,45 +103,139 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         paper.isHidden = true
         host.wantsLayer = true
         host.sizingOptions = []; host.safeAreaRegions = []
-        carrier.addSubview(host); addSubview(carrier)
+        document.wantsLayer = true
+        document.layer?.anchorPoint = .zero
+        document.addSubview(host)
+        carrier.addSubview(document); addSubview(carrier)
     }
     required init?(coder: NSCoder) { nil }
 
-    func update(content: AnyView, returning: NativeReportPanelReturn?, main: Bool, paperColor: CGColor) {
+    func update(content: AnyView, returning: NativeReportPanelReturn?, main: Bool,
+                column: NativeReportColumn?, size: CGSize, animated: Bool,
+                dividerEdge: NativeSidecardDividerEdge?, paperColor: CGColor, strokeColor: CGColor) {
+        let previousReturn = self.returning
         self.returning = returning; self.main = main
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        if self.dividerEdge !== dividerEdge {
+            self.dividerEdge?.disconnect(from: document.layer)
+            self.dividerEdge = dividerEdge
+        }
+        defer {
+            // A newly attached divider also needs the current split when the
+            // document was already at its requested width.
+            if let dividerEdge, let shell = document.layer, !dividerEdge.follows(shell) {
+                dividerEdge.follow(shell, sizeKey: splitKey, width: document.bounds.width)
+            }
+            CATransaction.commit()
+        }
         paper.backgroundColor = paperColor
-        if returning == nil {
+        if returning != nil {
+            // A route return can interrupt a fold. Retain the actual WebKit
+            // viewport and its shell at the same displayed width for the return.
+            if previousReturn == nil { settleSplit(at: displayedSize()) }
+            startIfReady()
+            return
+        }
+        if previousReturn != nil {
             startedAt = nil
-            CATransaction.begin(); CATransaction.setDisableActions(true)
             carrier.layer?.removeAllAnimations()
-            host.layer?.removeAllAnimations(); aperture.removeAllAnimations()
+            document.layer?.removeAllAnimations(); aperture.removeAllAnimations()
             carrier.layer?.mask = nil; paper.isHidden = true
-            host.layer?.transform = CATransform3DIdentity; host.layer?.opacity = 1
+            document.layer?.transform = CATransform3DIdentity; document.layer?.opacity = 1
             carrier.layer?.transform = CATransform3DIdentity
             carrier.layer?.position = .zero; carrier.layer?.opacity = 1
-            CATransaction.commit()
-            host.rootView = content
-            layoutReader()
         }
-        // Keep the same root and viewport from preparation through completion.
-        // Async reader data may still render, but return never proposes a width
-        // or remounts the WebKit tree. Parent selection/input gates are separate.
-        startIfReady()
+        if column != nil {
+            document.layer?.backgroundColor = paperColor
+            document.layer?.cornerRadius = 22
+            document.layer?.borderWidth = 1
+            document.layer?.borderColor = strokeColor
+            document.layer?.masksToBounds = true
+        }
+        host.rootView = content
+        let changesColumn = self.column != nil && self.column != column
+        self.column = column
+        if targetSize != size {
+            let now = CACurrentMediaTime()
+            let old = displayedSize(at: now)
+            targetSize = size
+            if changesColumn && animated && previousReturn == nil && window != nil &&
+                old.width > 0 && old.height > 0 && size.width > 0 && size.height > 0 {
+                playSplit(from: old, to: size, at: now)
+            } else { settleSplit(at: size) }
+        } else if previousReturn != nil || (!animated && displayLink != nil) {
+            settleSplit(at: size)
+        }
     }
 
-    override func layout() {
-        super.layout()
-        if returning == nil { layoutReader() }
-        startIfReady()
+    private func displayedSize(at time: TimeInterval = CACurrentMediaTime()) -> CGSize {
+        guard let layer = document.layer else { return host.frame.size }
+        return NativeSidecardTiming.displayedSize(of: layer, key: splitKey, at: time)
     }
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); startIfReady() }
 
-    private func layoutReader() {
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        carrier.frame = bounds
-        host.frame = carrier.bounds
-        paper.frame = carrier.bounds
+    private func playSplit(from start: CGSize, to end: CGSize, at time: TimeInterval) {
+        guard let layer = document.layer else { settleSplit(at: end); return }
+        stopDisplayLink()
+        placeShell(at: end)
+        let visit = splitVisit
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, splitVisit == visit else { return }
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                settleSplit(at: targetSize)
+                CATransaction.commit()
+            }
+        }
+        NativeSidecardTiming.resize(layer, from: start, to: end, key: splitKey, at: time)
+        dividerEdge?.follow(layer, sizeKey: splitKey, width: end.width)
         CATransaction.commit()
+        host.setFrameSize(start)
+        // WebKit's responsive document follows its real NSView viewport. Only
+        // this retained child needs a main-thread layout sample during travel.
+        let link = self.displayLink(target: self, selector: #selector(fitDocument(_:)))
+        displayLink = link
+        link.add(to: .main, forMode: .common)
+    }
+
+    @objc private func fitDocument(_ link: CADisplayLink) {
+        guard link === displayLink else { return }
+        let size = displayedSize()
+        guard host.frame.size != size else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        host.setFrameSize(size)
+        CATransaction.commit()
+    }
+
+    private func placeShell(at size: CGSize) {
+        let frame = CGRect(origin: .zero, size: size)
+        carrier.frame = frame
+        paper.frame = frame
+        document.frame = frame
+    }
+
+    private func settleSplit(at size: CGSize) {
+        stopDisplayLink()
+        document.layer?.removeAnimation(forKey: splitKey)
+        placeShell(at: size)
+        host.frame = CGRect(origin: .zero, size: size)
+        if let shell = document.layer { dividerEdge?.follow(shell, sizeKey: splitKey, width: size.width) }
+    }
+
+    private func stopDisplayLink() {
+        splitVisit += 1
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil, displayLink != nil {
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            settleSplit(at: targetSize)
+            CATransaction.commit()
+        }
+        startIfReady()
     }
 
     private func startIfReady() {
@@ -116,7 +243,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
               window != nil, carrier.bounds.width > 0, carrier.bounds.height > 0,
               let layer = carrier.layer else { return }
         startedAt = start
-        if main, let source = returning.source, let content = host.layer {
+        if main, let source = returning.source, let content = document.layer {
             NativeReadingPanelReturn.animate(surface: layer, content: content, aperture: aperture, paper: paper,
                 fromPosition: .zero,
                 fromPath: CGPath(roundedRect: carrier.bounds, cornerWidth: 22, cornerHeight: 22, transform: nil),
@@ -136,14 +263,30 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        returning == nil ? super.hitTest(point) : nil
+        guard returning == nil else { return nil }
+        guard column != nil else { return super.hitTest(point) }
+        let local = convert(point, from: superview)
+        let size = displayedSize()
+        let path = CGPath(roundedRect: CGRect(origin: .zero, size: size),
+                          cornerWidth: 22, cornerHeight: 22, transform: nil)
+        guard path.contains(local) else { return nil }
+        // The shell's model bounds already have the target width. Dispatch through
+        // the live viewport directly so that AppKit can hit its still-visible edge.
+        if displayLink != nil && host.frame.size != size {
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            host.setFrameSize(size)
+            CATransaction.commit()
+        }
+        return host.hitTest(document.convert(local, from: self)) ?? self
     }
     override func accessibilityChildren() -> [Any]? {
         returning == nil ? super.accessibilityChildren() : []
     }
     func retire() {
+        stopDisplayLink()
+        dividerEdge?.disconnect(from: document.layer)
         carrier.layer?.removeAllAnimations()
-        host.layer?.removeAllAnimations(); aperture.removeAllAnimations()
+        document.layer?.removeAllAnimations(); aperture.removeAllAnimations()
         host.rootView = AnyView(EmptyView())
     }
 }

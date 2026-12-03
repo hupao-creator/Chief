@@ -38,11 +38,6 @@ public func nativeGeneratedThreadDocumentTitle(metadata: JSONValue?, title: JSON
     return JSONText(codeUnits: result).string
 }
 
-public func nativeGeneratedThreadDocumentTitle(metadata: JSONValue?, title: String,
-                                               initialPrompt: String?) -> String {
-    nativeGeneratedThreadDocumentTitle(metadata: metadata, title: JSONText(title), initialPrompt: initialPrompt.map { JSONText($0) })
-}
-
 private func nativeNormalizedPromptTitle(_ prompt: JSONText) -> JSONText {
     var result: [UInt16] = []
     var spacePending = false

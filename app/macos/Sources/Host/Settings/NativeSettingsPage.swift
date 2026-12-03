@@ -53,8 +53,9 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     public let harnessSettings: (NativeHarnessSettingsRequest) -> AnyView
     public let onClose: (CGRect) -> Void
     public var mokuController: MokuCharacterController?
-    public var onCoordinatorFrame: (CGRect?, Bool) -> Void
     @Environment(\.requestFactoryReset) private var requestFactoryReset
+    private let general: Binding<NativeGeneralPreferences>?
+    @State private var samplePreferences = NativeGeneralPreferences()
     @State private var navigation: NativeSettingsNavigation
     @FocusState private var focusedTab: String?
     @FocusState private var focusedBack: Bool
@@ -67,16 +68,17 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     @Namespace private var tabSelection
 
     public init(model: NativeSettingsModel, navigation: NativeSettingsNavigation? = nil, locale: DesktopLocale, harnesses: [AnyHarnessPlugin],
+                general: Binding<NativeGeneralPreferences>? = nil,
                 applicationSections: [NativeApplicationSettingsSection] = [],
                 harnessSettings: @escaping (NativeHarnessSettingsRequest) -> AnyView,
                 onClose: @escaping (CGRect) -> Void,
-                mokuController: MokuCharacterController? = nil,
-                onCoordinatorFrame: @escaping (CGRect?, Bool) -> Void = { _, _ in }) {
+                mokuController: MokuCharacterController? = nil) {
         self.model = model
+        self.general = general
         _navigation = State(initialValue: navigation ?? NativeSettingsNavigation())
         self.locale = locale; self.harnesses = harnesses; self.onClose = onClose
         self.applicationSections = applicationSections; self.harnessSettings = harnessSettings
-        self.mokuController = mokuController; self.onCoordinatorFrame = onCoordinatorFrame
+        self.mokuController = mokuController
     }
 
     private var activeApplications: [NativeApplicationSettingsSection] {
@@ -125,7 +127,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             }
             .onDisappear {
                 navigation.mounted = false
-                mokuMotion.stop(); onCoordinatorFrame(nil, true)
+                mokuMotion.stop()
                 animationVisits.reset()
             }
             .onChange(of: sections, initial: true) { _, _ in
@@ -133,9 +135,6 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             }
             .onChange(of: model.runtimeAvailable) { _, available in
                 if available { Task { await model.refreshInstallations() } }
-            }
-            .onChange(of: navigation.section) { _, _ in
-                if navigation.section != "moku" { onCoordinatorFrame(nil, true) }
             }
     }
 
@@ -147,7 +146,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             ScrollViewReader { reader in
                 NativeScrollView {
                     VStack(spacing: 0) {
-                        if !model.runtimeAvailable {
+                        if !model.runtimeAvailable && activeSection != "general" {
                             SettingsNotice(locale.text("连接后台服务后可修改 Agent 配置。", "Connect to the runtime service to edit Agent configuration."))
                                 .frame(maxWidth: NativeSettingsContentLayout.formWidth, alignment: .leading)
                         }
@@ -271,15 +270,16 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     }
 
     @ViewBuilder private func sectionBody(illustrationWidth: CGFloat) -> some View {
-        if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
+        if activeSection == "general" {
+            NativeGeneralSettings(preferences: general ?? $samplePreferences, locale: locale)
+        } else if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {
                 if role == .moku {
                     NativeMokuSettings(model: model, harnesses: harnesses, locale: locale, focusRequest: navigation.focusRequest, motion: mokuMotion,
                         harnessSettings: { request in
                             AnyView(harnessSettings(request).environment(\.nativeSettingsModelLabel, locale.text("Chief 模型", "Chief Model")))
-                        }, controller: mokuController, onCoordinatorFrame: onCoordinatorFrame,
-                        presentation: .compact, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
+                        }, controller: mokuController, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
                 } else if let application = activeApplications.first(where: { $0.id == activeSection }) {
                     applicationContent(application)
                 }
@@ -292,8 +292,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     }
 
     private func applicationContent(_ application: NativeApplicationSettingsSection) -> some View {
-        let saved = model.savedSettings["pluginSettings"]?.arrayValue?.first { $0["id"]?.stringValue == application.id }?["value"] ?? .null
-        return application.content(saved, model.applicationValueBinding(application.id))
+        application.content(model.applicationValueBinding(application.id))
             .environment(\.nativeSettingsInteractionScope, application.id)
     }
 
@@ -301,7 +300,8 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
         navigation.requestClose(model: model, onClose: onClose)
     }
     private func sectionLabel(_ id: String) -> String {
-        NativeSettingsRole(section: id)?.tabLabel(locale)
+        if id == "general" { return locale.text("通用", "General") }
+        return NativeSettingsRole(section: id)?.tabLabel(locale)
             ?? activeApplications.first(where: { $0.id == id }).map { locale.text($0.label, $0.englishLabel) }
             ?? id
     }
@@ -321,9 +321,6 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
 
 struct NativeHarnessSettingsIcon: View {
     let harness: AnyHarnessPlugin
-    let state: NativeHarnessInstallation.Status
-    var showStatus = false
-    var transparent = false
     var hostSlot = false
     var hideLogo = false
     var preservesDisabledOpacity = false
@@ -335,52 +332,34 @@ struct NativeHarnessSettingsIcon: View {
     @Environment(\.isFocused) private var focused
 
     var body: some View {
-        Group {
-            // The dispatch diagram uses transparent seats so button chrome
-            // does not grow with Moku or shift a target away from its path.
-            if transparent {
-                Button(action: action) {
-                    icon
-                        .background(hovered ? NativeAppKitPalette.pair(0xedf0f4, 0x292e34).swiftUI : .clear,
-                                    in: RoundedRectangle(cornerRadius: 13))
-                        .overlay {
-                            if focused {
-                                RoundedRectangle(cornerRadius: 18).stroke(NativeAppKitPalette.settings.accent.swiftUI, lineWidth: 2)
-                                    .padding(-5).allowsHitTesting(false)
-                            }
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 13))
-                }.buttonStyle(MokuMapButtonStyle())
-                    .offset(y: hovered && !hostSlot ? -1 : 0)
-                    .opacity(enabled || preservesDisabledOpacity ? 1 : 0.45)
-                    .onHover { hovered = $0 }
-                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.14), value: hovered)
-                    .accessibilityRepresentation {
-                        Button(harness.descriptor.displayName.string, action: action).disabled(!enabled)
+        Button(action: action) {
+            icon
+                .background(hovered ? NativeAppKitPalette.pair(0xedf0f4, 0x292e34).swiftUI : .clear,
+                            in: RoundedRectangle(cornerRadius: 13))
+                .overlay {
+                    if focused {
+                        RoundedRectangle(cornerRadius: 18).stroke(NativeAppKitPalette.settings.accent.swiftUI, lineWidth: 2)
+                            .padding(-5).allowsHitTesting(false)
                     }
-            } else {
-                Button(action: action) { icon }.buttonStyle(.bordered)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 13))
+        }.buttonStyle(MokuMapButtonStyle())
+            .offset(y: hovered && !hostSlot ? -1 : 0)
+            .opacity(enabled || preservesDisabledOpacity ? 1 : 0.45)
+            .onHover { hovered = $0 }
+            .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.14), value: hovered)
+            .accessibilityRepresentation {
+                Button(harness.descriptor.displayName.string, action: action).disabled(!enabled)
             }
-        }
-        .disabled(showStatus && (state == .checking || state == .installing))
-        .accessibilityLabel(harness.descriptor.displayName.string)
+            .accessibilityLabel(harness.descriptor.displayName.string)
     }
 
     private var icon: some View {
         harness.logo(size: 26)
             .modifier(NativeMokuSettingsTransform(pose: logoTransform, scale: 1, anchor: .center))
-            .opacity((hideLogo ? 0 : state == .missing ? 0.48 : 1) * logoOpacity)
+            .opacity(hideLogo ? 0 : logoOpacity)
             .animation(hostSlot ? .timingCurve(0.25, 0.1, 0.25, 1, duration: hideLogo ? 0.14 : 0.16).delay(hideLogo ? 0.56 : 0.18) : nil, value: hideLogo)
-            .frame(width: transparent ? 48 : 36, height: transparent ? 48 : 36)
-            .overlay(alignment: .bottomTrailing) {
-                if showStatus {
-                    Group {
-                        if state == .checking || state == .installing { ProgressView().controlSize(.mini) }
-                        else { Image(systemName: state == .installed ? "checkmark.circle.fill" : state == .error ? "exclamationmark.circle.fill" : "arrow.down.circle") }
-                    }.font(.system(size: 12)).background(.background, in: Circle()).offset(x: 5, y: 5)
-                        .accessibilityHidden(true)
-                }
-            }
+            .frame(width: 48, height: 48)
     }
 }
 

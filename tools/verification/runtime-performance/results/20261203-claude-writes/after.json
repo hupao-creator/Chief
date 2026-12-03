@@ -1,0 +1,142 @@
+{
+  "binarySHA256": "e5a8a60628cf8c70d16cc2294ac35ac368b6c58b1ee36c0c254e9083c7a4c21a",
+  "seedSHA256": "a27642f3e30f5941b3c9048e1bc1bcd9322c607f14de7b0153bca3e16720b859",
+  "collectorSHA256": "18810b1e4f4c265f0e25ce4ec1280fa86f1b4a99de4d5411d3bea174c996bd52",
+  "peerSHA256": "88359f3718bf35a13f6a596188bfa1b5958261790b87a20b676a86b359254d43",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "sqlite": "3.49.1",
+  "samples": [
+    {
+      "admitted": {
+        "threadRevision": 6,
+        "storeRevision": 13,
+        "walFrame": 31,
+        "walSalt": "98eec7ffb8084f31",
+        "pageBytes": 8192
+      },
+      "beforeBurst": {
+        "threadRevision": 9,
+        "storeRevision": 17,
+        "walFrame": 71,
+        "walSalt": "98eec7ffb8084f31",
+        "pageBytes": 8192
+      },
+      "afterBurst": {
+        "threadRevision": 10,
+        "storeRevision": 20,
+        "walFrame": 104,
+        "walSalt": "98eec7ffb8084f31",
+        "pageBytes": 8192
+      },
+      "terminal": {
+        "threadRevision": 13,
+        "storeRevision": 23,
+        "walFrame": 178,
+        "walSalt": "98eec7ffb8084f31",
+        "pageBytes": 8192
+      },
+      "redundantFrames": 192,
+      "changedFrames": 1,
+      "burstThreadRevisions": 1,
+      "burstStoreRevisions": 3,
+      "burstWALFrames": 33,
+      "burstWALBytes": 271128,
+      "answerSHA256": "0c8a34067b905ac1157bd815acb6bf48d18f249398cbe830ae975facd56aa7a5",
+      "durableChecks": [
+        "admission",
+        "stream prefix",
+        "running hook",
+        "terminal answer and hook",
+        "reopen"
+      ]
+    },
+    {
+      "admitted": {
+        "threadRevision": 6,
+        "storeRevision": 12,
+        "walFrame": 28,
+        "walSalt": "800e5df559722e72",
+        "pageBytes": 8192
+      },
+      "beforeBurst": {
+        "threadRevision": 9,
+        "storeRevision": 17,
+        "walFrame": 71,
+        "walSalt": "800e5df559722e72",
+        "pageBytes": 8192
+      },
+      "afterBurst": {
+        "threadRevision": 10,
+        "storeRevision": 20,
+        "walFrame": 104,
+        "walSalt": "800e5df559722e72",
+        "pageBytes": 8192
+      },
+      "terminal": {
+        "threadRevision": 13,
+        "storeRevision": 23,
+        "walFrame": 178,
+        "walSalt": "800e5df559722e72",
+        "pageBytes": 8192
+      },
+      "redundantFrames": 192,
+      "changedFrames": 1,
+      "burstThreadRevisions": 1,
+      "burstStoreRevisions": 3,
+      "burstWALFrames": 33,
+      "burstWALBytes": 271128,
+      "answerSHA256": "0c8a34067b905ac1157bd815acb6bf48d18f249398cbe830ae975facd56aa7a5",
+      "durableChecks": [
+        "admission",
+        "stream prefix",
+        "running hook",
+        "terminal answer and hook",
+        "reopen"
+      ]
+    },
+    {
+      "admitted": {
+        "threadRevision": 6,
+        "storeRevision": 12,
+        "walFrame": 28,
+        "walSalt": "ab7ea7614f66152d",
+        "pageBytes": 8192
+      },
+      "beforeBurst": {
+        "threadRevision": 9,
+        "storeRevision": 17,
+        "walFrame": 71,
+        "walSalt": "ab7ea7614f66152d",
+        "pageBytes": 8192
+      },
+      "afterBurst": {
+        "threadRevision": 10,
+        "storeRevision": 20,
+        "walFrame": 104,
+        "walSalt": "ab7ea7614f66152d",
+        "pageBytes": 8192
+      },
+      "terminal": {
+        "threadRevision": 13,
+        "storeRevision": 23,
+        "walFrame": 178,
+        "walSalt": "ab7ea7614f66152d",
+        "pageBytes": 8192
+      },
+      "redundantFrames": 192,
+      "changedFrames": 1,
+      "burstThreadRevisions": 1,
+      "burstStoreRevisions": 3,
+      "burstWALFrames": 33,
+      "burstWALBytes": 271128,
+      "answerSHA256": "0c8a34067b905ac1157bd815acb6bf48d18f249398cbe830ae975facd56aa7a5",
+      "durableChecks": [
+        "admission",
+        "stream prefix",
+        "running hook",
+        "terminal answer and hook",
+        "reopen"
+      ]
+    }
+  ]
+}

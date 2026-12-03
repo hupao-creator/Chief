@@ -29,7 +29,7 @@ The operational prompt describes the delivered evidence and report content
 requirements without prescribing tool invocation. The verbatim ELI5 snapshot
 and existing writing/host-integration requirements remain unchanged.
 
-The agent uses the shared [background runner](../background/runner.go), initializing native work lazily and disposing idle sessions. It follows Moku's saved execution profile or an independent configuration via [background settings](../background/settings.go). Admitted batches retain their configuration and request/receipt identity across retries. Settings-retention data survives history clearing.
+The agent uses the shared [background runner](../background/runner.go), initializing native work lazily and disposing idle sessions. It follows Moku's saved execution profile or an independent configuration via [background settings](../background/settings.go). Admitted batches retain their configuration and request/receipt identity across retries. When OpenCode reports a timed free-usage limit, the batch stays pending until the provider deadline under the [host retry policy](../../../hosts/applicationhost/README.md#lifecycle-batch-delivery). Settings-retention data survives history clearing.
 
 The runner retains its internal lifecycle history reads for initial batches and
 retry recovery; removing model-facing queries does not remove that authority.
@@ -114,8 +114,6 @@ Scope, evidence integrity, permissions, batch steering, references and write
 receipts remain agent/runtime responsibilities. Complete raw HTML and isolated
 page execution remain tool/reader contracts. Safe-area geometry and live light/dark
 theme adaptation remain host integration requirements. Report does not inject application-output-language or tool-field language rules.
-The shared runner requires the background environment capability for session
-lifecycle; Report does not read its output locale.
 
 A settings save that races configuration discovery causes re-resolution within
 the same batch attempt, without failure backoff. Existing idle-session reuse

@@ -44,9 +44,15 @@ contract even when native tool-schema conversion drops composition details.
 Moku retains the same named-target schema and authoritative validation; Pi,
 OpenCode and Claude continue receiving their existing definitions.
 
-[tools.go](tools.go) implements `list_threads`, `create_thread`, `remove_worktree`, `get_thread_status`, `send_to_thread`, `interrupt_thread`, `ask_thread` and `talk`. Tool calls and results are audited under the owning Moku execution; cancellation follows the captured owner. Creation success means the target input was admitted, not that its work has completed. Listing and queries retain bounded, explicit public access. `ask_thread` makes a model request against an ordinary Agent Thread history fork or captured snapshot; it does not return raw history, send a message to the source, or change source state. The snapshot can be stale and is not a live status query. Terminal events arrive automatically; do not poll for progress or readiness.
+[tools.go](tools.go) implements `grep_threads`, `list_threads`, `create_thread`, `remove_worktree`, `get_thread_status`, `send_to_thread`, `interrupt_thread`, `ask_thread` and `talk`. Tool calls and results are audited under the owning Moku execution; cancellation follows the captured owner. Creation success means the target input was admitted, not that its work has completed. Listing and queries retain bounded, explicit public access. `ask_thread` makes a model request against an ordinary Agent Thread history fork or captured snapshot; it does not return raw history, send a message to the source, or change source state. The snapshot can be stale and is not a live status query. Terminal events arrive automatically; do not poll for progress or readiness.
+
+When at least one enabled Harness implements `AccountUsageReader`, Chief also receives `read_account_usage`. Its `harnessId` choices come from the enabled readers independently of task dispatch targets. A request such as `{"harnessId":"agy"}` reads the current account through that Harness in the Chief workspace. The owning tool execution retains the response. Each new query starts a fresh read. [Antigravity quota](../../plugins/harness/agy/README.md#account-usage)
 
 The `tags` filter on `list_threads` uses the same [name key](../taglabel/README.md) as Overview. A task whose directory label or semantic tags match appears once, including when several stored spellings match.
+
+Each page reads ordinary Thread summaries at one committed revision. The list
+filters archived tasks and computes the total across all matches before paging
+by update time and Thread ID. A later page can observe a newer revision.
 
 If a history question exceeds the [Runtime read deadline](../../core/runtime/README.md#coordination-state-lifetime), Chief receives a failed tool result and can continue its turn. The tool transcript records the failure against the execution that asked the question.
 
@@ -285,9 +291,10 @@ leaves its capacity unknown. OpenCode contributes one message-scoped entry with
 separate availability for its Go subscription and its `zen` prepaid balance.
 [OpenCode account binding](../../plugins/harness/opencode/README.md#permission-and-account-boundaries)
 
-Outgoing workspace context reads the Thread catalog only when a directory tag
-needs resolving. Explicit directory mentions and inputs without a directory tag
-do not load unrelated Thread histories.
+Outgoing workspace context reads ordinary Thread summaries when a selected
+directory needs resolving. It includes up to eight distinct working directories
+from that scope, most recently updated first. Explicit directory mentions
+supply the hint directly.
 
 ### Usage ledger
 
@@ -319,10 +326,11 @@ second, retrying failures before native Send (including unavailable configuratio
 and pending user interaction). Admission removes the entry durably; metadata
 updates do not create duplicate deliveries. Thread deletion and history reset
 remove their pending facts. Native admission is not proof of task completion.
-When this outbox is available, ordinary terminal commits bypass the in-memory
-event queue and its duplicate tracking. Configurations without the outbox retain
-the live notification path. Already queued Moku terminal audit settlement stays
-local and drains during shutdown.
+Production Moku subscribes only to live Chief-role commits. The durable outbox
+delivers ordinary terminal transitions without a second copy of their native
+history. Configurations without an outbox use the general committed-thread
+subscription for live notifications. Already queued Moku terminal audit
+settlement stays local and drains during shutdown.
 
 For an acknowledged user Stop, the terminal notification includes the same
 lifecycle `event.source` field as a direct input, with value `user`.

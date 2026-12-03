@@ -189,10 +189,7 @@ Foundation's account home (or `CFFIXED_USER_HOME`) and `ChiefDataDirectoryName`
 (or the previous plist field on an older running executable),
 rather than shell `HOME`; a live candidate whose
 profile cannot be inspected causes rotation to fail closed. The scan runs
-again under all locks before any directory is removed or renamed. The optional
-`FreshDevelopmentDataWithObserver` callback observes that final boundary while
-the locks remain held; returning an error leaves both profiles unchanged.
-The normal CLI does not install an observer. See the [profile lease contract](../../../internal/platform/profile/README.md).
+again under all locks before any directory is removed or renamed. See the [profile lease contract](../../../internal/platform/profile/README.md).
 
 Finite build and packaging commands own their process groups. Cancellation and
 leader exit run descendant cleanup while holding the build lease. An artifact
@@ -230,6 +227,8 @@ Contents/Resources/licenses/
 
 Packaging stages the pinned macOS WebRTC slice, embeds its license in `Contents/Resources/licenses/` and signs the framework before the runtime and application. The signed application carries `com.apple.security.device.audio-input` and `NSMicrophoneUsageDescription`. Smoke checks the arm64 image, embedded dependency, signatures, usage string and entitlement. The certificate-signed channels use hardened runtime's team-based library validation. The ad-hoc Alpha has no signing team. Its app signature includes a library constraint admitting the signed arm64 WebRTC code directory hash alongside macOS libraries. Alpha packaging starts the staged executable in linkage-check mode before creating the DMG. This checks dyld admission without opening a window, a profile or an audio device. [Apple library constraints](https://developer.apple.com/documentation/security/applying-launch-environment-and-library-constraints)
 
+The signed bundle includes Desktop, Documents and Downloads folder usage descriptions for the [full-screen Overview picture](../Sources/Host/WindowNavigation/README.md#window-and-reading-navigation). The packaging smoke check verifies all three descriptions.
+
 A full bundle build from a Git checkout records its source commit and dirty status. Packaging with reused Swift or Go binaries omits the source commit. A physical microphone grant and audible playback require a run from the signed host. [Using the voice module](../Sources/Voice/README.md)
 
 Mermaid fences display source code. The built-in [Git card extension](../Sources/Host/Git/README.md) is part of the active native target.
@@ -265,7 +264,7 @@ HTTP destination.
 
 ## Resource validation
 
-The packaging tool preserves Swift resource bundles, checks for both appearance variants of the loading GIF, validates
+The packaging tool preserves Swift resource bundles, checks the skillet animation artwork and cloud Metal library, validates
 fonts and icon geometry, checks architecture and dynamic dependencies, and removes nonportable
 SwiftPM rpaths. Release packaging strips the Swift linker's debug map from the
 staged executable before signing. The UI looks up resources relative to the

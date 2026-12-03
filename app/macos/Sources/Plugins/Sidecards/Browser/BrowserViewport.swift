@@ -1,5 +1,4 @@
 import AppKit
-import ChiefPluginUI
 import SwiftUI
 
 typealias BrowserViewportNativeView = BrowserViewportNSView
@@ -25,8 +24,6 @@ final class BrowserViewportNSView: NSView {
     private let clippingView = BrowserWebClipView()
     private weak var portalRoot: NSView?
     private var nativeVisible = false
-    private var hostZoomFactor: CGFloat = 1
-    private var renderedHostScale: CGFloat = 1
     private var coveredBottom: CGFloat = 0
     private var suppressed = true
     private var previousSize = CGSize.zero
@@ -64,7 +61,6 @@ final class BrowserViewportNSView: NSView {
         guard session.viewport === self else { detachPortals(); return }
         self.coveredBottom = max(0, coveredBottom)
         setSuppressed(suppressed)
-        refreshAnnotationGeometry()
         needsLayout = true
     }
     func setSuppressed(_ hidden: Bool) {
@@ -92,11 +88,10 @@ final class BrowserViewportNSView: NSView {
         }
         portalRoot = root
         let visual = convert(bounds, to: root)
-        renderedHostScale = visual.width / bounds.width
-        guard renderedHostScale.isFinite, renderedHostScale > 0 else { return }
+        let hostZoomFactor = visual.width / bounds.width
+        guard hostZoomFactor.isFinite, hostZoomFactor > 0 else { return }
         // SwiftUI already applies the workspace scale when converting to the
         // window. Recover logical coordinates once before placing native web content.
-        hostZoomFactor = renderedHostScale
         let visualTop = root.isFlipped ? visual.minY : root.bounds.maxY - visual.maxY
         let css = CGRect(x: visual.minX / hostZoomFactor, y: visualTop / hostZoomFactor,
                          width: visual.width / hostZoomFactor, height: visual.height / hostZoomFactor)
@@ -166,7 +161,7 @@ final class BrowserViewportNSView: NSView {
         }
         needsLayout = true
     }
-    @objc private func ancestorGeometryChanged(_ notification: Notification) {
+    @objc private func ancestorGeometryChanged(_: Notification) {
         // AppKit coalesces these notifications into its next layout pass.
         // Reentrant layout here repeatedly resizes WebKit during host animation.
         needsLayout = true

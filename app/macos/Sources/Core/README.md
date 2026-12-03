@@ -7,6 +7,17 @@ The [global voice module](../Voice/README.md) uses [RuntimeVoice](RuntimeVoice.s
 The packaged development client correlates loopback commands, foreground
 content and voice with [local diagnostics](../../../../internal/platform/diagnostics/README.md).
 Command receipts and content identities remain independent of diagnostic traces.
+Each reading subscription inherits its caller's trace or creates one. Its trace
+follows the live wire across idle reuse and subsequent subscription attempts.
+On an active handle, `runtime.content` distinguishes a first-snapshot timeout
+(`snapshot_timed_out`), a failed subscription request (`request_failed`) and
+an error event from the Runtime (`remote_error`). A revision gap, an invalid
+snapshot or an unusable patch can trigger up to three `resnapshot_requested`
+attempts. The first valid snapshot on each replacement wire emits
+`resnapshot_received`. A fourth consecutive
+inconsistency emits `recovery_exhausted`. An explicit retry emits
+`retry_requested` and resets that budget. Ordinary snapshots and patches
+remain quiet.
 
 Connection epochs and host identities fence callbacks. The client hydrates from a complete snapshot, applies valid deltas, and obtains a fresh snapshot after gaps. Catalog data is separate from [RuntimeContent](RuntimeContent.swift) subscriptions for full conversations, turns and execution bodies. A released ready subscription may remain live for 30 seconds in the bounded
 [reading retention cache](RuntimeReadingRetention.swift) (four entries, 8MiB
@@ -79,6 +90,18 @@ All writers lock the cache directory through version comparison, atomic
 replacement and eviction. A versioned entry accepts only a strictly newer
 source revision for the same host, thread and scope. Entries without a
 revision remain readable and accept both unversioned and versioned updates.
+
+The client coalesces dirty catalog and reading entries for 400 ms and flushes
+pending entries on close. For a private regular cache file and replacement
+of at least 64 KiB, the writer can stage a filesystem clone. It compares the
+encoded v1 bytes in 16 KiB blocks, updates changed ranges and resizes the
+staged file. Both the file and its parent directory are synchronized around
+atomic replacement. Smaller files, first writes, entries with extra
+metadata such as resource forks, and filesystems without cloning use a full
+atomic write. An edit that changes a field’s length can
+shift subsequent bytes and increase the number of changed blocks.
+The [headless cache replay](../../../../tools/verification/reading-cache/README.md)
+checks the published JSON and measures process-attributed disk writes.
 
 Draft document version 2 publishes `attachmentIDs` beside the opaque `value` in
 the same atomic file replacement. Composer saves and accepted-receipt consumption
@@ -194,7 +217,7 @@ so distinct symlinks to the same target retain stable labels after redraws.
 Native navigation and drafts belong to the workspace. [Desktop preferences](../Host/Shell/DesktopPreferences.swift)
 serialize writers on the profile directory. Each writer reads the current
 `desktop-preferences.json` under that lock, edits the requested field, then
-atomically replaces the file. Interactive navigation, onboarding and report visits
+atomically replaces the file. General preferences, interactive navigation, onboarding and report visits
 try the lock immediately. During contention the window continues to handle
 input while a background task waits. Queued edits run in order against the
 latest durable state when the lock becomes available. A report visit edits its

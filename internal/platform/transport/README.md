@@ -10,8 +10,16 @@ an already running service for its profile using those same identifiers.
 
 `POST /voice/global` accepts an authenticated JSON `{clientId, offer}` for a live event-stream client and epoch. The NDJSON response yields an `answer` or an error envelope. The request stays open through the call. Loss of either connection, runtime revocation or cancellation ends the lease. SDP and call control bypass the command journal. Audio travels over WebRTC. [Call contract](../../plugins/harness/codex/voice/README.md)
 
-The development bundle accepts an optional diagnostic trace header after
-authentication. It has no admission or persistence authority.
+After authentication, protocol and epoch checks, the development Runtime correlates
+known command POSTs with the caller’s optional trace. It records `received`
+before checking the attachment lease, admission capacity, body and command
+envelope. Only calls dispatched to the Host record `invoking`. A request served
+from a retained receipt reports its saved outcome. Each traced request records
+one terminal phase for the result prepared for HTTP, including admission rejection,
+an oversized response and an uncertain write outcome. A failed read without a
+caller trace records only its terminal phase with a fresh trace. Read cancellation
+and deadline expiry have distinct terminal phases. Successful and canceled
+untraced reads remain quiet. The trace has no admission or persistence authority.
 [Development diagnostics](../diagnostics/README.md)
 
 Native imports also carry `X-Mokusei-Attachment-Lease`, a canonical UUID naming
@@ -56,10 +64,12 @@ pool, separate from the 16 command/file request slots. Slow native queries canno
 block ordinary content release or re-subscription. Both pools retain the shared
 192 MiB in-flight body budget, authenticated endpoints and 64-socket limit.
 
-[overview.go](overview.go) brokers host-to-client overview control with device/lease ownership and bounded waits. It does not give background plugins direct access to native views.
-The plugin Overview capability exposes only read-only client context; the Tag
-Agent has no filter-selection tool or write adapter. The broker and native client
-selection protocol remain available independently of background classification. A published filter is unique by scope, kind and name. A folder and a semantic tag with the same name can appear together.
+[overview.go](overview.go) tracks each connected client’s published Overview
+context and validates revisions until the client disconnects. A published filter is unique by scope,
+kind and name. A folder and a semantic tag with the same name can appear
+together. Filter selection belongs to the native client. Protocol 11 claim and
+acknowledgement endpoints validate their inputs. Claims return false, and
+acknowledgements require a connected client.
 
 No transport/Swift-delta correctness replay is configured in this source tree.
 Go and Swift codecs remain the implemented wire boundary.

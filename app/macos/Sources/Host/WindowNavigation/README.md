@@ -32,19 +32,24 @@ background, without changing system preferences or button behavior.
 
 The workspace window uses an ultra-thin material that samples the desktop.
 In native full screen, the window fills the safe areas with sRGB `#E9E7DF` in light
-appearance or `#20211F` in dark appearance. The workspace and demo request a
-wallpaper over this base while browsing Overview. Readers, Settings, the Chief
+appearance or `#20211F` in dark appearance. The workspace and demo show this base by default. General’s full-screen wallpaper switch enables the display’s picture in Overview. Readers, Settings, the Chief
 conversation and startup use their own presentation over the solid base.
 
-On `willEnterFullScreen`, the attached window supplies its screen to
+Turning the switch on in a window opens the current picture without decoding it, so macOS can request folder access immediately. Enabling it while already in full screen reads the picture for that session. Disabling cancels work and clears the image. While the switch is off it retains only the system-provided source metadata during full screen. No image file or bookmark is opened.
+
+On `willEnterFullScreen` the attached window supplies its screen to
 `NSWorkspace.desktopImageURL(for:)` and `desktopImageOptions(for:)` before macOS
-switches Spaces. A serial background decoder accepts a regular file on a local
-internal volume up to 64 MiB and disables cloud file materialization during the
-read. The supplied URL determines the source location, including custom folders on
-local internal volumes. The window screens both the supplied and resolved path.
-It conservatively skips the user’s Desktop, Documents, Downloads, Library,
-Trash and Photos or Music libraries because file readability metadata does
-not establish consent to open protected content.
+switches Spaces. The same locator survives disabling and re-enabling in that Space. With the switch on, the first request from a visible Overview on the source display
+starts the decode unless enabling the switch already started it in this session. macOS mediates
+access to files in Desktop, Documents and Downloads. The workspace can also use
+a matching read-only security-scoped bookmark for that display. A moved bookmark
+cannot select a different picture. Demo uses the desktop URL directly.
+
+Each read runs on its own utility queue so a pending system permission decision
+leaves window interaction and subsequent sessions available. The decoder accepts
+a regular file on a local internal volume up to 64 MiB, keeps cloud placeholders
+offline and checks both the supplied and resolved paths. It skips the user's
+Library, Trash, Photos libraries and Music libraries.
 Raster sources up to 100 megapixels are eligible. ImageIO prepares one
 oriented still, bounded by the display’s longer pixel dimension and 4096 pixels.
 The window draws the image at full opacity using the reported scaling, clipping

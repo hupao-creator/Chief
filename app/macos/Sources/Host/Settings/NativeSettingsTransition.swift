@@ -3,6 +3,7 @@ import SwiftUI
 // The scene supplies the page; the resident Dock owns its single glass surface.
 // This slot keeps Settings independent of the composer's execution dependencies.
 extension EnvironmentValues {
+    @Entry var nativeMokuSettingsColorScheme: ColorScheme = .dark
     @Entry var nativeMokuSettingsContent = AnyView(EmptyView())
 }
 

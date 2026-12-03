@@ -120,8 +120,8 @@ struct LandingSurface: View {
                         headerInputBottom: OverviewTagMetrics.headerBottom(in: geometry.size, hasFilters: fixture.hasThread && !fixture.archived),
                         cloudAnimationsEnabled: false, interactionPaused: fixture.scene.interactionPaused) { _ in
                         HarnessThreadCard(identity: .init(title: "优化 landing page",
-                            harness: .init(brandKey: fixture.dispatchHarness.descriptor.id.string,
-                                label: fixture.dispatchHarness.descriptor.displayName.string, logoSource: fixture.dispatchHarness.logoSource),
+                            harness: .init(label: fixture.dispatchHarness.descriptor.displayName.string,
+                                logoSource: fixture.dispatchHarness.logoSource),
                             model: fixture.dispatchModel, effort: "High", excerpt: fixture.prompt),
                             presentation: fixture.card,
                             status: .init(kind: .running, label: "进行中"), emoji: "🌱",

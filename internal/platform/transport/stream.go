@@ -131,16 +131,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		s.send(w, 503, resultFailure(model.NewError("TOO_MANY_CLIENTS", "Runtime subscription capacity reached")))
 		return
 	}
-	// Reserve capacity through broker connection and hello creation. Connect does
-	// not synchronously deliver a filter, so this lock cannot reenter broadcast.
+	// Reserve stream capacity through broker connection and hello creation.
 	client := newEventStream(s.Connection.Epoch)
-	clientID, err := s.overview.Connect(func(request any) error {
-		body, encodeErr := encodeEvent(map[string]any{"type": "overview-filter", "epoch": s.Connection.Epoch, "request": request})
-		if encodeErr != nil {
-			return encodeErr
-		}
-		return client.enqueue(body, "")
-	})
+	clientID, err := s.overview.Connect()
 	if err != nil {
 		s.mu.Unlock()
 		s.send(w, 503, resultFailure(err))

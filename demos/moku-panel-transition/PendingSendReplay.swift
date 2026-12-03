@@ -14,7 +14,13 @@ private struct ReplayFailure: Error, CustomStringConvertible {
     private var receipt: CheckedContinuation<Void, Error>?
     private var sent: [NativeComposerSubmission] = []
     private var rejectAfterEdit: (() -> Void)?
-    var directoryCatalogVisits = 0
+    private let designFolder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        .appendingPathComponent("Design", isDirectory: true)
+
+    func makeDraft() -> NativeComposerDraft {
+        NativeComposerDraft(services: .init(chooseItems: { [designFolder] _, _ in [designFolder] },
+            stageFiles: { _, _ in [] }, discardAttachments: { _ in }), persistence: persistence)
+    }
 
     func receive(_ submission: NativeComposerSubmission) async throws {
         sent.append(submission)
@@ -73,7 +79,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         print("Passed Agent Send, continued typing and composition, Overview return and late rejection with preserved focus and drafts.")
     }
 
-    func run(window: NSWindow, draft: NativeComposerDraft, scene: NativeMokuSceneState) async throws {
+    func run(window: NSWindow, draft: NativeComposerDraft) async throws {
         try require(!window.canBecomeKey && window.ignoresMouseEvents, "Replay panel accepts session input")
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
 
@@ -324,42 +330,27 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         }
         try await checkPeerEdit(.differentText, reject: false, unmark: true)
 
-        // Record the originating AppKit stack if an unsolicited lowercase c
-        // enters storage between the IME commit and directory re-selection.
-        let trace = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification,
-            object: editor.textStorage, queue: nil) { [weak editor] _ in
-                MainActor.assumeIsolated {
-                    if let storage = editor?.textStorage, storage.string.contains("c") {
-                        print("Unexpected directory edit:", storage.string.debugDescription, storage.editedRange,
-                              Thread.callStackSymbols.joined(separator: "\n"))
-                    }
-                }
-            }
-        defer { NotificationCenter.default.removeObserver(trace) }
-        let directory = "/fixture/Design"
-        func chooseDesign() async throws {
-            let previousVisits = directoryCatalogVisits
-            type("@Des")
-            try await waitFor("The current Design directory candidate did not load") {
-                directoryCatalogVisits > previousVisits && scene.dockMentionHitRect?.isEmpty == false
-            }
-            pressReturn()
-        }
-        editor.selectAll(nil)
-        try await chooseDesign()
-        try require(draft.inputDirectories.map { $0.path.string } == [directory] && draft.text == "", "First @ selection failed")
+        try FileManager.default.createDirectory(at: designFolder, withIntermediateDirectories: true)
+        await draft.chooseItems(cwd: "/fixture")
+        let selected = draft.inputDirectories
+        try require(selected.map { $0.path.string } == [designFolder.path] && draft.text.isEmpty,
+                    "The device picker did not add Design")
         type("A")
         try await pressReplaySend(in: window)
-        try await chooseDesign()
         type("B")
-        try require(draft.inputDirectories.map { $0.path.string } == [directory], "Second @ selection lost directory")
+        // The original Send is still pending. A second owner can edit the same
+        // saved draft while the originating composer's attachment button is disabled.
+        let peer = makeDraft()
+        await peer.chooseItems(cwd: "/fixture")
+        try require(peer.inputDirectories == selected && peer.text == "B", "The successor draft did not reselect Design")
         try await settle(.success(()))
         try checkText("B")
+        try require(draft.inputDirectories == selected, "Accepting A consumed B's directory")
         try await pressReplaySend(in: window)
         try await settle(.success(()))
         try require(sent.suffix(2).map(\.text) == ["A", "B"] &&
-            sent.suffix(2).allSatisfy { $0.directories.map { $0.path.string } == [directory] }, "Both submissions must own Design")
-        print("Two explicit messages each captured the same @Design directory once.")
+            sent.suffix(2).allSatisfy { $0.directories == selected }, "Both submissions must own Design")
+        print("Two explicit messages each captured the same picked folder once.")
 
         type("R")
         try await pressReplaySend(in: window)

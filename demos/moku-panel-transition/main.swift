@@ -133,12 +133,7 @@ private struct Surface: View {
             threadID: model.thread ? "fixture-agent" : nil,
             threadHarness: model.collapseCapture || (model.agentEntranceCapture && model.thread) ? model.harness : nil,
             mode: model.running ? .running : .idle, running: model.running, talk: model.talk,
-            loadMentionDirectories: {
-                model.sendReplay?.directoryCatalogVisits += 1
-                return ["Chief", "Design", "Research"].map {
-                    NativeComposerDirectory(name: JSONText($0), path: JSONText("/fixture/" + $0))
-                }
-            }, onSend: { submission in
+            onSend: { submission in
                 if let replay = model.sendReplay { try await replay.receive(submission) }
                 else { model.status = "已模拟发送 · 未调用模型或 Runtime" }
             },
@@ -253,8 +248,7 @@ private struct Controls: View {
             if replaySend {
                 let replay = PendingSendReplay()
                 model.sendReplay = replay
-                model.draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }),
-                    persistence: replay.persistence)
+                model.draft = replay.makeDraft()
                 // Mount the pinned editor directly. An Overview editor can be
                 // detached between two native events during the route handoff.
                 model.scene.readingPanelVisible = true
@@ -281,7 +275,7 @@ private struct Controls: View {
             Task {
                 do {
                     if let replay = model.sendReplay {
-                        try await replay.run(window: window, draft: model.draft, scene: model.scene)
+                        try await replay.run(window: window, draft: model.draft)
                     } else {
                         try await captureCollapse(window: window, scene: model.scene, selectExecution: {
                             model.scene.setComposerContext(model.draft, opensInput: true, keepsInputOpen: true,

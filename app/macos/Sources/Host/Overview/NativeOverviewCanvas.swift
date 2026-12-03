@@ -13,11 +13,10 @@ public struct NativeOverviewItem: Identifiable, Equatable, Sendable {
     public var needsAttention: Bool
     /// Opaque identity of the owning plugin projection; excluded from structural layout signatures.
     public var presentationID: String
-    public var completed: Bool
     public var providesCardSurface: Bool
 
     public init(id: String, columns: Int = 1, rows: Int = 1, structureKey: String = "",
-                needsAttention: Bool = false, presentationID: String = "", completed: Bool = false,
+                needsAttention: Bool = false, presentationID: String = "",
                 providesCardSurface: Bool = false) {
         self.id = id
         self.columns = columns
@@ -25,7 +24,6 @@ public struct NativeOverviewItem: Identifiable, Equatable, Sendable {
         self.structureKey = structureKey
         self.needsAttention = needsAttention
         self.presentationID = presentationID
-        self.completed = completed
         self.providesCardSurface = providesCardSurface
     }
 
@@ -70,7 +68,6 @@ public final class NativeOverviewCanvasState {
         didSet { placementsByID = Dictionary(uniqueKeysWithValues: presentedPlacements.map { ($0.id, $0) }) }
     }
     @ObservationIgnored fileprivate var placementsByID: [String: NativeOverviewPlacement] = [:]
-    @ObservationIgnored public fileprivate(set) var attentionVisibilityVisitCount = 0
     @ObservationIgnored fileprivate var retryHandler: (() -> Void)?
     @ObservationIgnored fileprivate var hostOwner: UUID?
     @ObservationIgnored fileprivate var inputFocused = false
@@ -449,7 +446,6 @@ public struct NativeOverviewCanvas<Content: View>: View {
                 return
             }
             state.overflowAttentionCount = attention.reduce(0) { count, id in
-                state.attentionVisibilityVisitCount += 1
                 guard let placement = state.placementsByID[id] else { return count }
                 let frame = placement.cardFrame
                 let visible = state.camera.transform.project(frame).intersects(CGRect(origin: .zero,
@@ -696,8 +692,6 @@ private struct OverviewCameraPlane<Content: View>: View {
     }
     var body: some View {
         let transform = camera.transform
-        let magnification = max(1, transform.scale)
-        let textResolution = min(32, pow(2, ceil(log2(magnification))))
         Group {
             if ignoreLayout {
                 content.modifier(OverviewCameraAffineEffect(scale: transform.scale, x: transform.x, y: transform.y).ignoredByLayout())
@@ -706,7 +700,7 @@ private struct OverviewCameraPlane<Content: View>: View {
                     .offset(x: transform.x, y: transform.y)
             }
         }
-            .environment(\.threadCardTextRasterScale, textResolution)
+            .environment(\.threadCardTextRasterScale, 1)
     }
 }
 

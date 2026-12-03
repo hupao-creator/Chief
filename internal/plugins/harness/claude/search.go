@@ -3,7 +3,6 @@ package claude
 import (
 	"encoding/json"
 	"slices"
-	"unicode/utf8"
 
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
@@ -26,16 +25,4 @@ func (StateAdapter) SearchPassages(raw json.RawMessage) ([]plugin.SearchPassage,
 		parts = append(parts, plugin.SearchPassage{ExecutionID: turn.ExecutionID, Text: turn.assistantText()})
 	}
 	return parts, nil
-}
-
-func (StateAdapter) ReadableCharacters(raw json.RawMessage) (int, error) {
-	state, err := ParseState(raw)
-	if err != nil {
-		return 0, err
-	}
-	total := 0
-	for _, t := range state.Turns {
-		total += utf8.RuneCountInString(t.assistantText()) + utf8.RuneCountInString(t.Error)
-	}
-	return total, nil
 }

@@ -5,23 +5,14 @@ import ChiefPluginAPI
 import SwiftUI
 @testable import ChiefUI
 
-private final class ReportIdentityPanel: NSPanel {
+private final class ReportReplayPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
 /// The real workspace and native Send button run entirely in the replay's profile.
 @main @MainActor enum ReportFollowup {
-    static func main() {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        Task {
-            do { try await capture() }
-            catch { print("Report follow-up failed:", error); exit(1) }
-            app.terminate(nil)
-        }
-        app.run()
-    }
+    static func main() { ReadingReplayForeground.run(capture) }
 
     static func wait(_ failure: String, until ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(18)
@@ -39,7 +30,7 @@ private final class ReportIdentityPanel: NSPanel {
         return nil
     }
 
-    static func capture() async throws {
+    static func capture(foreground: ReadingReplayForeground) async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
         guard args.count == 6 || (args.count == 9 && args[5] == "report-switch"),
@@ -50,13 +41,12 @@ private final class ReportIdentityPanel: NSPanel {
         guard profile.lastPathComponent == "profile", profile.deletingLastPathComponent().lastPathComponent.hasPrefix("me2e-") else {
             throw PluginContractError("Expected a private e2e workspace")
         }
-        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let preferences = DesktopPreferences(directory: profile)
         try preferences.setOnboardingCompleted(true)
         let model = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: profile)),
             preferences: preferences, plugins: try NativePlugins.make())
         let host = NativeWorkspacePresentation(workspace: model)
-        let panelType: NSPanel.Type = args[5].hasPrefix("identity") ? ReportIdentityPanel.self : NSPanel.self
+        let panelType: NSPanel.Type = args[5] == "report-send" ? NSPanel.self : ReportReplayPanel.self
         let panel = panelType.init(contentRect: CGRect(x: 0, y: 0, width: 1280, height: 820),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         defer { panel.orderOut(nil) }
@@ -67,27 +57,30 @@ private final class ReportIdentityPanel: NSPanel {
         panel.appearance = NSAppearance(named: .darkAqua)
         let view = NSHostingView(rootView: NativeWorkspaceView(model: model, presentation: host)
             .transformEnvironment(\._accessibilityReduceMotion) { if args[5].hasSuffix("-reduced") { $0 = true } }
-            .transformEnvironment(\.accessibilityEnabled) { if args[5].hasPrefix("tag-return") { $0 = true } }
+            .transformEnvironment(\.accessibilityEnabled) { if args[5].hasPrefix("tag-return") || args[5] == "sidecard-fold" { $0 = true } }
             .environment(\.scenePhase, .active).environment(\.colorScheme, .dark))
         panel.contentView = view
-        panel.orderFrontRegardless()
+        panel.orderBack(nil)
         model.start()
         try await wait("Initial catalog did not mount") { model.hasInitialContent && host.scene.overviewVisible }
         let report = ApplicationThreadRef(threadID: JSONText(args[2]), typeID: "report.document")
         let source = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[3]), typeID: "agent"), executionID: JSONText(args[4]))
-        if args.count == 9 {
-            let current = ApplicationExecutionRef(thread: source.thread, executionID: JSONText(args[6]))
-            let neighbor = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[7]), typeID: "agent"), executionID: JSONText(args[8]))
-            try await recordSwitches(window: panel, host: host, report: report, previous: source, current: current, neighbor: neighbor)
-            return
-        }
-        if args[5].hasPrefix("tag-return") || args[5].hasPrefix("identity") {
-            if args[5].hasPrefix("tag-return") {
+        if args[5] != "report-send" {
+            switch args[5] {
+            case "report-switch":
+                let current = ApplicationExecutionRef(thread: source.thread, executionID: JSONText(args[6]))
+                let neighbor = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[7]), typeID: "agent"), executionID: JSONText(args[8]))
+                try await recordSwitches(window: panel, host: host, report: report, previous: source, current: current, neighbor: neighbor)
+            case "sidecard-fold":
+                try await recordSidecardFold(window: panel, host: host, report: report, source: source)
+            case "tag-return":
                 try await recordTagReturn(window: panel, host: host, report: report, scenario: args[5])
-            } else {
+            case "identity", "identity-reduced":
                 try await recordIdentity(window: panel, host: host, report: report, source: source, scenario: args[5])
+            default:
+                throw PluginContractError("Unknown Report scenario " + args[5])
             }
-            guard foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier else {
+            guard foreground.unchanged else {
                 throw PluginContractError("Foreground application changed")
             }
             return
@@ -126,7 +119,7 @@ private final class ReportIdentityPanel: NSPanel {
         try await Task.sleep(for: .seconds(1))
         record("result settled")
         try await movie.finish()
-        let sameForeground = foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let sameForeground = foreground.unchanged
         let observations: [String: Any] = ["foregroundUnchanged": sameForeground, "reportStayedOpen": host.selected == report,
             "points": [panel.frame.width, panel.frame.height], "backingScale": panel.backingScaleFactor, "events": events,
             "windowFrame": [panel.frame.minX, panel.frame.minY, panel.frame.width, panel.frame.height]]

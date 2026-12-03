@@ -111,8 +111,7 @@ type CatalogSnapshot struct {
 	DefaultModel        *CatalogSelection
 	NativeAccounts      map[string]bool `json:"-"`
 	ExcludedModels      map[string]string
-	NativeModels        []CatalogNativeModel    `json:"-"`
-	Providers           []CatalogNativeProvider `json:"-"`
+	NativeModels        []CatalogNativeModel `json:"-"`
 }
 type catalogConfigDocument struct {
 	Type string `json:"type"`
@@ -189,7 +188,7 @@ func readCatalog(ctx context.Context, host plugin.HostContext, runtime *Runtime,
 			}
 		}
 	}
-	value := &CatalogSnapshot{sourceProof: source, ExecutablePath: runtime.ExecutablePath, Version: runtime.Version, Models: []CatalogModel{}, Agents: []CatalogAgent{}, NativeAccounts: map[string]bool{}, ExcludedModels: map[string]string{}, NativeModels: models, Providers: providers}
+	value := &CatalogSnapshot{sourceProof: source, ExecutablePath: runtime.ExecutablePath, Version: runtime.Version, Models: []CatalogModel{}, Agents: []CatalogAgent{}, NativeAccounts: map[string]bool{}, ExcludedModels: map[string]string{}, NativeModels: models}
 	agentOverridesAccount := false
 	for _, agent := range agents {
 		if !agent.Hidden && agent.Mode != "subagent" && (hasCatalogAccountHeader(agent.Request.Headers) || hasCatalogField(agent.Request.Body, "model")) {

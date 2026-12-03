@@ -156,7 +156,7 @@ func (p *frameParser) apply(s *State, t *Turn, f map[string]any, canonical func(
 		id := str(message["id"])
 		parent := str(f["parent_tool_use_id"])
 		if parent == "" {
-			p.messageStart(t, id, str(message["model"]))
+			p.messageStart(t, str(message["model"]))
 		}
 		for index, v := range arr(message["content"]) {
 			b := obj(v)
@@ -218,7 +218,7 @@ func (p *frameParser) apply(s *State, t *Turn, f map[string]any, canonical func(
 				}
 			}
 			if text != "" {
-				t.text(text, "", true)
+				t.resultText(text)
 			}
 		}
 		delete(p.textBoundaries, boundary)
@@ -302,7 +302,7 @@ func (p *frameParser) stream(t *Turn, e map[string]any, parent, boundary string,
 		id := str(message["id"])
 		p.messages[stream] = streamMessage{ID: id, Model: str(message["model"])}
 		if parent == "" {
-			p.messageStart(t, id, str(message["model"]))
+			p.messageStart(t, str(message["model"]))
 		}
 		if usage := obj(message["usage"]); usage != nil && id != "" {
 			p.usage[id] = nativeUsage(usage)
@@ -495,7 +495,7 @@ func (p *frameParser) reasoningBlock(t *Turn, key, value string, snapshot bool) 
 	}
 }
 
-func (p *frameParser) messageStart(t *Turn, id, model string) {
+func (p *frameParser) messageStart(t *Turn, model string) {
 	if model != "" {
 		if t.Author == nil {
 			t.Author = map[string]any{}

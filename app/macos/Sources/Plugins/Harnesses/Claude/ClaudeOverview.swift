@@ -7,9 +7,6 @@ import SwiftUI
 public struct ClaudeOverviewView: Hashable, Sendable {
     public let identity: ThreadCardIdentityView
     public let presentation: ThreadCardPresentation
-    public let status: String
-    public let statusLabel: String?
-    public let summary: String
     public let pendingPublicInteraction: PublicInteraction?
     let workflow: ClaudeWorkflow?
 }
@@ -39,7 +36,7 @@ public func projectClaudeOverview(input: HarnessThreadInput, availableColumns: I
         ? threadCardInitialResponse(pendingInput: input.thread.pendingInput, observation: input.thread.observation,
                                     hasVisibleInteraction: hasInteraction) : nil
     let identity = ThreadCardIdentityView(title: input.thread.title.string,
-        harness: ThreadCardHarnessBrand(brandKey: "claude", label: "Claude", logoSource: ""),
+        harness: ThreadCardHarnessBrand(label: "Claude", logoSource: ""),
         model: state.raw["runtime"]?["model"]?.stringValue ?? input.thread.settings["model"]?.stringValue ?? "Claude",
         effort: input.thread.settings["thinking"].map(claudeThinkingLabel) ?? "未选择",
         runtime: input.thread.observation.latestExecution.map { ThreadCardRuntimeValue(startedAt: $0.startedAt, endedAt: $0.finishedAt) },
@@ -49,15 +46,8 @@ public func projectClaudeOverview(input: HarnessThreadInput, availableColumns: I
         previousMessage: messages.dropFirst().first?.display,
         initialResponse: initial, initialResponseContent: state.initialResponseScope && agent != nil && input.thread.moku != true)
     let view = ClaudeOverviewView(identity: identity, presentation: presentation,
-        status: pending != nil ? "waiting" : input.thread.observation.isExecutionActive || turn?.status == "running" ? "running" : turn?.status ?? "idle",
-        statusLabel: turn?.raw["statusLabel"]?.stringValue, summary: summary.string,
         pendingPublicInteraction: publicInteraction, workflow: card.1)
     return HarnessOverviewProjection(footprint: HarnessOverviewFootprint(columns: presentation.size.cols, rows: presentation.size.rows), structureKey: JSONText(presentation.key), excerpt: summary, view: view)
-}
-public func claudeExecutionTokenUsage(thread: HarnessThread, executionID: JSONText) throws -> HarnessExecutionTokenUsage? {
-    let state = try ClaudeState(thread.sessionState)
-    guard let usage = state.turns.last(where: { $0.id == executionID })?.raw["usage"], let total = claudeUsageTotal(usage) else { return nil }
-    return HarnessExecutionTokenUsage(value: JSONText(claudeTokens(total)), count: total, suffix: "tokens")
 }
 func claudeUsageTotal(_ usage: JSONValue?) -> Double? {
     if let total = usage?["totalTokens"]?.numberValue { return total }

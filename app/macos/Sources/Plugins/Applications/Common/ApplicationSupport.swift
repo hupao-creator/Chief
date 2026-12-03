@@ -9,9 +9,9 @@ import SwiftUI
 struct NativeApplicationRecord {
     let fields: [JSONText: JSONValue]
     let path: String
-    init(_ value: JSONValue, path: String, keys: Set<JSONText>? = nil) throws {
+    init(_ value: JSONValue, path: String, keys: Set<JSONText>) throws {
         guard case .object(let fields) = value else { throw PluginContractError("\(path) must be an object") }
-        if let keys, !Set(fields.keys).isSubset(of: keys) { throw PluginContractError("Unknown \(path) field") }
+        if !Set(fields.keys).isSubset(of: keys) { throw PluginContractError("Unknown \(path) field") }
         self.fields = fields; self.path = path
     }
     func require(_ key: String) throws -> JSONValue {
@@ -20,12 +20,12 @@ struct NativeApplicationRecord {
     func text(_ key: String) throws -> JSONText {
         guard case .string(let value) = try require(key) else { throw PluginContractError("\(path).\(key) must be text") }; return value
     }
-    func identifier(_ key: String, maximum: Int = 128) throws -> JSONText {
+    func identifier(_ key: String) throws -> JSONText {
         let result = try text(key)
         let forbidden: Set<UInt16> = [0, 9, 10, 11, 12, 13, 32, 0xA0, 0x1680, 0x2000, 0x2001, 0x2002,
                                      0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A,
                                      0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF]
-        guard !result.codeUnits.isEmpty, result.codeUnits.count <= maximum,
+        guard !result.codeUnits.isEmpty, result.codeUnits.count <= 128,
               !result.codeUnits.contains(where: forbidden.contains) else {
             throw PluginContractError("Invalid \(path).\(key) identity")
         }

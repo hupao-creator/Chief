@@ -60,9 +60,10 @@
     {
       "id": "E2E-SETTINGS-001",
       "implementation": "implemented",
-      "title": "Change a mounted Moku preference, save, reopen and read it",
+      "title": "Set the workspace appearance in General and reopen a saved Chief Agent preference",
       "doc": "app/macos/Sources/Host/Settings/README.md#e2e-contract",
       "evidence": [
+        "settings-general.json",
         "settings-before.json",
         "settings-edited.json",
         "settings-persisted.json",

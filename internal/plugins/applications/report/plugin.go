@@ -31,7 +31,7 @@ func (*Plugin) Register(registry plugin.Registry) error {
 	if err := RegisterDomain(registry); err != nil {
 		return err
 	}
-	return registry.BackgroundAgent(plugin.BackgroundAgentDefinition{ID: "report.agent", ExecutionSettingsID: SettingsID, InstancePolicy: plugin.PerDirectoryScope, Requires: []plugin.CapabilityKey{plugin.BackgroundConfigurationCapabilityKey, plugin.BackgroundEnvironmentCapabilityKey, plugin.BackgroundSessionsCapabilityKey, plugin.LifecycleCapabilityKey}, Create: newAgent})
+	return registry.BackgroundAgent(plugin.BackgroundAgentDefinition{ID: "report.agent", ExecutionSettingsID: SettingsID, InstancePolicy: plugin.PerDirectoryScope, Requires: []plugin.CapabilityKey{plugin.BackgroundConfigurationCapabilityKey, plugin.BackgroundSessionsCapabilityKey, plugin.LifecycleCapabilityKey}, Create: newAgent})
 }
 func newAgent(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, error) {
 	if _, err := reportScope(ctx.Owner); err != nil {
@@ -40,7 +40,7 @@ func newAgent(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, err
 
 	var err error
 	var runner *background.Runner
-	runner, err = background.NewRunner(ctx, background.Behavior{SettingsID: SettingsID, ID: ctx.Owner.AgentID, LazyInitialize: true, IdleDispose: true, Consumer: plugin.LifecycleConsumerDefinition{ID: "events", Filter: plugin.LifecycleScope{{Sources: []string{"application"}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}, Types: []string{"execution.completed"}}}}, Instructions: []string{instructions, eli5Instructions}, Message: func(callCtx context.Context, request background.BatchRequest) (model.AgentInput, error) {
+	runner, err = background.NewRunner(ctx, background.Behavior{SettingsID: SettingsID, Consumer: plugin.LifecycleConsumerDefinition{ID: "events", Filter: plugin.LifecycleScope{{Sources: []string{"application"}, SubjectKinds: []string{"thread"}, SubjectTypeIDs: []string{"agent"}, Types: []string{"execution.completed"}}}}, Instructions: []string{instructions, eli5Instructions}, Message: func(callCtx context.Context, request background.BatchRequest) (model.AgentInput, error) {
 		instruction := "Review this lifecycle batch and decide what reports need work."
 		if request.Steering {
 			instruction = "Incorporate these additional lifecycle events into your current batch now. Revisit earlier reporting decisions using the new evidence, and continue all unfinished report work."

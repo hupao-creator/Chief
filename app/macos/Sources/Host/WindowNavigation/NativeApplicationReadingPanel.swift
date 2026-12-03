@@ -56,9 +56,11 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
     private var sidecards: NativeReportSidecardPresentation { sharedSidecards ?? localSidecards }
     @State private var retainedWidth: CGFloat?
     @State private var dragging = false
+    @State private var dividerEdge = NativeSidecardDividerEdge()
     @State private var executionInput: NativeReportExecutionInput?
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeReportPanelReturn) private var returning
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeReportExecutionInputChanged) private var inputChanged
     @Environment(\.locale) private var locale
     private var expanded: Bool { sidecards.active == .browser }
@@ -85,6 +87,10 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
                     .environment(\.nativeReadingAuxiliarySuppressed, suppressed)
                     .environment(\.nativeReadingAuxiliaryLauncherPosition,
                         CGPoint(x: size.width + 38, y: size.height / 2 - (url == nil ? 0 : 28)))
+                    // Give the nested Report its final proposal in this same update.
+                    // The document owns one viewport travel across both Sidecard types.
+                    .environment(\.nativeReportLayoutSizes,
+                        (content: CGSize(width: layout.mainWidth, height: layout.mainHeight), workspace: size))
                     .frame(width: layout.mainWidth, height: layout.mainHeight)
                 // Keep the shell mounted before the first HTML link arrives,
                 // so selection animates its existing launcher-sized aperture in
@@ -107,18 +113,18 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
                     source: CGRect(x: browserLauncher.x - 21, y: browserLauncher.y - 21, width: 42, height: 42),
                     destination: CGRect(x: layout.surfaceX, y: layout.surfaceY,
                         width: layout.surfaceWidth, height: layout.surfaceHeight),
-                    frameIdentifier: "report-link-card", fadesOnClose: true, reportReturn: true))
+                    frameIdentifier: "report-link-card", fadesOnClose: true, reportReturn: true,
+                    animated: scenePhase == .active && !dragging && !suppressed, selection: sidecards.column))
                 .allowsHitTesting(expanded && !suppressed)
                 .disabled(!expanded || suppressed)
                 .accessibilityHidden(!expanded || suppressed)
                 .accessibilityIdentifier("report-link-card")
+                NativeSidecardDivider(width: layout.cardWidth, maximumWidth: layout.maximumCardWidth,
+                    edge: dividerEdge, active: url != nil && expanded && !layout.stacked
+                        && returning == nil && !suppressed && scenePhase == .active,
+                    onWidthChange: { retainedWidth = $0 }, onDraggingChange: { dragging = $0 })
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
                 if url != nil {
-                    if expanded && !layout.stacked && returning == nil {
-                        NativeSidecardDivider(width: layout.cardWidth, maximumWidth: layout.maximumCardWidth,
-                            onWidthChange: { retainedWidth = $0 }, onDraggingChange: { dragging = $0 })
-                            .frame(width: 6, height: size.height)
-                            .offset(x: layout.mainWidth + 5)
-                    }
                     NativeSidecardToggle(expanded: expanded || sidecards.pending == .browser,
                         label: locale.language.languageCode?.identifier == "zh" ? "网页" : "Browser",
                         action: { sidecards.toggle(.browser) }) {
@@ -137,9 +143,8 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
                     .disabled(suppressed || returning != nil)
                     .opacity(returning == nil ? 1 : 0)
             }
-            .animation(dragging ? nil : NativeSidecardTiming.foldAnimation, value: expanded)
-            .animation(dragging ? nil : NativeSidecardTiming.foldAnimation, value: layout.stacked)
         }
+        .environment(\.nativeSidecardDividerEdge, dividerEdge)
         .background(alignment: .topLeading) {
             NativeExecutionDockRegion(placement: executionPlacement,
                 active: executionInput != nil && !suppressed,
