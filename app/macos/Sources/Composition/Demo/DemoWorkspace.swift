@@ -178,8 +178,8 @@ public struct DemoWorkspace: View {
     }
 
     private var vimRoute: [String] {
-        let folder = directoryID ?? (try? catalog.get())?.filters.first?.id ?? ""
-        return [reading?.id ?? "", folder, selection[folder]?.id ?? "", String(describing: vimPage)]
+        let folder = selection.directoryID ?? (try? catalog.get())?.filters.first?.id ?? ""
+        return [reading?.id ?? "", folder, selection.choice(in: folder)?.id ?? "", String(describing: vimPage)]
     }
 
     private var vimPage: NativeVimPage {
