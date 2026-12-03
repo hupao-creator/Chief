@@ -8,13 +8,10 @@ struct NativeMokuDispatchContent: View {
     @Environment(\.locale) private var locale
     private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
 
-    private struct Label: Hashable {
-        let status: String
-        let model, thinking: String?
-    }
+    @Environment(\.dispatchBreath) private var breath
 
     var body: some View {
-        let label = Label(status: dispatch.sentence(chinese: chinese), model: dispatch.model, thinking: dispatch.thinking)
+        let sentence = dispatch.sentence(chinese: chinese)
         HStack(spacing: 8) {
             ZStack {
                 Group {
@@ -24,24 +21,16 @@ struct NativeMokuDispatchContent: View {
                 .id(dispatch.harnessID)
                 .transition(.opacity)
             }.animation(nil, value: dispatch.harnessID)
-            // The status width determines the configuration's position and can
-            // switch the fit from one line to two. Exchange the whole text row
-            // through clear so no surviving word jumps between the two layouts.
-            ZStack(alignment: .leading) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        status(label.status)
-                        if !dispatch.configuration.isEmpty { configuration }
-                    }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 2) {
-                        status(label.status)
-                        if !dispatch.configuration.isEmpty { configuration }
-                    }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    status(sentence)
+                    if !dispatch.configuration.isEmpty { configuration }
+                }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 2) {
+                    status(sentence)
+                    if !dispatch.configuration.isEmpty { configuration }
                 }
-                .id(label)
-                .transition(.modifier(active: NativeMokuHandoffInk(progress: 0), identity: NativeMokuHandoffInk(progress: 1)))
             }
-            .animation(nil, value: label)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .lineLimit(1).truncationMode(.tail)
@@ -52,6 +41,7 @@ struct NativeMokuDispatchContent: View {
     private func status(_ sentence: String) -> some View {
         Text(sentence)
             .font(.system(size: 13, weight: .medium))
+            .opacity(dispatch.phase == .dispatching && !dispatch.configuration.isEmpty ? 0.71 : 1)
             .accessibilityIdentifier("moku-dispatch-status")
     }
 
@@ -66,6 +56,7 @@ struct NativeMokuDispatchContent: View {
             }
         }
         .font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+        .opacity(dispatch.phase == .dispatching ? 1 - 0.22 * breath : 1)
         .help(dispatch.configuration)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(dispatch.configuration)

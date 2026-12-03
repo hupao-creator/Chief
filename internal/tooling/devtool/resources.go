@@ -46,12 +46,14 @@ func validatePackagedResources(app string) error {
 			return err
 		}
 	}
-	shader, err := requiredResource(bundle, "CloudLoading-macosx.metallib", "")
-	if err != nil {
-		return err
-	}
-	if len(shader) < 4 || string(shader[:4]) != "MTLB" {
-		return fmt.Errorf("invalid packaged cloud Metal library")
+	for _, name := range []string{"CloudLoading-macosx.metallib", "DispatchWave-macosx.metallib"} {
+		shader, err := requiredResource(bundle, name, "")
+		if err != nil {
+			return err
+		}
+		if len(shader) < 4 || string(shader[:4]) != "MTLB" {
+			return fmt.Errorf("invalid packaged Metal library %s", name)
+		}
 	}
 	fonts := []string{"inter-latin-wght-normal.ttf", "jetbrains-mono-latin-wght-normal.ttf"}
 	for _, subset := range []string{"cyrillic-ext", "cyrillic", "greek", "vietnamese", "latin-ext"} {
