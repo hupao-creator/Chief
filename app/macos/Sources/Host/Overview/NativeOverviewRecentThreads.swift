@@ -29,6 +29,14 @@ struct NativeOverviewRecentThreadList: View {
     @Environment(\.colorSchemeContrast) private var contrast
     private let shell = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
+    static func relativeTime(for date: Date, now: Date, locale: Locale) -> String {
+        let elapsed = now.timeIntervalSince(date)
+        if elapsed >= 0 && elapsed < 60 {
+            return DesktopLocale(primaryLanguage: locale.identifier).text("刚刚", "Just now")
+        }
+        return Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .narrow, locale: locale).format(date)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
@@ -37,12 +45,12 @@ struct NativeOverviewRecentThreadList: View {
                 .frame(height: Self.headingHeight, alignment: .bottomLeading)
                 .padding(.horizontal, Self.horizontalInset)
                 .accessibilityAddTraits(.isHeader)
-            TimelineView(.periodic(from: .now, by: 60)) { _ in
-                let format = Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .narrow, locale: locale)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let now = context.date
                 VStack(spacing: 0) {
                     ForEach(threads) { thread in
                         NativeOverviewRecentThreadRow(title: thread.title, harness: thread.harness,
-                            metadata: format.format(thread.date),
+                            metadata: Self.relativeTime(for: thread.date, now: now, locale: locale),
                             first: thread.id == threads.first?.id,
                             last: thread.id == threads.last?.id) { open(thread.id) }
                     }

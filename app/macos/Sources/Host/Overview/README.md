@@ -323,7 +323,10 @@ The accessible heading starts at the same left inset as the rows and shares
 their untinted regular Liquid Glass surface and rim. Reduce Transparency and
 Increase Contrast use the solid reading-card face with a neutral border. Each
 row has the owning Harness logo, the Thread title and the relevant relative
-time. The title and time use the same high-contrast ink and differ in size and
+time. Recently completed uses the execution finish time and Recently read uses
+the reading visit time. Both show localized “Just now” (“刚刚”) for the first
+60 seconds, then use the narrow numeric relative time. The title and time use
+the same high-contrast ink and differ in size and
 weight. Hover and press shade only the active row, including its end insets,
 with the bottom row clipped to the panel's rounded edge. Keyboard focus draws
 a neutral inset outline. Activating a row opens the ordinary Agent reader.

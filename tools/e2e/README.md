@@ -725,6 +725,11 @@ check. Follow the [Overview presentation contract](../../app/macos/Sources/Host/
    its result. Close it and check the first Recently read row as it appears.
    Repeat with Reduce Motion and compare the row face and rim with the settled
    empty state.
+5. With the list visible, check a completion in Running and a reading visit
+   in Unread at 59 and 60 seconds of age. At 59 seconds the row shows
+   **Just now** in English and **刚刚** in Chinese. At 60 seconds it switches
+   to the narrow numeric relative time. Record the source timestamp alongside
+   each observation.
 
 Record the revision, fixture or profile, effective appearance, background,
 accessibility settings, input route, frames and contrast samples. A static
