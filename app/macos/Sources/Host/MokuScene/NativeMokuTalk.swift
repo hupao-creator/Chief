@@ -42,12 +42,11 @@ public struct NativeMokuTalkMessage: Equatable, Sendable, Identifiable {
 
     private static func project(_ item: JSONValue, thread: HarnessThread, execution: PublicExecution) -> Self? {
         guard item["type"]?.stringValue == "tool-operation",
-              case .string(let operationID) = item["id"], !operationID.codeUnits.isEmpty,
-              case .string(let executionID) = item["executionId"] else { return nil }
-        let key = [thread.id, thread.harnessID, executionID, operationID].flatMap {
+              case .string(let operationID) = item["id"], !operationID.codeUnits.isEmpty else { return nil }
+        let key = [thread.id, thread.harnessID, execution.executionID, operationID].flatMap {
             Array("\($0.codeUnits.count):".utf16) + $0.codeUnits
         }
-        let active = executionID == execution.executionID && (execution.status == .running || execution.status == .waitingForUser)
+        let active = execution.status == .running || execution.status == .waitingForUser
         if let dispatch = NativeMokuDispatch(operation: item, executionIsActive: active) {
             return Self(id: JSONText(codeUnits: key), text: dispatch.sentence(chinese: true), dispatch: dispatch)
         }

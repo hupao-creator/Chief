@@ -21,13 +21,13 @@ final class NativeGitWorkspaceModel {
             cwd = path
         } else { cwd = thread.cwd }
         guard let repository = byDirectory[cwd], repository.available else { return nil }
-        let view = repository.view, s = view.snapshot
+        let s = repository.snapshot
         let result = HarnessGitStatus(id: repository.id, root: s.root, branch: s.branch, head: s.head,
             upstream: s.upstream, ahead: s.ahead, behind: s.behind, changed: s.changed,
             staged: s.staged, unstaged: s.unstaged, untracked: s.untracked, conflicts: s.conflicts,
             additions: s.additions, deletions: s.deletions, lineStatsError: s.lineStatsError,
             recentFiles: s.recentFiles,
-            error: error ?? view.sync.error?.rawValue, observedAt: view.sync.observedAt)
+            error: error ?? repository.sync.error?.rawValue, observedAt: repository.sync.observedAt)
         return result.isActive ? result : nil
     }
     /// Install one complete metadata read before notifying the overview.

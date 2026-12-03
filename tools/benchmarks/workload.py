@@ -12,7 +12,7 @@ STEPS = (
 )
 
 
-def schedule(count, seconds, pacing=DEFAULT_PACING, chunk_bytes=64, message_bytes=512):
+def schedule(count, seconds, pacing, chunk_bytes, message_bytes):
     if count not in (5, 10, 20) or pacing not in RATES:
         raise ValueError('unsupported body workload')
     if not 64 <= chunk_bytes <= 4096 or not chunk_bytes <= message_bytes <= 16384 or message_bytes % chunk_bytes:

@@ -48,14 +48,21 @@ Report. Returning to the ordinary current document restores latest-Thread input.
 Browser annotation mode keeps its explicit activity draft and current-Thread
 send authority; merely reading history does not retarget that separate action.
 
-Sidecard launchers toggle their mounted activity. The document and form controls retain their native keyboard behavior.
+The host, execution pane and nested history route SwiftUI Escape through
+`nativeReadingExitCommand`, sharing resident-input priority with native reading
+without replacing focused-child dispatch. Native editors/marked text, menus,
+transient controls and WebKit keep cancellation first. Foldable resident input
+gets first refusal; pinned Agent-detail input stays expanded, so reading Escape
+retains the selected Sidecard/nested-history close order before leaving the Thread.
+Launcher toggles, browser address/annotation cancellation and non-Escape exit
+commands retain their own routes. Covered/disabled cards cannot close a replacement.
 
 While awaiting a new execution, the Execution pane centers the shared skillet above its localized opening message.
 
 Agent Sidecards have no independent Close icon. The corresponding right-side
 launcher toggles open/closed and selecting another launcher switches activity.
 The main Thread's Close remains separate. Conversation and Browser retain
-their programmatic dismissal without ending execution, drafts or media.
+their programmatic or Escape dismissal without ending execution, drafts or media.
 The host resolves the selected launcher's measured bounds through SwiftUI
 layout anchors. If a launcher disappears during return, its last measured
 bounds remain the destination. [NativeSidecardFold](../../Shared/PluginUI/Conversation/NativeSidecardFold.swift)
@@ -152,7 +159,7 @@ policy remains separately scoped. See the
 The live execution viewport reserves 22pt at both vertical edges, with 12pt of
 scrollable document padding at each end, matching the main Agent reader. The
 viewport keeps its existing horizontal inset and contains the scroller at both
-limits; the launcher folds the pane.
+limits; the launcher and Escape continue to own dismissal.
 
 ## Browser
 
@@ -243,7 +250,10 @@ Annotation metadata strips URL credentials before any conversation/model payload
 is built. Capturing an element re-reads its current locator and text, rejects a
 removed target, and checks that the selection is unchanged across the native
 snapshot. DOM editing controls, shadow-tree editors and modal dialogs retain their
-native editing semantics, including text fields in closed shadow roots. Browser chrome, errors and accessibility labels use the current host translation.
+native editing semantics. Option+Left remains with WebKit, including editors in
+closed shadow roots; unhandled Escape crosses the isolated WebKit bridge and
+⌘K remains available for global Overview navigation. Browser chrome, errors and accessibility labels
+use the current host translation.
 
 Page-owned file pickers and JavaScript dialogs close with a negative result when the browser is suppressed, its document navigates, or its session is released. Their WebKit callbacks complete once, including when AppKit delivers a delayed sheet completion. Cancellation retains dialog ownership across synchronous reentrant navigation; normal completion releases ownership before the page can open its next dialog.
 

@@ -510,7 +510,7 @@ func (r *Repository) ReleaseOwner(ctx context.Context, threadID string) error {
 	if err = r.writeOwners(owners); err != nil {
 		return err
 	}
-	return r.collectOrphans(ctx, 0, owners)
+	return r.collectOrphans(ctx, owners)
 }
 
 func (r *Repository) Preview(ctx context.Context, threadID, id string) (string, error) {
@@ -623,23 +623,20 @@ func (r *Repository) Discard(ctx context.Context, ids []string) error {
 		}
 		r.pending.Delete(id)
 	}
-	return r.collectOrphans(ctx, 0, owners)
+	return r.collectOrphans(ctx, owners)
 }
 
-func (r *Repository) CollectOrphans(ctx context.Context, ttl time.Duration) error {
+func (r *Repository) CollectOrphans(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if ttl < 0 {
-		return errors.New("附件回收 TTL 无效")
-	}
 	owners, err := r.readOwners()
 	if err != nil {
 		return err
 	}
-	return r.collectOrphans(ctx, ttl, owners)
+	return r.collectOrphans(ctx, owners)
 }
 
-func (r *Repository) collectOrphans(ctx context.Context, ttl time.Duration, owners map[string][]string) error {
+func (r *Repository) collectOrphans(ctx context.Context, owners map[string][]string) error {
 	unlock, err := r.lockClientOwnership(ctx)
 	if err != nil {
 		return err
@@ -661,7 +658,7 @@ func (r *Repository) collectOrphans(ctx context.Context, ttl time.Duration, owne
 		live[id] = true
 	}
 	var candidates []string
-	cutoff := time.Now().Add(-ttl)
+	cutoff := time.Now()
 	for _, entry := range entries {
 		if err = ctx.Err(); err != nil {
 			return err

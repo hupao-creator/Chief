@@ -88,8 +88,10 @@ func sign(ctx context.Context, path string, identity signingIdentity, identifier
 	_, err := run(ctx, "", "/usr/bin/codesign", args...)
 	return err
 }
-func VerifySignature(ctx context.Context, path, identifier, expectedTeam string) (Signature, error) {
-	return verifySignature(ctx, path, identifier, expectedTeam, false)
+
+func verifyDevelopmentAppSignature(ctx context.Context, path, identifier string) error {
+	_, err := verifySignature(ctx, path, identifier, "", false)
+	return err
 }
 
 // Ad-hoc acceptance is selected only by the explicit alpha product. In

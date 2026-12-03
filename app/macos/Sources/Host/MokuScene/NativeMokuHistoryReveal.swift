@@ -63,8 +63,7 @@ struct NativeMokuHistorySeat: Equatable {
         material.place(in: next.shell, hosting: hosting, enabled: next.usesBarMaterial, opaque: next.opaque, hovered: next.hovered)
         let old = previous
         previous = next
-        // The hosting layer also draws the voice orb, running dots and
-        // intervention panel. Their own entrances continue outside the shell.
+        // The hosting layer also draws the voice orb and running dots outside the shell.
         if old?.outsideInk != next.outsideInk {
             let path = CGMutablePath()
             for rect in next.outsideInk { path.addRect(rect) }

@@ -156,6 +156,7 @@ struct NativeSidecardWorkspaceLayout: View {
     var onContentStatusChange: (NativeReadingContentStatus) -> Void = { _ in }
     var onDockSettled: () -> Void = {}
     @Environment(\.locale) private var locale
+    @Environment(\.nativeAgentHasNestedNavigation) private var hasNestedNavigation
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeAgentPanelClose) private var panelClose
     @Environment(\.nativeAgentInputTargetChanged) private var inputTargetChanged
@@ -258,6 +259,9 @@ struct NativeSidecardWorkspaceLayout: View {
                 }
         }
         .environment(\.nativeSidecardDividerEdge, dividerEdge)
+        .nativeReadingExitCommand {
+            closeTopLevel()
+        }
         // Input ownership spans the workspace, not either transient reader
         // host. Removing the outgoing host must not clear the incoming target.
         .onDisappear { inputTargetChanged?(inputOwner, nil) }
@@ -334,6 +338,15 @@ struct NativeSidecardWorkspaceLayout: View {
         .nativeThreadReadingViewport()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(localize("对话轮次", "Conversation turns"))
+        // History owns its own Escape. Keep this fallback out of Sidecards so
+        // their browser, annotation and nested conversation handlers act first.
+        .nativeReadingEscape(perform: snapshot.suppressed || hasNestedNavigation ? nil : { closeTopLevel() })
+    }
+
+    private func closeTopLevel() {
+        guard !snapshot.suppressed else { return }
+        if let selected = snapshot.selected { model.close(selected) }
+        else { model.closeThread() }
     }
 
     private func sidecard(_ card: NativeSidecardWorkspaceCard, layout: NativeSidecardWorkspaceGeometry, source: CGRect?) -> some View {
@@ -365,6 +378,7 @@ struct NativeSidecardWorkspaceLayout: View {
             .accessibilityHidden(!expanded || snapshot.suppressed || promoting)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(card.view.label.string)
+            .nativeReadingExitCommand(perform: expanded && !snapshot.suppressed ? { model.close(card.id) } : nil)
     }
 
     private var launchers: some View {

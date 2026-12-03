@@ -69,13 +69,6 @@ import ChiefPluginAPI
         try await pause(100)
         scene.beginComposing()
     }
-    try await record("talk-permission", started: false) {
-        model.request = .init(id: "permit", kind: .permission, title: "Allow this action?",
-            actions: [.init(id: "allow", intent: .allow, label: "Allow")], questions: [])
-        try await until("Permission above the Bar") { scene.dockInteractionVisible && scene.dockHitRects.count >= 2 }
-    }
-    model.request = nil
-    try await until("Permission released") { !scene.dockInteractionVisible }
     try await record("dispatch-settings-redirect", started: true) {
         try clickOutside()
         try await until("Dismissed before opening Settings") { scene.talkPresentation.message == nil }

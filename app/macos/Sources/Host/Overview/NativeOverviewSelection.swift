@@ -415,8 +415,8 @@ enum NativeOverviewSelection {
         }.sorted { a, b in a.element.createdAt == b.element.createdAt ? a.offset < b.offset : a.element.createdAt < b.element.createdAt }.map(\.element)
         return .init(threads: visibleThreads, applications: visibleApplications)
     }
-    static func filters(_ collection: NativeOverviewCollection, directoryTags: [JSONText: String] = [:],
-                        key: (String) -> String = NativeOverviewSelection.key) -> [NativeOverviewFilter] {
+    static func filters(_ collection: NativeOverviewCollection, directoryTags: [JSONText: String],
+                        key: (String) -> String) -> [NativeOverviewFilter] {
         struct TagGroup { var tag: String; var emoji: String; var members: Set<String> }
         struct ScopeGroup { var label: String; var members: Set<String>; var tags: [String: TagGroup] }
         var scopes: [String: ScopeGroup] = [:]

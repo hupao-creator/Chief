@@ -37,12 +37,12 @@ func run(mode string) error {
 	case "busy":
 		ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 		defer cancel()
-		if err := repo.CollectOrphans(ctx, 0); !errors.Is(err, context.DeadlineExceeded) {
+		if err := repo.CollectOrphans(ctx); !errors.Is(err, context.DeadlineExceeded) {
 			return fmt.Errorf("collector did not wait for the active ownership lock: %v", err)
 		}
 		return nil
 	case "collect":
-		return repo.CollectOrphans(context.Background(), 0)
+		return repo.CollectOrphans(context.Background())
 	}
 	return fmt.Errorf("unknown replay mode %q", mode)
 }

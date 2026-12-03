@@ -138,12 +138,12 @@ final class NativeThreadReadHistory {
         if entriesByName[entry.name]?.isEmpty == true { entriesByName.removeValue(forKey: entry.name) }
     }
 
-    /// Immutable positives are final. One directory listing covers all outstanding versions.
-    func confirmedReads(in unread: [ApplicationThreadRef: JSONText], matching names: Set<String>? = nil) -> [ApplicationThreadRef] {
-        guard !unread.isEmpty, let receipts = names ?? (try? Self.readReceiptNames(at: directory)), !receipts.isEmpty else { return [] }
+    /// Immutable positives are final. The shared directory listing covers all outstanding versions.
+    func confirmedReads(in unread: [ApplicationThreadRef: JSONText], matching receipts: Set<String>) -> [ApplicationThreadRef] {
+        guard !unread.isEmpty, !receipts.isEmpty else { return [] }
         // Supplied names are checked against the catalog's already registered
         // versions. A few peer acknowledgments need only a few index lookups.
-        if names != nil, receipts.count < unread.count {
+        if receipts.count < unread.count {
             var confirmed: [ApplicationThreadRef] = []
             for name in receipts {
                 for entry in entriesByName[name] ?? [] where unread[entry.thread] == entry.version {

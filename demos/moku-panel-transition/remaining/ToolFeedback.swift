@@ -13,7 +13,6 @@ private struct ToolFeedbackDock: View {
         NativeMokuScene(state: host.scene) { Color(white: 0.9) } dock: {
             NativeMokuDock(state: host.scene, draft: host.dockDraft, cwd: "/fixture",
                 mode: moku.dockMode, running: moku.running, replyKey: moku.replyKey,
-                interaction: moku.interaction, interactionIsQuestion: moku.interactionIsQuestion,
                 presentation: moku, onSend: { _ in }, onCancel: {})
         } settings: { EmptyView() }
     }
@@ -207,8 +206,8 @@ private struct ToolFeedbackDock: View {
         try tool("list_threads", sequence: 1)
         try await until("Tool running before request") { character.input?.running == true }
         try deliver(.waitingForUser, interactions: [request])
-        try await until("Intervention takes the seat") {
-            host.scene.dockInteractionVisible && host.moku.intervention?.request.id == request.id &&
+        try await until("Waiting request leaves the compact Dock in place") {
+            host.scene.dockHitRects.count == 1 &&
                 character.input?.expression == .curious && character.input?.running == false
         }
         observed.append(request.kind.rawValue)

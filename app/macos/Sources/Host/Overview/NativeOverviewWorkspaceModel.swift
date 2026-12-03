@@ -727,7 +727,7 @@ public final class NativeOverviewWorkspaceModel {
         await publication?.value
     }
 
-    private func selectTagValue(_ tag: String, scope: String = "", kind: NativeOverviewTagKind? = nil,
+    private func selectTagValue(_ tag: String, scope: String, kind: NativeOverviewTagKind? = nil,
                                 runningTag: Bool = false, unread: Bool = false) {
         deferredFirstTag = nil
         canvasState.pendingRailSwipe = nil
@@ -751,7 +751,7 @@ public final class NativeOverviewWorkspaceModel {
         filters + filters.flatMap(\.children)
     }
 
-    private func matchingFilter(tag: String, scope: String = "", kind: NativeOverviewTagKind? = nil) -> NativeOverviewFilter? {
+    private func matchingFilter(tag: String, scope: String, kind: NativeOverviewTagKind?) -> NativeOverviewFilter? {
         guard !tag.isEmpty else { return nil }
         return allFilters.first { $0.matches(tag, kind: kind, scope: scope.isEmpty ? nil : scope) }
     }

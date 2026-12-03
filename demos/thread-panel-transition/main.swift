@@ -46,10 +46,8 @@ struct DemoThread: Identifiable {
     var closeDuration: Double { slow ? 1.2 : 0.42 }
     var resolveDuration: Double { closeDuration * 0.35 }
     var source = CGRect.zero
-    var viewport = CGSize.zero
     var filter = ""
     var panelFrame = CGRect.zero
-    var status = ""
     private var transitionID = UUID()
     var duration: Double { slow ? 1.8 : 0.62 }
     var visibleThreads: [DemoThread] { filter == "设计" ? Array(threads.prefix(2)) : threads }
@@ -139,7 +137,6 @@ private struct PanelDemo: View {
                             productionReader(thread, sides: sides)
                         }
                     }
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { state.viewport = $0 }
                 } else {
                 ZStack(alignment: .topLeading) {
                     overview
@@ -150,7 +147,7 @@ private struct PanelDemo: View {
                     if let thread = state.selected, let sidecards = state.sidecards {
                         let bounds = state.target(in: geometry.size)
                         let split = DemoSplitLayout(bounds: bounds, snapshot: sidecards.snapshot)
-                        carrier(thread, target: state.closing ? state.returnPanel : split.main)
+                        carrier(thread, sides: sidecards, target: state.closing ? state.returnPanel : split.main)
                         DemoSidecardSurfaces(fixture: sidecards, layout: split)
                             .opacity(state.expanded && !state.closing ? 1 : 0)
                             .allowsHitTesting(!state.closing)
@@ -162,17 +159,15 @@ private struct PanelDemo: View {
                             .accessibilityHidden(!state.chromeVisible)
                     }
                 }
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { state.viewport = $0 }
                 }
             }
         } dock: {
             NativeMokuDock(state: state.scene, draft: state.draft, cwd: "/demo/Chief", mode: .idle,
-                onSend: { _ in state.status = "已收到（演示）" }, onCancel: {})
+                onSend: { _ in }, onCancel: {})
         } settings: { EmptyView() }
         .coordinateSpace(name: "panel-stage")
         .coordinateSpace(name: "workspace")
         .modifier(NativeWorkspaceWindowSurface())
-        .environment(state)
         .environment(\.nativeThreadIdentityRegistry, state.productionMode ? state.identityRegistry : nil)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(state.dark ? .dark : .light)
@@ -220,23 +215,25 @@ private struct PanelDemo: View {
                     .nativeReadingPanelViewport(balancedVerticalInsets: true, clearsCloseHorizontally: true)
                     .nativeReadingPanelClose(label: "关闭 Thread", onClose: state.close)
 
-                    .frame(width: split.main.width, height: split.main.height)
-                    .background(NativePalette.thread.canvas.swiftUI, in: RoundedRectangle(cornerRadius: 22))
-                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                    .nativeSidecardMainSurface(size: split.main.size, documentSize: split.main.size,
+                        workspaceSize: panel.size, animated: false, selection: sides.selected)
+                    .environment(\.nativeSidecardDividerEdge, sides.dividerEdge)
                     .position(x: split.main.midX, y: split.main.midY)
                 DemoSidecardSurfaces(fixture: sides, layout: split)
                 tools(target: panel)
             }
         }
     }
-    private func carrier(_ thread: DemoThread, target: CGRect) -> some View {
+    private func carrier(_ thread: DemoThread, sides: DemoSidecards, target: CGRect) -> some View {
         let rect = state.expanded ? target : state.source
         return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 22).fill(state.expanded ? NativePalette.thread.canvas.swiftUI : NativePalette.overview.surface.swiftUI)
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(NativePalette.thread.line.swiftUI.opacity(0.6)))
                 .shadow(color: .black.opacity(state.expanded ? 0.14 : 0), radius: 30, y: 14)
             reading(thread)
-                .frame(width: target.width, height: target.height)
+                .nativeSidecardMainSurface(size: target.size, documentSize: target.size, workspaceSize: target.size,
+                    animated: false, selection: sides.selected)
+                .environment(\.nativeSidecardDividerEdge, sides.dividerEdge)
                 .opacity(state.returning ? 0 : 1)
                 .animation(.easeOut(duration: state.closeDuration * 0.8), value: state.returning)
                 .scaleEffect(state.returning ? state.source.width / max(1, target.width) : 1, anchor: .topLeading)

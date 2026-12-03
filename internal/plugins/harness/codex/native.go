@@ -933,17 +933,7 @@ func (n *NativeSession) request(method string, p Map, id any) {
 }
 
 func (n *NativeSession) Close() error {
-	_, err := n.close()
-	return err
-}
-
-// Only the call that wins retirement of a still-live owner may replace it for
-// prewarming. Joining another caller's retirement grants no replacement right.
-func (n *NativeSession) close() (retiredLive bool, err error) {
 	n.closeOnce.Do(func() {
-		n.server.mu.Lock()
-		retiredLive = !n.server.closed
-		n.server.mu.Unlock()
 		n.mu.Lock()
 		n.closed = true
 		bridge := n.bridge
@@ -960,7 +950,7 @@ func (n *NativeSession) close() (retiredLive bool, err error) {
 		}
 		n.closeErr = errors.Join(n.closeErr, n.server.Close())
 	})
-	return retiredLive, n.closeErr
+	return n.closeErr
 }
 func turnSettings(s Map, roots []string) Map {
 	r := present(s, "model", "effort", "serviceTier", "personality", "approvalPolicy", "approvalsReviewer", "summary", "outputSchema")
@@ -1191,7 +1181,7 @@ func (n *NativeSession) validateSettings(ctx context.Context, o *NativeOptions) 
 				o.Settings["effort"] = effort
 			}
 		} else {
-			if _, e = ValidateExecutionModelSettings(models, o.Settings, "execution settings"); e != nil {
+			if e = validateExecutionModelSettings(models, o.Settings); e != nil {
 				return e
 			}
 		}

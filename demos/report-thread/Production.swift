@@ -80,12 +80,12 @@ import ChiefHarnessClaude
 }
 
 struct ProductionReportPreview: View {
-    var showsCover = false
+    let showsCover: Bool
     private var cardWidth: CGFloat { NativeOverviewLayout.columnWidth }
     private var rowHeight: CGFloat { NativeOverviewLayout.rowHeight }
     private var cardHeight: CGFloat { showsCover ? rowHeight * 2 + NativeOverviewLayout.gap : rowHeight }
     @State private var fixture: ProductionReportFixture
-    init(showsCover: Bool = false) {
+    init(showsCover: Bool) {
         self.showsCover = showsCover
         _fixture = State(initialValue: ProductionReportFixture(showsCover: showsCover))
     }

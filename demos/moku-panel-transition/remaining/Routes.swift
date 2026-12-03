@@ -13,17 +13,10 @@ import SwiftUI
     let settings = NativeSettingsModel(settings: .object([:]), revision: 0,
         save: { value, revision in .saved(settings: value, revision: revision + 1) },
         loadInstallations: { .object([:]) })
-    var request: PublicInteraction?
-    var responses: [HarnessRespondRequest] = []
     var replyKey: JSONText?
     var running = false
     init() {
         scene.setComposerContext(draft, opensInput: false, autofocus: false)
-    }
-    var intervention: NativeMokuDockIntervention? {
-        request.map { .init(threadID: "chief", harnessID: "local", executionID: "sample", threadTitle: "Fixture",
-                            request: $0,
-                            submitActionID: $0.actions.first(where: { $0.intent == .submit })?.id) }
     }
 }
 
@@ -34,11 +27,7 @@ struct RoutePanel: View {
             NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture",
                 mode: model.running ? .running : .idle, running: model.running,
                 replyKey: model.replyKey,
-                interaction: model.intervention.map { intervention in
-                    AnyView(NativeMokuDockInteractionPanel(intervention: intervention, disabled: false) { response in
-                        model.responses.append(response)
-                    }.id(intervention.identity))
-                }, interactionIsQuestion: model.intervention?.isQuestion == true, onSend: { _ in }, onCancel: {})
+                onSend: { _ in }, onCancel: {})
         } settings: {
             if model.scene.settingsOpen {
                 NativeSettingsPage(model: model.settings, locale: .english, harnesses: [],
@@ -61,7 +50,6 @@ struct RoutePanel: View {
         var row: [String: Any] = ["event": name, "time": CACurrentMediaTime(), "size": NSStringFromRect(scene.capsuleFrame),
             "hosts": root.descendants(MokuHorizontalTravelView.self).count, "draft": draft.text,
             "expression": String(describing: scene.dockCharacter?.input?.expression),
-            "question": scene.dockInteractionIsQuestion, "interaction": scene.dockInteractionVisible,
             "eyeTracks": eyes.filter { $0.animation(forKey: "moku.expression") != nil }.count,
             "editorFocused": panel.firstResponder is NSTextView]
         row.merge(detail) { _, new in new }
@@ -89,64 +77,27 @@ struct RoutePanel: View {
     try await until("Read face") { scene.dockCharacter?.input?.expression == .idle }
     try record("read")
 
-    let permission = PublicInteraction(id: "permit", kind: .permission, title: "Allow fixture?",
-        actions: [.init(id: "allow", intent: .allow, label: "Allow")], questions: [])
-    let question = PublicInteraction(id: "question", kind: .question, title: "Choose",
-        actions: [.init(id: "submit", intent: .submit, label: "Submit")],
-        questions: [.init(id: "q", prompt: "Choose a value", multiple: false, allowOther: true, secret: false,
-                          options: [.init(value: "one", label: "First option")])])
-    try await pause(470)
-    try await betweenBlinks()
-    model.request = permission
-    try await until("Permission above compact Dock") { scene.dockInteractionVisible && scene.dockHitRects.count >= 2 }
-    let permissionRect = scene.dockHitRects[1]
-    try await pause(100)
-    try await capture("permission")
-    let allow = try await button("moku-interaction-action-allow", press: true)
-    try record("permission", ["control": allow, "panel": NSStringFromRect(permissionRect)])
-    try check(allow.count == 1 && allow[0]["press"] == "0", "Press permission")
-    try await until("Permission response") { model.responses.map(\.actionID) == ["allow"] }
-    model.request = question
-    try await until("Replacement question") {
-        scene.dockInteractionIsQuestion && scene.dockHitRects.count >= 2 && scene.dockHitRects[1].width > permissionRect.width
-    }
-    let blank = try await button("moku-interaction-action-submit", press: true)
-    try await capture("question")
-    try check(blank.count == 1 && blank[0]["role"] == "AXButton" && blank[0]["enabled"] == "false", "Empty answer is disabled")
-    try check(model.responses.map(\.actionID) == ["allow"], "Empty answer produced a response")
-    let option = try await button("First option", press: true)
-    try record("question", ["blank": blank, "choice": option, "panel": NSStringFromRect(scene.dockHitRects[1])])
-    try check(option.count == 1 && option[0]["press"] == "0", "Select answer")
-    let submit = try await button("moku-interaction-action-submit", press: true)
-    try check(submit.count == 1 && submit[0]["enabled"] == "true" && submit[0]["press"] == "0", "Submit selected answer")
-    try await until("Question response") { model.responses.count == 2 }
-    try check(model.responses.last?.interactionID == "question" && model.responses.last?.actionID == "submit"
-              && model.responses.last?.answers == ["q": .text("one")], "Selected answer receipt")
-    try record("answered", ["submit": submit])
-    model.request = nil
-
-    try await until("Released intervention") { !scene.dockInteractionVisible }
+    try await until("Input finished folding") { !scene.inputOpen && !scene.inputLeaving }
     let opener = try await button("moku-open-input", press: true)
-    try check(opener.count == 1 && opener[0]["press"] == "0", "Open Chief input")
+    try check(opener.count == 1 && opener[0]["press"] == "0", "Open Chief input: " + String(describing: opener))
     // Deliver the first character once, before polling the responder.
-    func key(_ text: String, code: UInt16) {
-        panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+    func key(_ text: String, code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
+        panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
             context: nil, characters: text, charactersIgnoringModifiers: text.lowercased(),
             isARepeat: false, keyCode: code)!)
     }
     key("Z", code: 6)
-    try await until("First key after intervention") { draft.text == "Z" && panel.firstResponder is NSTextView }
+    try await until("First key after opening input") { draft.text == "Z" && panel.firstResponder is NSTextView }
     let editor = panel.firstResponder as! NSTextView
-    key("\r", code: 36)
-    try await until("Return inserts a newline in the open input") { scene.inputOpen && draft.text == "Z\n" }
-    key("\u{1B}", code: 53)
-    try check(scene.inputOpen && draft.text == "Z\n", "Escape routed the composer away")
+    key("\r", code: 36, modifiers: .command)
+    try await until("Command-Return inserts a newline in the open input") { scene.inputOpen && draft.text == "Z\n" }
     editor.insertText("🌲字", replacementRange: editor.selectedRange())
     editor.setSelectedRange(NSRange(location: 2, length: 2))
     try record("first-key-selection", ["selection": NSStringFromRange(editor.selectedRange())])
 
-    scene.setInputOpen(false)
+    key("\u{1B}", code: 53)
+    try await until("Escape folded the input and preserved the draft") { !scene.inputOpen && draft.text == "Z\n🌲字" }
     try await pause(70)
     scene.toggleInput(focusOnOpening: true)
     try await until("Same editor on reversal") { panel.firstResponder === editor }

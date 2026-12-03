@@ -119,7 +119,7 @@ struct NativeOnboardingSurface: View {
                             Text(panelStep == .report ? locale.text("开始使用 Chief", "Start using Chief") : locale.text("继续", "Continue"))
                             Image(systemName: "arrow.right")
                         }.font(.system(size: 12, weight: .medium)).frame(minWidth: 116, minHeight: 24)
-                    }.buttonStyle(.glass)
+                    }.buttonStyle(.glass).keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("onboarding-confirm-\(panelStep)")
                         .nativeSettingsAction("next", label: "Continue") { Task { await state.advance() } }
                         .disabled(!pageReady || !state.canAdvance)

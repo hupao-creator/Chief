@@ -143,6 +143,12 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
     release()
     assert initial_numbers
     hold()
+    input_event("command-key", ",")
+    input_event("release")
+    page("settings")
+    input_event("key", "esc")
+    page("overview")
+    hold()
     input_event("command-key", "c")
     wait_for(labels, lambda value: not value, 5)
     release()

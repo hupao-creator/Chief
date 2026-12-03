@@ -199,7 +199,7 @@ func Install(ctx context.Context, source, destination string) (string, error) {
 	}
 	switch filepath.Base(destination) {
 	case legacyProductionAppName:
-		if _, err = VerifySignature(ctx, destination, product.BundleIdentifier, ""); err != nil {
+		if err = verifyDevelopmentAppSignature(ctx, destination, product.BundleIdentifier); err != nil {
 			return "", fmt.Errorf("verify existing installation at %s: %w", destination, err)
 		}
 	case product.AppName:
@@ -213,7 +213,7 @@ func Install(ctx context.Context, source, destination string) (string, error) {
 	if running {
 		return "", fmt.Errorf("quit the installed application before replacing it: %s", destination)
 	}
-	if _, err = VerifySignature(ctx, source, product.BundleIdentifier, ""); err != nil {
+	if err = verifyDevelopmentAppSignature(ctx, source, product.BundleIdentifier); err != nil {
 		return "", err
 	}
 	parent := filepath.Dir(destination)
@@ -235,7 +235,7 @@ func Install(ctx context.Context, source, destination string) (string, error) {
 	if _, err = run(ctx, "", "/usr/bin/ditto", source, candidate); err != nil {
 		return "", err
 	}
-	if _, err = VerifySignature(ctx, candidate, product.BundleIdentifier, ""); err != nil {
+	if err = verifyDevelopmentAppSignature(ctx, candidate, product.BundleIdentifier); err != nil {
 		return "", err
 	}
 	running, err = applicationRunning(ctx, destination)

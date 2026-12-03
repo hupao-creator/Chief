@@ -68,13 +68,13 @@ enum NativeMokuSettingsMotion {
     static func feedbackDurationMilliseconds(enabled: Bool) -> Double { enabled ? 1800 : 1600 }
 
     static func handoffEyeMotion(direction: CGFloat,
-                                 startedAtMilliseconds: Double = ProcessInfo.processInfo.systemUptime * 1000) -> MokuEyeMotion {
+                                 startedAtMilliseconds: Double) -> MokuEyeMotion {
         let sign: CGFloat = direction == 0 ? 0 : direction > 0 ? 1 : -1
         return eyeMotion(eyeFrames, duration: durationMilliseconds, gazeX: sign, startedAt: startedAtMilliseconds)
     }
 
     static func feedbackEyeMotion(enabled: Bool, gazeX: CGFloat,
-                                  startedAtMilliseconds: Double = ProcessInfo.processInfo.systemUptime * 1000) -> MokuEyeMotion {
+                                  startedAtMilliseconds: Double) -> MokuEyeMotion {
         eyeMotion(enabled ? enabledEyeFrames : disabledEyeFrames,
             duration: feedbackDurationMilliseconds(enabled: enabled), gazeX: gazeX, startedAt: startedAtMilliseconds)
     }

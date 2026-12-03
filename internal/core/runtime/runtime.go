@@ -45,7 +45,7 @@ type AttachmentStore interface {
 	InheritOwners(context.Context, string, string) error
 	ReleaseOwner(context.Context, string) error
 	RetainOwners(context.Context, []string) error
-	CollectOrphans(context.Context, time.Duration) error
+	CollectOrphans(context.Context) error
 }
 type Config struct {
 	Store              *store.Store
@@ -192,7 +192,7 @@ func New(ctx context.Context, config Config) (*Runtime, error) {
 		}
 		// Cleanup has no authority to discard unreadable client drafts. Keep
 		// startup available so the native owner can recover its saved input.
-		_ = config.Attachments.CollectOrphans(ctx, 0)
+		_ = config.Attachments.CollectOrphans(ctx)
 	}
 	if config.Workspaces != nil {
 		threads, e := r.Threads()

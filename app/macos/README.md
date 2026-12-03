@@ -165,7 +165,7 @@ sidecard keeps its selection and width. A failed read or load exposes Retry.
 The Super Thread's selected associated execution uses a persistent composer
 without suppressing its document or sidecards; covering surfaces such as Settings
 still suppress them. The default document/list keeps Moku input closed and
-rejects expansion through the capsule, Compose menu item and scripted actions.
+rejects expansion through the capsule, Compose shortcut/menu and scripted actions.
 Surface suppression belongs to the Report route rather than its send context,
 which is revoked before the execution preference arrives.
 See the [Report admission contract](../../design/overview.md).
@@ -288,7 +288,7 @@ the workspace. A maintenance lock refusal during initial admission emits
 and the launcher's three-second survival check finish independently.
 [Development diagnostics](../../internal/platform/diagnostics/README.md)
 
-Quit remains available during Reload and never requires successful runtime cleanup. It gives local cleanup up to three seconds before requesting process exit; a second Quit skips pending application/drain waits while admitting the Runtime cleanup helper. The epoch-fenced exit helper continues cooperative service cleanup. Workspace teardown releases local clients even when service shutdown reports an error. Reopening waits for a retiring service and starts a fresh owner without clearing saved data.
+Command-Q invokes the application menu’s Quit action in either keyboard mode. Quit remains available during Reload and never requires successful runtime cleanup. It gives local cleanup up to three seconds before requesting process exit; a second Quit skips pending application/drain waits while admitting the Runtime cleanup helper. The epoch-fenced exit helper continues cooperative service cleanup. Workspace teardown releases local clients even when service shutdown reports an error. Reopening waits for a retiring service and starts a fresh owner without clearing saved data.
 Quit revokes the pending Reload's publication identity before cancelling it.
 The retiring presentation's resource cleanup remains tracked until it drains;
 its late completion cannot publish a replacement or clear a successor operation.

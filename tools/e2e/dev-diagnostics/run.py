@@ -95,12 +95,6 @@ def running_runtime(binary, directory):
             raise RuntimeError(f"runtime exited with {code}")
 
 
-def run_runtime(binary, directory):
-    with running_runtime(binary, directory) as connection:
-        traces, private = workload(connection)
-    return connection["pid"], traces, private
-
-
 def finish_runtime(executable, profile, expected_epoch="retired-epoch"):
     process = subprocess.Popen([executable, "--finish-runtime", profile, expected_epoch],
                                cwd=profile.parent, env=isolated_environment(profile.parent),
@@ -115,7 +109,7 @@ def finish_runtime(executable, profile, expected_epoch="retired-epoch"):
     return process.pid
 
 
-def read_logs(start, pids, *, native_pids=(), timeout=30):
+def read_logs(start, pids, *, native_pids, timeout):
     predicate = f'subsystem == "{SUBSYSTEM}" AND processID IN {{{", ".join(map(str, pids))}}}'
     lines = subprocess.check_output(["/usr/bin/log", "show", "--start", f"@{start}", "--style", "ndjson",
                                      "--predicate", predicate], text=True, timeout=timeout)
@@ -141,7 +135,9 @@ def verify(app, root):
     start = int(time.time())
     standalone = root / "chief-runtime"
     shutil.copy2(binary, standalone)
-    quiet, _, _ = run_runtime(standalone, root / "standalone")
+    with running_runtime(standalone, root / "standalone") as connection:
+        quiet = connection["pid"]
+        workload(connection)
     with running_runtime(binary, root / "development") as connection:
         pid = connection["pid"]
         fenced = finish_runtime(executable, Path(connection["dataDir"]), "retired-" + connection["epoch"])

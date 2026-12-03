@@ -262,7 +262,7 @@ def completed_executions(plan, preparation, threads):
         row.get('status')=='completed' and row.get('summary')==terminal[int(card)] for card,execution in executions.items())
 
 
-def calibration(root, mark, *, horizontal=False):
+def calibration(root, mark, *, horizontal):
     """Re-evaluate retained control evidence, not an asserted capability boolean."""
     directory=root.parent.parent/'calibration'
     unavailable={'pixelsPassed':False,'hitchesPassed':False}

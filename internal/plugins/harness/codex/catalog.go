@@ -226,7 +226,7 @@ func (s catalogSource) probe(ctx context.Context, cwd string, routing bool) (ent
 			entry.models = []Map{}
 		}
 	}()
-	go func() { defer wg.Done(); entry.computerUse, _ = SupportsComputerUse(metadataCtx, server, cwd) }()
+	go func() { defer wg.Done(); entry.computerUse = supportsComputerUse(metadataCtx, server, cwd) }()
 	go func() {
 		defer wg.Done()
 		limited, cancel := context.WithTimeout(metadataCtx, 7500*time.Millisecond)
@@ -446,36 +446,36 @@ func ValidateModelSettings(models []Map, settings Map, label string) (Map, error
 	}
 	return selected, nil
 }
-func ValidateExecutionModelSettings(models []Map, settings Map, label string) (Map, error) {
+func validateExecutionModelSettings(models []Map, settings Map) error {
 	id := csString(settings["model"])
 	if id == "" || csContains([]string{"default", "codex-default"}, strings.ToLower(id)) {
-		return nil, fmt.Errorf("Codex %s requires an exact model", label)
+		return errors.New("Codex execution settings requires an exact model")
 	}
 	if csString(settings["serviceTier"]) == "" {
-		return nil, fmt.Errorf("Codex %s requires an explicit service tier", label)
+		return errors.New("Codex execution settings requires an explicit service tier")
 	}
-	model, err := ValidateModelSettings(models, settings, label)
+	model, err := ValidateModelSettings(models, settings, "execution settings")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if _, exists := settings["thinking"]; exists {
-		return model, nil
+		return nil
 	}
 	thinking, _ := csRecord(model["thinking"])
 	if thinking["kind"] == "fixed" {
 		if _, exists := settings["effort"]; exists {
-			return nil, fmt.Errorf("Codex model %s does not support configurable effort", id)
+			return fmt.Errorf("Codex model %s does not support configurable effort", id)
 		}
-		return model, nil
+		return nil
 	}
 	if thinking["kind"] != "effort" {
-		return nil, fmt.Errorf("Codex model %s thinking capability is unconfirmed", id)
+		return fmt.Errorf("Codex model %s thinking capability is unconfirmed", id)
 	}
 	effort := csString(settings["effort"])
 	if effort == "" || (effort == "none" && thinking["canDisable"] != true) || (effort != "none" && !ccIncludes(thinking["efforts"], effort)) {
-		return nil, fmt.Errorf("Codex %s requires an explicit supported effort", label)
+		return errors.New("Codex execution settings requires an explicit supported effort")
 	}
-	return model, nil
+	return nil
 }
 func ReadThreadConfiguration(ctx context.Context, transport CatalogTransport, cwd string) (Map, error) {
 	response, err := transport.Call(ctx, "config/read", Map{"cwd": cwd, "includeLayers": false})
@@ -556,12 +556,12 @@ func supportsAutoReviewConfiguration(ctx context.Context, transport CatalogTrans
 	allowed, exists := requirements["allowedApprovalsReviewers"]
 	return !exists || allowed == nil || ccIncludes(allowed, "auto_review"), nil
 }
-func SupportsComputerUse(ctx context.Context, transport CatalogTransport, cwd string) (bool, error) {
+func supportsComputerUse(ctx context.Context, transport CatalogTransport, cwd string) bool {
 	limited, cancel := context.WithTimeout(ctx, 7500*time.Millisecond)
 	defer cancel()
 	response, err := transport.Call(limited, "plugin/installed", Map{"cwds": []string{cwd}})
 	if err != nil {
-		return false, err
+		return false
 	}
 	for _, raw := range csArray(response["marketplaces"]) {
 		market, _ := csRecord(raw)
@@ -569,11 +569,11 @@ func SupportsComputerUse(ctx context.Context, transport CatalogTransport, cwd st
 			plugin, _ := csRecord(entry)
 			name, id := strings.ToLower(strings.TrimSpace(csString(plugin["name"]))), strings.ToLower(strings.TrimSpace(csString(plugin["id"])))
 			if (name == "computer-use" || id == "computer-use" || strings.HasPrefix(id, "computer-use@")) && plugin["installed"] == true && plugin["enabled"] == true && strings.EqualFold(strings.TrimSpace(csString(plugin["availability"])), "AVAILABLE") {
-				return true, nil
+				return true
 			}
 		}
 	}
-	return false, nil
+	return false
 }
 func HasNativeSubscription(ctx context.Context, transport CatalogTransport) (bool, error) {
 	response, err := transport.Call(ctx, "account/read", Map{"refreshToken": false})

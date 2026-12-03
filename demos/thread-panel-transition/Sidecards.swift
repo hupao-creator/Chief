@@ -11,6 +11,7 @@ import ChiefSidecardBrowser
 /// remain mounted while folded, so their editors and drafts survive switching.
 @MainActor @Observable final class DemoSidecards {
     let thread: HarnessThread
+    let dividerEdge = NativeSidecardDividerEdge()
     let modules = [AnySidecardPlugin(NativeConversationSidecard()), AnySidecardPlugin(NativeBrowserSidecard())]
     var selected: JSONText?
     var lastSelected: JSONText?
@@ -19,7 +20,6 @@ import ChiefSidecardBrowser
     var transitioning = false
     var revision = 0
     var sessions: [JSONText: SidecardSession] = [:]
-    var measuredFrames: [JSONText: CGRect] = [:]
     @ObservationIgnored private var transitionTask: Task<Void, Never>?
     @ObservationIgnored private var handlers: [JSONText: [UUID: (SidecardIntent) -> Bool]] = [:]
     @ObservationIgnored private var retired = false
@@ -96,12 +96,14 @@ import ChiefSidecardBrowser
 }
 
 @MainActor struct DemoSplitLayout {
+    let bounds: CGRect
     let main: CGRect
     let side: CGRect
     let stacked: Bool
     let maximumWidth: CGFloat
     let cardWidth: CGFloat
     init(bounds: CGRect, snapshot: NativeSidecardWorkspaceSnapshot) {
+        self.bounds = bounds
         let geometry = NativeSidecardWorkspaceGeometry(size: bounds.size, snapshot: snapshot)
         stacked = geometry.stacked; maximumWidth = geometry.maximumCardWidth; cardWidth = geometry.cardWidth
         main = CGRect(x: bounds.minX, y: bounds.minY, width: geometry.mainWidth, height: geometry.mainHeight)
@@ -128,15 +130,14 @@ import ChiefSidecardBrowser
                     .allowsHitTesting(open)
                     .disabled(!open || fixture.dragging)
                     .accessibilityHidden(!open)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel-stage")) } action: { fixture.measuredFrames[card.id] = $0 }
                     .position(x: layout.side.midX, y: layout.side.midY)
             }
             if fixture.selected != nil && !layout.stacked {
                 NativeSidecardDivider(width: layout.cardWidth, maximumWidth: layout.maximumWidth,
+                    edge: fixture.dividerEdge, active: true, label: "调整侧栏卡片宽度",
                     onWidthChange: { fixture.resize($0, maximum: layout.maximumWidth) }, onDraggingChange: fixture.setDragging)
-                    .frame(width: 6, height: layout.main.height)
-                    .position(x: layout.main.maxX + 8, y: layout.main.midY)
-                    .accessibilityLabel("调整侧栏卡片宽度")
+                    .frame(width: layout.bounds.width, height: layout.bounds.height)
+                    .position(x: layout.bounds.midX, y: layout.bounds.midY)
             }
         }
         .animation(fixture.dragging ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.38), value: layout.stacked)

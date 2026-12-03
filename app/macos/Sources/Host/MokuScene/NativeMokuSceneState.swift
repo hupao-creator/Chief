@@ -95,6 +95,7 @@ import ChiefPluginUI
     }
     private(set) var composerFocusRequest: ComposerFocusRequest?
     @ObservationIgnored private var composerFocusSequence = 0
+    @ObservationIgnored private var composeKeys: NativeMokuComposeKeyHandoff?
     @ObservationIgnored private var composerIdentity: ObjectIdentifier?
     @ObservationIgnored private weak var continuedEditorSource: NativeComposerDraft?
     private var editorVisit = UUID()
@@ -142,7 +143,6 @@ import ChiefPluginUI
             cancelPendingTalkReading()
             setInputOpen(false)
             if !dockRouteVisible { dockHitRects = [] }
-            if !dockRouteVisible, dockInteractionVisible { setDockInteractionVisible(false, question: false) }
         }
     }
     public var disabled = false {
@@ -162,8 +162,6 @@ import ChiefPluginUI
     @ObservationIgnored var dockHitRects: [CGRect] = []
     @ObservationIgnored private(set) var inputHandledOutsideClick = false
     @ObservationIgnored var capsuleFrame = CGRect.zero
-    private(set) var dockInteractionVisible = false
-    private(set) var dockInteractionIsQuestion = false
     @ObservationIgnored private var replyReadOrder: [JSONText]
     @ObservationIgnored private let replyReadFileURL: URL?
 
@@ -182,7 +180,7 @@ import ChiefPluginUI
     public var dockCovered: Bool { settingsOpen }
     /// The resident Dock is available in Overview and ordinary Agent reading.
     public var dockContentVisible: Bool {
-        windowVisible && !dockCovered && (dockRouteVisible || inputOpen || dockInteractionVisible)
+        windowVisible && !dockCovered && (dockRouteVisible || inputOpen)
     }
     public var interactionPaused: Bool { settingsOpen || inputOpen }
     public var canOpenSettings: Bool { overviewVisible }
@@ -203,17 +201,18 @@ import ChiefPluginUI
         // Compose accepts typing during the ink animation. In a pinned Agent
         // editor it can refocus even when TOC navigation suppressed autofocus.
         if refocusingPinnedInput || opening && focusOnOpening {
-            focusOpenComposer()
+            focusOpenComposer(bufferOpeningKeys: opening && !inputPinnedOpen)
         }
     }
     public func beginComposing() {
         if inputOpen { focusOpenComposer() }
         else { toggleInput(focusOnOpening: true) }
     }
-    func focusOpenComposer() {
+    func focusOpenComposer(bufferOpeningKeys: Bool = false) {
         guard inputOpen, inputInteractionReady, dockRouteVisible, !dockCovered else { return }
         let key = nextComposerFocusKey()
         composerFocusRequest = .init(key: key, generation: composerGeneration)
+        if bufferOpeningKeys { composeKeys = .init(key: key) }
     }
     func nextComposerFocusKey() -> Int {
         composerFocusSequence += 1
@@ -221,6 +220,12 @@ import ChiefPluginUI
     }
     func cancelComposerFocusRequest() {
         composerFocusRequest = nil
+        composeKeys?.cancel()
+        composeKeys = nil
+    }
+    func composerDidAcquireFocus(key: Int, editor: NSTextView) {
+        guard composeKeys?.key == key else { return }
+        composeKeys?.focused(editor)
     }
     /// Draft ownership changes synchronously with navigation. Retiring ink and
     /// editor selection must never cross from Moku or one Thread to another.
@@ -272,13 +277,13 @@ import ChiefPluginUI
         // Only the admitted composer visit can release its own expansion.
         guard composerGeneration == generation, inputAdmissionReady, !readingPanelReturning, !inputIdentityReady else { return }
         inputIdentityReady = true
-        if inputPinnedOpen, !dockCovered, !dockInteractionVisible { setInputOpen(true) }
+        if inputPinnedOpen, !dockCovered { setInputOpen(true) }
     }
     func ownsComposer(_ draft: NativeComposerDraft) -> Bool {
         composerIdentity == nil || composerIdentity == ObjectIdentifier(draft)
     }
     func openConversation(source: ConversationSource? = nil) {
-        guard overviewVisible, !readingPanelVisible, !dockCovered, !dockInteractionVisible,
+        guard overviewVisible, !readingPanelVisible, !dockCovered,
               !disabled, inputInteractionReady, conversation == nil else { return }
         if case .conversation(let outgoing) = retiringInput, outgoing.presented,
            anchoredConversationReader == outgoing.readerID {
@@ -290,11 +295,11 @@ import ChiefPluginUI
 
     func presentConversation(_ visit: UUID, commit: UUID) {
         guard conversation?.id == visit, conversation?.presented == false, overviewVisible, windowVisible,
-              !readingPanelVisible, !dockCovered, !dockInteractionVisible, !disabled, inputInteractionReady else { return }
+              !readingPanelVisible, !dockCovered, !disabled, inputInteractionReady else { return }
         let openingEditor = !inputOpen
         conversation?.layoutCommit = commit
         setInputOpen(true)
-        if openingEditor { focusOpenComposer() }
+        if openingEditor { focusOpenComposer(bufferOpeningKeys: true) }
     }
 
     func cancelConversationPreparation(for visit: UUID? = nil) {
@@ -309,9 +314,9 @@ import ChiefPluginUI
         guard !open || inputInteractionReady else { return }
         guard !settingsOpen else { return }
         guard !disabled || !open else { return }
-        // Agent detail owns a persistent editor. Covering routes/interventions
+        // Agent detail owns a persistent editor. Covering routes
         // may replace its surface; ordinary toggles and sends cannot fold it.
-        guard open || !inputPinnedOpen || !dockRouteVisible || dockCovered || dockInteractionVisible else { return }
+        guard open || !inputPinnedOpen || !dockRouteVisible || dockCovered else { return }
         cancelConversationPreparation()
         guard open != inputOpen else { return }
         capsuleTask?.cancel(); capsuleTask = nil
@@ -348,6 +353,18 @@ import ChiefPluginUI
         // commits the mark or removes the popup before mouse-up.
         inputHandledOutsideClick = true
     }
+    /// Reading and the Dock share cancellation priority even after focus has
+    /// moved away from the editor. Landing retains input, just as for outside clicks.
+    /// This retires presentation, never its draft.
+    func dismissInputForEscape() -> Bool {
+        guard inputOpen || conversationOpen, !inputPinnedOpen, !landingActive || conversationOpen, dockContentVisible else { return false }
+        if conversation?.presented == false {
+            cancelConversationPreparation()
+            return true
+        }
+        closeConversation()
+        return true
+    }
     public func receiveTalk(_ message: NativeMokuTalkMessage?) { talkPresentation.receive(message) }
     func setTalkPresented(_ visible: Bool) { talkPresentation.setPresented(visible) }
     func expireTalk(id: JSONText, deadline: ContinuousClock.Instant) { talkPresentation.expire(id: id, deadline: deadline) }
@@ -377,8 +394,7 @@ import ChiefPluginUI
         cancelConversationPreparation()
         cancelPendingTalkReading()
         talkPresentation.setPresented(false)
-        // Keep the underlying input visit alive. Settings temporarily owns
-        // the capsule; a pending intervention is admitted after it retires.
+        // Keep the underlying input visit alive while Settings owns the capsule.
         if !settingsOpen { settle() }
         settingsClosing = false; settingsOpen = true
         settingsTransitioning = settingsSettle != nil
@@ -393,11 +409,6 @@ import ChiefPluginUI
         if settingsSettle == nil { finishSettingsTransition() }
     }
     public func settle() { settingsSettle?() }
-    func setDockInteractionVisible(_ value: Bool, question: Bool) {
-        if value { cancelConversationPreparation() }
-        if value && !settingsOpen { talkPresentation.setPresented(false); cancelPendingTalkReading() }
-        dockInteractionVisible = value; dockInteractionIsQuestion = question
-    }
     public func markReplyRead(_ key: JSONText) {
         guard !readReplies.contains(key) else { return }
         replyReadOrder = Array((replyReadOrder + [key]).suffix(256))
@@ -415,7 +426,6 @@ import ChiefPluginUI
         settingsTransitioning = false
         guard settingsClosing else { return }
         settingsClosing = false; settingsOpen = false; settingsFitted = false
-        if dockInteractionVisible { cancelPendingTalkReading(); setInputOpen(false) }
         onSettingsOpenChange?(false)
     }
     func setWindowVisible(_ value: Bool) {

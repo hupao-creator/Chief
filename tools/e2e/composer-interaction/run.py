@@ -1,4 +1,4 @@
-"""Press both advertised exits in a mounted Chief Dock backed by an isolated local Runtime."""
+"""Stop waiting Chief executions from a mounted Bar backed by an isolated Runtime."""
 import argparse
 from importlib.util import module_from_spec, spec_from_file_location
 import json
@@ -59,15 +59,16 @@ def visit(replay, runtime, output):
             shutil.copyfile(replay.root / "stdout.log", output / "dock.log")
             if status:
                 raise RuntimeError(f"Dock replay exited {status}; see dock.log")
-            responses = json.loads((work / "responses.json").read_text())
-            wire = [json.loads(line) for line in (work / "home/native-responses.jsonl").read_text().splitlines()]
-            assert [r["action"] for r in responses] == ["deny", "cancel", "submit", "allow"] and len({r["execution"] for r in responses}) == 4
-            assert len({r["request_id"] for r in wire}) == 4
-            assert [r["response"] for r in wire[:2]] == [{"action": "decline"}, {"action": "cancel"}]
-            assert wire[2]["response"]["updatedInput"]["answers"] == {"Choose one": "First option"}
-            assert wire[2]["response"]["toolUseID"] == "fixture-question"
-            assert wire[3]["response"] == {"behavior": "allow", "updatedInput": {"path": "/fixture/note"}, "toolUseID": "fixture-permission"}
-            for source in (work / "responses.json", work / "agent-input.json", work / "editor-history.json", work / "home/native-responses.jsonl", replay.root / "runtime-isolation.json"):
+            reports = json.loads((work / "interruptions.json").read_text())
+            assert [r["kind"] for r in reports] == ["url", "question", "permission"]
+            assert all(r["status"] == "interrupted" for r in reports) and len({r["execution"] for r in reports}) == 3
+            wire = work / "home/native-responses.jsonl"
+            if wire.exists():
+                shutil.copyfile(wire, output / wire.name)
+                for line in wire.read_text().splitlines():
+                    response = json.loads(line).get("response", {})
+                    assert response.get("behavior") != "allow" and response.get("action") != "accept", response
+            for source in (work / "interruptions.json", work / "agent-input.json", work / "editor-history.json", replay.root / "runtime-isolation.json"):
                 shutil.copyfile(source, output / source.name)
         finally:
             if proc.poll() is None:

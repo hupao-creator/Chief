@@ -28,10 +28,6 @@ type codexVersion struct {
 	pre     []string
 }
 
-func ResolveExecutable(ctx context.Context, cwd, configured string, env []string) (string, error) {
-	target, err := ResolveExecutableTarget(ctx, cwd, configured, env)
-	return target.Executable, err
-}
 func ResolveExecutableTarget(ctx context.Context, cwd, configured string, env []string) (ExecutableTarget, error) {
 	if err := ctx.Err(); err != nil {
 		return ExecutableTarget{}, err

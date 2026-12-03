@@ -55,6 +55,22 @@ func inspect(_ press: String?, dump: Bool = false) {
     print(String(decoding: data, as: UTF8.self))
 }
 
+func menuShortcuts() {
+    guard let raw = attribute(owner, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID()
+    else { stop("Isolated application menu is unavailable") }
+    var pending = [raw as! AXUIElement]
+    var shortcuts = [[String: String]]()
+    while let item = pending.popLast() {
+        if let key = attribute(item, kAXMenuItemCmdCharAttribute) as? String, !key.isEmpty {
+            shortcuts.append(["key": key, "title": attribute(item, kAXTitleAttribute) as? String ?? "",
+                "enabled": (attribute(item, kAXEnabledAttribute) as? Bool) == true ? "true" : "false",
+                "modifiers": String(attribute(item, kAXMenuItemCmdModifiersAttribute) as? Int ?? 0)])
+        }
+        pending += attribute(item, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    }
+    print(String(decoding: try! JSONSerialization.data(withJSONObject: shortcuts), as: UTF8.self))
+}
+
 func post(_ code: CGKeyCode, down: Bool, flags: CGEventFlags, modifier: Bool = false, text: String? = nil) {
     guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else { stop("CGEvent unavailable") }
     if modifier { event.type = .flagsChanged }
@@ -69,7 +85,7 @@ func post(_ code: CGKeyCode, down: Bool, flags: CGEventFlags, modifier: Bool = f
 
 let codes: [String: CGKeyCode] = ["0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26,
     "8": 28, "9": 25, "h": 4, "j": 38, "k": 40, "l": 37, "g": 5, "d": 2, "u": 32, "i": 34, "c": 8,
-    "esc": 53, "return": 36, "left": 123, "right": 124, "?": 44]
+    "q": 12, ",": 43, "esc": 53, "return": 36, "left": 123, "right": 124, "?": 44]
 
 // One nonactivating driver owns the entire gesture. Spawning a new AppKit
 // process between modifier-down and key-down can take the key window away.
@@ -89,6 +105,7 @@ while let line = readLine() {
     }
     switch op {
     case "window-focused": print(attribute(owner, kAXFocusedWindowAttribute) == nil ? "false" : "true")
+    case "menu": menuShortcuts()
     case "list": inspect(nil)
     case "dump": inspect(nil, dump: true)
     case "editor":
@@ -108,13 +125,21 @@ while let line = readLine() {
         post(55, down: down, flags: down ? .maskCommand : [], modifier: true)
         if down { RunLoop.current.run(until: Date().addingTimeInterval(0.36)) }
         print("true")
+    case "shortcut":
+        guard fields.count == 2, let code = codes[fields[1]] else { stop("Expected shortcut key") }
+        post(55, down: true, flags: .maskCommand, modifier: true)
+        post(code, down: true, flags: .maskCommand)
+        post(code, down: false, flags: .maskCommand)
+        post(55, down: false, flags: [], modifier: true)
+        print("true")
     case "key", "command-key":
         guard fields.count == 2 else { stop("Expected test key") }
         let key = fields[1]
         guard let code = codes[key.lowercased()] else { stop("Unsupported test key") }
         var flags: CGEventFlags = op == "command-key" ? .maskCommand : []
         if key != key.lowercased() || key == "?" { flags.insert(.maskShift) }
-        let text = key.count == 1 ? key : nil
+        // Menu key equivalents use the physical event and its keyboard layout.
+        let text = op == "key" && key.count == 1 ? key : nil
         post(code, down: true, flags: flags, text: text)
         post(code, down: false, flags: flags, text: text)
         print("true")

@@ -1,6 +1,6 @@
 # Native Git card extensions
 
-[NativeGitService](NativeGitService.swift) reads bounded metadata pages from the built-in [Go Git application](../../../../../internal/plugins/applications/git/README.md). [NativeGitWorkspaceModel](NativeGitWorkspaceModel.swift) shares typed worktree facts with Harness card composers. Git has no separate Overview thread or enablement switch.
+[NativeGitService](NativeGitService.swift) declares the native manifest for the built-in [Go Git application](../../../../../internal/plugins/applications/git/README.md). [NativeGitWorkspaceModel](NativeGitWorkspaceModel.swift) reads bounded metadata pages and shares typed worktree facts with Harness card composers. Git has no separate Overview thread or enablement switch.
 
 The card extension shows the changed-file count, signed added/deleted line totals and branch. When the snapshot has recent files, the header places the totals beside the file count, followed by up to three file rows. Each row shows a JetBrains Mono file name, the repository-relative parent directory, and its own signed counts. Long file names truncate in the middle and long directories retain their final components. The tooltip and accessibility label expose the full path. The file rows fit in the same extension cell and clicking the owning task card opens the Agent conversation.
 
