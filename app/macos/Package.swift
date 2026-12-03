@@ -28,8 +28,7 @@ let package = Package(
             "ChiefCore", "ChiefPluginAPI",
             .product(name: "Markdown", package: "swift-markdown"),
             .product(name: "cmark-gfm", package: "swift-cmark"),
-            .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
-            .product(name: "WebURL", package: "swift-url")
+            .product(name: "cmark-gfm-extensions", package: "swift-cmark")
         ], path: "Sources/Shared/PluginUI", exclude: ["README.md", "Shaders", "Resources/Palette.xcassets"], resources: [.process("Resources")],
             plugins: [.plugin(name: "CloudMetalCompiler")]),
         .target(name: "ChiefHarnessCodex", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Harnesses/Codex"),
@@ -37,7 +36,7 @@ let package = Package(
         .target(name: "ChiefHarnessPi", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Harnesses/Pi"),
         .target(name: "ChiefHarnessClaude", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Harnesses/Claude"),
         .target(name: "ChiefHarnessOpenCode", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Harnesses/OpenCode"),
-        .target(name: "ChiefApplications", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI", .product(name: "WebURL", package: "swift-url")], path: "Sources/Plugins/Applications"),
+        .target(name: "ChiefApplications", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Applications"),
         .target(name: "ChiefSidecardConversation", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Sidecards/Conversation"),
         .target(name: "ChiefSidecardBrowser", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Sidecards/Browser"),
         .target(name: "ChiefUI", dependencies: ["ChiefCore", "ChiefVoice", "ChiefPluginAPI", "ChiefPluginUI", "ChiefSidecardBrowser", .product(name: "WebURL", package: "swift-url")], path: "Sources/Host", exclude: [
@@ -45,7 +44,7 @@ let package = Package(
             "WindowNavigation/README.md", "Interaction/README.md", "Git/README.md"
         ]),
         .target(name: "ChiefComposition", dependencies: ["ChiefCore", "ChiefUI", "ChiefPluginAPI", "ChiefPluginUI", "ChiefHarnessCodex", "ChiefHarnessPi", "ChiefHarnessClaude", "ChiefHarnessOpenCode", "ChiefHarnessAgy", "ChiefApplications", "ChiefSidecardConversation", "ChiefSidecardBrowser"], path: "Sources/Composition"),
-        .executableTarget(name: "Chief", dependencies: ["ChiefVoice", "ChiefComposition", "ChiefCore", "ChiefUI", "ChiefPluginUI"], path: "Sources/App",
+        .executableTarget(name: "Chief", dependencies: ["ChiefComposition", "ChiefCore", "ChiefUI", "ChiefPluginUI"], path: "Sources/App",
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .executableTarget(name: "ChiefProbe", dependencies: ["ChiefCore"], path: "Sources/Tools/Probe"),
         .testTarget(name: "ChiefProperties", dependencies: ["ChiefComposition", "ChiefUI", "ChiefCore", "ChiefPluginAPI", "ChiefPluginUI", "ChiefApplications"], path: "Tests/Properties"),

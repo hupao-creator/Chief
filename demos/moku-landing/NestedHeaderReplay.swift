@@ -1392,13 +1392,13 @@ private final class WheelSample: NSEvent {
         return (label.map { [$0] } ?? []) + children.flatMap(accessibilityLabels)
     }
 
-    private func checkGlyphInk(_ id: String, centerInset: CGFloat? = nil, in image: URL, window: NSWindow) throws {
+    private func checkGlyphInk(_ id: String, centerInset: CGFloat, in image: URL, window: NSWindow) throws {
         guard let pixels = NSBitmapImageRep(data: try Data(contentsOf: image)) else {
             throw ReplayError("Cannot read glyph screenshot")
         }
         let frame = window.convertFromScreen(try filterButton(id, in: window).frame)
         let scale = CGFloat(pixels.pixelsWide) / window.frame.width
-        let x = Int((centerInset.map { frame.minX + $0 } ?? frame.midX) * scale)
+        let x = Int((frame.minX + centerInset) * scale)
         let y = Int((window.frame.height - frame.midY) * scale)
         let radius = Int(7 * scale)
         var levels = [CGFloat]()
@@ -3080,7 +3080,7 @@ private final class WheelSample: NSEvent {
             return lines
         }
         func check(_ name: String, _ mode: NativeOverviewStatusFilter, _ expected: [String],
-                   selected: String = "Fixture", needsBothReportCards: Bool = false, checkDeliveredLayout: Bool = false) async throws {
+                   selected: String = "Fixture", checkDeliveredLayout: Bool = false) async throws {
             let deadline = ContinuousClock.now + .seconds(5)
             while Set(model.items.map(\.id)) != canvas.mountedCardIDs || canvas.isLayingOut {
                 guard ContinuousClock.now < deadline else { throw ReplayError("Cards did not settle at " + name) }
@@ -3097,8 +3097,7 @@ private final class WheelSample: NSEvent {
             }
             let visibleTags = model.visibleFilters.flatMap { [$0.id] + $0.children.map(\.id) }
             guard model.statusFilter == mode, model.selectedTag == selected, visibleTags == tagIDs,
-                  (agents + documents + collected).sorted() == expected.sorted(),
-                  !needsBothReportCards || (!documents.isEmpty && !collected.isEmpty) else {
+                  (agents + documents + collected).sorted() == expected.sorted() else {
                 throw ReplayError("Unexpected \(name): mode=\(model.statusFilter), agents=\(agents), reports=\(documents), grouped=\(collected), tags=\(visibleTags), selected=\(model.selectedTag)")
             }
             let expectsStatusEmpty = mode != .all && expected.isEmpty

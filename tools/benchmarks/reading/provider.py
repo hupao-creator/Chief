@@ -14,12 +14,12 @@ def payload(text):
     return {"text": text, "bytes": len(encoded), "sha256": hashlib.sha256(encoded).hexdigest()}
 
 
-def chunks(text, size=256):
+def chunks(text):
     current = ""
     count = 0
     for character in text:
         width = len(character.encode("utf-8"))
-        if count + width > size:
+        if count + width > 256:
             yield current
             current, count = "", 0
         current += character

@@ -832,7 +832,7 @@ func (c *Coordinator) resolveHost(ctx context.Context, settings model.Settings, 
 			continue
 		}
 		merged := mergedSettings(settings, id, true)
-		if available, err := c.available(ctx, h, merged, "exclusive"); err != nil || !available.Available {
+		if available, err := c.available(ctx, h, merged); err != nil || !available.Available {
 			if available.RequiresExplicitSelection && id == current {
 				return SessionConfiguration{}, hostUnavailable{fmt.Errorf("当前 Chief Host 配置不可用（%s: %s）。请在设置中选择兼容的 Host 或模型。", id, available.Reason), "host"}
 			}
@@ -863,13 +863,9 @@ func (c *Coordinator) resolveHost(ctx context.Context, settings model.Settings, 
 	}
 	return SessionConfiguration{}, hostUnavailable{errors.Join(append([]error{errors.New("Chief 没有可用的 Host Harness")}, failures...)...), "host"}
 }
-func (c *Coordinator) available(ctx context.Context, h plugin.Harness, settings json.RawMessage, modes ...string) (plugin.Availability, error) {
-	mode := ""
-	if len(modes) > 0 {
-		mode = modes[0]
-	}
+func (c *Coordinator) available(ctx context.Context, h plugin.Harness, settings json.RawMessage) (plugin.Availability, error) {
 	if probe, ok := h.(plugin.AvailabilityProbe); ok {
-		return probe.Probe(ctx, plugin.SettingsRequest{Settings: settings, Cwd: c.config.Workspace}, mode)
+		return probe.Probe(ctx, plugin.SettingsRequest{Settings: settings, Cwd: c.config.Workspace}, "exclusive")
 	}
 	installation, err := h.Detect(ctx, c.config.Workspace)
 	return plugin.Availability{Available: installation.Status == "available" || installation.Status == "installed", Reason: installation.Message}, err

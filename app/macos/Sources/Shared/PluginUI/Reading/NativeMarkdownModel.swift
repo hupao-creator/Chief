@@ -96,10 +96,10 @@ enum MarkdownURLPolicy {
         return value
     }
 
-    static func url(_ value: String?, baseURL: URL? = nil) -> URL? {
+    static func url(_ value: String?) -> URL? {
         guard let safe = sanitized(value) else { return nil }
         if let local = localFileURL(safe) { return local }
-        return URL(string: safe, relativeTo: baseURL)?.absoluteURL
+        return URL(string: safe)?.absoluteURL
     }
 
     /// Absolute paths are filesystem paths, not relative web URLs. Decode URL

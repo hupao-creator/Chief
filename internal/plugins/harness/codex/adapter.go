@@ -21,71 +21,70 @@ import (
 
 type Adapter struct {
 	host     plugin.HostContext
-	settings plugin.HarnessSettings
+	settings *SettingsAPI
 	mu       sync.Mutex
 	handles  map[*Handle]bool
 }
 
 func New(host plugin.HostContext) *Adapter {
 	a := &Adapter{host: host, handles: map[*Handle]bool{}}
-	a.settings = NewSettingsAPI(func(ctx context.Context, cwd, executable string) (*AppServer, error) {
-		return a.server(ctx, cwd, executable, "", "")
-	})
-	a.settings.(*SettingsAPI).catalog.source = func(ctx context.Context, cwd, configured string, routing bool) (catalogSource, error) {
-		values, err := a.environment(ctx)
-		if err != nil {
-			return catalogSource{}, err
-		}
-		target, err := ResolveExecutableTarget(ctx, cwd, configured, values)
-		if err != nil {
-			return catalogSource{}, err
-		}
-		env := ceEnvironment(values)
-		env["CODEX_INTERNAL_ORIGINATOR_OVERRIDE"] = codexClientName
-		home := env["CODEX_HOME"]
-		if home == "" {
-			home = filepath.Join(env["HOME"], ".codex")
-		}
-		// The shared login keychain's generation changes for unrelated apps;
-		// it is not a Codex account identity. TTL/refresh and native admission
-		// still own account changes that cannot be observed in these files.
-		files := []string{filepath.Join(home, "config.toml"), filepath.Join(home, "auth.json"), filepath.Join(home, "models.json"),
-			"/etc/codex/config.toml", "/etc/codex/requirements.toml", "/etc/codex/managed_config.toml"}
-
-		// Validate the files against the same launch snapshot used by the probe.
-		// Reloading a login shell here can change incidental session variables
-		// without changing that native process. New acquisitions capture new env.
-		current := func(ctx context.Context) (string, error) {
-			identity := discovery.Identity(env, append(files, target.Executable)...)
-			if routing {
-				var err error
-				identity, err = discovery.ObservedIdentity(ctx, env, target.Executable, cwd, ".codex", files...)
-				if err != nil {
-					return "", err
-				}
-			}
-			return target.Identity + "\x00" + identity, ctx.Err()
-		}
-		identity, err := current(ctx)
-		if err != nil {
-			return catalogSource{}, err
-		}
-		launch := LaunchOptions{Executable: target.Executable, Cwd: cwd, Environment: values, Identity: target.Identity, Version: target.Version}
-		open := func(probeCtx context.Context, _, _ string) (*AppServer, error) {
-			prepared, err := a.prepareLaunch(probeCtx, launch, "", "")
-			if err != nil {
-				return nil, err
-			}
-			return StartAppServer(probeCtx, prepared)
-		}
-		source := catalogSource{factory: open, identity: identity, current: current}
-		if !routing {
-			source.currentCache = func() nativeCatalogStamp { return matchingNativeCatalogStamp(home, target.Version) }
-			source.cacheStamp = source.currentCache()
-		}
-		return source, nil
-	}
+	a.settings = &SettingsAPI{catalog: &Catalog{source: a.catalogSource}}
 	return a
+}
+
+func (a *Adapter) catalogSource(ctx context.Context, cwd, configured string, routing bool) (catalogSource, error) {
+	values, err := a.environment(ctx)
+	if err != nil {
+		return catalogSource{}, err
+	}
+	target, err := ResolveExecutableTarget(ctx, cwd, configured, values)
+	if err != nil {
+		return catalogSource{}, err
+	}
+	env := ceEnvironment(values)
+	env["CODEX_INTERNAL_ORIGINATOR_OVERRIDE"] = codexClientName
+	home := env["CODEX_HOME"]
+	if home == "" {
+		home = filepath.Join(env["HOME"], ".codex")
+	}
+	// The shared login keychain's generation changes for unrelated apps;
+	// it is not a Codex account identity. TTL/refresh and native admission
+	// still own account changes that cannot be observed in these files.
+	files := []string{filepath.Join(home, "config.toml"), filepath.Join(home, "auth.json"), filepath.Join(home, "models.json"),
+		"/etc/codex/config.toml", "/etc/codex/requirements.toml", "/etc/codex/managed_config.toml"}
+
+	// Validate the files against the same launch snapshot used by the probe.
+	// Reloading a login shell here can change incidental session variables
+	// without changing that native process. New acquisitions capture new env.
+	current := func(ctx context.Context) (string, error) {
+		identity := discovery.Identity(env, append(files, target.Executable)...)
+		if routing {
+			var err error
+			identity, err = discovery.ObservedIdentity(ctx, env, target.Executable, cwd, ".codex", files...)
+			if err != nil {
+				return "", err
+			}
+		}
+		return target.Identity + "\x00" + identity, ctx.Err()
+	}
+	identity, err := current(ctx)
+	if err != nil {
+		return catalogSource{}, err
+	}
+	launch := LaunchOptions{Executable: target.Executable, Cwd: cwd, Environment: values, Identity: target.Identity, Version: target.Version}
+	open := func(probeCtx context.Context) (*AppServer, error) {
+		prepared, err := a.prepareLaunch(probeCtx, launch, "", "")
+		if err != nil {
+			return nil, err
+		}
+		return StartAppServer(probeCtx, prepared)
+	}
+	source := catalogSource{open: open, identity: identity, current: current}
+	if !routing {
+		source.currentCache = func() nativeCatalogStamp { return matchingNativeCatalogStamp(home, target.Version) }
+		source.cacheStamp = source.currentCache()
+	}
+	return source, nil
 }
 func (a *Adapter) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "codex", DisplayName: "Codex", Roles: plugin.StandardHarnessRoles(), ThreadCapabilities: plugin.ThreadCapabilities{FollowUpOnly: true, Instructions: true, ThreadContext: true, SendContext: true, ToolModes: []string{"extend", "exclusive"}}}
@@ -224,7 +223,7 @@ func (a *Adapter) Close() error {
 	}
 	a.mu.Unlock()
 	var errs []error
-	errs = append(errs, a.settings.(*SettingsAPI).catalog.Close())
+	errs = append(errs, a.settings.catalog.Close())
 
 	for _, h := range handles {
 		errs = append(errs, h.Close())

@@ -208,11 +208,7 @@ func (b *Bootstrap) open(ctx context.Context) error {
 		}
 	}
 	for _, id := range ids {
-		ledger, err := moku.OpenTelemetryLedger(filepath.Join(stateRoot, "moku-telemetry-ledgers", id+".json"), moku.LedgerOptions{})
-		if err != nil {
-			return err
-		}
-		b.ledgers[id] = ledger
+		b.ledgers[id] = moku.OpenTelemetryLedger(filepath.Join(stateRoot, "moku-telemetry-ledgers", id+".json"))
 	}
 	for _, id := range ids {
 		if err := b.running(ctx); err != nil {
