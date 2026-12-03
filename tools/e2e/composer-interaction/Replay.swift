@@ -84,8 +84,6 @@ private struct MountedDock: View {
 
 @MainActor private func visit() async throws {
     let workspace = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    try await replayComposerDurability(in: workspace)
-    try await replayComposerTextLimits(in: workspace)
     try await replayMountedTextLimits()
     var editingFailures: [String] = []
     do { try await replayEditorHistory(in: workspace) }

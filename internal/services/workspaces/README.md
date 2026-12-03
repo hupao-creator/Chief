@@ -41,9 +41,9 @@ Before Git registration, the private ownership registry records the intended
 Thread ID, exact base and execution directories, allocated root and filesystem
 identity, Git common directory and expected commit in `creations` (version 2).
 A successful inspection atomically replaces that receipt with the full ownership
-proof. Registries with only full proofs retain the version 1 format. If startup
-finds a creation receipt or a first-admission proof without its Thread, both
-recovery paths retain the evidence and reserve its name. The checkout and any
+proof. Registries with only full proofs retain the version 1 format. When Runtime startup
+finds a creation receipt or a first-admission proof without its Thread, it
+retains the evidence and reserves the name. The checkout and any
 user edits remain available for inspection. Execution and removal still require
 a matching persisted Thread and verified ownership.
 

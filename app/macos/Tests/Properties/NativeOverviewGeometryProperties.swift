@@ -115,8 +115,6 @@ private func violations(_ input: LayoutCase) -> [String] {
     let expectedIDs = input.members.map(\.id)
     let actualIDs = result.placements.map(\.id)
     if actualIDs != expectedIDs { issues.append("placements are not in product order") }
-    if Set(actualIDs) != Set(expectedIDs) { issues.append("membership mismatch") }
-    if actualIDs.sorted() != expectedIDs.sorted() { issues.append("duplicate or missing identity") }
     // Read the published cells directly. A single-row card below two occupied
     // cells should never fit in the uninterrupted gap between them.
     for row in 0..<result.bounds.rows {

@@ -12,8 +12,9 @@ generated invalid inputs, witnessed corpus execution and injected/fixed oracle
 failure. Replay mechanism checks are separate from the property inventory count.
 macOS 26 arm64 builds all Go packages and the
 Swift production products with warnings as errors and the Metal build plugin,
-then runs 480 geometry cases and 480 collection-budget cases with seed 1. Native work is serial on one
-runner. Mounted Canvas and real Codex system properties are opt-in local/CI
+then runs the four routine native properties serially with seed 1. Timeline follow,
+Overview geometry and the collection budget each use 480 cases. Deferred
+regrouping uses 64. Mounted Canvas and real Codex system properties are opt-in local/CI
 commands; they are not part of this workflow's required coverage.
 CGO/system SQLite and the exact Go toolchain in `go.mod` remain enabled.
 SwiftPM and Go caches reuse compilation; current sources are always built.

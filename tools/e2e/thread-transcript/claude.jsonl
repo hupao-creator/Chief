@@ -17,5 +17,4 @@
 {"type":"result","is_error":false,"result":"# Result\n\nUse **café**.","when":"success"}
 {"type":"result","is_error":true,"result":"independent failure","when":"failure"}
 {"sample":"done","when":"success"}
-{"sample":"reopen","when":"success"}
 {"sample":"failed","when":"failure"}

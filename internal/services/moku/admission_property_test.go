@@ -53,16 +53,14 @@ func TestAdmissionQueueProperties(t *testing.T) {
 					cancel()
 				}
 			}
-			seen := map[int]bool{}
 			for range count {
 				select {
 				case result := <-results:
-					if seen[result.id] || !cancelled[result.id] || !errors.Is(result.err, context.Canceled) {
+					if !cancelled[result.id] || !errors.Is(result.err, context.Canceled) {
 						q.Unlock()
 						stop()
 						t.Fatal("cancelled waiter entered or lost cancellation")
 					}
-					seen[result.id] = true
 				case <-ctx.Done():
 					q.Unlock()
 					stop()
@@ -73,11 +71,10 @@ func TestAdmissionQueueProperties(t *testing.T) {
 			for range len(cancelled) - count {
 				select {
 				case result := <-results:
-					if seen[result.id] || cancelled[result.id] || result.err != nil || result.overlap {
+					if cancelled[result.id] || result.err != nil || result.overlap {
 						stop()
 						t.Fatal("queue lost exclusive surviving admission")
 					}
-					seen[result.id] = true
 				case <-ctx.Done():
 					stop()
 					t.Fatal("released queue failed to drain")

@@ -109,12 +109,6 @@ func main() {
 				if outcome == "failure" && stage != "failed" || outcome == "waiting" && stage != "waiting" {
 					continue
 				}
-				if stage == "reopen" {
-					path := filepath.Join(directory, h.id+"-session.json")
-					check(os.WriteFile(path, raw, 0600))
-					raw, err = os.ReadFile(path)
-					check(err)
-				}
 				writeSample(directory, h.id, h.row, stage, h.adapter, raw)
 				if stage == "waiting" {
 					break

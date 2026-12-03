@@ -19,5 +19,4 @@
 {"type":"message_end","message":{"role":"assistant","timestamp":40,"content":[],"stopReason":"error","errorMessage":"independent failure"},"when":"failure"}
 {"type":"agent_settled"}
 {"sample":"done","when":"success"}
-{"sample":"reopen","when":"success"}
 {"sample":"failed","when":"failure"}

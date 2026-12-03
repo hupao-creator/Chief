@@ -128,27 +128,18 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 					t.Fatal("failed to resume published checkout", resumed, grant)
 				}
 			}
-			var reopened *workspaces.Manager
-			for pass := 0; pass < 2; pass++ {
-				reopened = workspaces.New(workspaces.Paths{RegistryPath: registryPath})
-				var failures []workspaces.RecoveryFailure
-				if pass == 0 {
-					failures = reopened.RehydratePersistedOwners(ctx, nil)
-				} else {
-					failures = reopened.RehydrateOwners(ctx, nil)
-				}
-				if len(failures) != 0 {
-					t.Fatal(failures)
-				}
-				after, err := os.ReadFile(registryPath)
-				check(err)
-				if !bytes.Equal(before, after) {
-					t.Fatalf("changed unpublished evidence: %s -> %s", before, after)
-				}
-				_, err = reopened.AuthorizeWrite(ctx, workspaces.AuthorizationRequest{OwnerThreadID: owner, BaseCwd: base, Worktree: first.Worktree})
-				if err == nil {
-					t.Fatal("unpublished checkout granted authority")
-				}
+			reopened := workspaces.New(workspaces.Paths{RegistryPath: registryPath})
+			if failures := reopened.RehydratePersistedOwners(ctx, nil); len(failures) != 0 {
+				t.Fatal(failures)
+			}
+			after, err := os.ReadFile(registryPath)
+			check(err)
+			if !bytes.Equal(before, after) {
+				t.Fatalf("changed unpublished evidence: %s -> %s", before, after)
+			}
+			_, err = reopened.AuthorizeWrite(ctx, workspaces.AuthorizationRequest{OwnerThreadID: owner, BaseCwd: base, Worktree: first.Worktree})
+			if err == nil {
+				t.Fatal("unpublished checkout granted authority")
 			}
 			retry, err := reopened.PrepareForStart(ctx, base, "new-owner", options, nil)
 			check(err)
