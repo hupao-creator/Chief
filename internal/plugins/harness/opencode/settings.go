@@ -397,7 +397,11 @@ func (s *SettingsAPI) observeOnce(ctx context.Context, settings Settings, cwd st
 			if s.launch != nil {
 				runtime, err = s.launch(probe, source.settings, cwd)
 			} else {
-				runtime, err = NewRuntime(probe, Options{CWD: cwd, ConfigurationCWD: source.settings.ConfigurationCWD, ExecutablePath: source.settings.ExecutablePath, Environment: source.environment})
+				runtime, err = NewRuntime(probe, Options{
+					CWD: cwd, ConfigurationCWD: source.settings.ConfigurationCWD,
+					ExecutablePath: source.settings.ExecutablePath, Environment: source.environment,
+					observationOnly: true,
+				})
 			}
 			var cleanupErr error
 			if err == nil {

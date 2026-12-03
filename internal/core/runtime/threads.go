@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -332,7 +333,7 @@ func (h *threadHandle) Read() json.RawMessage {
 	return model.CloneRaw(t.SessionState)
 }
 
-var errClosingTerminal = errors.New("discard delayed terminal snapshot from closing owner")
+var errKeepCommittedState = errors.New("keep the committed session state")
 
 func (h *threadHandle) Commit(ctx context.Context, state json.RawMessage) error {
 	return h.commit(ctx, state, "")
@@ -375,7 +376,7 @@ func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancel
 					// Generation cancellation can start native shutdown before
 					// close reaches this handle. Keep the first durable outcome.
 					if closing || r.operational() != nil {
-						return errClosingTerminal
+						return errKeepCommittedState
 					}
 					return errors.New("terminal execution cannot change")
 				}
@@ -401,17 +402,26 @@ func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancel
 		if t.HarnessID != h.harness.Descriptor().ID {
 			return errors.New("session harness identity changed")
 		}
-		if cancellationID != "" {
-			if observation.LatestExecution == nil || observation.LatestExecution.ExecutionID != cancellationID {
-				return errors.New("cancellation identity does not match native admission")
+		if cancellationID != "" && (observation.LatestExecution == nil || observation.LatestExecution.ExecutionID != cancellationID) {
+			return errors.New("cancellation identity does not match native admission")
+		}
+		// A native frame can leave the persisted reader state unchanged. Compare
+		// inside the writer, after the ownership and admission fences, so an
+		// exact retry can acknowledge the existing durable version.
+		if (cancellationID == "" || cancellationID == t.CancellationID) && bytes.Equal(state, t.SessionState) && same(observation, t.Observation) {
+			if err := ctx.Err(); err != nil {
+				return err
 			}
+			return errKeepCommittedState
+		}
+		if cancellationID != "" {
 			t.CancellationID = cancellationID
 		}
 		t.SessionState = model.CloneRaw(state)
 		t.Observation = observation
 		return nil
 	})
-	if errors.Is(err, errClosingTerminal) {
+	if errors.Is(err, errKeepCommittedState) {
 		return nil
 	}
 	if err != nil {

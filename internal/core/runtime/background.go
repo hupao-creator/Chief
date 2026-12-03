@@ -254,6 +254,16 @@ func (c backgroundCapability) Read(sessionKey string) (*plugin.PrivateSessionSna
 	if snapshot.Ref.Owner != c.owner {
 		return nil, errors.New("private session owner mismatch")
 	}
+	execution := snapshot.Record.Observation.LatestExecution
+	harness := c.runtime.config.Harnesses[snapshot.Record.HarnessID]
+	if execution != nil && execution.Status == "failed" && harness != nil {
+		if schedule, ok := harness.SessionState().(plugin.BackgroundRetrySchedule); ok {
+			snapshot.RetryAt, err = schedule.BackgroundRetryAt(snapshot.Record.SessionState)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	return &snapshot, nil
 }
 func (c backgroundCapability) Configure(ctx context.Context, request plugin.ConfigureSessionRequest) (plugin.PrivateSessionSnapshot, error) {

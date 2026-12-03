@@ -100,8 +100,8 @@ type HostContext struct {
 type SessionStore interface {
 	// Read returns a detached snapshot. A caller must not mutate shared authority.
 	Read() json.RawMessage
-	// Commit snapshots its argument, then projects and durably publishes that exact
-	// version through the host's single state-commit path.
+	// Commit snapshots its argument and returns once that state and its public
+	// observation are durable. Repeating an already committed snapshot is idempotent.
 	Commit(context.Context, json.RawMessage) error
 }
 type MetadataSnapshot struct {
@@ -259,6 +259,12 @@ type Injection struct {
 	ContextEntries    []ContextEntry
 	Seed              []SeedItem
 	Tools             *ToolInjection
+}
+
+// BackgroundRetrySchedule exposes the latest execution's native retry deadline
+// to its private background owner without changing the public execution schema.
+type BackgroundRetrySchedule interface {
+	BackgroundRetryAt(json.RawMessage) (int64, error)
 }
 
 // SessionStateAdapter read projections may run concurrently across independent

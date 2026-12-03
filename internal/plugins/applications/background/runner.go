@@ -233,6 +233,11 @@ func (r *Runner) loop(ctx context.Context, done chan struct{}) {
 			if !wait(ctx, delay) {
 				return
 			}
+			// The timer uses elapsed time. Check the persisted wall-clock deadline
+			// again if the system clock moved backwards during a long cooldown.
+			if work != nil && time.Now().UnixMilli() < work.NextAttemptAt {
+				continue
+			}
 			attempt, cancel := context.WithCancelCause(ctx)
 			r.mu.Lock()
 			r.processCancel = cancel
@@ -398,8 +403,11 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 				// Keep receipts and execution identity; only a user's interrupted
 				// attempt is refunded, so repeated toggles cannot exhaust retries.
 				current := r.consumer.Work()
-				if current != nil && current.ID == work.ID && current.Attempts > 0 {
+				if current != nil && current.ID == work.ID && current.Attempts > 0 && (counted || current.NextAttemptAt == 0) {
 					current.Attempts--
+					// A late native quota failure can follow this refund. Keep the
+					// execution bound and record that its attempt was already returned.
+					current.NextAttemptAt = max(current.NextAttemptAt, time.Now().UnixMilli())
 					cleanup, cancel := context.WithTimeout(context.WithoutCancel(shutdown), 30*time.Second)
 					_ = r.updateWork(cleanup, current)
 					cancel()
@@ -423,6 +431,14 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		current := r.consumer.Work()
 		if current == nil || current.ID != work.ID {
 			returned = nil
+			return
+		}
+		var quota *quotaFailure
+		if errors.As(returned, &quota) {
+			returned = r.deferQuotaRetry(shutdown, current, quota.retryAt)
+			if returned == nil {
+				phase = "retry_scheduled"
+			}
 			return
 		}
 		if !counted && current.Attempts >= maxAttempts {
@@ -459,10 +475,20 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		observation = session.Record.Observation
 	}
 	execution := observation.LatestExecution
-	if work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID && execution.Status == "completed" && observation.BackgroundWork == nil {
+	// A crash can separate the durable native failure from scheduling its retry.
+	// Reopen a session with surviving background work so normal cleanup drains it.
+	if deadline := quotaDeadline(session, work.ExecutionID); deadline > work.NextAttemptAt && observation.BackgroundWork == nil {
+		err := r.deferQuotaRetry(ctx, work, deadline)
+		if err == nil {
+			phase = "retry_scheduled"
+		}
+		return err
+	}
+	ownedExecution := work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID
+	if ownedExecution && execution.Status == "completed" && observation.BackgroundWork == nil {
 		return finish("processed")
 	}
-	recovering := work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID && busy(observation)
+	recovering := ownedExecution && busy(observation)
 	recovered = recovering
 	if !recovering {
 		if work.Attempts >= maxAttempts {
@@ -483,6 +509,16 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		handle = prepared.handle
 		observation = handle.Observation()
 		execution = observation.LatestExecution
+		// Open may have reconciled an execution that was still running on disk.
+		if recovering && execution != nil && execution.ExecutionID == work.ExecutionID && execution.Status == "failed" {
+			latest, err := r.sessions.Read(r.sessionKey())
+			if err != nil {
+				return err
+			}
+			if deadline := quotaDeadline(latest, work.ExecutionID); deadline > work.NextAttemptAt {
+				return &quotaFailure{retryAt: deadline}
+			}
+		}
 		if work.ExecutionID != "" && execution != nil && execution.ExecutionID == work.ExecutionID && (execution.Status == "completed" || busy(observation)) {
 			if err = r.waitForSettlement(ctx, handle, work.ExecutionID); err != nil {
 				return err
@@ -525,6 +561,35 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 	}
 	return finish("processed")
 }
+
+type quotaFailure struct{ retryAt int64 }
+
+func (*quotaFailure) Error() string { return "Background execution failed" }
+
+// Keep the ordinary first retry's ten-second minimum for a very short quota
+// hint. The native finish time anchors it even after an offline restart.
+func quotaDeadline(session *plugin.PrivateSessionSnapshot, executionID string) int64 {
+	if session == nil || session.RetryAt == 0 {
+		return 0
+	}
+	execution := session.Record.Observation.LatestExecution
+	if execution == nil || execution.ExecutionID != executionID || execution.Status != "failed" {
+		return 0
+	}
+	finished := *execution.FinishedAt
+	return max(session.RetryAt, min(model.MaximumSafeInteger, finished+(10*time.Second).Milliseconds()))
+}
+
+// A new execution clears NextAttemptAt. Recording the deadline and refund
+// together lets recovery preserve both the batch and any earlier failed attempts.
+func (r *Runner) deferQuotaRetry(ctx context.Context, work *plugin.LifecycleWork, retryAt int64) error {
+	if work.NextAttemptAt == 0 {
+		work.Attempts = max(0, work.Attempts-1)
+	}
+	work.NextAttemptAt = retryAt
+	return r.updateWork(ctx, work)
+}
+
 func (r *Runner) updateWork(ctx context.Context, work *plugin.LifecycleWork) error {
 	return r.consumer.Update(ctx, plugin.LifecycleWorkUpdate{ID: work.ID, EventIDs: work.EventIDs, Attempts: work.Attempts, NextAttemptAt: work.NextAttemptAt, ExecutionID: work.ExecutionID})
 }
@@ -704,7 +769,10 @@ func (r *Runner) sendEvents(ctx context.Context, handle plugin.PrivateSessionHan
 				work.EventIDs = append(work.EventIDs, event.ID)
 			}
 		}
-		work.ExecutionID = admission.ExecutionID
+		if work.ExecutionID != admission.ExecutionID {
+			work.ExecutionID = admission.ExecutionID
+			work.NextAttemptAt = 0
+		}
 		return r.updateWork(ctx, work)
 	})
 }
@@ -742,6 +810,9 @@ func (r *Runner) waitForSettlement(ctx context.Context, handle plugin.PrivateSes
 			return errors.New("Background execution replaced")
 		}
 		if execution.Status == "failed" || execution.Status == "interrupted" || execution.Status == "waiting-for-user" {
+			if deadline := quotaDeadline(session, executionID); deadline != 0 {
+				return &quotaFailure{retryAt: deadline}
+			}
 			return errors.New("Background execution " + execution.Status)
 		}
 		if execution.Status == "running" {

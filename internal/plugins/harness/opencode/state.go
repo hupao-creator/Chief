@@ -193,6 +193,7 @@ type State struct {
 	ExecutionAuthors     map[string]Object        `json:"executionAuthors,omitempty"`
 	Executions           []*model.PublicExecution `json:"executions"`
 	LatestExecutionID    *string                  `json:"latestExecutionId"`
+	QuotaRetryAt         int64                    `json:"quotaRetryAt,omitempty"`
 	Interactions         []*Interaction           `json:"interactions"`
 	BackgroundSessions   []BackgroundSession      `json:"backgroundSessions,omitempty"`
 	BackgroundShells     []BackgroundShell        `json:"backgroundShells,omitempty"`
@@ -305,6 +306,7 @@ func (s *State) Begin(id string, at int64) error {
 	}
 	s.Executions = append(s.Executions, &model.PublicExecution{ExecutionID: id, Status: "running", StartedAt: at})
 	s.LatestExecutionID = &id
+	s.QuotaRetryAt = 0
 	return nil
 }
 func (s *State) Settle(id, outcome string, at int64, reason string) {
@@ -818,6 +820,20 @@ func (s *State) Reduce(event Event, owner string) error {
 	}
 	return nil
 }
+
+// OpenCode emits the same structured terminal error on its live and durable logs.
+func quotaRetryAt(value any, finishedAt int64) int64 {
+	failure := object(value)
+	if failure["type"] != "provider.free-limit" || number(failure["status"]) != 429 || finishedAt <= 0 || finishedAt >= model.MaximumSafeInteger {
+		return 0
+	}
+	delay := number(failure["retryAfterMs"])
+	if delay < 1 || math.Trunc(delay) != delay || delay > float64(model.MaximumSafeInteger-finishedAt) {
+		return 0
+	}
+	return finishedAt + int64(delay)
+}
+
 func nativeFailure(value any) string {
 	o := object(value)
 	if message := str(o["message"]); message != "" {
@@ -880,6 +896,19 @@ func NewSessionID() string {
 func newMessageID() string { return "msg_" + strings.TrimPrefix(NewSessionID(), "ses_") }
 
 type StateAdapter struct{}
+
+func (StateAdapter) BackgroundRetryAt(raw json.RawMessage) (int64, error) {
+	var current struct {
+		QuotaRetryAt int64 `json:"quotaRetryAt"`
+	}
+	if err := json.Unmarshal(raw, &current); err != nil {
+		return 0, err
+	}
+	if current.QuotaRetryAt < 0 || current.QuotaRetryAt > model.MaximumSafeInteger {
+		return 0, errors.New("invalid OpenCode quota deadline")
+	}
+	return current.QuotaRetryAt, nil
+}
 
 func (StateAdapter) Project(raw json.RawMessage) (model.PublicObservation, error) {
 	s, err := DecodeState(raw)

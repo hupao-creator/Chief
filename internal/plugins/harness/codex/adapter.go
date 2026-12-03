@@ -78,11 +78,12 @@ func New(host plugin.HostContext) *Adapter {
 			}
 			return StartAppServer(probeCtx, prepared)
 		}
-		var cacheUpdatedAt time.Time
+		source := catalogSource{factory: open, identity: identity, current: current}
 		if !routing {
-			cacheUpdatedAt = matchingNativeCatalogWrite(home, target.Version)
+			source.currentCache = func() nativeCatalogStamp { return matchingNativeCatalogStamp(home, target.Version) }
+			source.cacheStamp = source.currentCache()
 		}
-		return catalogSource{factory: open, identity: identity, current: current, cacheUpdatedAt: cacheUpdatedAt}, nil
+		return source, nil
 	}
 	return a
 }

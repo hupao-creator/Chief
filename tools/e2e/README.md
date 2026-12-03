@@ -13,6 +13,41 @@ content reads establish prerequisites and independent result evidence. Runtime
 invariants belong to PBT. Benchmarks own general UX timing, resource use and
 visual-performance measurements.
 
+## Codex isolated plugin cache
+
+On macOS, run the installed native Codex executable against a local Git
+marketplace with networking denied. Supply the native binary path. The replay
+creates its own homes and uses the shared host lease.
+
+```sh
+python3 tools/e2e/codex-plugin-cache/run.py /absolute/path/to/codex
+```
+
+An ordinary app-server must fetch the fixture checkout. The production isolated
+launch must report the plugin feature disabled and leave a fresh thread home
+without a checkout. Reopening the home with an existing checkout and a saved
+history marker must preserve both. The replay observes each fixed isolated
+launch for eight seconds and checks its Git trace after server closure.
+It opens no model turns.
+[Launch contract](../../internal/plugins/harness/codex/README.md#settings-tools-and-execution)
+
+## Chief Bar startup layout
+
+Build the development bundle with `make dev ARGS='--no-open'` on macOS.
+Open the workspace with the following local replay, passing a fresh output directory.
+
+```sh
+python3 tools/e2e/bar_layout.py --app 'app/macos/dist/Chief Native Dev.app' --output .build/bar-startup
+```
+
+The replay launches a private copy in the background with a fresh profile and completed
+onboarding. The native PID receipt, the signed executable UUID and its Runtime connection
+and Overview geometry events identify the visit. `layout.json` retains any SwiftUI
+reentrant hosting-layout diagnostics and the matching application frames. A Bar material
+layout warning, an unattributable warning or missing readiness evidence fails the visit.
+The [Settings return replay](../../demos/moku-panel-transition/remaining/README.md)
+checks the shell, eyes and gradient through a fold at two window sizes.
+
 ## Development command diagnostics
 
 Build the signed development bundle, then run the headless replay on macOS.
@@ -573,6 +608,9 @@ conditions, first result, and mounted setup observations when a desktop
 session is available. Built-in enumeration covers local discovery and target
 admission. Provider execution and real account state need separate evidence.
 [Catalog identity contract](../../internal/plugins/harness/opencode/README.md).
+
+The [OpenCode HTTP and watcher replay](../verification/local-http/README.md#opencode-catalog-and-file-watchers)
+exercises per-directory refresh and observes the installed engine's file watchers.
 
 ### System appearance and language
 

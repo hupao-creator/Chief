@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 const contextHash = value => createHash('sha256').update(JSON.stringify(value, (_, item) =>
   item && typeof item === 'object' && !Array.isArray(item) ?
     Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item)).digest('hex');
-const { endpoint, token, isolated } = JSON.parse(await readFile(new URL('./transport.json', import.meta.url), 'utf8'));
+const { endpoint, token, isolated, observationOnly } = JSON.parse(await readFile(new URL('./transport.json', import.meta.url), 'utf8'));
 
 const RPC = { id: 'chief.harness', methods: {
   refresh: { input: { type: 'object', additionalProperties: false }, output: {
@@ -100,6 +100,8 @@ export default {
       throw new Error('Chief has not configured this native session');
     };
     const loadConfiguration = async () => {
+      // Catalog and account readers use the credential RPCs and own no sessions.
+      if (observationOnly) return { revisions: {}, tools: [] };
       for (const receipt of retired) void release(receipt);
       const lease = randomUUID();
       const data = await invoke('/configuration', { lease });

@@ -125,7 +125,7 @@ type QueryAudience struct {
 type CommandAudience struct {
 	User       bool
 	Background string
-} // deny, batch-required, allow-unbatched
+} // deny, batch-required, allow-unbatched, reconcile
 
 type Operation struct {
 	ID            string
@@ -211,6 +211,8 @@ type BatchWriteContext struct {
 	InvocationID string
 }
 type DomainCommandOptions struct {
+	// A stable ID retains the result for retries. Only an unbatched background
+	// reconciliation may omit it, when each call supplies a fresh observation.
 	RequestID string
 	Batch     *BatchWriteContext
 }

@@ -1,5 +1,35 @@
 # Settings HTTP latency
 
+## OpenCode catalog and file watchers
+
+The [OpenCode discovery replay](opencode-discovery.py) drives the ordinary,
+Chief, Report and Tag settings requests through a production Runtime. It needs
+a macOS host, a supported OpenCode binary with native lifecycle logging and
+the shared performance lease. A disposable profile and a loopback-only sandbox
+keep the fixture's settings, accounts and model traffic local.
+
+```sh
+python3 -B tools/verification/local-http/opencode-discovery.py \
+  --binary <chief-runtime> --opencode <opencode> --output <new-directory> \
+  --expect-observation-watchers off --expiry
+```
+
+Each working directory supplies a distinguishable native catalog. The replay
+reads them cold and warm, edits one directory, requests an explicit refresh
+and optionally waits for the production five-minute cache to expire. It groups
+native server and watcher events by run ID. An ordinary execution provides the
+positive control for watcher collection. Use `--expect-observation-watchers on`
+for a baseline that creates watchers during catalog reads. These event counts
+measure process and watcher lifecycles. CPU and energy require separate measurements.
+
+At startup, the coordinator can also request [account telemetry](../../../internal/plugins/harness/opencode/usage.go)
+in the Chief working directory while the replay reads ordinary Thread defaults.
+The later Chief settings request reads the model catalog for that directory.
+The [catalog](../../../internal/plugins/harness/opencode/catalog.go) uses model
+and variant credentials to determine which choices to publish. Telemetry uses
+the selected provider account to read Go usage and Zen balance. Each source
+has its own freshness check and lifetime.
+
 ## First independent-role save
 
 [onboarding.py](onboarding.py) uses the production HTTP command and the four

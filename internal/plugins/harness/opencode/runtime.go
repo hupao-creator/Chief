@@ -33,6 +33,7 @@ type Options struct {
 	CWD, ConfigurationCWD, ExecutablePath string
 	Environment                           map[string]string
 	IsolateConfig                         bool
+	observationOnly                       bool
 }
 type Event struct {
 	ID      string `json:"id"`
@@ -172,6 +173,11 @@ func NewRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 		return nil, err
 	}
 	opts.Environment = environment(opts.Environment)
+	if opts.observationOnly {
+		// One-shot readers recheck their captured source after acquisition. They
+		// need the current native configuration, without live-reload subscriptions.
+		opts.Environment["OPENCODE_FILEWATCHER_DISABLE"] = "1"
+	}
 	if opts.CWD == "" {
 		return nil, errors.New("OpenCode working directory is required")
 	}
@@ -185,7 +191,7 @@ func NewRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	bridge, err := NewBridge(opts.IsolateConfig)
+	bridge, err := newBridge(opts)
 	if err != nil {
 		return nil, err
 	}
