@@ -6,7 +6,7 @@ Click a task card in Overview to read its conversation. If the reader takes a mo
 
 During a live run, the reader keeps new replies in view while you're at the bottom. Scroll up to read earlier messages at your own pace. Scroll back to the bottom or click **Jump to latest** when it appears to follow new replies again.
 
-In a table, the shaded row across the top labels the columns. Scroll sideways over a wide table to see the columns beyond the edge of the page.
+In a table, the shaded row across the top labels the columns. Scroll down the conversation to read more rows. Scroll sideways over a wide table to see the columns beyond the edge of the page.
 
 Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available.
 

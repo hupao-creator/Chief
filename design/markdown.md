@@ -11,21 +11,27 @@ Native paragraph wrapping uses its proposed width without asking TextKit for a
 second fitted size. Layout and placement share layout-local child measurements;
 list markers, quote rules and footnote numbers have fixed leading slots. RTL
 mirroring remains SwiftUI-owned. A settled reply of up to 24 top-level blocks
-uses measured heights throughout. Long replies in a Thread timeline, including
+mounts all its top-level blocks together. Long replies in a Thread timeline, including
 a Super Thread's related-execution reader, mount the first 12 blocks together.
-The remaining sections reserve space at the reading width until they come
-within one viewport of the visible area. Each then takes its measured height
-and keeps its native views for the visit. The scroll extent can adjust on first
+Each remaining section estimates its height from line widths, block spacing
+and nesting. It reuses the line widths on resize. Within one viewport of the
+visible area, the section takes its measured height and keeps its native views
+for the visit. The scroll extent can adjust on first
 entry into a section or on reflow. Returning to a section preserves its layout
 and block-local text selection.
 
-Standalone documents and footnoted replies use the
-fully measured column. Footnote destinations and return anchors stay mounted.
-Lists, quotes, tables and code fences keep their internal width and selection
-rules. A single large block is laid out as a unit. Streaming retains its own
-page admission policy. Measurement and admission state belong to the current
-view. Parse and content caches keep their own immutable input identities.
+Standalone documents and footnoted replies mount all top-level blocks so footnote
+destinations and return anchors are available. Lists, quotes and code fences
+keep their internal width and selection rules. Streaming has its own page
+admission policy. Measurement and admission state belong to the current view.
 
+In a reading timeline, tables with more than 24 rows, including the header,
+mount the first 12 rows together. Subsequent groups of 12 reserve space within
+the same horizontal viewport. As a group approaches the vertical viewport, the
+table mounts its cells and keeps them available for selection when the reader
+scrolls back. Footnote return anchors remain available even before a visit to
+their rows. The table retains the intrinsic column widths for its current cells.
+Resizing the reading column redistributes those widths across the available space.
 A single rectangular background shades the table header across every column
 and fills the row's height when a heading wraps. Cell borders mark the columns.
 
@@ -38,6 +44,7 @@ rendered literally; displaying text does not make those commands runnable.
 The [Markdown view](../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownView.swift)
 composes [reading sections](../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownReadingSections.swift),
 [native text](../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownText.swift)
+[tables](../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownTable.swift)
 and the [code viewport](../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownCodeViewport.swift).
 The [source map](../app/macos/Sources/Shared/PluginUI/Reading/NativeMarkdownSourceMap.swift)
 preserves byte positions during parsing.

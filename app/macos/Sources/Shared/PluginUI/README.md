@@ -500,14 +500,16 @@ streamed pages. Their running-execution updates display newly completed messages
 
 A streaming page is the visible content height of the owning `HarnessMessageTimeline` (viewport minus its fixed top/bottom insets, in points). Only complete top-level blocks are parsed, so a page break can never fall inside a fenced code block, table, list, blockquote or indented code block; an atomic block that alone exceeds a page is revealed whole. The open page stays invisible until the next settled block would not fit (or its measured height already fills the page), and completion flushes the remainder after reparsing the whole source. The reparse resolves reference definitions and footnotes that point at later chunks; pages rebuild only when that whole-document result differs from the already displayed blocks. Flushes reuse `NativeReadingPageTiming.replacementAnimation` for the vertical page entrance. A message that is one unsplittable block (for example a single long list or an unfinished paragraph) therefore appears when that block closes or at completion; multiple chunks in one state update coalesce into one flush. Because only closed blocks render, a following timeline's content height and follow scroll change at page flushes, not once per streamed token; the follow, pause-on-user-scroll and jump-to-latest contract is unchanged and settles after each flush.
 
-[Reading/NativeMarkdownParser.swift](Reading/NativeMarkdownParser.swift), [NativeMarkdownText.swift](Reading/NativeMarkdownText.swift) and [NativeMarkdownTypography.swift](Reading/NativeMarkdownTypography.swift) own parsing and native text layout. Inline-code URL links retain link actions and selection; tables derive height from laid-out content. Mermaid fences display source. Native selection follows the active text view and the system window/application focus. Local absolute paths and local `file:` URLs render image syntax and add an inline preview below ordinary file links, while retaining native link actions. Local files bypass attachment resolvers and network loading; the composer ImageIO thumbnail loader decodes off the main actor (2048px maximum edge, 64MiB source limit). Text attachments fit the reading width and a 480pt height while preserving aspect ratio. Missing, unreadable and non-image sources retain their link/alternative text. Remote file hosts and executable URL schemes are rejected; relative paths have no inferred filesystem base. Local rasters live only with mounted Markdown blocks and refresh on remount.
+[Reading/NativeMarkdownParser.swift](Reading/NativeMarkdownParser.swift), [NativeMarkdownText.swift](Reading/NativeMarkdownText.swift) and [NativeMarkdownTypography.swift](Reading/NativeMarkdownTypography.swift) own parsing and native text layout. Inline-code URL links retain link actions and selection. Mermaid fences display source. Native selection follows the active text view and the system window/application focus. Local absolute paths and local `file:` URLs render image syntax and add an inline preview below ordinary file links, while retaining native link actions. Local files bypass attachment resolvers and network loading; the composer ImageIO thumbnail loader decodes off the main actor (2048px maximum edge, 64MiB source limit). Text attachments fit the reading width and a 480pt height while preserving aspect ratio. Missing, unreadable and non-image sources retain their link/alternative text. Remote file hosts and executable URL schemes are rejected; relative paths have no inferred filesystem base. Local rasters live only with mounted Markdown blocks and refresh on remount.
 
 Markdown tables reserve the native mini horizontal-scroller gutter in their
 measured content height when the system prefers persistent scrollbars. SwiftUI's
 horizontal viewport otherwise measures only the rows, while AppKit subtracts
 the gutter from the visible height and clips the last row. Overlay scrollbars
 reserve no space; preference changes update this reservation. Row wrapping
-and adjacent block spacing continue to use intrinsic content layout.
+and adjacent block spacing use the measured heights of mounted rows. Tall tables
+in reading timelines admit distant row groups as the reader scrolls. Their
+horizontal scrolling and cell selection use the same native views on a return visit.
 
 Fenced and indented code retain their source lines without soft wrapping.
 [`NativeMarkdownCodeViewport`](Reading/NativeMarkdownCodeViewport.swift) owns
@@ -1487,8 +1489,9 @@ Super Thread's related-execution reader. For long documents,
 offscreen space from the block metrics at the actual reading width. Approaching
 a section mounts its blocks once for the visit. Reversing direction keeps those
 views, their measured heights and their native selections. Reading more of a
-document can therefore increase the number of mounted views. Short replies and documents with
-footnote anchors use measured blocks throughout.
+document can therefore increase the number of mounted views. Short replies and
+documents with footnotes mount all top-level blocks. Tables handle row admission
+within the block and keep footnote return anchors available.
 See the [Markdown layout contract](../../../../../design/markdown.md) for the
 section sizes and streaming boundary.
 
