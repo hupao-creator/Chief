@@ -175,8 +175,15 @@ def capture(runtime, output, scenarios):
             if item["ref"]["typeId"] == "report.document"], bool, 90)
         enable_agent(session, "report", False)
         for scenario in scenarios:
-            process = session.spawn([replay.executable, session.profile, reports[0]["ref"]["threadId"],
-                                     thread, execution, scenario, *extra], "report")
+            arguments = [session.profile, reports[0]["ref"]["threadId"], thread, execution, scenario, *extra]
+            log_path = session.root / "report.txt"
+            command = [replay.executable, *arguments]
+            if scenario == "list-return":
+                log_path = session.root / "list-return.log"
+                env = [flag for key, value in session.env.items() for flag in ("--env", f"{key}={value}")]
+                command = ["/usr/bin/open", "-g", "-n", "-W", "--stdout", log_path, "--stderr", log_path,
+                           *env, replay.application, "--args", *arguments]
+            process = session.spawn(command, "report")
             status = process.wait(timeout=95)
             receipt = replay.root / "foreground.json"
             if receipt.exists():
@@ -185,10 +192,10 @@ def capture(runtime, output, scenarios):
             recording = replay.application.parent / scenario
             if recording.is_dir():
                 shutil.copytree(recording, output / scenario)
-            if status:
-                raise RuntimeError((session.root / "report.txt").read_text()[-3000:])
-            if not recording.is_dir():
-                raise RuntimeError("Missing recording for " + scenario)
+            has_receipt = (recording / "observations.json").is_file() if scenario == "list-return" else recording.is_dir()
+            if status or not has_receipt:
+                diagnostic = log_path if log_path.is_file() else session.root / "report.txt"
+                raise RuntimeError(f"{scenario} exited {status}: {diagnostic.read_text()[-3000:]}")
             if scenario == "sidecard-fold":
                 check_sidecard_hold(output / scenario)
             if scenario == "report-switch":
@@ -209,6 +216,7 @@ if __name__ == "__main__":
     parser.add_argument("--runtime", type=Path, default=ROOT / ".build/e2e/chief-runtime")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--identity", action="store_true", help="record Report entry, Close and interrupted Close")
+    mode.add_argument("--list-return", action="store_true", help="record Back from a selected execution to the related list")
     mode.add_argument("--switch-executions", action="store_true", help="page between runs and check the visible Chief Bar on every frame")
     mode.add_argument("--tag-return", action="store_true", help="record Overview filters during Report Close and reopen")
     mode.add_argument("--sidecard-fold", action="store_true", help="exercise both Report sidecards and their interrupted folds")
@@ -223,4 +231,6 @@ if __name__ == "__main__":
             scenarios = ["sidecard-fold"]
         elif args.identity:
             scenarios = ["identity", "identity-reduced"]
+        elif args.list_return:
+            scenarios = ["list-return"]
         capture(args.runtime.resolve(), args.output.resolve(), scenarios)
