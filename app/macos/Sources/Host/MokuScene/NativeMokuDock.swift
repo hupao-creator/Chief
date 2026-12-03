@@ -42,9 +42,8 @@ private struct CapsuleSurfaceFrame: ViewModifier, @preconcurrency Animatable {
     }
 
     func body(content: Content) -> some View {
-        let idle = NativeMokuCapsuleLayout.idleSize
         content.frame(width: sizesRow ? size.width : nil, height: sizesRow ? size.height : nil)
-            .onChange(of: size.width <= idle.width && size.height <= idle.height, initial: true) { _, compact in
+            .onChange(of: NativeMokuCapsuleLayout.isCompact(size), initial: true) { _, compact in
                 compactChanged(compact)
             }
     }
@@ -96,7 +95,7 @@ public struct NativeMokuDock: View {
         let viewport: CGSize
     }
     @State private var inputColumn: InputColumn?
-    @State private var shellIsCompact = true
+    @State private var layoutIsCompact = true
     @State private var settledDestination: NativeMokuHorizontalDestination?
     @State private var capsuleHeight: CGFloat = 58
     @State private var completionHeight: CGFloat = 0
@@ -418,6 +417,7 @@ public struct NativeMokuDock: View {
                 ? executionPlacement?.frame(in: geometry.size.width, for: threadID) : nil
             let immediate = scenePhase != .active
             let readingSeat = state.readingPanelVisible || returningHarness
+            let shellIsCompact = layoutIsCompact && (travelHost?.compactShellPresented ?? true)
             let holdingColumn = !expanded && (!shellIsCompact || returningHarness) && !immediate
                 && inputColumn?.viewport == geometry.size && executionPlacement?.dragging != true
             let openColumn = expanded && (state.inputOpen || continuationPresenting)
@@ -504,7 +504,7 @@ public struct NativeMokuDock: View {
                     nativeShadow: usesBarMaterial && travelHost?.view != nil,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
-                    .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { shellIsCompact = $0 })
+                    .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { layoutIsCompact = $0 })
                     .nativeCanvasNavigationRegion()
                     .nativeCanvasNavigationRegion(in: state.swipeRegions.bar)
                     .geometryGroup()
@@ -567,7 +567,7 @@ public struct NativeMokuDock: View {
                 NativeMokuHorizontalTravelCommand(destination: destination,
                     hitRects: hitRects, history: NativeMokuHistorySeat(
                         visit: conversationVisible ? state.conversation?.id : nil, row: row, reading: readingSeat,
-                        shell: shellInHost, face: pose.face,
+                        compact: NativeMokuCapsuleLayout.isCompact(surface.size), shell: shellInHost, face: pose.face,
                         viewport: geometry.size, outsideInk: [accessory, interaction == nil ? nil : panel,
                             runningFeedback ? placedSurface.insetBy(dx: -Self.orbitPadding, dy: -Self.orbitPadding) : nil]
                             .compactMap { $0?.offsetBy(dx: -destination.offset, dy: 0) },

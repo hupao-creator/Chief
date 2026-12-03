@@ -840,6 +840,10 @@ Compare its final center and size with the settled Overview bar. Reopen the
 same execution, verify its draft, and type in the editor. Repeat with Close
 during entry, a repeated Close, reselection during return, and Reduce Motion.
 
+With the report staying open, the [related-list return replay](../../demos/moku-panel-transition/README.md#back-to-related-executions)
+clicks **Back to related executions** and measures the glass on every frame
+as it folds in the right column and travels at reading height to the window center.
+
 For a long fixture, the [128 KiB mixed Markdown corpus](../benchmarks/reading/corpus.py)
 provides identifiable first and last blocks. Check first entry, scrolling to
 the final marker, scrolling back through visited sections, native text
