@@ -5,7 +5,7 @@ import ChiefPluginAPI
 import SwiftUI
 @testable import ChiefUI
 
-private final class ReportIdentityPanel: NSPanel {
+private final class ReportReplayPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
@@ -55,7 +55,7 @@ private final class ReportIdentityPanel: NSPanel {
         let model = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: profile)),
             preferences: preferences, plugins: try NativePlugins.make())
         let host = NativeWorkspacePresentation(workspace: model)
-        let panelType: NSPanel.Type = args[5].hasPrefix("identity") ? ReportIdentityPanel.self : NSPanel.self
+        let panelType: NSPanel.Type = args[5] == "report-send" ? NSPanel.self : ReportReplayPanel.self
         let panel = panelType.init(contentRect: CGRect(x: 0, y: 0, width: 1280, height: 820),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         defer { panel.orderOut(nil) }
@@ -66,7 +66,7 @@ private final class ReportIdentityPanel: NSPanel {
         panel.appearance = NSAppearance(named: .darkAqua)
         let view = NSHostingView(rootView: NativeWorkspaceView(model: model, presentation: host)
             .transformEnvironment(\._accessibilityReduceMotion) { if args[5].hasSuffix("-reduced") { $0 = true } }
-            .transformEnvironment(\.accessibilityEnabled) { if args[5].hasPrefix("tag-return") { $0 = true } }
+            .transformEnvironment(\.accessibilityEnabled) { if args[5].hasPrefix("tag-return") || args[5] == "sidecard-fold" { $0 = true } }
             .environment(\.scenePhase, .active).environment(\.colorScheme, .dark))
         panel.contentView = view
         panel.orderFrontRegardless()
@@ -74,11 +74,16 @@ private final class ReportIdentityPanel: NSPanel {
         try await wait("Initial catalog did not mount") { model.hasInitialContent && host.scene.overviewVisible }
         let report = ApplicationThreadRef(threadID: JSONText(args[2]), typeID: "report.document")
         let source = ApplicationExecutionRef(thread: .init(threadID: JSONText(args[3]), typeID: "agent"), executionID: JSONText(args[4]))
-        if args[5].hasPrefix("tag-return") || args[5].hasPrefix("identity") {
-            if args[5].hasPrefix("tag-return") {
+        if args[5] != "report-send" {
+            switch args[5] {
+            case "sidecard-fold":
+                try await recordSidecardFold(window: panel, host: host, report: report, source: source)
+            case "tag-return":
                 try await recordTagReturn(window: panel, host: host, report: report, scenario: args[5])
-            } else {
+            case "identity", "identity-reduced":
                 try await recordIdentity(window: panel, host: host, report: report, source: source, scenario: args[5])
+            default:
+                throw PluginContractError("Unknown Report scenario " + args[5])
             }
             guard foreground == NSWorkspace.shared.frontmostApplication?.processIdentifier else {
                 throw PluginContractError("Foreground application changed")

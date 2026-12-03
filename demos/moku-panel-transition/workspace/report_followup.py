@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+from statistics import median
 import subprocess
 import sys
 import time
@@ -13,6 +14,51 @@ from collection import enable_agent
 
 sys.path.insert(0, str(ROOT / "tools/verification"))
 from native_replay import NativeReplay
+
+
+def check_sidecard_hold(directory):
+    events = {e["action"]: e for e in json.loads((directory / "events.json").read_text())}
+    opened = events["close related executions"]
+    folded = events["switch back to related executions"]
+    start, end = (events[action]["seconds"] for action in ("hold main during fold", "reverse fold"))
+    movie = directory / "window.mp4"
+    times = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+        "frame=best_effort_timestamp_time", "-of", "json", movie]))["frames"]
+    times = [float(f["best_effort_timestamp_time"]) for f in times]
+    # The Report fixture has a 1280 x 820 pt window. Search a horizontal band
+    # through the list's blank paper and stop before the fixed launcher's ink.
+    y = round(opened["scanY"])
+    frames = subprocess.check_output(["ffmpeg", "-v", "error", "-i", movie, "-vf",
+        f"scale=1280:820,crop=1280:1:0:{y}", "-enc_time_base", "demux", "-fps_mode", "passthrough",
+        "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+    if len(frames) != len(times) * 1280:
+        raise ValueError("Sidecard frame count disagrees with the movie timestamps")
+    x0 = round(opened["relatedX"])
+    x1 = round(folded["relatedX"]) - 5
+    reference_index = min(range(len(times)), key=lambda i: abs(times[i] - (opened["seconds"] - .12)))
+    reference = frames[reference_index * 1280:(reference_index + 1) * 1280]
+    gap = median(reference[x0 - 10:x0 - 5])
+    paper = median(reference[x0 + 8:x0 + 20])
+    if abs(paper - gap) < 3:
+        raise ValueError(f"Cannot separate the Sidecard paper ({paper}) from its gap ({gap})")
+    mid = (paper + gap) / 2
+    sign = 1 if paper > gap else -1
+    samples = []
+    for i, seconds in enumerate(times):
+        if not start + .006 <= seconds <= end - .006:
+            continue
+        row = frames[i * 1280:(i + 1) * 1280]
+        # The Report viewport can expose another paper edge to the left. The
+        # outgoing Sidecard is the last strip of paper before the fixed rail.
+        edges = [x for x in range(x0 - 4, x1)
+                 if all(sign * (v - mid) < 0 for v in row[x - 5:x - 1])
+                 and all(sign * (v - mid) > 0 for v in row[x + 2:x + 6])]
+        samples.append({"seconds": seconds, "left": max(edges, default=None)})
+    save(directory / "displayed-hold.json", {"scanY": y, "gapGray": gap, "paperGray": paper, "samples": samples})
+    positions = [sample["left"] for sample in samples]
+    if (len(positions) < 3 or any(x is None for x in positions) or len(set(positions)) < 3
+            or any(b < a - 1 for a, b in zip(positions, positions[1:])) or positions[-1] - positions[0] <= 2):
+        raise ValueError(f"Sidecard edge did not advance during the main-thread hold: {samples}")
 
 
 def capture(runtime, output, scenarios):
@@ -28,7 +74,8 @@ def capture(runtime, output, scenarios):
     try:
         workspace = Path(__file__).parent
         replay.compile([workspace / "ReadingPanelClose.swift", workspace / "ReportFollowup.swift",
-                        DEMO / "CollapseCapture.swift", DEMO / "ReplaySendButton.swift", workspace / "ReportIdentity.swift", workspace / "TagReturn.swift"])
+                        DEMO / "CollapseCapture.swift", DEMO / "ReplaySendButton.swift", workspace / "ReportIdentity.swift",
+                        workspace / "TagReturn.swift", workspace / "SidecardFold.swift"])
         save(output / "build.json", {"captureHostSHA256": sha256(replay.executable), "runtimeSHA256": sha256(runtime),
             "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "productionDiff": subprocess.check_output(["git", "diff", "HEAD", "--", "app/macos/Sources"], cwd=ROOT, text=True)})
@@ -39,6 +86,19 @@ def capture(runtime, output, scenarios):
         peer.count = 1
         peer.title = lambda _: "Review the Overview measurements"
         peer.body = lambda _: "The previous execution completed its review."
+        if "sidecard-fold" in scenarios:
+            def serve_source(handler):
+                if handler.path != "/source":
+                    handler.send_error(404)
+                    return
+                page = b"<title>Review source</title><h1>Overview measurements</h1><p>The source review is complete.</p>"
+                handler.send_response(200)
+                handler.send_header("Content-Type", "text/html; charset=utf-8")
+                handler.send_header("Content-Length", str(len(page)))
+                handler.end_headers()
+                handler.wfile.write(page)
+
+            peer.server.RequestHandlerClass.do_GET = serve_source
         respond = peer.respond
 
         def report_response(request):
@@ -51,6 +111,8 @@ def capture(runtime, output, scenarios):
                 args = {"title": "Overview measurements", "emoji": "📊", "shortDescription": "Read the source and follow up.",
                         "html": "<h1>Overview measurements</h1><p>The previous execution reviewed the Overview measurements. Its result is open in the right-hand column.</p>",
                         "coverHTML": "<p>Overview measurements</p>", "relatedExecutions": [reference]}
+                if "sidecard-fold" in scenarios:
+                    args["html"] += f'<a id="fold-source" href="{peer.url}/source">Read source</a>'
                 return peer.response_events("", {"type": "function_call", "call_id": "report_measurements", "name": create[0],
                     "namespace": create[1], "arguments": json.dumps(args)})
             metadata = request.get("text", {}).get("format", {}).get("schema")
@@ -74,7 +136,7 @@ def capture(runtime, output, scenarios):
         thread = peer.receipts["bench_create_01"]["threadId"]
         execution = completed(session, thread)["observation"]["latestExecution"]["executionId"]
         reference.update(threadId=thread, executionId=execution)
-        if "tag-return" in scenarios:
+        if "tag-return" in scenarios or "sidecard-fold" in scenarios:
             peer.tagged_ids = {thread}
             enable_agent(session, "tag", True)
             wait_for(session.runtime.state, lambda state: any(t["id"] == thread and t.get("tags")
@@ -87,9 +149,16 @@ def capture(runtime, output, scenarios):
         for scenario in scenarios:
             process = session.spawn([replay.executable, session.profile, reports[0]["ref"]["threadId"],
                                      thread, execution, scenario], "report")
-            if process.wait(timeout=95):
+            status = process.wait(timeout=95)
+            recording = replay.application.parent / scenario
+            if recording.is_dir():
+                shutil.copytree(recording, output / scenario)
+            if status:
                 raise RuntimeError((session.root / "report.txt").read_text()[-3000:])
-            shutil.copytree(replay.application.parent / scenario, output / scenario)
+            if not recording.is_dir():
+                raise RuntimeError("Missing recording for " + scenario)
+            if scenario == "sidecard-fold":
+                check_sidecard_hold(output / scenario)
     finally:
         cleanup = session.close()
         save(output / "cleanup.json", cleanup)
@@ -105,11 +174,14 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--identity", action="store_true", help="record Report entry, Close and interrupted Close")
     mode.add_argument("--tag-return", action="store_true", help="record Overview filters during Report Close and reopen")
+    mode.add_argument("--sidecard-fold", action="store_true", help="exercise both Report sidecards and their interrupted folds")
     args = parser.parse_args()
     with lease(), native_lease():
         scenarios = ["report-send"]
         if args.tag_return:
-            scenarios = ["tag-return", "tag-return-reduced"]
+            scenarios = ["tag-return"]
+        elif args.sidecard_fold:
+            scenarios = ["sidecard-fold"]
         elif args.identity:
             scenarios = ["identity", "identity-reduced"]
         capture(args.runtime.resolve(), args.output.resolve(), scenarios)
