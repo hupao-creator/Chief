@@ -3,6 +3,7 @@
   {"id":"PBT-UNPUBLISHED-WORKTREE","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestUnpublishedWorktreeProperties","doc":"internal/services/workspaces/README.md","cases":4},
   {"id":"PBT-TAG-IDENTITY","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestTagIdentityProperties","doc":"internal/plugins/applications/tag/README.md","cases":30},
   {"id":"PBT-MOKU-TAG-FILTER","suite":"go","engine":"rapid","package":"internal/services/moku","test":"TestListSemanticTagProperties","doc":"internal/services/moku/README.md","cases":30},
+  {"id":"PBT-MOKU-WORKSPACE-HINT","suite":"go","engine":"rapid","package":"internal/services/moku","test":"TestWorkspaceHintProperties","doc":"internal/services/moku/README.md","cases":30},
   {"id":"PBT-GIT-MONITOR-DIRECTORIES","suite":"go","engine":"rapid","package":"internal/core/runtime","test":"TestTaskExecutionDirectoryProperties","doc":"internal/plugins/applications/git/README.md","cases":20},
   {"id":"PBT-REPORT-TAG-UPDATES","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestReportTagUpdateProperties","doc":"internal/plugins/applications/report/README.md","cases":20},
   {"id":"PBT-REPORT-HISTORICAL-TAGS","suite":"go","engine":"rapid","package":"internal/plugins/applications/report","test":"TestHistoricalReportTagProperties","doc":"internal/plugins/applications/report/README.md","cases":25},

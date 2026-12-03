@@ -68,7 +68,7 @@ type Coordinator struct {
 }
 
 func New(config Configuration) (*Coordinator, error) {
-	if config.Settings == nil || config.Threads == nil || config.Thread == nil || config.UpdateThread == nil || config.EnsureSession == nil || config.ReplaceSession == nil || config.OpenSession == nil || config.CloseSession == nil || config.SendSession == nil || config.SubscribeCommitted == nil {
+	if config.Settings == nil || config.Threads == nil || config.OrdinaryThreadSummaries == nil || config.Thread == nil || config.UpdateThread == nil || config.EnsureSession == nil || config.ReplaceSession == nil || config.OpenSession == nil || config.CloseSession == nil || config.SendSession == nil || config.SubscribeCommitted == nil {
 		return nil, errors.New("Chief requires complete durable session capabilities")
 	}
 	if config.Workspace == "" {

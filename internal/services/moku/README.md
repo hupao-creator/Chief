@@ -50,6 +50,10 @@ When at least one enabled Harness implements `AccountUsageReader`, Chief also re
 
 The `tags` filter on `list_threads` uses the same [name key](../taglabel/README.md) as Overview. A task whose directory label or semantic tags match appears once, including when several stored spellings match.
 
+Each page reads ordinary Thread summaries at one committed revision. The list
+filters archived tasks and computes the total across all matches before paging
+by update time and Thread ID. A later page can observe a newer revision.
+
 If a history question exceeds the [Runtime read deadline](../../core/runtime/README.md#coordination-state-lifetime), Chief receives a failed tool result and can continue its turn. The tool transcript records the failure against the execution that asked the question.
 
 Tool scopes follow the current Moku Thread's monotonic record revision, not the
@@ -287,9 +291,10 @@ leaves its capacity unknown. OpenCode contributes one message-scoped entry with
 separate availability for its Go subscription and its `zen` prepaid balance.
 [OpenCode account binding](../../plugins/harness/opencode/README.md#permission-and-account-boundaries)
 
-Outgoing workspace context reads the Thread catalog only when a directory tag
-needs resolving. Explicit directory mentions and inputs without a directory tag
-do not load unrelated Thread histories.
+Outgoing workspace context reads ordinary Thread summaries when a selected
+directory needs resolving. It includes up to eight distinct working directories
+from that scope, most recently updated first. Explicit directory mentions
+supply the hint directly.
 
 ### Usage ledger
 
@@ -321,10 +326,11 @@ second, retrying failures before native Send (including unavailable configuratio
 and pending user interaction). Admission removes the entry durably; metadata
 updates do not create duplicate deliveries. Thread deletion and history reset
 remove their pending facts. Native admission is not proof of task completion.
-When this outbox is available, ordinary terminal commits bypass the in-memory
-event queue and its duplicate tracking. Configurations without the outbox retain
-the live notification path. Already queued Moku terminal audit settlement stays
-local and drains during shutdown.
+Production Moku subscribes only to live Chief-role commits. The durable outbox
+delivers ordinary terminal transitions without a second copy of their native
+history. Configurations without an outbox use the general committed-thread
+subscription for live notifications. Already queued Moku terminal audit
+settlement stays local and drains during shutdown.
 
 For an acknowledged user Stop, the terminal notification includes the same
 lifecycle `event.source` field as a direct input, with value `user`.

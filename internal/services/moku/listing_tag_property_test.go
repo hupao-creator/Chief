@@ -16,10 +16,10 @@ func TestListSemanticTagProperties(test *testing.T) {
 		names := rapid.SampledFrom([][2]string{
 			{"API", "ＡＰＩ"}, {"ΣΟΣ", "σος"}, {"İ", "i\u0307"}, {"Café", "cafe\u0301"}, {"A B", "Ａ\ufeff B"},
 		}).Draw(t, "equivalent-spellings")
-		member := func(id, name string) model.ThreadRecord {
-			return model.ThreadRecord{SessionRecord: model.SessionRecord{ID: id, Cwd: "/project/Review"}, Tags: []string{name}}
+		member := func(id, name string) model.OrdinaryThreadSummary {
+			return model.OrdinaryThreadSummary{ID: id, Cwd: "/project/Review", Status: "idle", Tags: []string{name}}
 		}
-		records := []model.ThreadRecord{member("one", names[0]), member("two", names[0]+"\ufeff"), member("neighbor", names[0]+"\u0085")}
+		records := []model.OrdinaryThreadSummary{member("one", names[0]), member("two", names[0]+"\ufeff"), member("neighbor", names[0]+"\u0085")}
 		records[0].Tags = append(records[0].Tags, names[1])
 		for _, spelling := range []string{names[0], names[0] + "\ufeff", space + names[1] + space} {
 			query, err := json.Marshal(map[string][]string{"tags": {spelling}})
