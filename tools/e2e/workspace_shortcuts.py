@@ -10,7 +10,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "tools/benchmarks"))
-from adapter import wait_for
+from adapter import UI, wait_for
 from build import validate
 from collection import activate
 from gate.ux import ui_lease
@@ -22,12 +22,13 @@ from vim_navigation import keyboard
 def run(session, executable, driver, runtime, mode):
     profile = session.root / mode
     profile.mkdir()
+    socket = profile / "ui.sock"
     command = [str(executable)]
     if mode == "demo":
         command += ["--demo"]
     else:
         save(profile / "desktop-preferences.json", {"onboardingCompleted": True, "vimNavigationEnabled": mode == "on"})
-        command += ["--runtime", str(runtime), "--data-dir", str(profile)]
+        command += ["--runtime", str(runtime), "--data-dir", str(profile), "--automation-socket", str(socket)]
     env = {key: os.environ[key] for key in ("USER", "LOGNAME", "LANG", "TMPDIR") if key in os.environ}
     env.update(HOME=str(profile), PATH="/usr/bin:/bin")
     with (session.output / f"{mode}.log").open("w") as log:
@@ -37,6 +38,11 @@ def run(session, executable, driver, runtime, mode):
             with keyboard(session, executable, driver) as key:
                 wait_for(lambda: key("dump"), lambda nodes: any(n["role"] == "AXWindow" for n in nodes), 15)
                 if mode != "demo":
+                    ui = UI(socket, session.app.pid)
+                    ready = wait_for(ui.request, lambda page: page and page["page"] == "overview"
+                                     and page["mounted"] and "settings.open" in page["actions"], 40)
+                    save(session.output / f"{mode}-overview.json", ready)
+                    wait_for(lambda: key("window-focused"), bool, 8)
                     menu = wait_for(lambda: key("menu"), lambda items: any(item["key"] == "," and item["enabled"] == "true"
                              for item in items), 15)
                     bindings = {(item["title"], item["key"].lower(), item["modifiers"]) for item in menu}
