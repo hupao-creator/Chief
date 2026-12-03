@@ -1356,9 +1356,23 @@ HTTP submission is never substituted for Composer input. Keyboard Return, IME,
 attachments, other providers, historical/exact-execution input, steering during
 active output and recovery after uncertain admission are outside this scenario.
 
-### Chief Compose input
+### Chief Compose shortcut
 
-Use a development executable in a fresh isolated profile and hold the shared desktop lease. On a populated Overview with input collapsed, choose **View → Compose**. Type a character when the native editor receives focus and verify its selection and draft. Press Return and verify that the editor adds a newline. Click outside, reopen through the capsule and check the retained draft. Repeat after reactivating the workspace and after restoring a minimized window. Record the menu action, responder, text, selection and build revision.
+Use a development executable in a fresh isolated profile and hold the shared
+desktop lease. Start on a populated Overview with the Chief input collapsed.
+With the workspace key, press **⌘⇧B** and immediately type one character.
+Check that the focused native editor contains that character when the input
+ink appears, without a click or a second character. Record the shortcut and
+key timing, focused element, exact draft value and App revision. Repeat after
+reactivating the workspace and after restoring a minimized workspace.
+
+Open the input, close it with **⌘⇧B** and reopen it before the Dock finishes
+folding. Type a first character again and check that it joined the retained
+draft at the saved selection. Repeat after closing before the input first
+finishes opening. Also open with a mouse click, wait for the caret, then
+switch focus to an Overview filter and verify that the Dock leaves it there.
+Check that Escape and outside click still close the bottom input. A Compose
+shortcut sent while another app is foreground belongs to that app.
 
 For visible-caret latency, record three untyped Compose openings per build
 in a populated, key Overview window. Use the same window size, appearance,
@@ -1420,6 +1434,12 @@ python3 tools/e2e/product-rules/run.py OpenCodeEmail
 
 `OpenCodeEmail` drives the task reader's production form and serializes its submission. It checks required and optional fields, international addresses, invalid domains, defaults and clearing an answer. The Chief Bar questionnaire exercises its own required-answer check. Both replays use isolated profiles and production modules. Native pointer events and external services require separate evidence. [OpenCode interaction contract](../../internal/plugins/harness/opencode/README.md)
 
+## Workspace menu shortcuts
+
+Build the app and Runtime with the e2e builder below, then run
+`python3 tools/e2e/workspace_shortcuts.py --output /private/tmp/chief-menu-keys`
+with a fresh output directory. The replay verifies the [workspace shortcuts](../../docs/keyboard-navigation.md#use-the-workspace-shortcuts) in isolated profiles with Vim explicitly off and on. It waits for the mounted Overview to offer Settings and for its window to receive keyboard focus. It then reads the native menu, opens Settings with Command-comma, closes it with Escape and sends Command-Q. It also quits a separate demo. The PID-bound keyboard driver records the menu and input in `vim-input.jsonl`. Each mode must exit with status zero before cleanup. This local macOS replay requires Accessibility and permission to post events.
+
 ## Keyboard navigation
 
 On a macOS GUI host with Accessibility and input-posting permission, run the isolated product journey with the shared desktop lease:
@@ -1431,4 +1451,4 @@ python3 tools/e2e/run.py run --suite vim-navigation --runtime .build/e2e/chief-r
   --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner vim-navigation
 ~~~
 
-Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and turns on the mounted General switch. It verifies the existing profile key and relaunches the isolated app with that saved preference. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).
+Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and turns on the mounted General switch. It verifies the existing profile key and relaunches the isolated app with that saved preference. With numbered cards visible, Command-comma opens Settings and Escape returns to Overview. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

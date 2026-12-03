@@ -474,14 +474,14 @@ private final class WheelSample: NSEvent {
             guard kill(pid, SIGSTOP) == 0 else { throw ReplayError("Could not hold Runtime admission") }
             defer { kill(pid, SIGCONT) }
             let panelReturnTime = ProcessInfo.processInfo.systemUptime
-            try await pressReplaySend(in: window)
+            try await pressKey("\r", code: 36, in: window)
             let deadline = ContinuousClock.now + .seconds(2)
             while labels() != first && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
             let captured = labels()
             let panelObservedMS = (ProcessInfo.processInfo.systemUptime - panelReturnTime) * 1000
             try JSONEncoder().encode(captured).write(to: evidence.appending(path: "panel-before-admission.json"))
             guard scene.conversationOpen, field.string.isEmpty, captured == first, typingFrame() == nil else {
-                throw ReplayError("Open panel after Send with admission held: \(captured)")
+                throw ReplayError("Open panel after Return with admission held: \(captured)")
             }
             try await wait("Reader at the end did not follow the captured message", timeout: .seconds(2)) {
                 panelScroll.documentVisibleRect.maxY > originalEnd + 10 && endDistance(panelScroll) < 24
@@ -511,7 +511,7 @@ private final class WheelSample: NSEvent {
             // Exercise a definite pre-admission rejection with a missing staged file.
             let bytes = URL(filePath: file.path.string), held = bytes.appendingPathExtension("held")
             try FileManager.default.moveItem(at: bytes, to: held)
-            try await pressReplaySend(in: window)
+            try await pressKey("\r", code: 36, in: window)
             try await wait("Rejected send left a bubble or lost the draft") {
                 !draft.submitting && draft.error != nil && field.string == fixture.messages[2] &&
                     draft.attachments.first?.attachment == file && labels() == first
@@ -520,11 +520,12 @@ private final class WheelSample: NSEvent {
             let rejectedEyeOffset = try await checkEyes("above the send error")
             try JSONEncoder().encode(["error": rejection, "draft": field.string]).write(to: evidence.appending(path: "rejected-send.json"))
             try FileManager.default.moveItem(at: held, to: bytes)
-            try await dismissHistory()
+            try await pressKey("\u{1b}", code: 53, in: window)
+            try await wait("Panel did not dismiss") { !scene.conversationOpen && !scene.inputOpen }
             guard let dock = descendant(MokuHorizontalTravelView.self, in: content) else { throw ReplayError("Missing Dock host") }
             try await focusReplayWindow(window)
             var eyes = CGRect.null
-            // Dismissal can expose the accessibility button while the Dock is still folding.
+            // Escape can expose the accessibility button while the Dock is still folding.
             // Send one click once its frame is stable and native hits reach the hosted control.
             try await wait("Folded Bar did not present its Compose target, last frame \(eyes)") {
                 guard !scene.inputLeaving, let button = try? filterButton("moku-open-input", in: window),
@@ -549,7 +550,7 @@ private final class WheelSample: NSEvent {
             guard compact.string == fixture.messages[2], draft.canSubmit else { throw ReplayError("Retry draft missing") }
             guard kill(pid, SIGSTOP) == 0 else { throw ReplayError("Could not hold compact send") }
             let compactReturnTime = ProcessInfo.processInfo.systemUptime
-            try await pressReplaySend(in: window)
+            try await pressKey("\r", code: 36, in: window)
             try await openHistory()
             try await wait("Compact send missing on immediate right-click", timeout: .seconds(3)) { labels() == second && draft.submitting }
             let compactCapture = labels()
@@ -617,8 +618,8 @@ private final class WheelSample: NSEvent {
             guard presentation.dockDraft.attachments.compactMap(\.attachment).map(\.name.string) == [fixture.attachment] else {
                 throw ReplayError("The native composer could not stage its attachment: \(presentation.dockDraft.error ?? "missing attachment")")
             }
-            try await pressReplaySend(in: window)
-            try await wait("Expected the admitted message and Talk after Send, found \(labels())") {
+            try await pressKey("\r", code: 36, in: window)
+            try await wait("Expected the admitted message and Talk after Return, found \(labels())") {
                 labels() == expected && field.string.isEmpty && scene.conversationOpen
             }
             field.insertText(fixture.draft, replacementRange: field.selectedRange())
@@ -703,8 +704,9 @@ private final class WheelSample: NSEvent {
             throw ReplayError("History did not scroll independently of the multiline editor")
         }
         editor.insertText(fixture.draft, replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
-        try await dismissHistory()
-        guard presentation.dockDraft.text == fixture.draft else { throw ReplayError("Outside dismissal discarded the draft") }
+        try await pressKey("\u{1b}", code: 53, in: window)
+        try await wait("Escape did not close the headerless conversation") { !scene.conversationOpen }
+        guard presentation.dockDraft.text == fixture.draft else { throw ReplayError("Escape discarded the draft") }
         try JSONSerialization.data(withJSONObject: observed, options: [.prettyPrinted, .sortedKeys])
             .write(to: evidence.appending(path: "conversation-" + stage + ".json"))
     }
@@ -2771,27 +2773,24 @@ private final class WheelSample: NSEvent {
             visited.append(stage)
         }
         try await press(left)
-        try await press(right)
-        try expect(child.id, "brackets keep the selected directory child")
-        func activate(_ space: NativeOverviewFilter) async throws {
-            let group: NativeOverviewControlGroup = space.isDirectory ? .directory : .semantic
-            try model.chromeInteractions.scrollTo(space.id)
-            try await wait("Top-row chip did not appear: " + space.id) {
-                model.chromeInteractions.mountedIDs(in: group).contains(space.id)
-            }
-            try model.chromeInteractions.activate(group, id: space.id)
-            try await wait("Mounted chip did not select " + space.id) {
-                (model.selectedDirectory ?? model.selectedFilter)?.id == space.id
+        try expect(child.id, "left edge keeps directory child")
+        try await press(right, [.command, .shift, .option])
+        try expect(child.id, "extra modifier keeps selection")
+        try await press(right, .command)
+        try expect(child.id, "missing Shift keeps selection")
+        for space in spaces.dropFirst() {
+            try await press(right)
+            guard (model.selectedDirectory ?? model.selectedFilter)?.id == space.id else {
+                throw ReplayError("Right shortcut missed the next top-row chip \(space.id)")
             }
             visited.append(space.id)
         }
-        for space in spaces.dropFirst() { try await activate(space) }
         try await wait("Inbox chip or card stayed offscreen", timeout: .seconds(5)) {
             model.chromeInteractions.mountedIDs(in: .semantic).contains(last.id)
                 && presentation.canvas.mountedCardIDs == ["stock"] && !presentation.canvas.isLayingOut
         }
-        try await press(left)
-        try expect(last.id, "left bracket keeps the active Inbox tag")
+        try await press(right)
+        try expect(last.id, "right edge keeps Inbox tag")
 
         guard let content = window.contentView else { throw ReplayError("Workspace has no content view") }
         let field = NSTextField(frame: CGRect(x: 10, y: 10, width: 100, height: 24))
@@ -2812,7 +2811,13 @@ private final class WheelSample: NSEvent {
         try expect(last.id, "Settings keeps selection")
         presentation.scene.closeSettings()
         try await wait("Settings did not close", timeout: .seconds(5)) { !presentation.scene.settingsOpen }
-        for space in spaces.dropLast().reversed() { try await activate(space) }
+        for space in spaces.dropLast().reversed() {
+            try await press(left)
+            guard (model.selectedDirectory ?? model.selectedFilter)?.id == space.id else {
+                throw ReplayError("Left shortcut missed the previous top-row chip \(space.id)")
+            }
+            visited.append(space.id)
+        }
         try expect(child.id, "directory reentry restores its child")
         try await wait("Remembered directory child did not restore its card", timeout: .seconds(5)) {
             presentation.canvas.mountedCardIDs == ["task-2"] && !presentation.canvas.isLayingOut
@@ -4045,14 +4050,18 @@ private final class WheelSample: NSEvent {
         }
         try await pressKey("\u{F702}", code: 123, in: window)
         let keyboardOffset = camera.scrollOffset
-        guard keyboardOffset == atEnd else { throw ReplayError("Left arrow moved the canvas") }
+        guard keyboardOffset == atEnd - NativeOverviewLayout.metrics.columnPitch else {
+            throw ReplayError("A focused card did not scroll one column left, offset=\(keyboardOffset)")
+        }
         try await pressKey("\u{F703}", code: 124, in: window)
         try await pressKey("\r", code: 36, in: window)
-        guard camera.scrollOffset == atEnd, presentation.selected == nil else {
-            throw ReplayError("A bare arrow or Return moved the canvas or opened a card")
+        guard camera.scrollOffset == atEnd, presentation.selected?.threadID.string == id else {
+            throw ReplayError("A focused card did not scroll right and open with Return")
         }
+        presentation.showOverview()
+        try await Task.sleep(for: .seconds(1))
         let record: [String: Any] = ["focusedCard": id, "leftArrowOffset": keyboardOffset,
-            "rightArrowOffset": camera.scrollOffset, "page": presentation.interactionPage]
+            "rightArrowOffset": camera.scrollOffset, "openedCard": id]
         try JSONSerialization.data(withJSONObject: record, options: [.prettyPrinted, .sortedKeys])
             .write(to: directory.appending(path: "overview-keyboard.json"))
     }

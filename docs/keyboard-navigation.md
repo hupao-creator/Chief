@@ -1,6 +1,25 @@
 # Navigate Chief with the keyboard
 
-In **Settings → General**, turn on **Vim navigation**. It starts off in a new workspace. Close Settings and hold **⌘** by itself for a moment in Overview. The emoji on each visible card you can open changes to a number. Keep holding **⌘** and type the number or click the card. Release **⌘** to put the emoji back and stay where you are.
+## Use the workspace shortcuts
+
+These shortcuts work with either keyboard mode.
+
+| Keys | Action |
+| --- | --- |
+| **⌘Q** | Quit the active Chief workspace or demo. |
+| **⌘,** / **⌘K** | Open Settings from Overview / return to Overview. |
+| **⇧⌘B** / **⇧⌘V** | Open or refocus the composer / start, cancel or end Voice Mode. |
+| **⇧⌘[** / **⇧⌘]** | Move to the previous or next top-row space in Overview. |
+| **⌘R** | Reload the focused web page, or reload the workspace. |
+| **⌘+** / **⌘−** / **⌘0** | Zoom in, zoom out or restore actual size in focused web content. |
+| **⌥←** | Go back when the window’s Back control is available. |
+| **⌘?** | Open the Chief User Guide. |
+
+In the default mode, **Return** sends a ready message and **⌘Return** or **Shift-Return** inserts a new line. In a Vim-enabled profile, **Return** inserts a new line and **⌘Return** sends.
+
+## Use Vim navigation
+
+In **Settings → General**, turn on **Vim navigation**. It starts off in a new workspace. Close Settings and hold **⌘** by itself for a moment in Overview. The emoji on each visible card you can open changes to a number. Keep holding **⌘** and type the number or click the card. Other Command shortcuts still work while the numbers are visible. Release **⌘** to put the emoji back and stay where you are.
 
 ## Open a card or a collection
 

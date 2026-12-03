@@ -2,7 +2,7 @@
 
 ## Open Settings and save changes
 
-From **Overview**, click the **Settings** gear in the upper-right corner or choose **Settings…** from the Chief menu. If you're reading a conversation or a Super Thread, choose **View → Overview** first.
+From **Overview**, click the **Settings** gear in the upper-right corner, press **⌘,**, or choose **Settings…** from the Chief menu. If you're reading a conversation or a Super Thread, press **⌘K** to return to Overview first.
 
 Settings opens on **Chief Agent**, with Overview blurred behind it. Close Settings to save your agent changes. The panel folds back into Chief Bar at the bottom of the window, carrying Chief’s eyes with it. You return to the same place on the canvas. If your Mac is set to reduce motion, the panel opens and closes immediately.
 

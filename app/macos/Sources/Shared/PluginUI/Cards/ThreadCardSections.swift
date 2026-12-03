@@ -581,6 +581,12 @@ private struct CardQuestionField: View {
                 }
             }
         }
+        .onKeyPress(.escape) {
+            guard !disabled, !question.options.isEmpty else { return .ignored }
+            answers.other.removeValue(forKey: question.id)
+            textFocused = false
+            return .handled
+        }
     }
 
     private var placeholder: String {

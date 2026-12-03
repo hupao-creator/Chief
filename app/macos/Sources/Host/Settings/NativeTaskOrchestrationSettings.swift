@@ -8,6 +8,7 @@ struct NativeTaskOrchestrationSettings: View {
     let harnesses: [AnyHarnessPlugin]
     let locale: DesktopLocale
     let focusRequest: Int
+    let onCloseRequest: () -> Void
     @State private var catalog: [JSONText: [TaskCatalogModel]] = [:]
     @State private var catalogError: String?
     @State private var loading = true
@@ -214,7 +215,7 @@ struct NativeTaskOrchestrationSettings: View {
         roleModelFields(role, harness: harness, id: id)
         let instructions = locale.text("执行指令（可选）", "Instructions (optional)")
         SettingsRow(label: instructions, stacked: true) {
-            SettingsTextArea(text: roleText(id, "instructions"), accessibilityLabel: instructions)
+            SettingsTextArea(text: roleText(id, "instructions"), accessibilityLabel: instructions, onEscape: onCloseRequest)
                 .nativeSettingsControl("role.instructions").frame(height: 80)
         }
         if let issue = taskRoleIssue(role, in: roles, locale: locale) {

@@ -118,6 +118,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             .environment(\.nativeSettingsInteractionRefresh, navigation.interactions.refresh)
             .nativeSettingsTextEditing(onComposition: { model.draft.composing = $0 },
                                        onBlur: { model.draft.flushText() })
+            .background(NativeSettingsEscapeHandler { requestClose() })
             .background(SettingsNavigationInputObserver { keyboardNavigation = $0 })
             .onAppear {
                 model.draft.beginPageEditing()
@@ -136,6 +137,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             .onChange(of: model.runtimeAvailable) { _, available in
                 if available { Task { await model.refreshInstallations() } }
             }
+            .onExitCommand { requestClose() }
     }
 
     private func panel(width: CGFloat) -> some View {
@@ -273,7 +275,8 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
         if activeSection == "general" {
             NativeGeneralSettings(preferences: general ?? $samplePreferences, locale: locale)
         } else if activeSection == "orchestration", model.runtimeAvailable {
-            NativeTaskOrchestrationSettings(model: model, harnesses: harnesses, locale: locale, focusRequest: navigation.focusRequest)
+            NativeTaskOrchestrationSettings(model: model, harnesses: harnesses, locale: locale,
+                                            focusRequest: navigation.focusRequest, onCloseRequest: requestClose)
         } else if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {
@@ -281,7 +284,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                     NativeMokuSettings(model: model, harnesses: harnesses, locale: locale, focusRequest: navigation.focusRequest, motion: mokuMotion,
                         harnessSettings: { request in
                             AnyView(harnessSettings(request).environment(\.nativeSettingsModelLabel, locale.text("Chief 模型", "Chief Model")))
-                        }, controller: mokuController, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
+                        }, controller: mokuController, onCloseRequest: requestClose, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
                 } else if let application = activeApplications.first(where: { $0.id == activeSection }) {
                     applicationContent(application)
                 }

@@ -11,6 +11,7 @@ import SwiftUI
     let motion: NativeMokuSettingsAnimationState
     let harnessSettings: (NativeHarnessSettingsRequest) -> AnyView
     var controller: MokuCharacterController?
+    var onCloseRequest: () -> Void = {}
     var showsRoutingGuidance = false
     var illustrationWidth: CGFloat? = nil
     private struct DispatchGeometry: Equatable {
@@ -288,7 +289,8 @@ import SwiftUI
         return SettingsTextArea(text: Binding(get: { moku[field]?.stringValue ?? "" }, set: { text in
             changeMoku(field, .text(text), textEdit: true)
         }), accessibilityLabel: label, placeholder: label, invalid: error != nil,
-           focusRequest: model.draft.firstInvalidField == field ? focusRequest : 0)
+           focusRequest: model.draft.firstInvalidField == field ? focusRequest : 0,
+           onEscape: onCloseRequest)
             .nativeSettingsControl(field)
             .frame(height: height)
             .background {

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import ChiefCore
 import ChiefPluginAPI
+import WebKit
 
 public struct ThreadConversationExecution: Hashable, Sendable {
     public let id: JSONText
@@ -431,6 +432,7 @@ public struct ThreadConversation: View {
                 .allowsHitTesting(false)
             }
         }
+        .nativeReadingExitCommand(perform: readingPage ? { closeHistory() } : nil)
     }
     private var canPageExecutions: Bool {
         agentDetail && !executionCard && !relatedExecution && tocRows.count > 1
@@ -774,6 +776,7 @@ private struct ThreadHistoryDocument: View {
     @State private var workAvailability: [JSONText: Bool] = [:]
     @State private var manualWork: Bool?
     private var work: Bool { running || (manualWork ?? (pinnedExecution && active)) }
+    @Environment(\.nativeReadingInteractionActive) private var readingActive
     @Environment(\.reportExecutionEdgePager) private var reportEdgePager
     @Environment(\.threadRelatedExecution) private var relatedExecution
     @FocusState private var headingFocused: Bool
@@ -795,7 +798,8 @@ private struct ThreadHistoryDocument: View {
             .environment(\.threadAuthorInHeader, page?.execution != nil)
             .onPreferenceChange(ThreadAuthorPreference.self) { authors = $0 }
             .onPreferenceChange(ThreadWorkPreference.self) { workAvailability = $0 }
-            .onAppear { if focusHeading && !hidesHeading { headingFocused = true } }
+            .nativeReadingExitCommand(perform: readingActive ? onBack : nil).onAppear { if focusHeading && !hidesHeading { headingFocused = true } }
+            .nativeReadingEscape(perform: readingActive ? onBack : nil)
             .nativeReadingAction("close", role: "history.close", label: backLabel, action: onBack)
             .nativeReadingObservation("state", role: "history", value: .object([
                 "rowId": page.map { .string($0.id) } ?? .null,
@@ -835,4 +839,172 @@ private func historyEmoji(_ id: JSONText) -> String {
     let emojis = ["🌿", "🪐", "🧩", "🎨", "🦊", "🌊", "🍋", "🪁", "💡", "🌻", "🐳", "🏕️"]
     let hash = id.codeUnits.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
     return emojis[Int(hash % UInt32(emojis.count))]
+}
+
+private struct NativeReadingInputCancellationKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Bool)? = nil
+}
+
+public extension EnvironmentValues {
+    /// The resident composer may fold before a reading route handles Escape.
+    /// Native editors, IME and transient controls still own cancellation first.
+    var nativeReadingInputCancellation: (@MainActor () -> Bool)? {
+        get { self[NativeReadingInputCancellationKey.self] }
+        set { self[NativeReadingInputCancellationKey.self] = newValue }
+    }
+}
+
+/// Result positioning can leave no SwiftUI focus target after scrolling. Only
+/// the mounted active document owns this fallback; sibling focus and native
+/// editing/menu cancellation must retain their existing handlers.
+public extension View {
+    /// Scope Escape to this native reading viewport while leaving editors,
+    /// composition, menus and sibling surfaces with their own cancellation.
+    /// WebKit documents use their trusted DOM key handler instead.
+    func nativeReadingEscape(perform action: (() -> Void)?) -> some View {
+        modifier(NativeReadingEscape(action: action))
+    }
+
+    /// Keep SwiftUI's focused-child cancellation order while sharing the
+    /// resident input priority used by the native reading fallback.
+    func nativeReadingExitCommand(perform action: (() -> Void)?) -> some View {
+        modifier(NativeReadingExitCommand(action: action))
+    }
+}
+
+private struct NativeReadingEscape: ViewModifier {
+    let action: (() -> Void)?
+    @Environment(\.nativeVimNavigation) private var vim
+    func body(content: Content) -> some View {
+        content.background {
+            if (vim?.currentPage() ?? .inactive) == .inactive, let action { ThreadHistoryEscapeHandler(back: action) }
+        }
+    }
+}
+
+private struct NativeReadingExitCommand: ViewModifier {
+    @Environment(\.nativeVimNavigation) private var vim
+    let action: (() -> Void)?
+    @Environment(\.nativeReadingInputCancellation) private var cancelInput
+    @Environment(\.isEnabled) private var enabled
+    func body(content: Content) -> some View {
+        content.onExitCommand(perform: ((vim?.currentPage() ?? .inactive) == .inactive ? action : nil).map { action in
+            {
+                guard enabled else { return }
+                // This is a responder-scoped fallback after native/menu dispatch,
+                // not another window-wide key monitor. Preserve other exit commands.
+                if let event = NSApp.currentEvent, event.type == .keyDown,
+                   event.keyCode != 53 || !event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
+                    action(); return
+                }
+                guard let window = NSApp.currentEvent?.window ?? NSApp.keyWindow else { return }
+                switch NativeReadingCancellation.owner(in: window) {
+                case .native, .handled: return
+                case .reading: if cancelInput?() != true { action() }
+                }
+            }
+        })
+    }
+}
+
+/// Both native monitoring and SwiftUI exit delivery cross the input boundary.
+/// Editors and native transient controls must keep cancellation at either entry.
+private enum NativeReadingCancellation {
+    enum Owner { case native, handled, reading }
+    @MainActor static func owner(in window: NSWindow) -> Owner {
+        guard window.attachedSheet == nil, NSApp.modalWindow == nil,
+              (window.firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
+              (window.firstResponder as? NSTextView)?.isEditable != true else { return .native }
+        var responder = window.firstResponder
+        while let current = responder, current !== window {
+            // WebKit's trusted DOM handler owns its editors and HTML dialogs.
+            if current is WKWebView { return .native }
+            if (current as? NativeSettingsEscapeCancelling)?.cancelSettingsPresentation() == true { return .handled }
+            responder = current.nextResponder
+        }
+        // A window-sharing indicator may be visible during reading. Only a
+        // child that can take keyboard focus owns cancellation here.
+        return (window.childWindows ?? []).contains { $0.isVisible && $0.canBecomeKey } ? .native : .reading
+    }
+}
+
+private struct ThreadHistoryEscapeHandler: NSViewRepresentable {
+    let back: (() -> Void)?
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.nativeReadingInputCancellation) private var cancelInput
+    func makeNSView(context: Context) -> EscapeView { EscapeView(back: enabled ? back : nil) }
+    func updateNSView(_ view: EscapeView, context: Context) {
+        view.back = enabled ? back : nil
+        view.cancelInput = cancelInput
+    }
+    static func dismantleNSView(_ view: EscapeView, coordinator: ()) { view.dispose() }
+
+    @MainActor final class EscapeView: NSView {
+        var back: (() -> Void)?
+        var cancelInput: (@MainActor () -> Bool)?
+        private var monitor: Any?
+        private var observers: [NSObjectProtocol] = []
+        private var menus = Set<ObjectIdentifier>()
+        init(back: (() -> Void)?) {
+            self.back = back
+            super.init(frame: .zero)
+            setAccessibilityElement(false)
+            for name in [NSMenu.didBeginTrackingNotification, NSMenu.didEndTrackingNotification] {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                    guard let menu = note.object as? NSMenu else { return }
+                    let identity = ObjectIdentifier(menu), began = name == NSMenu.didBeginTrackingNotification
+                    MainActor.assumeIsolated {
+                        if began { self?.menus.insert(identity) }
+                        else { self?.menus.remove(identity) }
+                    }
+                })
+            }
+        }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { removeMonitor(); return }
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                let handled = MainActor.assumeIsolated { () -> Bool in
+                    guard let self, let back = self.back, let window = self.window,
+                          event.window === window, !self.isHiddenOrHasHiddenAncestor, self.menus.isEmpty,
+                          event.keyCode == 53, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
+                    // Transient popovers can keep events addressed to an anchor
+                    // in a sibling surface. Its explicit cancellation owner acts first.
+                    switch NativeReadingCancellation.owner(in: window) {
+                    case .native: return false
+                    case .handled: return true
+                    case .reading: break
+                    }
+                    if let responder = window.firstResponder as? NSView, responder !== window.contentView {
+                        let point = responder.convert(CGPoint(x: responder.bounds.midX, y: responder.bounds.midY), to: nil)
+                        guard self.bounds.contains(self.convert(point, from: nil)) else { return false }
+                    }
+                    // SwiftUI siblings share a hosting responder. Their focused
+                    // AX element identifies which document owns cancellation.
+                    if let focused = window.accessibilityFocusedUIElement as? any NSAccessibilityProtocol {
+                        let frame = focused.accessibilityFrame()
+                        if !frame.isEmpty, frame.width < window.frame.width || frame.height < window.frame.height {
+                            let point = window.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY))
+                            guard self.bounds.contains(self.convert(point, from: nil)) else { return false }
+                        }
+                    }
+                    if self.cancelInput?() != true { back() }
+                    return true
+                }
+                return handled ? nil : event
+            }
+        }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        private func removeMonitor() {
+            if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
+        }
+        func dispose() {
+            back = nil; cancelInput = nil
+            removeMonitor()
+            for observer in observers { NotificationCenter.default.removeObserver(observer) }
+            observers.removeAll(); menus.removeAll()
+        }
+    }
 }
