@@ -1,0 +1,36 @@
+{
+  "baseline": "40bac54c94ff51d3155b2253f812dc91e4be529f",
+  "candidateParent": "d65b2241211c091801d6813c08240b180284cc16",
+  "swift": "Apple Swift version 6.3.2 (swiftlang-6.3.2.1.108 clang-2100.1.1.101)\nTarget: arm64-apple-macosx28.0",
+  "system": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2.1\nBuildVersion:\t\t26B131",
+  "hardware": "Apple M1 Pro",
+  "collectorSHA256": {
+    "main.swift": "51286a6c0493074afe0f28a13811ccdee82684d9b1521082c175ea51d7169e45",
+    "run.py": "76671c6f4ba52ac4aa689c91a9e919deb8f82e65d7527095eb4b53e9cb0505ee"
+  },
+  "linkedObjectsSHA256": "cc9776a8da7f7eeb77df0a45e025b8957d8d3b26293fa686e63889f5f7239b72",
+  "linkedObjects": 204,
+  "swiftPMTarget": "arm64-apple-macosx",
+  "configuration": "release",
+  "packageResolvedSHA256": "1fba2eba9bce69c084d110ec2d617e5c3be14ed54823e0ce7fa1324fa5b1ec9f",
+  "runs": {
+    "baseline": {
+      "sources": {
+        "NativeMarkdownModel.swift": "96f262e0fe1df8cd33c3d8861946e171d8e2e7384c2a60ea61f52508df5da124",
+        "NativeMarkdownParser.swift": "0ebdb236ff3896511a83bb24799da4fc5a29c105532ae129a98d8030fdd7e43d",
+        "NativeMarkdownSourceMap.swift": "b700ce91685e3e28b0ad6ac03d0e1e24a6ae5283cf757e7f37a92c4ce720c2e6"
+      },
+      "binarySHA256": "cff1c57c36a075b6515e04ef8e93384867ef6468f59b75f2dbd4e1f093e85c62"
+    },
+    "candidate": {
+      "sources": {
+        "NativeMarkdownModel.swift": "96f262e0fe1df8cd33c3d8861946e171d8e2e7384c2a60ea61f52508df5da124",
+        "NativeMarkdownParser.swift": "047d1baad84ddc58f7abc88c949eba66dc157f5ba4fac2226d4d2ed3a88345b4",
+        "NativeMarkdownSourceMap.swift": "e2be4099a5eba3a702d61e072e4371c5c52483d7cf067b90725b5edf09e04e62"
+      },
+      "binarySHA256": "a0c25078de913e8e437a5e7a6d6a89bae4b5e3ee3f72c439df5f744849db9aad"
+    }
+  },
+  "fixtures": 18,
+  "mismatched": []
+}

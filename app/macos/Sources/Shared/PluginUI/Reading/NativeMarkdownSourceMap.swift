@@ -44,20 +44,57 @@ enum MarkdownSourceMap {
         }
     }
 
+    private static func makeParser(observer: UnsafeMutablePointer<cmark_syntax_extension>? = nil) -> UnsafeMutablePointer<cmark_parser>? {
+        cmark_gfm_core_extensions_ensure_registered()
+        guard let parser = cmark_parser_new(CMARK_OPT_SOURCEPOS | CMARK_OPT_TABLE_SPANS) else { return nil }
+        if let observer { cmark_parser_attach_syntax_extension(parser, observer) }
+        for name in ["table", "strikethrough", "tasklist"] {
+            cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension(name))
+        }
+        return parser
+    }
+
+    /// A footnote can contain arbitrary Markdown. Let the same block grammar consume
+    /// its reduced source incrementally, including indented lines and container breaks.
+    final class FootnoteBody {
+        private let parser: UnsafeMutablePointer<cmark_parser>
+
+        init?() {
+            guard let parser = makeParser() else { return nil }
+            self.parser = parser
+        }
+
+        deinit { cmark_parser_free(parser) }
+
+        func append(_ line: String) {
+            let input = line + "\n"
+            cmark_parser_feed(parser, input, input.utf8.count)
+        }
+
+        var continuesParagraph: Bool {
+            guard let node = parser.pointee.current,
+                  cmark_node_get_type(node) == CMARK_NODE_PARAGRAPH,
+                  cmark_node_parent(node) == parser.pointee.root,
+                  cmark_node_get_start_column(node) > 0,
+                  cmark_node_get_start_line(node) < cmark_parser_get_line_number(parser) else { return false }
+            // A paragraph beginning with a link or attribute definition may vanish
+            // when cmark finalizes it. Those cases use the finalized AST check.
+            let content = node.pointee.content
+            guard content.size > 0 else { return false }
+            switch content.ptr[0] {
+            case 9, 10, 13, 32, 91, 94: return false
+            default: return true
+            }
+        }
+    }
+
     static func ranges(_ source: String, visibleText: Bool, includeLinks: Bool = false) -> [Region] {
         let bytes = Array(source.utf8)
         let rows = bytes.split(separator: 10, omittingEmptySubsequences: false)
         var starts: [Int] = []; var position = 0
         for row in rows { starts.append(position); position += row.count + 1 }
-        cmark_gfm_core_extensions_ensure_registered()
-        guard let parser = cmark_parser_new(CMARK_OPT_SOURCEPOS | CMARK_OPT_TABLE_SPANS) else { return [] }
-        guard let observer = cmark_syntax_extension_new("chief-source-origins") else {
-            cmark_parser_free(parser); return []
-        }
-        defer {
-            cmark_parser_free(parser)
-            cmark_syntax_extension_free(cmark_get_default_mem_allocator(), observer)
-        }
+        guard let observer = cmark_syntax_extension_new("chief-source-origins") else { return [] }
+        defer { cmark_syntax_extension_free(cmark_get_default_mem_allocator(), observer) }
         let tableOrigins = TableOrigins()
         cmark_syntax_extension_set_private(observer, Unmanaged.passRetained(tableOrigins).toOpaque()) { _, retained in
             if let retained { Unmanaged<TableOrigins>.fromOpaque(retained).release() }
@@ -72,10 +109,8 @@ enum MarkdownSourceMap {
             }
             return nil
         }
-        cmark_parser_attach_syntax_extension(parser, observer)
-        for name in ["table", "strikethrough", "tasklist"] {
-            cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension(name))
-        }
+        guard let parser = makeParser(observer: observer) else { return [] }
+        defer { cmark_parser_free(parser) }
         // Retain normalization coordinates for every input line, including
         // table cells and block literals that do not receive a paragraph trace.
         var inputLines: [Line] = []

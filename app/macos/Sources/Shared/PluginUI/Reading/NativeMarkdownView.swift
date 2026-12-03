@@ -74,7 +74,7 @@ public struct NativeMarkdownView: View {
             } else if !model.hasParsedContent, model.blocks.isEmpty, let loadingPlaceholder {
                 loadingPlaceholder
             } else if defersDistantSections {
-                MarkdownReadingSections(blocks: model.blocks, options: options)
+                MarkdownReadingSections(blocks: model.blocks, options: options, revision: model.blocksRevision)
             } else {
                 MarkdownContent(blocks: model.blocks, options: options)
             }
@@ -138,6 +138,7 @@ private final class MarkdownViewModel: ObservableObject {
     @Published var blocks: [MarkdownBlock] = []
     @Published private(set) var applied: String?
     @Published private(set) var hasParsedContent = false
+    private(set) var blocksRevision = UUID()
     let anchorPrefix = UUID().uuidString
     let actions = MarkdownViewActions()
     private var pending: MarkdownRevision?
@@ -166,7 +167,10 @@ private final class MarkdownViewModel: ObservableObject {
                     try Task.checkCancellation()
                     // A parser result cannot replace a newer pending revision.
                     if pending == nil {
-                        if blocks != document.blocks { blocks = document.blocks }
+                        if blocks != document.blocks {
+                            blocksRevision = UUID()
+                            blocks = document.blocks
+                        }
                         if !hasParsedContent { hasParsedContent = true }
                         // Cached/identical blocks still acknowledge this document identity.
                         applied = next.token
@@ -425,78 +429,6 @@ struct MarkdownCodeBlock: View {
             Button("复制代码") { MarkdownPlatformActions.copy(source) }
         }
     }
-}
-
-private struct MarkdownTableView: View {
-    let rows: [[[MarkdownSpan]]]
-    let alignments: [MarkdownAlignment]
-    let options: MarkdownViewOptions
-    @State private var availableWidth: CGFloat = NativeGeometry.readingWidth
-    @State private var scrollerStyle = NSScroller.preferredScrollerStyle
-
-    var body: some View {
-        let columnWidths = widths
-        return NativeScrollView(.horizontal) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
-                    HStack(spacing: 0) {
-                        ForEach(Array(columnWidths.enumerated()), id: \.offset) { columnIndex, width in
-                            MarkdownInlineView(spans: columnIndex < row.count ? row[columnIndex] : [], fontSize: 12,
-                                               weight: rowIndex == 0 ? 500 : 400,
-                                               alignment: columnIndex < alignments.count ? alignments[columnIndex] : .left,
-                                               options: options)
-                                .padding(.horizontal, 11).padding(.vertical, 8)
-                                .frame(width: width, alignment: .topLeading)
-                                .frame(maxHeight: .infinity, alignment: .topLeading)
-                                .overlay(Rectangle().strokeBorder(NativePlatformPalette.thread.line.swiftUI, lineWidth: 0.5))
-                        }
-                    }
-                    .background {
-                        if rowIndex == 0 {
-                            Rectangle().fill(NativePlatformPalette.thread.surface.swiftUI)
-                        }
-                    }
-                }
-            }
-            // Keep wrapped rows at their intrinsic height inside the horizontal viewport.
-            .fixedSize(horizontal: false, vertical: true)
-            // SwiftUI sizes the horizontal viewport to its content, but AppKit
-            // subtracts the persistent scroller from that height. Reserve its
-            // native mini gutter inside the measured content to keep the last
-            // row visible; overlay scrollers consume no layout space.
-            .padding(.bottom, scrollerStyle == .legacy
-                ? NSScroller.scrollerWidth(for: .mini, scrollerStyle: scrollerStyle) : 0)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)) { _ in
-            scrollerStyle = NSScroller.preferredScrollerStyle
-        }
-        .background(GeometryReader { geometry in
-            Color.clear.onAppear { availableWidth = geometry.size.width }
-                .onChange(of: geometry.size.width) { _, width in availableWidth = width }
-        })
-    }
-
-    private var widths: [CGFloat] {
-        let count = rows.map(\.count).max() ?? 0
-        guard count > 0 else { return [] }
-        var natural = Array(repeating: CGFloat(23), count: count)
-        var minimum = natural
-        for (rowIndex, row) in rows.enumerated() {
-            for (column, spans) in row.enumerated() {
-                let metrics = NativeMarkdownCellMetrics.measure(spans, weight: rowIndex == 0 ? 500 : 400)
-                natural[column] = max(natural[column], metrics.natural)
-                minimum[column] = max(minimum[column], metrics.minimum)
-            }
-        }
-        let full = natural.reduce(0, +), floor = minimum.reduce(0, +)
-        // The source table is display:block: its inner table remains intrinsic
-        // when narrow, and its columns share the available width when wrapping.
-        guard full > availableWidth else { return natural }
-        guard availableWidth > floor else { return minimum }
-        let ratio = (availableWidth - floor) / max(1, full - floor)
-        return zip(natural, minimum).map { natural, minimum in minimum + (natural - minimum) * ratio }
-    }
-
 }
 
 /// Internal footnote destinations stay in the native conversation scroll view.
