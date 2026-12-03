@@ -33,7 +33,7 @@ private final class ReportReplayPanel: NSPanel {
     static func capture(foreground: ReadingReplayForeground) async throws {
         try prepareIsolatedNativeReplay()
         let args = CommandLine.arguments
-        guard args.count == 6 || (args.count == 9 && args[5] == "report-switch"),
+        guard args.count >= 6, args.count == (args[5] == "report-switch" ? 9 : 6),
               let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
             throw PluginContractError("Expected an isolated profile, Report, Thread and completed execution")
         }
