@@ -216,7 +216,7 @@ func mokuObjectSchema(properties map[string]any, required ...string) map[string]
 
 // ToolSchemas returns protocol descriptions; the coordinator assigns Execute
 // functions by Name so no lifecycle authority is retained in the schema layer.
-func ToolSchemas(description ThreadCreationDescription) []plugin.ToolBinding {
+func ToolSchemas(description ThreadCreationDescription, usageHarnessIDs []string) []plugin.ToolBinding {
 	idSchema := map[string]any{"type": "string", "minLength": 1, "maxLength": 128, "pattern": `^[^\s\u0000]+$`}
 	// No pattern on free text, for the reason documented on promptSchema.
 	textSchema := map[string]any{"type": "string", "minLength": 1, "maxLength": ToolInputMaxCharacters}
@@ -238,6 +238,11 @@ func ToolSchemas(description ThreadCreationDescription) []plugin.ToolBinding {
 		"cursor":           map[string]any{"type": "string", "minLength": 1, "maxLength": 2048, "description": "Opaque nextCursor; preserve all query filters. Omit to refresh."},
 	}, "query")))
 	add("list_threads", "Discover a page of unarchived Agent Thread identities and task states, most recently updated first. Filter by tags and statuses (both groups must match) and follow nextCursor until null; count is this page and total is all matches. waiting-for-background means the latest execution completed but background work is still running. Pages read live state. Do not repeatedly refresh to report progress or decide whether delegated work is ready for review, validation, completion, or delivery; terminal events arrive automatically. Use get_thread_status for needed workspace and execution details, or ask_thread for a specific content question.", ThreadListInputSchema())
+	if len(usageHarnessIDs) > 0 {
+		add("read_account_usage", "When the user asks about an agent's current account quota or reset time, read its signed-in account now. Use agy for Antigravity. Report the remaining percentages and reset times for the named quota groups. If the reading is unavailable, explain that the current quota is unknown.", mokuRaw(mokuObjectSchema(map[string]any{
+			"harnessId": map[string]any{"type": "string", "enum": usageHarnessIDs},
+		}, "harnessId")))
+	}
 	if len(description.TargetHarnessIDs) > 0 {
 		add("create_thread", "Create a normal Agent Thread using native Harness settings and dispatch its first task. "+managedWorktreePromptGuidance+" Only prompt, target, cwd, worktree and worktreeName are accepted. target contains exactly one Harness key whose value is that Harness's explicit native settings. worktreeName is only valid with worktree:true and names the managed worktree directory; Unicode letters/digits are kept, other characters become '-', it is capped at 48 runes, collisions get numeric then random suffixes, and a blank value keeps the generated name. The result reports worktreeName, worktreeNameAdjusted and notice when the effective name differs. Do not send title or name: titles are generated automatically. "+threadCreationWorktreeGuidance+" Omit cwd with worktree:false for a unique temporary workspace. Returns workspace.cwd and, for a Git worktree, workspace.worktreeCwd; use worktreeCwd when present as the execution directory. Returns a hint about automatic execution terminal notifications. "+dispatchReplyGuidance+" If only delegated work remains, end your turn and wait for the terminal event. Do not query repeatedly for progress reports or readiness for review, validation, completion, or delivery.", description.InputSchema)
 	}
