@@ -70,7 +70,7 @@ func observeCatalogWrite(home, version, writer, phase string, valid bool) ([3]in
 	probes := 0
 	for i := range observed {
 		time.Sleep(time.Second) // Virtual time separates the write, probe start and publication.
-		hint := matchingNativeCatalogWrite(home, "codex-cli "+version)
+		hint := matchingNativeCatalogStamp(home, "codex-cli "+version).modifiedAt
 		value, err := cache.GetFreshAfter(context.Background(), "settings", false, 5*time.Minute, time.Minute, hint,
 			func(context.Context) (int, error) {
 				probes++

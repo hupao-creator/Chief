@@ -168,9 +168,11 @@ Settings directory, execution-default capture and auto-review capability reads
 share one bounded catalog acquisition. Configuration, model list, Computer Use
 and version facts are read concurrently from the same native process; default
 capture uses that same server. Auto-review reuses that configuration,
-while live admission still checks the owning execution session. The launch's
-already observed version is reused. Standalone successful version probes cache
-by binary metadata/environment for five minutes and drain their own subprocess.
+and a settings decision validates its model and reviewer from that observation.
+A later operation that needs native facts checks its source and cache freshness.
+Live admission checks the owning execution session. The launch's
+already observed version is reused. Standalone version probes drain their subprocess and reuse successful results
+for the same executable and environment fingerprint while the entry is retained.
 
 Codex can report an explicit null `approvals_reviewer` on a new native profile.
 This leaves the reviewer unset. Chief checks the native CLI version and the
@@ -202,7 +204,13 @@ No credential snapshot is written to disk.
 For settings and execution defaults, a newer write to `models_cache.json` for the
 selected Codex client version expires a completed observation early. This lets
 the next catalog acquisition recover from a bundled fallback after the native
-cache is refreshed. A write from a different client version leaves the cached
+cache is refreshed. If the compatible cache's model array changes during a strict read,
+Chief discards that result and obtains a fresh native enumeration. A second
+change rejects the observation. A rewrite of identical model bytes leaves the
+in-flight observation valid and still expires it for the next independent read.
+Strict readers also verify their captured source before consuming a cached
+result or a probe supplied by another reader.
+A write from a different client version leaves the cached
 observation's ordinary lifetime in effect. The file supplies only a freshness
 hint. A fresh app-server still enumerates under its captured configuration and
 account, and the returned list alone supplies model choices and capabilities.
@@ -215,6 +223,19 @@ client version, malformed timestamp or older write preserves the first result.
 Virtual time distinguishes probe start from publication. The property exercises
 the native stamp reader and shared discovery cache with a counted probe. Real
 account enumeration and Settings refresh interactions require separate evidence.
+
+The [model cache content property](native_catalog_content_property_test.go)
+checks compatible private files whose timestamps, outer metadata, model IDs and
+advertised capabilities change. The comparison covers the encoded model array.
+The [strict reader property](strict_catalog_readers_property_test.go) exercises
+cold acquisitions, cache hits and in-flight results against a local native peer.
+It checks settled and repeatedly changing sources plus the origin of cached models.
+
+The [settings observation property](settings_observation_property_test.go)
+exercises Thread resolution, permission edits, initial capture and pinned
+validation with a shared in-flight catalog read. With a stable source it counts source reads
+and which operations require the model, configuration or reviewer facts when
+those facts fail or forbid the reviewer.
 
 No settings-performance replay for this Harness is configured in this source tree.
 

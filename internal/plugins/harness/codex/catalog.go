@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -19,12 +20,15 @@ type CatalogTransport interface {
 }
 type CatalogFactory func(context.Context, string, string) (*AppServer, error)
 type catalogSource struct {
-	factory        CatalogFactory
-	identity       string
-	current        func(context.Context) (string, error)
-	cacheUpdatedAt time.Time
+	factory      CatalogFactory
+	identity     string
+	current      func(context.Context) (string, error)
+	cacheStamp   nativeCatalogStamp
+	currentCache func() nativeCatalogStamp
 }
 type catalogEntry struct {
+	cacheModels        nativeModelDigest
+	started            time.Time
 	nativeAccount      bool
 	sourceProof        plugin.CatalogSourceEvidence
 	identity           string
@@ -80,7 +84,42 @@ func (c *Catalog) LoadPresentation(ctx context.Context, cwd, configured string, 
 // The probe is shared, but cancellation belongs to each reader. A cancelled
 // settings panel cannot abort another reader's model admission check.
 var errIncompleteCatalog = errors.New("native catalog is incomplete")
-var errCatalogSourceChanged = errors.New("Codex native configuration changed during discovery")
+var errCatalogSourceChanged = errors.New("Codex native catalog source changed during discovery")
+var errCatalogModelsChanged = fmt.Errorf("%w: cached model inventory changed", errCatalogSourceChanged)
+
+func (s catalogSource) verify(ctx context.Context, entry catalogEntry) error {
+	if s.current == nil {
+		return nil
+	}
+	current, err := s.current(ctx)
+	if err != nil {
+		return err
+	}
+	var changed error
+	switch {
+	case current != s.identity:
+		changed = errCatalogSourceChanged
+	case s.currentCache != nil:
+		latest := s.currentCache()
+		if latest.modifiedAt.IsZero() || (latest.models == s.cacheStamp.models && latest.models == entry.cacheModels) {
+			return nil
+		}
+		// Newer file times already invalidate this observation in GetFreshAfter.
+		// A preserved or older time needs an explicit same-key refresh.
+		changed = errCatalogSourceChanged
+		if !latest.modifiedAt.After(entry.started) {
+			changed = errCatalogModelsChanged
+		}
+	default:
+		return nil
+	}
+	// A partial result belongs to the old source too. Preserve its native
+	// failures without turning those failures into permission to retry.
+	if failed := errors.Join(entry.modelsError, entry.configurationError, entry.autoReviewError); failed != nil {
+		return fmt.Errorf("Codex native catalog source changed during failed discovery: %w", failed)
+	}
+	return changed
+}
 
 func (c *Catalog) observe(ctx context.Context, cwd, configured string, refresh, routing bool) (entry catalogEntry, err error) {
 	// A native read can initialize credentials. The old process has drained
@@ -94,9 +133,9 @@ func (c *Catalog) observe(ctx context.Context, cwd, configured string, refresh, 
 		if !errors.Is(err, errCatalogSourceChanged) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return entry, err
 		}
-		// The changed identity selects a new key. Join/reuse another reader's
-		// replacement instead of superseding it with another explicit refresh.
-		refresh = false
+		// Identity changes get a new key. An observed content change must
+		// replace the old same-key inventory even if the file time was preserved.
+		refresh = errors.Is(err, errCatalogModelsChanged)
 	}
 	return entry, err
 }
@@ -106,36 +145,24 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 		return catalogEntry{}, err
 	}
 	key := codexClientName + "\x00" + configured + "\x00" + cwd
-	identity := ""
-	factory := c.factory
-	var currentSource func(context.Context) (string, error)
-	var cacheUpdatedAt time.Time
+	source := catalogSource{factory: c.factory}
 	if c.source != nil {
-		source, err := c.source(ctx, cwd, configured, routing)
+		var err error
+		source, err = c.source(ctx, cwd, configured, routing)
 		if err != nil {
 			return catalogEntry{}, err
 		}
-		factory, identity, currentSource = source.factory, source.identity, source.current
-		cacheUpdatedAt = source.cacheUpdatedAt
-		key += "\x00" + identity
+		key += "\x00" + source.identity
 	}
+	var verifiedForReader atomic.Bool
 	probe := func(shared context.Context) (catalogEntry, error) {
-		value, err := c.probe(shared, cwd, configured, factory, routing)
-		if err == nil && currentSource != nil {
-			current, sourceErr := currentSource(shared)
-			if sourceErr != nil {
-				return catalogEntry{}, sourceErr
-			}
-			if current != identity {
-				// Partial facts also belong to the old source. Preserve native
-				// failures without turning them into permission to retry.
-				if failed := errors.Join(value.modelsError, value.configurationError, value.autoReviewError); failed != nil {
-					return catalogEntry{}, fmt.Errorf("Codex native configuration changed during failed discovery: %w", failed)
-				}
-				return catalogEntry{}, errCatalogSourceChanged
-			}
-		}
+		value, err := c.probe(shared, cwd, configured, source.factory, routing)
 		if err == nil {
+			value.cacheModels = source.cacheStamp.models
+			if err := source.verify(shared, value); err != nil {
+				return catalogEntry{}, err
+			}
+			verifiedForReader.Store(true)
 			if value.modelsError != nil {
 				err = errIncompleteCatalog
 				if routing {
@@ -155,7 +182,7 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 		// probes retain the last same-configuration inventory in this cache.
 		entry, err = c.routingReads.GetStale(ctx, key, 5*time.Minute, 60*time.Second, probe)
 	} else {
-		entry, err = c.reads.GetFreshAfter(ctx, key, refresh, 5*time.Minute, 60*time.Second, cacheUpdatedAt, probe)
+		entry, err = c.reads.GetFreshAfter(ctx, key, refresh, 5*time.Minute, 60*time.Second, source.cacheStamp.modifiedAt, probe)
 	}
 	if routing && err == nil && c.routingReads.RefreshFailed(key) {
 		entry.sourceProof.Basis += "; last refresh failed, retaining an earlier native snapshot"
@@ -164,6 +191,13 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 	// earn the successful cache TTL or turn a failed defaults read into success.
 	if !routing && errors.Is(err, errIncompleteCatalog) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 		err = nil
+	}
+	// A cache hit or a joined probe did not verify this reader's captured
+	// source. Recheck it before serving the strict projection.
+	if !routing && err == nil && !verifiedForReader.Load() {
+		if err := source.verify(ctx, entry); err != nil {
+			return catalogEntry{}, err
+		}
 	}
 	return entry, err
 }
@@ -177,7 +211,7 @@ func (c *Catalog) probe(ctx context.Context, cwd, configured string, factory Cat
 		return catalogEntry{}, err
 	}
 	defer func() { err = errors.Join(err, discovery.Cleanup(server.Close())) }()
-	entry = catalogEntry{sourceProof: codexCatalogSource, models: []Map{}, cli: Map{"available": true, "executable": server.launch.Executable}}
+	entry = catalogEntry{started: started, sourceProof: codexCatalogSource, models: []Map{}, cli: Map{"available": true, "executable": server.launch.Executable}}
 	metadataCtx := ctx
 	if routing {
 		var cancel context.CancelFunc
@@ -241,23 +275,6 @@ func (c *Catalog) probe(ctx context.Context, cwd, configured string, factory Cat
 		entry.sourceProof.Basis += "; auto-review enrichment failed; native model inventory retained"
 	}
 	return entry, nil
-}
-func (c *Catalog) LoadExecutionDefaults(ctx context.Context, cwd, configured string) (Map, error) {
-	entry, err := c.observe(ctx, cwd, configured, false, false)
-	if err != nil {
-		return nil, err
-	}
-	if err := errors.Join(entry.configurationError, entry.modelsError); err != nil {
-		return nil, err
-	}
-	return Map{"configuration": csCopy(entry.configuration), "models": csCopy(entry.models)}, nil
-}
-func (c *Catalog) ProbeAutoReview(ctx context.Context, cwd, configured string) (bool, error) {
-	entry, err := c.observe(ctx, cwd, configured, false, false)
-	if err != nil {
-		return false, err
-	}
-	return entry.autoReview, errors.Join(entry.configurationError, entry.autoReviewError)
 }
 
 func ListModels(ctx context.Context, transport CatalogTransport) ([]Map, error) {
