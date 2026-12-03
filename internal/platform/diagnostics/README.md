@@ -53,7 +53,7 @@ package.
 | [Workspaces](../../services/workspaces/manager.go) · [Attachments](../../services/attachments/repository.go) · [Dispatch configuration](../../services/dispatchconfig/configuration.go) | Prepare or retain calls hide Git worktree proofs/rollback, attachment staging/ownership and versioned provider acquisition. Dependencies are Git, the profile filesystem and Store respectively. | Worktree validation/rollback, file staging/retention and publication/fallback. |
 | [Application Host](../../hosts/applicationhost/operations.go) · [Background Runner](../../plugins/applications/background/runner.go) · [Report](../../plugins/applications/report/domain.go) · [Tag](../../core/runtime/tags.go) · [Git](../../plugins/applications/git/monitor.go) | Domain commands and background behaviors hide scoped capability checks, transaction receipts, batch recovery, references or tag effects. Git owns bounded external process reconciliation. | Traced domain commands, batch attempts and their persisted retry or settlement outcomes, Tag mutation, and Git polling failure transitions. |
 | [Context Host](../../hosts/contexthost/collect.go) · [Artificial Analysis](../../plugins/contexts/artificialanalysis/source.go) · [Discovery](../discovery/cache.go) | Collection and cache reads hide contribution policy, timeout/fallback, bounded coalescing and stale publications. Artificial Analysis is an external evaluation data source. | Collection/fallback, traced acquisition and actual discovery probe results. |
-| [ChiefCore client](../../../app/macos/Sources/Core/RuntimeClient.swift) · [Composer](../../../app/macos/Sources/Shared/PluginUI/Composer/NativeComposerDraft.swift) · [Settings](../../../app/macos/Sources/Host/Settings/NativeSettingsDraft.swift) · [Onboarding](../../../app/macos/Sources/Host/Onboarding/NativeOnboardingState.swift) | The app owns profile connection, offline reconciliation, durable draft handoff, save conflict/rebase and first-run admission. Calls cross to Go through authenticated local transport. | Connection/stream, command delivery and settlement, draft handling, save and setup transitions. |
+| [ChiefCore client](../../../app/macos/Sources/Core/RuntimeClient.swift) · [Composer](../../../app/macos/Sources/Shared/PluginUI/Composer/NativeComposerDraft.swift) · [Settings](../../../app/macos/Sources/Host/Settings/NativeSettingsDraft.swift) · [Onboarding](../../../app/macos/Sources/Host/Onboarding/NativeOnboardingState.swift) | The app owns profile connection, offline reconciliation, durable draft handoff, save conflict/rebase and first-run admission. Calls cross to Go through authenticated local transport. | Connection and command settlement, reading subscription recovery, draft handling, save and setup transitions. |
 | [Overview](../../../app/macos/Sources/Host/Overview/NativeOverviewCanvas.swift) · [Reader](../../../app/macos/Sources/Host/HarnessHost/NativeHarnessThreadSurface.swift) · [Report](../../../app/macos/Sources/Plugins/Applications/Report/NativeReportApplication.swift) · [Browser](../../../app/macos/Sources/Plugins/Sidecards/Browser/BrowserWebSession.swift) | Native layout, reader resources and WebKit navigation each hide state ownership beyond their initiating action. Harness reader plugins translate their own state into the shared UI. | Scene geometry admission/errors, reader binding and subscription failure, Report reference failures, browser navigation outcomes. |
 | [ChiefVoice](../../../app/macos/Sources/Voice/GlobalVoiceSession.swift) · [Codex voice relay](../../plugins/harness/codex/voice/relay.go) | Start, stop and mute hide permission, media leases, signaling and native V3 session handling. LiveKit WebRTC and the native Codex service sit at the media/provider boundary. | Call/media transitions, relay admission, skipped stalled transcription, handoff admission and destination failure. |
 
@@ -78,7 +78,7 @@ because they own cancellation, cleanup and resource limits. Diagnostic ownership
 sits with the features that call them and can distinguish a user operation
 from recurring maintenance.
 
-## Local verification
+## Following a failure
 
 For a launch that times out before the window is ready, filter for
 `workspace.startup` in the native category. The startup trace covers profile
@@ -89,8 +89,24 @@ digest. A `received` event followed by `invalid_request` or
 `request_too_large` without `invoking` locates the rejection before the Host
 ran the command.
 
-Run the [command diagnostics replay](../../../tools/e2e/README.md#development-command-diagnostics)
-on macOS to exercise a packaged Runtime and its standalone control. A separate headless
+For a blank or stalled reading surface, start with `runtime.content` in the
+native category. Filter on its trace digest to follow the resubscription
+attempts and the Runtime's content publication errors. Reusing a live
+subscription keeps its trace. The [content client](../../../app/macos/Sources/Core/README.md)
+lists the timeout, recovery and terminal phases.
+
+An exit can involve two native processes. The workspace reports failures under
+`workspace.quit`. The cleanup helper uses `workspace.exit_helper` and its own
+process ID and trace. Filter both operations when inspecting a quit.
+
+```sh
+/usr/bin/log show --last 15m --style compact --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND (eventMessage BEGINSWITH "workspace.quit " OR eventMessage BEGINSWITH "workspace.exit_helper ")'
+```
+
+## Local verification
+
+Run the [command and exit diagnostics replay](../../../tools/e2e/README.md#development-command-diagnostics)
+on macOS to exercise the packaged Runtime, its standalone control and the native cleanup helper. A separate headless
 check can use an isolated Runtime profile and a Swift client linked against
 ChiefCore. Match native and Runtime trace digests for a request and verify
 that the log contains only the documented event fields. Check channel gating

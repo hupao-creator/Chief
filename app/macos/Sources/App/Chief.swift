@@ -300,6 +300,7 @@ final class WorkspaceSession {
                 rejectQuitForSettings(RuntimeError("SETTINGS_UNSAVED", "Saving settings timed out."))
                 return
             }
+            DevDiagnostics.event("workspace.quit", "cleanup_deadline_reached", trace: exitCleanup?.diagnosticTrace)
             finishQuit()
         }
         task = Task {
@@ -316,7 +317,9 @@ final class WorkspaceSession {
             do {
                 try await model?.stop()
                 exitCleanup?.disarm()
-            } catch {}
+            } catch {
+                DevDiagnostics.event("workspace.quit", "stop_failed", trace: exitCleanup?.diagnosticTrace)
+            }
             finishQuit()
         }
     }

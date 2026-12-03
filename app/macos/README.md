@@ -299,6 +299,17 @@ Once exit is accepted, ordinary exit admits the Runtime helper through atexit.
 A separate 750ms background deadline forces exit if helper launch or exit handlers
 block. A second Quit uses the same bounded exit path.
 
+Development diagnostics group `workspace.quit` events on the app's exit trace.
+`discovery_failed` marks a failed read of the owner's epoch.
+`stop_failed` marks a failed workspace stop, `cleanup_deadline_reached` marks
+expiry of the app's three-second Quit budget after Settings, and
+`helper_launch_failed` means the app could not start its cleanup helper.
+The helper runs under its own trace. Its terminal `workspace.exit_helper`
+event distinguishes a profile lease failure or maintenance timeout
+(`lease_failed`, `lease_timed_out`) from a cooperative stop failure or owner
+wait timeout (`stop_failed`, `stop_timed_out`). Normal returns, including
+finding no owner or preserving a replacement owner, are silent.
+
 Before Runtime teardown, Quit flushes pending valid Settings edits. Invalid or
 failed saves expose an explicit continue-editing or quit-without-saving choice.
 The workspace lays out in window points. View menu zoom commands target focused

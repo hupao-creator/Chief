@@ -32,6 +32,11 @@ failure label. An invalid untraced read must emit a single failure with a fresh
 trace. A successful untraced poll, an unauthorized request, an unknown
 route and the standalone process must leave no command events. Output identifies
 the package revision, executable and collector hashes, and observed phases.
+
+The same replay starts the packaged native exit helper with a stale epoch and
+checks that the live Runtime still serves reads. Separate invocations use an
+unusable profile directory and invalid discovery metadata. Their failure phases
+are checked in the native category by helper PID.
 [Development diagnostics](../../internal/platform/diagnostics/README.md)
 
 ## Antigravity task dispatch

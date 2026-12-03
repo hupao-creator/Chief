@@ -4,7 +4,8 @@ struct ContentResource {
     let instanceID = UUID()
     let threadID: JSONText
     let scope: RuntimeContentScope
-    var diagnosticTrace = DevDiagnostics.trace
+    // The Runtime binds this trace when it accepts the wire subscription.
+    let diagnosticTrace = DevDiagnostics.trace ?? DevDiagnostics.makeTrace()
     var wireID: String?
     var acknowledged = false
     var retentionID: UUID?
@@ -13,6 +14,7 @@ struct ContentResource {
     var failure: String?
     var recoveries = 0
     var isRecovering = false
+    var awaitingRecoverySnapshot = false
     var timer: Task<Void, Never>?
 }
 
@@ -39,7 +41,6 @@ extension RuntimeClient {
                 cached.revision != nil && cached.acknowledged && cached.wireID != nil && !cached.isRecovering
         }), var cached = takeIdleContent(id) {
             cached.retentionID = nil
-            cached.diagnosticTrace = DevDiagnostics.trace
             contentResources[subscriptionId] = cached
             emit(.threadContent(subscriptionId: subscriptionId, state: cached.value.map(RuntimeContentState.ready) ?? .loading))
             if let wire = previous?.wireID { await releaseWireContent(wire) }
@@ -101,12 +102,13 @@ extension RuntimeClient {
 
     public func retryThreadContent(_ subscriptionId: String) async throws {
         try assertOpen()
-        guard contentResources[subscriptionId] != nil, idleContentCosts[subscriptionId] == nil else { throw RuntimeError("CONTENT_UNAVAILABLE", "Content surface has been released") }
+        guard let resource = contentResources[subscriptionId], idleContentCosts[subscriptionId] == nil else { throw RuntimeError("CONTENT_UNAVAILABLE", "Content surface has been released") }
+        DevDiagnostics.event("runtime.content", "retry_requested", trace: resource.diagnosticTrace)
         contentResources[subscriptionId]?.recoveries = 0
         try await beginContent(subscriptionId)
     }
 
-    func beginContent(_ id: String) async throws {
+    func beginContent(_ id: String, resnapshot: Bool = false) async throws {
         if idleContentCosts[id] != nil { await evictIdleContent(id); return }
         guard var resource = contentResources[id], clientID != nil else { return }
         resource.timer?.cancel()
@@ -117,11 +119,13 @@ extension RuntimeClient {
         resource.wireID = wire; resource.revision = nil; resource.failure = nil; resource.acknowledged = false
         resource.value = nil
         resource.isRecovering = false
+        // An old-wire event can reset the retry budget while an automatic add is queued.
+        resource.awaitingRecoverySnapshot = resnapshot
         resource.timer = Task {
             do {
                 try await Task.sleep(for: .seconds(30))
                 if self.contentResources[id]?.wireID == wire {
-                    await self.failContent(id, message: "Reading thread content timed out")
+                    await self.failContent(id, phase: "snapshot_timed_out", message: "Reading thread content timed out")
                 }
             } catch { }
         }
@@ -129,6 +133,9 @@ extension RuntimeClient {
         emit(.threadContent(subscriptionId: id, state: resource.value.map(RuntimeContentState.ready) ?? .loading))
         if let oldWire { await releaseWireContent(oldWire) }
         guard contentResources[id]?.wireID == wire else { return }
+        if resnapshot {
+            DevDiagnostics.event("runtime.content", "resnapshot_requested", trace: resource.diagnosticTrace)
+        }
         do {
             _ = try await DevDiagnostics.$trace.withValue(resource.diagnosticTrace) {
                 try await sessionPost("/thread-content/subscription", fields: [
@@ -139,7 +146,7 @@ extension RuntimeClient {
             // A close/replacement can beat acknowledgement; revoke the accepted add again.
             if contentResources[id]?.wireID != wire { await releaseWireContent(wire) }
         } catch {
-            if contentResources[id]?.wireID == wire { await failContent(id, message: error.localizedDescription) }
+            if contentResources[id]?.wireID == wire { await failContent(id, phase: "request_failed", message: error.localizedDescription) }
             throw error
         }
     }
@@ -166,10 +173,14 @@ extension RuntimeClient {
         switch type {
         case "error":
             guard let message = event["message"]?.stringValue else { throw RuntimeError("INVALID_EVENT", "Content error has no message") }
-            await failContent(id, message: message)
+            await failContent(id, phase: "remote_error", message: message)
         case "snapshot":
             guard let revision = event["revision"]?.intValue, (0...RuntimeProtocol.maximumSafeInteger).contains(revision), let value = event["value"] else {
                 await recoverContent(id); return
+            }
+            if resource.awaitingRecoverySnapshot {
+                resource.awaitingRecoverySnapshot = false
+                DevDiagnostics.event("runtime.content", "resnapshot_received", trace: resource.diagnosticTrace)
             }
             resource.timer?.cancel(); resource.timer = nil
             resource.value = value; resource.revision = revision; resource.failure = nil
@@ -204,20 +215,21 @@ extension RuntimeClient {
         guard contentResources[id] != nil, contentResources[id]?.isRecovering == false else { return }
         contentResources[id]?.isRecovering = true
         contentResources[id]?.recoveries += 1
-        if contentResources[id]!.recoveries > 3 { await failContent(id, message: "Thread content revisions are inconsistent; retry this surface") }
-        else {
+        if contentResources[id]!.recoveries > 3 {
+            await failContent(id, phase: "recovery_exhausted", message: "Thread content revisions are inconsistent; retry this surface")
+        } else {
             // Do not block the event reader on hydration requests: snapshots share this stream.
             let wire = contentResources[id]?.wireID
             Task {
                 guard self.contentResources[id]?.wireID == wire else { return }
-                try? await self.beginContent(id)
+                try? await self.beginContent(id, resnapshot: true)
             }
         }
     }
-    private func failContent(_ id: String, message: String) async {
+    private func failContent(_ id: String, phase: StaticString, message: String) async {
         if idleContentCosts[id] != nil { await evictIdleContent(id); return }
         guard var resource = contentResources[id] else { return }
-        DevDiagnostics.event("runtime.content", "subscription_failed", trace: resource.diagnosticTrace)
+        DevDiagnostics.event("runtime.content", phase, trace: resource.diagnosticTrace)
         let wire = resource.wireID
         resource.timer?.cancel(); resource.timer = nil; resource.wireID = nil
         resource.value = nil; resource.revision = nil; resource.failure = message
