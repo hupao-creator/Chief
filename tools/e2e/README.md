@@ -13,6 +13,24 @@ content reads establish prerequisites and independent result evidence. Runtime
 invariants belong to PBT. Benchmarks own general UX timing, resource use and
 visual-performance measurements.
 
+## Codex isolated plugin cache
+
+On macOS, run the installed native Codex executable against a local Git
+marketplace with networking denied. Supply the native binary path. The replay
+creates its own homes and uses the shared host lease.
+
+```sh
+python3 tools/e2e/codex-plugin-cache/run.py /absolute/path/to/codex
+```
+
+An ordinary app-server must fetch the fixture checkout. The production isolated
+launch must report the plugin feature disabled and leave a fresh thread home
+without a checkout. Reopening the home with an existing checkout and a saved
+history marker must preserve both. The replay observes each fixed isolated
+launch for eight seconds and checks its Git trace after server closure.
+It opens no model turns.
+[Launch contract](../../internal/plugins/harness/codex/README.md#settings-tools-and-execution)
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)

@@ -76,6 +76,12 @@ preservation are implemented responsibilities of that read owner.
 
 Resume supplies tool definitions again while preserving native history in the same home. Tool schema changes do not themselves discard compacted context. Ordinary/extend modes share a home; exclusive mode uses isolated configuration. User-global Codex configuration is not rewritten.
 
+Exclusive app-servers disable the native plugin feature at process launch. Native
+startup can synchronize the curated marketplace before thread configuration is
+applied. A new isolated thread home therefore needs no curated plugin checkout.
+Reopening an existing home preserves native history and any retained checkout.
+[Native startup replay](../../../../tools/e2e/README.md#codex-isolated-plugin-cache)
+
 Exclusive sessions do not copy `auth.json` or own refresh tokens.
 [isolated_auth.go](isolated_auth.go) reads the source native account through
 `getAuthStatus` in a fresh source app-server, preserving native file/keychain
