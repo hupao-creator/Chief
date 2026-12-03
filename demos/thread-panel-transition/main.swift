@@ -63,7 +63,7 @@ struct DemoThread: Identifiable {
         source = frame
         if productionMode { identityVisit = identityRegistry.capture(thread.id) }
         selected = thread
-        sidecards = DemoSidecards(thread: thread, onBack: { [weak self] in self?.close() })
+        sidecards = DemoSidecards(thread: thread)
         // The proposal opens at full width so its toolbar can demonstrate
         // each card from a folded workspace, even with an active fixture.
         if !productionMode { sidecards?.choose(nil) }
@@ -184,7 +184,7 @@ private struct PanelDemo: View {
             let thread = state.threads.first { $0.id == item.id }!
             Button { state.open(thread) } label: {
                 HarnessThreadCard(identity: .init(title: thread.id,
-                harness: .init(brandKey: "codex", label: "Codex", logoSource: state.harness.logoSource),
+                harness: .init(label: "Codex", logoSource: state.harness.logoSource),
                 model: "GPT-6", effort: "High", excerpt: thread.excerpt),
                 presentation: state.presentation, emoji: thread.emoji, harnessLogo: state.harness.logo(size: 12))
                 .environment(\.nativeThreadIdentityKey, thread.id)

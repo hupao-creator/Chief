@@ -8,9 +8,7 @@ import (
 	"errors"
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
-	"io"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -121,109 +119,6 @@ func (a *Adapter) Fork(ctx context.Context, input plugin.ForkRequest) (plugin.Fo
 	raw, err := json.Marshal(state)
 	return plugin.ForkResult{SessionState: raw, Settings: input.Source.Settings, MetadataState: input.Source.MetadataState}, err
 }
-func (a *Adapter) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, error) {
-	env, err := inheritedEnvironment(ctx, a.host)
-	if err != nil {
-		return nil, err
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, err
-	}
-	directory := env["PI_CODING_AGENT_DIR"]
-	if directory == "" {
-		directory = filepath.Join(home, ".pi", "agent")
-	}
-	directory, err = filepath.Abs(directory)
-	if err != nil {
-		return nil, err
-	}
-	settings, err := readObject(filepath.Join(directory, "settings.json"))
-	if err != nil {
-		return nil, err
-	}
-	configured := env["PI_CODING_AGENT_SESSION_DIR"]
-	if configured == "" {
-		configured, _ = settings["sessionDir"].(string)
-	}
-	roots := []string{filepath.Join(directory, "sessions")}
-	if configured != "" {
-		if configured == "~" || strings.HasPrefix(configured, "~/") {
-			configured = home + strings.TrimPrefix(configured, "~")
-		}
-		configured, err = filepath.Abs(configured)
-		if err != nil {
-			return nil, err
-		}
-		if configured != roots[0] {
-			roots = append(roots, configured)
-		}
-	}
-	directories := []string{}
-	seen := map[string]bool{}
-	for _, root := range roots {
-		err = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if walkErr != nil {
-				if errors.Is(walkErr, os.ErrNotExist) || errors.Is(walkErr, os.ErrPermission) {
-					return nil
-				}
-				return walkErr
-			}
-			relative, _ := filepath.Rel(root, path)
-			depth := strings.Count(relative, string(filepath.Separator))
-			if entry.IsDir() {
-				if depth >= 1 && relative != "." {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(entry.Name(), ".jsonl") {
-				return nil
-			}
-			file, err := os.Open(path)
-			if err != nil {
-				return nil
-			}
-			defer file.Close()
-			var header struct {
-				Type string `json:"type"`
-				Cwd  string `json:"cwd"`
-			}
-			decoder := json.NewDecoder(io.LimitReader(file, 1024*1024))
-			err = decoder.Decode(&header)
-			if err == nil && header.Type == "session" && filepath.IsAbs(header.Cwd) && !seen[header.Cwd] {
-				if info, statErr := os.Stat(header.Cwd); statErr == nil && info.IsDir() {
-					directories = append(directories, header.Cwd)
-					seen[header.Cwd] = true
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return directories, nil
-}
-
-func (a *Adapter) ModelCatalog(ctx context.Context, input plugin.SettingsRequest) (json.RawMessage, error) {
-	raw, err := a.settings.DefaultThread(input.Settings)
-	if err != nil {
-		return nil, err
-	}
-	settings, err := normalizeThread(raw)
-	if err != nil {
-		return nil, err
-	}
-	observed, err := a.settings.observe(ctx, settings, input.Cwd, true, false)
-	if err != nil {
-		return nil, err
-	}
-	return catalogReferences(observed)
-}
 func catalogReferences(observed observation) (json.RawMessage, error) {
 	models := []model.Object{}
 	if observed.State.Model != nil {
@@ -242,5 +137,3 @@ var _ plugin.Harness = (*Adapter)(nil)
 var _ plugin.Forker = (*Adapter)(nil)
 var _ plugin.PromptCompleter = (*Adapter)(nil)
 var _ plugin.AvailabilityProbe = (*Adapter)(nil)
-var _ plugin.WorkspaceDiscoverer = (*Adapter)(nil)
-var _ plugin.ModelCatalogSource = (*Adapter)(nil)

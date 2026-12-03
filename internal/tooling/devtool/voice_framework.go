@@ -35,7 +35,7 @@ func alphaVoiceConstraint(ctx context.Context, staging, framework string) (strin
 
 func stageVoiceFramework(ctx context.Context, repo, frameworks, resources string) (string, error) {
 	artifact := filepath.Join(repo, "app/macos/.build/artifacts/webrtc-xcframework/LiveKitWebRTC/LiveKitWebRTC.xcframework")
-	out, err := run(ctx, repo, nil, "/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(artifact, "Info.plist"))
+	out, err := run(ctx, repo, "/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(artifact, "Info.plist"))
 	if err != nil {
 		return "", err
 	}
@@ -69,19 +69,19 @@ func stageVoiceFramework(ctx context.Context, repo, frameworks, resources string
 		return "", err
 	}
 	destination := filepath.Join(frameworks, voiceFrameworkName)
-	if _, err = run(ctx, repo, nil, "/usr/bin/ditto", source, destination); err != nil {
+	if _, err = run(ctx, repo, "/usr/bin/ditto", source, destination); err != nil {
 		return "", err
 	}
 	binary, err := filepath.EvalSymlinks(filepath.Join(destination, "LiveKitWebRTC"))
 	if err != nil {
 		return "", err
 	}
-	out, err = run(ctx, repo, nil, "/usr/bin/lipo", "-archs", binary)
+	out, err = run(ctx, repo, "/usr/bin/lipo", "-archs", binary)
 	if err != nil {
 		return "", err
 	}
 	if strings.TrimSpace(out) != "arm64" {
-		if _, err = run(ctx, repo, nil, "/usr/bin/lipo", binary, "-thin", "arm64", "-output", binary+".arm64"); err != nil {
+		if _, err = run(ctx, repo, "/usr/bin/lipo", binary, "-thin", "arm64", "-output", binary+".arm64"); err != nil {
 			return "", err
 		}
 		if err = os.Rename(binary+".arm64", binary); err != nil {

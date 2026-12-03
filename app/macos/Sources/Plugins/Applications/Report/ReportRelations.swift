@@ -2,7 +2,7 @@ import Foundation
 import ChiefCore
 import ChiefPluginAPI
 
-struct NativeReportExecutionFacts: Hashable, Sendable {
+struct NativeReportExecutionFacts: Sendable {
     let id: JSONText
     let status: PublicExecution.Status
     let startedAt: Double
@@ -22,16 +22,12 @@ struct NativeReportExecutionFacts: Hashable, Sendable {
     }
 }
 
-struct NativeReportRelation: Hashable, Sendable {
+struct NativeReportRelation: Sendable {
     let reference: ApplicationExecutionRef
-    let threadTitle: JSONText?
     let current: NativeReportExecutionFacts?
     let execution: NativeReportExecutionFacts?
     let backgroundRunning: Bool
-    let archived: Bool
-    let unavailable: String
     let bindingCount: Int
-    var historical: Bool { current.map { $0.id != reference.executionID } ?? false }
     var openingExecution: ApplicationExecutionRef? {
         current.map { .init(thread: reference.thread, executionID: $0.id) }
     }
@@ -54,15 +50,15 @@ struct NativeReportRelation: Hashable, Sendable {
         let thread = try NativeApplicationRecord(ref.require("thread"), path: "reference thread", keys: ["typeId", "threadId"])
         guard try thread.text("typeId") == "agent" else { throw PluginContractError("Expected ordinary Thread") }
         reference = try .init(thread: .init(threadID: thread.identifier("threadId"), typeID: "agent"), executionID: ref.identifier("executionId"))
-        unavailable = try r.text("unavailable").string
+        let unavailable = try r.text("unavailable").string
         guard ["", "thread-missing", "execution-missing", "outside-scope"].contains(unavailable) else { throw PluginContractError("Invalid relation availability") }
         bindingCount = try r.integer("bindingCount")
         if try r.require("thread") == .null {
-            threadTitle = nil; current = nil; backgroundRunning = false; archived = false
+            current = nil; backgroundRunning = false
         } else {
             let source = try NativeApplicationRecord(r.require("thread"), path: "related Thread", keys: ["title", "harnessId", "cwd", "executionCwd", "archived", "currentExecution", "backgroundRunning"])
-            threadTitle = try source.text("title")
-            archived = try source.bool("archived")
+            _ = try source.text("title")
+            _ = try source.bool("archived")
             backgroundRunning = try source.bool("backgroundRunning")
             current = try source.require("currentExecution") == .null ? nil : NativeReportExecutionFacts(source.require("currentExecution"))
         }

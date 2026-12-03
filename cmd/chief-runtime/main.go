@@ -13,13 +13,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/composition"
 	"github.com/hupao-creator/Chief/internal/platform/daemon"
 	"github.com/hupao-creator/Chief/internal/platform/environment"
 	"github.com/hupao-creator/Chief/internal/platform/profile"
-	"github.com/hupao-creator/Chief/internal/platform/transport"
 	"github.com/hupao-creator/Chief/internal/plugins/harness/claude"
 )
 
@@ -79,15 +77,12 @@ func run(args []string, input io.Reader, output io.Writer) error {
 	case "finish-factory-reset":
 		return profile.FinishFactoryReset(p)
 	case "serve":
-		overview := transport.NewOverviewBroker(10 * time.Second)
-		defer overview.Close()
 		bootstrap := composition.New(composition.Options{
 			Profile: p, Environment: env,
 			Headless: env["CHIEF_HEADLESS"] == "1",
-			Overview: overview,
 		})
 		err = daemon.Serve(ctx, daemon.ServeOptions{
-			Profile: p, Bootstrap: bootstrap, Output: output, Overview: overview,
+			Profile: p, Bootstrap: bootstrap, Output: output,
 		})
 		// A termination request during startup is an orderly shutdown, just as
 		// it is after the service has published its discovery record.
@@ -103,9 +98,6 @@ func run(args []string, input io.Reader, output io.Writer) error {
 		connection, err := daemon.Ensure(ctx, p, daemon.LaunchOptions{Directory: cwd, Environment: environment.Slice(env)})
 		if err != nil {
 			return err
-		}
-		if connection == nil {
-			return errors.New("runtime did not publish a connection")
 		}
 		return writeStatus(output, p, connection)
 	case "status":

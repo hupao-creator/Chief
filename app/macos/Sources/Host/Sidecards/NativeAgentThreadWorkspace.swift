@@ -162,18 +162,27 @@ struct NativeSidecardWorkspaceLayout: View {
     @Environment(\.nativeAgentDockContinuation) private var dockContinuation
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var focusedLauncher: JSONText?
+    @Environment(\.nativeReadingPanelClosing) private var closing
+    @State private var dividerEdge = NativeSidecardDividerEdge()
     @State private var launcherFrames: [JSONText: CGRect] = [:]
-    @State private var handoffProgress: CGFloat = 0
-    @State private var handoffResized = false
-    @State private var foldedCardID: JSONText?
+    @State private var foldingHandoffID: UUID?
+    @State private var immediateHandoffID: UUID?
     @State private var inputTarget: ThreadConversationInputTarget?
     @State private var inputOwner = UUID()
 
-    private var animation: Animation? {
-        snapshot.dragging ? nil : NativeSidecardTiming.foldAnimation
+    private struct MainSurfaceSelection: Hashable {
+        let card: JSONText?
+        let fold: UUID?
     }
-    private var dividerHitWidth: CGFloat {
-        6
+
+    private var foldingHandoff: NativeSidecardExecutionHandoff? {
+        guard let handoff = snapshot.handoff, handoff.id == foldingHandoffID else { return nil }
+        return handoff
+    }
+
+    private var animatesFold: Bool {
+        !snapshot.dragging && scenePhase == .active
+            && (snapshot.handoff == nil || immediateHandoffID != snapshot.handoff?.id)
     }
 
     var body: some View {
@@ -183,49 +192,34 @@ struct NativeSidecardWorkspaceLayout: View {
             let panelSize = CGSize(width: max(1, geometry.size.width - 76), height: geometry.size.height)
             let layout = NativeSidecardWorkspaceGeometry(size: panelSize, snapshot: snapshot)
             let dockFrame = dockFrame(in: layout)
-            let mainSize = CGSize(
-                width: layout.mainWidth + (panelSize.width - layout.mainWidth) * handoffProgress,
-                height: layout.mainHeight + (panelSize.height - layout.mainHeight) * handoffProgress)
+            let mainSize = foldingHandoff == nil
+                ? CGSize(width: layout.mainWidth, height: layout.mainHeight) : panelSize
             // Keep the panel's opaque paper across the reserved column until
             // the launcher fold starts; only the document needs its width early.
             let shellSize = snapshot.entranceReady ? mainSize : panelSize
             ZStack(alignment: .topLeading) {
                 NativeExecutionHandoffReader(handoff: snapshot.handoff,
                     destinationSize: snapshot.handoff == nil ? mainSize : panelSize,
-                    workspaceSize: geometry.size, immediate: handoffResized || scenePhase != .active,
+                    workspaceSize: geometry.size, immediate: !animatesFold,
                     onComplete: model.finishHandoff, onInputTargetChange: { target in
                         inputTarget = target
                         inputTargetChanged?(inputOwner, target)
                     }) {
                     mainConversation
                 }
-                    .frame(width: mainSize.width, height: mainSize.height, alignment: .topLeading)
-                    // Reflow the reader once at its destination width.
-                    // Animate its center and the surrounding shell
-                    // independently, without rescaling native text or
-                    // proposing a different TextKit width every tick.
-                    .offset(x: -mainSize.width / 2)
-                    // Only the size change loses inherited travel;
-                    // later reader-owned animations keep their transaction.
-                    .transaction(value: mainSize) { $0.animation = nil }
-                    .offset(x: mainSize.width / 2)
-                    .frame(width: shellSize.width, height: shellSize.height, alignment: .topLeading)
-                    .background(NativePalette.thread.canvas.swiftUI)
-                    .background(NativeReadingPanelFrame())
+                    .nativeSidecardMainSurface(size: shellSize, documentSize: mainSize, workspaceSize: panelSize,
+                        animated: animatesFold, selection: MainSurfaceSelection(card: snapshot.selected, fold: foldingHandoff?.id))
                     .nativeThreadExecutionPanel(label: localize("关闭 Thread", "Close thread"), onClose: panelClose ?? model.closeThread)
-                    .clipShape(RoundedRectangle(cornerRadius: 22))
-                    .overlay(RoundedRectangle(cornerRadius: 22).stroke(NativePalette.thread.line.swiftUI.opacity(0.6)))
                     .accessibilityIdentifier("agent-reading-panel")
                     .zIndex(snapshot.handoff == nil ? 0 : 2)
-                if snapshot.selected != nil && !layout.stacked && snapshot.handoff == nil {
-                    NativeSidecardDivider(width: layout.cardWidth, maximumWidth: layout.maximumCardWidth,
-                        onWidthChange: { model.resize($0, maximum: layout.maximumCardWidth) },
-                        onDraggingChange: model.setDragging)
-                        .frame(width: dividerHitWidth, height: geometry.size.height)
-                        .offset(x: layout.mainWidth + (16 - dividerHitWidth) / 2)
-                        .zIndex(2)
-                        .accessibilityLabel(localize("调整卡片宽度", "Resize card"))
-                }
+                NativeSidecardDivider(width: layout.cardWidth, maximumWidth: layout.maximumCardWidth,
+                    edge: dividerEdge, active: snapshot.selected != nil && !layout.stacked && snapshot.handoff == nil
+                        && !snapshot.suppressed && !preparing && !closing && scenePhase == .active,
+                    label: localize("调整卡片宽度", "Resize card"),
+                    onWidthChange: { model.resize($0, maximum: layout.maximumCardWidth) },
+                    onDraggingChange: model.setDragging)
+                    .frame(width: panelSize.width, height: panelSize.height, alignment: .topLeading)
+                    .zIndex(2)
                 // All sessions remain in this ForEach, including folded and
                 // suppressed cards, so child Harness interaction state survives.
                 ForEach(snapshot.cards) { card in
@@ -248,7 +242,6 @@ struct NativeSidecardWorkspaceLayout: View {
                             .allowsHitTesting(false)
                         }
                 }
-                .animation(animation, value: snapshot.selected)
                 .background(alignment: .topLeading) {
                     // Measure the destination, never the animated aperture.
                     NativeExecutionDockRegion(placement: executionPlacement,
@@ -260,25 +253,17 @@ struct NativeSidecardWorkspaceLayout: View {
                 }
                 .onChange(of: geometry.size) { _, _ in
                     guard let handoff = snapshot.handoff else { return }
-                    handoffResized = true
-                    foldForHandoff(handoff.id, animated: false)
+                    immediateHandoffID = handoff.id
+                    foldingHandoffID = handoff.id
                 }
         }
+        .environment(\.nativeSidecardDividerEdge, dividerEdge)
         // Input ownership spans the workspace, not either transient reader
         // host. Removing the outgoing host must not clear the incoming target.
         .onDisappear { inputTargetChanged?(inputOwner, nil) }
         .onChange(of: snapshot.selected) { previous, selected in
             if selected == nil, snapshot.focusLauncherOnClose { focusedLauncher = previous }
             else { focusedLauncher = nil }
-            if selected != nil && selected == foldedCardID { foldedCardID = nil }
-        }
-        .onChange(of: snapshot.handoff?.id, initial: true) { _, id in
-            var transaction = Transaction(); transaction.disablesAnimations = true
-            withTransaction(transaction) { handoffProgress = 0; handoffResized = false }
-            if id != nil || snapshot.input.thread.observation.isExecutionActive
-                || (foldedCardID != nil && foldedCardID == snapshot.selected) {
-                foldedCardID = nil
-            }
         }
         .task(id: snapshot.handoff?.id) {
             // Commit the expanded source pose before starting its fold, including
@@ -286,24 +271,13 @@ struct NativeSidecardWorkspaceLayout: View {
             await Task.yield()
             guard !Task.isCancelled, let id = snapshot.handoff?.id,
                   model.snapshot?.handoff?.id == id else { return }
-            foldForHandoff(id, animated: !handoffResized && scenePhase == .active)
+            if scenePhase != .active { immediateHandoffID = id }
+            foldingHandoffID = id
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active, let handoff = snapshot.handoff else { return }
-            handoffResized = true
-            foldForHandoff(handoff.id, animated: false)
-        }
-    }
-
-    private func foldForHandoff(_ id: UUID, animated: Bool) {
-        guard model.snapshot?.handoff?.id == id,
-              model.snapshot?.handoff?.travelComplete == false else { return }
-        withAnimation(animated ? NativeSidecardTiming.foldAnimation : nil, completionCriteria: .removed) {
-            handoffProgress = 1
-        } completion: {
-            guard let handoff = model.snapshot?.handoff, handoff.id == id else { return }
-            foldedCardID = handoff.cardID
-            model.completeHandoffTravel(id)
+            immediateHandoffID = handoff.id
+            foldingHandoffID = handoff.id
         }
     }
 
@@ -365,7 +339,7 @@ struct NativeSidecardWorkspaceLayout: View {
     private func sidecard(_ card: NativeSidecardWorkspaceCard, layout: NativeSidecardWorkspaceGeometry, source: CGRect?) -> some View {
         let expanded = snapshot.selected == card.id
         let promoting = snapshot.handoff?.cardID == card.id
-        let progress = promoting ? 1 - handoffProgress : (expanded ? 1.0 : 0.0)
+        let fold = promoting ? foldingHandoff : nil
         let destination = CGRect(x: layout.surfaceX, y: layout.surfaceY,
             width: layout.surfaceWidth, height: layout.surfaceHeight)
         return ZStack(alignment: .topLeading) {
@@ -376,12 +350,13 @@ struct NativeSidecardWorkspaceLayout: View {
             .environment(\.nativeReadingNavigation, nil)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: 21))
-            .modifier(NativeSidecardFold(progress: progress, source: source, destination: destination,
-                frameIdentifier: "sidecard-aperture-" + card.id.string))
-            .animation(animation, value: expanded)
-            // Keep the completed fold hidden while the destination prepares or
-            // scrolls. Clearing handoff must not expose the expanded source pose.
-            .opacity(card.id == foldedCardID ? 0 : 1)
+            .background {
+                NativeSidecardContentFocus(request: snapshot.selectionRevision,
+                    enabled: card.view.focusContentOnOpen && expanded && !snapshot.suppressed && !snapshot.transitioning && !promoting)
+            }
+            .modifier(NativeSidecardFold(progress: fold == nil && expanded ? 1 : 0, source: source, destination: destination,
+                frameIdentifier: "sidecard-aperture-" + card.id.string, animated: animatesFold,
+                completionID: fold?.id, onCompletion: model.completeHandoffTravel))
             .zIndex(promoting ? 3 : (expanded ? 1 : 0))
             .allowsHitTesting(expanded && !snapshot.suppressed && !promoting)
             // Native documents retain their suppression policy during travel;
@@ -390,12 +365,6 @@ struct NativeSidecardWorkspaceLayout: View {
             .accessibilityHidden(!expanded || snapshot.suppressed || promoting)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(card.view.label.string)
-            .background {
-                NativeSidecardContentFocus(request: snapshot.selectionRevision,
-                    enabled: card.view.focusContentOnOpen && expanded && !snapshot.suppressed && !snapshot.transitioning)
-                    .frame(width: layout.surfaceWidth, height: layout.surfaceHeight)
-                    .offset(x: layout.surfaceX, y: layout.surfaceY)
-            }
     }
 
     private var launchers: some View {

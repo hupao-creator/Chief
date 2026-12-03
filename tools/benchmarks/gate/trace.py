@@ -6,7 +6,6 @@ from .engine import digest, reference, report_base, require, save_report
 from .runner import command, lease, phase
 from .ux import native_lease
 
-TEMPLATES = ('Metal System Trace', 'Animation Hitches', 'App Launch')
 TABLES = ('metal-gpu-intervals', 'displayed-surfaces-interval', 'ca-client-presented-handler')
 
 

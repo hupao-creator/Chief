@@ -28,10 +28,9 @@ extension NativeApplicationHost {
         workspace.plugins.applications.modules.flatMap { module in
             module.settings.map { definition in
                 NativeApplicationSettingsSection(id: definition.id.string, owner: definition.ownerPluginID.string,
-                    label: definition.label.string, englishLabel: applicationSettingsEnglishLabel(definition.label), content: { [weak self, weak model] saved, draft in
+                    label: definition.label.string, englishLabel: applicationSettingsEnglishLabel(definition.label), content: { [weak self, weak model] draft in
                         guard let self, let model else { return AnyView(EmptyView()) }
-                        return AnyView(NativeApplicationSettingsSurface(host: self, model: model, definition: definition,
-                            saved: saved, draft: draft))
+                        return AnyView(NativeApplicationSettingsSurface(host: self, model: model, definition: definition, draft: draft))
                     })
             }
         }
@@ -106,7 +105,6 @@ private struct NativeApplicationSettingsSurface: View {
     let host: NativeApplicationHost
     let model: NativeSettingsModel
     let definition: AnyApplicationSettingsPlugin
-    let saved: JSONValue
     @Binding var draft: JSONValue
     @State private var lifetime: PluginLifetime?
     @Environment(\.colorScheme) private var colorScheme

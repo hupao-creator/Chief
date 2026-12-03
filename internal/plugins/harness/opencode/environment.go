@@ -122,9 +122,9 @@ func PrepareEnvironment(options Options, bridgeDirectory string) ([]string, func
 		if err != nil {
 			return nil, nil, err
 		}
-		config = mergeNativeDataConfig(mergeNativeDataConfig(config, substituted.(map[string]any), inherited), options.Config, inherited)
+		config = mergeNativeDataConfig(config, substituted.(map[string]any), inherited)
 	} else {
-		config = mergeOpenCodeConfig(mergeOpenCodeConfig(config, content), options.Config)
+		config = mergeOpenCodeConfig(config, content)
 	}
 	plugins := []any{}
 	if !options.IsolateConfig {

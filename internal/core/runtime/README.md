@@ -76,17 +76,17 @@ The Moku catalog carries a bounded audit preview of the latest execution.
 The stored transcript retains tool operations as audit history.
 Loading a reading page does not reopen a native execution process. A coordinating-Harness change retains the prior Moku record as an archived, read-only `mokuHistory` conversation, including its native state and attachment ownership. These histories cannot be unarchived, forked, reconfigured or executed; native history questions and automatic admission also reject them. An explicit Moku history reset removes them and releases their attachments. Settled execution details are fetched on disclosure; live turns retain the information needed for output and interactions.
 
-The composer's known-directory lookup takes one store snapshot and reads each
-cwd from the matching immutable Thread record in the catalog cache. A changed
-record is decoded on demand. Each lookup repeats Harness discovery and policy
-checks and resolves each distinct cleaned path once, preserving the first
-eligible spelling for a canonical directory. Profile and Harness exclusion
-roots cover both their stored paths and their resolved filesystem locations.
+Thread enumeration preserves stored order and appends unlisted records. For
+Moku's task list and directory hints, Runtime reads ordinary Thread summaries
+from one store snapshot. A matching catalog record supplies its metadata.
+A cache miss decodes the record at that snapshot. Callers own the returned
+summaries and tags. [Moku listing](../../services/moku/README.md#tools-and-creation)
 
-Thread enumeration preserves stored order and appends unlisted records with
-linear identity reconciliation. Committed-thread subscribers receive owned
-records: native state, settings, metadata and transcript bytes are copied without
-re-encoding the complete history; the public observation remains deeply detached.
+Runtime matches committed-thread subscriptions before copying a record.
+Production Moku subscribes to commits from the current Chief role, including a
+replacement Chief. General subscribers receive all committed Thread roles.
+Each matching subscriber receives its own observation, native state, settings,
+metadata and transcript bytes.
 
 Interaction replies claim their execution/interaction identity durably before
 native I/O. Only an explicit adapter guarantee that no I/O began releases that

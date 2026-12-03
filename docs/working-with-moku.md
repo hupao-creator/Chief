@@ -20,6 +20,12 @@ When the bar is folded, watch the three dots beneath it while Chief thinks or us
 
 If Chief needs your permission or an answer, a request appears above the bar. For a question, fill in each required answer to enable **Submit**. If Claude asks you to confirm in a browser and there are no fields, choose **Decline** or **Cancel** above Chief Bar to close the request.
 
+## Check account usage
+
+From **Overview**, click Chief’s eyes and ask, “How much Antigravity quota do I have left, and when does it reset?” Chief checks the account signed in to `agy` on your Mac. Its reply can give you the percentage remaining for each model group’s five-hour or weekly allowance and the reset time when available. Ask again for a fresh reading, including after you switch accounts in Antigravity.
+
+This check requires Antigravity CLI 1.5.22 or later. To update, run `agy update` in Terminal. If Chief still can’t read your quota, check your sign-in in `agy`, then run `agy usage` in Terminal to see which allowances your account shows. [Antigravity model quotas](https://antigravity.google/docs/cli/commands/usage/)
+
 To check your OpenCode account, ask Chief how much of your Go subscription is left or how much prepaid credit you have in Zen. You can keep your usual default model. For Zen, run `/connect` in OpenCode and choose your Console workspace in the browser. Chief can report the workspace's prepaid balance even if you have no Go subscription. With only an API key, Chief leaves the Zen balance unknown. [Connect OpenCode to a workspace](https://opencode.ai/docs/console/workspaces/#connect-opencode)
 
 After you switch accounts in OpenCode, Chief checks the new account on your next message. If the reading is still pending, ask again after the refresh finishes.

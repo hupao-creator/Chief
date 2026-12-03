@@ -12,6 +12,12 @@ The default global settings are `{}`. Catalog probes and task sessions use the C
 
 A successful probe publishes `cli.available`, version, executable path, model entries and current model through the workspace dispatch configuration. A successful empty list clears the choices. A failed refresh retains the previous publication. The static creation contract takes an explicit `target.agy.model`. The destination checks availability in its execution session and applies the selected ID before the prompt. The provider ultimately determines account access. [Settings](settings.go) · [Publication](../../../services/dispatchconfig/README.md)
 
+## Account usage
+
+The adapter reads quota when Chief calls `read_account_usage` for `agy`. Each new query resolves the installed executable, checks its version and runs `agy usage --json` for the CLI’s current account. Account queries require stable CLI 1.5.22 or later. Earlier releases return upgrade guidance. Authentication and account selection remain with the CLI. [Google CLI release](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.22) · [User guide](../../../../docs/working-with-moku.md#check-account-usage)
+
+The adapter gives discovery and the version check a shared five-second deadline, then allows 30 seconds for the quota command. It accepts a successful `usage` response and keeps each enabled window with its native model group. The snapshot includes the observation time, remaining percentage to two decimal places and any valid reset timestamp. An empty or unreadable report, or one with more than 128 usable windows, yields `availability: "unknown"`. [Adapter](usage.go) · [Model quotas](https://antigravity.google/docs/cli/commands/usage/)
+
 ## Execution and permissions
 
 One ordinary input owns one Chief execution. The adapter saves the prompt and execution ID before acknowledging admission, then runs the native process group in the Thread's effective working directory. It requests the native default permission mode, sends an empty MCP server list and advertises no client filesystem or terminal services. Text, file references, mentions and skills are sent as text. The first input creates an ACP session. A later turn uses the live native session or reopens the saved ID with advertised `session/resume` or `session/load`. Load-time history stays outside the new prompt's event window. An unfinished local turn with no surviving peer settles as interrupted when its handle reopens. [Transport](acp.go) · [Thread lifecycle](thread.go)

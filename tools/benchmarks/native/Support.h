@@ -1,6 +1,6 @@
 #include <stdint.h>
 typedef struct {
-    int pid, ppid, error;
+    int pid, ppid;
     uint64_t birth_us, user_ns, system_ns, footprint_bytes;
     char path[4096];
 } BenchProcess;

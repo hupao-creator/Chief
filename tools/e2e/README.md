@@ -54,6 +54,17 @@ To also exercise the production macOS Settings and reader, build `xcrun swift bu
 
 A separate runtime with a controlled PATH first checks a missing executable, another ACP identity and an old Antigravity version. The coordinator then receives the published Antigravity model choices through `moku:submit` and calls the injected `create_thread` tool with a non-default native model. The replay checks its receipt, the exact task reply and a same-session recall. After a Runtime restart it reads both turns by execution ID, resumes the native session, approves one temporary marker file and denies another. Stop interrupts an in-flight prompt. An injected provider error must settle as failed. The coordinator must receive terminal notifications for the completed, stopped and failed executions. The replay rejects explicit AGY role settings and execution catalog requests through the public API. Between restarts it seeds obsolete Chief, Tag and retained Super Thread preferences and a stale Antigravity sign-in method in the stopped disposable store. Reopening must preserve eligible profiles, role switches, AGY defaults, the selected target and the existing conversation. With the desktop option, the mounted Chief Host row, dispatch row and both independent role pickers must match the declared roles of installed agents. The replay enables Antigravity in the dispatch row and waits for the saved selection before submitting. After restart the reader must show a mounted, ready turn with visible rows. Output identifies the source revision, dirty state, executables' SHA-256, CLI version and model. Real Google account access, physical Settings/approval gestures and visual layout have separate verification boundaries. [Adapter contract](../../internal/plugins/harness/agy/README.md)
 
+## Antigravity account usage
+
+With a native Codex CLI on the executable search path, build the Runtime with its source receipt and run the replay in a fresh evidence directory.
+
+```sh
+python3 tools/e2e/build.py --go ./scripts/go.sh
+python3 tools/e2e/agy/usage.py --runtime .build/e2e/chief-runtime --output /tmp/agy-usage-evidence
+```
+
+The replay submits Chief messages through `moku:submit` with Codex as the coordinator and its sole dispatch target. A deterministic Responses peer invokes `read_account_usage` and sends the result through `talk`. A scripted `agy` supplies independent account snapshots from a private executable directory. The public conversation must show the two remaining percentages and the available reset time, then only the new pool after an account switch. CLI failure must yield unknown capacity and an old version must produce upgrade guidance after the version check alone. The executable records each invocation so startup and an unrelated greeting can be checked for unsolicited queries. The evidence directory records the source and binary identity, CLI calls, tool results and public replies. Live Google account access and model-generated wording require separate evidence. [Antigravity adapter](../../internal/plugins/harness/agy/README.md)
+
 ## Global voice
 
 Build the runtime, then run the opt-in account replay on macOS with a signed-in native Codex installation, network access and a configured Chief Harness.
@@ -935,6 +946,7 @@ to verify the same geometry in both documents.
 Run `python3 demos/moku-panel-transition/workspace/composer_focus.py /private/tmp/chief-agent-focus` with a new output directory on macOS.
 The replay builds the current workspace and holds two private Codex tasks in their first execution with a loopback provider.
 It clicks the visible cards and Close controls in a mounted workspace, types through the window's first responder, clicks back into the editor, revisits the first draft and opens Compose on Overview.
+In the second Agent draft, pressing Return after a literal `@` must insert a newline and leave the folder selection empty.
 A second offscreen panel receives a key while the workspace is hidden and its scene is inactive. On return the next key must reach the original Agent draft.
 The panels use window-local AppKit events and stay outside system key-window arbitration. System activation and physical input methods require separate evidence.
 The output includes the build receipts, observed drafts in `focus.txt` and owned-process cleanup. [Composer focus ownership](../../design/composer.md#route-input-and-focus)

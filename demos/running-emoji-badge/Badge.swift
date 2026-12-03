@@ -40,7 +40,7 @@ struct CandidateBadge: View {
     }
 
     private var original: some View {
-        ThreadCardProviderStatus(label: brand.label, brandKey: brand.brandKey, emoji: emoji)
+        ThreadCardProviderStatus(label: brand.label, emoji: emoji)
     }
 
     private var glyph: some View { Text(emoji).font(.system(size: 21)).fixedSize() }
@@ -57,7 +57,7 @@ struct CandidateBadge: View {
                 }
             }
         case .matrix:
-            ThreadCardProviderStatus(label: brand.label, brandKey: brand.brandKey, emoji: emoji, running: true)
+            ThreadCardProviderStatus(label: brand.label, emoji: emoji, running: true)
         case .titanium, .latitude, .split, .duet, .steps:
             ZStack {
                 BadgeFinish(style: style, time: t)

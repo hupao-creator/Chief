@@ -10,25 +10,6 @@ extension EnvironmentValues {
     @Entry public var nativeOfflineDraftEditing = false
 }
 
-/// Shared completion chrome. The Dock mounts it above the fixed input row so
-/// insertion cannot animate the editor separately from its persistent face.
-struct NativeMokuComposerCompletion: View {
-    let mentions: NativeMokuDirectoryMentions
-    let draft: NativeComposerDraft
-    let maxHeight: CGFloat
-    var onFrame: (CGRect?) -> Void = { _ in }
-
-    var body: some View {
-        NativeMokuDirectoryMentionList(mentions: mentions, maxHeight: maxHeight,
-            onChoose: { mentions.choose($0, draft: draft) })
-            .clipped()
-            .padding(.horizontal, 12).padding(.top, 12)
-            .overlay(alignment: .bottom) { Color.primary.opacity(0.08).frame(height: 1).padding(.horizontal, 18) }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("native-moku-dock")) } action: { onFrame($0) }
-            .onDisappear { onFrame(nil) }
-    }
-}
-
 /// Reflows the four persistent seats without replacing the native editor at a
 /// width breakpoint; focus, selection and marked text belong to that same view.
 private struct NativeMokuComposerRowLayout: Layout {
@@ -104,15 +85,11 @@ struct NativeMokuComposerInput: View {
     var running = false
     var onCancel: () -> Void = {}
     var overviewAction: NativeOverviewComposerAction?
-    var showsEyes = false
-    var selectionRequest: NativeComposerSelectionRequest?
     var initialSelection: NSRange?
     var onEditorStateChange: ((NativeComposerEditorState) -> Void)?
-    var onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
     var onEditorSeatChange: ((CGFloat) -> Void)?
     let onSend: () -> Void
     @Environment(\.locale) private var locale
-    @Environment(\.nativeVimNavigation) private var vim
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Namespace private var composerSpace
     @State private var editorID = UUID()
@@ -212,13 +189,6 @@ struct NativeMokuComposerInput: View {
             } action: { inset in
                 if let inset { onEditorSeatChange?(inset) }
             }
-            .overlay {
-                if showsEyes {
-                    NativeMokuBlinkingEyes(expression: .focus, focus: 1)
-                        .frame(width: 34, height: 25).offset(x: 4.5)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
             .allowsHitTesting(false)
     }
     private var editor: some View {
@@ -233,15 +203,11 @@ struct NativeMokuComposerInput: View {
             insets: .init(top: compact ? 6 : (landing ? 26 : 19), left: 6,
                          bottom: compact ? 6 : (landing ? 26 : 19), right: 6),
             onFiles: importFiles, preparePaste: preparePaste,
-            selectionRequest: selectionRequest, initialSelection: initialSelection, preservesSelection: true, onEditorStateChange: { state in
+            initialSelection: initialSelection, preservesSelection: true, onEditorStateChange: { state in
                 updateComposition(state.composing)
                 onEditorStateChange?(state)
-            }, onKeyDown: { event in
-                if vim != nil && event.key == .enter && event.command {
-                    if showsSend && sendEnabled { onSend() }
-                    return true
-                }
-                return onKeyDown?(event) ?? false
+            }, onCommandReturn: {
+                if showsSend && sendEnabled { onSend() }
             }, onTypingKey: NativeMokuTypingSound.play,
             emphasizedInsertionPoint: true, onEditorHold: onEditorHold)
             .help(editorHelp)

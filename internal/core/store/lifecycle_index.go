@@ -251,42 +251,6 @@ func (s Snapshot) EventIDs(filters []Filter) ([]string, error) {
 	return ids, err
 }
 
-// NewEvents returns matching facts added since an immutable baseline. Event
-// identity is append-only; removals and a coalesced remove/reinsert of the same
-// identity do not manufacture a new fact for a live subscription.
-func (s Snapshot) NewEvents(previous Snapshot, filters []Filter) ([]Event, error) {
-	if s.data == nil {
-		return []Event{}, nil
-	}
-	if s.data.lifecycle.err != nil {
-		return nil, s.data.lifecycle.err
-	}
-	added := map[string]*indexedEvent{}
-	for _, key := range filterSelectionKeys(filters) {
-		var before *indexNode[*indexedEvent]
-		if previous.data != nil {
-			before, _ = indexGet(previous.data.lifecycle.selections, key)
-		}
-		after, _ := indexGet(s.data.lifecycle.selections, key)
-		indexDiff(before, after, func(_ string, _, current *indexedEvent) bool {
-			if current != nil && !previous.Has(eventPrefix+current.event.ID) && matchesFilters(current.event, filters) {
-				added[current.event.ID] = current
-			}
-			return true
-		})
-	}
-	entries := make([]*indexedEvent, 0, len(added))
-	for _, entry := range added {
-		entries = append(entries, entry)
-	}
-	slices.SortFunc(entries, func(a, b *indexedEvent) int { return strings.Compare(a.key, b.key) })
-	events := make([]Event, 0, len(entries))
-	for _, entry := range entries {
-		events = append(events, copyEvent(entry.event))
-	}
-	return events, nil
-}
-
 // EventReader follows a live selection without retaining the complete baseline
 // snapshot. Idle scoped readers keep only their selected event branches and
 // seen identities, never old unrelated thread/session bodies.

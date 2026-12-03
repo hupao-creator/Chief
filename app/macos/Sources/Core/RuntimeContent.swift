@@ -130,7 +130,7 @@ extension RuntimeClient {
             } catch { }
         }
         contentResources[id] = resource
-        emit(.threadContent(subscriptionId: id, state: resource.value.map(RuntimeContentState.ready) ?? .loading))
+        emit(.threadContent(subscriptionId: id, state: .loading))
         if let oldWire { await releaseWireContent(oldWire) }
         guard contentResources[id]?.wireID == wire else { return }
         if resnapshot {
@@ -142,9 +142,12 @@ extension RuntimeClient {
                     "subscriptionId": .text(wire), "target": runtimeObject(["threadId": .string(resource.threadID), "scope": resource.scope.json])
                 ])
             }
-            if contentResources[id]?.wireID == wire { contentResources[id]?.acknowledged = true }
-            // A close/replacement can beat acknowledgement; revoke the accepted add again.
-            if contentResources[id]?.wireID != wire { await releaseWireContent(wire) }
+            if contentResources[id]?.wireID == wire {
+                contentResources[id]?.acknowledged = true
+            } else {
+                // A close/replacement can beat acknowledgement; revoke the accepted add again.
+                await releaseWireContent(wire)
+            }
         } catch {
             if contentResources[id]?.wireID == wire { await failContent(id, phase: "request_failed", message: error.localizedDescription) }
             throw error

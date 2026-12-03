@@ -2,8 +2,8 @@
 @testable import ChiefUI
 import AppKit
 
-public enum HistoricalResidentRole: String, CaseIterable, Sendable {
-    case idle, running, reasoning, tool, reply
+public enum HistoricalResidentRole: Sendable {
+    case idle, running, reasoning, tool
 }
 
 /// All appearance channels live together so a redirected transition inherits
@@ -47,7 +47,7 @@ public struct HistoricalResidentPose {
         let running = MokuRunningStory.sample(time: elapsed / MokuRunningStory.beatMS)
         let readingElapsed = max(0, time - readingAt).truncatingRemainder(dividingBy: reading.duration)
         let read = reading.sample(time: readingElapsed)
-        let thinking = role == .reasoning, tool = role == .tool, reply = role == .reply
+        let thinking = role == .reasoning, tool = role == .tool
         func eye(left: Bool) -> [Double] {
             let original = left ? MokuGeometry.expressions[.idle]!.left : MokuGeometry.expressions[.idle]!.right
             if thinking {
@@ -69,16 +69,16 @@ public struct HistoricalResidentPose {
             "angle": thinking ? read.body.angle : 0, "sx": thinking ? read.body.sx : 1, "sy": thinking ? read.body.sy : 1,
             "lx": left[0], "ly": left[1], "lw": left[2], "lh": left[3], "la": left[4],
             "rx": right[0], "ry": right[1], "rw": right[2], "rh": right[3], "ra": right[4], "lid": 1,
-            "dotAlpha": thinking || tool || reply ? 1 : 0,
-            "dotRed": reply ? 255 : tool ? 52 : 36, "dotGreen": reply ? 59 : tool ? 199 : 156,
-            "dotBlue": reply ? 48 : tool ? 89 : 255,
-            "dotX": reply ? (248 - 88) / 0.35 : 477, "dotY": reply ? 180 : 178,
-            "dotRadius": reply ? 13 / 0.35 : 22, "dotStroke": reply ? 0 : 8,
+            "dotAlpha": thinking || tool ? 1 : 0,
+            "dotRed": tool ? 52 : 36, "dotGreen": tool ? 199 : 156,
+            "dotBlue": tool ? 89 : 255,
+            "dotX": 477, "dotY": 178,
+            "dotRadius": 22, "dotStroke": 8,
             "arcAlpha": thinking ? 1 : 0, "arcOffset": thinking ? 0 : 5,
             "arcReveal": thinking ? 1 : 0, "arcGather": thinking ? 0 : 1,
             "arcCenter": -110, "arcSpan": 192, "arcGroupSpan": 1, "arcRadius": 90,
             "toolAlpha": tool ? 1 : 0, "toolOffset": tool ? 0 : -1.5,
-            "toolReveal": tool ? 1 : 0, "toolX": 271, "replyAlpha": reply ? 1 : 0
+            "toolReveal": tool ? 1 : 0, "toolX": 271
         ])
         for (index, dot) in running.dots.enumerated() {
             let key = "d\(index)"

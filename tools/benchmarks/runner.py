@@ -121,7 +121,7 @@ def recognize_frames(helper, directory):
             stream.write(json.dumps({**capture, 'texts': ocr['texts']}) + '\n')
 
 
-def collect(tools, directory, plan, bundle, capability=None, arm=None, fault=None, checkpoint=None):
+def collect(tools, directory, plan, *, arm=None, fault=None, checkpoint=None):
     helper = tools/'collector'
     before = clock_bracket(helper)
     save(directory/'identity.json', {'owner': native(helper, 'process', plan['pid']),
@@ -153,7 +153,7 @@ def collect(tools, directory, plan, bundle, capability=None, arm=None, fault=Non
         recognize_frames(helper, directory)
 
 
-def control(tools, directory, mode, capability=None, observation_mode="observed", seconds=5):
+def control(tools, directory, mode, observation_mode="observed", seconds=5):
     directory.mkdir(parents=True, mode=0o700, exist_ok=False)
     bundle = tools/'Control.app'
     save(directory/'launch-config.json', {'app': str(bundle), 'arguments': [mode, str(directory/'stall')]})
@@ -171,7 +171,7 @@ def control(tools, directory, mode, capability=None, observation_mode="observed"
             bounds = owner['bounds']
             point = {'x': bounds['x'] + bounds['width'] / 2, 'y': bounds['y'] + bounds['height'] / 2}
             plan['events'] = overview_probe({'scrollRange': {'offset': 0, 'maximum': 120}}, point, seconds)
-        collect(tools, directory, plan, bundle, capability,
+        collect(tools, directory, plan,
                 fault=(lambda: (directory/'stall').write_text('stall')) if mode == 'stall' else None)
         save(directory/'outcome.json', {'status': 'passed', 'oracle': 'control remains owned and running',
                                       'expectedFault': mode})
@@ -306,7 +306,7 @@ def outcome(application, token=None, executions=None):
 
 
 def startup(application, tools, directory, count, mode, seconds):
-    from adapter import Runtime, UI, wait_for
+    from adapter import Runtime, UI
     from types import SimpleNamespace
     helper = tools/'collector'
     fixture=existing_fixture(application,directory)
@@ -367,7 +367,6 @@ def run_suite(tools, bundle, directory, counts, scenarios, mode, seconds, capabi
     from workload import schedule
     directory.mkdir(parents=True,mode=0o700,exist_ok=False)
     desktop_preflight(tools, directory, observed=mode=='observed')
-    capability = None
     if capability_dir:
         capability = json.loads((capability_dir/'capabilities.json').read_text())
         if capability['collectorSHA256'] != sha256(tools/'collector'):
@@ -434,7 +433,7 @@ def run_suite(tools, bundle, directory, counts, scenarios, mode, seconds, capabi
                     events = overview_probe(preparation, point, 2 if tail_probe else seconds)
                     delay = seconds - .15 if tail_probe else 0
                     plan['events'] = [{**e, 'atSeconds': e['atSeconds'] + delay} for e in events]
-                    collect(tools,case,plan,bundle,capability,
+                    collect(tools,case,plan,
                             arm=(lambda start:application.provider.arm(token,start)) if token else None,
                             checkpoint=lambda:boundary_outcome(application))
                     if token:save(case/'source.json',application.provider.source_evidence(token))

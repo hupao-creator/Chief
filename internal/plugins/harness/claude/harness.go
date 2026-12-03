@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -1018,13 +1016,6 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 		return text, result.Outcome == "failed", nil
 	}
 }
-func (h *Harness) ModelCatalog(ctx context.Context, r plugin.SettingsRequest) (json.RawMessage, error) {
-	catalog, e := h.settings.load(ctx, "claude", r.Cwd, false)
-	if e != nil {
-		return nil, e
-	}
-	return catalogReferences(catalog)
-}
 func catalogReferences(c catalog) (json.RawMessage, error) {
 	models := []any{}
 	if str(c.CLI["status"]) == "available" {
@@ -1039,70 +1030,6 @@ func catalogReferences(c catalog) (json.RawMessage, error) {
 	}
 	return json.Marshal(map[string]any{"models": models})
 }
-func (h *Harness) DiscoverWorkspaceDirectories(ctx context.Context) ([]string, error) {
-	_, env, e := h.resolveEnvironment(ctx)
-	if e != nil {
-		return nil, e
-	}
-	home, _ := os.UserHomeDir()
-	root := nonempty(env["CLAUDE_CONFIG_DIR"], filepath.Join(home, ".claude"))
-	found := map[string]bool{}
-	for _, path := range []string{filepath.Join(root, ".config.json"), filepath.Join(nonempty(env["CLAUDE_CONFIG_DIR"], home), ".claude.json")} {
-		data, e := os.ReadFile(path)
-		if e == nil {
-			var v map[string]any
-			if json.Unmarshal(data, &v) == nil {
-				for cwd := range obj(v["projects"]) {
-					found[cwd] = true
-				}
-			}
-		}
-	}
-	projects, e := os.ReadDir(filepath.Join(root, "projects"))
-	if e != nil && !errors.Is(e, os.ErrNotExist) {
-		return nil, e
-	}
-	for _, project := range projects {
-		if e = ctx.Err(); e != nil {
-			return nil, e
-		}
-		if !project.IsDir() {
-			continue
-		}
-		files, _ := os.ReadDir(filepath.Join(root, "projects", project.Name()))
-		for _, file := range files {
-			if file.IsDir() || !strings.HasSuffix(file.Name(), ".jsonl") {
-				continue
-			}
-			f, e := os.Open(filepath.Join(root, "projects", project.Name(), file.Name()))
-			if e != nil {
-				continue
-			}
-			scanner := bufio.NewScanner(f)
-			scanner.Buffer(make([]byte, 8192), 4*1024*1024)
-			count := 0
-			for scanner.Scan() {
-				if count++; count > 1000 {
-					break
-				}
-				var v map[string]any
-				if json.Unmarshal(scanner.Bytes(), &v) == nil {
-					if cwd := str(v["cwd"]); cwd != "" {
-						found[cwd] = true
-						break
-					}
-				}
-			}
-			f.Close()
-		}
-	}
-	out := []string{}
-	for cwd := range found {
-		out = append(out, cwd)
-	}
-	sort.Strings(out)
-	return out, nil
-}
 func (h *Harness) resolveEnvironment(ctx context.Context) (string, map[string]string, error) {
 	if h.host.Environment != nil {
 		e, err := h.host.Environment(ctx)
@@ -1115,17 +1042,6 @@ func (h *Harness) resolveEnvironment(ctx context.Context) (string, map[string]st
 		}
 	}
 	return "", e, nil
-}
-func (h *Harness) WorkspaceDirectoryPolicy(ctx context.Context) (plugin.DirectoryPolicy, error) {
-	_, env, e := h.resolveEnvironment(ctx)
-	if e != nil {
-		return plugin.DirectoryPolicy{}, e
-	}
-	home, _ := os.UserHomeDir()
-	root := nonempty(env["CLAUDE_CONFIG_DIR"], filepath.Join(home, ".claude"))
-	return plugin.DirectoryPolicy{ExcludedRoots: []string{filepath.Join(root, "worktrees")}, Excludes: func(path string) bool {
-		return strings.Contains(filepath.ToSlash(filepath.Clean(path))+"/", "/.claude/worktrees/")
-	}}, nil
 }
 
 var _ plugin.Harness = (*Harness)(nil)

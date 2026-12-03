@@ -39,7 +39,6 @@ enum SettingsDemoTab: String, CaseIterable {
     var open = true
     var opaque = false
     var glassWorld = true
-    var panelFrame = CGRect.zero
 
     func close() {
         navigation.requestClose(model: setup.coordination) { _ in open = false }
@@ -85,12 +84,11 @@ struct SettingsTabsSurface: View {
                         .glassEffect(systemOpaque || fixture.opaque ? .identity : .regular, in: .rect(cornerRadius: 32))
                         .clipShape(RoundedRectangle(cornerRadius: 32))
                         .shadow(color: .black.opacity(0.13), radius: 30, y: 16)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("setup")) } action: { fixture.panelFrame = $0 }
                         .transition(.opacity)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .coordinateSpace(name: "setup").ignoresSafeArea()
+        .ignoresSafeArea()
         .preferredColorScheme(fixture.setup.landing.dark ? .dark : .light)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
 
@@ -171,7 +169,7 @@ struct SettingsTabsSurface: View {
                     }
                     .accessibilityLabel(tab.rawValue)
                     .accessibilityAddTraits(fixture.tab == tab ? .isSelected : [])
-                    .setupControl("tab-" + tab.rawValue.lowercased(), fixture: fixture.setup)
+                    .accessibilityIdentifier("tab-" + tab.rawValue.lowercased())
                     .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { event in
                         let tabs = SettingsDemoTab.allCases
                         let index = tabs.firstIndex(of: tab)!
@@ -187,7 +185,7 @@ struct SettingsTabsSurface: View {
                 Image(systemName: "xmark").font(.system(size: 12, weight: .medium))
                     .frame(width: 32, height: 32).contentShape(Circle())
             }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("关闭设置")
-                .setupControl("settings-close", fixture: fixture.setup)
+                .accessibilityIdentifier("settings-close")
         }
         .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 12)
     }

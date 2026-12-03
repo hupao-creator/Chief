@@ -138,17 +138,11 @@ public struct CodexSettingsPresentationData: Hashable, Sendable {
     }
 }
 
-/// The global presentation key has the same ordered fields as renderer
-/// composition. Harness identity belongs to the surrounding resource map.
-public enum CodexSettingsResourceKeys {
-    public static func global(backgroundAgent: JSONValue = .bool(false), executionOwner: JSONValue = .null,
-                              cwd: JSONText, settings: JSONValue?) -> JSONValue {
-        .array([backgroundAgent, executionOwner, .string(cwd), settings ?? .null])
-    }
-    public static func thread(id: JSONText, settings: JSONValue) -> JSONValue {
+enum CodexSettingsResourceKeys {
+    static func thread(id: JSONText, settings: JSONValue) -> JSONValue {
         .array([.string(id), CodexThreadSettings(settings).raw])
     }
-    @MainActor public static func recovery(_ resource: HarnessSettingsResource<CodexSettingsPresentationData>) -> JSONValue {
+    @MainActor static func recovery(_ resource: HarnessSettingsResource<CodexSettingsPresentationData>) -> JSONValue {
         switch resource.state {
         case .loading: .text("loading")
         case .error(let message): .array([.text("error"), .text(message)])
