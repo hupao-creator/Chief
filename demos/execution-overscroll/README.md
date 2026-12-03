@@ -31,6 +31,8 @@ python3 demos/execution-overscroll/build.py --replay
 [关联列表契约](../../design/reading.md#report-and-execution-sidecards) 的回放挂载产品的
 `NativeReportDetail` 和 `NativeReferencedExecutionReader`。列表包含三个可打开的
 来源 Thread 和一个已删除的来源。第一张卡引用旧执行，点击必须打开该 Thread 的最新执行。
+单来源场景连续向上、向下各翻两次，检查翻页中的离场阅读器保留原阅读请求，
+并检查新页从标题落地且拥有匹配的输入目标。
 从长页底部停稳后重新向外拖动，跳过已删除的来源，抵达中间短页。短页分别从顶部和底部切到邻居，
 松手后检查新页标题处的原生滚动位置。只有一张关联卡片和有多张卡片时，回放都从真实卡片入口打开最新执行，向上拉到同一 Thread 的旧执行，再从底部拉回，逐次核对正文和输入框绑定。回放同时检查 144 点阈值、反向撤回、取消事件、
 松手后的惯性、首尾边界、左侧文档的挂载身份以及 Back 返回列表后重新打开卡片。

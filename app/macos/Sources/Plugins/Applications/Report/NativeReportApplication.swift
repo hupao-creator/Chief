@@ -149,15 +149,22 @@ struct NativeReportDetail: View {
                         column: sidecards.column, animated: scenePhase == .active && !suppressed)
                 VStack(alignment: .leading, spacing: 0) {
                     if let selected {
-                        let visit = sidecards.executionVisit
+                        let visit = sidecards.readerVisit
                         let connection = sidecards.connection
                         let direction = connection != nil || sidecards.continuedExecution ? .next : sidecards.edgeDirection
                         let awaitingReceipt = connection.map { $0.destination == nil } ?? false
                         NativeReportExecutionScroll(visit: sidecards.pageVisit, direction: direction,
                             active: expanded && !suppressed && returning == nil,
                             connection: awaitingReceipt || !sidecards.executionReady ? connection : nil,
-                            onReady: { sidecards.admitExecution(visit: visit) }) {
-                            if !awaitingReceipt { execution(selected).id(selected) }
+                            onReady: { sidecards.admitExecution(visit: visit.id) }) {
+                            if !awaitingReceipt {
+                                // The outgoing seat stays mounted during travel and keeps the
+                                // request that positioned its own reader.
+                                execution(selected)
+                                    .environment(\.nativeReportSidecards, sidecards)
+                                    .environment(\.nativeReportReaderVisit, visit)
+                                    .id(selected)
+                            }
                         }
                             .modifier(executionEdges)
                             .overlay(alignment: .topLeading) {

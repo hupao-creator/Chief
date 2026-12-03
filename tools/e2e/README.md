@@ -1059,7 +1059,10 @@ captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.
 The Agent replay also captures both edges at 480 points wide with a long title before and after arming.
 The Super Thread replay opens a related card and pages backward and forward within
-its Thread in single-card and multi-card reports. At the history boundary it skips a deleted source,
+its Thread in single-card and multi-card reports. Consecutive round trips in the
+single-card report check that each outgoing reader keeps its original reading
+request throughout the turn, and that each destination lands at its heading
+with the matching input target. At the history boundary it skips a deleted source,
 crosses two Agent Threads from a short page, and checks the retained Report
 document and Back to related executions. The [whole-window replay](../../demos/moku-panel-transition/README.md#host-receipt-replay)
 uses `--switch-executions` to check each destination's draft and measure

@@ -42,12 +42,18 @@ public struct NativeApplicationHTMLReadinessKey: PreferenceKey {
 
 public extension EnvironmentValues {
     @Entry var nativeReportSidecards: NativeReportSidecardPresentation? = nil
+    @Entry var nativeReportReaderVisit: NativeReportSidecardPresentation.ReaderVisit? = nil
 }
 
 /// Report and its linked Browser share one selection. The admission task never
 /// captures a card: the latest user choice (including closing) wins at completion.
 @MainActor @Observable
 public final class NativeReportSidecardPresentation {
+    public struct ReaderVisit: Equatable, Sendable {
+        public let id: UUID
+        public let position: HarnessReadingTarget.Position
+    }
+
     struct SendTitle {
         let text: String?
         let emoji: String
@@ -100,6 +106,7 @@ public final class NativeReportSidecardPresentation {
     public private(set) var displayedExecutionID: JSONText?
     public private(set) var entryPosition: HarnessReadingTarget.Position = .start
     public private(set) var executionVisit = UUID()
+    public var readerVisit: ReaderVisit { ReaderVisit(id: executionVisit, position: entryPosition) }
     public private(set) var continuedExecution = false
     public private(set) var executionReady = false
     private(set) var sendTitles: [ApplicationExecutionRef: SendTitle] = [:]

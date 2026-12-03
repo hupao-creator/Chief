@@ -184,7 +184,10 @@ same pull can open the latest execution of the adjacent openable source in
 related-card order. The displayed Thread locates its card after a contents
 selection or a follow-up. Cross-Thread releases recheck the destination
 through `report.relations`. A stale preview leaves the current reader in place.
-On release, the right-hand viewport turns and lands at the destination heading.
+On release, the outgoing reader keeps its visit, displayed content and scroll
+position while the destination prepares. The right-hand viewport then turns
+and lands at the destination heading. The retained reader has no input authority
+during the turn.
 The expanded Chief Bar stays anchored beneath that viewport through both
 directions of travel, including a change of source Thread. The destination
 reader must publish its exact input before Send or Stop can act on that run.
