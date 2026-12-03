@@ -101,7 +101,7 @@ func (*Service) Register(registry plugin.Registry) error {
 		}
 		return json.RawMessage("null"), nil
 	}}
-	if err := registry.Command(plugin.CommandDefinition{Operation: operation("git.sync", syncInput, null), Audience: plugin.CommandAudience{Background: "allow-unbatched"}, Plan: func(_ json.RawMessage, ctx plugin.ReadContext) ([]plugin.MutationScope, error) {
+	if err := registry.Command(plugin.CommandDefinition{Operation: operation("git.sync", syncInput, null), Audience: plugin.CommandAudience{Background: "reconcile"}, Plan: func(_ json.RawMessage, ctx plugin.ReadContext) ([]plugin.MutationScope, error) {
 		scope, err := ctx.Records.Scope(Worktrees, "")
 		if err != nil {
 			return nil, err

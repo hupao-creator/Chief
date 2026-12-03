@@ -47,6 +47,10 @@ snapshot 为准。索引读取与 List 一样需要 collection scope，不扩展
 
 后台命令的 options 带 `RequestID` 和 `BatchWriteContext{ConsumerID,BatchID,InvocationID}`。宿主检查 agent namespace 和当前活动 batch，按该 batch 的 invocation 保留原子结果。相同调用重放得到同一结果；复用身份但改变参数失败。不同 batch 不共享幂等身份。
 
+声明 `reconcile` 的后台命令可以在无 batch 的单次观察中省略 RequestID。宿主仍为
+新记录与事件分配调用身份，并原子保存 reducer 的业务改动。调用方需要重试结果时必须
+提供稳定 RequestID，已有和新的带 ID 回执均可重放。工作树轮询使用单次观察。
+
 ### 查询、投影和线程扩展
 
 QueryDefinition.Read 是纯 snapshot 查询。ExternalQueryDefinition.Read 在事务外执行按需 I/O，接收固定 Snapshot 和明确声明的 runtime 能力。大 HTML、diff 和文件内容属于 query，不能放进 catalog。
