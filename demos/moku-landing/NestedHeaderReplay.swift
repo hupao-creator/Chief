@@ -1945,11 +1945,14 @@ private final class WheelSample: NSEvent {
         fields["presentations"] = .array([.object(["id": .text("mokusei.overview"), "apiVersion": .integer(1),
             "schemaVersion": .integer(1), "value": .object(["coversExecutions": related])])])
         try await install(revision: 8, reports: [.object(fields)])
-        // A fresh operation gets one real minute. The same message remains a
+        // A fresh operation gets 30 seconds. The same message remains a
         // usable navigation source in the conversation after the compact bar folds.
         try await wait("Notification did not start its lease") { scene.talkPresentation.presented && scene.talkPresentation.deadline != nil }
         let leaseStart = ContinuousClock.now, deadline = scene.talkPresentation.deadline!
-        guard leaseStart.duration(to: deadline) > .seconds(58) else { throw ReplayError("Short Talk lease") }
+        let initialRemaining = leaseStart.duration(to: deadline)
+        guard initialRemaining > .seconds(28), initialRemaining <= .seconds(30) else {
+            throw ReplayError("Expected a 30-second Talk lease, time remaining at first observation: \(initialRemaining)")
+        }
         try await Task.sleep(until: deadline - .seconds(1), tolerance: .zero, clock: .continuous)
         let remaining = ContinuousClock.now.duration(to: deadline)
         guard remaining > .zero else { throw ReplayError("Missed pre-expiry sample, time remaining: \(remaining)") }

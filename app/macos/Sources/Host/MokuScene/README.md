@@ -465,8 +465,7 @@ shares the Send seat in Overview and for an active Thread execution. Blink/cloud
 not message-bar controls.
 
 Dispatch notifications (pending, started or failed) expire 10 seconds after their
-first actual presentation; ordinary Talk notifications retain their 60-second
-timeout. Both use a monotonic deadline retained by the scene. Refreshes and
+first actual presentation. Ordinary Talk notifications expire after 30 seconds. Both use a monotonic deadline retained by the scene. Refreshes and
 in-place operation updates do not extend it; a replacement operation gets its
 own full interval. The Dock's
 deadline task is cancelled on replacement, dismissal or unmount and checks the
