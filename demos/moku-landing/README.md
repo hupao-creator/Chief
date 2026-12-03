@@ -362,7 +362,12 @@ same emoji ink as their unselected counterparts.
 `--rail-hover` mounts three Chinese semantic tags on a neutral gray
 background in an active, isolated window. The replay requests 60 Hz and
 retains every complete WindowServer frame delivered through hover,
-transfer and reversal. It tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
+transfer, reversal and selection changes. With the pointer over the canvas, it activates
+each mounted tag in turn and measures intermediate glass-edge positions on both the
+incoming and outgoing rows. It enters hover 8pt beyond the compact edge, selects a tag
+during its hover expansion, and clicks inside and outside a shrinking capsule. The
+outside click reaches the canvas and the visible title remains clickable beyond the
+compact endpoint. The replay tracks the red badge and glass edge as the capsule moves, checks the two four-character titles against native
 CJK text width, reads both complete short titles, and checks the width cap for a longer title. During an opening and a closing
 the replay holds the main thread for 230ms. In each hold, WindowServer must deliver at least
 three distinct glass-edge positions and at least 8pt of travel in the requested direction.
