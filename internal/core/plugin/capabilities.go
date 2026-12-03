@@ -136,6 +136,7 @@ type PrivateSessionRef struct {
 	SessionID  string             `json:"sessionId"`
 }
 type PrivateSessionSnapshot struct {
+	RetryAt          int64 `json:"-"`
 	Ref              PrivateSessionRef
 	ConfigurationKey string
 	Record           model.SessionRecord

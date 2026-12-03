@@ -15,6 +15,8 @@
 - `PublishActivity` 提供有序、短暂的前台活动；它不取代持久化状态。
 - `Injection` 携带 instructions、context、seed 和 tool bindings。ToolBinding 通过 `Execute(ctx, ToolCall)` 返回 JSON；取消必须沿 context 传播。
 
+后台私有会话失败时，宿主可从实现 `BackgroundRetrySchedule` 的状态适配器读取最近执行的供应商额度恢复时间（Unix 毫秒）。该时间属于原生持久状态和后台调度。公开执行和阅读器投影保留既有字段。
+
 Handle.Send 接收 `SendRequest`。存在 `Admitted` 回调时，适配器在本次输入持久保留后调用一次；新执行在 native dispatch 前准入，follow-up 可等待原生接受后确认，避免把被拒绝的 steering 标记为已送达；旧输入的流式更新不能为新 steering 输入代办准入。Interrupt 和 Close 必须撤销接纳并排空本 Handle 的 native 工作和子进程。
 
 `Handle.Respond` may return `InteractionResponseNotSentError` only when no native

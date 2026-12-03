@@ -267,6 +267,12 @@ type ThreadReadingLength interface {
 	ReadableCharacters(json.RawMessage) (int, error)
 }
 
+// BackgroundRetrySchedule exposes the latest execution's native retry deadline
+// to its private background owner without changing the public execution schema.
+type BackgroundRetrySchedule interface {
+	BackgroundRetryAt(json.RawMessage) (int64, error)
+}
+
 // SessionStateAdapter read projections may run concurrently across independent
 // threads. Implementations must keep shared state immutable or synchronized;
 // each projection receives caller-owned native-state bytes.

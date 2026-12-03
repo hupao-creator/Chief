@@ -101,7 +101,7 @@ Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工
 
 新批次遇到不属于自己的遗留执行时，先通过原有配置完成清理。冷启动原生 Open 自行结算了旧执行，也不代表新批次已经选好配置；清理后仍重新解析。Interrupt 后仍有后台工作时，必须等待 Close 排空后才能开始新批次。关闭时持久化原生状态产生的 session revision 变化同样只触发重新解析，不消耗业务重试。
 
-批次取消仍保留原生 Handle 的清理、回执与执行身份；真实失败仍按原有次数上限与退避重试。
+批次取消保留原生 Handle 的清理、回执与执行身份。一般执行失败按三次预算与退避重试。
 
 开发包的[本地诊断](../../platform/diagnostics/README.md)按每次已准入的后台批次尝试记录结果。
 成功保存下次尝试时间后记为 `retry_scheduled`，耗尽尝试并成功结算失败后记为
@@ -111,6 +111,11 @@ Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工
 后台批次与工具读取 lifecycle 历史时，每一页开始前检查调用取消。已进入的单页读取仍由无 context 的 snapshot 能力完成；取消后不再继续读取后续页。
 
 ### Lifecycle batch delivery
+
+已接纳执行的原生私有状态若提供有效的额度恢复时间，同一 consumer 原子保存下次尝试时间并退还这次额度失败占用的尝试次数。
+下次尝试距原生失败至少十秒，且须达到供应商给出的绝对时间。等待保留该批次的原始执行配置、事件和回执。
+在失败已持久化但等待尚未保存时重启，可用原执行 ID 恢复此步骤。同一 consumer 收到的新事件保留在自己的队列中；
+其他 consumer 独立运行，后续新批次采用新保存的角色设置。
 
 Runtime records lifecycle facts in the same store transaction as the business
 change. Execution status facts carry that execution's `PublicExecution` snapshot

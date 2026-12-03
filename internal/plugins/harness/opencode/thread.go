@@ -633,6 +633,9 @@ func (t *Thread) acceptEvent(ctx context.Context, event Event, replay bool, expe
 		}
 		if settles && owner != "" {
 			outcome := map[string]string{"session.execution.succeeded": "completed", "session.execution.failed": "failed", "session.execution.interrupted": "interrupted"}[event.Type]
+			if outcome == "failed" && session == t.state.NativeSessionID && active != nil && active.ExecutionID == owner && event.Created >= active.StartedAt {
+				t.state.QuotaRetryAt = quotaRetryAt(event.Data["error"], event.Created)
+			}
 			t.state.Settle(owner, outcome, event.Created, nativeFailure(event.Data["error"]))
 		}
 	}
@@ -939,6 +942,7 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 		}
 		allIdle := true
 		outcome := "completed"
+		var retryAt int64
 		boundary := true
 		finished := time.Now().UnixMilli()
 		for _, session := range owners {
@@ -954,6 +958,12 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 			boundary = boundary && idle >= started
 			if info["outcome"] == "failed" {
 				outcome = "failed"
+				if len(owners) == 1 && session == id && idle >= started {
+					retryAt = snapshotQuotaRetryAt(snapshot, idle)
+					if retryAt != 0 {
+						finished = idle
+					}
+				}
 			} else if info["outcome"] == "interrupted" && outcome != "failed" {
 				outcome = "interrupted"
 			}
@@ -963,6 +973,8 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 		if allIdle && (boundary || startup) && t.accepting == 0 && t.state.Active() != nil && t.state.Active().ExecutionID == candidate {
 			if !boundary {
 				outcome = "interrupted"
+			} else {
+				t.state.QuotaRetryAt = retryAt
 			}
 			t.state.Settle(candidate, outcome, finished, "")
 		}
