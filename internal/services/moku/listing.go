@@ -34,7 +34,7 @@ func ThreadListInputSchema() json.RawMessage {
 
 // ListThreads takes one committed-state snapshot. A subsequent page may see
 // newer state; entries moved before its cursor intentionally require a refresh.
-func ListThreads(records []model.ThreadRecord, raw json.RawMessage) (json.RawMessage, error) {
+func ListThreads(records []model.OrdinaryThreadSummary, raw json.RawMessage) (json.RawMessage, error) {
 	request, err := model.DecodeObject(raw)
 	if err != nil || !mokuAllowedKeys(request, "limit", "cursor", "tags", "statuses") {
 		return nil, errors.New("list_threads requires an object containing only limit, cursor, tags and statuses")
@@ -88,12 +88,12 @@ func ListThreads(records []model.ThreadRecord, raw json.RawMessage) (json.RawMes
 			return nil, err
 		}
 	}
-	matching := make([]model.ThreadRecord, 0, len(records))
+	matching := make([]model.OrdinaryThreadSummary, 0, len(records))
 	for _, thread := range records {
-		if thread.Moku || thread.MokuHistory || thread.Archived != nil && *thread.Archived {
+		if thread.Archived {
 			continue
 		}
-		if len(statuses) > 0 && !mokuIncludes(statuses, ThreadListStatus(thread)) {
+		if len(statuses) > 0 && !mokuIncludes(statuses, thread.Status) {
 			continue
 		}
 		if len(tags) > 0 {
@@ -113,37 +113,22 @@ func ListThreads(records []model.ThreadRecord, raw json.RawMessage) (json.RawMes
 		}
 		return mokuUTF16Less(matching[i].ID, matching[j].ID)
 	})
-	remaining := make([]model.ThreadRecord, 0, len(matching))
-	for _, thread := range matching {
-		if cursor == nil || float64(thread.UpdatedAt) < cursor.UpdatedAt || float64(thread.UpdatedAt) == cursor.UpdatedAt && mokuUTF16Less(cursor.ThreadID, thread.ID) {
-			remaining = append(remaining, thread)
-		}
-	}
-	page := remaining
-	if len(page) > limit {
-		page = page[:limit]
-	}
-	items := make([]any, 0, len(page))
-	for _, thread := range page {
-		items = append(items, map[string]any{"threadId": thread.ID, "title": thread.Title, "updatedAt": thread.UpdatedAt, "status": ThreadListStatus(thread)})
-	}
+	items := make([]any, 0, min(limit, len(matching)))
 	var nextCursor any
-	if len(remaining) > len(page) && len(page) > 0 {
-		last := page[len(page)-1]
-		nextCursor = base64.RawURLEncoding.EncodeToString(mokuRaw(mokuListCursor{float64(last.UpdatedAt), last.ID, filter}))
+	var last model.OrdinaryThreadSummary
+	for _, thread := range matching {
+		if cursor != nil && (float64(thread.UpdatedAt) > cursor.UpdatedAt ||
+			float64(thread.UpdatedAt) == cursor.UpdatedAt && !mokuUTF16Less(cursor.ThreadID, thread.ID)) {
+			continue
+		}
+		if len(items) == limit {
+			nextCursor = base64.RawURLEncoding.EncodeToString(mokuRaw(mokuListCursor{float64(last.UpdatedAt), last.ID, filter}))
+			break
+		}
+		items = append(items, map[string]any{"threadId": thread.ID, "title": thread.Title, "updatedAt": thread.UpdatedAt, "status": thread.Status})
+		last = thread
 	}
-	return mokuRaw(map[string]any{"ok": true, "count": len(page), "total": len(matching), "threads": items, "nextCursor": nextCursor}), nil
-}
-
-func ThreadListStatus(thread model.ThreadRecord) string {
-	status := "idle"
-	if thread.Observation.LatestExecution != nil {
-		status = thread.Observation.LatestExecution.Status
-	}
-	if status == "completed" && thread.Observation.BackgroundWork != nil && thread.Observation.BackgroundWork.Status == "running" {
-		return "waiting-for-background"
-	}
-	return status
+	return mokuRaw(map[string]any{"ok": true, "count": len(items), "total": len(matching), "threads": items, "nextCursor": nextCursor}), nil
 }
 
 // ThreadTagKey follows the Overview's NFKC, locale-neutral Unicode lowercase,

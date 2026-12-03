@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -30,6 +31,8 @@ func must(err error) {
 }
 
 func main() {
+	list := flag.Bool("moku-list", false, "measure Moku listing on the long-history fixture")
+	flag.Parse()
 	const epoch = 1700000000000
 	ctx := context.Background()
 	root, err := os.MkdirTemp("", "chief-known-directories-")
@@ -75,6 +78,10 @@ func main() {
 		Harnesses: map[string]plugin.Harness{"codex": offline{harness}}})
 	must(err)
 	defer func() { must(rt.Close(ctx)) }()
+	if *list {
+		checkMokuList(ctx, rt, db, ids)
+		return
+	}
 	expected := []model.KnownDirectory{{Name: "project", Path: cwd}}
 	sample := func(stage string) {
 		runtime.GC()

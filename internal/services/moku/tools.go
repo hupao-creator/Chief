@@ -149,17 +149,11 @@ func (c *Coordinator) executeTool(ctx context.Context, name string, raw json.Raw
 		}
 		return encode(value)
 	case "list_threads":
-		records, err := c.config.Threads()
+		threads, err := c.config.OrdinaryThreadSummaries(ctx)
 		if err != nil {
 			return nil, err
 		}
-		ordinary := []model.ThreadRecord{}
-		for _, record := range records {
-			if !record.Moku && !record.MokuHistory {
-				ordinary = append(ordinary, record)
-			}
-		}
-		return ListThreads(ordinary, raw)
+		return ListThreads(threads, raw)
 	case "create_thread":
 		target, err := ParseCreateRequest(raw)
 		if err != nil {
