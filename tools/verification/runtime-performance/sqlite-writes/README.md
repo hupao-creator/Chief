@@ -15,6 +15,9 @@ Both binaries open an inline v1 fixture with 16 completed Codex turns in each of
 
 The writer must report 8 KiB pages, FULL synchronization, full fsync for commits and checkpoints, and a 1,000-page automatic checkpoint. Build both binaries against the same collector. The [baseline overlay](../prepare_baseline.py) restores the specified revision's production Go sources. Run under the repository's shared [performance lease](../../../benchmarks/gate/runner.py) and [desktop lease](../../../benchmarks/gate/ux.py), serially and separately from builds and property checks.
 
+To reproduce the recorded comparison, run these commands from a clean checkout
+of `66585bc8`. It supplies the same collector and Go module manifest for both builds.
+
 ```sh
 python3 tools/verification/runtime-performance/prepare_baseline.py 2aed57156caae91e38bb651da16340d861e9624d .build/sqlite-baseline
 ./scripts/go.sh build -trimpath -overlay=.build/sqlite-baseline/overlay.json -o .build/sqlite-before ./tools/verification/runtime-performance/sqlite-writes
