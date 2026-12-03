@@ -1036,4 +1036,9 @@ Vim keyboard navigation defaults to off when the desktop profile has no saved va
 
 Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. With the composer closed, unmodified h/l select adjacent entries of the top Tag Space strip and k/j select adjacent entries of the left rail. Editable inputs and marked text retain priority. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
 
+In a window and in native full screen, the key workspace owns navigation while its
+standard titlebar, including its separate full-screen host, remains part of that
+workspace. Sheets, modal windows and other visible focusable child windows keep
+input priority.
+
 The shared window monitor and mounted region views live in [ChiefPluginUI](../../Shared/PluginUI/Conversation/NativeVimNavigation.swift). [E2E-VIM-001](../../../../../tools/e2e/README.md#keyboard-navigation) checks the default and Settings surface, then exercises visible numbering, collection return and Super Thread source selection with a saved enabled preference in an isolated product window.
