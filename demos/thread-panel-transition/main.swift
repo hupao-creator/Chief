@@ -46,10 +46,8 @@ struct DemoThread: Identifiable {
     var closeDuration: Double { slow ? 1.2 : 0.42 }
     var resolveDuration: Double { closeDuration * 0.35 }
     var source = CGRect.zero
-    var viewport = CGSize.zero
     var filter = ""
     var panelFrame = CGRect.zero
-    var status = ""
     private var transitionID = UUID()
     var duration: Double { slow ? 1.8 : 0.62 }
     var visibleThreads: [DemoThread] { filter == "设计" ? Array(threads.prefix(2)) : threads }
@@ -139,7 +137,6 @@ private struct PanelDemo: View {
                             productionReader(thread, sides: sides)
                         }
                     }
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { state.viewport = $0 }
                 } else {
                 ZStack(alignment: .topLeading) {
                     overview
@@ -162,17 +159,15 @@ private struct PanelDemo: View {
                             .accessibilityHidden(!state.chromeVisible)
                     }
                 }
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { state.viewport = $0 }
                 }
             }
         } dock: {
             NativeMokuDock(state: state.scene, draft: state.draft, cwd: "/demo/Chief", mode: .idle,
-                onSend: { _ in state.status = "已收到（演示）" }, onCancel: {})
+                onSend: { _ in }, onCancel: {})
         } settings: { EmptyView() }
         .coordinateSpace(name: "panel-stage")
         .coordinateSpace(name: "workspace")
         .modifier(NativeWorkspaceWindowSurface())
-        .environment(state)
         .environment(\.nativeThreadIdentityRegistry, state.productionMode ? state.identityRegistry : nil)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(state.dark ? .dark : .light)

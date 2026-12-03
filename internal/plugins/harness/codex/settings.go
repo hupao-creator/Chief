@@ -878,7 +878,7 @@ func executionThreadSettings(current Map, entry catalogEntry, initial bool) (Map
 			return nil, err
 		}
 	}
-	if _, err := ValidateExecutionModelSettings(models, thread, "execution settings"); err != nil {
+	if err := validateExecutionModelSettings(models, thread); err != nil {
 		return nil, err
 	}
 	return thread, nil

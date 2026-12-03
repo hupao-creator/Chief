@@ -127,7 +127,7 @@ func Serve(ctx context.Context, options ServeOptions) (returned error) {
 	close(initialized)
 	if openErr != nil {
 		if !errors.Is(openErr, context.Canceled) {
-			_ = profile.RecordStartupFailure(options.Profile, openErr)
+			_ = profile.RecordStartupFailure(options.Profile, openErr.Error())
 		}
 		if cleanupErr := stop(context.Background()); cleanupErr == nil {
 			return openErr

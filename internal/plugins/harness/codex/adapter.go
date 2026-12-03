@@ -112,14 +112,14 @@ func (a *Adapter) Detect(ctx context.Context, cwd string) (plugin.Installation, 
 	if e != nil {
 		return plugin.Installation{}, e
 	}
-	p, e := ResolveExecutable(ctx, cwd, "", env)
+	target, e := ResolveExecutableTarget(ctx, cwd, "", env)
 	if e != nil {
 		if ctx.Err() != nil {
 			return plugin.Installation{}, ctx.Err()
 		}
 		return plugin.Installation{Status: "missing", Message: e.Error()}, nil
 	}
-	return plugin.Installation{Status: "installed", ExecutablePath: p}, nil
+	return plugin.Installation{Status: "installed", ExecutablePath: target.Executable}, nil
 }
 func (a *Adapter) Probe(ctx context.Context, r plugin.SettingsRequest, _ string) (plugin.Availability, error) {
 	installation, e := a.Detect(ctx, r.Cwd)

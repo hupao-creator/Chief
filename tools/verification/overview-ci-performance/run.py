@@ -226,14 +226,14 @@ class Budget:
         return min(limit, remaining)
 
 
-def command(arguments, log, *, cwd=ROOT, timeout=120, environment=None):
+def command(arguments, log, *, cwd=ROOT, timeout):
     log.parent.mkdir(parents=True, exist_ok=True)
     receipt = {"command": list(map(str, arguments)), "cwd": str(cwd), "startedAt": utc(), "exitCode": None}
     write_json(log.with_suffix(".command.json"), receipt)
     process = None
     try:
         with log.open("w") as stream:
-            process = subprocess.Popen(arguments, cwd=cwd, env=environment, stdout=stream,
+            process = subprocess.Popen(arguments, cwd=cwd, stdout=stream,
                                        stderr=subprocess.STDOUT, start_new_session=True)
             receipt["exitCode"] = process.wait(timeout=timeout)
         if receipt["exitCode"]:
@@ -856,8 +856,8 @@ def paired_results(records):
     return pairs
 
 
-def number(value, digits=3):
-    return f"{value:.{digits}f}" if numeric(value) else "—"
+def number(value):
+    return f"{value:.3f}" if numeric(value) else "—"
 
 
 def record_failure(output, report, error):

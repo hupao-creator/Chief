@@ -1,6 +1,4 @@
-import AppKit
 import Observation
-import ScreenCaptureKit
 import SwiftUI
 import ChiefCore
 import ChiefHarnessCodex
@@ -66,7 +64,7 @@ import ChiefPluginAPI
         }
         guard captured == epoch else { throw CancellationError() }
         running = false
-        let dispatch = NativeMokuDispatch(operation: operation(completed: true, success: selected == .success), executionIsActive: false)!
+        let dispatch = NativeMokuDispatch(operation: operation(success: selected == .success), executionIsActive: false)!
         if dispatch.phase == .started {
             // The fixture publishes a successful public create_thread result;
             // the real Dock owns the resulting geometry and input transition.
@@ -93,15 +91,14 @@ import ChiefPluginAPI
             await draft.importFiles([.init(data: Data("Moku landing notes".utf8), name: "landing-notes.txt", mimeType: "text/plain")])
         }
     }
-    private func operation(completed: Bool, success: Bool) -> JSONValue {
-        var value: [JSONText: JSONValue] = ["name": .text("create_thread"),
-            "arguments": .object(["target": .object([dispatchHarness.descriptor.id: .object([:])]), "prompt": .text(prompt)])]
-        if completed {
-            value["completedAt"] = .integer(1)
-            value["isError"] = .bool(!success)
-            value["result"] = .object(["ok": .bool(success), "threadId": success ? .text("first-task") : .null])
-        }
-        return .object(value)
+    private func operation(success: Bool) -> JSONValue {
+        .object([
+            "name": .text("create_thread"),
+            "arguments": .object(["target": .object([dispatchHarness.descriptor.id: .object([:])]), "prompt": .text(prompt)]),
+            "completedAt": .integer(1),
+            "isError": .bool(!success),
+            "result": .object(["ok": .bool(success), "threadId": success ? .text("first-task") : .null]),
+        ])
     }
 }
 

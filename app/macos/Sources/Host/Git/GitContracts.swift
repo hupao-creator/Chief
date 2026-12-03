@@ -2,7 +2,7 @@ import Foundation
 import ChiefCore
 import ChiefPluginAPI
 
-struct NativeGitSnapshot: Hashable, Sendable {
+struct NativeGitSnapshot: Sendable {
     let root: JSONText
     let branch: JSONText?
     let head: JSONText?
@@ -58,28 +58,14 @@ struct NativeGitSnapshot: Hashable, Sendable {
     }
 }
 
-typealias NativeGitReadError = HarnessGitReadError
-struct NativeGitSync: Hashable, Sendable {
-    let attemptedAt: Double
+struct NativeGitSync: Sendable {
     let observedAt: Double
-    let error: NativeGitReadError?
+    let error: HarnessGitReadError?
     init(_ json: JSONValue) throws {
         let r = try GitRecord(json, "Git sync", keys: ["attemptedAt", "observedAt", "error"])
-        attemptedAt = try r.number("attemptedAt", nonnegative: true)
-        observedAt = try r.number("observedAt", nonnegative: true)
-        error = try r.nullableEnum("error", NativeGitReadError.self)
-    }
-}
-
-struct NativeGitView: Hashable, Sendable {
-    let json: JSONValue
-    let snapshot: NativeGitSnapshot
-    let sync: NativeGitSync
-    let available: Bool
-    init(json: JSONValue) throws {
-        let r = try GitRecord(json, "Git view", keys: ["snapshot", "sync", "available"])
-        snapshot = try NativeGitSnapshot(r.require("snapshot")); sync = try NativeGitSync(r.require("sync"))
-        available = try r.bool("available"); self.json = json
+        _ = try r.nonnegativeNumber("attemptedAt")
+        observedAt = try r.nonnegativeNumber("observedAt")
+        error = try r.nullableEnum("error", HarnessGitReadError.self)
     }
 }
 
@@ -99,14 +85,14 @@ private struct GitRecord {
             throw PluginContractError("Invalid \(path).\(key.string) text")
         }; return value
     }
-    func nullableText(_ key: JSONText, maximum: Int = 4096) throws -> JSONText? { try require(key) == .null ? nil : text(key, maximum: maximum) }
-    func number(_ key: JSONText, nonnegative: Bool = false) throws -> Double {
-        guard let value = try require(key).numberValue, value.isFinite, !nonnegative || value >= 0 else {
+    func nullableText(_ key: JSONText) throws -> JSONText? { try require(key) == .null ? nil : text(key, maximum: 4096) }
+    func nonnegativeNumber(_ key: JSONText) throws -> Double {
+        guard let value = try require(key).numberValue, value.isFinite, value >= 0 else {
             throw PluginContractError("Invalid \(path).\(key.string) number")
         }; return value
     }
     func count(_ key: JSONText) throws -> Int {
-        let value = try number(key, nonnegative: true)
+        let value = try nonnegativeNumber(key)
         guard value <= 9_007_199_254_740_991, let count = Int(exactly: value) else { throw PluginContractError("Invalid \(path).\(key.string) count") }
         return count
     }
@@ -126,11 +112,14 @@ private struct GitRecord {
     }
 }
 
-struct NativeGitRepository: Identifiable, Hashable, Sendable {
+struct NativeGitRepository: Identifiable, Equatable, Sendable {
+    // Compare the complete wire record, including fields omitted by older runtimes.
+    private let record: JSONValue
     let id: JSONText
     let available: Bool
     let directories: [JSONText]
-    let view: NativeGitView
+    let snapshot: NativeGitSnapshot
+    let sync: NativeGitSync
     init(_ json: JSONValue) throws {
         let r = try GitRecord(json, "Git repository", keys: ["id", "snapshot", "sync", "available", "directories"])
         id = try r.text("id", minimum: 1, maximum: 256)
@@ -138,7 +127,13 @@ struct NativeGitRepository: Identifiable, Hashable, Sendable {
         directories = try r.array("directories").map { raw in
             guard case .string(let cwd) = raw else { throw PluginContractError("Invalid Git source directory") }; return cwd
         }
-        view = try NativeGitView(json: .object(["snapshot": r.require("snapshot"), "sync": r.require("sync"), "available": r.require("available")]))
+        snapshot = try NativeGitSnapshot(r.require("snapshot"))
+        sync = try NativeGitSync(r.require("sync"))
+        record = json
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.record == rhs.record
     }
 }
 struct NativeGitRepositoryPage: Sendable {

@@ -1229,7 +1229,8 @@ basic fields and the disclosure; Pi snapshots use the same wrapper without an
 empty disclosure. The slot clears itself for descendants to avoid recursive
 insertion. Moku supplies its model routing preferences and keeps their interaction
 scope independent of the Harness. `nativeSettingsRowVerticalPadding` allows its
-12pt row rhythm without changing other Settings pages or local Agent detail.
+12pt row rhythm independently of other Settings pages. Package clients can use
+`nativeSettingsLocalAgentDetail` to opt into compact row metrics.
 Provider labels and the disclosure title use the existing Chinese/English
 localization catalogs and update with the interface locale; native provider IDs
 remain exact. OpenCode has no Agent selector or description and uses build for

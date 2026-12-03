@@ -89,7 +89,7 @@ struct CarouselSelection {
     var offset: TimeInterval = 0
     var reading: ReportSample?
 
-    init(now: Date = .now) { self.now = now; reset(at: now) }
+    init(now: Date) { self.now = now; reset(at: now) }
     var projection: CollectionProjection {
         .init(reports: reports, tag: tag, closedAt: closedAt, now: now, windowSize: windowSize)
     }

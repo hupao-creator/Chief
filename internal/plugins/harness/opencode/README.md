@@ -229,7 +229,7 @@ The background probe uses the captured launch environment and rechecks its
 source before publishing. Only the current source can replace the cache.
 Remote changes without a local revision rely on the five-minute refresh.
 
-The native Console callback pins credential identity while describing and resolving the selected provider/model/variant. Account switches fail the read. Native OAuth refresh remains native; Go telemetry checks official Console authority, organization and routes, rejects redirects and bounds reads. Unknown capacity remains unknown; credentials never enter public settings or persisted sessions.
+The native Console callback pins credential identity while describing the route and resolving the OAuth lease. Chief reads account usage for the provider and checks the base model route during catalog discovery. Account switches fail the read. Native OAuth refresh remains native; Go telemetry checks official Console authority, organization and routes, rejects redirects and bounds reads. Unknown capacity remains unknown; credentials never enter public settings or persisted sessions.
 
 Temporary environment removal retries only wrapped `ENOTEMPTY` errors at 20 ms intervals for up to two seconds after process drain. Persistent or different errors remain visible and retain the normal failed-cleanup ownership policy.
 Isolated configuration discovery, home-relative file references and permission

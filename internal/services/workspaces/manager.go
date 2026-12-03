@@ -277,7 +277,7 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	if err = assertIdentity(root, rootID); err != nil {
 		return rollback(err)
 	}
-	if _, err = detachedHEAD(ctx, root, expected); err != nil {
+	if err = verifyDetachedHEAD(ctx, root, expected); err != nil {
 		return rollback(err)
 	}
 	if err = assertRegistered(ctx, repo.Root, root); err != nil {

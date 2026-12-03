@@ -113,7 +113,7 @@ import SwiftUI
     }
 
     private var routingGuidance: some View {
-        SettingsGroup {
+        NativeSettingsGroup {
             NativeModelRoutingPreferences(value: Binding(get: { model.draft.value["moku"] ?? .object([:]) }, set: { next in
                 model.draft.change(settingsReplacing(model.draft.value, path: ["moku"], value: next))
             }), locale: locale)

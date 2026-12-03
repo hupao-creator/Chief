@@ -102,7 +102,7 @@ def reanchor(events, point, bounds):
             if e['kind'] in ('move','down','drag','up') else e for e in events]
 
 
-def make_plan(owner, roots, scenario, count, mode, seconds=8, anchors=None, *, target_kind='application'):
+def make_plan(owner, roots, scenario, count, mode, seconds, anchors=None, *, target_kind='application'):
     return {'version': 1, 'kind': 'plan', 'clock': CLOCK, 'scenario': scenario, 'count': count, 'mode': mode,
             'targetKind':target_kind, 'pid': owner['process']['pid'], 'processIdentity': owner['process']['identity'],
             'windowID': owner['windowID'], 'windowBounds': owner['bounds'], 'startNS': time.monotonic_ns() + 2_000_000_000,
@@ -153,7 +153,7 @@ def collect(tools, directory, plan, *, arm=None, fault=None, checkpoint=None):
         recognize_frames(helper, directory)
 
 
-def control(tools, directory, mode, observation_mode="observed", seconds=5):
+def control(tools, directory, mode, observation_mode="observed"):
     directory.mkdir(parents=True, mode=0o700, exist_ok=False)
     bundle = tools/'Control.app'
     save(directory/'launch-config.json', {'app': str(bundle), 'arguments': [mode, str(directory/'stall')]})
@@ -165,12 +165,12 @@ def control(tools, directory, mode, observation_mode="observed", seconds=5):
         save(directory/'prepared-window.json', owner)
         roots = [{**launched['process'], 'role': 'application'},
                  {**native(tools/'collector', 'process', os.getpid()), 'role': 'source'}]
-        plan = make_plan(owner, roots, 'pan', 5, observation_mode, seconds,
+        plan = make_plan(owner, roots, 'pan', 5, observation_mode, 5,
                          [f'BENCH CARD {n:02d}' for n in range(1, 5)], target_kind='control')
         if mode in ('horizontal', 'wrong-axis'):
             bounds = owner['bounds']
             point = {'x': bounds['x'] + bounds['width'] / 2, 'y': bounds['y'] + bounds['height'] / 2}
-            plan['events'] = overview_probe({'scrollRange': {'offset': 0, 'maximum': 120}}, point, seconds)
+            plan['events'] = overview_probe({'scrollRange': {'offset': 0, 'maximum': 120}}, point, plan['formalSeconds'])
         collect(tools, directory, plan,
                 fault=(lambda: (directory/'stall').write_text('stall')) if mode == 'stall' else None)
         save(directory/'outcome.json', {'status': 'passed', 'oracle': 'control remains owned and running',

@@ -2,27 +2,6 @@ import AppKit
 import ChiefPluginUI
 import SwiftUI
 
-// Keep the settings shell on the same primitives as contributed Harness forms.
-struct SettingsGroup<Content: View>: View {
-    var title: String? = nil
-    var description: String? = nil
-    @ViewBuilder var content: () -> Content
-    var body: some View { NativeSettingsGroup(title: title, description: description, content: content) }
-}
-
-struct SettingsRow<Content: View>: View {
-    var label: String
-    var description: String? = nil
-    var error: String? = nil
-    var stacked = false
-    var inlineControl = false
-    @ViewBuilder var content: () -> Content
-    var body: some View {
-        NativeSettingsRow(label: label, description: description, error: error, layout: stacked ? .stacked : .inline,
-                          inlineControl: inlineControl, content: content)
-    }
-}
-
 struct SettingsNotice<Content: View>: View {
     var error = false
     var text: String

@@ -209,7 +209,7 @@ func (r *Runner) loop(ctx context.Context, done chan struct{}) {
 		for ctx.Err() == nil {
 			enabled, err := r.enabled()
 			if err != nil || !enabled {
-				_ = r.pause()
+				r.pause()
 				break
 			}
 			pending, err := r.consumer.Pending(plugin.PendingEventsQuery{Limit: 1})
@@ -256,7 +256,7 @@ func (r *Runner) loop(ctx context.Context, done chan struct{}) {
 			r.mu.Unlock()
 			if cancelled {
 				if errors.Is(context.Cause(attempt), errAgentDisabled) {
-					_ = r.pause()
+					r.pause()
 				}
 				continue
 			}
@@ -704,7 +704,7 @@ func (r *Runner) prepareInstance(ctx context.Context) (instancePreparation, erro
 	}
 	return instancePreparation{handle: handle, needsConfiguration: orphan}, nil
 }
-func (r *Runner) pause() error {
+func (r *Runner) pause() {
 	r.mu.Lock()
 	handle := r.handle
 	lifetime := r.ctx
@@ -714,7 +714,7 @@ func (r *Runner) pause() error {
 		_ = handle.Interrupt(cleanup, nil)
 		cancel()
 	}
-	return r.dispose()
+	_ = r.dispose()
 }
 
 func (r *Runner) dispose() error {

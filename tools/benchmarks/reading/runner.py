@@ -37,11 +37,6 @@ def settled(application):
     return wait_for(application.ui.request, ready, 45)
 
 
-def control(application, item, operation="activate", value=None):
-    return application.ui.request({"name": "reading.control", "controlId": item["id"], "handle": item["handle"],
-                                   "operation": operation, "value": value})
-
-
 def center(bounds):
     return {"x": bounds["x"] + bounds["width"] / 2, "y": bounds["y"] + bounds["height"] / 2}
 
@@ -106,7 +101,7 @@ def open_reader(application):
         wait_for(application.ui.request, lambda snapshot: snapshot.get("page") == "overview"
                  and not snapshot.get("transitioning"), 30)
     application.ui.request({"name": "thread.open", "threadId": application.threads[1], "typeId": "agent"})
-    return settled(application)
+    settled(application)
 
 
 def body_position(application, execution_id, directory):
@@ -115,7 +110,9 @@ def body_position(application, execution_id, directory):
     selected = [item for item in timelines if "turn:" + execution_id in item["value"].get("visibleRowIds", [])]
     if len(selected) != 1:
         raise ValueError("cannot identify the selected execution's public timeline")
-    control(application, selected[0], "scrollTo", 0)
+    timeline = selected[0]
+    application.ui.request({"name": "reading.control", "controlId": timeline["id"], "handle": timeline["handle"],
+                            "operation": "scrollTo", "value": 0})
     snapshot = settled(application)
     owner = native(application.helper, "inspect", application.app.pid)
     capture = native(application.helper, "capture", application.app.pid, directory / "prepared-body.png")

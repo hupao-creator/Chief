@@ -609,7 +609,7 @@ public final class NativeWorkspacePresentation {
     }
 
     private func captureSteer(_ submission: NativeComposerSubmission, thread: HarnessThread?,
-                              from executionID: JSONText? = nil) -> ApplicationExecutionRef? {
+                              from executionID: JSONText?) -> ApplicationExecutionRef? {
         guard workspace.supportsFollowUpRowIdentity, let thread, let run = thread.observation.latestExecution,
               run.status == .running, executionID == nil || executionID == run.executionID else { return nil }
         let target = ApplicationExecutionRef(thread: .init(threadID: thread.id, typeID: "agent"), executionID: run.executionID)

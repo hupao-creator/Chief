@@ -129,15 +129,9 @@ func TestUnpublishedWorktreeProperties(test *testing.T) {
 				}
 			}
 			var reopened *workspaces.Manager
-			for pass := 0; pass < 2; pass++ {
+			for range 2 {
 				reopened = workspaces.New(workspaces.Paths{RegistryPath: registryPath})
-				var failures []workspaces.RecoveryFailure
-				if pass == 0 {
-					failures = reopened.RehydratePersistedOwners(ctx, nil)
-				} else {
-					failures = reopened.RehydrateOwners(ctx, nil)
-				}
-				if len(failures) != 0 {
+				if failures := reopened.RehydratePersistedOwners(ctx, nil); len(failures) != 0 {
 					t.Fatal(failures)
 				}
 				after, err := os.ReadFile(registryPath)

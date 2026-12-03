@@ -577,30 +577,23 @@ func appendBoundedText(text *strings.Builder, value string, remaining *int) {
 			return
 		}
 		text.WriteRune(r)
-		if *remaining > 0 {
-			*remaining--
-		}
+		*remaining--
 	}
 }
 
-// lastAssistantMessageText returns the latest message identity and its body.
-// Multiple streaming segments share one identity and are joined in timeline
-// order; a positive limit stops before copying the rest of the body.
-func (t *Turn) lastAssistantMessageText(limit int) (string, string) {
+// Join segments of the latest assistant message in timeline order.
+func (t *Turn) lastAssistantText() string {
 	for index := len(t.Timeline) - 1; index >= 0; index-- {
 		item := t.Timeline[index]
 		if str(item["kind"]) != "assistant" {
 			continue
 		}
 		id := str(item["messageId"])
-		remaining := limit
-		if remaining <= 0 {
-			remaining = -1
-		}
+		remaining := 20000
 		if id == "" {
 			var text strings.Builder
 			appendBoundedText(&text, str(item["content"]), &remaining)
-			return "", text.String()
+			return text.String()
 		}
 		var text strings.Builder
 		for _, segment := range t.Timeline {
@@ -611,16 +604,12 @@ func (t *Turn) lastAssistantMessageText(limit int) (string, string) {
 				}
 			}
 		}
-		return id, text.String()
+		return text.String()
 	}
-	return "", ""
+	return ""
 }
 
 func (t *Turn) assistantText() string { return timelineText(t.Timeline, "assistant", 4000000) }
-func (t *Turn) lastAssistantText() string {
-	_, text := t.lastAssistantMessageText(20000)
-	return text
-}
 
 func clip(s string, n int) string {
 	s = strings.ReplaceAll(s, "\x00", "")

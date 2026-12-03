@@ -19,7 +19,6 @@ import ChiefSidecardBrowser
     var transitioning = false
     var revision = 0
     var sessions: [JSONText: SidecardSession] = [:]
-    var measuredFrames: [JSONText: CGRect] = [:]
     @ObservationIgnored private var transitionTask: Task<Void, Never>?
     @ObservationIgnored private var handlers: [JSONText: [UUID: (SidecardIntent) -> Bool]] = [:]
     @ObservationIgnored private var retired = false
@@ -128,7 +127,6 @@ import ChiefSidecardBrowser
                     .allowsHitTesting(open)
                     .disabled(!open || fixture.dragging)
                     .accessibilityHidden(!open)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("panel-stage")) } action: { fixture.measuredFrames[card.id] = $0 }
                     .position(x: layout.side.midX, y: layout.side.midY)
             }
             if fixture.selected != nil && !layout.stacked {

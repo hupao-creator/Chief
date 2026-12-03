@@ -55,8 +55,8 @@ public enum NativeWorkspaceAction: Sendable {
                 throw NativeInteractionError("invalid_request", "Unexpected or missing action fields")
             }
         }
-        func text(_ key: String, maximum: Int = 4096) throws -> JSONText {
-            guard case .string(let value) = json[key], value.codeUnits.count <= maximum,
+        func text(_ key: String) throws -> JSONText {
+            guard case .string(let value) = json[key], value.codeUnits.count <= 4096,
                   !value.codeUnits.isEmpty else {
                 throw NativeInteractionError("invalid_request", "Invalid action field: \(key)")
             }
@@ -69,8 +69,8 @@ public enum NativeWorkspaceAction: Sendable {
             }
             return value.string
         }
-        func number(_ key: String, limit: Double = 10000) throws -> Double {
-            guard let value = json[key]?.numberValue, value.isFinite, abs(value) <= limit else {
+        func number(_ key: String) throws -> Double {
+            guard let value = json[key]?.numberValue, value.isFinite, abs(value) <= 10_000 else {
                 throw NativeInteractionError("invalid_request", "Invalid bounded number: \(key)")
             }
             return value
