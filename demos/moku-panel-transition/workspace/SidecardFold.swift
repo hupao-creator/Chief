@@ -152,11 +152,14 @@ extension ReportFollowup {
             return root.hitTest(root.superview?.convert(point, from: nil) ?? point)
         }
         let press = strip.midX
+        let inner = [-2.0, 2.0].map { hit(press + $0) === handle }
+        let outer = [-4.0, 4.0].map { hit(press + $0) === handle }
         let documentHit = hit(destination)
-        guard hit(press - 2) === handle, hit(press + 2) === handle,
-              hit(press - 4) !== handle, hit(press + 4) !== handle,
+        guard inner.allSatisfy({ $0 }), !outer.contains(true),
               documentHit === document || documentHit?.isDescendant(of: document) == true else {
-            throw PluginContractError("Moving divider did not own its visible six-point strip or intercepted the Report")
+            let target = documentHit.map { String(describing: type(of: $0)) } ?? "nil"
+            throw PluginContractError("Divider at \(press) had inner hits \(inner), outer hits \(outer), "
+                + "and \(target) at the document point \(destination)")
         }
         func send(_ type: NSEvent.EventType, x: CGFloat) throws {
             guard let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: strip.midY), modifierFlags: [],

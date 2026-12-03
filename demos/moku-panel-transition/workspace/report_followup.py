@@ -43,9 +43,10 @@ def check_sidecard_hold(directory):
         raise ValueError(f"Cannot separate the Sidecard paper ({paper}) from its gap ({gap})")
     mid = (paper + gap) / 2
     sign = 1 if paper > gap else -1
-    samples = []
+    samples, reversal = [], []
+    restored = events["select original source"]["seconds"]
     for i, seconds in enumerate(times):
-        if not start + .006 <= seconds <= end - .006:
+        if not start + .006 <= seconds <= restored - .015:
             continue
         row = frames[i * 1280:(i + 1) * 1280]
         # The Report viewport can expose another paper edge to the left. The
@@ -53,12 +54,28 @@ def check_sidecard_hold(directory):
         edges = [x for x in range(x0 - 4, x1)
                  if all(sign * (v - mid) < 0 for v in row[x - 5:x - 1])
                  and all(sign * (v - mid) > 0 for v in row[x + 2:x + 6])]
-        samples.append({"seconds": seconds, "left": max(edges, default=None)})
-    save(directory / "displayed-hold.json", {"scanY": y, "gapGray": gap, "paperGray": paper, "samples": samples})
+        sample = {"seconds": seconds, "left": max(edges, default=None)}
+        if seconds <= end - .006:
+            samples.append(sample)
+        if seconds >= end - .030:
+            reversal.append(sample)
+    save(directory / "displayed-hold.json", {"scanY": y, "gapGray": gap, "paperGray": paper,
+        "samples": samples, "reversal": reversal})
     positions = [sample["left"] for sample in samples]
     if (len(positions) < 3 or any(x is None for x in positions) or len(set(positions)) < 3
             or any(b < a - 1 for a, b in zip(positions, positions[1:])) or positions[-1] - positions[0] <= 2):
         raise ValueError(f"Sidecard edge did not advance during the main-thread hold: {samples}")
+    # Reopening must use the edge reached in the movie. Reusing the main
+    # thread's pre-hold frame jumps most of the way back in a single sample.
+    edges = [sample["left"] for sample in reversal]
+    if len(edges) < 4 or any(x is None for x in edges):
+        raise ValueError(f"Missing visible Sidecard reversal: {reversal}")
+    turnaround = edges.index(max(edges))
+    travel = folded["relatedX"] - opened["relatedX"]
+    if (len(set(edges[turnaround:])) < 3 or edges[0] - edges[-1] < 3
+            or any(abs(b - a) > travel / 2 for a, b in zip(edges, edges[1:]))
+            or any(b["seconds"] - a["seconds"] > .050 for a, b in zip(reversal, reversal[1:]))):
+        raise ValueError(f"Sidecard did not reverse continuously from the displayed fold: {reversal}")
 
 
 def capture(runtime, output, scenarios):

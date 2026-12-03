@@ -4,8 +4,14 @@ import SwiftUI
 
 public enum NativeSidecardTiming {
     public static let duration: TimeInterval = 0.38
-    public static let foldAnimation = Animation.timingCurve(0.22, 1, 0.36, 1, duration: duration)
-    public static var timingFunction: CAMediaTimingFunction { .init(controlPoints: 0.22, 1, 0.36, 1) }
+    private static let x1 = 0.22, x2 = 0.36
+    public static let foldAnimation = Animation.timingCurve(x1, 1, x2, 1, duration: duration)
+    public static var timingFunction: CAMediaTimingFunction { .init(controlPoints: Float(x1), 1, Float(x2), 1) }
+
+    static func progress(elapsed: TimeInterval) -> CGFloat {
+        let curve = UnitCurve.bezier(startControlPoint: .init(x: x1, y: 1), endControlPoint: .init(x: x2, y: 1))
+        return curve.value(at: min(1, max(0, elapsed / duration)))
+    }
 }
 
 /// Captured drag and release events can reach a responder without another
@@ -92,8 +98,70 @@ private struct SidecardPose: Equatable {
     var size: CGSize
     var aperture: CGRect
     var opacity: Float
-    var radius: CGFloat { min(21, aperture.width / 2, aperture.height / 2) }
+    var radius: CGFloat
+    init(offset: CGPoint, size: CGSize, aperture: CGRect, opacity: Float, radius: CGFloat? = nil) {
+        self.offset = offset
+        self.size = size
+        self.aperture = aperture
+        self.opacity = opacity
+        self.radius = radius ?? min(21, aperture.width / 2, aperture.height / 2)
+    }
     var visibleRect: CGRect { aperture.offsetBy(dx: offset.x, dy: offset.y) }
+}
+
+/// WindowServer keeps playing a submitted fold during a main-thread stall.
+/// The local presentation tree can still reflect the last run-loop pass when
+/// input resumes, so interruption and input sample the submitted CA clock.
+private struct SidecardFoldLeg {
+    let from: SidecardPose
+    let to: SidecardPose
+    let startedAt: TimeInterval
+    let fadeStart: CGFloat
+    let fadeEnd: CGFloat
+
+    init(from: SidecardPose, to: SidecardPose, startedAt: TimeInterval, request: SidecardFoldRequest) {
+        self.from = from
+        self.to = to
+        self.startedAt = startedAt
+        var start: CGFloat = 0, end: CGFloat = 1
+        if to.opacity > from.opacity && to.opacity == 1 {
+            let admitted = CGFloat(from.opacity) / 5
+            end = (0.2 - admitted) / (1 - admitted)
+        } else if !request.fadesOnClose && from.opacity == 1 && to.opacity == 0 {
+            let seedHeight = request.pose(at: 0).aperture.height
+            let extent = from.size.height - seedHeight
+            let progress = extent > 0 ? (from.aperture.height - seedHeight) / extent : 1
+            if progress > 0.2 { start = 1 - 0.2 / min(1, progress) }
+        }
+        fadeStart = start
+        fadeEnd = end
+    }
+
+    func pose(at time: TimeInterval) -> SidecardPose {
+        let p = NativeSidecardTiming.progress(elapsed: time - startedAt)
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
+        func point(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: mix(a.x, b.x), y: mix(a.y, b.y)) }
+        func size(_ a: CGSize, _ b: CGSize) -> CGSize { CGSize(width: mix(a.width, b.width), height: mix(a.height, b.height)) }
+        let alpha = Float(min(1, max(0, (p - fadeStart) / (fadeEnd - fadeStart))))
+        return SidecardPose(offset: point(from.offset, to.offset), size: size(from.size, to.size),
+            aperture: CGRect(origin: point(from.aperture.origin, to.aperture.origin), size: size(from.aperture.size, to.aperture.size)),
+            opacity: from.opacity + (to.opacity - from.opacity) * alpha, radius: mix(from.radius, to.radius))
+    }
+
+    func opacityTrack() -> CAKeyframeAnimation {
+        let opacity = CAKeyframeAnimation(keyPath: "opacity")
+        opacity.duration = NativeSidecardTiming.duration
+        opacity.values = [from.opacity, to.opacity]
+        opacity.keyTimes = [0, 1]
+        if fadeStart > 0 {
+            opacity.values = [from.opacity, from.opacity, to.opacity]
+            opacity.keyTimes = [0, NSNumber(value: Double(fadeStart)), 1]
+        } else if fadeEnd < 1 {
+            opacity.values = [from.opacity, to.opacity, to.opacity]
+            opacity.keyTimes = [0, NSNumber(value: Double(fadeEnd)), 1]
+        }
+        return opacity
+    }
 }
 
 private struct SidecardFoldSurface<Content: View>: NSViewRepresentable {
@@ -133,7 +201,7 @@ private final class SidecardFoldView: NSView {
     private let marker = SidecardFrameMarker()
     private var request: SidecardFoldRequest?
     private var target: SidecardPose?
-    private var departure: SidecardPose?
+    private var leg: SidecardFoldLeg?
     private var returning = false
     private var returnStart: TimeInterval?
     private var sequence = 0
@@ -211,9 +279,10 @@ private final class SidecardFoldView: NSView {
         request = next
         guard next != previous || interruptedReturn || resized else { return }
         var end = next.pose(at: next.progress)
-        var from = displayedPose ?? end
+        let now = CACurrentMediaTime()
+        var from = leg?.pose(at: now) ?? target ?? end
         let changed = previous?.progress != next.progress || previous?.selection != next.selection
-        let wasMoving = departure != nil
+        let wasMoving = leg != nil
         if !interruptedReturn, !resized, next.animated, !changed,
            previous?.completionID == next.completionID,
            end == target || (next.fadesOnClose && next.progress == 0 && previous?.destination == next.destination) {
@@ -234,17 +303,14 @@ private final class SidecardFoldView: NSView {
         let animate = next.animated && previous != nil && window != nil && !resized &&
             (changed || retargetsLauncher) && !interruptedReturn
         guard animate, from != end, from.opacity > 0 || end.opacity > 0 else { complete(); return }
-        submit(from: from, to: end)
+        submit(SidecardFoldLeg(from: from, to: end, startedAt: now, request: next))
         if interactive && from.offset != end.offset {
             pointer.start(in: self) { [weak self] in self?.alignInput() }
         }
     }
 
     private var displayedPose: SidecardPose? {
-        guard let departure else { return target }
-        guard let surface = seat.layer?.presentation(), let clip = aperture.presentation() else { return departure }
-        return SidecardPose(offset: surface.position, size: surface.bounds.size,
-            aperture: clip.frame, opacity: surface.opacity)
+        leg?.pose(at: CACurrentMediaTime()) ?? target
     }
 
     fileprivate func presentedFrame(in view: NSView?) -> CGRect {
@@ -262,15 +328,16 @@ private final class SidecardFoldView: NSView {
         marker.frame = pose.visibleRect
     }
 
-    private func submit(from: SidecardPose, to: SidecardPose) {
+    private func submit(_ leg: SidecardFoldLeg) {
+        let from = leg.from, to = leg.to
         guard let layer = seat.layer else { complete(); return }
-        departure = from
+        self.leg = leg
         let ticket = sequence
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             Task { @MainActor in
                 guard let self, ticket == self.sequence else { return }
-                self.departure = nil
+                self.leg = nil
                 self.pointer.stop()
                 // Hit testing may have fitted AppKit's event coordinates to a
                 // moving seat. Restore the settled coordinate system.
@@ -291,32 +358,13 @@ private final class SidecardFoldView: NSView {
         func add(_ tracks: [CAAnimation], to layer: CALayer) {
             let group = CAAnimationGroup()
             group.animations = tracks
+            group.beginTime = layer.convertTime(leg.startedAt, from: nil)
             group.duration = NativeSidecardTiming.duration
             group.timingFunction = NativeSidecardTiming.timingFunction
             layer.add(group, forKey: key)
         }
-        let opacity = CAKeyframeAnimation(keyPath: "opacity")
-        opacity.duration = NativeSidecardTiming.duration
-        opacity.values = [from.opacity, to.opacity]
-        opacity.keyTimes = [0, 1]
-        if to.opacity > from.opacity && to.opacity == 1 {
-            // The first fifth of an opening admits the ink. A reversing
-            // partial fade starts at its current point within that ramp.
-            let start = Double(from.opacity) / 5
-            let ramp = (0.2 - start) / (1 - start)
-            opacity.values = [from.opacity, to.opacity, to.opacity]
-            opacity.keyTimes = [0, NSNumber(value: ramp), 1]
-        } else if let request, !request.fadesOnClose && from.opacity == 1 && to.opacity == 0 {
-            let seed = request.pose(at: 0).aperture.size
-            let extent = from.size.height - seed.height
-            let progress = extent > 0 ? (from.aperture.height - seed.height) / extent : 1
-            if progress > 0.2 {
-                opacity.values = [from.opacity, from.opacity, to.opacity]
-                opacity.keyTimes = [0, NSNumber(value: Double(1 - 0.2 / min(1, progress))), 1]
-            }
-        }
         add([basic("position", NSValue(point: from.offset), NSValue(point: to.offset)),
-             basic("bounds.size", NSValue(size: from.size), NSValue(size: to.size)), opacity], to: layer)
+             basic("bounds.size", NSValue(size: from.size), NSValue(size: to.size)), leg.opacityTrack()], to: layer)
         add([basic("position", NSValue(point: from.aperture.origin), NSValue(point: to.aperture.origin)),
              basic("bounds.size", NSValue(size: from.aperture.size), NSValue(size: to.aperture.size)),
              basic("cornerRadius", from.radius, to.radius)], to: aperture)
@@ -334,7 +382,7 @@ private final class SidecardFoldView: NSView {
 
     private func stop() {
         sequence += 1
-        departure = nil
+        leg = nil
         pointer.stop()
         seat.layer?.removeAnimation(forKey: key)
         seat.layer?.removeAnimation(forKey: "report.sidecard.return")
@@ -352,7 +400,7 @@ private final class SidecardFoldView: NSView {
     }
 
     private func alignInput(to pose: SidecardPose? = nil) {
-        guard departure != nil, let pose = pose ?? displayedPose, let target,
+        guard leg != nil, let pose = pose ?? displayedPose, let target,
               seat.frame.origin != pose.offset else { return }
         // The responder receives the original window event. Align its actual
         // frame and keep the visible layer on its independent position track.

@@ -1527,7 +1527,9 @@ the vertical stack below 760pt. [NativeSidecardFold](Conversation/NativeSidecard
 hosts each destination-sized document inside a movable native seat. Core
 Animation moves the seat, changes its opacity and opens its rounded mask
 from the measured launcher. Hit testing and native frame probes read that
-presentation aperture on demand. A reversal starts from the displayed pose.
+presentation aperture on demand. Input, reversals and Report return preparation
+evaluate the submitted tracks at the current monotonic media time. This includes
+the opacity ramp and rounded mask when a fold resumes after a busy main thread.
 Window resize and divider drag fit the panes directly.
 
 The fold and the main column share a 380ms cubic Bézier `(0.22, 1, 0.36, 1)`.

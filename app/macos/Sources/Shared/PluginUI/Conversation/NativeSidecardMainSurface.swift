@@ -19,8 +19,7 @@ public extension EnvironmentValues {
 
     public var presentedWidth: CGFloat? {
         guard let paper else { return nil }
-        guard let size = paper.animation(forKey: sizeKey) as? CABasicAnimation else { return layer.position.x }
-        return paper.presentation()?.bounds.width ?? (size.fromValue as? NSValue)?.sizeValue.width ?? layer.position.x
+        return NativeSidecardTiming.displayedSize(of: paper, key: sizeKey).width
     }
 
     func follows(_ shell: CALayer) -> Bool { paper === shell }
@@ -71,14 +70,25 @@ public extension EnvironmentValues {
 }
 
 extension NativeSidecardTiming {
-    @MainActor static func resize(_ layer: CALayer, from start: CGSize, to end: CGSize, key: String) {
+    @MainActor static func resize(_ layer: CALayer, from start: CGSize, to end: CGSize, key: String, at time: TimeInterval) {
         let motion = CABasicAnimation(keyPath: "bounds.size")
         motion.fromValue = NSValue(size: start)
         motion.toValue = NSValue(size: end)
-        motion.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil)
+        motion.beginTime = layer.convertTime(time, from: nil)
         motion.duration = duration
         motion.timingFunction = timingFunction
         layer.add(motion, forKey: key)
+    }
+
+    // A stalled main run loop can return the previous presentation tree even
+    // after the compositor advances. Retargeting and input need the current pose.
+    @MainActor static func displayedSize(of layer: CALayer, key: String, at time: TimeInterval = CACurrentMediaTime()) -> CGSize {
+        guard let motion = layer.animation(forKey: key) as? CABasicAnimation,
+              let start = (motion.fromValue as? NSValue)?.sizeValue,
+              let end = (motion.toValue as? NSValue)?.sizeValue else { return layer.bounds.size }
+        let fraction = progress(elapsed: layer.convertTime(time, from: nil) - motion.beginTime)
+        return CGSize(width: start.width + (end.width - start.width) * fraction,
+                      height: start.height + (end.height - start.height) * fraction)
     }
 }
 
@@ -170,10 +180,11 @@ private final class MainColumnView: NSView {
         paper.backgroundColor = NativePalette.thread.canvas.swiftUI.resolve(in: environment).cgColor
         paper.borderColor = NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: environment).cgColor
         if fitsImmediately || size != shell.frame.size || documentSize != host.frame.size {
-            let fromSize = shell.presentedSize
+            let now = CACurrentMediaTime()
+            let fromSize = shell.presentedSize(at: now)
             // Pointer events can move the AppKit frame to the visible position.
             // Only the layer translation contributes to the displayed center.
-            let fromCenter = host.frame.width / 2 + centerCorrection
+            let fromCenter = host.frame.width / 2 + centerCorrection(at: now)
             generation += 1
             pointer.stop()
             alignInput(to: 0)
@@ -183,7 +194,7 @@ private final class MainColumnView: NSView {
             host.frame = CGRect(origin: .zero, size: documentSize)
             if changedSelection && !fitsImmediately {
                 if fromSize != size {
-                    NativeSidecardTiming.resize(paper, from: fromSize, to: size, key: MainColumnShell.sizeKey)
+                    NativeSidecardTiming.resize(paper, from: fromSize, to: size, key: MainColumnShell.sizeKey, at: now)
                 }
                 // Admission can shrink only the paper around an already fitted
                 // reader. Translate only when the document's own center moves.
@@ -197,12 +208,11 @@ private final class MainColumnView: NSView {
                             self.alignInput(to: 0)
                         }
                     }
-                    animate(reader, property: "transform.translation.x", from: correction,
-                            to: 0, key: Self.centerKey)
+                    animateCenter(reader, from: correction, at: now)
                     alignInput(to: correction)
                     pointer.start(in: self) { [weak self] in
                         guard let self else { return }
-                        self.alignInput(to: self.centerCorrection)
+                        self.alignInput(to: self.centerCorrection())
                     }
                 }
             }
@@ -214,18 +224,22 @@ private final class MainColumnView: NSView {
         host.rootView = document
     }
 
-    private func animate(_ layer: CALayer, property: String, from: Any, to: Any, key: String) {
-        let motion = CABasicAnimation(keyPath: property)
-        motion.fromValue = from
-        motion.toValue = to
+    private func animateCenter(_ layer: CALayer, from offset: CGFloat, at time: TimeInterval) {
+        let motion = CABasicAnimation(keyPath: "transform.translation.x")
+        motion.fromValue = offset
+        motion.toValue = 0
+        motion.beginTime = layer.convertTime(time, from: nil)
         motion.duration = NativeSidecardTiming.duration
         motion.timingFunction = NativeSidecardTiming.timingFunction
-        layer.add(motion, forKey: key)
+        layer.add(motion, forKey: Self.centerKey)
     }
 
-    private var centerCorrection: CGFloat {
-        guard let layer = host.layer, let motion = layer.animation(forKey: Self.centerKey) as? CABasicAnimation else { return 0 }
-        return layer.presentation()?.transform.m41 ?? (motion.fromValue as? NSNumber)?.doubleValue ?? 0
+    private func centerCorrection(at time: TimeInterval = CACurrentMediaTime()) -> CGFloat {
+        guard let layer = host.layer, let motion = layer.animation(forKey: Self.centerKey) as? CABasicAnimation,
+              let start = (motion.fromValue as? NSNumber)?.doubleValue,
+              let end = (motion.toValue as? NSNumber)?.doubleValue else { return 0 }
+        let fraction = NativeSidecardTiming.progress(elapsed: layer.convertTime(time, from: nil) - motion.beginTime)
+        return start + (end - start) * fraction
     }
 
     private func alignInput(to correction: CGFloat) {
@@ -242,10 +256,11 @@ private final class MainColumnView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        let aperture = CGRect(origin: .zero, size: shell.presentedSize)
+        let now = CACurrentMediaTime()
+        let aperture = CGRect(origin: .zero, size: shell.presentedSize(at: now))
         let path = CGPath(roundedRect: aperture, cornerWidth: 22, cornerHeight: 22, transform: nil)
         guard path.contains(local) else { return nil }
-        alignInput(to: centerCorrection)
+        alignInput(to: centerCorrection(at: now))
         return host.hitTest(local) ?? self
     }
 }
@@ -253,11 +268,11 @@ private final class MainColumnView: NSView {
 private final class MainColumnShell: NSView, NativeReadingPresentedFrame {
     static let sizeKey = "sidecard.main.size"
     override var isFlipped: Bool { true }
-    var presentedSize: CGSize {
-        guard let layer, let motion = layer.animation(forKey: Self.sizeKey) as? CABasicAnimation else { return bounds.size }
-        return layer.presentation()?.bounds.size ?? (motion.fromValue as? NSValue)?.sizeValue ?? bounds.size
+    func presentedSize(at time: TimeInterval = CACurrentMediaTime()) -> CGSize {
+        guard let layer else { return bounds.size }
+        return NativeSidecardTiming.displayedSize(of: layer, key: Self.sizeKey, at: time)
     }
     func presentedFrame(in view: NSView?) -> CGRect {
-        convert(CGRect(origin: bounds.origin, size: presentedSize), to: view)
+        convert(CGRect(origin: bounds.origin, size: presentedSize()), to: view)
     }
 }

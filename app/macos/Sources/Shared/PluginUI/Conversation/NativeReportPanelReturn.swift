@@ -132,7 +132,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         if returning != nil {
             // A route return can interrupt a fold. Retain the actual WebKit
             // viewport and its shell at the same displayed width for the return.
-            if previousReturn == nil { settleSplit(at: displayedSize) }
+            if previousReturn == nil { settleSplit(at: displayedSize()) }
             startIfReady()
             return
         }
@@ -156,23 +156,24 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         let changesColumn = self.column != nil && self.column != column
         self.column = column
         if targetSize != size {
-            let old = displayedSize
+            let now = CACurrentMediaTime()
+            let old = displayedSize(at: now)
             targetSize = size
             if changesColumn && animated && previousReturn == nil && window != nil &&
                 old.width > 0 && old.height > 0 && size.width > 0 && size.height > 0 {
-                playSplit(from: old, to: size)
+                playSplit(from: old, to: size, at: now)
             } else { settleSplit(at: size) }
         } else if previousReturn != nil || (!animated && displayLink != nil) {
             settleSplit(at: size)
         }
     }
 
-    private var displayedSize: CGSize {
-        guard displayLink != nil else { return host.frame.size }
-        return document.layer?.presentation()?.bounds.size ?? host.frame.size
+    private func displayedSize(at time: TimeInterval = CACurrentMediaTime()) -> CGSize {
+        guard let layer = document.layer else { return host.frame.size }
+        return NativeSidecardTiming.displayedSize(of: layer, key: splitKey, at: time)
     }
 
-    private func playSplit(from start: CGSize, to end: CGSize) {
+    private func playSplit(from start: CGSize, to end: CGSize, at time: TimeInterval) {
         guard let layer = document.layer else { settleSplit(at: end); return }
         stopDisplayLink()
         placeShell(at: end)
@@ -186,7 +187,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
                 CATransaction.commit()
             }
         }
-        NativeSidecardTiming.resize(layer, from: start, to: end, key: splitKey)
+        NativeSidecardTiming.resize(layer, from: start, to: end, key: splitKey, at: time)
         dividerEdge?.follow(layer, sizeKey: splitKey, width: end.width)
         CATransaction.commit()
         host.setFrameSize(start)
@@ -198,8 +199,9 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
     }
 
     @objc private func fitDocument(_ link: CADisplayLink) {
-        guard link === displayLink, let size = document.layer?.presentation()?.bounds.size,
-              host.frame.size != size else { return }
+        guard link === displayLink else { return }
+        let size = displayedSize()
+        guard host.frame.size != size else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         host.setFrameSize(size)
         CATransaction.commit()
@@ -264,7 +266,7 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         guard returning == nil else { return nil }
         guard column != nil else { return super.hitTest(point) }
         let local = convert(point, from: superview)
-        let size = displayedSize
+        let size = displayedSize()
         let path = CGPath(roundedRect: CGRect(origin: .zero, size: size),
                           cornerWidth: 22, cornerHeight: 22, transform: nil)
         guard path.contains(local) else { return nil }
