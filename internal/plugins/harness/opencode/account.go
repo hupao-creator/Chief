@@ -57,12 +57,9 @@ func consoleAccountOverrides(layer map[string]any) bool {
 	return false
 }
 
-func describeConsoleRoute(facts map[string]any, providerID, modelID, variantID string) (string, map[string]any) {
+func describeConsoleRoute(facts map[string]any, providerID, modelID string) (string, map[string]any) {
 	provider, model, variant := credentialObject(facts["provider"]), credentialObject(facts["model"]), credentialObject(facts["variant"])
 	if provider["integrationID"] != "opencode" || provider["id"] != providerID || (modelID != "" && (model["providerID"] != providerID || model["id"] != modelID)) {
-		return "", nil
-	}
-	if variantID != "" && variantID != "default" && variant["id"] != variantID {
 		return "", nil
 	}
 	pkg := credentialString(model["package"])

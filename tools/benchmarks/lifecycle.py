@@ -54,7 +54,6 @@ def desktop_preflight(tools, directory, observed=True):
              "decision": "not-evaluated", "exitCode": 2, "reasons": [reason], "missing": missing,
              "ownedGUIProcessesStarted": False, "authorizationRequested": False})
         raise DesktopUnavailable(reason)
-    return host
 
 
 class Application:

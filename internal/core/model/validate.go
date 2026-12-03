@@ -102,52 +102,36 @@ func checkArray(value any) ([]any, error) {
 	return items, nil
 }
 
-func ParsePublicObservation(data []byte) (PublicObservation, error) {
-	var result PublicObservation
-	value, err := Decode(data)
-	if err != nil {
-		return result, err
-	}
-	object, err := objectKeys(value, []string{"latestExecution", "backgroundWork"}, []string{"latestExecution", "backgroundWork"})
-	if err != nil {
-		return result, err
-	}
-	if value := object["latestExecution"]; value != nil {
-		if err = validateExecutionObject(value); err != nil {
-			return result, err
-		}
-	}
-	if value := object["backgroundWork"]; value != nil {
-		o, e := objectKeys(value, []string{"status"}, []string{"status"})
-		if e != nil {
-			return result, e
-		}
-		if o["status"] != "running" {
-			return result, errors.New("invalid background work")
-		}
-	}
-	err = Unmarshal(data, &result)
-	return result, err
-}
-func ValidatePublicObservation(value PublicObservation) error {
-	raw, err := Raw(value)
+func ValidatePublicObservation(observation PublicObservation) error {
+	raw, err := Raw(observation)
 	if err != nil {
 		return err
 	}
-	_, err = ParsePublicObservation(raw)
-	return err
-}
-func ParsePublicExecution(data []byte) (PublicExecution, error) {
-	var result PublicExecution
-	value, err := Decode(data)
+	object, err := DecodeObject(raw)
 	if err != nil {
-		return result, err
+		return err
 	}
-	if err = validateExecutionObject(value); err != nil {
-		return result, err
+	if execution := object["latestExecution"]; execution != nil {
+		if err := validateExecutionObject(execution); err != nil {
+			return err
+		}
 	}
-	err = Unmarshal(data, &result)
-	return result, err
+	if observation.BackgroundWork != nil && observation.BackgroundWork.Status != "running" {
+		return errors.New("invalid background work")
+	}
+	return nil
+}
+
+func ValidatePublicExecution(execution PublicExecution) error {
+	raw, err := Raw(execution)
+	if err != nil {
+		return err
+	}
+	value, err := Decode(raw)
+	if err != nil {
+		return err
+	}
+	return validateExecutionObject(value)
 }
 func validateExecutionObject(value any) error {
 	o, ok := value.(map[string]any)

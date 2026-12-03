@@ -31,10 +31,9 @@ import SwiftUI
     static func scrollbarGutter(for style: NSScroller.Style) -> CGFloat {
         style == .legacy ? NSScroller.scrollerWidth(for: .mini, scrollerStyle: style) : 0
     }
-    static func capsuleHeight(_ text: String, width: CGFloat, leadingInset: CGFloat = leading, trailingInset: CGFloat? = nil,
-                              maximumHeight: CGFloat = NativeMokuTalkTypography.maximumHeight,
-                              scrollbarStyle: NSScroller.Style = NSScroller.preferredScrollerStyle) -> CGFloat {
-        max(58, min(maximumHeight, height(text, width: width - leadingInset - (trailingInset ?? trailing) - scrollbarGutter(for: scrollbarStyle))) + verticalPadding * 2)
+    static func capsuleHeight(_ text: String, width: CGFloat, leadingInset: CGFloat, trailingInset: CGFloat,
+                              maximumHeight: CGFloat, scrollbarStyle: NSScroller.Style) -> CGFloat {
+        max(58, min(maximumHeight, height(text, width: width - leadingInset - trailingInset - scrollbarGutter(for: scrollbarStyle))) + verticalPadding * 2)
     }
 }
 /// Resolve only the public Threads named in this message. Their identifiers remain

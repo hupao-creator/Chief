@@ -78,8 +78,8 @@ public struct NativeSettingsDescriptionHint: View {
 
     private var customBody: some View {
         HStack(alignment: .center, spacing: 6) {
-            copyText(label, size: localAgentDetail ? 11 : settingsFormPage ? 14 : 13, weight: localAgentDetail ? 400 : 500,
-                     lineHeight: localAgentDetail ? 16.5 : settingsFormPage ? 21 : 19.5)
+            copyText(label, size: localAgentDetail ? 11 : 13, weight: localAgentDetail ? 400 : 500,
+                     lineHeight: localAgentDetail ? 16.5 : 19.5)
                 .foregroundStyle((localAgentDetail ? NativePlatformPalette.settings.muted : NativePlatformPalette.settings.text).swiftUI)
                 .contentShape(Rectangle())
                 .onTapGesture { onActivateLabel?() }

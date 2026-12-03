@@ -7,7 +7,6 @@ struct OverviewTagPointerPress: NSViewRepresentable {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.overviewSwipeActions) private var swipeActions
     let onClick: () -> Void
-    var onHold: (() -> Void)? = nil
 
     static func ownsPrimaryPress(_ event: NSEvent) -> Bool {
         guard !event.modifierFlags.contains(.control), let content = event.window?.contentView else { return false }
@@ -23,7 +22,6 @@ struct OverviewTagPointerPress: NSViewRepresentable {
         view.swipeRegions = swipeActions?.regions
         view.enabled = enabled
         view.onClick = onClick
-        view.onHold = onHold
         if !enabled { view.cancelPress() }
     }
 

@@ -235,7 +235,7 @@ def check_reader(ui, thread_id, execution_id, capture):
     print("macOS opened the saved Antigravity card from Overview and mounted its completed execution", flush=True)
 
 
-def replay(binary, root, stack, desktop, capture=lambda ui, name: None, managed=False):
+def replay(binary, root, stack, desktop, capture, managed):
     gateway = stack.enter_context(Gemini())
     server = threading.Thread(target=gateway.serve_forever, daemon=True)
     server.start()

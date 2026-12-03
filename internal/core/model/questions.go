@@ -27,22 +27,21 @@ type AnswerValidation struct {
 	ValidatedFormValues map[string]any `json:"-"`
 }
 
-// ParsePublicJSONObjectAnswer accepts the JSON editor's encoded string, not an
-// arbitrary object supplied in place of the public answer wire representation.
-func ParsePublicJSONObjectAnswer(answer any) (Object, error) {
+// A JSON editor submits its object as a string in the public answer wire format.
+func validateJSONObjectAnswer(answer any) error {
 	text, ok := answer.(string)
 	if !ok {
-		return nil, errors.New("Answer must be a JSON object.")
+		return errors.New("Answer must be a JSON object.")
 	}
 	value, err := Decode([]byte(text))
 	if err != nil {
-		return nil, errors.New("Answer must be valid JSON.")
+		return errors.New("Answer must be valid JSON.")
 	}
 	object, ok := value.(map[string]any)
-	if !ok || !finiteQuestionJSON(value) {
-		return nil, errors.New("Answer must be a JSON object.")
+	if !ok || !finiteQuestionJSON(object) {
+		return errors.New("Answer must be a JSON object.")
 	}
-	return object, nil
+	return nil
 }
 
 func finiteQuestionJSON(value any) bool {
@@ -168,7 +167,7 @@ func ValidatePublicInteractionAnswers(interaction PublicInteraction, input map[s
 				seen[value] = true
 			}
 			if err == nil && question.AnswerFormat == "json-object" {
-				_, err = ParsePublicJSONObjectAnswer(encoded)
+				err = validateJSONObjectAnswer(encoded)
 			}
 		}
 		if err != nil {

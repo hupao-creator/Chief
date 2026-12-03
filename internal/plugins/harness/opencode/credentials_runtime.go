@@ -31,13 +31,13 @@ func (runtime *Runtime) ReadProviderCredential(ctx context.Context, providerID, 
 
 // Console account facts are resolved by this same native server, only after the
 // provider or effective model route has been validated. Refresh grants never cross RPC.
-func (runtime *Runtime) ReadConsoleAccount(ctx context.Context, providerID, modelID, variant string) (*ConsoleAccount, error) {
-	input := Object{"providerID": providerID, "modelID": modelID, "variant": variant, "phase": "describe"}
+func (runtime *Runtime) ReadConsoleAccount(ctx context.Context, providerID, modelID string) (*ConsoleAccount, error) {
+	input := Object{"providerID": providerID, "modelID": modelID, "variant": "", "phase": "describe"}
 	var facts Object
 	if err := runtime.RPC(ctx, "consoleAccount", input, &facts); err != nil {
 		return nil, err
 	}
-	route, _ := describeConsoleRoute(facts, providerID, modelID, variant)
+	route, _ := describeConsoleRoute(facts, providerID, modelID)
 	if route == "" || str(facts["sourceCredentialID"]) == "" {
 		return nil, nil
 	}
@@ -76,7 +76,7 @@ func (runtime *Runtime) ReadConsoleAccount(ctx context.Context, providerID, mode
 	if err = runtime.RPC(ctx, "consoleAccount", input, &facts); err != nil {
 		return nil, err
 	}
-	currentRoute, headers := describeConsoleRoute(facts, providerID, modelID, variant)
+	currentRoute, headers := describeConsoleRoute(facts, providerID, modelID)
 	if currentRoute != route || facts["sourceCredentialID"] != input["sourceCredentialID"] {
 		return nil, errors.New("OpenCode Console binding changed during resolution")
 	}

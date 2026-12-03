@@ -297,11 +297,7 @@ func HasLiveOwner(p Profile) (bool, error) {
 func StartupErrorPath(p Profile) string {
 	return filepath.Join(filepath.Dir(p.DiscoveryPath), "startup-error.json")
 }
-func RecordStartupFailure(p Profile, cause error) error {
-	message := "Runtime startup failed"
-	if cause != nil {
-		message = cause.Error()
-	}
+func RecordStartupFailure(p Profile, message string) error {
 	if len(message) > 4096 {
 		message = message[:4096]
 	}

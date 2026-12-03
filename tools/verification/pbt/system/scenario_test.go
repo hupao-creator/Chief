@@ -26,16 +26,10 @@ import (
 	"time"
 )
 
-const defaultScenarioTimeout = 90 * time.Second
+const scenarioTimeout = 90 * time.Second
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
-func runScenarioActions(nativePath, evidencePath, faultSpec string, scopes int, actions []string) error {
-	return runScenarioOptions(nativePath, evidencePath, faultSpec, scopes, actions, defaultScenarioTimeout)
-}
-func runScenarioOptions(nativePath, evidencePath, faultSpec string, scopes int, actions []string, scenarioTimeout time.Duration) (err error) {
-	if scenarioTimeout <= 0 {
-		return errors.New("scenario timeout must be positive")
-	}
+func runScenarioActions(nativePath, evidencePath, faultSpec string, scopes int, actions []string) (err error) {
 	if scopes < 1 || scopes > 3 {
 		return errors.New("scopes must be 1..3")
 	}

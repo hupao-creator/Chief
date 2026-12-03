@@ -112,8 +112,7 @@ func decodeState(raw json.RawMessage) (State, error) {
 		if execution.ExecutionID == "" || seen[execution.ExecutionID] || !slices.Contains([]string{"running", "waiting-for-user", "completed", "failed", "interrupted"}, execution.Status) || execution.StartedAt < 0 {
 			return state, errors.New("invalid or duplicate Pi execution")
 		}
-		executionJSON, _ := json.Marshal(execution)
-		if _, err := model.ParsePublicExecution(executionJSON); err != nil {
+		if err := model.ValidatePublicExecution(execution); err != nil {
 			return state, fmt.Errorf("invalid Pi public execution: %w", err)
 		}
 		seen[execution.ExecutionID] = true

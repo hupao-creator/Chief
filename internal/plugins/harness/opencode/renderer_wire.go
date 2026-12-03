@@ -90,8 +90,8 @@ func (source rendererSource) record(collection, id string) rendererRecord {
 	return records[id]
 }
 
-func (source rendererSource) field(collection, id, field string) json.RawMessage {
-	return source.record(collection, id).fields[field]
+func (source rendererSource) messageField(id, field string) json.RawMessage {
+	return source.record("messages", id).fields[field]
 }
 func (source rendererSource) object(collection, id string, fallback any) Object {
 	if raw := source.record(collection, id).raw; raw != nil {
@@ -103,7 +103,7 @@ func (source rendererSource) object(collection, id string, fallback any) Object 
 	return rendererObject(fallback)
 }
 func (source rendererSource) messageHasField(id, field string) bool {
-	return source.field("messages", id, field) != nil
+	return source.messageField(id, field) != nil
 }
 func (source rendererSource) messageHas(message *Message, field string) bool {
 	if source.messageHasField(message.ID, field) {

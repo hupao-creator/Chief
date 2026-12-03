@@ -82,21 +82,21 @@ func (r *nativeRun) complete(completion Completion) {
 }
 
 type Session struct {
-	Version      string
-	rpc          *rpcTransport
-	mu           sync.Mutex
-	decoder      eventDecoder
-	failure      error
-	run          *nativeRun
-	pending      *steerReservation
-	nextListener int64
-	listeners    map[int64]func(Event)
-	failures     map[int64]func(error)
-	queue        []sessionDelivery
-	wake         chan struct{}
-	closed       chan struct{}
-	dispatched   chan struct{}
-	closeOnce    sync.Once
+	Version string
+	rpc     *rpcTransport
+	mu      sync.Mutex
+	decoder eventDecoder
+	failure error
+	run     *nativeRun
+	pending *steerReservation
+
+	listeners  []func(Event)
+	failures   []func(error)
+	queue      []sessionDelivery
+	wake       chan struct{}
+	closed     chan struct{}
+	dispatched chan struct{}
+	closeOnce  sync.Once
 }
 
 type sessionDelivery struct {
@@ -112,7 +112,7 @@ func StartSession(ctx context.Context, options ProcessOptions) (*Session, error)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{Version: rpc.version, rpc: rpc, listeners: map[int64]func(Event){}, failures: map[int64]func(error){}, wake: make(chan struct{}, 1), closed: make(chan struct{}), dispatched: make(chan struct{})}
+	s := &Session{Version: rpc.version, rpc: rpc, wake: make(chan struct{}, 1), closed: make(chan struct{}), dispatched: make(chan struct{})}
 	go s.dispatch()
 	rpc.onFailure(s.fail)
 	rpc.subscribe(s.receive)
@@ -139,10 +139,7 @@ func (s *Session) fail(err error) {
 	if s.pending != nil {
 		s.pending.run.fail(err)
 	}
-	listeners := make([]func(error), 0, len(s.failures))
-	for _, listener := range s.failures {
-		listeners = append(listeners, listener)
-	}
+	listeners := s.failures
 	s.queue = append(s.queue, sessionDelivery{err: err, failures: listeners})
 	s.mu.Unlock()
 	s.signalDispatch()
@@ -192,10 +189,7 @@ func (s *Session) receive(frame map[string]any) {
 }
 
 func (s *Session) enqueueEventLocked(event Event) {
-	listeners := make([]func(Event), 0, len(s.listeners))
-	for _, listener := range s.listeners {
-		listeners = append(listeners, listener)
-	}
+	listeners := s.listeners
 	if len(listeners) > 0 {
 		s.queue = append(s.queue, sessionDelivery{event: event, listeners: listeners})
 	}
@@ -575,37 +569,23 @@ func (s *Session) Respond(ctx context.Context, id string, answer InteractionAnsw
 	return s.rpc.write(ctx, message)
 }
 
-func (s *Session) Subscribe(listener func(Event)) func() {
+func (s *Session) Subscribe(listener func(Event)) {
 	s.mu.Lock()
-	s.nextListener++
-	id := s.nextListener
 	if s.failure == nil {
-		s.listeners[id] = listener
+		s.listeners = append(s.listeners, listener)
 	}
 	s.mu.Unlock()
-	return func() {
-		s.mu.Lock()
-		delete(s.listeners, id)
-		s.mu.Unlock()
-	}
 }
 
-func (s *Session) OnFailure(listener func(error)) func() {
+func (s *Session) OnFailure(listener func(error)) {
 	s.mu.Lock()
-	s.nextListener++
-	id := s.nextListener
 	err := s.failure
 	if err == nil {
-		s.failures[id] = listener
+		s.failures = append(s.failures, listener)
 	}
 	s.mu.Unlock()
 	if err != nil {
 		safelyNotify(listener, err)
-	}
-	return func() {
-		s.mu.Lock()
-		delete(s.failures, id)
-		s.mu.Unlock()
 	}
 }
 
@@ -624,8 +604,8 @@ func (s *Session) Close() error {
 		s.pending.run.fail(s.failure)
 		s.pending = nil
 	}
-	s.listeners = map[int64]func(Event){}
-	s.failures = map[int64]func(error){}
+	s.listeners = nil
+	s.failures = nil
 	s.queue = nil
 	s.mu.Unlock()
 	s.closeOnce.Do(func() { close(s.closed) })

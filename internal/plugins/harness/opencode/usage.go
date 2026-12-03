@@ -269,7 +269,7 @@ func readGoAccountTelemetry(ctx context.Context, runtime *Runtime, client accoun
 		if provider.IntegrationID != "opencode" {
 			return unknown(), nil
 		}
-		account, err := runtime.ReadConsoleAccount(ctx, id, "", "")
+		account, err := runtime.ReadConsoleAccount(ctx, id, "")
 		if err != nil {
 			return nil, err
 		}
@@ -323,7 +323,7 @@ func readZenAccountTelemetry(ctx context.Context, runtime *Runtime, client accou
 	if conflict {
 		return unknown
 	}
-	account, err := runtime.ReadConsoleAccount(ctx, provider.ID, "", "")
+	account, err := runtime.ReadConsoleAccount(ctx, provider.ID, "")
 	if err != nil {
 		return unknownZenTelemetry("The native OpenCode Console workspace could not be resolved. Zen prepaid balance is unknown.")
 	}

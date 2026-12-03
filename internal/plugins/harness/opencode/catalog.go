@@ -336,7 +336,7 @@ func readCatalog(ctx context.Context, host plugin.HostContext, runtime *Runtime,
 		pending.Add(1)
 		go func(i int) {
 			defer pending.Done()
-			account, err := runtime.ReadConsoleAccount(leaseBudget, facts[i].providerID, facts[i].modelID, "")
+			account, err := runtime.ReadConsoleAccount(leaseBudget, facts[i].providerID, facts[i].modelID)
 			if err == nil {
 				facts[i].account = account
 			}
