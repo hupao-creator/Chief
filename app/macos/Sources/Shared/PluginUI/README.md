@@ -305,8 +305,8 @@ distance appears on the ring. Arrival, momentum and waiting alone never reveal i
 page. Leaving the edge, changing the reading target or closing the reader resets
 eligibility. Direct outward travel on an eligible contact reveals a [Liquid Glass title](Conversation/ExecutionEdgeFeedback.swift), with
 an opaque surface under Reduce Transparency. The full-width strip is 109.2 points
-tall at full extension. It shares the Thread heading’s fixed 44-point emoji
-and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
+tall at full extension. It uses the Thread heading’s 44-point emoji
+and renders the edge title at 40 points in Inter (weight 650, tracking −0.8 pt), across up to two lines. Beside it, a 16-point direction label and
 a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
 paints the strip over the document and Close button.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark

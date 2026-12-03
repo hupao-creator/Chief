@@ -806,8 +806,7 @@ private struct ThreadHistoryDocument: View {
         VStack(alignment: .leading, spacing: 18) {
             if !hidesHeading {
                 if let page { NativeThreadHeading.emojiText(historyEmoji(page.id)).accessibilityHidden(true) }
-                NativeThreadHeading.titleText(historyTitle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                NativeThreadTitle(text: historyTitle)
                     .help(historyTitle)
                     .accessibilityAddTraits(.isHeader)
                     .focusable().focusEffectDisabled().focused($headingFocused)

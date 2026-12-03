@@ -4,6 +4,8 @@
 
 Click a task card in Overview to read its conversation. If the reader takes a moment to open, Chief’s skillet appears in the reading panel until the conversation is ready. Each reply appears when the agent finishes that message, even if the run continues. When the run ends, the latest finished answer stays on the page. If the run also reports an error, you can read the error alongside the answer. Reopening the conversation brings back the same result. [Overview](overview.md)
 
+The title at the top of the current or earlier run adjusts to the reading panel’s width and can wrap to two lines. If you see an ellipsis, hover over the heading to read the full title.
+
 During a live run, the reader keeps new replies in view while you're at the bottom. Scroll up to read earlier messages at your own pace. Scroll back to the bottom or click **Jump to latest** when it appears to follow new replies again.
 
 Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available.
