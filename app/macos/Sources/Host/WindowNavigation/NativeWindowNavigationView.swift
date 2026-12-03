@@ -34,7 +34,7 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
 
     public init(preferences: NativeGeneralPreferences = .init(), remembersWallpaperAccess: Bool = false) {
         self.preferences = preferences
-        _wallpaper = State(initialValue: NativeDesktopWallpaperSession(remembersAccess: remembersWallpaperAccess))
+        _wallpaper = State(initialValue: NativeDesktopWallpaperSession(enabled: preferences.fullScreenWallpaperEnabled, remembersAccess: remembersWallpaperAccess))
     }
 
     public func body(content: Content) -> some View {
@@ -51,9 +51,11 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
             .onChange(of: preferences.theme, initial: true) { _, theme in
                 NSApp.appearance = theme.appearance
             }
+            .onChange(of: preferences.fullScreenWallpaperEnabled) { _, enabled in wallpaper.setEnabled(enabled) }
+            .onDisappear { wallpaper.detach() }
             .onPreferenceChange(OverviewWallpaperPreference.self) { wallpaper.setOverviewVisible($0) }
             .background {
-                NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper, wallpaperEnabled: preferences.fullScreenWallpaperEnabled)
+                NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }

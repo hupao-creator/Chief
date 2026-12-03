@@ -20,11 +20,30 @@ final class NativeDesktopWallpaperSession {
     private var source: Source?
     private var windowDisplay: CGDirectDisplayID?
     private let remembersAccess: Bool
-    @ObservationIgnored private var enabled = false
+    @ObservationIgnored private weak var window: NSWindow?
+    @ObservationIgnored private var enabled: Bool
+    @ObservationIgnored private var accessRequested = false
     @ObservationIgnored private var overviewVisible = false
     @ObservationIgnored private var load: Task<Void, Never>?
 
-    init(remembersAccess: Bool = false) { self.remembersAccess = remembersAccess }
+    init(enabled: Bool, remembersAccess: Bool) {
+        self.enabled = enabled
+        self.remembersAccess = remembersAccess
+    }
+
+    func attach(to window: NSWindow) {
+        if self.window !== window {
+            end()
+            self.window = window
+            if window.styleMask.contains(.fullScreen) { begin(on: window.screen) }
+        }
+        requestAccessIfPossible()
+    }
+
+    func detach() {
+        window = nil
+        end()
+    }
 
     var visibleImage: NativeDesktopWallpaper? {
         source?.display == windowDisplay ? image : nil
@@ -37,19 +56,27 @@ final class NativeDesktopWallpaperSession {
 
     func updateDisplay(_ screen: NSScreen?) {
         windowDisplay = screen?.cgDirectDisplayID
+        requestAccessIfPossible()
         loadIfNeeded()
     }
 
-    func setEnabled(_ enabled: Bool, in window: NSWindow?) {
+    func setEnabled(_ enabled: Bool) {
+        guard self.enabled != enabled else { return }
         self.enabled = enabled
         cancelRead()
-        guard enabled, let window else { return }
-        if window.styleMask.contains(.fullScreen) {
+        accessRequested = enabled
+        requestAccessIfPossible()
+    }
+
+    private func requestAccessIfPossible() {
+        guard accessRequested, let window, let screen = window.screen else { return }
+        accessRequested = false
+        if source != nil || window.styleMask.contains(.fullScreen) {
             // The full-screen Space can report a different picture. Keep using
             // the original desktop captured at entry, including after an off/on toggle.
-            if source == nil { begin(on: window.screen, enabled: true) }
+            if source == nil { begin(on: screen) }
             loadIfNeeded(requestAccess: true)
-        } else if let screen = window.screen, let display = screen.cgDirectDisplayID, let url = desktopURL(for: screen) {
+        } else if let display = screen.cgDirectDisplayID, let url = desktopURL(for: screen) {
             read(url, on: display, for: nil)
         }
     }
@@ -60,10 +87,9 @@ final class NativeDesktopWallpaperSession {
         return url
     }
 
-    func begin(on screen: NSScreen?, enabled: Bool) {
+    func begin(on screen: NSScreen?) {
         end()
-        self.enabled = enabled
-        updateDisplay(screen)
+        windowDisplay = screen?.cgDirectDisplayID
         guard let screen, let windowDisplay, let url = desktopURL(for: screen) else { return }
         let options = NSWorkspace.shared.desktopImageOptions(for: screen)
         let scaling = (options?[.imageScaling] as? NSNumber).flatMap { NSImageScaling(rawValue: $0.uintValue) }
