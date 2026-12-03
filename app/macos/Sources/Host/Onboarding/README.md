@@ -132,8 +132,9 @@ The illustration has no visible text and exposes a single accessibility descript
 Setup keeps the composer unmounted until the final save. Step changes retain both
 hosted pages during a 320ms Core Animation fade and 10pt vertical translation.
 The progress marks move with the pages. Each page's controls become available
-when the transition completes and the editor is ready. After
-persistence, the panel fades its contents over 140ms while preparing the hidden
+when the transition completes and the editor is ready. The form inherits locale
+and scene activation from the workspace. Its native host exposes Continue to
+assistive input with the same readiness as the visible button. After persistence, the panel fades its contents over 140ms while preparing the hidden
 Dock, contracts to the laid-out Dock over 780ms, then reveals the Dock behind
 the panel's fade. Core Animation drives the real form, the rounded shell and its
 shadow. Resizing retargets the shell to the measured Dock. The active stage

@@ -33,7 +33,11 @@ struct NativeOnboardingPanel<Content: View>: NSViewRepresentable {
 
     func makeNSView(context: Context) -> OnboardingPanelView { OnboardingPanelView() }
     func updateNSView(_ view: OnboardingPanelView, context: Context) {
-        view.update(form: AnyView(content.nativeMokuHostEnvironment(context.environment)),
+        // Give the form its native hosting window's accessibility environment.
+        // Workspace locale and activation still drive the controls and illustrations.
+        let form = content.environment(\.locale, context.environment.locale)
+            .environment(\.scenePhase, context.environment.scenePhase)
+        view.update(form: AnyView(form),
                     size: panelSize, destination: destination, stage: stage,
                     fillOpacity: fillOpacity, completed: completed)
     }

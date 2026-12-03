@@ -27,18 +27,20 @@ struct NativeOnboardingSurface: View {
             let destination = scene.capsuleFrame.width > 0 ? scene.capsuleFrame : fallback
             NativeOnboardingPanel(panelSize: panelSize, destination: destination, stage: stage,
                 fillOpacity: reduceTransparency || contrast == .increased ? 1 : 0.96,
-                completed: handoffCompleted) { panel }
+                completed: handoffCompleted) {
+                    panel
+                        .environment(\.colorScheme, .dark)
+                        .environment(\.nativeSettingsCompactPresentation, true)
+                        .environment(\.nativeSettingsInteractions, state.interactions)
+                        .environment(\.nativeSettingsInteractionContext, state.context)
+                        .environment(\.nativeSettingsInteractionRefresh, state.interactions.refresh)
+                        .environment(\.nativeOnboardingHarnessIDs, Set(state.installed.map(\.descriptor.id)))
+                        .nativeSettingsTextEditing(onComposition: { state.settings.draft.composing = $0 }, onBlur: { state.settings.draft.flushText() })
+                }
                 .allowsHitTesting(state.step != .landing)
                 .accessibilityHidden(state.step == .landing)
         }
         .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
-        .environment(\.nativeSettingsCompactPresentation, true)
-        .environment(\.nativeSettingsInteractions, state.interactions)
-        .environment(\.nativeSettingsInteractionContext, state.context)
-        .environment(\.nativeSettingsInteractionRefresh, state.interactions.refresh)
-        .environment(\.nativeOnboardingHarnessIDs, Set(state.installed.map(\.descriptor.id)))
-        .nativeSettingsTextEditing(onComposition: { state.settings.draft.composing = $0 }, onBlur: { state.settings.draft.flushText() })
         .onAppear { state.mounted = true; state.admitIfNeeded() }
         .onDisappear { state.mounted = false }
         .onChange(of: state.step, initial: true) { _, step in transition(to: step) }
