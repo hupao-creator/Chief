@@ -10,7 +10,28 @@ import cv2
 import numpy as np
 
 
-def measure(movie, output, band, *, include_columns=False):
+def report_switch_bounds(strip):
+    # The glass over the Report backdrop can be lighter than the dark-cap
+    # detector. Its bottom rim has a long, bright horizontal reflection.
+    vertical = strip.astype(np.int16)
+    rim = vertical[:-2] - vertical[2:] > 25
+    bottom = int(np.argmax(rim.sum(axis=1)))
+    pixels = np.flatnonzero(rim[bottom])
+    if not len(pixels) or bottom < 12:
+        raise ValueError("Missing lower glass rim")
+    span = max(np.split(pixels, np.flatnonzero(np.diff(pixels) > 10) + 1), key=len)
+    left, right = int(span[0]), int(span[-1])
+    if len(span) < strip.shape[1] * .035 or len(span) < .9 * (right - left + 1):
+        raise ValueError("Incomplete lower glass rim")
+    # Measure the upper edge over the middle of the rim, clear of the logo
+    # and action button. The median removes isolated strokes of editor text.
+    center = (left + right) // 2
+    profile = np.median(vertical[:bottom - 5, center - 36:center + 37], axis=1)
+    top = 2 + int(np.argmax(profile[:-3] - profile[3:]))
+    return left, right - left + 1, top
+
+
+def measure(movie, output, band, *, include_columns=False, report_switch=False):
     stamps = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
         "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", movie]))["frames"]
     capture = cv2.VideoCapture(str(movie))
@@ -23,19 +44,24 @@ def measure(movie, output, band, *, include_columns=False):
         x = width // 32 if include_columns else width // 4
         top, bottom = band or (height - 200, height - 40)
         strip = cv2.cvtColor(image[top:bottom, x:width - x], cv2.COLOR_BGR2GRAY)
-        boxes = cv2.connectedComponentsWithStats((strip < 18).astype("uint8"))[2][1:]
-        caps = [(left + x, w, top + y) for left, y, w, h, area in boxes
-                if width * .035 < w < width * .4 and 5 < h < 140 and area > w * 4]
-        if len(caps) != 1:
-            raise ValueError(f"Expected a single dark glass cap in frame {index}, found {caps}")
-        left, w, cap_top = map(int, caps[0])
-        samples.append((index, float(stamp["best_effort_timestamp_time"]), left, w, left + (w - 1) / 2, cap_top))
+        if report_switch:
+            left, w, cap_top = report_switch_bounds(strip)
+        else:
+            boxes = cv2.connectedComponentsWithStats((strip < 18).astype("uint8"))[2][1:]
+            caps = [(left, w, y) for left, y, w, h, area in boxes
+                    if width * .035 < w < width * .4 and 5 < h < 140 and area > w * 4]
+            if len(caps) != 1:
+                raise ValueError(f"Expected a single dark glass cap in frame {index}, found {caps}")
+            left, w, cap_top = map(int, caps[0])
+        left += x
+        samples.append((index, float(stamp["best_effort_timestamp_time"]), left, w, left + (w - 1) / 2, top + cap_top))
     if not samples or capture.read()[0]:
         raise ValueError("Unmatched movie timestamps")
     capture.release()
     with output.open("w") as f:
         writer = csv.writer(f)
-        writer.writerow(["frame", "pts", "leftPx", "widthPx", "centerPx", "topPx"])
+        writer.writerow(["frame", "pts", "rimLeftPx" if report_switch else "leftPx",
+                         "rimSpanPx" if report_switch else "widthPx", "centerPx", "topPx"])
         writer.writerows(samples)
     return samples, width
 
@@ -158,8 +184,11 @@ def check_column_return(movie, output, band):
                          widths[-1], (width - 1) / 2, samples[-1][5], widths[-1] / 168)
 
 
-def check_report_send(movie, output, band):
-    samples, width = measure(movie, output, band, include_columns=True)
+def check_report_column(movie, output, band, *, switching=False):
+    # The 2560 × 1640 switch fixture leaves the Report panels above this band.
+    if switching and band is None:
+        band = (1470, 1628)
+    samples, width = measure(movie, output, band, include_columns=True, report_switch=switching)
     _, _, _, start_width, start_center, start_top = samples[0]
     centers = [r[4] for r in samples]
     errors = []
@@ -168,7 +197,7 @@ def check_report_send(movie, output, band):
     # One encoded pixel of antialiased cap edge can change without layout travel.
     if any(abs(row[4] - start_center) > 1 or abs(row[5] - start_top) > 1
            or abs(row[3] - start_width) > 2 for row in samples):
-        errors.append("editor left its submitted column or folded during the page turn")
+        errors.append("editor left its column or folded during the page turn")
     return dict(frames=len(samples), centerRangePx=[min(centers), max(centers)],
                 topRangePx=[min(r[5] for r in samples), max(r[5] for r in samples)],
                 widthRangePx=[min(r[3] for r in samples), max(r[3] for r in samples)], errors=errors)
@@ -184,14 +213,15 @@ if __name__ == "__main__":
     parser.add_argument("--reversal", action="store_true")
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--report-send", action="store_true", help="a finished Report execution turning to its successor")
+    scenario.add_argument("--report-switch", action="store_true", help="page turns within the expanded Report execution column")
     scenario.add_argument("--column-return", action="store_true",
                         help="one Close from a settled right-column editor to a centered compact Dock")
     args = parser.parse_args()
     cv2.setNumThreads(1)
     if args.column_return:
         result = check_column_return(args.movie, args.output, args.band)
-    elif args.report_send:
-        result = check_report_send(args.movie, args.output, args.band)
+    elif args.report_send or args.report_switch:
+        result = check_report_column(args.movie, args.output, args.band, switching=args.report_switch)
     else:
         result = check(args.movie, args.output, args.band, args.cycles, args.reversal)
     print(json.dumps(result, indent=2))

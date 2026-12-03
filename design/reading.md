@@ -183,6 +183,9 @@ related-card order. The displayed Thread locates its card after a contents
 selection or a follow-up. Cross-Thread releases recheck the destination
 through `report.relations`. A stale preview leaves the current reader in place.
 On release, the right-hand viewport turns and lands at the destination heading.
+The expanded Chief Bar stays anchored beneath that viewport through both
+directions of travel, including a change of source Thread. The destination
+reader must publish its exact input before Send or Stop can act on that run.
 The Report document stays mounted and Back returns to the related list.
 
 The Report visit owns the related list's prepared excerpts. An open related
