@@ -531,7 +531,18 @@ and a JSON output path. Use standard motion to verify the traveling glyph exchan
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
 
-For the directory-removal regression, run the same preview under the shared
+### Directory entry and removal
+
+Run the mounted preview under the shared leases with
+`--capture-overview --english --directory-entry` to insert the first directory
+in a focused Landing editor. The fixture checks Send eligibility and responder identity.
+Run `python3 demos/moku-panel-transition/check_directory_entry.py <directory-entry>`
+on the native 2× recording. It checks that the 43-point expansion has intermediate
+heights, stays centered within one point and keeps the plus within four points
+of its original bottom inset through the reveal. The fixture supplies the selected
+directory in memory. The Chief input replay below exercises the attachment button.
+
+For directory removal, run the same preview under the shared
 leases with `--capture-overview --english --directory-removal`. The idle Dock
 starts with a directory-only draft. The fixture invokes the directory chip's
 draft removal action and checks that the same editor retains focus and the

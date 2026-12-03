@@ -38,7 +38,7 @@ To compare Codex usage across a reset, ask Chief how many tokens it recorded for
 
 Tell Chief what you want it to do in your project folder. You can select the folder with **+** or type its full path. You can type or paste `@` as part of your message.
 
-Click **+** just to the right of Chief's eyes to open the file chooser. It starts on your Mac's desktop each time. Select a folder to give Chief its path. You can Command-click to select several files and folders together. Each selection appears above the input. Click **Cancel** to keep your draft as it is. You can also drop files into the input box.
+Click **+** just to the right of Chief's eyes to open the file chooser. It starts on your Mac's desktop each time. Select a folder to give Chief its path. You can Command-click to select several files and folders together. The input box expands to show your first selection above the text. Additional selections appear in the same row. Click **Cancel** to keep your draft as it is. You can also drop files into the input box.
 
 If two folder names differ only by a space at the end, use the chooser to select the one you want. The task keeps that exact path when it runs in the selected folder.
 

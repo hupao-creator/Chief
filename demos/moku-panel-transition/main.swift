@@ -327,6 +327,8 @@ private struct Controls: View {
         let systemInput = args.contains("--system-input")
         let language = args.contains("--english") ? "en" : "zh-Hans"
         model.overviewCapture = true
+        model.landing = args.contains("--directory-entry")
+        if model.landing { model.running = false }
         model.reducedMotion = args.contains("--reduced-motion")
         model.language = language
         model.thread = false
@@ -348,8 +350,8 @@ private struct Controls: View {
         Task {
             do {
                 try await Task.sleep(for: .milliseconds(400))
-                if args.contains("--directory-removal") {
-                    try await captureDirectoryRemoval(panel)
+                if model.landing || args.contains("--directory-removal") {
+                    try await captureDirectoryChange(panel, inserting: model.landing)
                     NSApp.terminate(nil)
                     return
                 }
@@ -420,22 +422,23 @@ private struct Controls: View {
         }
     }
 
-    private func captureDirectoryRemoval(_ panel: NSPanel) async throws {
+    private func captureDirectoryChange(_ panel: NSPanel, inserting: Bool) async throws {
         model.running = false
         let directory = NativeComposerDirectory(name: "Chief", path: "/fixture/Chief")
-        model.draft.insertDirectory(directory)
-        model.scene.toggleInput(focusOnOpening: true)
+        if !inserting { model.draft.insertDirectory(directory) }
+        if !model.scene.inputOpen { model.scene.toggleInput(focusOnOpening: true) }
         try await Task.sleep(for: .milliseconds(750))
-        guard let editor = panel.firstResponder as? NSTextView, model.draft.canSubmit else {
-            throw NSError(domain: "Directory-only input did not settle", code: 1)
+        guard let editor = panel.firstResponder as? NSTextView, model.draft.canSubmit == !inserting else {
+            throw NSError(domain: "Initial directory input did not settle", code: 1)
         }
-        let movie = try await DockMovieCapture(window: panel, folder: "directory-removal")
+        let movie = try await DockMovieCapture(window: panel, folder: inserting ? "directory-entry" : "directory-removal")
         try await Task.sleep(for: .milliseconds(350))
-        model.draft.removeDirectory(directory.path)
+        if inserting { model.draft.insertDirectory(directory) }
+        else { model.draft.removeDirectory(directory.path) }
         try await Task.sleep(for: .milliseconds(650))
         try await movie.finish()
-        guard model.scene.inputOpen, !model.draft.canSubmit, panel.firstResponder === editor else {
-            throw NSError(domain: "Removing the directory lost the editor or left Send enabled", code: 1)
+        guard model.scene.inputOpen, model.draft.canSubmit == inserting, panel.firstResponder === editor else {
+            throw NSError(domain: "Directory change lost the editor or left Send in the wrong state", code: 1)
         }
     }
 

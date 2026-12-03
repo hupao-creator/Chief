@@ -171,6 +171,10 @@ the shell carries that seat with it.
 The Overview editor reserves one 32-point trailing action seat. A submittable
 draft shows Send, including ready attachments or directory references alone.
 Otherwise a running Chief shows Stop and an idle Chief shows disabled Send.
+When the first attachment or directory adds a row to an open composer, the
+glass, rim and shadow follow the fitted height as the row is revealed. Landing
+expands about its center. Overview keeps its bottom edge anchored. The editor
+and its controls keep their seats within the moving shell.
 Removing the last directory from an otherwise empty idle draft removes the
 43-point strip above the editor. The bottom of the Overview capsule stays
 anchored while the top moves. Send dims in place beside the editor. Attachment
