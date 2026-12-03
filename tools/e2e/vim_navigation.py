@@ -55,6 +55,7 @@ def journey(desktop, executable, reports, thread, initial, latest):
         for fullscreen in (True, False):
             input_event("fullscreen", "on" if fullscreen else "off")
             wait_for(lambda: input_event("is-fullscreen"), lambda value: value == fullscreen, 8)
+            desktop.stable(lambda _: desktop.completed_fullscreen is fullscreen)
             _, folders, library = select_library(desktop, input_event)
             index = next(i for i, folder in enumerate(folders) if folder["id"] == library)
             outward, inward = ("l", "h") if index + 1 < len(folders) else ("h", "l")
@@ -144,6 +145,9 @@ def pointer_replay(desktop, input_event, navigate=False):
             desktop.stable(lambda s: s["overview"]["selectedRailId"] == target)
         input_event("hold")
         input_event("release")
+    else:
+        input_event("click", "overview-status-running")
+        desktop.stable(lambda s: s["overview"]["selectedRailId"] == "running")
     other = next(folder for folder in folders if folder["id"] != library)
     input_event("click", other["id"])
     desktop.stable(lambda s: s["selectedFilterId"] in folder_filters(other))

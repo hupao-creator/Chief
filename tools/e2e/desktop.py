@@ -29,6 +29,7 @@ class Desktop:
             raise RuntimeError("UI response came from a different process")
         if result.get("ok") is not True:
             raise AssertionError(f"UI rejected operation: {result.get('error')}")
+        self.completed_fullscreen = result.get("completedFullScreen")
         return result["snapshot"]
 
     def stable(self, predicate=lambda s: True):

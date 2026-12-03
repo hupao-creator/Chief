@@ -1460,7 +1460,8 @@ python3 tools/e2e/run.py run --suite vim-navigation --runtime .build/e2e/chief-r
 
 The driver clicks the AX centers of a top space, a rail tag and an Agent card
 with a system mouse after confirming the frontmost process owns the target.
-It checks default-off clicks, then checks navigation, numbered labels, pointer
+It waits for AppKit’s full-screen completion in the key window before sending
+the first navigation key. It checks default-off clicks, navigation, numbered labels, pointer
 selection and ordinary text input in native full screen and after returning to a window.
 
 Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and turns on the mounted General switch. It verifies that lowercase h/j/k/l leave the Overview selection alone while Vim is off, then relaunches the isolated app with the saved enabled preference. In Vim Overview it checks lowercase h/l top-row movement and j/k rail movement, uppercase pass-through, and lowercase text entry in the focused composer. With numbered cards visible, Command-comma opens Settings and Escape returns to Overview. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).
