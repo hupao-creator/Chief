@@ -488,10 +488,13 @@ the fallback. Other outcomes show their reported status directly. Reduce Motion
 uses steady text and a brief tinted outline on acceptance. The two visual seats
 sample the same [operation clock](NativeMokuDispatchMotion.swift).
 
-For follow-ups to existing Threads, [receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation show each target’s delivery status. Selecting a known accepted target opens
-its execution. A known ordinary Thread with an unconfirmed input can be
-opened from its receipt. **Copy receipt** copies the receipt, Thread and
-execution identifiers that are available.
+For follow-ups to existing Threads, the expanded conversation filters accepted
+[delivery receipts](NativeMokuTargetReceipt.swift) before laying out the timeline.
+This also applies to saved pages. A receipt-only row with no remaining statuses
+is omitted. Rejected, not sent and unconfirmed targets remain visible, including
+in mixed batches. A known ordinary Thread can be opened from its visible receipt.
+**Copy receipt** copies the available receipt, Thread and execution identifiers.
+Talk replies can link directly to a task run.
 
 The notification first fits the complete status and configuration on one line.
 When their intrinsic width exceeds the available content seat, configuration
