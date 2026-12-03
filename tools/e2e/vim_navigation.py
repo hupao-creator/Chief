@@ -19,6 +19,7 @@ def journey(desktop, executable, reports, thread, initial, latest):
     subprocess.run(["xcrun", "swiftc", "-warnings-as-errors", Path(__file__).with_name("vim_keyboard.swift"),
                     "-o", driver], check=True, timeout=60)
     with keyboard(session, executable, driver) as input_event:
+        pointer_replay(desktop, input_event)
         select_library(desktop, input_event)
         prefs = session.profile / "desktop-preferences.json"
         assert "vimNavigationEnabled" not in json.loads(prefs.read_text())
@@ -46,6 +47,30 @@ def journey(desktop, executable, reports, thread, initial, latest):
     activate(session)
     desktop.reconnect()
     with keyboard(session, executable, driver) as input_event:
+        for fullscreen in (True, False):
+            input_event("fullscreen", "on" if fullscreen else "off")
+            wait_for(lambda: input_event("is-fullscreen"), lambda value: value == fullscreen, 8)
+            _, folders, library = select_library(desktop, input_event)
+            index = next(i for i, folder in enumerate(folders) if folder["id"] == library)
+            outward, inward = ("L", "H") if index + 1 < len(folders) else ("H", "L")
+            input_event("key", outward)
+            other = folders[index + 1 if index + 1 < len(folders) else index - 1]
+            desktop.stable(lambda s: s["selectedFilterId"] in folder_filters(other))
+            input_event("key", inward)
+            desktop.stable(lambda s: s["selectedFilterId"] in folder_filters(folders[index]))
+            input_event("hold")
+            try:
+                wait_for(lambda: numbered_labels(input_event), bool, 8)
+            finally:
+                input_event("release")
+            pointer_replay(desktop, input_event, navigate=True)
+            input_event("key", "i")
+            editor = wait_for(lambda: input_event("editor"), lambda e: "value" in e, 8)
+            for key in "hjkl":
+                input_event("key", key)
+            wait_for(lambda: input_event("editor"), lambda e: e.get("value") == editor["value"] + "hjkl", 5)
+            input_event("key", "esc")
+            desktop.stable(lambda s: not s["overview"]["dock"]["inputOpen"])
         exercise(desktop, reports, thread, initial, latest, input_event)
 
 
@@ -91,13 +116,47 @@ def select_library(desktop, input_event):
     library = str(desktop.session.peer.collection_projects[0].resolve())
     folders = [f for f in overview["overview"]["filters"] if f["kind"] == "directory"]
     library_id = next(f["id"] for f in folders if f["scope"] == library)
-    if overview["selectedFilterId"] != library_id:
+    if overview["selectedFilterId"] != library_id or overview["overview"]["selectedRailId"] is not None:
         desktop.request({"name": "filter.select", "filterId": library_id})
     overview = desktop.stable(lambda s: s["page"] == "overview"
-                              and s["selectedFilterId"] == library_id and s["overview"]["mountedCardIds"]
+                              and s["selectedFilterId"] == library_id and s["overview"]["selectedRailId"] is None
+                              and s["overview"]["mountedCardIds"]
                               and not s["overview"]["layingOut"] and s["overview"]["stage"] is None)
     wait_for(lambda: input_event("window-focused"), bool, 8)
     return overview, folders, library_id
+
+
+def folder_filters(folder):
+    return {folder["id"], *(child["id"] for child in folder["children"])}
+
+
+def pointer_replay(desktop, input_event, navigate=False):
+    overview, folders, library = select_library(desktop, input_event)
+    if navigate:
+        rail = overview["overview"]["rail"]
+        for target in rail[:rail.index("running") + 1]:
+            input_event("key", "J")
+            desktop.stable(lambda s: s["overview"]["selectedRailId"] == target)
+        input_event("hold")
+        input_event("release")
+    other = next(folder for folder in folders if folder["id"] != library)
+    input_event("click", other["id"])
+    desktop.stable(lambda s: s["selectedFilterId"] in folder_filters(other))
+    input_event("click", library)
+    library_folder = next(folder for folder in folders if folder["id"] == library)
+    tag = library_folder["children"][0]["id"]
+    overview = desktop.stable(lambda s: s["selectedFilterId"] in (library, tag))
+    if overview["overview"]["selectedRailId"] == tag:
+        select_library(desktop, input_event)
+    input_event("click", tag)
+    overview = desktop.stable(lambda s: s["overview"]["selectedRailId"] == tag and not s["overview"]["layingOut"]
+                              and s["overview"]["stage"] is None)
+    card = next(c for c in overview["overview"]["cards"] if c.get("ref", {}).get("typeId") == "agent" and c["activatable"])
+    input_event("click", "overview-card-" + card["id"])
+    desktop.stable(lambda s: s["selectedThread"] == card["ref"] and s["reading"]["entranceAdmitted"])
+    desktop.request({"name": "overview.show"})
+    desktop.stable(lambda s: s["page"] == "overview")
+    select_library(desktop, input_event)
 
 
 def exercise(desktop, reports, thread, initial, latest, input_event):
