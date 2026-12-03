@@ -68,9 +68,9 @@ final class DemoWorkspaceShell {
         Task { await settings.refreshInstallations(force: false) }
     }
 
-    func settingsPage(locale: DesktopLocale, plugins: NativePluginComposition) -> some View {
+    func settingsPage(locale: DesktopLocale, plugins: NativePluginComposition, general: Binding<NativeGeneralPreferences>) -> some View {
         NativeSettingsPage(model: settings, navigation: settingsNavigation, locale: locale,
-            harnesses: plugins.harnesses.modules, harnessSettings: { request in
+            harnesses: plugins.harnesses.modules, general: general, harnessSettings: { request in
                 do {
                     let plugin = try plugins.harnesses.require(request.harnessID)
                     let session = plugin.makeSettingsSession(load: { _ in Self.codexPresentation }, onError: { _ in })

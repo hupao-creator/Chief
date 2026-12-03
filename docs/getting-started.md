@@ -22,11 +22,11 @@ Double-click **Chief Demo.app** in Finder. If you're using the regular Chief app
 
 All conversations, file changes and running statuses are samples. Browsing works locally without an agent connection. When you’re finished, press **Command-Q** or close the window to exit the demo. Opening it again starts at **Checkout**.
 
-For a screenshot with the translucent background, keep Chief in a regular window. Colors from the desktop show through the space between cards. In full screen, the space between cards can show your wallpaper. Check the background before sharing a screenshot. Press **Shift-Command-4**, press **Space**, then click the window to capture it.
+For a screenshot with the translucent background, keep Chief in a regular window. Colors from the desktop show through the space between cards. In full screen, the space between cards shows your wallpaper if you turn on **Settings → General → Full-screen wallpaper**. Check the background before sharing a screenshot. Press **Shift-Command-4**, press **Space**, then click the window to capture it.
 
 ## Connect an agent
 
-Chief opens in Simplified Chinese if Chinese is first in your Mac's preferred languages. For every other primary language, Chief opens in English. This guide uses the English labels. [Change appearance or language on your Mac](settings.md#change-appearance-or-language-on-your-mac)
+Chief opens in Simplified Chinese if Chinese is first in your Mac's preferred languages. For every other primary language, Chief opens in English. This guide uses the English labels. [Change the interface language](settings.md#change-the-interface-language)
 
 Chief checks for Codex, Claude, Pi Agent, OpenCode, and Antigravity on your Mac. Each agent’s logo and name appear when it is ready. To install a missing agent, click its name with the arrow on the first setup page. Follow those instructions and sign in or set up a model as needed. Model access and costs depend on the service you use.
 

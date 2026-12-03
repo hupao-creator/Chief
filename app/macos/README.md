@@ -54,7 +54,7 @@ factory-reset recovery or exit cleanup. All other workspace flags are inert on t
 Help → Open Demo Workspace requests a new instance of the same app bundle with this argument.
 The demo uses the production window style, dimensions, traffic lights and full-content surface.
 The Overview leaves the space between cards transparent so the window material can sample the desktop.
-In native full screen, Demo Overview uses the [window’s still wallpaper or solid fallback](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
+Demo keeps its General settings in memory. Full-screen wallpaper starts off and can be enabled for the current demo visit. [Window backdrop](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
 Exit Demo is in the application menu (Command-Q). Closing the window also terminates that instance.
 The demo owns its directory, per-directory tag and reader selection in memory and disables window restoration.
 
@@ -224,10 +224,10 @@ New shared features register once through `NativePlugins.make()`. Platform-speci
 
 ## System appearance and language
 
-AppKit supplies the appearance for the workspace, auxiliary windows and native
-panels. SwiftUI and WebKit reading surfaces inherit the workspace color scheme.
-The first-run panel uses a local dark appearance. The Dock’s local dark appearance extends
-to the expanded Settings panel, its header character and its form controls.
+General’s interface theme controls the application’s AppKit appearance. Follow System
+leaves the appearance inherited. Light and Dark set Aqua and Dark Aqua for this process.
+Settings, auxiliary windows and SwiftUI and WebKit reading surfaces inherit the
+workspace appearance. The first-run panel, Chief Bar and Chief conversation use local dark chrome.
 
 Chief uses the first language in macOS's global preferred-language list. Chinese
 language identifiers, across scripts and regions, resolve to Simplified Chinese
@@ -256,12 +256,11 @@ service. Settings presents its own connection guidance where configuration
 requires the service.
 
 `desktop-preferences.json` stores the selected thread, last Overview space,
-each directory's last tag (including an explicit Running choice), onboarding and reading activity.
+each directory's last tag (including an explicit Running choice), General preferences, onboarding and reading activity.
 Each client applies its edit to the current file under the profile directory lock.
 Report visits update the individual report record. [Desktop preferences](Sources/Core/README.md)
 
-The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Saved appearance and language fields are ignored on read and omitted
-from subsequent writes. A preexisting profile still establishes prior use unless
+The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Legacy nested appearance and language overrides are ignored. General stores its theme in the separate top-level `interfaceTheme` field. A preexisting profile still establishes prior use unless
 the file explicitly marks onboarding as pending.
 
 See the [system presentation replay](../../tools/e2e/README.md#system-appearance-and-language)

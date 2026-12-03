@@ -8,7 +8,7 @@ To return to this guide from the app, choose **Help → Chief User Guide**.
 
 - Try the sample cards and conversations. [Explore the demo workspace](getting-started.md#explore-the-demo-workspace)
 - Install Chief Alpha, connect an agent, and send your first request. [Getting started](getting-started.md)
-- Choose which agents can take tasks and set up Tag Agent and Super Thread Agent. [Settings](settings.md)
+- Choose your workspace theme, keyboard navigation and full-screen background, or configure your agents. [Settings](settings.md)
 
 ## Give instructions and follow the work
 
@@ -17,7 +17,7 @@ To return to this guide from the app, choose **Help → Chief User Guide**.
 - Ask how much Antigravity quota remains, check an OpenCode balance, or compare Codex token use. [Check account usage](working-with-moku.md#check-account-usage)
 - Find a task, see what needs your attention, and hide work you no longer need on the canvas. [Overview](overview.md)
 - Read a result, answer a permission request, send a follow-up, or branch from an earlier run. [Agent conversations](task-conversations.md)
-- If you already enabled Vim keyboard navigation, open numbered cards, move through Tag Spaces and read earlier runs. [Navigate with the keyboard](keyboard-navigation.md)
+- Enable Vim navigation to open numbered cards, move through Tag Spaces and read earlier runs. [Navigate with the keyboard](keyboard-navigation.md)
 - Watch a live run beside earlier messages, or mark up a web page and send feedback. [Sidecards](sidecards.md)
 
 ## Find related work

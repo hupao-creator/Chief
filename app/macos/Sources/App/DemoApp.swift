@@ -15,7 +15,6 @@ struct DemoApp: App {
     var body: some Scene {
         Window("Chief", id: "sample-workspace") {
             DemoWorkspace()
-                .modifier(NativeWorkspaceWindowSurface())
                 .frame(minWidth: NativeGeometry.minimumWindow.width, minHeight: NativeGeometry.minimumWindow.height)
         }
         .nativeWorkspaceWindowStyle()

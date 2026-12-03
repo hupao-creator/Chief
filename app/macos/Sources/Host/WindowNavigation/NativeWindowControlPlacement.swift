@@ -81,6 +81,7 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
             guard let window else { return }
             attached = true
             observedWindow = window
+            wallpaper.attach(to: window)
             NativeWindowControlPlacement.placements.setObject(self, forKey: window)
             for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
                          NSWindow.didBecomeKeyNotification, NSWindow.didDeminiaturizeNotification,
@@ -110,7 +111,6 @@ struct NativeWindowControlPlacement: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
             NSWorkspace.shared.notificationCenter.removeObserver(self)
             if let observedWindow, NativeWindowControlPlacement.placements.object(forKey: observedWindow) === self {
-                wallpaper.end()
                 NativeWindowControlPlacement.placements.removeObject(forKey: observedWindow)
             }
             observedWindow = nil

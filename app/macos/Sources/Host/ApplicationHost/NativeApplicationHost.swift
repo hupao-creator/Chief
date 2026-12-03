@@ -91,7 +91,7 @@ public final class NativeApplicationHost {
     func canExecute(_ owner: JSONText) -> Bool {
         workspace.runtimeAvailable && isEnabled(owner)
     }
-    var theme: PluginTheme { workspace.systemTheme }
+    var theme: PluginTheme { workspace.effectiveTheme }
     var locale: JSONText { JSONText(workspace.locale.rawValue) }
 
     func domain(pluginID: JSONText, viewLifetime: PluginLifetime) throws -> ApplicationDomainClient {
