@@ -18,8 +18,8 @@ struct HistoricalReadingTrack: Sendable {
     private let gazeSamples: [GazeSample]
     private let bodySamples: [BodySample]
 
-    init(span: Double = 196, center: Double = -110, enabled: Bool = true, cycle: Int = 0) {
-        let gaze = Self.readingGaze(span: span, center: center, enabled: enabled, cycle: cycle)
+    init(span: Double = 196, enabled: Bool = true, cycle: Int = 0) {
+        let gaze = Self.readingGaze(span: span, enabled: enabled, cycle: cycle)
         duration = gaze.duration
         gazeSamples = gaze.samples
         bodySamples = Self.readingBody(samples: gaze.samples, duration: gaze.duration, cycle: cycle)
@@ -63,7 +63,7 @@ struct HistoricalReadingTrack: Sendable {
     }
 
     private static func readingGaze(
-        span: Double, center: Double, enabled: Bool, cycle: Int
+        span: Double, enabled: Bool, cycle: Int
     ) -> (duration: Double, samples: [GazeSample]) {
         var samples = [GazeSample(at: 0, x: 0, y: 0)]
         var elapsed = 0.0
@@ -72,7 +72,7 @@ struct HistoricalReadingTrack: Sendable {
         let pace = 1 + variation * 0.12
 
         func point(at progress: Double) -> (x: Double, y: Double) {
-            let angle = (center - span / 2 + progress * span) * Double.pi / 180
+            let angle = (HistoricalResidentContent.arcCenter - span / 2 + progress * span) * Double.pi / 180
             return enabled ? (cos(angle) * 78, 30 + sin(angle) * 70) : (0, 0)
         }
 

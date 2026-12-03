@@ -412,7 +412,7 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 	if e != nil {
 		return e
 	}
-	nativeAccount, err := usesNativeAccount(ctx, cwd, env, "")
+	nativeAccount, err := usesNativeAccount(ctx, cwd, env)
 	if err != nil {
 		return err
 	}
@@ -1026,10 +1026,9 @@ func catalogReferences(c catalog) (json.RawMessage, error) {
 	}
 	return json.Marshal(map[string]any{"models": models})
 }
-func (h *Harness) resolveEnvironment(ctx context.Context) (string, map[string]string, error) {
+func (h *Harness) resolveEnvironment(ctx context.Context) (map[string]string, error) {
 	if h.host.Environment != nil {
-		e, err := h.host.Environment(ctx)
-		return "", e, err
+		return h.host.Environment(ctx)
 	}
 	e := map[string]string{}
 	for _, entry := range os.Environ() {
@@ -1037,7 +1036,7 @@ func (h *Harness) resolveEnvironment(ctx context.Context) (string, map[string]st
 			e[k] = v
 		}
 	}
-	return "", e, nil
+	return e, nil
 }
 
 var _ plugin.Harness = (*Harness)(nil)

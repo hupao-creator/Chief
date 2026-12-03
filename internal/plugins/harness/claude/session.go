@@ -218,7 +218,7 @@ func (h *Harness) forkCheckpoint(ctx context.Context, sessionID, messageID strin
 	if messageID == "" || sessionID == "" || filepath.Base(sessionID) != sessionID || sessionID == "." || sessionID == ".." {
 		return "", failure
 	}
-	_, env, err := h.resolveEnvironment(ctx)
+	env, err := h.resolveEnvironment(ctx)
 	if err != nil {
 		return "", err
 	}

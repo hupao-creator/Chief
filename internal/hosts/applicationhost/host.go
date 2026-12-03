@@ -22,7 +22,6 @@ type Config struct {
 	Store                  *store.Store
 	Applications           []plugin.Application
 	PluginEnabled          map[string]bool
-	Enabled                func(pluginID string) bool
 	RuntimeCapabilities    func(pluginID string) plugin.CapabilityAccess
 	BackgroundCapabilities func(plugin.BackgroundAgentRef, string) plugin.CapabilityAccess
 	SnapshotCapabilities   func(store.Snapshot, func(string, int64) (plugin.MutationScope, error)) plugin.CapabilityAccess
@@ -140,9 +139,6 @@ func (h *Host) begin() error {
 func (h *Host) enabled(id string) bool {
 	if h.manifests[id].BuiltIn {
 		return true
-	}
-	if h.config.Enabled != nil {
-		return h.config.Enabled(id)
 	}
 	value, present := h.config.PluginEnabled["extension:"+id]
 	return !present || value

@@ -15,16 +15,14 @@ struct HistoricalResidentTransition {
     private var readingPrepared = false
     private var readingCycle = 0
     private var arcSpan = 192.0
-    private var arcCenter = -110.0
 
-    mutating func setArc(span: Double, center: Double) { arcSpan = span; arcCenter = center }
-
-    mutating func setReading(span: Double, center: Double, enabled: Bool, time: Double) {
+    mutating func setReading(span: Double, enabled: Bool, time: Double) {
+        arcSpan = HistoricalResidentContent.arcSpan
         if readingPrepared && time < readingAt + reading.duration { return }
         readingPrepared = true
         readingAt = max(time, enteredAt)
         // Electron varied whole phrases, never each incoming text fragment.
-        reading = HistoricalReadingTrack(span: span, center: center, enabled: enabled, cycle: readingCycle)
+        reading = HistoricalReadingTrack(span: span, enabled: enabled, cycle: readingCycle)
         readingCycle += 1
     }
 
@@ -43,7 +41,7 @@ struct HistoricalResidentTransition {
 
     private func planned(time: Double) -> HistoricalResidentPose {
         var target = HistoricalResidentPose.target(role: role, time: time, enteredAt: enteredAt, reading: reading, readingAt: readingAt)
-        target["arcSpan"] = arcSpan; target["arcCenter"] = arcCenter
+        target["arcSpan"] = arcSpan
         if duration == 0 || time >= enteredAt { return target }
         let p = max(0, (time - start) / duration), from = self.from
         var result = target.map { historicalResidentMix(from[$0], target[$0], historicalResidentSmooth(p)) }
@@ -63,7 +61,7 @@ struct HistoricalResidentTransition {
         for side in ["l", "r"] { for part in ["x", "y", "w", "h", "a"] { channel(side + part, 0.82) } }
         channel("dotAlpha", 0.73, 0.22)
         channel("dotRed", 0.8, 0.32); channel("dotGreen", 0.8, 0.32); channel("dotBlue", 0.8, 0.32)
-        channel("dotRadius", 0.86, 0.3); channel("dotStroke", 0.85, 0.3)
+        channel("dotRadius", 0.86, 0.3)
         if role == .reasoning {
             channel("arcAlpha", 0.83, 0.33); channel("arcReveal", 0.94, 0.36)
             channel("arcGather", 0.96, 0.28); channel("arcOffset", 0.9, 0.25)
@@ -165,9 +163,9 @@ struct HistoricalResidentTransition {
         return result.map { result[$0] + tangent * length * velocity[$0] }.fittedEyes()
     }
 
-    mutating func redirect(role: HistoricalResidentRole, time: Double, duration: Double = 550) {
+    mutating func redirect(role: HistoricalResidentRole, time: Double) {
         let before = sample(time: time), next = sample(time: time + 0.01)
-        from = before; self.role = role; start = time; self.duration = duration; enteredAt = time + duration
+        from = before; self.role = role; start = time; duration = 550; enteredAt = time + duration
         readingAt = enteredAt; readingPrepared = false
         let first = planned(time: time), later = planned(time: time + 0.01)
         velocity = before.map { ((next[$0] - before[$0]) - (later[$0] - first[$0])) / 0.01 }

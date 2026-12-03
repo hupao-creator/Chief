@@ -69,7 +69,7 @@ func claudeJSONDisplayMatches(_ display:JSONValue, value:JSONValue) -> Bool {
     var reader = ClaudeSchemaPrefix(units:text.codeUnits,allowTruncation:false)
     return reader.match(value,depth:0) && reader.offset == text.codeUnits.count
 }
-func claudeInteractionDisplay(_ interaction:JSONValue,field:String,limit:Int=20_000) -> JSONText? {
+func claudeInteractionDisplay(_ interaction: JSONValue, field: String) -> JSONText? {
     guard case .string(let text)? = interaction[field + "Display"] else { return nil }
-    return claudeBoundedText(text,limit)
+    return claudeBoundedText(text, 20_000)
 }

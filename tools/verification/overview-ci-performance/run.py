@@ -370,11 +370,11 @@ def object_value(value):
     return value if isinstance(value, dict) else {}
 
 
-def validate_clock_identity(value, label, *, clock_id=MEASUREMENT_CLOCK_ID):
+def validate_clock_identity(value, label):
     if (not isinstance(value, dict) or not integer(value.get("measurementClockVersion")) or
             value.get("measurementClockVersion") != MEASUREMENT_CLOCK_VERSION or
-            value.get("measurementClockID") != clock_id):
-        return [label + " must identify measurement clock v2 and " + clock_id]
+            value.get("measurementClockID") != MEASUREMENT_CLOCK_ID):
+        return [label + " must identify measurement clock v2 and " + MEASUREMENT_CLOCK_ID]
     return []
 
 
@@ -486,7 +486,7 @@ def validate_measurement_clock(result):
     return reasons
 
 
-def validate_source_v2(core, condition, *, clock_id=MEASUREMENT_CLOCK_ID):
+def validate_source_v2(core, condition):
     """Recompute source v2 with clock v2; historical runs keep their own verdicts."""
     reasons = []
     expected = 0 if condition == "R0" else 1000
@@ -496,7 +496,7 @@ def validate_source_v2(core, condition, *, clock_id=MEASUREMENT_CLOCK_ID):
     if malformed_containers:
         return ["Core source contract has missing/non-object fields: " + ", ".join(malformed_containers)]
     for label, value in (("Core", core), ("schedule", core.get("schedule", {}))):
-        reasons.extend(validate_clock_identity(value, label, clock_id=clock_id))
+        reasons.extend(validate_clock_identity(value, label))
         if (not integer(value.get("sourceProtocolVersion")) or value.get("sourceProtocolVersion") != SOURCE_PROTOCOL_VERSION or
                 not integer(value.get("sourceQueueCapacity")) or value.get("sourceQueueCapacity") != SOURCE_QUEUE_CAPACITY):
             reasons.append(label + " must identify source protocol v2 and queue capacity 256")

@@ -99,10 +99,9 @@ func claudeTranscript(_ records: [JSONValue], turn: ClaudeTurn? = nil, presence:
 
 struct ClaudeActivityGlyph: View {
     var status: String
-    var kind = "tool"
     var body: some View {
         if status == "running" { ProgressView().controlSize(.mini).scaleEffect(0.7) }
-        else { NativeIcon(name: status == "failed" ? "CircleAlert" : status == "cancelled" ? "CircleStop" : kind == "command" ? "SquareTerminal" : kind == "subagent" ? "Bot" : "Check", size: 13) }
+        else { NativeIcon(name: status == "failed" ? "CircleAlert" : status == "cancelled" ? "CircleStop" : "Check", size: 13) }
     }
 }
 func claudeStatus(_ value: String) -> String {
@@ -117,20 +116,14 @@ func claudeDocumentTitle(_ thread: HarnessThread, state: ClaudeState) -> String 
 
 struct ClaudeFailure: View {
     let message: String
-    var detail: String? = nil
-    var retry: (() async throws -> Void)?
-    @State private var error: String?
     @Environment(\.locale) private var locale
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) { NativeIcon(name: "CircleAlert", size: 13); Text(claudeLocalized(claudeRedacted(error ?? message), locale: locale)).textSelection(.enabled) }
-            if let detail, !detail.isEmpty {
-                Text(claudeLocalized(claudeRedacted(detail), locale: locale)).font(NativeTypography.mono(size: 10))
-                    .foregroundStyle(NativePalette.thread.muted.swiftUI).textSelection(.enabled).padding(.leading, 21)
-            }
-            if let retry { Button(claudeLocalized("重试", locale: locale)) { Task { do { try await retry(); error = nil } catch { self.error = error.localizedDescription } } }.buttonStyle(.plain) }
-        }.font(NativeTypography.inter(size: 12)).foregroundStyle(NativePalette.thread.danger.swiftUI).padding(.vertical, 8)
-            .nativeThreadDocumentMargins()
-            .nativeReadingContentReady()
+        HStack(alignment: .top) {
+            NativeIcon(name: "CircleAlert", size: 13)
+            Text(claudeLocalized(claudeRedacted(message), locale: locale)).textSelection(.enabled)
+        }
+        .font(NativeTypography.inter(size: 12)).foregroundStyle(NativePalette.thread.danger.swiftUI).padding(.vertical, 8)
+        .nativeThreadDocumentMargins()
+        .nativeReadingContentReady()
     }
 }
