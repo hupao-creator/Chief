@@ -60,7 +60,14 @@ func DiscoverWorkspaceDirectories(ctx context.Context, env map[string]string) ([
 	return directories, err
 }
 func WorkspaceDirectoryPolicy(ctx context.Context, env map[string]string) (plugin.DirectoryPolicy, error) {
-	env = inheritedEnvironment(env)
+	_, policy, err := workspaceDirectories(ctx, inheritedEnvironment(env))
+	return policy, err
+}
+func workspaceDirectories(ctx context.Context, env map[string]string) ([]string, plugin.DirectoryPolicy, error) {
+	directories, managed, err := nativeDirectories(ctx, env)
+	if err != nil {
+		return nil, plugin.DirectoryPolicy{}, err
+	}
 	home := env["HOME"]
 	if home == "" {
 		home, _ = os.UserHomeDir()
@@ -71,10 +78,6 @@ func WorkspaceDirectoryPolicy(ctx context.Context, env map[string]string) (plugi
 	}
 	root := filepath.Join(data, "opencode")
 	roots := map[string]bool{filepath.Join(root, "worktree"): true, filepath.Join(root, "repos"): true}
-	directories, managed, err := nativeDirectories(ctx, env)
-	if err != nil {
-		return plugin.DirectoryPolicy{}, err
-	}
 	for _, path := range managed {
 		roots[path] = true
 	}
@@ -124,7 +127,7 @@ func WorkspaceDirectoryPolicy(ctx context.Context, env map[string]string) (plugi
 	}
 	for path, targets := range files {
 		if err = ctx.Err(); err != nil {
-			return plugin.DirectoryPolicy{}, err
+			return nil, plugin.DirectoryPolicy{}, err
 		}
 		text, readErr := os.ReadFile(path)
 		if readErr == nil {
@@ -143,7 +146,7 @@ func WorkspaceDirectoryPolicy(ctx context.Context, env map[string]string) (plugi
 		excluded = append(excluded, path)
 	}
 	sort.Strings(excluded)
-	return plugin.DirectoryPolicy{ExcludedRoots: excluded, Excludes: func(path string) bool {
+	return directories, plugin.DirectoryPolicy{ExcludedRoots: excluded, Excludes: func(path string) bool {
 		parts := strings.Split(filepath.Clean(path), string(filepath.Separator))
 		for i := 0; i+3 < len(parts); i++ {
 			if parts[i] == ".local" && parts[i+1] == "share" && parts[i+2] == "opencode" && (parts[i+3] == "worktree" || parts[i+3] == "repos") {

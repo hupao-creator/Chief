@@ -1,5 +1,7 @@
 import ChiefCore
 import ChiefPluginAPI
+import ChiefPluginUI
+import QuartzCore
 import SwiftUI
 
 /// Only the passive mark flips. The editor, its layout seat and native input
@@ -45,10 +47,9 @@ struct NativeMokuDockIdentity<Face: View>: View {
     }
 
     var body: some View {
-        NativeMokuIdentityFlip(progress: showingBack ? 1 : 0,
+        let turnGeneration = transitionGeneration
+        NativeMokuIdentityFlip(showingBack: showingBack, animated: turning && animation != nil, onSettled: { didTurn(turnGeneration) },
             front: artwork(front ?? (back == nil ? initialMark : nil)), back: artwork(back))
-            // Keep the turn's own timing when a visit is interrupted.
-            .transaction(value: showingBack) { $0.animation = animation }
             .id(snapGeneration)
             .frame(width: NativeMokuFaceLayout.seat.width, height: NativeMokuFaceLayout.seat.height)
             .onChange(of: Request(identity: identity, holdsMark: holdsMark, entranceReady: entranceReady, generation: generation,
@@ -131,19 +132,18 @@ struct NativeMokuDockIdentity<Face: View>: View {
         if showingBack { front = target } else { back = target }
         turning = true
         transitionGeneration &+= 1
-        let token = transitionGeneration
-        withAnimation(animation, completionCriteria: .removed) {
-            showingBack.toggle()
-        } completion: {
-            guard transitionGeneration == token else { return }
-            turning = false
-            if let next = nextMark {
-                nextMark = nil
-                turn(to: next)
-            } else {
-                if showingBack { front = nil } else { back = nil }
-                complete()
-            }
+        showingBack.toggle()
+    }
+
+    private func didTurn(_ generation: Int) {
+        guard generation == transitionGeneration, turning else { return }
+        turning = false
+        if let next = nextMark {
+            nextMark = nil
+            turn(to: next)
+        } else {
+            if showingBack { front = nil } else { back = nil }
+            complete()
         }
     }
 
@@ -158,26 +158,119 @@ struct NativeMokuDockIdentity<Face: View>: View {
     }
 }
 
-private struct NativeMokuIdentityFlip<Front: View, Back: View>: View, @preconcurrency Animatable {
-    var progress: CGFloat
+/// The two artworks stay mounted in their original seat. The render server
+/// handles the half-turn and hides the reverse side of each plane at the edge.
+struct NativeMokuIdentityFlip<Front: View, Back: View>: NSViewRepresentable {
+    let showingBack: Bool
+    let animated: Bool
+    let onSettled: () -> Void
     let front: Front
     let back: Back
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+    @Environment(\.self) private var environment
+
+    init(showingBack: Bool, animated: Bool, onSettled: @escaping () -> Void, front: Front, back: Back) {
+        self.showingBack = showingBack
+        self.animated = animated
+        self.onSettled = onSettled
+        self.front = front
+        self.back = back
     }
 
-    var body: some View {
-        // A reversal retargets this same angle. At the edge neither face has
-        // projected pixels. Hidden faces keep an invertible coordinate space.
-        let angle = Double(min(1, max(0, progress))) * 180
-        ZStack {
-            front
-                .rotation3DEffect(.degrees(angle < 90 ? -angle : 0), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-                .opacity(angle < 90 ? 1 : 0)
-            back
-                .rotation3DEffect(.degrees(angle > 90 ? 180 - angle : 0), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-                .opacity(angle > 90 ? 1 : 0)
+    func makeNSView(context: Context) -> NativeMokuFlipSeat { NativeMokuFlipSeat() }
+    func updateNSView(_ seat: NativeMokuFlipSeat, context: Context) {
+        seat.front.rootView = AnyView(front.environment(\.self, environment))
+        seat.back.rootView = AnyView(back.environment(\.self, environment))
+        seat.turn(back: showingBack, animated: animated, completion: onSettled)
+    }
+}
+
+@MainActor final class NativeMokuFlipSeat: NSView {
+    let front = NSHostingView(rootView: AnyView(EmptyView()))
+    let back = NSHostingView(rootView: AnyView(EmptyView()))
+    private var destination: Bool?
+    private var generation = 0
+    private var leg: (start: Double, end: Double, media: Double)?
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for view in [front, back] {
+            view.sizingOptions = []
+            view.safeAreaRegions = []
+            view.wantsLayer = true
+            view.layer?.isDoubleSided = false
+            addSubview(view)
         }
+    }
+    required init?(coder: NSCoder) { nil }
+    override func layout() {
+        super.layout()
+        for view in [front, back] where view.frame != bounds { view.frame = bounds }
+
+    }
+    override func hitTest(_ point: CGPoint) -> NSView? { nil }
+
+    func turn(back showingBack: Bool, animated: Bool, completion: @escaping () -> Void) {
+        guard destination != showingBack, let frontLayer = front.layer, let backLayer = back.layer else { return }
+        let initial = destination == nil
+        let media = CACurrentMediaTime()
+        let start: Double
+        if let leg {
+            let progress = NativeReadingPageTiming.sample(x1: 0.76, x2: 0.24, at: (media - leg.media) / NativeReadingPageTiming.duration)
+            start = leg.start + (leg.end - leg.start) * progress
+        } else { start = destination == true ? Double.pi : 0 }
+        let end = showingBack ? Double.pi : 0
+        generation &+= 1
+        let token = generation
+        destination = showingBack
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if initial && animated {
+            Task { @MainActor [weak self] in
+                guard self?.generation == token else { return }
+                completion()
+            }
+        }
+        let animate = animated && !initial
+        if animate {
+            CATransaction.setCompletionBlock { [weak self] in
+                MainActor.assumeIsolated { if self?.generation == token { completion() } }
+            }
+        }
+        leg = animate ? (start, end, media) : nil
+        for (plane, isBack) in [(frontLayer, false), (backLayer, true)] {
+            let offset = isBack ? Double.pi : 0
+            func visible(_ angle: Double) -> Bool { isBack ? angle > .pi / 2 : angle < .pi / 2 }
+            func matrix(_ angle: Double) -> CATransform3D {
+                // AppKit can anchor a backing layer at its corner. Project
+                // around the middle of the mark in its own coordinates.
+                let dx = plane.bounds.width * (0.5 - plane.anchorPoint.x)
+                let dy = plane.bounds.height * (0.5 - plane.anchorPoint.y)
+                var project = CATransform3DIdentity
+                project.m34 = -0.5 / max(1, plane.bounds.height)
+                let rot = CATransform3DRotate(project, offset - angle, 1, 0, 0)
+                return CATransform3DConcat(CATransform3DConcat(CATransform3DMakeTranslation(-dx, -dy, 0), rot),
+                                           CATransform3DMakeTranslation(dx, dy, 0))
+            }
+            plane.removeAnimation(forKey: "chief.harness.flip")
+            plane.opacity = visible(end) ? 1 : 0
+            plane.transform = CATransform3DIdentity
+            if animate {
+                let angles = (0...100).map { start + (end - start) * Double($0) / 100 }
+                let rotation = CAKeyframeAnimation(keyPath: "transform")
+                rotation.values = angles.map { NSValue(caTransform3D: matrix($0)) }
+                let opacity = CAKeyframeAnimation(keyPath: "opacity")
+                opacity.values = angles.map { visible($0) ? 1.0 : 0.0 }
+                opacity.calculationMode = .discrete
+                let group = CAAnimationGroup()
+                group.duration = NativeReadingPageTiming.duration
+                rotation.duration = group.duration
+                opacity.duration = group.duration
+                group.animations = [rotation, opacity]
+                group.timingFunction = NativeReadingPageTiming.emphasizedOpening
+                group.beginTime = plane.convertTime(media, from: nil)
+                plane.add(group, forKey: "chief.harness.flip")
+            }
+        }
+        CATransaction.commit()
     }
 }

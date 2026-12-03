@@ -188,6 +188,13 @@ type TaskHistorySnapshot struct {
 	Task    OrdinaryTaskSnapshot `json:"task"`
 	Content string               `json:"content"`
 }
+
+// OrdinaryTaskDirectoryReader is the directory-only view of chief.tasks.read.
+// It returns sorted, unique, nonempty execution paths including archived ordinary
+// tasks, with the same base-scope binding as CaptureList.
+type OrdinaryTaskDirectoryReader interface {
+	CaptureExecutionDirectories(context.Context) ([]string, error)
+}
 type OrdinaryTaskReadCapability interface {
 	CaptureList(ctx context.Context, includeArchived bool) ([]OrdinaryTaskSnapshot, error)
 	Get(context.Context, model.ThreadRef) (*OrdinaryTaskSnapshot, error)

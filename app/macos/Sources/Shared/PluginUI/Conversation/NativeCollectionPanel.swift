@@ -177,7 +177,6 @@ private struct NativeCollectionPanelHost: ViewModifier {
         }
         .background(NativeCollectionPanelAnchor(presentation.viewport))
         .environment(\.nativeCollectionPanel, presentation)
-        .nativeReadingEscape(perform: interactive ? { close() } : nil)
         .onChange(of: enabled) { _, value in if !value { presentation.retire() } }
         .onDisappear { presentation.retire() }
     }

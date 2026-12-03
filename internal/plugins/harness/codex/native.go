@@ -167,12 +167,9 @@ func (n *NativeSession) prepare(ctx context.Context, o NativeOptions) (string, e
 			return "", errors.New("Codex approve-for-me 自动审批不可用")
 		}
 	}
-	if o.Settings["approvalsReviewer"] != nil && o.Settings["sandbox"] == "workspace-write" {
-		config["sandbox_workspace_write"] = Map{"writable_roots": []any{}, "network_access": false, "exclude_tmpdir_env_var": false, "exclude_slash_tmp": false}
-	}
-	if len(o.WritableRoots) > 0 {
-		config["sandbox_workspace_write"] = Map{"writable_roots": o.WritableRoots, "network_access": false, "exclude_tmpdir_env_var": false, "exclude_slash_tmp": false}
-		o.Instructions += "\n\nThis Codex turn runs in a Chief-managed detached linked worktree. Standard git add and git commit are available in the current worktree. Keep HEAD detached, do not create or switch branches, and do not operate on the base checkout, another worktree, or shared refs. Return the commit SHA; integration into the base branch is owned by the caller."
+	if o.WritableRoots != nil || (o.Settings["approvalsReviewer"] != nil && o.Settings["sandbox"] == "workspace-write") {
+		policy := obj(turnSettings(o.Settings, o.WritableRoots)["sandboxPolicy"])
+		config["sandbox_workspace_write"] = Map{"writable_roots": policy["writableRoots"], "network_access": policy["networkAccess"], "exclude_tmpdir_env_var": policy["excludeTmpdirEnvVar"], "exclude_slash_tmp": policy["excludeSlashTmp"]}
 	}
 	base := present(o.Settings, "model", "serviceTier", "approvalsReviewer", "personality")
 	base["cwd"] = o.Cwd
@@ -219,6 +216,10 @@ func (n *NativeSession) prepare(ctx context.Context, o NativeOptions) (string, e
 	if id == "" {
 		cleanup()
 		return "", errors.New("Codex app-server 未返回 thread ID")
+	}
+	if id == o.ForkSessionID {
+		cleanup()
+		return "", errors.New("Codex fork 未创建独立 Native Session")
 	}
 	for _, k := range []string{"approvalsReviewer", "approvalPolicy"} {
 		if o.Settings["approvalsReviewer"] != nil && r[k] != o.Settings[k] {
@@ -305,7 +306,6 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 	if tier, ok := settings["serviceTier"]; ok {
 		n.publish(Map{"type": "runtime-service-tier", "serviceTier": tier})
 	}
-	n.publish(Map{"type": "status", "label": "正在连接 Codex"})
 	params := turnSettings(o.Settings, o.WritableRoots)
 	params["threadId"] = id
 	params["clientUserMessageId"] = executionID
@@ -323,13 +323,11 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 		n.finish(Map{"status": "failed", "error": Map{"message": err.Error()}})
 		return err
 	}
-	n.mu.Lock()
-	if n.turnID != "" && n.turnID != turnID {
-		n.mu.Unlock()
+	if !n.confirmTurnStart(turnID) {
 		_ = n.server.Close()
 		return errors.New("Codex turn identity mismatch")
 	}
-	n.turnID = turnID
+	n.mu.Lock()
 	failure := n.failure
 	terminal := n.terminal
 	n.mu.Unlock()
@@ -340,6 +338,31 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 	}
 	return nil
 }
+
+// The turn/start reply and turn/started notification can arrive in either order.
+// Publish the first confirmation to the execution that owned that native turn.
+func (n *NativeSession) confirmTurnStart(turnID string) bool {
+	n.mu.Lock()
+	if n.turnID != "" {
+		matches := n.turnID == turnID
+		n.mu.Unlock()
+		return matches
+	}
+	n.turnID = turnID
+	if n.terminal {
+		// Completion can beat both confirmations. Fence late notifications on reuse.
+		n.retiredTurns[turnID] = true
+		n.mu.Unlock()
+		return true
+	}
+	emit, executionID := n.emit, n.executionID
+	n.mu.Unlock()
+	if emit != nil {
+		emit(Map{"type": "turn-started", "_nativeExecutionId": executionID})
+	}
+	return true
+}
+
 func (n *NativeSession) publish(e Map) {
 	n.mu.Lock()
 	emit := n.emit
@@ -540,11 +563,10 @@ func (n *NativeSession) notification(method string, p Map, wireID any) {
 	}
 
 	if method == "turn/started" {
-		n.mu.Lock()
-		if !n.terminal && n.turnID == "" {
-			n.turnID = nativeTurn
+		if nativeTurn != "" {
+			n.confirmTurnStart(nativeTurn)
 		}
-		n.mu.Unlock()
+		return
 	}
 	if method == "thread/status/changed" {
 		if n.activity != nil {
@@ -949,7 +971,13 @@ func turnSettings(s Map, roots []string) Map {
 	if p := obj(s["sandboxPolicy"]); len(p) > 0 {
 		p = clone(p)
 		if p["type"] == "workspaceWrite" && len(roots) > 0 {
-			p["writableRoots"] = roots
+			// Keep the native policy selected for this Thread and add only
+			// the extra paths authorized for this checkout at this turn.
+			configured, _ := csSlice(p["writableRoots"])
+			for _, root := range roots {
+				configured = append(configured, root)
+			}
+			p["writableRoots"] = configured
 		}
 		r["sandboxPolicy"] = p
 	} else {
@@ -958,7 +986,10 @@ func turnSettings(s Map, roots []string) Map {
 			r["sandboxPolicy"] = Map{"type": "readOnly", "networkAccess": false}
 		case "danger-full-access":
 			r["sandboxPolicy"] = Map{"type": "dangerFullAccess"}
-		case "workspace-write":
+		case "", "workspace-write":
+			if s["sandbox"] == nil && roots == nil {
+				break
+			}
 			r["sandboxPolicy"] = Map{"type": "workspaceWrite", "writableRoots": append([]string{}, roots...), "networkAccess": false, "excludeTmpdirEnvVar": false, "excludeSlashTmp": false}
 		}
 	}

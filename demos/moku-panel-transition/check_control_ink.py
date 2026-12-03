@@ -38,11 +38,9 @@ def check(folder):
         values = progress[interval(events[name] - .035, events[end])]
         legs[name] = values.round(3).tolist()
         intermediate = np.any((values > .08) & (values < .92))
-        if reduced and intermediate:
-            raise ValueError(f"Reduced motion interpolated {name}: {legs[name]}")
-        if not reduced and not intermediate:
+        if not intermediate:
             raise ValueError(f"No intermediate action ink on {name}: {legs[name]}")
-        if not reduced and name == "partial-send" and not (.12 < values.max() < .98 and values[-1] < .06):
+        if name == "partial-send" and not (.12 < values.max() < .98 and values[-1] < .06):
             raise ValueError(f"Action ink missed the partial return: {legs[name]}")
     editing = interval(0, events["fold"] - .05)
     if any(abs(f["width"] - 560) > 2 or abs(f["center"] - 359.5) > 2
@@ -61,13 +59,17 @@ def check(folder):
                         for row in area], dtype=float)
         for name, end in [("started", "next-dispatch"), ("failed", None)]:
             t = events[name]
-            before = ink[np.flatnonzero(times < t - .045)[-1]]
+            before = ink[np.flatnonzero(times <= t - .085)[-1]]
             after = ink[np.flatnonzero(times < (events[end] - .045 if end else times[-1] + 1))[-1]]
             old = (before > 90) & (after < 20)
             new = (after > 90) & (before < 20)
             if min(old.sum(), new.sum()) < 10:
                 raise ValueError(f"Cannot distinguish {region} letters for {name}")
-            rows = ink[interval(t - .045, events[end] - .045 if end else times[-1] + 1)]
+            # A variable-rate movie holds a frame until the next presentation.
+            # Include the frame on screen at the left edge of the observation.
+            first = np.searchsorted(times, t - .045, side="right") - 1
+            last = np.searchsorted(times, events[end] - .045) if end else len(times)
+            rows = ink[first:last]
             a = rows[:, old].mean(axis=1) / before[old].mean()
             b = rows[:, new].mean(axis=1) / after[new].mean()
             key = f"{name}-{region}"
@@ -76,9 +78,7 @@ def check(folder):
                 raise ValueError(f"Missing or superimposed status on {name}: {statuses[key]}")
             outgoing = np.any((a > .1) & (a < .9))
             incoming = np.any((b > .1) & (b < .9))
-            if reduced and (outgoing or incoming):
-                raise ValueError(f"Reduced motion interpolated {name}: {statuses[key]}")
-            if not reduced and not (outgoing and incoming):
+            if not (outgoing and incoming):
                 raise ValueError(f"Status skipped intermediate ink on {name}: {statuses[key]}")
     return dict(frames=len(frames), reduceMotion=reduced, actionLegs=legs, statusLegs=statuses,
                 sameRoleMaxDeviation=float(max(abs(steady - 1))),

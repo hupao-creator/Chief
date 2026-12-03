@@ -65,6 +65,13 @@ def check(directory):
                                          [r["eye" + axis] for r in visible])[0, 1]) for axis in ("X", "Y")]
         result[label] = dict(frames=len(group), resolved=len(visible), correlation=correlation,
                              passed=len(visible) >= max(12, .85 * len(group)) and all(value > .8 for value in correlation))
+    if "hold main" in events:
+        group = between(events["hold main"] + .04, events["release main"] - .04)
+        visible = [r for r in group if r["eyes"] == 2 and r["dots"] == 3]
+        dot_positions = {(r["dotX"], r["dotY"]) for r in visible}
+        eye_positions = {(r["eyeX"], r["eyeY"]) for r in visible}
+        result["main thread held"] = dict(frames=len(group), dotPositions=len(dot_positions),
+            eyePositions=len(eye_positions), passed=len(visible) >= 5 and min(len(dot_positions), len(eye_positions)) >= 3)
     paused = between(events["pause"] + .16, events["resume"] - .06)
     coords = [(r["dotX"], r["dotY"], r["eyeX"], r["eyeY"]) for r in paused if r["dots"] == 3 and r["eyes"] == 2]
     result["paused"] = dict(frames=len(paused), passed=len(coords) == len(paused) >= 5 and float(np.ptp(coords, axis=0).max()) <= 1)

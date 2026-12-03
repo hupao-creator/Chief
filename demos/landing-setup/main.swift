@@ -95,14 +95,13 @@ private struct DemoControls: View {
         .nativeWorkspaceWindowStyle().defaultLaunchBehavior(.presented).defaultSize(width: 1000, height: 800)
         .commands {
             CommandMenu("演示") {
-                Button("演示控制…", action: delegate.showControls).keyboardShortcut("d")
-                Button("重新开始 · 发现 Agent") { delegate.fixture.reset() }.keyboardShortcut("1")
-                Button("重新开始 · 没有 Agent") { delegate.fixture.reset(empty: true) }.keyboardShortcut("2")
-                Button("模拟安装 Codex") { delegate.fixture.reset(onlyCodex: true) }.keyboardShortcut("3")
+                Button("演示控制…", action: delegate.showControls)
+                Button("重新开始 · 发现 Agent") { delegate.fixture.reset() }
+                Button("重新开始 · 没有 Agent") { delegate.fixture.reset(empty: true) }
+                Button("模拟安装 Codex") { delegate.fixture.reset(onlyCodex: true) }
                 Divider()
                 Toggle("深色外观", isOn: Binding(get: { delegate.fixture.landing.dark }, set: { delegate.fixture.landing.dark = $0 }))
                 Toggle("高对比背景检查", isOn: Binding(get: { delegate.fixture.contrastBackdrop }, set: { delegate.fixture.contrastBackdrop = $0 }))
-                    .keyboardShortcut("5")
             }
         }
     }

@@ -7,7 +7,7 @@ import SwiftUI
 /// Plugin identities and contents are supplied by the active registry.
 @MainActor
 public struct NativeAgentThreadWorkspace: View {
-    private let harnessHost: NativeHarnessHost
+    private let harnessHost: any NativeThreadReadingHost
     private let thread: HarnessThread
     private let registry: SidecardPluginRegistry
     private let executionDisabled: Bool
@@ -25,7 +25,7 @@ public struct NativeAgentThreadWorkspace: View {
     @State private var nestedNavigation: ThreadDetailBackAction?
     @State private var navigation: ThreadDetailBackAction
 
-    public init(harnessHost: NativeHarnessHost, thread: HarnessThread, registry: SidecardPluginRegistry,
+    public init(harnessHost: any NativeThreadReadingHost, thread: HarnessThread, registry: SidecardPluginRegistry,
                 executionDisabled: Bool = false, readingTarget: HarnessReadingTarget? = nil,
                 sidecardsSuppressed: Bool = false,
                 enabledSidecardIDs: Set<JSONText>? = nil, services: NativeSidecardWorkspaceServices,
@@ -68,13 +68,14 @@ private extension EnvironmentValues {
 }
 
 extension EnvironmentValues {
-    @Entry var nativeAgentPanelClose: (() -> Void)?
+    @Entry public var nativeAgentPanelClose: (() -> Void)?
     @Entry var nativeAgentInputTargetChanged: ((UUID, ThreadConversationInputTarget?) -> Void)?
+    @Entry var nativeAgentDockContinuation: ApplicationExecutionRef?
 }
 
 @MainActor
 private struct NativeThreadWorkspaceBody: View {
-    let harnessHost: NativeHarnessHost
+    let harnessHost: any NativeThreadReadingHost
     let thread: HarnessThread
     let registry: SidecardPluginRegistry
     let executionDisabled: Bool
@@ -155,10 +156,10 @@ struct NativeSidecardWorkspaceLayout: View {
     var onContentStatusChange: (NativeReadingContentStatus) -> Void = { _ in }
     var onDockSettled: () -> Void = {}
     @Environment(\.locale) private var locale
-    @Environment(\.nativeAgentHasNestedNavigation) private var hasNestedNavigation
     @Environment(\.nativeExecutionDockPlacement) private var executionPlacement
     @Environment(\.nativeAgentPanelClose) private var panelClose
     @Environment(\.nativeAgentInputTargetChanged) private var inputTargetChanged
+    @Environment(\.nativeAgentDockContinuation) private var dockContinuation
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var focusedLauncher: JSONText?
     @State private var launcherFrames: [JSONText: CGRect] = [:]
@@ -211,9 +212,9 @@ struct NativeSidecardWorkspaceLayout: View {
                     .frame(width: shellSize.width, height: shellSize.height, alignment: .topLeading)
                     .background(NativePalette.thread.canvas.swiftUI)
                     .background(NativeReadingPanelFrame())
+                    .nativeThreadExecutionPanel(label: localize("关闭 Thread", "Close thread"), onClose: panelClose ?? model.closeThread)
                     .clipShape(RoundedRectangle(cornerRadius: 22))
                     .overlay(RoundedRectangle(cornerRadius: 22).stroke(NativePalette.thread.line.swiftUI.opacity(0.6)))
-                    .nativeReadingPanelClose(label: localize("关闭 Thread", "Close thread"), onClose: panelClose ?? model.closeThread)
                     .accessibilityIdentifier("agent-reading-panel")
                     .zIndex(snapshot.handoff == nil ? 0 : 2)
                 if snapshot.selected != nil && !layout.stacked && snapshot.handoff == nil {
@@ -254,7 +255,7 @@ struct NativeSidecardWorkspaceLayout: View {
                         active: dockFrame != nil, ready: snapshot.entranceReady && !preparing,
                         dragging: snapshot.dragging, threadID: snapshot.input.thread.id,
                         onSettled: onDockSettled)
-                        .destinationFrame(dockFrame)
+                        .destinationFrame(dockFrame, measuredIn: geometry.size.width)
                         .allowsHitTesting(false)
                 }
                 .onChange(of: geometry.size) { _, _ in
@@ -262,9 +263,6 @@ struct NativeSidecardWorkspaceLayout: View {
                     handoffResized = true
                     foldForHandoff(handoff.id, animated: false)
                 }
-        }
-        .nativeReadingExitCommand {
-            closeTopLevel()
         }
         // Input ownership spans the workspace, not either transient reader
         // host. Removing the outgoing host must not clear the incoming target.
@@ -319,10 +317,12 @@ struct NativeSidecardWorkspaceLayout: View {
         if card.view.composer != nil || card.view.pendingExecution {
             return CGRect(x: layout.surfaceX, y: layout.surfaceY, width: layout.surfaceWidth, height: layout.surfaceHeight)
         }
-        let historicalInput = inputTarget.map { !$0.followsLatest && $0.executionID != snapshot.input.thread.observation.latestExecution?.executionID } ?? false
-        if !historicalInput, snapshot.input.thread.observation.isExecutionActive,
-           let executionID = snapshot.input.thread.observation.latestExecution?.executionID,
-           card.view.excludeExecutionID == executionID {
+        let thread = snapshot.input.thread
+        let latest = thread.observation.latestExecution?.executionID
+        let historicalInput = inputTarget.map { !$0.followsLatest && $0.executionID != latest } ?? false
+        let continuingInCard = dockContinuation?.thread.threadID == thread.id && dockContinuation?.executionID == latest
+        if thread.observation.isExecutionActive, let latest,
+           card.view.excludeExecutionID == latest, !historicalInput || continuingInCard {
             return CGRect(x: layout.surfaceX, y: layout.surfaceY, width: layout.surfaceWidth, height: layout.surfaceHeight)
         }
         return CGRect(x: 0, y: 0, width: layout.mainWidth, height: layout.mainHeight)
@@ -338,9 +338,11 @@ struct NativeSidecardWorkspaceLayout: View {
     private var mainConversation: some View {
         VStack(spacing: 0) {
             NativeThreadPreparedReader(bodyLayoutReady: snapshot.entranceReady) {
-                NativeHarnessThreadView(host: model.harnessHost, input: snapshot.input,
+                model.harnessHost.conversation(input: snapshot.input,
                 presentation: .main(excludedExecutionIDs: snapshot.excludedExecutionIDs),
                 routes: model.routes, onIndexChange: model.receiveIndex)
+                .environment(\.threadRetainedMainExecution, snapshot.cards.lazy.compactMap(\.view.retainedMainExecutionID).first)
+                .environment(\.threadContinuationRequestID, snapshot.continuationRequestID)
                 .environment(\.nativeReadingContentHandoff, contentHandoff)
                 .environment(\.nativeReadingContentReady, contentHandoff?.ready)
                 .disabled(snapshot.executionDisabled)
@@ -358,15 +360,6 @@ struct NativeSidecardWorkspaceLayout: View {
         .nativeThreadReadingViewport()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(localize("对话轮次", "Conversation turns"))
-        // History owns its own Escape. Keep this fallback out of Sidecards so
-        // their browser, annotation and nested conversation handlers act first.
-        .nativeReadingEscape(perform: snapshot.suppressed || hasNestedNavigation ? nil : { closeTopLevel() })
-    }
-
-    private func closeTopLevel() {
-        guard !snapshot.suppressed else { return }
-        if let selected = snapshot.selected { model.close(selected) }
-        else { model.closeThread() }
     }
 
     private func sidecard(_ card: NativeSidecardWorkspaceCard, layout: NativeSidecardWorkspaceGeometry, source: CGRect?) -> some View {
@@ -403,7 +396,6 @@ struct NativeSidecardWorkspaceLayout: View {
                     .frame(width: layout.surfaceWidth, height: layout.surfaceHeight)
                     .offset(x: layout.surfaceX, y: layout.surfaceY)
             }
-            .nativeReadingExitCommand(perform: expanded && !snapshot.suppressed ? { model.close(card.id) } : nil)
     }
 
     private var launchers: some View {

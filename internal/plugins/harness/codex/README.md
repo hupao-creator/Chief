@@ -25,7 +25,14 @@ Codex publishes model choices, supported reasoning controls and service tiers.
 Ordinary task creation accepts explicit selectors and passes them to the native
 session. The live session checks the requested permission policy.
 
+The [global voice relay](voice/README.md) uses its own native app-server and account admission. Its media lifetime is independent of ordinary Codex task handles.
+
 ## Settings, tools and execution
+
+A staged execution reports **Connecting to Codex**. The first native turn ID
+confirmed by `turn/start` or `turn/started` advances that execution to
+**Running**. A more specific status already received, such as a request for
+input or connection recovery, retains precedence.
 
 [settings.go](settings.go) requires explicit model, thinking and service-tier choices for ordinary task creation. `default` is the standard tier; other tiers use native identifiers. During initial import, CLI 0.171.0 can return `service_tier = "fast"` in `config/read`. An exact tier ID takes precedence. Otherwise Chief pins `priority` for that setting only when the selected model advertises it. Display names do not establish support. Pinned profiles and explicit task settings use catalog IDs. A missing/null/boolean tier in a task request is not inheritance. Native replies confirm the effective tier; explicit null means known standard, while absence is unreported. [presentation.go](presentation.go) uses reported execution facts for Fast status before falling back to requested settings.
 
@@ -56,10 +63,13 @@ the write returning, so a response-wait cancellation does not kill the session.
 Prepared launch resources are disposed even when cancellation prevents process
 startup, so isolated configuration does not outlive a rejected launch.
 
+Each managed workspace-write turn carries its current sandbox policy, including configured paths and any additional paths granted by Chief. An empty additional grant uses the native policy for the next turn even when the app-server session is reused. [Workspace admission](../../../services/workspaces/README.md#continuing-a-task)
+
 Thread Read uses a separate ephemeral native fork when source history is
-available. Missing history or a failed fork read uses a snapshot fallback in an
-isolated read-only session and temporary workspace. Each temporary session is registered with the Handle and releases its own exact
-registration on return, even when a fallback replaces the current session. Handle Close cancels and joins in-flight reads before returning. Read answers
+available. The fork uses the source history home with exclusive tool configuration, no injected tools, read-only sandboxing and approvals disabled. It does not request a managed worktree write grant. Missing history or a failed fork read uses a snapshot fallback in an
+isolated read-only session and temporary workspace. A read that completes without text or supplies no nonblank answer text for 30 seconds after turn acknowledgement or the last answer text fails that attempt. Reasoning and tool traffic do not extend the interval. A failed fork can retry once against the saved snapshot. If only a snapshot is available, one fresh snapshot attempt can retry a silent or empty answer. The snapshot prompt includes the trailing 192 KiB of the serialized source state, so long histories can omit earlier details. Both attempts share the Runtime read deadline and retire their native owners before returning or retrying. Moku records one tool operation.
+
+The fork reply must identify a different native thread before Chief sends the question. Each temporary session is registered with the Handle and releases its own registration on return. A failure retiring a native process or its isolated configuration stops the lookup before another attempt. The caller also receives errors removing the snapshot workspace. Handle Close cancels and joins in-flight reads before returning. Read answers
 are not projected into the source session; their native processes, temporary
 workspace and one-shot configuration homes are drained on successful cleanup. Ownership release, process exit, temporary-file cleanup and source-state
 preservation are implemented responsibilities of that read owner.
@@ -218,13 +228,20 @@ and a repeated start cannot erase a completed diagnostic. Existing stored
 diagnostics already discarded by earlier versions cannot be reconstructed by the
 reader; no history rewrite is performed.
 
+Hook starts and completions retain their activity identity. Reported status
+messages and output entries supply bounded detail. Failed or blocked Hooks
+retain a failure diagnostic, and stopped Hooks retain their cancellation.
+An otherwise empty Agent reader shows the execution's own status while an
+output-free Hook runs. Reported Hook output, tool calls, failures and
+cancellations qualify for the work summary.
+
 Lightweight deferred execution projections record meaningful activity `detail` by
 native activity ID before stripping its body. The native Agent reader uses that
 presence to distinguish completed no-output Hook bookkeeping from actual output;
 canonical activity state and full execution content remain unchanged.
 
-Matching id/status/name-only successful Hook JSON is lifecycle metadata, not
-summary output; unknown fields remain conservative and full detail is retained.
+Matching id/status/name-only Hook JSON in saved running or successful activity
+records counts as lifecycle metadata. Unknown fields retain their detail.
 
 Lazy Moku delivery uses `SendRequest.FollowUpOnly`. The adapter checks its own
 active execution before retaining input and returns `ErrFollowUpUnavailable`

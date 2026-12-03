@@ -16,6 +16,7 @@ gutter measurement, with a persistent knob whenever scrolling is possible.
 | Sources/App | Mac application entry, windows and application lifecycle |
 | [Sources/Composition](Sources/Composition/NativePlugins.swift) | Shared static Harness, Application and Sidecard registration |
 | [Sources/Core](Sources/Core/README.md) | Protocol, connections, public state, host files and offline recovery |
+| [Sources/Voice](Sources/Voice/README.md) | Workspace-level Codex voice session, microphone and WebRTC lifecycle |
 | [Sources/Host/Overview](Sources/Host/Overview/README.md) | Layout, camera, selection and filtering |
 | [Sources/Host/MokuScene](Sources/Host/MokuScene/README.md) | Chief Dock, Talk, dispatch and notes |
 | [Sources/Host/Onboarding](Sources/Host/Onboarding/README.md) | First-run admission, role configuration and handoff into the Chief Dock |
@@ -25,9 +26,61 @@ gutter measurement, with a persistent knob whenever scrolling is possible.
 | [Sources/Host/Git](Sources/Host/Git/README.md) | Built-in worktree facts and card extensions |
 | [Sources/Shared/PluginAPI](Sources/Shared/PluginAPI/README.md) | Public presentation/capability contracts |
 | [Sources/Shared/PluginUI](Sources/Shared/PluginUI/README.md) | Reading, forms, composer, cards and design resources |
-| [Sources/Plugins/Harnesses](Sources/Plugins/Harnesses) | Codex, Claude Code, Pi Agent and OpenCode decode their projections into the [shared Thread reader](Sources/Shared/PluginUI/README.md#harness-transcript). |
+| [Sources/Plugins/Harnesses](Sources/Plugins/Harnesses) | Codex, Claude Code, Pi Agent, OpenCode and Antigravity decode their projections into the [shared Thread reader](Sources/Shared/PluginUI/README.md#harness-transcript). |
 | Sources/Plugins/Applications | Report and Tag native contributions |
 | [Sources/Plugins/Sidecards](Sources/Plugins/Sidecards/README.md) | Conversation and browser |
+
+## Local file links
+
+The Agent, Execution and related-execution Markdown readers share the
+[workspace link service](Sources/Host/Shell/NativeWorkspaceServices.swift).
+Applicable web and HTML links can be claimed by the Browser sidecard before
+system handoff. The [local file handler](Sources/Host/Shell/NativeLocalFileLink.swift)
+checks access, preserves file URL queries and fragments for the system open,
+and awaits the default app handoff without Launch Services error dialogs.
+System HTML opens still require an admitted local HTML document. Missing paths,
+denied access and unsupported filesystem objects have separate notices.
+
+After a failed app handoff the host rechecks the path and asks Finder to select
+the original item. Finder can then preview supported files with Quick Look.
+A Finder reveal locates the item. [Native replay](../../tools/e2e/README.md#local-file-links)
+
+## Read-only demo workspace
+
+`make pack ARGS='--channel demo'` builds the signed native `app/macos/dist/Chief Demo.app`.
+Finder launches it directly into the demo. Its separate bundle identifier,
+`com.mokusei.desktop.demo`, selects the same SwiftUI App as `Chief --demo` before normal launch options, profile admission,
+factory-reset recovery or exit cleanup. All other workspace flags are inert on that path.
+Help → Open Demo Workspace requests a new instance of the same app bundle with this argument.
+The demo uses the production window style, dimensions, traffic lights and full-content surface.
+The Overview leaves the space between cards transparent so the window material can sample the desktop.
+In native full screen, Demo Overview uses the [window’s still wallpaper or solid fallback](Sources/Host/WindowNavigation/README.md#window-and-reading-navigation).
+Exit Demo is in the application menu (Command-Q). Closing the window also terminates that instance.
+The demo owns its directory, per-directory tag and reader selection in memory and disables window restoration.
+
+[Demo composition](Sources/Composition/Demo/) supplies synthetic Codex public observations,
+materialized turns, per-worktree Git metadata and report catalog entries to the registered native plugins.
+Checkout adapts address validation, receipt pricing and browser-check scenarios from the
+collected Orca examples. API Platform adapts scoped access and usage notifications from the
+Multica ship board. Launch Desk adapts onboarding, localization and support work from its launch and triage boards. Checkout has three reports covering receipt totals, wallet retries and partial refunds. API Platform and Launch Desk each have one report. Each report covers its own cited execution, and each folder also has nine standalone threads across four semantic tags. The catalog passes the production Overview column budget to both plugin projectors. A lone Git or Todo extension shares a two-column, one-row card with its thread identity. The executable contains the rewritten examples and local report HTML.
+Sample paths are display values. The demo constructs no Runtime client, profile preferences,
+automation server, provider discovery or Git service. Report reads resolve only fixture
+documents and their cited executions. Agent commands and external navigation have no live implementation.
+The Overview uses the production canvas, directory controls, semantic and status rails, and Dock clearances.
+The same Moku scene and Dock own the bottom edge. Agent and Report readers open in the production reading panel stack.
+The Agent sidecard workspace receives a materialized conversation and bound actions through its reading host.
+Demo composer drafts and Settings edits live in memory. The Settings diagram reads a sample Codex installation and model catalog.
+Opening a cited execution uses the same history reader and input target as a live Report. The Dock moves
+to the execution column and opens its in-memory draft once the column settles. Returning to the related
+list closes the input. Running plans are recorded states.
+[Demo reader and draft replay](../../tools/e2e/README.md#demo-related-execution-draft)
+
+To edit the boards, change the entries in [DemoBoards.swift](Sources/Composition/Demo/DemoBoards.swift).
+Each entry supplies a topic, prompt and reply. Its optional Git observation, plan and report story
+determine the card the plugins project. Folder and tag filters derive their membership from those same entries.
+Run `make smoke ARGS='--channel demo'` after packaging to verify the bundle, its signature and resources without opening a window.
+
+## Isolated benchmark launch
 
 The explicit `--benchmark-scenario overview` launch requires an isolated
 `--data-dir` and automation socket, completes onboarding before workspace creation
@@ -112,7 +165,7 @@ sidecard keeps its selection and width. A failed read or load exposes Retry.
 The Super Thread's selected associated execution uses a persistent composer
 without suppressing its document or sidecards; covering surfaces such as Settings
 still suppress them. The default document/list keeps Moku input closed and
-rejects expansion through the capsule, Compose shortcut/menu and scripted actions.
+rejects expansion through the capsule, Compose menu item and scripted actions.
 Surface suppression belongs to the Report route rather than its send context,
 which is revoked before the execution preference arrives.
 See the [Report admission contract](../../design/overview.md).
@@ -143,7 +196,10 @@ notice; query failures remain retryable by clicking again. Closing, covering or
 replacing the sidecard invalidates pending navigation. Unknown timing is
 explicit; absent eligible agent text leaves the excerpt empty. Reduced Transparency
 uses opaque reading surfaces. Details use a floating Liquid Glass back button;
-the list begins directly with its items. The Report prepares and retains the
+the list begins directly with its items. Trackpad edge pulls visit readable runs
+within the selected Thread, then follow openable sources in card order at its ends. See the
+[related-reader navigation contract](../../design/reading.md#report-and-execution-sidecards).
+The Report prepares and retains the
 current Markdown excerpts while its related sidecard is open, including during
 execution detail. The list shows a loading indicator if those excerpts are still
 preparing and fades in once on its first reveal in a Report visit. Folded and
@@ -185,11 +241,9 @@ The app bundle declares English and Simplified Chinese for system-owned menus
 and panels. The Help menu opens the English product guide. While the startup surface waits for initial content, a
 skillet tosses three agent marks over the workspace background in a 2.8-second loop.
 Its bowl and handle span about 191 pt, matching the sleeping skillet on Overview.
-Reduce Motion shows the agents resting in the pan.
 The workspace opens as soon as the catalog is admitted. When it opens directly
 on an empty status filter, the tossing agents settle and the same-sized pan
-moves into place above the status title. Reduce Motion shows the resting empty
-state immediately. Other destinations use their ordinary presentation. If
+moves into place above the status title. Other destinations use their ordinary presentation. If
 startup has a saved catalog, the mark stays up while Chief attempts the
 initial connection. A failure allows browsing the saved catalog when available.
 If no catalog is available, the startup screen identifies Chief's background
@@ -202,7 +256,11 @@ service. Settings presents its own connection guidance where configuration
 requires the service.
 
 `desktop-preferences.json` stores the selected thread, last Overview space,
-each directory's last tag (including an explicit Running choice), onboarding and reading activity. Saved appearance and language fields are ignored on read and omitted
+each directory's last tag (including an explicit Running choice), onboarding and reading activity.
+Each client applies its edit to the current file under the profile directory lock.
+Report visits update the individual report record. [Desktop preferences](Sources/Core/README.md)
+
+The profile's thread-reading directory also retains [recent Agent Thread visits](Sources/Host/Overview/README.md#recent-threads-at-empty-status-filters). Saved appearance and language fields are ignored on read and omitted
 from subsequent writes. A preexisting profile still establishes prior use unless
 the file explicitly marks onboarding as pending.
 

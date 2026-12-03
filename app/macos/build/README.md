@@ -18,6 +18,7 @@ make fast         # incremental Go/Swift build into a new development generation
 make watch-main   # rebuild each clean local main commit
 make build        # build Go runtime and release Swift application
 make pack         # sign app/macos/dist/Chief.app
+make pack ARGS='--channel demo --zip'  # sign and archive Chief Demo.app
 make dist         # also create Chief.app.zip
 make alpha        # build an ad-hoc signed alpha DMG without Apple credentials
 make smoke        # statically validate the packaged production app
@@ -37,7 +38,7 @@ builds. The version in `go.mod` is the required Go toolchain; `VERSION` supplies
 the application version.
 
 Building requires Apple Silicon and Xcode's macOS 26 SDK; `scripts/go.sh` provides
-the pinned Go toolchain. Production and development packaging also
+the pinned Go toolchain. Production, development and demo packaging also
 require one valid Apple Development identity with its private key. `CSC_NAME`
 selects an exact certificate name or SHA-1; `CSC_KEYCHAIN` selects its keychain.
 There is no automatic ad-hoc signing fallback. The explicit alpha channel needs
@@ -51,6 +52,10 @@ and the `Chief Native Dev` default profile. Production uses `com.mokusei.desktop
 `Chief.app` and the `Chief` default profile. The Go runtime
 binary is built at `.build/go/chief-runtime`. A raw Swift executable can use
 `--runtime /absolute/path/to/chief-runtime --data-dir /isolated/profile`.
+
+The demo bundle uses `com.mokusei.desktop.demo` and opens the
+[sample workspace](../README.md#read-only-demo-workspace) without admitting a runtime profile.
+`make smoke ARGS='--channel demo'` checks the packaged demo without launching it.
 
 Alpha uses `com.mokusei.desktop.alpha`, `Chief Alpha.app` and the `Chief Alpha`
 profile. Its default data directory is `~/Library/Application Support/Chief Alpha`.
@@ -103,6 +108,10 @@ are rejected. Each release is prepared privately and published with an exclusive
 atomic rename. An existing release directory is never replaced, including by a
 concurrent builder. Failed packaging leaves prior releases intact.
 Finder opens the `Install Chief Alpha` volume in a 600 × 344 point icon view.
+The mounted volume and the app inside it both use the [Liquid Glass skillet icon](SOURCES.md).
+The packager also sets the local DMG file’s Finder icon. Downloading the bare DMG
+from GitHub Releases drops the file’s Finder metadata, so the downloaded file
+can show the standard disk image icon until you open it.
 Drag the app on the left along the arrow to the Applications shortcut on the
 right (a symlink to `/Applications`). The [bilingual installation guide](alpha-installation.txt)
 is the separate `READ-ME-FIRST.txt` in the release directory.
@@ -144,6 +153,11 @@ profile. `--no-open` prepares a generation without launching it; `--rebuild` is
 accepted, and all generations already perform complete packaging verification.
 Old generations are retained while applications may still reference them. After
 closing development apps, remove `app/macos/dist/fast/` to reclaim disk space.
+
+Development bundles emit [local operational diagnostics](../../../internal/platform/diagnostics/README.md)
+to macOS unified logging. The signed development bundle identity and packaging
+provenance select the feature for both Swift and Go. Use the documented
+subsystem predicate to see events and correlate a request.
 
 `dev --fresh` and `fast --fresh` rotate the development profile to
 `<profile>.previous` before opening the application. Native startup and rotation
@@ -207,18 +221,23 @@ The tools do not reset or grant privacy consent.
 ```text
 Contents/MacOS/Chief
 Contents/MacOS/chief-runtime
+Contents/Frameworks/LiveKitWebRTC.framework
 Contents/Resources/ChiefNative_ChiefPluginUI.bundle
 Contents/Resources/AppIcon.icns
 Contents/Resources/build-provenance.json
 Contents/Resources/licenses/
 ```
 
+Packaging stages the pinned macOS WebRTC slice, embeds its license in `Contents/Resources/licenses/` and signs the framework before the runtime and application. The signed application carries `com.apple.security.device.audio-input` and `NSMicrophoneUsageDescription`. Smoke checks the arm64 image, embedded dependency, signatures, usage string and entitlement. The certificate-signed channels use hardened runtime's team-based library validation. The ad-hoc Alpha has no signing team. Its app signature includes a library constraint admitting the signed arm64 WebRTC code directory hash alongside macOS libraries. Alpha packaging starts the staged executable in linkage-check mode before creating the DMG. This checks dyld admission without opening a window, a profile or an audio device. [Apple library constraints](https://developer.apple.com/documentation/security/applying-launch-environment-and-library-constraints)
+
+A full bundle build from a Git checkout records its source commit and dirty status. Packaging with reused Swift or Go binaries omits the source commit. A physical microphone grant and audible playback require a run from the signed host. [Using the voice module](../Sources/Voice/README.md)
+
 Mermaid fences display source code. The built-in [Git card extension](../Sources/Host/Git/README.md) is part of the active native target.
 There is no content-renderer subprocess. WKWebView remains available for browser
 and authored HTML document content.
 
-The application icon and animated startup skillet share the
-[Chief logo artwork](SOURCES.md).
+The application icon uses a Liquid Glass rendering of Chief’s skillet. The
+startup animation uses layers from the illustrated logo. [Icon artwork and packaging](SOURCES.md)
 
 ## Web content networking
 
@@ -268,7 +287,7 @@ For alpha bundles, pass `--channel alpha --app PATH` to `smoke`. Only this expli
 channel accepts ad-hoc signatures; production installation still requires a
 stable Apple Development identity. Alpha smoke also rejects either executable
 if it contains the current checkout or build account's home directory followed
-by a path separator. The alpha command runs this static check
+by a path separator. The alpha command runs this static check and the executable linkage check
 before image creation and runs `hdiutil verify` before publishing the image.
 These checks do not prove first-launch behavior, downloaded-file Gatekeeper
 acceptance or compatibility on another Mac.

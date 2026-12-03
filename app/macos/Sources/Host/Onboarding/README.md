@@ -88,9 +88,10 @@ Below the independent Harness picker, basic and expanded advanced fields use
 the shared Settings form rhythm. The field stacks get their spacing from each
 row's vertical padding. **Advanced options** starts collapsed, and
 conditional fields only occupy space while visible.
-The independent OpenCode form shares its variant picker with Settings. In
-Simplified Chinese the field is “思考强度”, with “模型默认配置” as the option
-that uses the selected model's settings without a named preset.
+The OpenCode variant picker uses the same labels in Settings and onboarding.
+In Simplified Chinese the picker is “思考强度” and its base option is “默认配置”.
+When the selected model offers only **Default configuration**, the independent
+OpenCode editor records that choice in the draft for confirmation.
 See the [form spacing replay](../../../../../tools/e2e/README.md#onboarding-agent-configuration-form-spacing).
 
 Tag and Super Thread share Settings' Agent off, Use Chief and Configure separately
@@ -102,7 +103,7 @@ pending backend work are retained.
 The Tag SpriteKit and Report SwiftUI sequences are abstract capability examples,
 shared with Settings through `NativeRoleConfigurationPanel` and with the visual
 demo. Each configuration step opens with its role title. Each mounted Tag
-or Super Thread page plays once with the discovered Harness logos and retains
+or Super Thread page plays once with the discovered Harness logos eligible for that role and retains
 its completed composition. When OpenCode is available, the Tag animation uses its
 plugin logo for Improve search, Update dev docs and Explore shortcuts in both
 the scattered and grouped cards. Settings uses the same behavior

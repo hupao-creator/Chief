@@ -10,10 +10,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
+	"github.com/hupao-creator/Chief/internal/platform/diagnostics"
 )
 
 type Paths struct{ MokuCwd, TemporaryRoot, RegistryPath string }
@@ -24,8 +26,10 @@ type Manager struct {
 	loaded           bool
 	registryErr      error
 	proofs           map[string]ownershipProof
+	unpublished      []ownershipProof // durable evidence without a persisted Thread, never grants access
+	creations        []creationIntent
 	pendingRecovery  map[string]bool // root -> restart HEAD recovery awaits first use
-	observationEpoch uint64
+	observationEpoch atomic.Uint64
 	temporary        map[string]directoryIdentity
 }
 type Preparation struct {
@@ -40,7 +44,10 @@ type Preparation struct {
 	WorktreeNameAdjusted bool
 	WorktreeNameNotice   string
 }
-type Validation struct{ Kind, Cwd, HeadOID, RepositoryIdentity string }
+type Validation struct {
+	Kind, Cwd, HeadOID, RepositoryIdentity string
+	HeadRef                                string
+}
 type AuthorizationRequest struct {
 	OwnerThreadID, BaseCwd                                   string
 	Worktree                                                 model.Worktree
@@ -61,6 +68,7 @@ type Observation struct {
 	Cwd       string
 	manager   *Manager
 	epoch     uint64
+	released  atomic.Bool
 	authority observationAuthority
 }
 type observationAuthority struct {
@@ -97,7 +105,7 @@ func (m *Manager) usable() error {
 	return nil
 }
 func validation(s snapshot) Validation {
-	return Validation{"managed-linked-worktree", s.ExecutionCwd, s.HeadOID, s.RepositoryIdentity}
+	return Validation{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, RepositoryIdentity: s.RepositoryIdentity, HeadRef: s.HeadRef}
 }
 func requestFor(t model.ThreadRecord) AuthorizationRequest {
 	return AuthorizationRequest{OwnerThreadID: t.ID, BaseCwd: t.Cwd, Worktree: *t.Worktree}
@@ -168,13 +176,19 @@ func collisionSuffix(effective, sanitized string) string {
 	return ""
 }
 
-func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string, requested *model.WorktreeOptions, existing *model.Worktree) (Preparation, error) {
+func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string, requested *model.WorktreeOptions, existing *model.Worktree) (_ Preparation, returned error) {
+	ctx = diagnostics.EnsureTrace(ctx)
+	diagnostics.Event(ctx, "workspaces.prepare_worktree", "checking_ownership")
+	defer func() { diagnostics.End(ctx, "workspaces.prepare_worktree", returned) }()
 	p := Preparation{BaseCwd: baseCwd, OwnerThreadID: threadID}
 	if err := ownerID(threadID); err != nil {
 		return p, err
 	}
 	if existing != nil {
 		_, err := m.ValidateManaged(ctx, AuthorizationRequest{OwnerThreadID: threadID, BaseCwd: baseCwd, Worktree: *existing})
+		if err != nil {
+			diagnostics.Event(ctx, "workspaces.prepare_worktree", "managed_ownership_rejected")
+		}
 		p.Worktree = *existing
 		return p, err
 	}
@@ -192,6 +206,7 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	}
 	repo, err := repositoryContext(ctx, cwd)
 	if err != nil {
+		diagnostics.Event(ctx, "workspaces.prepare_worktree", "repository_unavailable")
 		return p, fmt.Errorf("worktree mode requires a committed Git checkout: %w", err)
 	}
 	subdir, err := filepath.Rel(repo.Root, cwd)
@@ -244,8 +259,18 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	if err != nil {
 		return p, err
 	}
+	executionCwd := filepath.Join(root, subdir)
+	intent := creationIntent{OwnerThreadID: threadID, BaseCwd: baseCwd, Root: root, ExecutionCwd: executionCwd, CommonDirectory: repo.CommonDirectory, RootIdentity: rootID, ExpectedHeadOID: expected}
+	if err = m.recordCreation(intent); err != nil {
+		return p, errors.Join(err, cleanupAttempt(context.WithoutCancel(ctx), repo.Root, root, rootID))
+	}
 	rollback := func(cause error) (Preparation, error) {
-		return p, errors.Join(cause, cleanupAttempt(context.WithoutCancel(ctx), repo.Root, root, rootID))
+		diagnostics.Event(ctx, "workspaces.prepare_worktree", "rolling_back")
+		cleanupErr := cleanupAttempt(context.WithoutCancel(ctx), repo.Root, root, rootID)
+		if cleanupErr == nil {
+			cleanupErr = m.finishCreation(root, m.proofs)
+		}
+		return p, errors.Join(cause, cleanupErr)
 	}
 	if _, err = runGit(ctx, repo.Root, "worktree", "add", "--detach", root, expected); err != nil {
 		return rollback(err)
@@ -258,10 +283,6 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	}
 	if err = assertRegistered(ctx, repo.Root, root); err != nil {
 		return rollback(err)
-	}
-	executionCwd := root
-	if subdir != "." {
-		executionCwd = filepath.Join(root, subdir)
 	}
 	created, err := ensureDirectoryPath(root, executionCwd, rootID)
 	if err != nil {
@@ -292,7 +313,7 @@ func (m *Manager) PrepareForStart(ctx context.Context, baseCwd, threadID string,
 	proof := ownershipProof{CreatedDirectories: created, Snapshot: s, OwnerThreadID: threadID, CreationHeadOID: s.HeadOID, CurrentHeadOID: s.HeadOID, InitialGrantPending: true}
 	next := cloneProofs(m.proofs)
 	next[s.Root] = proof
-	if err = m.persist(next); err != nil {
+	if err = m.finishCreation(root, next); err != nil {
 		return rollback(err)
 	}
 	m.proofs = next
@@ -304,6 +325,7 @@ func proofMatches(s snapshot, p ownershipProof) error {
 	// A selected subdirectory can be recreated between executions, as in the
 	// original authority contract. Its identity is still fenced within one call.
 	a, b := s, p.Snapshot
+	a.checkoutState, b.checkoutState = checkoutState{}, checkoutState{}
 	a.HeadOID = ""
 	b.HeadOID = ""
 	a.ExecutionCwdIdentity = directoryIdentity{}
@@ -359,14 +381,17 @@ func (m *Manager) inspectOwned(ctx context.Context, r AuthorizationRequest, poli
 		}
 		expected = proofHead
 	}
-	first, err := inspect(ctx, r.BaseCwd, r.Worktree, expected, nil)
+	first, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, expected, nil)
 	if err != nil {
 		return empty, zero, err
+	}
+	if p.InitialGrantPending && first.HeadRef != "" {
+		return empty, zero, errors.New("new managed checkout changed before initial admission")
 	}
 	if err = proofMatches(first, p); err != nil {
 		return empty, zero, err
 	}
-	verified, err := inspect(ctx, r.BaseCwd, r.Worktree, first.HeadOID, &first)
+	verified, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, first.HeadOID, &first)
 	if err != nil {
 		return empty, zero, err
 	}
@@ -434,7 +459,13 @@ func (m *Manager) AuthorizeWrite(ctx context.Context, r AuthorizationRequest) (p
 	if err = m.advance(ctx, r, s, p); err != nil {
 		return plugin.ManagedWorkspaceGrant{}, err
 	}
-	return plugin.ManagedWorkspaceGrant{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, WritableRoots: []string{s.GitDirectory, s.ObjectDirectory, s.PackedRefsLock}}, nil
+	// The engine can use an attached checkout with its configured permissions.
+	// Chief's additional Git metadata grant belongs to detached HEAD.
+	grant := plugin.ManagedWorkspaceGrant{Kind: "managed-linked-worktree", Cwd: s.ExecutionCwd, HeadOID: s.HeadOID, WritableRoots: []string{}}
+	if s.HeadRef == "" && !s.RefsLocked {
+		grant.WritableRoots = []string{s.GitDirectory, s.ObjectDirectory, s.PackedRefsLock}
+	}
+	return grant, nil
 }
 func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapshot, previous ownershipProof) error {
 	nextProof := previous
@@ -449,7 +480,7 @@ func (m *Manager) advance(ctx context.Context, r AuthorizationRequest, s snapsho
 		}
 		m.proofs = next
 	}
-	final, err := inspect(ctx, r.BaseCwd, r.Worktree, s.HeadOID, &s)
+	final, err := inspectCheckout(ctx, r.BaseCwd, r.Worktree, s.HeadOID, &s)
 	if err == nil {
 		err = proofMatches(final, nextProof)
 	}
@@ -569,8 +600,10 @@ func (m *Manager) ClearOwned(ctx context.Context) error {
 		return errors.New("ownership registry not initialized")
 	}
 	m.proofs = map[string]ownershipProof{}
+	m.unpublished = nil
+	m.creations = nil
 	m.pendingRecovery = map[string]bool{}
-	m.observationEpoch++
+	m.observationEpoch.Add(1)
 	err := m.persist(m.proofs)
 	m.registryErr = err
 	return err

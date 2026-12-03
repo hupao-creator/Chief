@@ -28,7 +28,9 @@ calibrated threshold.
   checks the full sorted response and the lookup errors. The Harness supplies
   its real projections and exposes no
   external discovery interface. Wall time and Go process allocations cover
-  the call, including any concurrent publication. [Runtime](../../../internal/core/runtime/README.md)
+  the call, including any concurrent publication. A separate OpenCode database
+  checks five ordered results as a project is added, excluded by a managed
+  symlink, made eligible again and removed. [Runtime](../../../internal/core/runtime/README.md)
 - The [OpenCode workload](renderer/main.go) projects one saved history with 128
   completed executions, each with an 8 KiB tool result and a settled reply. It
   requests Overview, manifest, latest turn, historical turn, full historical

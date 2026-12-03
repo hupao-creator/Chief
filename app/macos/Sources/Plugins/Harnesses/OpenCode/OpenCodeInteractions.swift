@@ -16,43 +16,13 @@ struct OpenCodeInteractionPanel: View {
     @State private var failure: String?
     init(interaction: PublicInteraction, native: JSONValue?, actions: HarnessThreadActions) {
         self.interaction = interaction; self.native = native; self.actions = actions
-        var defaults: [JSONText: JSONValue] = [:]
-        if native?["kind"]?.stringValue == "form" { for field in native?["fields"]?.arrayValue ?? [] {
-            if field["type"]?.stringValue != "external", let value = field["default"] { defaults[field.ocID("key")] = value }
-        } }
-        _values = State(initialValue: defaults)
+        _values = State(initialValue: OpenCodeNativeForm(native)?.values ?? [:])
         _answers = State(initialValue: PublicInteractionQuestionnaire.initialAnswers(for: interaction))
     }
-    private var form: JSONValue? { native?["kind"]?.stringValue == "form" ? native : nil }
-    private var fields: [JSONValue] { ocActiveFields(form?["fields"]?.arrayValue ?? [], values: values) }
+    private var form: OpenCodeNativeForm? { OpenCodeNativeForm(native, values: values) }
     private var questionnaire: PublicInteractionQuestionnaire { .init(interaction: interaction, answers: answers) }
     private var questions: [InteractionQuestionSpec] { questionnaire.questions }
-    private var complete: Bool {
-        if form == nil { return questionnaire.canSubmit }
-        return fields.allSatisfy { field in
-            let value = values[field.ocID("key")]
-            if field["type"]?.stringValue == "external" { return value == .bool(true) }
-            if field["required"] != .bool(true), value == nil || value == .text("") { return true }
-            guard let value, value != .text(""), value.arrayValue?.isEmpty != true else { return field["required"] != .bool(true) }
-            if ["number", "integer"].contains(field["type"]?.stringValue ?? ""), value.numberValue == nil { return false }
-            if let number = value.numberValue {
-                if field["type"]?.stringValue == "integer", number.rounded() != number { return false }
-                if let min = field["minimum"]?.numberValue, number < min { return false }
-                if let max = field["maximum"]?.numberValue, number > max { return false }
-            }
-            if let text = value.ocString {
-                if let min = field["minLength"]?.intValue, text.codeUnits.count < min { return false }
-                if let max = field["maxLength"]?.intValue, text.codeUnits.count > max { return false }
-                switch field["format"]?.stringValue {
-                case "email": if !ocValidEmail(text.string) { return false }
-                case "uri": if URL(string: text.string)?.scheme == nil { return false }
-                case "date": if !ocValidDate(text.string) { return false }
-                default: break
-                }
-            }
-            return true
-        }
-    }
+    private var complete: Bool { form?.canSubmit ?? questionnaire.canSubmit }
     var body: some View {
         ThreadDetailRequest {
         VStack(alignment: .leading, spacing: 12) {
@@ -60,8 +30,8 @@ struct OpenCodeInteractionPanel: View {
             if native?["kind"]?.stringValue == "permission", let resources = native?["resources"]?.arrayValue, !resources.isEmpty {
                 OpenCodeToolOutput(text: resources.compactMap(\.stringValue).joined(separator: "\n"))
             }
-            if form != nil {
-                ForEach(fields, id: \.ocFieldID) { field in
+            if let form {
+                ForEach(form.fields, id: \.ocFieldID) { field in
                     OpenCodeNativeField(field: field, value: Binding(get: { values[field.ocID("key")] }, set: { values[field.ocID("key")] = $0 }), disabled: busy != nil,
                         openExternal: { value in Task { do { try await actions.openExternal(value) } catch { failure = error.localizedDescription } } })
                 }
@@ -84,36 +54,94 @@ struct OpenCodeInteractionPanel: View {
         }.font(NativeTypography.inter(size: 12)).foregroundStyle(NativePalette.thread.ink.swiftUI)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-            .onSubmit { if complete, let submit = interaction.actions.first(where: { $0.intent == .submit }) { respond(submit) } }
     }
     private func respond(_ action: PublicInteractionAction) {
         guard busy == nil else { return }
         busy = action.id; failure = nil
-        var payload: [JSONText: HarnessResponseAnswer]?
-        if action.intent == .submit {
-            if let form {
-                payload = [:]
-                for field in fields {
-                    let key = field.ocID("key")
-                    guard let value = values[key], !(["number", "integer"].contains(field["type"]?.stringValue ?? "") && value == .text("")) else { continue }
-                    let options = ocFieldOptions(field)
-                    let encode: (JSONText) -> JSONText = { value in
-                        options.contains(where: { $0.ocText("value") == value }) ? ocPublicID("option", [form.ocID("executionId"), form.ocID("id"), key, value]) : value
-                    }
-                    let question = ocPublicID("question", [form.ocID("executionId"), form.ocID("id"), key])
-                    if let values = value.arrayValue { payload?[question] = .multiple(values.map { encode(ocScalarText($0)) }) }
-                    else { payload?[question] = .text(encode(ocScalarText(value))) }
-                }
-            } else { payload = questionnaire.answers.mapValues { switch $0 { case .single(let value): .text(value); case .multiple(let values): .multiple(values) } } }
+        let request: HarnessRespondRequest
+        if action.intent == .submit, let form {
+            request = form.submission(interactionID: interaction.id, actionID: action.id)
+        } else {
+            let payload: [JSONText: HarnessResponseAnswer]? = action.intent == .submit ? questionnaire.answers.mapValues {
+                switch $0 { case .single(let value): .text(value); case .multiple(let values): .multiple(values) }
+            } : nil
+            let denial = action.intent == .deny && !ocTrim(message).isEmpty ? JSONText(ocTrim(message)) : nil
+            request = HarnessRespondRequest(interactionID: interaction.id, actionID: action.id, answers: payload, message: denial)
         }
-        let denial = action.intent == .deny && !ocTrim(message).isEmpty ? JSONText(ocTrim(message)) : nil
-        let response = HarnessRespondRequest(interactionID: interaction.id, actionID: action.id, answers: payload, message: denial)
         Task { @MainActor in
             defer { busy = nil }
-            do { try await actions.respond(response) } catch { failure = error.localizedDescription }
+            do { try await actions.respond(request) } catch { failure = error.localizedDescription }
         }
     }
 }
+
+struct OpenCodeNativeForm {
+    private let record: JSONValue
+    var values: [JSONText: JSONValue]
+
+    init?(_ record: JSONValue?, values: [JSONText: JSONValue]? = nil) {
+        guard let record, record["kind"] == .text("form") else { return nil }
+        self.record = record
+        if let values {
+            self.values = values
+        } else {
+            self.values = [:]
+            for field in record["fields"]?.arrayValue ?? [] where field["type"] != .text("external") {
+                self.values[field.ocID("key")] = field["default"]
+            }
+        }
+    }
+
+    var fields: [JSONValue] { ocActiveFields(record["fields"]?.arrayValue ?? [], values: values) }
+
+    var canSubmit: Bool {
+        fields.allSatisfy { field in
+            let value = values[field.ocID("key")]
+            if field["type"]?.stringValue == "external" { return value == .bool(true) }
+            let required = field["required"] == .bool(true)
+            guard let value, value.arrayValue?.isEmpty != true else { return !required }
+            // Clearing a text field submits an explicit empty string, even when optional.
+            if value == .text("") { return !required && field["format"] != .text("email") }
+            if ["number", "integer"].contains(field["type"]?.stringValue ?? ""), value.numberValue == nil { return false }
+            if let number = value.numberValue {
+                if field["type"]?.stringValue == "integer", number.rounded() != number { return false }
+                if let min = field["minimum"]?.numberValue, number < min { return false }
+                if let max = field["maximum"]?.numberValue, number > max { return false }
+            }
+            if let text = value.ocString {
+                if let min = field["minLength"]?.intValue, text.codeUnits.count < min { return false }
+                if let max = field["maxLength"]?.intValue, text.codeUnits.count > max { return false }
+                switch field["format"]?.stringValue {
+                case "email": if !ocValidEmail(text) { return false }
+                case "uri": if URL(string: text.string)?.scheme == nil { return false }
+                case "date": if !ocValidDate(text.string) { return false }
+                default: break
+                }
+            }
+            return true
+        }
+    }
+
+    func submission(interactionID: JSONText, actionID: JSONText) -> HarnessRespondRequest {
+        var answers: [JSONText: HarnessResponseAnswer] = [:]
+        let formID = [record.ocID("executionId"), record.ocID("id")]
+        for field in fields {
+            let key = field.ocID("key")
+            guard let value = values[key] else { continue }
+            if ["number", "integer"].contains(field["type"]?.stringValue ?? ""), value == .text("") { continue }
+            let options = ocFieldOptions(field)
+            func encode(_ value: JSONValue) -> JSONText {
+                let text = ocScalarText(value)
+                return options.contains { $0.ocText("value") == text } ? ocPublicID("option", formID + [key, text]) : text
+            }
+            let question = ocPublicID("question", formID + [key])
+            if let entries = value.arrayValue { answers[question] = .multiple(entries.map(encode)) }
+            else { answers[question] = .text(encode(value)) }
+        }
+        return HarnessRespondRequest(interactionID: interactionID, actionID: actionID, answers: answers)
+    }
+}
+
 private extension JSONValue { var ocFieldID: JSONText { ocID("key") } }
 func ocActiveFields(_ fields: [JSONValue], values: [JSONText: JSONValue]) -> [JSONValue] {
     var effective: [JSONText: JSONValue] = [:]
@@ -262,6 +290,9 @@ private func ocValidDate(_ value: String) -> Bool {
     return ocDateFormatter().string(from: date) == value
 }
 
-private func ocValidEmail(_ value: String) -> Bool {
-    value.range(of: #"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"#, options: .regularExpression) != nil
+private func ocValidEmail(_ value: JSONText) -> Bool {
+    // Core's email format permits Unicode and requires an interior dot in the domain.
+    let parts = value.codeUnits.split(separator: 0x40, omittingEmptySubsequences: false)
+    guard parts.count == 2, !parts[0].isEmpty, parts[1].dropFirst().dropLast().contains(0x2E) else { return false }
+    return !value.codeUnits.contains(where: ocIsECMAScriptWhitespace)
 }

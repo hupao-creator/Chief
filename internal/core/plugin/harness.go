@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 )
@@ -14,7 +15,35 @@ type HarnessDescriptor struct {
 	ID                 string             `json:"id"`
 	DisplayName        string             `json:"displayName"`
 	ThreadCapabilities ThreadCapabilities `json:"threadCapabilities"`
+	Roles              []string           `json:"roles"`
 }
+
+// Background roles use their application's execution-settings binding ID.
+const (
+	AgentThreadRole = "agent"
+	ChiefHostRole   = "moku"
+	TagAgentRole    = "tag.settings"
+	SuperThreadRole = "report.settings"
+)
+
+func StandardHarnessRoles() []string {
+	return []string{AgentThreadRole, ChiefHostRole, TagAgentRole, SuperThreadRole}
+}
+
+func (d HarnessDescriptor) SupportsRole(role string) bool {
+	return slices.Contains(d.Roles, role) && (role == AgentThreadRole || d.ThreadCapabilities.CanHostMoku())
+}
+
+func (d HarnessDescriptor) RuntimePlugin(enabled bool, unavailableReason string) model.RuntimePlugin {
+	entry := model.RuntimePlugin{Key: "harness:" + d.ID, Enabled: enabled, UnavailableReason: unavailableReason}
+	for _, role := range d.Roles {
+		if d.SupportsRole(role) {
+			entry.HarnessRoles = append(entry.HarnessRoles, role)
+		}
+	}
+	return entry
+}
+
 type ThreadCapabilities struct {
 	// FollowUpOnly promises native steering cannot start work on an idle engine.
 	FollowUpOnly  bool     `json:"followUpOnly,omitempty"`
@@ -176,6 +205,11 @@ type SeedItem struct {
 type ToolCall struct {
 	CallID    string
 	Arguments json.RawMessage
+	// DeliveryKey identifies the native invocation within its transport/session
+	// namespace. Empty means the adapter cannot correlate a later delivery.
+	DeliveryKey string
+	// ExecutionID pins a registered native callback to its originating Chief turn.
+	ExecutionID string
 }
 type ToolBinding struct {
 	Name         string
@@ -355,6 +389,12 @@ type WorkspaceDiscoverer interface {
 }
 type WorkspacePolicy interface {
 	WorkspaceDirectoryPolicy(context.Context) (DirectoryPolicy, error)
+}
+
+// WorkspaceDirectorySource supplies candidates and their exclusions from one
+// discovery pass. Its results belong to the current request.
+type WorkspaceDirectorySource interface {
+	WorkspaceDirectories(context.Context) ([]string, DirectoryPolicy, error)
 }
 type DirectoryPolicy struct {
 	ExcludedRoots []string

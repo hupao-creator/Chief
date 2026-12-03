@@ -7,15 +7,16 @@ import ScreenCaptureKit
 import SwiftUI
 @testable import ChiefUI
 
-@MainActor @Observable private final class RouteState {
+@MainActor @Observable final class RouteState {
     let scene = NativeMokuSceneState()
     let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }))
     let settings = NativeSettingsModel(settings: .object([:]), revision: 0,
         save: { value, revision in .saved(settings: value, revision: revision + 1) },
-        clearHistory: {}, loadInstallations: { .object([:]) }, installHarness: { _ in })
+        loadInstallations: { .object([:]) }, installHarness: { _ in })
     var request: PublicInteraction?
     var responses: [HarnessRespondRequest] = []
     var replyKey: JSONText?
+    var running = false
     init() {
         scene.setComposerContext(draft, opensInput: false, autofocus: false)
     }
@@ -26,11 +27,12 @@ import SwiftUI
     }
 }
 
-private struct RoutePanel: View {
+struct RoutePanel: View {
     let model: RouteState
     var body: some View {
         NativeMokuScene(state: model.scene) { Color(white: 0.9) } dock: {
-            NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture", mode: .idle,
+            NativeMokuDock(state: model.scene, draft: model.draft, cwd: "/fixture",
+                mode: model.running ? .running : .idle, running: model.running,
                 replyKey: model.replyKey,
                 interaction: model.intervention.map { intervention in
                     AnyView(NativeMokuDockInteractionPanel(intervention: intervention, disabled: false) { response in
@@ -108,15 +110,18 @@ private struct RoutePanel: View {
     try await until("Replacement question") {
         scene.dockInteractionIsQuestion && scene.dockHitRects.count >= 2 && scene.dockHitRects[1].width > permissionRect.width
     }
-    let blank = try await button("moku-interaction-action-submit")
+    let blank = try await button("moku-interaction-action-submit", press: true)
     try await capture("question")
-    try check(blank.count == 1 && blank[0]["enabled"] == "false", "Empty answer is disabled")
+    try check(blank.count == 1 && blank[0]["role"] == "AXButton" && blank[0]["enabled"] == "false", "Empty answer is disabled")
+    try check(model.responses.map(\.actionID) == ["allow"], "Empty answer produced a response")
     let option = try await button("First option", press: true)
     try record("question", ["blank": blank, "choice": option, "panel": NSStringFromRect(scene.dockHitRects[1])])
     try check(option.count == 1 && option[0]["press"] == "0", "Select answer")
     let submit = try await button("moku-interaction-action-submit", press: true)
+    try check(submit.count == 1 && submit[0]["enabled"] == "true" && submit[0]["press"] == "0", "Submit selected answer")
     try await until("Question response") { model.responses.count == 2 }
-    try check(model.responses.last?.answers?["q"] == .text("one"), "Selected answer receipt")
+    try check(model.responses.last?.interactionID == "question" && model.responses.last?.actionID == "submit"
+              && model.responses.last?.answers == ["q": .text("one")], "Selected answer receipt")
     try record("answered", ["submit": submit])
     model.request = nil
 
@@ -124,28 +129,32 @@ private struct RoutePanel: View {
     let opener = try await button("moku-open-input", press: true)
     try check(opener.count == 1 && opener[0]["press"] == "0", "Open Chief input")
     // Deliver the first character once, before polling the responder.
-    func key(_ text: String) {
+    func key(_ text: String, code: UInt16) {
         panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
             context: nil, characters: text, charactersIgnoringModifiers: text.lowercased(),
-            isARepeat: false, keyCode: 6)!)
+            isARepeat: false, keyCode: code)!)
     }
-    key("Z")
+    key("Z", code: 6)
     try await until("First key after intervention") { draft.text == "Z" && panel.firstResponder is NSTextView }
     let editor = panel.firstResponder as! NSTextView
+    key("\r", code: 36)
+    try await until("Return inserts a newline in the open input") { scene.inputOpen && draft.text == "Z\n" }
+    key("\u{1B}", code: 53)
+    try check(scene.inputOpen && draft.text == "Z\n", "Escape routed the composer away")
     editor.insertText("🌲字", replacementRange: editor.selectedRange())
-    editor.setSelectedRange(NSRange(location: 1, length: 2))
+    editor.setSelectedRange(NSRange(location: 2, length: 2))
     try record("first-key-selection", ["selection": NSStringFromRange(editor.selectedRange())])
 
     scene.setInputOpen(false)
     try await pause(70)
     scene.toggleInput(focusOnOpening: true)
     try await until("Same editor on reversal") { panel.firstResponder === editor }
-    try check(editor.selectedRange() == NSRange(location: 1, length: 2), "Reopening UTF-16 selection")
+    try check(editor.selectedRange() == NSRange(location: 2, length: 2), "Reopening UTF-16 selection")
     editor.setMarkedText("pin", selectedRange: .init(location: 3, length: 0), replacementRange: editor.selectedRange())
     try check(editor.hasMarkedText(), "Native marked text")
     editor.insertText("拼", replacementRange: .init(location: NSNotFound, length: 0))
-    try await until("Native commit after reversal") { !editor.hasMarkedText() && draft.text == "Z拼字" }
+    try await until("Native commit after reversal") { !editor.hasMarkedText() && draft.text == "Z\n拼字" }
     try record("reopen-marked-commit")
     scene.overviewVisible = false
     try await pause(85)
@@ -159,7 +168,7 @@ private struct RoutePanel: View {
     try record("route-away")
     scene.overviewVisible = true
     try await until("Host returned") { root.descendants(MokuHorizontalTravelView.self).count == 1 && !scene.dockHitRects.isEmpty }
-    try check(draft.text == "Z拼字", "Route draft")
+    try check(draft.text == "Z\n拼字", "Route draft")
     try record("route-return")
 
     scene.receiveTalk(.init(id: "bar-talk", text: "Ready for review"))
@@ -175,7 +184,7 @@ private struct RoutePanel: View {
     try await capture("settings-after-reversal")
     _ = try await button("settings-close", press: true)
     try await until("Settings closed") { !scene.settingsOpen }
-    try check(draft.text == "Z拼字" && (scene.talkPresentation.deadline == deadline || scene.talkPresentation.message == nil),
+    try check(draft.text == "Z\n拼字" && (scene.talkPresentation.deadline == deadline || scene.talkPresentation.message == nil),
               "Cover changed draft or extended Talk")
     try record("talk-settings-return")
 

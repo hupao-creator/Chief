@@ -51,17 +51,23 @@ def reference(replay):
     # Compile the original controller and eyes independently. Seeking changes
     # only the replay clock; production geometry and rasterization stay intact.
     paths = []
-    for name in ("NativeMokuCapsuleBlink", "NativeMokuRunningGeometry", "NativeMokuCharacterMotion"):
-        source = git("show", f"{BASE}:{SCENE}/{name}.swift").decode()
+    for name in ("MokuReasoningContent", "MokuReasoningText", "NativeMokuReasoningArc",
+                 "NativeMokuCapsuleBlink", "NativeMokuRunningGeometry", "NativeMokuCharacterMotion"):
+        directory = SCENE if name.startswith("Native") else "app/macos/Sources/Host/Moku"
+        source = git("show", f"{BASE}:{directory}/{name}.swift").decode()
         for symbol in ("NativeMokuRunningGeometry", "NativeMokuBlinkingEyes", "NativeMokuCapsuleBlinkTiming", "NativeMokuBlinkLayers",
-                       "NativeMokuCharacterPose", "NativeMokuCharacterMotion", "NativeMokuCharacterSeat",
+                       "NativeMokuCharacterInput", "NativeMokuCharacterPose", "NativeMokuCharacterMotion", "NativeMokuCharacterSeat",
                        "NativeMokuCharacterSurface", "NativeMokuCharacterCanvas"):
             source = source.replace(symbol, symbol.replace("NativeMoku", "Reference"))
         if name.endswith("Motion"):
-            start = source.index("struct NativeMokuCharacterInput")
-            source = source[:start] + source[source.index("struct ReferenceCharacterPose", start):]
             source += """
 extension ReferenceCharacterMotion {
+    func configure(_ input: NativeMokuCharacterInput) {
+        configure(ReferenceCharacterInput(expression: input.expression, focus: input.focus, running: input.running,
+            reasoning: nil, presentsReasoning: false, executionKey: nil, capsuleSize: input.capsuleSize,
+            cornerRadius: input.cornerRadius, motion: input.motion, dark: input.dark, immediateOrbit: input.immediateOrbit))
+    }
+
     func seek(milliseconds: Double) {
         clock = transitionAt + milliseconds
         pose = sample(at: clock)
@@ -79,7 +85,7 @@ extension ReferenceCharacterMotion {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("cases", nargs="+", choices=["eyes", "routes", "routes-reduced", "tool-feedback", "orbit-fade", "orbit-gaze", "routes-offscreen", "tag-unread", "tag-activity", "tag-activity-reduced"])
+    parser.add_argument("cases", nargs="+", choices=["eyes", "settings-reveal", "settings-return", "notice-exit", "routes", "routes-reduced", "tool-feedback", "orbit-fade", "orbit-gaze", "routes-offscreen", "tag-unread", "tag-activity", "tag-activity-reduced"])
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     with exclusive():

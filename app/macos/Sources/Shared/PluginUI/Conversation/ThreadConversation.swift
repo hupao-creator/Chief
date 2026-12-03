@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 import ChiefCore
 import ChiefPluginAPI
-import WebKit
 
 public struct ThreadConversationExecution: Hashable, Sendable {
     public let id: JSONText
@@ -13,8 +12,10 @@ public struct ThreadConversationExecution: Hashable, Sendable {
     public let readable: Bool
     /// Exact-execution activity from the Harness manifest, independent of the catalog.
     public let isActive: Bool
-    public init(id: JSONText, title: String? = nil, prompt: String, answer: String, completedAt: Double? = nil, readable: Bool = true, isActive: Bool = false) {
+    public let status: PublicExecution.Status?
+    public init(id: JSONText, title: String? = nil, prompt: String, answer: String, completedAt: Double? = nil, readable: Bool = true, isActive: Bool = false, status: PublicExecution.Status? = nil) {
         self.id = id; self.title = title; self.prompt = prompt; self.answer = answer; self.completedAt = completedAt; self.readable = readable; self.isActive = isActive
+        self.status = status
     }
 }
 
@@ -82,15 +83,18 @@ public struct ThreadConversationInputTarget: Equatable, Sendable {
     public let followsLatest: Bool
     public let ready: Bool
     public let displayedExecutionID: JSONText?
+    /// The same mounted follow-latest reader's full manifest order at display time.
+    public let conversationIndex: ThreadConversationIndex?
 
     init(threadID: JSONText, requestID: JSONText?, executionID: JSONText?, followsLatest: Bool,
-         ready: Bool, displayedExecutionID: JSONText? = nil) {
+         ready: Bool, displayedExecutionID: JSONText? = nil, conversationIndex: ThreadConversationIndex? = nil) {
         self.threadID = threadID
         self.requestID = requestID
         self.executionID = executionID
         self.followsLatest = followsLatest
         self.ready = ready
         self.displayedExecutionID = displayedExecutionID
+        self.conversationIndex = conversationIndex
     }
 }
 
@@ -99,6 +103,10 @@ public struct ThreadConversationInputTargetKey: PreferenceKey {
     public static func reduce(value: inout ThreadConversationInputTarget?, nextValue: () -> ThreadConversationInputTarget?) {
         if let next = nextValue() { value = next }
     }
+}
+public extension EnvironmentValues {
+    @Entry var threadRetainedMainExecution: JSONText? = nil
+    @Entry var threadContinuationRequestID: JSONText? = nil
 }
 private struct HistoryVisitID: Hashable {
     let row: JSONText?
@@ -124,6 +132,8 @@ public struct ThreadConversation: View {
     public let renderRow: ((JSONText) -> AnyView)?
     @Environment(\.locale) private var locale
     @Environment(\.nativeReadingContentHandoff) private var contentHandoff
+    @Environment(\.threadRetainedMainExecution) private var retainedMainExecution
+    @Environment(\.threadContinuationRequestID) private var continuationRequestID
     @Environment(\.threadDetailNavigation) private var navigation
     @Environment(\.threadDetailRootNavigation) private var rootNavigation
     @State private var authors: [JSONText: JSONValue] = [:]
@@ -135,17 +145,23 @@ public struct ThreadConversation: View {
     @Environment(\.nativeReportSidecards) private var reportSidecards
     @State private var manualWork: Bool?
     @State private var destination: ConversationDestination = .document(inline: nil)
-    @State private var consumedRequest: JSONText?
+    @State private var displayedTarget: ThreadConversationReadingTarget?
+    @State private var focusReadingTarget = true
+    private var consumedRequest: JSONText? { displayedTarget?.requestId }
     @State private var inputEntryRequest: JSONText?
     @State private var requestedDestination: ConversationDestination?
     @State private var acceptedAnchor: JSONText?
     @State private var locatedRequest: JSONText?
     @State private var navigationRevision = 0
+    @Environment(\.executionEdgePanel) private var edgePanel
+    @State private var edgePager = ExecutionEdgePager()
+    @State private var edgeHeadingVisit: UUID?
     @State private var pageMotion = NativeReadingPageMotion()
     @State private var pageDirection: CGFloat = -1
     @State private var navigationToken: UUID?
     @State private var initializedThread: JSONText?
     @Environment(\.nativeReadingInteractionActive) private var readerActive
+    @Environment(\.reportExecutionEdgePager) private var reportEdgePager
     @State private var contentStatus = NativeReadingContentStatus()
     @State private var hasMountedCurrentDocument = false
 
@@ -162,7 +178,14 @@ public struct ThreadConversation: View {
         if case .execution = context?.presentation { return true }; return false
     }
     private var excluded: Set<JSONText> {
-        if case let .main(ids) = context?.presentation { return Set(ids) }; return []
+        guard case let .main(ids) = context?.presentation else { return [] }
+        var result = Set(ids)
+        // The manifest can append a successor before the receipt or catalog
+        // identifies it. The full index still reports those rows to the Sidecard.
+        if let retainedMainExecution, let source = rows.lastIndex(where: { $0.execution?.id == retainedMainExecution }) {
+            result.formUnion(rows.suffix(from: source + 1).compactMap { $0.execution?.id })
+        }
+        return result
     }
     private var visibleRows: [ThreadConversationRow] {
         if case let .execution(id) = context?.presentation { return rows.filter { $0.execution?.id == id } }
@@ -176,6 +199,9 @@ public struct ThreadConversation: View {
         return Set(visibleRows.prefix(lastExecutionIndex).filter { $0.execution != nil }.map(\.id))
     }
     private var tocRows: [ThreadConversationRow] { visibleRows.filter { $0.execution != nil || $0.history } }
+    private var latestExcluded: Bool {
+        rows.last { $0.execution != nil }?.execution.map { excluded.contains($0.id) } ?? false
+    }
     private var currentRow: ThreadConversationRow? { visibleRows.last { $0.execution != nil } }
     // The retained document keeps rendering while history enters and returns.
     // Its heading and author must follow its own rows, not the TOC destination.
@@ -189,16 +215,24 @@ public struct ThreadConversation: View {
         return documentRow
     }
     private var selectedRowID: JSONText? { selectedRow?.id }
-    private var effectiveRunningID: JSONText? {
-        guard let runningTurnId, !excluded.contains(runningTurnId) else { return nil }
-        if case let .execution(id) = context?.presentation, id != runningTurnId { return nil }
-        return runningTurnId
+    private func visibleActivity(_ id: JSONText?) -> JSONText? {
+        guard let id else { return nil }
+        switch context?.presentation {
+        case .main(let excludedIDs):
+            // Public activity can arrive before its manifest row. Only the
+            // retained source can change this reader's work or scrolling.
+            if let retainedMainExecution, retainedMainExecution != id { return nil }
+            return excludedIDs.contains(id) ? nil : id
+        case .execution(let execution): return execution == id ? id : nil
+        case nil: return id
+        }
     }
+    private var effectiveRunningID: JSONText? { visibleActivity(runningTurnId) }
     private var documentIsRunning: Bool {
         running && effectiveRunningID != nil && documentRow?.execution?.id == effectiveRunningID
     }
-    private var selectedIsActive: Bool {
-        guard let execution = selectedRow?.execution else { return false }
+    private func isActive(_ execution: ThreadConversationExecution?) -> Bool {
+        guard let execution else { return false }
         // Either stream may arrive first at startup or termination. Match IDs
         // before using catalog activity; a newer execution cannot hide history.
         return execution.isActive || execution.id == activeExecutionId
@@ -210,20 +244,33 @@ public struct ThreadConversation: View {
         return !executionCard
     }
     private var relatedSendTitle: NativeReportSidecardPresentation.SendTitle? {
-        guard relatedExecution, selectedIsActive, let id = documentRow?.execution?.id else { return nil }
+        // Naming is committed separately from completion. Keep the submitted
+        // heading intact until the exact run has both a result and a name.
+        guard relatedExecution, let execution = documentRow?.execution,
+              execution.title == nil || isActive(execution) || contentStatus.executionSettled[execution.id] != true
+        else { return nil }
         return reportSidecards?.sendTitles[ApplicationExecutionRef(
-            thread: .init(threadID: threadId, typeID: "agent"), executionID: id)]
+            thread: .init(threadID: threadId, typeID: "agent"), executionID: execution.id)]
     }
-    private var allowsJumpToLatest: Bool {
-        guard let activeExecutionId, !excluded.contains(activeExecutionId) else { return false }
-        if case let .execution(id) = context?.presentation, id != activeExecutionId { return false }
-        return true
+    private var allowsJumpToLatest: Bool { visibleActivity(activeExecutionId) != nil }
+    /// A nil value lets the reader toggle work. Automatic visibility follows
+    /// the mounted turn even when its catalog or manifest updates first.
+    private var fixedWorkVisibility: Bool? {
+        if relatedExecution {
+            guard let execution = documentRow?.execution else { return false }
+            let settled = contentStatus.executionSettled[execution.id] ?? !isActive(execution)
+            if settled { return false }
+            let waitingForInput = execution.id == activeExecutionId && !running
+            return waitingForInput && !executionCard ? nil : true
+        }
+        return executionCard || documentIsRunning ? true : nil
     }
-    private var work: Bool { (!relatedExecution || selectedIsActive) && (executionCard || documentIsRunning || (manualWork ?? (effectiveRunningID != nil))) }
+    private var work: Bool { fixedWorkVisibility ?? manualWork ?? (effectiveRunningID != nil) }
     private var visibility: ThreadDetailVisibility {
-        ThreadDetailVisibility(userMessages: !agentDetail && (executionCard || userMessages), work: work,
-                               workTurnID: executionCard || manualWork == true ? nil : effectiveRunningID,
-                               messageAnchorID: destination == requestedDestination ? acceptedAnchor : nil)
+        let workID = executionCard || manualWork == true ? nil : effectiveRunningID
+        return ThreadDetailVisibility(userMessages: !agentDetail && (executionCard || userMessages), work: work,
+                                      workTurnID: relatedExecution ? documentRow?.execution?.id : workID,
+                                      messageAnchorID: destination == requestedDestination ? acceptedAnchor : nil)
     }
     private var inlineRow: JSONText? {
         if case let .document(inline) = destination { return inline }; return nil
@@ -236,7 +283,7 @@ public struct ThreadConversation: View {
         return nil
     }
     private var pinnedExecutionVisit: Bool {
-        readingTarget?.position.pinsExecution == true && destination == requestedDestination
+        displayedTarget?.position.pinsExecution == true && destination == requestedDestination
     }
     // A requested document is the host route's entry, regardless of scroll
     // position. The retained current document is not a previous visit until
@@ -245,37 +292,42 @@ public struct ThreadConversation: View {
         requestedDestination != nil && destination == requestedDestination && rootNavigation != nil
     }
     private var runningStartVisit: Bool {
-        agentDetail && running && effectiveRunningID != nil && readingTarget?.executionId == effectiveRunningID
-            && readingTarget?.position == .start && readingTarget?.hasMessageTarget == false && readingTarget?.anchorId == nil
+        agentDetail && running && effectiveRunningID != nil && displayedTarget?.executionId == effectiveRunningID
+            && displayedTarget?.position == .start && displayedTarget?.hasMessageTarget == false && displayedTarget?.anchorId == nil
     }
     private var scrollTarget: ThreadTimelineReadingTarget? {
-        guard destination == requestedDestination, let consumedRequest else { return nil }
+        guard destination == requestedDestination, let displayedTarget else { return nil }
         // A default execution link has no message anchor. Register its row while
         // the scoped body loads, then keep following all subsequent layout growth.
         let anchor = runningStartVisit ? visibleRows.first { $0.execution?.id == effectiveRunningID }?.id : acceptedAnchor
         guard let anchor else { return nil }
-        return ThreadTimelineReadingTarget(requestId: consumedRequest, anchorId: anchor,
-            follow: runningStartVisit || (readingTarget?.position == .result && readingTarget?.follow == true))
+        let followsResult = displayedTarget.position == .result && displayedTarget.follow
+            && displayedTarget.executionId == activeExecutionId
+        return ThreadTimelineReadingTarget(requestId: displayedTarget.requestId, anchorId: anchor,
+            follow: runningStartVisit || followsResult, requestsFocus: focusReadingTarget)
     }
-    private var inputTarget: ThreadConversationInputTarget? {
-        if executionCard { return nil }
+    private func inputTarget(in index: ThreadConversationIndex) -> ThreadConversationInputTarget? {
+        guard !executionCard, initializedThread == threadId else { return nil }
         if case .row = context?.content { return nil }
         // An explicitly requested active execution can live in the Sidecard
         // and be excluded from main. Keep its input exact until TOC navigation
         // relinquishes the entry, just as a result document does.
-        let sidecardEntry = readingTarget.flatMap { target in
-            inputEntryRequest == target.requestId && excluded.contains(target.executionId) ? target.executionId : nil
+        let sidecardEntry = readingTarget.flatMap { target -> JSONText? in
+            if retainsContinuationSource, consumedRequest != target.requestId { return target.executionId }
+            return inputEntryRequest == target.requestId && excluded.contains(target.executionId) ? target.executionId : nil
         }
         let followsLatest = !relatedExecution && destination == .document(inline: nil) && sidecardEntry == nil
         let selectedExecution = selectedRow?.execution
         let executionID = sidecardEntry ?? (relatedExecution && selectedExecution?.readable == false ? nil : selectedExecution?.id)
+        let displayed = selectedExecution.flatMap {
+            readerActive && contentStatus.ready && contentStatus.executionSettled[$0.id] == true ? $0.id : nil
+        }
         return ThreadConversationInputTarget(threadID: threadId, requestID: readingTarget?.requestId, executionID: followsLatest ? nil : executionID,
-            followsLatest: followsLatest, ready: initializedThread == threadId && !pageMotion.active,
-            displayedExecutionID: selectedExecution.flatMap {
-                readerActive && contentStatus.ready && contentStatus.settledExecutions.contains($0.id) ? $0.id : nil
-            })
+            followsLatest: followsLatest, ready: !pageMotion.active, displayedExecutionID: displayed,
+            conversationIndex: followsLatest && displayed != nil ? index : nil)
     }
     public var body: some View {
+        let index = self.index
         Group {
             if case let .row(id) = context?.content {
                 if let row = visibleRows.first(where: { $0.id == id }) { row.node.nativeReadingContentReady() }
@@ -300,17 +352,22 @@ public struct ThreadConversation: View {
         .environment(\.nativeInteractionQuestionInDocument, true)
         .foregroundStyle(NativePalette.thread.ink.swiftUI)
         .background(NativePalette.thread.canvas.swiftUI)
-        .preference(key: ThreadConversationInputTargetKey.self, value: inputTarget)
+        .preference(key: ThreadConversationInputTargetKey.self, value: inputTarget(in: index))
         .onChange(of: threadId, initial: true) { _, _ in
+            edgeHeadingVisit = nil
             userMessages = false; manualWork = nil
             hasMountedCurrentDocument = false
-            destination = .document(inline: nil); consumedRequest = nil; requestedDestination = nil; acceptedAnchor = nil; locatedRequest = nil
+            destination = .document(inline: nil); displayedTarget = nil; requestedDestination = nil; acceptedAnchor = nil; locatedRequest = nil
             inputEntryRequest = readingTarget?.requestId
             consumeReadingTarget()
             initializedThread = threadId
         }
         .onChange(of: effectiveRunningID) { _, _ in manualWork = nil }
-        .onChange(of: readingTarget) { _, target in inputEntryRequest = target?.requestId; consumeReadingTarget() }
+        .onChange(of: readingTarget) { previous, target in
+            if previous?.requestId != target?.requestId { inputEntryRequest = target?.requestId; edgeHeadingVisit = nil }
+            consumeReadingTarget()
+        }
+        .onChange(of: retainsContinuationSource) { _, _ in consumeReadingTarget() }
         .onChange(of: visibleRows.map(\.id)) { _, _ in promoteCurrentPage(); consumeReadingTarget() }
         .onChange(of: visibleRows.map { $0.execution?.readable }) { _, _ in consumeReadingTarget() }
         .onChange(of: readingPage && !entryRoute, initial: true) { _, open in
@@ -326,8 +383,13 @@ public struct ThreadConversation: View {
         }
     }
     private var index: ThreadConversationIndex {
-        ThreadConversationIndex(executionIDs: rows.compactMap { $0.execution?.id },
-                                hasInheritedHistory: rows.contains { $0.history || $0.execution?.readable == false })
+        var statuses: [JSONText: PublicExecution.Status] = [:]
+        for row in rows where !row.history {
+            if let execution = row.execution, execution.readable { statuses[execution.id] = execution.status }
+        }
+        return ThreadConversationIndex(executionIDs: rows.compactMap { $0.execution?.id },
+            hasInheritedHistory: rows.contains { $0.history || $0.execution?.readable == false },
+            threadID: threadId, executionStatuses: statuses)
     }
     private var readingLayout: some View {
         GeometryReader { bounds in
@@ -343,8 +405,53 @@ public struct ThreadConversation: View {
                 }
             }
         }
-        .nativeReadingExitCommand(perform: readingPage ? { closeHistory() } : nil)
+        .nativeVimCommands(relatedExecution ? .source : .thread, active: readerActive && (agentDetail || relatedExecution)) { command in
+            guard case let .history(offset) = command, let route = edgeRoute else { return false }
+            guard let target = offset < 0 ? route.older : route.newer else { return true }
+            if relatedExecution, let sidecards = reportSidecards {
+                sidecards.selectExecution(.init(thread: .init(threadID: threadId, typeID: "agent"), executionID: target.id),
+                    position: .executionStart, edgeDirection: offset < 0 ? .previous : .next)
+            } else {
+                selectRow(target.id)
+                if target.id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
+            }
+            return true
+        }
+        .overlay {
+            if canPageExecutions {
+                ZStack {
+                    if edgePanel == nil { ExecutionEdgeFeedback(pull: edgePager.pull, topLeadingClearance: 54) }
+                    ExecutionEdgeObservation(pull: edgePager.pull)
+                }
+                .background(ExecutionEdgeInput(pager: edgePager, route: edgeRoute) { pull in
+                    let id = pull.target.id
+                    selectRow(id)
+                    if id == currentRow?.id && !latestExcluded { edgeHeadingVisit = UUID() }
+                })
+                .allowsHitTesting(false)
+            }
+        }
     }
+    private var canPageExecutions: Bool {
+        agentDetail && !executionCard && !relatedExecution && tocRows.count > 1
+    }
+
+    private var edgeRoute: ExecutionEdgeRoute? {
+        guard readerActive, !pageMotion.active, let selectedRow, let execution = selectedRow.execution else { return nil }
+        let runs = tocRows.filter { $0.execution?.readable == true }
+        guard let index = runs.firstIndex(where: { $0.id == selectedRow.id }) else { return nil }
+        let current = latestExcluded ? nil : currentRow?.id
+        func target(_ index: Int) -> ExecutionEdgeTarget? {
+            guard runs.indices.contains(index), let execution = runs[index].execution else { return nil }
+            let row = runs[index]
+            return ExecutionEdgeTarget(thread: threadId, id: relatedExecution ? execution.id : row.id, title: row.id == current ? documentTitle(for: row) : row.executionTitle,
+                emoji: row.id == current ? (icon ?? "📝") : historyEmoji(row.id))
+        }
+        // Contents selects a Harness row; the Report opens an exact execution reference.
+        let sourceID = relatedExecution ? execution.id : selectedRow.id
+        return ExecutionEdgeRoute(thread: threadId, source: sourceID, older: target(index - 1), newer: target(index + 1))
+    }
+
     @ViewBuilder private func historySidebar(availableWidth: CGFloat, margin: CGFloat) -> some View {
         if !executionCard {
             let rows = tocRows
@@ -364,9 +471,16 @@ public struct ThreadConversation: View {
                                    direction: pageDirection,
                                    onClose: finishClosingHistory) {
                 if hasMountedCurrentDocument || !readingPage || !entryRoute {
-                    HarnessMessageTimeline(timelineKey: threadId,
+                    HarnessMessageTimeline(timelineKey: threadId, edgeHeadingVisit: edgeHeadingVisit,
                         documentKey: agentDetail && !executionCard ? currentRow?.id : nil, rows: documentRows,
-                        toolbar: AnyView(documentHeader()), emptyState: effectiveEmptyState,
+                        toolbar: AnyView(documentHeader().background {
+                            if canPageExecutions {
+                                ExecutionScrollMarker(reader: edgePager, thread: threadId, id: documentRow?.id)
+                            } else if let reportEdgePager, relatedExecution {
+                                ExecutionScrollMarker(reader: reportEdgePager, thread: threadId, id: documentRow?.execution?.id, localRoute: edgeRoute)
+                                    .nativeReadingActive(!readingPage && !pageMotion.active)
+                            }
+                        }), emptyState: effectiveEmptyState,
                         contentTopInset: executionCard || agentDetail ? 12 : nil,
                         suspended: readingPage, followOutput: true,
                         allowsJumpToLatest: allowsJumpToLatest,
@@ -434,33 +548,30 @@ public struct ThreadConversation: View {
     private func documentHeader() -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if showsDocumentHeading {
-                heading(relatedSendTitle?.text ?? documentTitle, emoji: relatedSendTitle?.emoji ?? icon ?? "📝")
+                let submitted = relatedSendTitle
+                heading(submitted?.text ?? documentTitle(for: documentRow), emoji: submitted?.emoji ?? icon ?? "📝")
             }
             if let actions { actions.padding(.top, 15) }
             if !rows.isEmpty {
                 let authorID = documentRow?.execution?.id
                 ThreadReadingHeader(author: authorID.flatMap { authors[$0] },
                     authorResolved: authorID.map { authors[$0] != nil } ?? false, showsAuthor: authorID != nil,
-                    showsFilters: !executionCard, showsWorkFilter: !documentIsRunning && (!agentDetail || hasDisplayableWork), users: userMessages, work: work,
+                    showsFilters: !executionCard,
+                    showsWorkFilter: fixedWorkVisibility == nil && (!agentDetail || workAvailability.values.contains(true)),
+                    users: userMessages, work: work,
                     toggleUsers: { userMessages.toggle() }, toggleWork: { manualWork = !work })
                     .padding(.top, showsDocumentHeading ? 12 : 0).padding(.bottom, executionCard ? 12 : 16)
             } else { Color.clear.frame(height: 16) }
         }
     }
-    private var hasDisplayableWork: Bool {
-        let historical = historicalIDs
-        let ids = visibleRows.filter { !$0.history && (!historical.contains($0.id) || $0.id == inlineRow) }
-            .compactMap { $0.execution?.id }
-        return ids.isEmpty || ids.contains { workAvailability[$0] != false } || workAvailability.values.contains(true)
-    }
-    private var documentTitle: String {
-        if relatedExecution, let row = documentRow {
+    private func documentTitle(for row: ThreadConversationRow?) -> String {
+        if relatedExecution, let row {
             return row.executionTitle
         }
         // Main can retain an older execution while the newest one lives in a
         // Sidecard. Its heading must not borrow the newest catalog title.
-        if agentDetail, let row = documentRow,
-           row.execution != nil, row.execution?.id != rows.last(where: { $0.execution != nil })?.execution?.id {
+        if agentDetail, let row, let execution = row.execution,
+           execution.id == retainedMainExecution || execution.id != rows.last(where: { $0.execution != nil })?.execution?.id {
             return row.executionTitle
         }
         return title
@@ -487,16 +598,17 @@ public struct ThreadConversation: View {
             row.execution?.id == contentHandoff?.executionID ? contentHandoff?.ready : nil))
     }
     private func historyPage() -> some View {
-        ThreadHistoryDocument(threadId: threadId, page: selectedPage, rowContent: selectedPage.map(content),
-                              active: pinnedExecutionVisit ? readingTarget?.follow == true : selectedPage?.execution?.id == effectiveRunningID,
+        ThreadHistoryDocument(edgePager: canPageExecutions ? edgePager : nil, relatedRoute: relatedExecution ? edgeRoute : nil,
+                              threadId: threadId, page: selectedPage, rowContent: selectedPage.map(content),
+                              active: pinnedExecutionVisit ? isActive(selectedPage?.execution) : effectiveRunningID != nil && selectedPage?.execution?.id == effectiveRunningID,
                               running: running && effectiveRunningID != nil && selectedPage?.execution?.id == effectiveRunningID,
                               allowsJumpToLatest: allowsJumpToLatest && selectedPage?.execution?.id == activeExecutionId,
-                              hidesHeading: executionCard && !relatedExecution && agentDetail && selectedIsActive,
+                              hidesHeading: executionCard && !relatedExecution && agentDetail && isActive(selectedRow?.execution),
                               pinnedExecution: pinnedExecutionVisit, readingTarget: scrollTarget,
                               readingVisitId: destination == requestedDestination ? consumedRequest : nil,
                               locatedRequestId: locatedRequest, onLocated: { locatedRequest = $0 },
                               backLabel: (entryRoute ? rootNavigation?.label : nil) ?? localize("返回当前会话"),
-                              focusHeading: destination == requestedDestination && contentHandoff == nil, onBack: closeHistory)
+                              focusHeading: destination == requestedDestination && contentHandoff == nil && focusReadingTarget, onBack: closeHistory)
         .id(HistoryVisitID(row: selectedPage?.id, request: consumedRequest, revision: navigationRevision))
         .nativeReadingScope("history")
         .nativeReadingActive(!pageMotion.active)
@@ -524,17 +636,19 @@ public struct ThreadConversation: View {
         // Re-selecting a settled history page must not retire its live resource.
         // During Back or an external reading visit, selection still changes ownership.
         if case let .history(selected) = destination, selected == id, !pageMotion.active, requestedDestination == nil { return }
+        edgeHeadingVisit = nil
         // Invalidate an interrupted Back animation before selecting another
         // turn; its delayed completion must not replace the new destination.
         pageMotion.cancel()
         inputEntryRequest = nil
-        setPageDirection(toward: id, returning: id == currentRow?.id && readingPage)
+        if retainsContinuationSource { displayedTarget = readingTarget }
+        let opensCurrent = id == currentRow?.id && !latestExcluded
+        setPageDirection(toward: id, returning: opensCurrent && readingPage)
         requestedDestination = nil; acceptedAnchor = nil
         // The last visible main row is still historical when a newer execution
         // is excluded into the Sidecard. An explicit TOC click must retain that
         // row's identity rather than turn back into latest-Thread input.
-        let latestExcluded = rows.last { $0.execution != nil }?.execution.map { excluded.contains($0.id) } ?? false
-        if id == currentRow?.id && !latestExcluded {
+        if opensCurrent {
             if readingPage { pageMotion.close(); return }
             destination = .document(inline: nil)
         } else {
@@ -556,18 +670,31 @@ public struct ThreadConversation: View {
         pageDirection = returning ? -incoming : incoming
     }
     private func localize(_ value: String) -> String { NativePluginLocalization.localize(value, locale: locale) }
+    private var retainsContinuationSource: Bool {
+        guard !executionCard, let target = readingTarget, target.requestId == continuationRequestID else { return false }
+        return retainedMainExecution != nil || excluded.contains(target.executionId) ||
+            (consumedRequest != target.requestId && !rows.contains { $0.execution?.id == target.executionId })
+    }
     private func consumeReadingTarget() {
+        // The accepted exact target already owns input in its Sidecard. Leave
+        // the source document, including its history visit and scroll position, mounted.
+        if retainsContinuationSource { return }
         guard let target = readingTarget, !excluded.contains(target.executionId) else {
             // A removed public request returns to the current document. An
             // already-absent request leaves manually opened history alone.
             if consumedRequest != nil {
-                consumedRequest = nil; requestedDestination = nil; acceptedAnchor = nil; locatedRequest = nil
+                displayedTarget = nil; requestedDestination = nil; acceptedAnchor = nil; locatedRequest = nil
                 destination = .document(inline: nil); navigationRevision += 1
             }
             return
         }
         let index = visibleRows.firstIndex { $0.execution?.id == target.executionId && $0.execution?.readable != false }
-        if consumedRequest == target.requestId {
+        let sameRequest = consumedRequest == target.requestId
+        // A local send changes what to show while the editor keeps focus.
+        // A late result anchor still belongs to this visit after reveal retires.
+        if !sameRequest { focusReadingTarget = target.requestId != continuationRequestID }
+        displayedTarget = target
+        if sameRequest {
             guard destination == requestedDestination else { return }
             // Lifecycle delivery can precede the reader's manifest. Reconcile
             // availability without inventing a new visit or changing its target.
@@ -578,7 +705,6 @@ public struct ThreadConversation: View {
                 return
             }
         }
-        consumedRequest = target.requestId
         acceptedAnchor = target.position == .result ? threadExecutionResultAnchor(target.executionId) : target.anchorId
         if let index {
             let id = visibleRows[index].id
@@ -624,6 +750,8 @@ public struct ThreadDetailEmptyState: View {
 }
 
 private struct ThreadHistoryDocument: View {
+    let edgePager: ExecutionEdgePager?
+    let relatedRoute: ExecutionEdgeRoute?
     let threadId: JSONText
     let page: ThreadConversationRow?
     let rowContent: AnyView?
@@ -646,12 +774,19 @@ private struct ThreadHistoryDocument: View {
     @State private var workAvailability: [JSONText: Bool] = [:]
     @State private var manualWork: Bool?
     private var work: Bool { running || (manualWork ?? (pinnedExecution && active)) }
-    @Environment(\.nativeReadingInteractionActive) private var readingActive
+    @Environment(\.reportExecutionEdgePager) private var reportEdgePager
+    @Environment(\.threadRelatedExecution) private var relatedExecution
     @FocusState private var headingFocused: Bool
     var body: some View {
         HarnessMessageTimeline(timelineKey: page?.id ?? threadId,
             rows: page.map { [ThreadTimelineRow(id: $0.id, createdAt: $0.createdAt, node: rowContent ?? $0.node)] } ?? [],
-            toolbar: AnyView(header), emptyState: AnyView(Text(localize("链接指向的执行不可用。")).nativeReadingContentReady()),
+            toolbar: AnyView(header.background {
+                if let edgePager {
+                    ExecutionScrollMarker(reader: edgePager, thread: threadId, id: page?.id)
+                } else if let reportEdgePager, relatedExecution {
+                    ExecutionScrollMarker(reader: reportEdgePager, thread: threadId, id: page?.execution?.id, localRoute: relatedRoute)
+                }
+            }), emptyState: AnyView(Text(localize("链接指向的执行不可用。")).nativeReadingContentReady()),
             contentTopInset: agentDetail ? 12 : nil,
             followOutput: pinnedExecution || (running && readingTarget?.follow == true), allowsJumpToLatest: allowsJumpToLatest,
             followKey: active ? page?.execution?.id : nil,
@@ -660,8 +795,7 @@ private struct ThreadHistoryDocument: View {
             .environment(\.threadAuthorInHeader, page?.execution != nil)
             .onPreferenceChange(ThreadAuthorPreference.self) { authors = $0 }
             .onPreferenceChange(ThreadWorkPreference.self) { workAvailability = $0 }
-            .nativeReadingExitCommand(perform: readingActive ? onBack : nil).onAppear { if focusHeading && !hidesHeading { headingFocused = true } }
-            .nativeReadingEscape(perform: readingActive ? onBack : nil)
+            .onAppear { if focusHeading && !hidesHeading { headingFocused = true } }
             .nativeReadingAction("close", role: "history.close", label: backLabel, action: onBack)
             .nativeReadingObservation("state", role: "history", value: .object([
                 "rowId": page.map { .string($0.id) } ?? .null,
@@ -671,20 +805,19 @@ private struct ThreadHistoryDocument: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             if !hidesHeading {
-                if let page { Text(emoji(page.id)).font(.system(size: 44)).accessibilityHidden(true) }
-                Text(historyTitle)
-                    .font(NativeTypography.inter(size: 40, weight: 650)).tracking(-0.8)
-                    .lineLimit(2).truncationMode(.tail)
+                if let page { NativeThreadHeading.emojiText(historyEmoji(page.id)).accessibilityHidden(true) }
+                NativeThreadHeading.titleText(historyTitle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help(historyTitle)
-                    .foregroundStyle(NativePalette.thread.inkStrong.swiftUI).accessibilityAddTraits(.isHeader)
+                    .accessibilityAddTraits(.isHeader)
                     .focusable().focusEffectDisabled().focused($headingFocused)
             }
             if page != nil {
                 ThreadReadingHeader(author: page?.execution.flatMap { authors[$0.id] },
                     authorResolved: page?.execution.map { authors[$0.id] != nil } ?? false,
                     showsAuthor: page?.execution != nil,
-                    showsWorkFilter: !running && (!agentDetail || page?.execution.map { workAvailability[$0.id] != false } != false), users: users, work: work, toggleUsers: { users.toggle() }, toggleWork: toggleWork)
+                    showsWorkFilter: !running && (!agentDetail || workAvailability.values.contains(true)),
+                    users: users, work: work, toggleUsers: { users.toggle() }, toggleWork: toggleWork)
                 Divider().overlay(NativePalette.thread.lineSoft.swiftUI)
             }
         }.padding(.bottom, 28)
@@ -696,166 +829,10 @@ private struct ThreadHistoryDocument: View {
         return page.execution == nil ? localize("历史对话") : page.executionTitle
     }
     private func toggleWork() { manualWork = !work }
-    private func emoji(_ id: JSONText) -> String {
-        let emojis = ["🌿", "🪐", "🧩", "🎨", "🦊", "🌊", "🍋", "🪁", "💡", "🌻", "🐳", "🏕️"]
-        let hash = id.codeUnits.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-        return emojis[Int(hash % UInt32(emojis.count))]
-    }
 }
 
-private struct NativeReadingInputCancellationKey: EnvironmentKey {
-    static let defaultValue: (@MainActor () -> Bool)? = nil
-}
-
-public extension EnvironmentValues {
-    /// The resident composer may fold before a reading route handles Escape.
-    /// Native editors, IME and transient controls still own cancellation first.
-    var nativeReadingInputCancellation: (@MainActor () -> Bool)? {
-        get { self[NativeReadingInputCancellationKey.self] }
-        set { self[NativeReadingInputCancellationKey.self] = newValue }
-    }
-}
-
-/// Result positioning can leave no SwiftUI focus target after scrolling. Only
-/// the mounted active document owns this fallback; sibling focus and native
-/// editing/menu cancellation must retain their existing handlers.
-public extension View {
-    /// Scope Escape to this native reading viewport while leaving editors,
-    /// composition, menus and sibling surfaces with their own cancellation.
-    /// WebKit documents use their trusted DOM key handler instead.
-    func nativeReadingEscape(perform action: (() -> Void)?) -> some View {
-        background(ThreadHistoryEscapeHandler(back: action))
-    }
-
-    /// Keep SwiftUI's focused-child cancellation order while sharing the
-    /// resident input priority used by the native reading fallback.
-    func nativeReadingExitCommand(perform action: (() -> Void)?) -> some View {
-        modifier(NativeReadingExitCommand(action: action))
-    }
-}
-
-private struct NativeReadingExitCommand: ViewModifier {
-    let action: (() -> Void)?
-    @Environment(\.nativeReadingInputCancellation) private var cancelInput
-    @Environment(\.isEnabled) private var enabled
-    func body(content: Content) -> some View {
-        content.onExitCommand(perform: action.map { action in
-            {
-                guard enabled else { return }
-                // This is a responder-scoped fallback after native/menu dispatch,
-                // not another window-wide key monitor. Preserve other exit commands.
-                if let event = NSApp.currentEvent, event.type == .keyDown,
-                   event.keyCode != 53 || !event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
-                    action(); return
-                }
-                guard let window = NSApp.currentEvent?.window ?? NSApp.keyWindow else { return }
-                switch NativeReadingCancellation.owner(in: window) {
-                case .native, .handled: return
-                case .reading: if cancelInput?() != true { action() }
-                }
-            }
-        })
-    }
-}
-
-/// Both native monitoring and SwiftUI exit delivery cross the input boundary.
-/// Editors and native transient controls must keep cancellation at either entry.
-private enum NativeReadingCancellation {
-    enum Owner { case native, handled, reading }
-    @MainActor static func owner(in window: NSWindow) -> Owner {
-        guard window.attachedSheet == nil, NSApp.modalWindow == nil,
-              (window.firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
-              (window.firstResponder as? NSTextView)?.isEditable != true else { return .native }
-        var responder = window.firstResponder
-        while let current = responder, current !== window {
-            // WebKit's trusted DOM handler owns its editors and HTML dialogs.
-            if current is WKWebView { return .native }
-            if (current as? NativeSettingsEscapeCancelling)?.cancelSettingsPresentation() == true { return .handled }
-            responder = current.nextResponder
-        }
-        // A window-sharing indicator may be visible during reading. Only a
-        // child that can take keyboard focus owns cancellation here.
-        return (window.childWindows ?? []).contains { $0.isVisible && $0.canBecomeKey } ? .native : .reading
-    }
-}
-
-private struct ThreadHistoryEscapeHandler: NSViewRepresentable {
-    let back: (() -> Void)?
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.nativeReadingInputCancellation) private var cancelInput
-    func makeNSView(context: Context) -> EscapeView { EscapeView(back: enabled ? back : nil) }
-    func updateNSView(_ view: EscapeView, context: Context) {
-        view.back = enabled ? back : nil
-        view.cancelInput = cancelInput
-    }
-    static func dismantleNSView(_ view: EscapeView, coordinator: ()) { view.dispose() }
-
-    @MainActor final class EscapeView: NSView {
-        var back: (() -> Void)?
-        var cancelInput: (@MainActor () -> Bool)?
-        private var monitor: Any?
-        private var observers: [NSObjectProtocol] = []
-        private var menus = Set<ObjectIdentifier>()
-        init(back: (() -> Void)?) {
-            self.back = back
-            super.init(frame: .zero)
-            setAccessibilityElement(false)
-            for name in [NSMenu.didBeginTrackingNotification, NSMenu.didEndTrackingNotification] {
-                observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-                    guard let menu = note.object as? NSMenu else { return }
-                    let identity = ObjectIdentifier(menu), began = name == NSMenu.didBeginTrackingNotification
-                    MainActor.assumeIsolated {
-                        if began { self?.menus.insert(identity) }
-                        else { self?.menus.remove(identity) }
-                    }
-                })
-            }
-        }
-        required init?(coder: NSCoder) { nil }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if window == nil { removeMonitor(); return }
-            guard monitor == nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                let handled = MainActor.assumeIsolated { () -> Bool in
-                    guard let self, let back = self.back, let window = self.window,
-                          event.window === window, !self.isHiddenOrHasHiddenAncestor, self.menus.isEmpty,
-                          event.keyCode == 53, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
-                    // Transient popovers can keep events addressed to an anchor
-                    // in a sibling surface. Its explicit cancellation owner acts first.
-                    switch NativeReadingCancellation.owner(in: window) {
-                    case .native: return false
-                    case .handled: return true
-                    case .reading: break
-                    }
-                    if let responder = window.firstResponder as? NSView, responder !== window.contentView {
-                        let point = responder.convert(CGPoint(x: responder.bounds.midX, y: responder.bounds.midY), to: nil)
-                        guard self.bounds.contains(self.convert(point, from: nil)) else { return false }
-                    }
-                    // SwiftUI siblings share a hosting responder. Their focused
-                    // AX element identifies which document owns cancellation.
-                    if let focused = window.accessibilityFocusedUIElement as? any NSAccessibilityProtocol {
-                        let frame = focused.accessibilityFrame()
-                        if !frame.isEmpty, frame.width < window.frame.width || frame.height < window.frame.height {
-                            let point = window.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY))
-                            guard self.bounds.contains(self.convert(point, from: nil)) else { return false }
-                        }
-                    }
-                    if self.cancelInput?() != true { back() }
-                    return true
-                }
-                return handled ? nil : event
-            }
-        }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        private func removeMonitor() {
-            if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
-        }
-        func dispose() {
-            back = nil; cancelInput = nil
-            removeMonitor()
-            for observer in observers { NotificationCenter.default.removeObserver(observer) }
-            observers.removeAll(); menus.removeAll()
-        }
-    }
+private func historyEmoji(_ id: JSONText) -> String {
+    let emojis = ["🌿", "🪐", "🧩", "🎨", "🦊", "🌊", "🍋", "🪁", "💡", "🌻", "🐳", "🏕️"]
+    let hash = id.codeUnits.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
+    return emojis[Int(hash % UInt32(emojis.count))]
 }

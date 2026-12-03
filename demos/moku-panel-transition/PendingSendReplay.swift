@@ -14,6 +14,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
     private var receipt: CheckedContinuation<Void, Error>?
     private var sent: [NativeComposerSubmission] = []
     private var rejectAfterEdit: (() -> Void)?
+    var directoryCatalogVisits = 0
 
     func receive(_ submission: NativeComposerSubmission) async throws {
         sent.append(submission)
@@ -44,10 +45,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         let overviewText = overview.text
         let insertion = NSRange(location: NSNotFound, length: 0)
         editor.insertText("A", replacementRange: insertion)
-        let send = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-            isARepeat: false, keyCode: 36)!
-        editor.keyDown(with: send)
+        try await pressReplaySend(in: window)
         editor.insertText("B", replacementRange: insertion)
         editor.setMarkedText("pin", selectedRange: NSRange(location: 3, length: 0), replacementRange: insertion)
         guard sent.map(\.text) == ["A"], receipt != nil, agent.submitting, editor.hasMarkedText(),
@@ -72,15 +70,12 @@ private struct ReplayFailure: Error, CustomStringConvertible {
               !(window.firstResponder is NSTextView), !NSApp.isActive else {
             throw ReplayFailure(description: "Late rejection changed the replacement input or lost the Agent draft")
         }
-        print("Passed Agent Return, continued typing and composition, Overview return and late rejection with preserved focus and drafts.")
+        print("Passed Agent Send, continued typing and composition, Overview return and late rejection with preserved focus and drafts.")
     }
 
-    func run(window: NSWindow, scene: NativeMokuSceneState, draft: NativeComposerDraft) async throws {
+    func run(window: NSWindow, draft: NativeComposerDraft, scene: NativeMokuSceneState) async throws {
         try require(!window.canBecomeKey && window.ignoresMouseEvents, "Replay panel accepts session input")
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        scene.readingPanelVisible = true
-        scene.overviewVisible = false
-        scene.setComposerContext(draft, opensInput: true, keepsInputOpen: true, autofocus: false)
 
         func find<T: NSView>(_ view: NSView, _ type: T.Type, where matches: (T) -> Bool) -> T? {
             if let found = view as? T, matches(found) { return found }
@@ -119,10 +114,12 @@ private struct ReplayFailure: Error, CustomStringConvertible {
             editor.keyDown(with: event)
             trace("Return")
         }
+        func mountedSend() -> NSButton? {
+            find(content, NSButton.self) { $0.identifier?.rawValue == "moku-send" && !$0.isHiddenOrHasHiddenAncestor }
+        }
         func sendButton() async throws -> NSButton {
-            func button() -> NSButton? { find(content, NSButton.self) { $0.identifier?.rawValue == "moku-send" && $0.isEnabled } }
-            try await waitFor("Send button did not become available") { button() != nil }
-            let control = button()!
+            try await waitFor("Send button did not become available") { mountedSend()?.isEnabled == true }
+            let control = mountedSend()!
             func target() -> NSView? {
                 let center = control.convert(NSPoint(x: control.bounds.midX, y: control.bounds.midY), to: content.superview)
                 return content.hitTest(center)
@@ -144,7 +141,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         let args = CommandLine.arguments
         if args.contains("--stage-pending") {
             type("A")
-            pressReturn()
+            try await pressReplaySend(in: window)
             type("B")
             try checkText("B")
             try require(sent.map(\.text) == ["A"] && receipt != nil, "Missing pre-admission suspension")
@@ -156,7 +153,8 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         if args.contains("--restore-pending") || args.contains("--keep-next") {
             try require(draft.interruptedInput?.text == "A", "Cold open lost original A")
             try checkText("B")
-            pressReturn()
+            try await waitFor("Recovered input did not show disabled Send") { mountedSend()?.isEnabled == false }
+            mountedSend()?.performClick(nil)
             try require(sent.isEmpty && !draft.canSubmit, "Cold open dispatched before review")
             editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
             let restore = args.contains("--restore-pending")
@@ -198,6 +196,8 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         type("B")
         try click(button, doubleClickAt: firstClick)
         pressReturn()
+        try checkText("B\n")
+        editor.deleteBackward(nil)
         try checkText("B")
         try require(editor.isEditable && window.firstResponder === editor, "Send lost the pinned input seat")
         let successor = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }),
@@ -210,7 +210,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         try checkText("B+")
         try require(sent.map(\.text) == ["A"] && successor.text == "B+" && !successor.hasInterruptedSend,
                     "Acceptance or a duplicate press consumed the successor")
-        print("Send → B before redraw, duplicate click/Return, live-owner review and later acceptance passed.")
+        print("Send → B before redraw, duplicate click, native newline, live-owner review and later acceptance passed.")
 
         replace("A")
         let rejectButton = try await sendButton()
@@ -220,18 +220,20 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         try click(rejectButton)
         type("C")
         try checkText("A\n\nBC")
+        try require(draft.error != nil, "Missing rejection")
         pressReturn(repeating: true)
-        try require(sent.map(\.text) == ["A", "A"] && draft.error != nil, "Held Return retried the rejection")
+        try checkText("A\n\nBC\n")
+        try require(sent.map(\.text) == ["A", "A"], "Return retried the rejection")
         print("Send → B → reject → C on one event stack retained the prefix and caret.")
 
         replace("A")
-        pressReturn()
+        let pendingButton = try await pressReplaySend(in: window)
         type("A")
-        pressReturn()
+        pendingButton.performClick(nil)
         try await settle(.failure(ReplayFailure(description: "delayed rejection")))
         type("C")
         try checkText("A\n\nAC")
-        try require(sent.map(\.text) == ["A", "A", "A"], "Duplicate Return submitted the next draft")
+        try require(sent.map(\.text) == ["A", "A", "A"], "Duplicate Send submitted the next draft")
 
         replace("A")
         let markedButton = try await sendButton()
@@ -243,7 +245,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         try click(markedButton)
         try require(sent.count == 3 && editor.hasMarkedText() && !draft.canSubmit, "Send committed or submitted marked pinyin")
         editor.insertText("草", replacementRange: currentSelection)
-        pressReturn()
+        try await pressReplaySend(in: window)
         mark("pin", currentSelection)
         try await settle(.failure(ReplayFailure(description: "rejection during composition")))
         try require(editor.hasMarkedText() && editor.string == "pin" && draft.text == "草\n\npin", "Failure disrupted composition")
@@ -251,7 +253,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         type("C")
         try checkText("草\n\n拼C")
         try require(sent.map(\.text) == ["A", "A", "A", "草"], "IME submitted unfinished input")
-        print("Return, repeated equal drafts, marked Send, rejection during composition and immediate post-commit C passed.")
+        print("Button submission, repeated equal drafts, marked Send, rejection during composition and immediate post-commit C passed.")
 
         enum PeerEdit: CaseIterable { case directory, attachment, differentText, sameText }
         let folder = NativeComposerDirectory(name: "docs", path: "/fixture/docs")
@@ -263,8 +265,8 @@ private struct ReplayFailure: Error, CustomStringConvertible {
         func checkPeerEdit(_ edit: PeerEdit, reject: Bool, unmark: Bool = false) async throws {
             let deliveries = sent.count
             replace("A")
-            pressReturn()
-            try require(sent.count == deliveries + 1 && sent.last?.text == "A", "First Return did not send A once")
+            try await pressReplaySend(in: window)
+            try require(sent.count == deliveries + 1 && sent.last?.text == "A", "Send did not deliver A once")
             mark("pin", currentSelection)
             let peer = NativeComposerDraft(services: services, persistence: persistence)
             let peerPanel = makePeerComposerPanel(draft: peer, replay: self)
@@ -310,7 +312,7 @@ private struct ReplayFailure: Error, CustomStringConvertible {
             try require(editor.selectedRange() == NSRange(location: expected.utf16.count, length: 0) &&
                 reopened.text == expected && sent.count == deliveries + 1,
                 "Composition settlement changed the caret, deliveries or the saved draft")
-            pressReturn()
+            try await pressReplaySend(in: window)
             try require(sent.count == deliveries + 2 && sent.last?.text == expected &&
                 sent.last?.directories == directories && sent.last?.attachments == attachments, "Wrong subsequent payload")
             try await settle(.success(()))
@@ -334,31 +336,40 @@ private struct ReplayFailure: Error, CustomStringConvertible {
                 }
             }
         defer { NotificationCenter.default.removeObserver(trace) }
-        replace("@Des")
-        pressReturn()
         let directory = "/fixture/Design"
+        func chooseDesign() async throws {
+            let previousVisits = directoryCatalogVisits
+            type("@Des")
+            try await waitFor("The current Design directory candidate did not load") {
+                directoryCatalogVisits > previousVisits && scene.dockMentionHitRect?.isEmpty == false
+            }
+            pressReturn()
+        }
+        editor.selectAll(nil)
+        try await chooseDesign()
         try require(draft.inputDirectories.map { $0.path.string } == [directory] && draft.text == "", "First @ selection failed")
         type("A")
-        pressReturn()
-        type("@Des")
-        pressReturn()
+        try await pressReplaySend(in: window)
+        try await chooseDesign()
         type("B")
         try require(draft.inputDirectories.map { $0.path.string } == [directory], "Second @ selection lost directory")
         try await settle(.success(()))
         try checkText("B")
-        pressReturn()
+        try await pressReplaySend(in: window)
         try await settle(.success(()))
         try require(sent.suffix(2).map(\.text) == ["A", "B"] &&
             sent.suffix(2).allSatisfy { $0.directories.map { $0.path.string } == [directory] }, "Both submissions must own Design")
         print("Two explicit messages each captured the same @Design directory once.")
 
         type("R")
-        pressReturn()
+        try await pressReplaySend(in: window)
         type("N")
         try await settle(.failure(ReplayFailure(description: "retry after review")))
         pressReturn(repeating: true)
-        try require(!draft.submitting, "Held Return retried recovered text")
-        pressReturn()
+        try checkText("R\n\nN\n")
+        try require(!draft.submitting, "Return retried recovered text")
+        editor.deleteBackward(nil)
+        try await pressReplaySend(in: window)
         try await settle(.success(()))
         try require(sent.suffix(2).map(\.text) == ["R", "R\n\nN"], "Explicit retry used the wrong payload")
         try checkText("")

@@ -4,6 +4,8 @@
 
 `plugin.Harness` 必须提供 Descriptor、DefaultSettings、Detect、Settings、SessionState、Metadata 和 Open。可选功能使用独立接口，包括 Installer、Forker、PromptCompleter、AvailabilityProbe、ModelCatalogSource、WorkspaceDiscoverer、Extension；未实现的能力不能以空成功响应冒充支持。
 
+`HarnessDescriptor.Roles` 声明插件可参与的角色。普通派发使用 `agent`，Chief Host 使用 `moku`，后台角色使用应用自己的执行设置绑定 ID。内部角色还需要独占执行与注入能力。Runtime 将有效角色发布在 `state:load` 的 `plugins[].harnessRoles`，供客户端绘图和配置选择使用。[Harness 接入](../../plugins/harness/README.md)
+
 `OpenContext` 将会话限定到一个 Thread：
 
 - `ReadThread` 返回会话快照。
@@ -26,6 +28,8 @@ native typed values, including defaults and conditional omission.
 模型服务、账号和凭据由各 Harness 的原生配置管理。Core 不注册模型服务插件，不发现或注入跨 Harness 凭据；Thread 只保存 Harness 自己的 settings。
 
 模型和 thinking/effort 能力以原生 CLI 的明确声明为准，不以是否属于原生订阅账户作为准入条件。账户归因检查仍用于订阅额度和模型身份来源；普通会话不额外探测账户来覆盖原生模型目录。
+
+The call-scoped [global voice port](voice.go) connects one authenticated media relay to the selected Chief through destination admission and terminal failure reporting. Each Harness uses its ordinary input and tool contracts. [Relay ownership](../../plugins/harness/codex/voice/README.md)
 
 ## Generated metadata
 
@@ -54,7 +58,7 @@ runtime task-read capability or exposing a task-enumeration tool to the model.
 
 ## Other plugin categories
 
-Application collections may declare pure `RecordIndex` extractors. The host
+Application collections may declare pure `RecordIndex` extractors. Thread tag extensions name the collection index keyed by ordinary source Thread ID. Incremental effects supply changed live sources and explicit removals. A full effect supplies all live sources. The host
 maintains these against exact immutable snapshots; `Records.LookupIDs` and
 `Records.Count` share the collection-level authority of `Records.List`, while
 avoiding unrelated record-body reads. They add no database or cross-plugin access.

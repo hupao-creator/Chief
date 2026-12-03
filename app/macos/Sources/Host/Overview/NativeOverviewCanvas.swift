@@ -1,4 +1,5 @@
 import AppKit
+import ChiefCore
 import ChiefPluginUI
 import Observation
 import SwiftUI
@@ -128,13 +129,6 @@ public final class NativeOverviewCanvasState {
     var canScroll: Bool {
         visible && hostOwner != nil && !externalInteractionPaused && !inputFocused && interactionCounts.isEmpty
             && !isLayingOut && camera.isInitialized
-    }
-    func scrollWithArrow(_ press: KeyPress) -> KeyPress.Result {
-        // AppKit can mark ordinary arrow keys as numeric-pad input.
-        guard press.modifiers.intersection([.command, .control, .option, .shift]).isEmpty,
-              canScroll, camera.maximumOffset > 0 else { return .ignored }
-        camera.scroll(by: press.key == .rightArrow ? NativeOverviewLayout.columnPitch : -NativeOverviewLayout.columnPitch)
-        return .handled
     }
     fileprivate func cardAppeared(_ id: String) {
         mountedCardCounts[id, default: 0] += 1
@@ -288,7 +282,6 @@ public struct NativeOverviewCanvas<Content: View>: View {
                 if edge == .trailing { state.camera.scroll(by: geometry.size.width) }
                 if edge == .leading { state.camera.scroll(by: -geometry.size.width) }
             }
-            .onKeyPress(keys: [.leftArrow, .rightArrow], action: state.scrollWithArrow)
             // A presentation pause blocks the canvas, but must not publish a
             // disabled control state into plugin cards: native Buttons dim their
             // labels while gesture-based cards keep their ordinary appearance.
@@ -508,6 +501,7 @@ public struct NativeOverviewCanvas<Content: View>: View {
         catch {
             // A canceled solver must not cover a newer scene's valid result.
             guard !Task.isCancelled, state.hostOwner == ownership, layoutToken == token else { return }
+            DevDiagnostics.failure("overview.layout", error)
             state.layoutError = error.localizedDescription
         }
     }
@@ -517,6 +511,8 @@ public struct NativeOverviewCanvas<Content: View>: View {
         try Task.checkCancellation()
         guard layoutToken == token, state.hostOwner == ownership else { throw CancellationError() }
         let replaceScene = mountedSelection != selectionID || mountedScene != sceneKey
+        let trace = replaceScene ? DevDiagnostics.makeTrace() : nil
+        if let trace { DevDiagnostics.event("overview.layout", "scene_requested", trace: trace) }
         let instantEntryIDs = revisions.reduce(into: Set<String>()) { $0.formUnion($1.instantEntryIDs) }
         let displayed = state.presentedPlacements
         let members = next.map(\.member)
@@ -552,6 +548,7 @@ public struct NativeOverviewCanvas<Content: View>: View {
         cardMotions.removeAll()
         cardPoses = oldPoses
         state.presentedPlacements = geometry.placements
+        if let trace { DevDiagnostics.event("overview.layout", "geometry_admitted", trace: trace) }
         // Empty targets keep the old camera until the last outgoing card has
         // retired; disposing it here would jump those cards before their exit.
         if !animated || !next.isEmpty {

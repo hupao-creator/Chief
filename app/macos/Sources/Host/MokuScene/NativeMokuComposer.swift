@@ -7,7 +7,7 @@ import SwiftUI
 extension EnvironmentValues {
     /// Cached workspaces can edit device-local text while host actions remain
     /// unavailable. A disabled lifecycle or read-only history owner still stays inert.
-    @Entry var nativeOfflineDraftEditing = false
+    @Entry public var nativeOfflineDraftEditing = false
 }
 
 /// Shared completion chrome. The Dock mounts it above the fixed input row so
@@ -85,18 +85,16 @@ struct NativeMokuComposerInput: View {
     var cwd: JSONText = ""
     var disabled = false
     var awaitingContinuation = false
-    // A native Return can arrive on the settlement stack before SwiftUI
-    // refreshes the editor callback. Read the draft's live send barrier.
     private var submissionPending: Bool { draft.submitting || awaitingContinuation }
     var targetsThread = false
     var sidecardComposer: SidecardComposerRequest?
     var placeholderIcon: AnyView?
+    var onEditorHold: (() -> Void)?
     var readOnly = false
     var focusEnabled = true
     var automaticFocus = true
     var focusRequestKey = 0
     var suppressInitialFocus = false
-    var onFocusRequestAcquired: ((Int, NSTextView) -> Void)? = nil
     var maxHeight: CGFloat = 126
     var landing = false
     var compact = false
@@ -112,10 +110,9 @@ struct NativeMokuComposerInput: View {
     var onEditorStateChange: ((NativeComposerEditorState) -> Void)?
     var onKeyDown: ((NativeComposerKeyEvent) -> Bool)?
     var onEditorSeatChange: ((CGFloat) -> Void)?
-    var onEscape: (() -> Void)?
     let onSend: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.nativeVimNavigation) private var vim
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
     @Namespace private var composerSpace
     @State private var editorID = UUID()
@@ -133,7 +130,11 @@ struct NativeMokuComposerInput: View {
             || !(retainedDirectories ?? draft.inputDirectories).isEmpty
     }
     private var placeholder: String {
-        sidecardComposer?.placeholder ?? localize("输入消息…", "Type a message…")
+        if let sidecardComposer { return sidecardComposer.placeholder }
+        if onEditorHold != nil {
+            return localize("长按开启语音，或输入消息…", "Hold for Voice Mode or type a message…")
+        }
+        return localize("输入消息…", "Type a message…")
     }
     var body: some View {
         input.foregroundStyle(.primary).disabled(editingUnavailable || readOnly)
@@ -187,6 +188,11 @@ struct NativeMokuComposerInput: View {
                     Task { await draft.checkPendingReceipt() }
                 }
             }
+            if draft.exceedsTextLimit {
+                Text(localize("每段文字最多 1,000,000 个 UTF-16 单元。请缩短后再发送。",
+                              "Shorten the message to 1,000,000 UTF-16 units or fewer to send."))
+                    .font(.system(size: 11)).foregroundStyle(.red).padding(.bottom, 10)
+            }
             if let error = draft.error {
                 Text(sidecardComposer == nil ? composerLocalized(error, locale: locale)
                     : NativePluginLocalization.localize(error, locale: locale))
@@ -222,17 +228,22 @@ struct NativeMokuComposerInput: View {
             focusEnabled: focusEnabled, automaticFocus: automaticFocus,
             focusRequestKey: focusRequestKey, focusContext: "moku-dock",
             suppressInitialFocus: suppressInitialFocus,
-            onFocusRequestAcquired: onFocusRequestAcquired,
             minHeight: compact ? 32 : (landing ? 76 : 58), maxHeight: compact ? max(32, maxHeight - 40) : maxHeight,
             fontSize: landing ? 16 : 14, lineHeight: landing ? 24 : 20,
             insets: .init(top: compact ? 6 : (landing ? 26 : 19), left: 6,
                          bottom: compact ? 6 : (landing ? 26 : 19), right: 6),
-            onSubmit: { if !actionsUnavailable && draft.canSubmit && (sidecardComposer?.ready ?? true) { onSend() } }, onEscape: onEscape,
             onFiles: importFiles, preparePaste: preparePaste,
             selectionRequest: selectionRequest, initialSelection: initialSelection, preservesSelection: true, onEditorStateChange: { state in
                 updateComposition(state.composing)
                 onEditorStateChange?(state)
-            }, onKeyDown: onKeyDown, onTypingKey: NativeMokuTypingSound.play, submitOnReturn: true, emphasizedInsertionPoint: true)
+            }, onKeyDown: { event in
+                if vim != nil && event.key == .enter && event.command {
+                    if showsSend && sendEnabled { onSend() }
+                    return true
+                }
+                return onKeyDown?(event) ?? false
+            }, onTypingKey: NativeMokuTypingSound.play,
+            emphasizedInsertionPoint: true, onEditorHold: onEditorHold)
             .help(editorHelp)
     }
     private func updateComposition(_ active: Bool) {
@@ -253,12 +264,14 @@ struct NativeMokuComposerInput: View {
     }
     private var editorHelp: String {
         if sidecardComposer != nil {
-            return localize("描述当前网页选区；Return 发送，Shift+Return 换行，Esc 取消标注", "Describe the selected page area; Return sends, Shift+Return adds a line, Escape cancels annotation")
+            return localize("描述当前网页选区，然后点击发送", "Describe the selected area, then click Send")
         }
         return targetsThread
             ? localize("输入内容将直接发送给此 Thread", "Input is sent directly to this thread")
             : localize("输入内容将发送给 Chief", "Input is sent to Chief")
     }
+    private var showsSend: Bool { overviewAction == .send || (overviewAction == nil && hasInput) }
+    private var sendEnabled: Bool { !actionsUnavailable && draft.canSubmit && !readOnly && (sidecardComposer?.ready ?? true) }
     @ViewBuilder private var actions: some View {
         if overviewAction == nil && running && !targetsThread {
             stopMark.frame(width: 32, height: 32).accessibilityHidden(true)
@@ -266,16 +279,16 @@ struct NativeMokuComposerInput: View {
         }
         // The ordinary Overview Dock carries Stop through the fold. Its hit
         // target occupies this same seat when the editor is open.
-        let send = overviewAction == .send || (overviewAction == nil && hasInput)
+        let send = showsSend
         let stop = !send && (overviewAction == .stop || (overviewAction == nil && running && targetsThread))
-        let enabled = !actionsUnavailable && draft.canSubmit && !readOnly && (sidecardComposer?.ready ?? true)
+        let enabled = sendEnabled
         ZStack {
-            NativeIcon(name: "ArrowUp", size: 16).frame(width: 32, height: 32)
-                .background(Color.primary.opacity(0.18), in: Circle())
-                // A chip can disappear in the same update. Only the ink fades;
-                // the glyph must move with the bottom-anchored editor row.
-                .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(send ? (enabled ? 1 : 0.3) : 0) }
-            stopMark.animation(reduceMotion ? nil : .mokuInk) { $0.opacity(stop ? 1 : 0) }
+            NativeMokuLayerInk(opacity: send ? (enabled ? 1 : 0.3) : 0) {
+                NativeIcon(name: "ArrowUp", size: 16).frame(width: 32, height: 32)
+                    .background(Color.primary.opacity(0.18), in: Circle())
+            }.frame(width: 32, height: 32)
+            NativeMokuLayerInk(opacity: stop ? 1 : 0) { stopMark }
+                .frame(width: 32, height: 32)
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -311,9 +324,9 @@ struct NativeMokuComposerInput: View {
         } label: {
             ZStack {
                 Image(systemName: "plus").font(.system(size: 14, weight: .medium))
-                    .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(annotating ? 0 : 1) }
+                    .animation(.mokuInk) { $0.opacity(annotating ? 0 : 1) }
                 NativeIcon(name: "X", size: 16)
-                    .animation(reduceMotion ? nil : .mokuInk) { $0.opacity(annotating ? 1 : 0) }
+                    .animation(.mokuInk) { $0.opacity(annotating ? 1 : 0) }
             }.frame(width: 28, height: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

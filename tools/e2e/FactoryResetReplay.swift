@@ -68,7 +68,7 @@ struct FactoryResetReplay {
                 let state = try await model.invoke("state:load")
                 let before = try JSONValue(data: Data(contentsOf: marker))
                 guard state["settings"] == before["defaults"], state["threads"]?.arrayValue?.contains(where: {
-                    $0["id"] == before["oldChief"]
+                    $0["id"] == before["oldChief"] || $0["id"] == before["runningThread"]
                 }) == false, !model.preferences.onboardingCompleted else { throw Failure("Old profile state survived restart") }
                 try Data("passed".utf8).write(to: marker.deletingLastPathComponent().appendingPathComponent("passed"))
                 record("Restart mounted setup with original default settings and fresh history")
@@ -80,6 +80,7 @@ struct FactoryResetReplay {
                   let revision = initial["settingsRevision"], let oldChief = initial["threads"]?.arrayValue?.first?["id"] else {
                 throw Failure("Missing initial profile state")
             }
+            moku["hostHarnessPreference"] = .text("claude")
             moku["routingPreset"] = .text(moku["routingPreset"]?.stringValue == "economy" ? "performance" : "economy")
             settings["moku"] = .object(moku)
             let saved = try await model.invoke("app:update-settings", args: [.object(["settings": .object(settings), "expectedSettingsRevision": revision])])
@@ -136,16 +137,31 @@ struct FactoryResetReplay {
                 }) as? NSButton else { throw Failure("Confirmation button missing") }
                 if index == 0 {
                     // Dismiss while still held. Continued pressure must never reopen the entry.
+                    // Opening Settings can populate the installed agent's execution profile.
+                    let beforeCancel = try await model.invoke("state:load")
                     button.performClick(nil)
                     try await Task.sleep(for: .milliseconds(3400))
                     try await mouse(.leftMouseUp, center)
                     let state = try await model.invoke("state:load")
-                    guard window.attachedSheet == nil, state["settings"] == .object(settings),
-                          model.preferences.onboardingCompleted else { throw Failure("Cancel changed data or repeated the hold") }
+                    guard window.attachedSheet == nil else { throw Failure("Continued hold reopened confirmation") }
+                    guard state["settings"] == beforeCancel["settings"],
+                          state["settings"]?["moku"]?["routingPreset"] == moku["routingPreset"],
+                          model.preferences.onboardingCompleted else { throw Failure("Cancel changed the configured profile") }
                     record("Early release, drag cancellation and confirmation cancellation passed")
+                    let part = JSONValue.object(["kind": .text("text"), "text": .text("Keep this task running")])
+                    let request = JSONValue.object(["input": .object(["parts": .array([part])])])
+                    _ = try await model.invoke("moku:submit", args: [request])
+                    let peer = marker.deletingLastPathComponent().appendingPathComponent("home/running-peer")
+                    try await wait("Native peer never received the task") { FileManager.default.fileExists(atPath: peer.path) }
                 } else {
                     try await mouse(.leftMouseUp, center)
-                    try JSONValue.object(["defaults": initial["settings"]!, "oldChief": oldChief]).encodedData().write(to: marker)
+                    let state = try await model.invoke("state:load")
+                    guard let runningThread = state["threads"]?.arrayValue?.first(where: {
+                        $0["moku"]?.boolValue == true && $0["observation"]?["latestExecution"]?["status"]?.stringValue == "running"
+                    })?["id"] else { throw Failure("Expected a running Chief task at confirmation") }
+                    record("Confirmed reset while the native peer held an active task")
+                    try JSONValue.object(["defaults": initial["settings"]!, "oldChief": oldChief, "runningThread": runningThread])
+                        .encodedData().write(to: marker)
                     button.performClick(nil)
                     try await wait("Confirmed reset did not restart") { false }
                 }

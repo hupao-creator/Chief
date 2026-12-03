@@ -67,7 +67,11 @@ ordering 仅在增删或顺序变化时生成。精确 source hash 缓存每条�
 的 JSON 与缓存独立持有。普通 telemetry、lifecycle outcome 或其他 collection
 写入不会重新解码或调用无关应用的 projector。
 
+标签改动按来源 Thread ID 查询 Application 声明的反向索引。同一事务命中同一份 Report 多次，只更新一次修订。新增、改写或完整刷新时从手中的记录取得索引键，并与实际记录哈希配对。启动后的首轮完整刷新涵盖没有绑定和已经失联的来源。
+
 ### 后台能力与生命周期
+
+设置校验如声明了运行时能力，宿主会告知 Runtime 在配置准入门内执行校验。只依赖提交内容的设置项可以在 Chief 正在准入时完成同值保存。
 
 能力 key 包含 ID、APIVersion 和 Phase。宿主只发放定义的 Requires 清单中的能力；snapshot 能力只在纯查询/事务中使用。现有 keys 覆盖 lifecycle、background configuration/sessions/environment、ordinary tasks read/snapshot、semantic tags read/write/snapshot、只读 overview context 和受控 process。
 
@@ -85,6 +89,8 @@ BackgroundAgentDefinition.Create 接收独立 owner、DomainClient、SettingsRea
 
 Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工作并取消 generation，然后等待创建中的工作、participants 和领域操作排空；清历史只在成功停止后执行，保留 settings-retention collections，再创建新一代。
 
+启动失败时，清理携带本次启动的完成通道作为代次身份。宿主在停止锁内核对当前代次，只有匹配时才取消并排空该代。Bootstrap 关闭仍等待初始化结束，Runtime 的历史重置仍持有生命周期锁。
+
 共享后台 runner 的 native Handle 清理失败会保留失败状态；重复 Stop 不能把未确认关闭的资源报告为已排空，也不能允许启动下一代。
 
 后台配置解析与设置保存发生竞争时，runner 在本次批次内重新解析，不增加执行重试次数或进入失败退避。复用相同配置的空闲 session 也需要通过保存版本检查，避免发现期间刚保存的新配置被旧 key 掩盖。已准入批次、追加事件及该批次的重试仍保持原执行配置；后续新批次重新读取继承或独立配置。
@@ -92,6 +98,11 @@ Host.Start 在全部定义冻结后创建一代 participants。Stop 先撤销工
 新批次遇到不属于自己的遗留执行时，先通过原有配置完成清理。冷启动原生 Open 自行结算了旧执行，也不代表新批次已经选好配置；清理后仍重新解析。Interrupt 后仍有后台工作时，必须等待 Close 排空后才能开始新批次。关闭时持久化原生状态产生的 session revision 变化同样只触发重新解析，不消耗业务重试。
 
 批次取消仍保留原生 Handle 的清理、回执与执行身份；真实失败仍按原有次数上限与退避重试。
+
+开发包的[本地诊断](../../platform/diagnostics/README.md)按每次已准入的后台批次尝试记录结果。
+成功保存下次尝试时间后记为 `retry_scheduled`，耗尽尝试并成功结算失败后记为
+`attempts_exhausted`，成功结算已处理的批次记为 `completed`。服务排空、取消或批次被替换时，
+已结束且未结算的尝试记为 `interrupted`；返回错误的尝试沿用通用失败、超时或取消标签。
 
 后台批次与工具读取 lifecycle 历史时，每一页开始前检查调用取消。已进入的单页读取仍由无 context 的 snapshot 能力完成；取消后不再继续读取后续页。
 
@@ -151,6 +162,8 @@ do not acknowledge additional events or silently deliver a metadata-only row.
 - [Git](../../plugins/applications/git/README.md) stores observations for ordinary thread card extensions. It declares no Git thread type and is excluded from user enablement controls.
 
 ## Verification boundary
+
+[PBT-APPLICATION-START-GENERATION](lifecycle_property_test.go) 用参与者替身生成 1–5 次失败启动，再向已启动的后继重放 1–8 次旧代清理。属性核对原参与者收尾、后继接纳能力，以及正常 Stop 等待参与者和已接纳操作的行为。重放直接调用宿主的代次清理入口。
 
 No Application-host fixture producer or Swift-query correctness replay is
 configured in this source tree. [Runtime performance](../../../tools/verification/runtime-performance/README.md)

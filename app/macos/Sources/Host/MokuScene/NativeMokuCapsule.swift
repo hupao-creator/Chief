@@ -4,13 +4,15 @@ import SwiftUI
 /// Point geometry shared by the SwiftUI capsule and its interaction regions.
 /// Coordinates are local to the flipped scene, including a scrolled shell.
 enum NativeMokuCapsuleLayout {
-    static let overviewExpansionAnimation = Animation.smooth(duration: 0.42, extraBounce: 0)
+    static let overviewExpansionDuration: TimeInterval = 0.42
+    static let overviewExpansionAnimation = Animation.smooth(duration: overviewExpansionDuration, extraBounce: 0)
     static let idleSize = CGSize(width: 168, height: 44)
     static let landingScale: CGFloat = 76.0 / 58.0
     /// Shared by the capsule glass, its clip shape and the nested composer
     /// surfaces (including attachment chips, which derive their concentric
     /// radius from this value).
     static let cornerRadius: CGFloat = 29
+    static let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
     static func restingInset(forHeight height: CGFloat) -> CGFloat {
         max(24, min(36, height * 0.05))
@@ -121,57 +123,72 @@ struct NativeMokuCapsuleEyes: Shape {
     }
 }
 
-/// The Bar and expanded conversation share a dark shell.
-/// The compact Bar keeps its warm finish. Reduce Transparency makes the shell opaque.
-struct NativeMokuCapsuleGlass: View {
-    var interactive = true
-    var regular = false
-    var strength = 0.85
-    /// A local preview override; system Reduce Transparency always takes priority.
-    var forceOpaque = false
+enum NativeMokuCapsuleTint {
+    static let colors = [
+        NSColor(srgbRed: 0.075, green: 0.079, blue: 0.090, alpha: 1),
+        NSColor(srgbRed: 0.125, green: 0.130, blue: 0.149, alpha: 1),
+        NSColor(srgbRed: 0.195, green: 0.205, blue: 0.231, alpha: 1)
+    ]
+}
+
+/// The resident Bar and its intervention panel use the same material at their presented size.
+struct NativeMokuCapsuleGlass<Orb: View>: View {
+    let interactive: Bool
+    let strength: Double
+    let forceOpaque: Bool
+    let orbPlacement: (diameter: CGFloat, offset: CGFloat)?
+    let orb: (Namespace.ID, Bool) -> Orb
+    @Namespace private var glass
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
     private var opaque: Bool { systemOpaque || forceOpaque }
 
-    var body: some View {
-        material.environment(\.colorScheme, .dark)
+    init(interactive: Bool = true, strength: Double = 1, forceOpaque: Bool = false,
+         orbPlacement: (diameter: CGFloat, offset: CGFloat)? = nil,
+         @ViewBuilder orb: @escaping (Namespace.ID, Bool) -> Orb = { _, _ in EmptyView() }) {
+        self.interactive = interactive
+        self.strength = strength
+        self.forceOpaque = forceOpaque
+        self.orbPlacement = orbPlacement
+        self.orb = orb
     }
 
-    @ViewBuilder private var material: some View {
-        if opaque {
-            NativeMokuCapsuleFinish(opaque: true)
-        } else {
-            Color.clear
-                // Keep one glass node while the conversation changes the capsule's size and
-                // material. Stacking clear and regular shells duplicates sampling.
-                .glassEffect(regular ? .regular : interactive ? Glass.clear.interactive() : .clear,
-                             in: .rect(cornerRadius: NativeMokuCapsuleLayout.cornerRadius))
-                .overlay { NativeMokuCapsuleFinish(opaque: false, strength: strength).opacity(regular ? 0 : 1) }
-        }
-    }
-}
-
-struct NativeMokuCapsuleFinish: View {
-    let opaque: Bool
-    var strength = 0.85
-    private let shape = RoundedRectangle(cornerRadius: NativeMokuCapsuleLayout.cornerRadius)
-
     var body: some View {
-        if opaque {
-            shape.fill(Color(red: 0.12, green: 0.11, blue: 0.10))
-        } else {
-            shape.fill(LinearGradient(stops: [
-                .init(color: Color.black.opacity(0.99 * strength), location: 0),
-                .init(color: Color(red: 0.04, green: 0.035, blue: 0.03).opacity(0.96 * strength), location: 0.40),
-                .init(color: Color(red: 0.16, green: 0.13, blue: 0.10).opacity(0.70 * strength), location: 0.72),
-                .init(color: Color(red: 0.38, green: 0.33, blue: 0.26).opacity(0.12 * strength), location: 1),
-            ], startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    shape.strokeBorder(LinearGradient(stops: [
-                        .init(color: .white.opacity(0.04 * strength), location: 0),
-                        .init(color: .white.opacity(0.08 * strength), location: 0.55),
-                        .init(color: Color(red: 1, green: 0.92, blue: 0.78).opacity(0.65 * strength), location: 1),
-                    ], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+        let shape = NativeMokuCapsuleLayout.shape
+        GlassEffectContainer(spacing: 14) {
+            ZStack(alignment: .trailing) {
+                Color.clear
+                    .glassEffect(opaque ? .identity : interactive ? .regular.interactive() : .regular, in: shape)
+                    .glassEffectID("chief", in: glass)
+                if let orbPlacement {
+                    orb(glass, opaque)
+                        .frame(width: orbPlacement.diameter, height: orbPlacement.diameter)
+                        .offset(x: orbPlacement.offset)
                 }
+            }
         }
+        // The container composites native glass above its children. Paint the charcoal
+        // on the assembled glass so the compositor cannot wash out the Bar's tint.
+        .overlay {
+            shape.fill(LinearGradient(stops: [
+                .init(color: Color(nsColor: NativeMokuCapsuleTint.colors[0]), location: 0),
+                .init(color: Color(nsColor: NativeMokuCapsuleTint.colors[1]), location: 0.48),
+                .init(color: Color(nsColor: NativeMokuCapsuleTint.colors[2]), location: 1),
+            ], startPoint: .top, endPoint: .bottom))
+            .opacity(opaque ? 1 : 0.97 * strength)
+            .overlay {
+                shape.strokeBorder(LinearGradient(stops: [
+                    .init(color: .clear, location: 0.65),
+                    .init(color: .white.opacity(0.23 * strength), location: 1),
+                ], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+            }
+            .overlay(alignment: .trailing) {
+                if let orbPlacement {
+                    Circle().frame(width: orbPlacement.diameter, height: orbPlacement.diameter)
+                        .offset(x: orbPlacement.offset).blendMode(.destinationOut)
+                }
+            }
+            .compositingGroup()
+        }
+        .environment(\.colorScheme, .dark)
     }
 }

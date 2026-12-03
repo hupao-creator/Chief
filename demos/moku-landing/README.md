@@ -7,8 +7,8 @@
 python3 demos/moku-landing/build.py --open
 ```
 
-已有当前生产 Swift build 可加 `--skip-build`。按 Command-D 打开演示控制，
-Command-1/2/3/4 分别重置、演示成功、失败及归档。
+已有当前生产 Swift build 可加 `--skip-build`。从「演示」菜单打开「演示控制…」，
+或在同一菜单中选择重置、演示成功、演示失败或归档。
 独立 app 路径写入 `.build/moku-landing/app-path.txt`。
 预览不配置自动断言、截图验收或验证报告，也不启动 Runtime 或真实模型。
 
@@ -22,7 +22,7 @@ python3 demos/moku-landing/verify_header.py --tag-states --output .build/tag-sta
 
 The replay reads the empty Inbox message from a window capture, adds an untagged project run and checks that the first card and its folder arrive together. It then assigns the folder’s name as a semantic tag. It clicks the folder and its sole child, then selects six tags with equal and nested member sets. The evidence directory contains the three state screenshots and `tag-states.json`.
 
-## Top-row Tag Space shortcuts
+## Top-row Tag Space input
 
 Build the current Debug package and run the mounted workspace replay in a
 macOS graphical session with an input source that provides both brackets on
@@ -35,8 +35,8 @@ python3 demos/moku-landing/verify_header.py --tag-space-keys --output .build/tag
 
 An isolated catalog presents project folders, a remembered folder tag and
 an initially offscreen Inbox tag. The replay posts window-local AppKit
-key events and checks both directions, both ends, visibility of the selected
-Inbox chip, mounted cards, remembered folder selection, modifier matching,
+bracket key events and checks the selected space stays in place. It activates the mounted
+space controls in both directions, checking the Inbox chip, its cards, the remembered folder selection,
 native field-editor and Settings priority, and single or empty rows.
 `source.json` identifies the revision and `tag-space-keys.json` records the
 key codes and checked steps. Physical input, other input sources and IME
@@ -73,9 +73,7 @@ while a task enters and leaves a wide viewport, as the viewport crosses the
 three-column boundary, when scrolling remains necessary, and when it grows again.
 Those Collection checks set the mounted workspace’s layout size directly so a
 2064×1212pt viewport can be measured on a smaller display.
-With `--keyboard`, the replay scrolls a column with each arrow key and opens the
-focused card with Return. It records both distances and the card identity in
-`overview-keyboard.json`. Optional captures show the isolated workspace.
+With `--keyboard`, the replay focuses a card, posts arrows and Return, and records the unchanged camera offset and route in `overview-keyboard.json`. Optional captures show the isolated workspace.
 
 ### Mark a tag as read
 
@@ -113,7 +111,11 @@ unread task in Chief and one in the top-level stock research tag. Both badges
 start at one. The replay switches between them in Unread, clears the folder’s
 tag, adds a second tag to the research task and checks both tags after its
 version is acknowledged. It also checks a Report covering the Chief task and a
-catalog with no top-row space. The output contains `unread-filter.json`, the empty-state captures and `source.json`.
+catalog with no top-row space. The window replay has a 60-second deadline. After it exits,
+Vision checks both saved empty-state screenshots in a separate process with a 150-second deadline.
+`unread-ocr.json` records the recognized lines, expected titles and elapsed recognition time.
+The runner publishes `unread-filter.json` only after both the window and image assertions pass.
+On an image-check failure, the completed interaction steps remain in `unread-window.json`.
 This uses the production native workspace and fixture snapshots and mutations.
 
 ### Talk execution links
@@ -134,10 +136,20 @@ opens at the top of the 129-point compact shell (111-point viewport).
 An AppKit scroll reveals its last link, which opens the cited run. The top
 and scrolled captures and `notification-overflow.json` record that visit.
 
-The replay clicks the native glass execution capsules in the compact notification and the Chief conversation with AppKit mouse events. It captures each surface before navigating. The message contains labeled and bare links to different runs, a deleted Thread and a malformed URL. The replay checks the destination filter, historical row, loaded content and top scroll position, plus the unavailable page for a missing run. During the one-minute expiry observation the window ignores physical desktop clicks. Pointer input is enabled again before the replay follows the saved link into a Super Thread that cites a newer run. `talk-links.json` identifies the source surface and execution for each visit. The catalog and reading data are fixtures in a private profile.
+The replay clicks the native execution capsules in the compact notification and the Chief conversation with window-addressed AppKit mouse events. The replay window ignores physical desktop clicks. It captures each surface before navigating. The message contains labeled and bare links to different runs, a deleted Thread and a malformed URL. The replay checks the destination filter, historical row, loaded content and top scroll position, plus the unavailable page for a missing run. It observes the one-minute notification expiry and follows the saved link into a Super Thread that cites a newer run. `talk-links.json` identifies the source surface and execution for each visit. The catalog and reading data are fixtures in a private profile.
 
 For a missing run, the replay checks that the history timeline contains no row and
 verifies both the unavailable heading and its explanation in `notification-missing-execution.png`.
+
+The same replay checks web links in the compact notification and both directions
+of the conversation. Its Chinese fixture includes adjacent punctuation, a comma
+in a URL query, a semicolon in a URL path, Markdown and angle-bracket links, two lines of prose, an unsupported
+scheme and a URL in code. It checks the displayed text, web capsule labels and
+targets, drags across capsules to select them, and clicks each with window-addressed AppKit
+events. `message-web-links.json` records the targets received by the replay's
+system-open callback. The replay checks capsule appearance selection and captures
+the matching dark capsules in both conversation bubbles and the compact glass
+variant. It does not launch a browser or load a remote site.
 
 ### Overview Bar swipe at actual size
 
@@ -156,13 +168,13 @@ python3 tools/e2e/build.py --go ./scripts/go.sh --with-app
 python3 demos/moku-landing/verify_conversation.py --output .build/chief-conversation
 ```
 
-Run the same command with `--send-refresh` and a fresh output directory to exercise delayed sends. The replay holds its private Runtime during Return and during a compact send followed immediately by a right-click. The window checks outgoing accessibility rows with admission held, after receipt, and after the loopback peer releases Talk. A temporarily unavailable staged file exercises draft restoration and an explicit retry. The replay measures the vertical offset between the native face and the attachment button while running, with the rejection visible and after the compact retry finishes. Their centers must agree within one point. After Escape the replay waits for the folded Compose button to settle under the pointer, then opens it with one click. The window measures bottom following as the first user bubble appears, then scrolls back and compares the reading offset across the delayed replies. The replay checks that the typing bubble appears at the left edge below the messages after the Chief run starts, follows the bottom, and disappears on completion while the earlier reading position holds. `conversation-typing.mp4` and `conversation-typing.png` show the running window, and `conversation-typing-finished.png` shows the final reply. The final public page checks the persisted row count, text, attachment names and identities.
+Run the same command with `--send-refresh` and a fresh output directory to exercise delayed sends. The replay holds its private Runtime during a Send click and during a compact send followed immediately by a right-click. The window checks outgoing accessibility rows with admission held, after receipt, and after the loopback peer releases Talk. A temporarily unavailable staged file exercises draft restoration and an explicit retry. The replay measures the vertical offset between the native face and the attachment button while running, with the rejection visible and after the compact retry finishes. Their centers must agree within one point. After closing the composer the replay waits for the folded Compose button to settle under the pointer, then opens it with one click. The window measures bottom following as the first user bubble appears, then scrolls back and compares the reading offset across the delayed replies. The replay checks that the typing bubble appears at the left edge below the messages after the Chief run starts, follows the bottom, and disappears on completion while the earlier reading position holds. `conversation-typing.mp4` and `conversation-typing.png` show the running window, and `conversation-typing-finished.png` shows the final reply. The final public page checks the persisted row count, text, attachment names and identities.
 
-The first native visit of the layout and restart replay checks previously submitted messages and keyboard focus, types a Chinese message that wraps in the mounted editor, stages a PNG from disk and sends with Return. It observes the accepted text and filename, two consecutive Talk replies, and the unsent draft after closing and reopening. A second App and Runtime process reopen the same profile. Both visits compare ordered accessibility labels, individual dates and public content reads. Window screenshots show the resting bubbles and the transcript during a held left swipe in dark and light appearances. The replay checks the reading position and inspects the right edge for individual times. Escape dismisses the panel with its draft intact.
+The first native visit of the layout and restart replay checks previously submitted messages and keyboard focus, types a Chinese message that wraps in the mounted editor, stages a PNG from disk and clicks Send. It observes the accepted text and filename, two consecutive Talk replies, and the unsent draft after closing and reopening. A second App and Runtime process reopen the same profile. Both visits compare ordered accessibility labels, individual dates and public content reads. Window screenshots show the resting bubbles and the transcript during a held left swipe in dark and light appearances. The replay checks the reading position and inspects the right edge for individual times. Closing the panel keeps its draft intact.
 
-The replay uses a 1100×800-point window and the application minimum of 860×600. Before sending, it measures the space above the date and below the last bubble in a two-message conversation at both sizes. Each visit then measures a longer exchange with one-line and four-line drafts in both windows. In the smaller window it scrolls the messages above the draft. The send and restart JSON receipts record the window margins, panel, list and editor heights, the attachment bubble’s height and the gaps for both a speaker change and consecutive replies. The `conversation-small-*.png` captures show the compact window with each draft. Text recognition checks that the latest reply and the draft’s last line are both visible in the four-line capture.
+The replay uses a 1100×800-point window and the application minimum of 860×600. Before sending, it measures the space above the date and below the last bubble in a short exchange with a started-task receipt at both sizes. Each visit then measures a longer exchange with one-line and four-line drafts in both windows. In the smaller window it scrolls the messages above the draft. The send and restart JSON receipts record the window margins, panel, list and editor heights, the attachment bubble’s height and the gaps for both a speaker change and consecutive replies. The `conversation-small-*.png` captures show the compact window with each draft. Text recognition checks that the latest reply and the draft’s last line are both visible in the four-line capture.
 
-The Bar swipe scenario also opens cached conversation pages in the production Dock. It crosses midnight and a 15-minute gap, captures the three centered date headings in `conversation-periods.png` and clicks both page controls. On the longer page it scrolls up, holds a left swipe and checks that the transcript stays in place and the right edge shows no individual times. The vertical reading position must hold both through the gesture and when the window becomes shorter. These replays use window-addressed AppKit events. Physical trackpad hardware and a remote model service have separate evidence boundaries.
+The Bar swipe scenario also opens cached conversation pages in the production Dock. It crosses midnight and a 15-minute gap, captures the three centered date headings in `conversation-periods.png` and clicks both page controls. Inspect that capture for a continuous surface at the top of the composer and visible space below the final message. On the longer page it scrolls up, holds a left swipe and checks that the transcript stays in place and the right edge shows no individual times. The vertical reading position must hold both through the gesture and when the window becomes shorter. These replays use window-addressed AppKit events. Physical trackpad hardware and a remote model service have separate evidence boundaries.
 
 Use `--status-only` in place of `--bar-swipe` to run the mixed catalog scenario
 independently. It mounts the [production Overview](../../app/macos/Sources/Host/Overview/README.md)
@@ -230,13 +242,34 @@ python3 demos/moku-landing/verify_header.py --completed-card --output .build/com
 ### Chief Bar opening
 
 ```sh
-xcrun swift build --package-path app/macos
 python3 demos/moku-landing/verify_header.py --conversation-opening --output .build/chief-bar-opening
+python3 demos/moku-landing/verify_header.py --conversation-opening --linked-page --system-accessibility --output .build/chief-bar-opening-ax
+```
+
+The [headless history replay](verify_history_preparation.py) drives the production
+latest-page reader in a private profile and a window that stays off screen.
+It compares subscription, native scroller and commit identities after unrelated
+events, repeated layout requests, identical pages and identical draft text.
+A same-ID correction must recommit. Pressing during a held refresh must keep the
+subscription and wait for the ready page. A press after a resize and a multiline
+draft edit must admit a fresh visit and reach the end in the smaller viewport.
+The fixture supplies eligibility and calls the scene's open operation directly.
+The [idle preparation measurements](evidence/conversation-opening/history-preparation.md) separate the fixed wait, page read and decode, and native fit for three history lengths. The window-addressed replay checks actual input and reveal.
+
+```sh
+python3 demos/moku-landing/verify_history_preparation.py --output .build/history-preparation
 ```
 
 The replay right-clicks the production Chief Bar. It checks the first visit
 with cached history, reopening after the first nonempty page arrives late,
 and opening history from the expanded compact editor.
+The fixture seeds its private profile before Overview appears. Before the
+first press it inspects the fitted native scroller, the window responder,
+hit testing and accessibility. The first visit must use that scroller and its
+original layout commit. A corrected last message with the same ID must earn
+a new commit while the window stays visible and a second window holds
+focus. An early Control-click after shrinking the window and wrapping
+the draft must open the corrected page at the end.
 The last bubble is longer than the viewport. The replay measures the native
 clip against the document bottom and saves its window-relative bounds with
 each capture. Vision checks the final line against those bounds after recording,
@@ -246,20 +279,28 @@ and shrinking the window must also preserve that offset.
 Scrolling to the beginning must reveal the first message. The earlier and newer
 page controls must reach the preceding page and return to the newest reply.
 
+`--system-accessibility` starts a read-only client from a shell with macOS
+Accessibility access. It verifies the replay process identity before reading
+its windows. The folded Bar must appear without any conversation elements.
+After scrolling to the first message, the client must find the conversation,
+its messages and the earlier-page button. `ax-folded.json` and `ax-reading.json`
+record the system roles. An in-process query alone can omit SwiftUI elements
+on a Mac with no accessibility client attached.
+
 `conversation-opening.mp4` records the opening and outside-click dismissal.
 The compact-editor visit includes a two-second reading pause before dismissal.
 Inspect consecutive frames for both eyes staying inside the bottom row as they
 blink and travel between the center and editor seats. The replay also interrupts an opening with an outside click and right-clicks again
 as soon as the editor finishes folding. Check intermediate eye positions and a clear composer on
-each visit. The reopened viewport must show the final line.
+each visit. A second reversal clicks the Bar while the old editor is still retiring and verifies that the fitted reader stays mounted. Repeating that action partway up the page must mount a fresh reader. All reopened viewports must show the final line.
 `source.json` binds the run to the source and `conversation-opening.json`
 records the scroll measurements. The fixture uses cached pages and delivers
 deterministic revisions through the client event stream. The event and
 recording checks cover the mounted workspace on macOS.
 
-For the opening measurements, use a fresh output directory for each run.
-The runner builds the current Release modules with testable imports under the
-shared performance and desktop leases before linking the collector.
+Use a fresh output directory for each run. Both opening scenarios build the
+current Release modules with testable imports under the shared performance
+and desktop leases before linking the replay.
 
 ```sh
 python3 demos/moku-landing/verify_header.py --conversation-performance --output .build/bar-timings
@@ -268,6 +309,14 @@ python3 demos/moku-landing/verify_header.py --conversation-performance --profile
 
 Each run opens a full cached page five times from the collapsed Bar in one
 isolated workspace. ScreenCaptureKit timestamps the displayed window frames.
+Before the first press, `never-opened-idle.json` records process CPU seconds
+and physical footprint from catalog installation through seven idle seconds.
+`before-press.json` records whether a fitted native scroller was mounted
+before each visit and whether the open panel uses that instance. These
+samples cover the replay process on this Mac.
+The [idle history measurements](evidence/conversation-opening/idle-layout.md)
+pair these samples with the same-reader checks, per-press displayed response
+and final-line times.
 The clock starts just before posting the right mouse-down event. The collector compares
 each frame with the resting Bar and the final line of the settled reply, which
 Vision locates after capture. It records the longest visible pause in the
@@ -317,3 +366,5 @@ transfer and reversal. It tracks the red badge and glass edge as the capsule mov
 CJK text width and checks truncation of a longer title. The captured
 intervals bound the observed transition without measuring hardware
 refresh rate. This option can run alongside `--header-glass` in one command.
+
+Run `python3 demos/moku-landing/verify_conversation.py --failure-resend --output .build/e2e/failure-resend` after building the production artifacts with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`. The private loopback peer fails two Chief turns. The mounted window clicks Resend in the compact Bar and conversation, checks that the button sits to the right of the reason at regular and minimum window sizes, captures both surfaces, then checks the successful Talk, restart, redaction and duplicate rejection.

@@ -27,11 +27,10 @@ func (h *Host) Start(ctx context.Context, start plugin.RuntimeStartContext) (err
 	h.stopping = false
 	h.participants = nil
 	h.mu.Unlock()
-	var finish sync.Once
 	defer func() {
-		finish.Do(func() { close(done) })
+		close(done)
 		if err != nil {
-			_ = h.Stop(context.Background())
+			_ = h.stop(context.Background(), done)
 		}
 	}()
 	for _, id := range sortedKeys(h.agents) {
@@ -182,9 +181,18 @@ func (h *Host) startScopeAgents(ctx context.Context, start plugin.RuntimeStartCo
 	return errors.Join(failures...)
 }
 func (h *Host) Stop(ctx context.Context) error {
+	return h.stop(ctx, nil)
+}
+
+func (h *Host) stop(ctx context.Context, generation <-chan struct{}) error {
 	h.stopMu.Lock()
 	defer h.stopMu.Unlock()
 	h.mu.Lock()
+	// A concurrent Stop may have drained this failed Start and allowed a restart.
+	if generation != nil && h.startDone != generation {
+		h.mu.Unlock()
+		return nil
+	}
 	h.stopping = true
 	if h.generationCancel != nil {
 		h.generationCancel()

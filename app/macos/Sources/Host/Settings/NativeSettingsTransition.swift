@@ -10,7 +10,7 @@ extension EnvironmentValues {
 struct NativeSettingsTransition: ViewModifier {
     let state: NativeMokuSceneState
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var generation = 0
     @State private var preparation: Task<Void, Never>?
 
@@ -22,11 +22,11 @@ struct NativeSettingsTransition: ViewModifier {
                 settle()
             }
             .onChange(of: state.settingsTransitionRequest) { _, _ in
-                if !state.settingsOpen || reduceMotion || scenePhase != .active { settle() }
+                if !state.settingsOpen || scenePhase != .active || reducesMotion { settle() }
                 else { animate() }
             }
+            .onChange(of: reducesMotion) { _, reduced in if reduced { settle() } }
             .onChange(of: scenePhase) { _, phase in if phase != .active { settle() } }
-            .onChange(of: reduceMotion) { _, reduced in if reduced { settle() } }
             .onDisappear {
                 settle()
                 state.settingsSettle = nil
@@ -36,10 +36,13 @@ struct NativeSettingsTransition: ViewModifier {
     private func settle() {
         preparation?.cancel(); preparation = nil
         generation += 1
+        state.settingsReveal?.stop()
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             state.settingsExpanded = state.settingsOpen && !state.settingsClosing
+            state.settingsFitted = state.settingsExpanded
+            state.settingsReveal?.page?.settle(expanded: state.settingsExpanded)
             state.finishSettingsTransition()
         }
     }
@@ -54,11 +57,12 @@ struct NativeSettingsTransition: ViewModifier {
             do { try await Task.sleep(for: .seconds(2.0 / 60)) } catch { return }
             guard generation == token else { return }
             preparation = nil
-            withAnimation(.smooth(duration: 0.42, extraBounce: 0), completionCriteria: .removed) {
+            withTransaction(Transaction(animation: nil)) {
                 state.settingsExpanded = !state.settingsClosing
-            } completion: {
-                guard generation == token else { return }
-                state.finishSettingsTransition()
+                if state.settingsExpanded { state.settingsFitted = true }
+                // An immediately cancelled open may never have fitted a page.
+                // Standalone scene fixtures also have no native Dock to report.
+                if !state.settingsFitted || state.settingsReveal == nil { state.finishSettingsTransition() }
             }
         }
     }

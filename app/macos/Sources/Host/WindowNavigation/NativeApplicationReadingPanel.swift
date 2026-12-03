@@ -4,13 +4,13 @@ import ChiefPluginUI
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var nativeApplicationReadingPanel = false
+    @Entry public var nativeApplicationReadingPanel = false
     @Entry var nativeApplicationOpenLinkCard: ((URL) -> Void)?
     @Entry var nativeApplicationCloseLinkCard: (() -> Bool)?
-    @Entry var nativeReportExecutionInputChanged: ((ApplicationExecutionRef?, Bool, (() -> Void)?) -> Void)?
+    @Entry public var nativeReportExecutionInputChanged: ((ApplicationExecutionRef?, Bool) -> Void)?
 }
 
-struct NativeApplicationReadingPanel: ViewModifier {
+public struct NativeApplicationReadingPanel: ViewModifier {
     let enabled: Bool
     var suppressed = false
     var returnsToCollection = false
@@ -18,14 +18,23 @@ struct NativeApplicationReadingPanel: ViewModifier {
     let onClose: () -> Void
     @Environment(\.locale) private var locale
 
-    func body(content: Content) -> some View {
+    public init(enabled: Bool, suppressed: Bool = false, returnsToCollection: Bool = false,
+                dismissToOverview: (() -> Void)? = nil, onClose: @escaping () -> Void) {
+        self.enabled = enabled
+        self.suppressed = suppressed
+        self.returnsToCollection = returnsToCollection
+        self.dismissToOverview = dismissToOverview
+        self.onClose = onClose
+    }
+
+    public func body(content: Content) -> some View {
         if enabled {
             let chinese = locale.language.languageCode?.identifier == "zh"
             let isBack = dismissToOverview == nil && returnsToCollection
             let label = dismissToOverview != nil ? (chinese ? "返回俯瞰" : "Back to overview")
                 : returnsToCollection ? (chinese ? "返回 Super Thread 合集" : "Back to Super Thread Collection")
                 : (chinese ? "关闭 Super Thread" : "Close Super Thread")
-            NativeReportLinkWorkspace(suppressed: suppressed, onClose: onClose) {
+            NativeReportLinkWorkspace(suppressed: suppressed) {
                 content
                     .nativeReadingPanelClose(label: label, identifier: isBack ? "reading-panel-back" : "reading-panel-close",
                         overlaysContent: true, isBack: isBack, onClose: dismissToOverview ?? onClose)
@@ -38,7 +47,6 @@ struct NativeApplicationReadingPanel: ViewModifier {
 
 private struct NativeReportLinkWorkspace<Content: View>: View {
     let suppressed: Bool
-    let onClose: () -> Void
     @ViewBuilder var content: Content
     @State private var auxiliaryBack: NativeReadingAuxiliaryBackAction?
     @State private var requestID = UUID()
@@ -136,7 +144,7 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
             NativeExecutionDockRegion(placement: executionPlacement,
                 active: executionInput != nil && !suppressed,
                 threadID: executionInput?.reference.thread.threadID,
-                onSettled: { inputChanged?(executionInput?.reference, executionInput?.ready == true, returnFromExecution) })
+                onSettled: { inputChanged?(executionInput?.reference, executionInput?.ready == true) })
                 .destinationFrame(executionInput?.frame)
                 .allowsHitTesting(false)
         }
@@ -145,22 +153,17 @@ private struct NativeReportLinkWorkspace<Content: View>: View {
             executionInput = next
             // A ready-to-ready handoff at the same seat publishes its new owner
             // together with the native marker. Withdrawing input here folds the Dock.
-            if !sameReadyColumn { inputChanged?(next?.reference, false, returnFromExecution) }
+            if !sameReadyColumn { inputChanged?(next?.reference, false) }
+        }
+        .nativeVimCommands(.source, active: !suppressed && returning == nil) { command in
+            guard case .back = command, let auxiliaryBack else { return false }
+            auxiliaryBack.perform()
+            return true
         }
         .onPreferenceChange(NativeReadingAuxiliaryBackKey.self) { auxiliaryBack = $0 }
         .onChange(of: suppressed) { _, hidden in
             if hidden { sidecards.updateLayout(ready: false, suppressed: true, retainingForReturn: returning != nil) }
         }
-        .onDisappear { sidecards.cancel(); auxiliaryBack = nil; inputChanged?(nil, false, nil) }
-        .nativeReadingEscape(perform: suppressed || returning != nil ? nil : {
-            if sidecards.active == .browser || sidecards.pending == .browser { sidecards.close() }
-            else if let auxiliaryBack { auxiliaryBack.perform() }
-            else { onClose() }
-        })
-    }
-
-    private func returnFromExecution() {
-        if let auxiliaryBack { auxiliaryBack.perform() }
-        else { sidecards.close() }
+        .onDisappear { sidecards.cancel(); auxiliaryBack = nil; inputChanged?(nil, false) }
     }
 }

@@ -1,13 +1,14 @@
 # Application icon source
 
-[Chief's logo](../../../design/chief-logo.webp) is the shared 1024 × 1024
-artwork for the repository README and the packaged Mac app. The generated
-illustration shows a black skillet tossing symbols for Codex, Pi and Claude
-Code, with warm gray motion marks on an ivory tile. The agent marks identify
-their respective products. Padding outside the tile is transparent.
+The packaged Mac app uses the [Liquid Glass icon artwork](../../../design/chief-app-icon.png),
+a 1254 × 1254 PNG generated with OpenAI ImageGen from
+[Chief's illustrated logo](../../../design/chief-logo.webp). It shows the black
+skillet tossing symbols for Codex, Pi and Claude Code on a warm glass tile.
+The agent marks identify their respective products. The README uses the
+1024 × 1024 illustrated logo.
 
 The [Overview idle illustration](../Sources/Shared/PluginUI/Resources/ChiefOverviewIdle.png)
-was generated with OpenAI ImageGen using the Chief logo above as its image reference.
+was generated with OpenAI ImageGen using the illustrated logo as its image reference.
 The three agents rest inside the skillet. A warm ivory outline separates the
 dark pan from dark window backgrounds. The cropped 624 × 272 RGBA PNG supplies
 the artwork for the Running and Completed filters’ empty states.
@@ -20,7 +21,7 @@ composes and animates those layers at the view's display scale. Workspace
 startup draws the bowl and handle from the Overview idle illustration. Its rim
 separates the tossing and sleeping agents during admission.
 
-[`generate-app-icon.swift`](generate-app-icon.swift) resizes this artwork with
+[`generate-app-icon.swift`](generate-app-icon.swift) resizes the Liquid Glass PNG with
 ImageIO and packages the representations with the macOS `iconutil` tool.
 
 From the repository root, regenerate with the macOS command-line tools:
@@ -29,15 +30,16 @@ From the repository root, regenerate with the macOS command-line tools:
 mkdir -p .build/app-icon
 xcrun swiftc -module-cache-path .build/app-icon/ModuleCache \
   app/macos/build/generate-app-icon.swift -o .build/app-icon/generate
-.build/app-icon/generate design/chief-logo.webp app/macos/build/AppIcon.icns
+.build/app-icon/generate design/chief-app-icon.png app/macos/build/AppIcon.icns
 ```
 
 The iconset includes 16, 32, 128, 256 and 512 point images at 1× and 2×. PNG
 encoding can vary across macOS toolchains; compare decoded pixels when checking
-reproducibility across versions. Development, production and alpha packaging copy
+reproducibility across versions. Development, demo, production and alpha packaging copy
 this same `AppIcon.icns` to `Contents/Resources/AppIcon.icns`, referenced by
-`CFBundleIconFile=AppIcon`. Regeneration changes the source asset; rebuild and
-package the application to use it in a new bundle.
+`CFBundleIconFile=AppIcon`. Alpha packaging copies the bundled icon to
+`.VolumeIcon.icns` at the HFS+ volume root, sets its custom-icon flag and applies
+the same artwork to the local DMG file through AppKit.
 
 To inspect the encoded representations without launching or replacing an app:
 

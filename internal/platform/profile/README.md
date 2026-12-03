@@ -90,3 +90,7 @@ Within a Chief-managed Codex thread or session home, reset can erase the plugin
 catalog clone at `.tmp/plugins`. Only a real `.git` directory at that exact
 location qualifies. A linked checkout there, a catalog with a Git worktree
 registry, or another checkout anywhere within a selected tree stops preflight.
+
+Inside a draft preview tree, reset recognizes the writer's atomic
+`.<UUID>.tmp` residue as its own and removes it with the selected preview files;
+any other entry still stops preflight.

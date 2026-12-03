@@ -21,6 +21,8 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     let hostDirectory = try JSONDecoder().decode(RuntimeHostDirectory.self, from: Data(
         #"{"reference":{"hostID":"fixture-host","path":"/fixture/Old directory"},"entries":[]}"#.utf8))
     let storage = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    try await replayComposerDurability(in: storage)
+    try await replayComposerTextLimits(in: storage)
     let folder = storage.appendingPathComponent("Project 空", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let files = ["one.txt", "two.txt"].map { storage.appendingPathComponent($0) }
@@ -152,8 +154,8 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         let deadline = ContinuousClock.now + .seconds(2)
         while stops == 1 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try require(stops == 2 && sent.isEmpty, "Clicking the shared seat did not stop Chief (count \(stops))")
-        editor.keyDown(with: key("\r", code: 36, modifiers: .command, panel: panel))
-        try require(editor.string.hasSuffix("\n") && stops == 2 && sent.isEmpty, "Command-Return did not insert a newline")
+        editor.keyDown(with: key("\r", code: 36, panel: panel))
+        try require(editor.string.hasSuffix("\n") && stops == 2 && sent.isEmpty, "Return did not insert a newline")
         editor.selectAll(nil)
         editor.insertText("Follow up", replacementRange: editor.selectedRange())
         try checkSeat(try await action("moku-send", label: "Send", enabled: true))
@@ -180,8 +182,8 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     try await Task.sleep(for: .milliseconds(500))
     try require(editor.string == "@" && draft.text == "@" && catalogLoads == 0 && scene.dockMentionHitRect == nil
         && !hasCompletion(content), "\(surface) did not treat typed @ as ordinary text")
-    editor.keyDown(with: key("\r", code: 36, panel: panel))
-    try require(sent == [textInput("@")], "\(surface) did not send a bare @ on Return")
+    try await pressReplaySend(in: panel)
+    try require(sent == [textInput("@")], "\(surface) did not send a bare @ through Send")
 
     scene.setInputOpen(true)
     let reopenedEditor = try await focusEditor()
@@ -195,23 +197,23 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     reopenedEditor.setSelectedRange(NSRange(location: 1, length: 5))
     reopenedEditor.insertText("team", replacementRange: reopenedEditor.selectedRange())
     try require(draft.text == "@team@example.com" && draft.directories.isEmpty, "\(surface) changed pasted or edited @ text")
-    reopenedEditor.keyDown(with: key("\r", code: 36, panel: panel))
-    try require(sent == [textInput("@"), textInput("@team@example.com")], "\(surface) did not send literal @ text on Return")
+    try await pressReplaySend(in: panel)
+    try require(sent == [textInput("@"), textInput("@team@example.com")], "\(surface) did not send literal @ text through Send")
     try require(draft.text.isEmpty, "\(surface) did not consume its submitted draft")
 
     scene.setInputOpen(true)
     let plainEditor = try await focusEditor()
     plainEditor.insertText("ordinary request", replacementRange: plainEditor.selectedRange())
-    plainEditor.keyDown(with: key("\r", code: 36, panel: panel))
+    try await pressReplaySend(in: panel)
     try require(sent == [textInput("@"), textInput("@team@example.com"), textInput("ordinary request")],
         "\(surface) did not send ordinary text")
     scene.setInputOpen(true)
-    let pickerEditor = try await focusEditor()
+    _ = try await focusEditor()
     func pick(_ urls: [URL]) async throws {
         selection = urls
         let previous = pickerVisits
-        // The capsule can still be travelling after Return or a chip-strip resize.
-        // Deliver the window-local click after its 420ms transition settles.
+        // The capsule can still be travelling after sending or a chip-strip resize.
+        // Deliver the window-local click after its Overview fold settles.
         try await Task.sleep(for: .milliseconds(500))
         let editor = try await focusEditor()
         let deadline = ContinuousClock.now + .seconds(4)
@@ -234,7 +236,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     try require(draft.directories.map(\.path) == [JSONText(folder.path)] && draft.attachments.isEmpty
         && draft.canSubmit && staged.isEmpty, "Cancel changed the folder-only draft")
     if verifyActions { _ = try await action("moku-send", label: "Send", enabled: true) }
-    pickerEditor.keyDown(with: key("\r", code: 36, panel: panel))
+    try await pressReplaySend(in: panel)
     try require(sent.last == .object(["parts": .array([mention])]), "Folder-only submission lost its path")
     scene.setInputOpen(true)
     if verifyActions {
@@ -251,15 +253,15 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         try require(!scene.inputOpen && !scene.inputLeaving, "File-only send did not fold the editor")
         try await press("moku-open-input")
         _ = try await action("moku-stop", label: "Stop Chief", enabled: true)
-        print("Passed file-only AXPress, folder-only Return and reopening the empty running editor through AXPress.")
+        print("Passed file-only AXPress, folder-only Send and reopening the empty running editor through AXPress.")
         staged = []
     }
-    let mixedEditor = try await focusEditor()
+    _ = try await focusEditor()
     try await pick([files[0], folder, files[1]])
     try await pick([folder])
     try require(staged == files && draft.attachments.count == 2 && draft.directories.count == 1,
         "Mixed selection did not stage both files and reference the folder once")
-    mixedEditor.keyDown(with: key("\r", code: 36, panel: panel))
+    try await pressReplaySend(in: panel)
     try require(sent.last == .object(["parts": .array([mention] + fileParts)])
         && draft.attachments.isEmpty && draft.directories.isEmpty, "Mixed submission or draft consumption failed")
     print("Passed \(surface): attachment plus, cancel, folder-only and mixed submissions.")

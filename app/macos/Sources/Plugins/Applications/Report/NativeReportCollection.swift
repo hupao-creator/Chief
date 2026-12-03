@@ -207,6 +207,9 @@ struct NativeReportCollection: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 22))
+        .nativeNumberTarget(.overview, id: panelOwner, title: applicationText(locale, "Super Thread 合集", "Super Thread collection"), available: {
+            active && !showingMembers && memberPresentation != nil
+        }, open: toggleMembers)
         .onChange(of: props.map(\.entry)) { _, _ in refreshMembers() }
         .onChange(of: locale) { _, _ in refreshMembers() }
         .onChange(of: showingMembers) { _, value in

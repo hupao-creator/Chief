@@ -11,44 +11,41 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/core/store"
-	"github.com/hupao-creator/Chief/internal/services/directorytag"
 )
 
 func (c tagsReadCapability) CaptureStatusbar(ctx context.Context) (plugin.TagStatusbar, error) {
 	if err := ctx.Err(); err != nil {
 		return plugin.TagStatusbar{}, err
 	}
-	return captureTagStatusbar(c.runtime.config.Store.Snapshot(), c.scopeID())
+	return c.runtime.captureTagStatusbar(c.runtime.config.Store.Snapshot(), c.scopeID())
 }
 
-func captureTagStatusbar(snapshot store.Snapshot, scope string) (plugin.TagStatusbar, error) {
+func (r *Runtime) captureTagStatusbar(snapshot store.Snapshot, scope string) (plugin.TagStatusbar, error) {
 	status := plugin.TagStatusbar{Pool: scope, Capacity: maxScopeTags, Tags: []plugin.TagStatusDefinition{}, Threads: []plugin.TagStatusThread{}, Assignments: []plugin.TagStatusAssignment{}, UnassignedThreadIDs: []string{}}
-	pool, _, err := readTags(snapshot, scope)
+	pool, redirects, err := readTags(snapshot, scope)
 	if err != nil {
 		return status, err
 	}
-	byName := map[string]string{}
+	status.OccupiedSlots = occupiedTagSlots(pool)
 	for _, tag := range pool {
 		status.Tags = append(status.Tags, plugin.TagStatusDefinition{ID: tag.ID, Name: tag.Name, Emoji: tag.Emoji})
-		byName[tagKey(tag.Name)] = tag.ID
 	}
-	threads, err := readThreads(snapshot)
+	threads, err := r.tagThreads.selectRows(snapshot, scope)
 	if err != nil {
 		return status, err
 	}
 	for _, thread := range threads {
-		if thread.Moku || thread.MokuHistory || archived(&thread) || directorytag.Scope(thread.Cwd) != scope {
+		if thread.Archived {
 			continue
 		}
 		status.Threads = append(status.Threads, plugin.TagStatusThread{ID: thread.ID, Title: thread.Title})
-		assigned := false
 		for _, name := range thread.Tags {
-			if id, ok := byName[tagKey(name)]; ok {
-				status.Assignments = append(status.Assignments, plugin.TagStatusAssignment{ThreadID: thread.ID, TagID: id})
-				assigned = true
+			if tag, ok := lookupTag(pool, redirects, name); ok {
+				status.Assignments = append(status.Assignments, plugin.TagStatusAssignment{ThreadID: thread.ID, TagID: tag.ID})
 			}
 		}
-		if !assigned {
+		// A retained, unresolved membership is not new classification work.
+		if len(thread.Tags) == 0 {
 			status.UnassignedThreadIDs = append(status.UnassignedThreadIDs, thread.ID)
 		}
 	}
@@ -69,7 +66,7 @@ func captureTagStatusbar(snapshot store.Snapshot, scope string) (plugin.TagStatu
 
 func (c tagsWriteCapability) Mutate(ctx context.Context, mutation plugin.TagMutation, options plugin.BackgroundWriteOptions) (json.RawMessage, error) {
 	return c.execute(ctx, options, func(tx *store.Tx) (any, error) {
-		status, err := captureTagStatusbar(tx.Snapshot(), c.scopeID())
+		status, err := c.runtime.captureTagStatusbar(tx.Snapshot(), c.scopeID())
 		if err != nil {
 			return nil, err
 		}
@@ -118,7 +115,7 @@ func (c tagsWriteCapability) Mutate(ctx context.Context, mutation plugin.TagMuta
 		if _, err := c.apply(tx, operation); err != nil {
 			return nil, err
 		}
-		status, err = captureTagStatusbar(tx.Snapshot(), c.scopeID())
+		status, err = c.runtime.captureTagStatusbar(tx.Snapshot(), c.scopeID())
 		return plugin.TagMutationResult{Status: "applied", Statusbar: status}, err
 	})
 }

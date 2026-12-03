@@ -16,47 +16,59 @@ import SwiftUI
     private var rejected: QueryKey?
     private var activeKey: QueryKey?
     private var activeIndex = 0
+    public private(set) var completionVisit = 0
     @ObservationIgnored private var loadRevision = 0
     @ObservationIgnored private var ranking: (query: String, values: [NativeComposerDirectory])?
 
     public enum Status: Sendable { case loading, ready, error }
     public init() {}
 
-    public var isOpen: Bool { enabled && editor.focused && !editor.composing && query != nil && dismissed != key }
+    public var wantsCandidates: Bool { editor.focused && !editor.composing && dismissed != key && query != nil }
+    public var isOpen: Bool { enabled && wantsCandidates }
     public var limitRejected: Bool { rejected == key }
-    public var matches: [NativeComposerDirectory] { limitRejected ? [] : Array(ranked.prefix(50)) }
-    public var hasMore: Bool { !limitRejected && ranked.count > 50 }
+    public var matches: [NativeComposerDirectory] { status == .ready && !limitRejected ? Array(ranked.prefix(50)) : [] }
+    public var hasMore: Bool { status == .ready && !limitRejected && ranked.count > 50 }
     public var index: Int { min(activeKey == key ? activeIndex : 0, max(0, matches.count - 1)) }
 
-    /// Reopening the input reloads the catalog; a late response from an older
-    /// opening cannot replace a newer request or reopen a closed menu.
+    /// Load once per active completion, refine locally while typing, and invalidate
+    /// an outstanding request when focus, selection or the input route changes.
     public func load(enabled: Bool, using loader: (() async throws -> [NativeComposerDirectory])?) async {
         loadRevision &+= 1
-        let revision = loadRevision
+        let revision = loadRevision, visit = completionVisit
         self.enabled = enabled && loader != nil
-        guard self.enabled, let loader else { selectionRequest = nil; return }
         status = .loading
+        directories = []
+        ranking = nil
+        guard self.enabled else { selectionRequest = nil; return }
+        guard wantsCandidates, let loader else { return }
         do {
             let values = try await loader()
-            guard !Task.isCancelled, self.enabled, revision == loadRevision else { return }
+            guard !Task.isCancelled, self.isOpen, revision == loadRevision, visit == completionVisit else { return }
             var seen = Set<JSONText>()
             directories = values.filter { seen.insert($0.path).inserted }
             ranking = nil
             status = .ready
         } catch {
-            guard !Task.isCancelled, self.enabled, revision == loadRevision else { return }
+            guard !Task.isCancelled, self.isOpen, revision == loadRevision, visit == completionVisit else { return }
             status = .error
         }
     }
 
     public func update(_ state: NativeComposerEditorState) {
+        let wasOpen = wantsCandidates
         let wasFocused = editor.focused
         let oldKey = key
         if let request = selectionRequest, !state.composing,
            state.text == editor.text, state.selection == request.range { selectionRequest = nil }
+        guard editor != state else { return }
         editor = state
+        query = state.focused && !state.composing ? nativeMokuMentionQuery(state.text, selection: state.selection) : nil
         if oldKey != key || (!wasFocused && state.focused) {
             dismissed = nil; rejected = nil
+        }
+        if !wasOpen && wantsCandidates {
+            completionVisit &+= 1
+            status = .loading
         }
     }
 
@@ -88,23 +100,23 @@ import SwiftUI
     }
 
     public func choose(_ directory: NativeComposerDirectory, draft: NativeComposerDraft) {
-        guard enabled, !editor.composing, !draft.isDisposed, draft.text == editor.text, let query else { return }
+        guard isOpen, status == .ready, !draft.isDisposed, draft.text.utf16.elementsEqual(editor.text.utf16), let query else { return }
         let source = editor.text as NSString
         guard NSMaxRange(query.range) <= source.length else { return }
         let previousKey = key
-        guard draft.insertDirectory(directory) else {
+        let replacement = source.replacingCharacters(in: query.range, with: "")
+        guard draft.replaceDirectoryMention(directory, withText: replacement) else {
             rejected = key
             return
         }
-        draft.text = source.replacingCharacters(in: query.range, with: "")
         let selection = NSRange(location: query.range.location, length: 0)
-        editor = .init(text: draft.text, selection: selection, focused: true, composing: false)
+        update(.init(text: draft.text, selection: selection, focused: true, composing: false))
         dismissed = previousKey
         selectionRequest = NativeComposerSelectionRequest(range: selection)
     }
 
     private var key: QueryKey { QueryKey(text: editor.text, selection: editor.selection) }
-    private var query: MentionQuery? { nativeMokuMentionQuery(editor.text, selection: editor.selection) }
+    private var query: MentionQuery?
     private var ranked: [NativeComposerDirectory] {
         // Read both observable inputs even on a cache hit so catalog reloads
         // and editor changes still invalidate SwiftUI's consumers.
@@ -131,7 +143,13 @@ import SwiftUI
         return values
     }
 
-    private struct QueryKey: Equatable { let text: String; let selection: NSRange }
+    private struct QueryKey: Equatable {
+        let text: String
+        let selection: NSRange
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.selection == rhs.selection && lhs.text.utf16.elementsEqual(rhs.text.utf16)
+        }
+    }
 }
 
 /// Unadorned completion content, mounted inside the real capsule's glass.
@@ -234,16 +252,17 @@ private struct MentionQuery { let range: NSRange; let text: String }
 private struct MentionScore { let grade: Int; let start: Int; let gaps: Int }
 
 private func nativeMokuMentionQuery(_ text: String, selection: NSRange) -> MentionQuery? {
-    let units = Array(text.utf16)
-    guard selection.length == 0, selection.location >= 0, selection.location <= units.count else { return nil }
+    guard selection.length == 0, selection.location > 0, text.utf8.contains(0x40) else { return nil }
+    let units = text as NSString
+    guard selection.location <= units.length else { return nil }
     var start = selection.location
     while start > 0 {
-        let previous = units[start - 1]
+        let previous = units.character(at: start - 1)
         if previous == 0x40 {
             let at = start - 1
-            guard at == 0 || nativeMokuMentionWhitespace(units[at - 1]) else { return nil }
+            guard at == 0 || nativeMokuMentionWhitespace(units.character(at: at - 1)) else { return nil }
             return MentionQuery(range: NSRange(location: at, length: selection.location - at),
-                text: String(decoding: units[start..<selection.location], as: UTF16.self))
+                text: units.substring(with: NSRange(location: start, length: selection.location - start)))
         }
         if previous == 0x22 || nativeMokuMentionWhitespace(previous) { return nil }
         start -= 1

@@ -1,6 +1,24 @@
 import AppKit
 import SwiftUI
 
+// A revealed pointer hint admits its neighbors while the pointer crosses the gap.
+@MainActor final class HintHoverSession {
+    var owner: UUID?
+    var lastExit: ContinuousClock.Instant?
+    var warm: Bool {
+        owner != nil || lastExit.map { $0.duration(to: .now) < .milliseconds(350) } == true
+    }
+    func leave(_ id: UUID) {
+        guard owner == id else { return }
+        owner = nil
+        lastExit = .now
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var hintHoverSession: HintHoverSession? = nil
+}
+
 /// The complete inline row copy, including its label and custom description
 /// hint. The tooltip is anchored to the copy's lower-left edge, not the icon.
 /// Raise the containing row's zIndex while `onVisibilityChange` reports true so
@@ -20,7 +38,10 @@ public struct NativeSettingsDescriptionHint: View {
     @State private var tooltipHovered = false
     @State private var presented = false
     @State private var retained = false
-    @State private var touchPresented = false
+    @Environment(\.hintHoverSession) private var hoverSession
+    @State private var hintID = UUID()
+    @State private var pendingHover: Task<Void, Never>?
+    private static let fadeDuration: TimeInterval = 0.12
     @State private var fadeCompletion: Task<Void, Never>?
 
     public init(label: String, description: String, onVisibilityChange: ((Bool) -> Void)? = nil,
@@ -75,7 +96,7 @@ public struct NativeSettingsDescriptionHint: View {
                     .opacity(presented ? 1 : 0)
                     .allowsHitTesting(retained)
                     .accessibilityHidden(!retained)
-                    .animation(.easeOut(duration: 0.12), value: presented)
+                    .animation(.easeOut(duration: Self.fadeDuration), value: presented)
                     .onHover { hovering in
                         tooltipHovered = hovering
                         updatePresentation()
@@ -90,18 +111,19 @@ public struct NativeSettingsDescriptionHint: View {
             fadeCompletion?.cancel()
             fadeCompletion = nil
             presented = false; retained = false
-            touchPresented = false
+            pendingHover?.cancel(); pendingHover = nil
+            hoverSession?.leave(hintID)
+            iconHovered = false; tooltipHovered = false; keyboardFocused = false
             onVisibilityChange?(false)
         }
     }
 
     private var hintButton: some View {
         Button {
-            // Pointer activation already reveals the hover hint. Keyboard and
-            // assistive activation reveal the same description.
+            // Explicit activation bypasses the pointer dwell.
             keyboardFocused = !Self.isPointerEvent
             if keyboardFocused { hintFocused = true }
-            updatePresentation()
+            updatePresentation(activated: true)
         } label: {
             Text("?")
                 .font(NativeTypography.settings(size: 9, weight: 600))
@@ -153,8 +175,26 @@ public struct NativeSettingsDescriptionHint: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func updatePresentation() {
-        let visible = iconHovered || tooltipHovered || keyboardFocused || touchPresented
+    private func updatePresentation(activated: Bool = false) {
+        pendingHover?.cancel(); pendingHover = nil
+        let hovered = iconHovered || tooltipHovered
+        if !hovered { hoverSession?.leave(hintID) }
+        guard hovered || keyboardFocused || activated else { setPresented(false); return }
+        if activated || keyboardFocused || presented || retained || hoverSession?.warm == true {
+            if hovered { hoverSession?.owner = hintID }
+            setPresented(true)
+        } else {
+            pendingHover = Task { @MainActor in
+                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                guard iconHovered else { return }
+                hoverSession?.owner = hintID
+                setPresented(true)
+                pendingHover = nil
+            }
+        }
+    }
+
+    private func setPresented(_ visible: Bool) {
         guard visible != presented else { return }
         fadeCompletion?.cancel()
         fadeCompletion = nil
@@ -163,12 +203,10 @@ public struct NativeSettingsDescriptionHint: View {
             retained = true
             onVisibilityChange?(true)
         } else {
-            // CSS opacity fades immediately while visibility remains visible
-            // until that same 120ms transition ends. Keep its hit region and
-            // stacking level during the fade so the pointer can cross the gap.
+            // Keep the hit region and stacking level through the fade so the
+            // pointer can cross the gap between the button and its description.
             fadeCompletion = Task { @MainActor in
-                do { try await Task.sleep(for: .milliseconds(120)) }
-                catch { return }
+                do { try await Task.sleep(for: .seconds(Self.fadeDuration)) } catch { return }
                 guard !presented else { return }
                 retained = false
                 onVisibilityChange?(false)

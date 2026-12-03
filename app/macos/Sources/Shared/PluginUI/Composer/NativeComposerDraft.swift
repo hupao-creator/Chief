@@ -22,7 +22,7 @@ public final class NativeComposerDraft {
             editRevision &+= 1
             guard !restoring else { return }
             textEditID = UUID()
-            persist()
+            persist(editorOnly: true)
             synchronizeEditors()
         }
     }
@@ -41,8 +41,10 @@ public final class NativeComposerDraft {
     private var compositionRecovery: (prefix: String, markedDraft: String)?
     @ObservationIgnored let editors = NSHashTable<NativeComposerEditor.Coordinator>.weakObjects()
 
-    private func synchronizeEditors() {
-        for editor in editors.allObjects { editor.applyDraft(self) }
+    private func synchronizeEditors(restoredPrefix: String? = nil, replacedTextIdentity: Bool = false) {
+        for editor in editors.allObjects {
+            editor.applyDraft(self, restoredPrefix: restoredPrefix, replacedTextIdentity: replacedTextIdentity)
+        }
     }
 
     public func setComposing(_ active: Bool, editor: UUID) {
@@ -52,7 +54,7 @@ public final class NativeComposerDraft {
             if let recovery = compositionRecovery {
                 compositionRecovery = nil
                 let merged = Contents.recoveredText(submitted: recovery.prefix, next: recovery.markedDraft)
-                if text.utf16.elementsEqual(merged.utf16) { synchronizeEditors() }
+                if text.utf16.elementsEqual(merged.utf16) { synchronizeEditors(restoredPrefix: recovery.prefix) }
                 else { text = merged }
             }
         }
@@ -87,22 +89,26 @@ public final class NativeComposerDraft {
     private var operationError: String?
     private var saveError: String?
     public private(set) var isDisposed = false
-    @ObservationIgnored private var editRevision: UInt64 = 0
+    private var editRevision: UInt64 = 0
     @ObservationIgnored private var activeImport: AttachmentImport?
     @ObservationIgnored private let lifetime = PluginLifetime()
     @ObservationIgnored private let services: NativeComposerServices
+    private let destination: NativeComposerSubmissionPolicy.Destination
     @ObservationIgnored private let persistence: NativeComposerDraftPersistence?
     @ObservationIgnored private var attachmentOwner: RuntimeAttachmentOwner?
     @ObservationIgnored private var restoring = false
     private var saveFailed: Bool { saveError != nil }
     @ObservationIgnored private var textEditID = UUID()
     @ObservationIgnored private var savedRevision: String?
+    @ObservationIgnored private var settledLocalSubmission: String?
     @ObservationIgnored private var protectedAttachmentIDs: Set<JSONText> = []
     @ObservationIgnored private var retiredAttachmentIDs: Set<JSONText> = []
     @ObservationIgnored private var remoteDiscardEnabled = true
     @ObservationIgnored private var directoryRevisions: [JSONText: UUID] = [:]
 
-    public init(services: NativeComposerServices, persistence: NativeComposerDraftPersistence? = nil) {
+    public init(services: NativeComposerServices, persistence: NativeComposerDraftPersistence? = nil,
+                destination: NativeComposerSubmissionPolicy.Destination = .agent) {
+        self.destination = destination
         self.services = services; self.persistence = persistence
         restoring = true
         do {
@@ -123,12 +129,76 @@ public final class NativeComposerDraft {
         Self.owners.append(WeakDraft(self))
         loadPreviews(attachments)
     }
+    public var exceedsTextLimit: Bool {
+        NativeComposerSubmissionPolicy.exceedsTextLimit(text: text, directories: directories, destination: destination)
+    }
+
     public var canSubmit: Bool {
         !isDisposed && !importing && !submitting && !clearing && pending == nil && cleanupReceipt == nil && composingEditor == nil
             && !editors.allObjects.contains { $0.active == true && $0.editor?.hasMarkedText() == true }
-            && NativeComposerSubmissionPolicy.canSubmit(text: text, attachments: attachments, directories: directories)
+            && NativeComposerSubmissionPolicy.canSubmit(text: text, attachments: attachments, directories: directories,
+                                                      destination: destination)
     }
     public func clearError() { operationError = nil }
+
+    public func ownsPendingSubmission(_ commandID: String) -> Bool { submitting && pending?.id == commandID }
+
+    public var editingForHandoff: Bool { submitting || clearing || importing || composingEditor != nil }
+
+    /// An accepted, same-Thread continuation moves only the editable successor.
+    /// The submitting scope resolves its own command and attachment leases first.
+    public func moveNextDraft(after submission: String, to destination: NativeComposerDraft) -> Bool {
+        // A confirmed command can still fail to settle or acknowledge its
+        // saved receipt. Keep that recovery action on its owning result.
+        guard !saveFailed, pending == nil, cleanupReceipt == nil else { return false }
+        do {
+            guard !isDisposed, !destination.isDisposed, !editingForHandoff, !destination.editingForHandoff,
+                  !destination.saveFailed else {
+                throw PluginContractError("下一条草稿仍在原执行结果中。请先完成草稿保存或回执清理。")
+            }
+            if text.isEmpty, directories.isEmpty, attachments.isEmpty {
+                try destination.refreshForContinuation()
+                editors.allObjects.first(where: \.isEditingDraft)?.continueEditing(in: destination)
+                return true
+            }
+            guard settledLocalSubmission == submission else {
+                throw PluginContractError("另一窗口已编辑此草稿。草稿仍在原执行结果中。")
+            }
+            guard let persistence, let target = destination.persistence else {
+                throw PluginContractError("下一条草稿仍在原执行结果中。请先完成草稿保存或回执清理。")
+            }
+            let sourceRevision = savedRevision
+            let moved = try persistence.move(contents, revision: sourceRevision, to: target)
+            destination.attachmentOwner = moved.owner
+            destination.install(moved.snapshot.contents, pending: nil, revision: moved.snapshot.revision)
+            // Only this window's focused input continues editing. Keep its
+            // NSTextView and caret while the new SwiftUI bindings are installed.
+            editors.allObjects.first(where: \.isEditingDraft)?.continueEditing(in: destination)
+            // Refresh idle editors of the moved revision. A divergent editor
+            // keeps its buffer and its next write still has to match its scope.
+            let empty = Contents.empty
+            for owner in Self.owners.compactMap(\.value) where !owner.isDisposed && !owner.saveFailed && !owner.editingForHandoff {
+                if owner.persistence?.identity == persistence.identity, owner.savedRevision == sourceRevision {
+                    owner.install(empty, pending: nil, revision: nil)
+                } else if owner !== destination, owner.persistence?.identity == target.identity, owner.savedRevision == moved.previousRevision {
+                    owner.install(moved.snapshot.contents, pending: nil, revision: moved.snapshot.revision)
+                }
+            }
+            return true
+        } catch { record(error); return false }
+    }
+
+    private func refreshForContinuation() throws {
+        // The catalog can create this owner while the source receipt is still being
+        // cleared. Read and pin the destination another window last saved.
+        guard let saved = try persistence?.loadRetainingAttachments(forContinuation: true) else { return }
+        attachmentOwner = saved.owner
+        cleanupReceipt = nil
+        guard savedRevision != saved.snapshot?.revision else { return }
+        let next = saved.snapshot?.contents ?? .empty
+        install(next, pending: nil, revision: saved.snapshot?.revision)
+        loadPreviews(next.attachments)
+    }
 
     public var supportsHostFiles: Bool { services.hostDirectory != nil }
     public var canPreviewHostFiles: Bool { services.openHostFile != nil }
@@ -156,6 +226,19 @@ public final class NativeComposerDraft {
     @discardableResult
     public func insertDirectory(_ directory: NativeComposerDirectory) -> Bool {
         insertDirectories([directory])
+    }
+
+    /// Selecting an @ result replaces the query and adds its chip as one edit.
+    public func replaceDirectoryMention(_ directory: NativeComposerDirectory, withText newText: String) -> Bool {
+        restoring = true
+        let accepted = insertDirectory(directory)
+        if accepted { text = newText }
+        restoring = false
+        guard accepted else { return false }
+        textEditID = UUID()
+        persist(editorOnly: true, includeDirectories: true)
+        synchronizeEditors()
+        return true
     }
 
     private func insertDirectories(_ selection: [NativeComposerDirectory], operation: AttachmentImport? = nil) -> Bool {
@@ -318,6 +401,8 @@ public final class NativeComposerDraft {
                        optimisticallyClear: Bool = false,
                        didConsume: ((NativeComposerSubmission) async -> Void)? = nil) async {
         guard canSubmit else { return }
+        let trace = DevDiagnostics.makeTrace()
+        DevDiagnostics.event("composer.submit", "capturing_draft", trace: trace)
         let revision = editRevision, persistedRevision = savedRevision
         let sentAttachments = attachments.filter { $0.attachment != nil }
         let sentDirectories = directories
@@ -328,7 +413,10 @@ public final class NativeComposerDraft {
         do {
             submissionOwner = try attachmentOwner?.capture(submission.attachments.map(\.id))
                 ?? services.retainAttachments?(submission.attachments.map(\.id))
-        } catch { record(error); return }
+        } catch {
+            DevDiagnostics.event("composer.submit", "attachment_lease_failed", trace: trace)
+            record(error); return
+        }
         defer { try? submissionOwner?.release() }
         submitting = true; operationError = nil
         protectedAttachmentIDs = Set(submission.attachments.map(\.id))
@@ -349,14 +437,16 @@ public final class NativeComposerDraft {
                 install(next, pending: handoff, revision: revision)
             }
         } catch {
+            DevDiagnostics.event("composer.submit", "draft_persistence_failed", trace: trace)
             protectedAttachmentIDs = []
             record(error)
             return
         }
         defer { withExtendedLifetime(lease) {} }
         do {
-            try await send(submission)
+            try await DevDiagnostics.$trace.withValue(trace) { try await send(submission) }
             accepted = true
+            DevDiagnostics.event("composer.submit", "accepted", trace: trace)
             if optimisticallyClear {
                 try finish(handoff, restore: false, cleanup: handoff.receiptID)
                 if let id = handoff.receiptID { try await completeCleanup(id) }
@@ -368,6 +458,7 @@ public final class NativeComposerDraft {
             }
             consumed = !saveFailed || optimisticallyClear
         } catch let sendError {
+            DevDiagnostics.failure("composer.submit", sendError, trace: trace)
             record(sendError)
             let uncertain = (sendError as? RuntimeError)?.kind == .uncertain && persistence != nil
             if !accepted, optimisticallyClear, uncertain, let id = (sendError as? RuntimeError)?.receiptID {
@@ -383,7 +474,10 @@ public final class NativeComposerDraft {
         }
         // Retained command receipts outlive transport success. Release them
         // only after this revision has been consumed without a storage error.
-        if consumed { await didConsume?(submission) }
+        if consumed {
+            DevDiagnostics.event("composer.submit", "draft_consumed", trace: trace)
+            await didConsume?(submission)
+        }
         // Removing a chip or disposing a surface cannot delete bytes still
         // referenced by a command waiting for its admission receipt.
         let retired = accepted ? retiredAttachmentIDs.subtracting(protectedAttachmentIDs) : retiredAttachmentIDs
@@ -476,6 +570,7 @@ public final class NativeComposerDraft {
                 compositionRecovery = (original.text, inputText)
             }
         }
+        let replacedTextIdentity = textEditID != next.textEditID
         restoring = true
         textEditID = next.textEditID
         self.pending = pending
@@ -486,7 +581,7 @@ public final class NativeComposerDraft {
         savedRevision = revision
         saveError = nil
         restoring = false
-        synchronizeEditors()
+        synchronizeEditors(restoredPrefix: restoredPrefix, replacedTextIdentity: replacedTextIdentity)
     }
 
     public var hasTrackedReceipt: Bool { pending?.receiptID != nil && !requiresForkReview }
@@ -573,7 +668,12 @@ public final class NativeComposerDraft {
             }
             let next: Contents
             if let saved, owner.savedRevision != saved.previousRevision { next = saved.snapshot.contents }
-            else { next = restore ? owner.contents.restoring(handoff.original) : owner.contents }
+            else {
+                next = restore ? owner.contents.restoring(handoff.original) : owner.contents
+                // Settling the send also refreshes other windows. Only the
+                // submitting window may move edits from its own winning revision.
+                if owner === self, !restore { owner.settledLocalSubmission = handoff.id }
+            }
             owner.install(next, pending: nil, revision: saved?.snapshot.revision,
                           restoredPrefix: restore ? handoff.original.text : nil)
         }
@@ -658,11 +758,17 @@ public final class NativeComposerDraft {
         operationError = cause.localizedDescription
     }
 
-    private func persist(semanticChange: Bool = true) {
+    private func persist(semanticChange: Bool = true, editorOnly: Bool = false, includeDirectories: Bool = false) {
         guard !restoring, !isDisposed, let persistence else { return }
         let revision = semanticChange ? UUID().uuidString : savedRevision ?? UUID().uuidString
         do {
-            savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
+            if editorOnly, let expected = savedRevision, !saveFailed {
+                try persistence.saveEditor(text: text, textEditID: textEditID, directories: includeDirectories ? directories : nil,
+                                           expectedRevision: expected, revision: revision)
+                savedRevision = revision
+            } else {
+                savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
+            }
             saveError = nil
         } catch { saveError = "草稿未能保存到设备：\(error.localizedDescription)" }
     }

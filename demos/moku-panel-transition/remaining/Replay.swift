@@ -128,6 +128,9 @@ extension NSView {
                 try FileManager.default.createDirectory(at: evidence, withIntermediateDirectories: true)
                 switch CommandLine.arguments.last {
                 case "--eyes": try await eyeVisit()
+                case "--settings-reveal": try await settingsRevealVisit()
+                case "--settings-return": try await settingsRevealVisit(recordReturn: true)
+                case "--notice-exit": try await noticeExitVisit()
                 case "--tag-unread": try await tagUnreadVisit()
                 case "--orbit-gaze": try await toolFeedbackVisit(recordGaze: true)
                 case "--tag-activity", "--tag-activity-reduced":

@@ -2,7 +2,7 @@
 
 ## Find a task by folder or tag
 
-Press **⌘K** to open **Overview**. Chief highlights your last folder or tag and shows its cards, even after you quit and reopen the app. On your first visit, or if that choice is unavailable when you reopen Chief, Overview selects the first available folder or Inbox tag in the top row. When a new task has a project folder, its folder appears in the top row as soon as its card appears. Click the folder to see its tasks, including those still waiting for a tag. Folders with the same name appear separately.
+Choose **View → Overview**. Chief highlights your last folder or tag and shows its cards, even after you quit and reopen the app. On your first visit, or if that choice is unavailable when you reopen Chief, Overview selects the first available folder or Inbox tag in the top row. When a new task has a project folder, its folder appears in the top row as soon as its card appears. Click the folder to see its tasks, including those still waiting for a tag. Folders with the same name appear separately.
 
 Tasks without a project folder belong to Inbox. Their tags appear in the same top row, each with an emoji and a name. Click a tag there to see its matching cards. If you have only Inbox conversations and none have tags yet, Overview shows **No running conversations** until a task starts. Its card appears as soon as it’s running.
 
@@ -18,15 +18,19 @@ A colored button marks your selection. A tag takes its tint from its emoji, whet
 
 When you switch to another folder at the top, Chief restores the last tag or **Running** choice you made there. If your saved choice is unavailable or you haven't made one, Chief opens the first visible semantic tag, or the whole folder if there are none. Click the current folder at the top to see all its work.
 
-Look for tiny dots sweeping diagonally behind a folder icon or tag emoji to find a task that’s running or waiting for your response. Choose that folder or Inbox tag, then click ⏳ on the left to see its running tasks. With **Reduce Motion** turned on in macOS, the dots stay still.
+Look for tiny dots sweeping diagonally behind a folder icon or tag emoji to find a task that’s running or waiting for your response. Choose that folder or Inbox tag, then click ⏳ on the left to see its running tasks.
+
+If **Running** shows **No running conversations**, look for the **Recently completed** panel below the status message. It shows up to three Agent Threads in the current folder or tag. With standard transparency and contrast settings, the heading and rows share one glass panel without added color. Move the pointer over a row to highlight it, then click to reopen the conversation. The time beside the title shows when the task finished.
 
 ## Find unread conversations
 
-Choose a folder or tag in the top row, then click 🔖 **Unread** next to **Running** on the left. You’ll see the conversations counted by that top button’s red number, including unread Super Thread documents. A folder includes all its tags and tasks still waiting for a tag. Click another top button to see its unread conversations. If there are no folders or tags in the top row, **Unread** shows all bookmarked conversations.
+Choose a folder or tag in the top row, then click 🔖 **Unread** next to **Running** on the left. You’ll see the conversations counted by that top button’s red number. Each unread Super Thread has its own card. Click it to open the report directly. A folder includes all its tags and tasks still waiting for a tag. Click another top button to see its unread conversations. If there are no folders or tags in the top row, **Unread** shows all bookmarked conversations.
 
-Open a card and wait for the result or document to appear. Close the reader to return to **Unread**. It fades in place, or closes immediately with Reduce Motion on. The card you just read is gone. A new completed result or document revision brings it back. If you’ve read everything in the current view, Overview shows **No unread conversations** and keeps **Unread** selected. Click **Running** to leave the unread view.
+Open a card and wait for the result or document to appear. Close the reader to return to **Unread**. It fades in place. The card you just read is gone. A new completed result or document revision brings it back. If you’ve read everything in the current view, Overview shows **No unread conversations** and keeps **Unread** selected. The **Recently read** panel below the status message shows up to three Agent Threads you read in the current folder or tag. With standard transparency and contrast settings, the heading and rows share one glass panel without added color. Move the pointer over a row to highlight it, then click to reopen the conversation. The time beside the title shows when you last read it. Click **Running** when you want to see active work.
 
 A red number on a folder counts conversations with an unread completed result or Super Thread document among its cards. A red number on a tag counts unread conversations in that tag. Open a card with a red bookmark to read the result or document. Its count drops in every folder or tag that includes it, and disappears when you’ve read them all.
+
+If you use two Chief windows with the same local profile, read a result or Super Thread in one window, then bring the other window to the front or choose **Unread** there. Its bookmarks and red counts update to reflect what you’ve read.
 
 To mark a tag’s conversations as read together, press and hold its button on the left for half a second, then release. You can do this while viewing another tag. The red bookmarks clear and every tag containing those conversations updates its count. A newly completed run or an updated Super Thread document can bring a bookmark back.
 
@@ -46,13 +50,15 @@ In a window or full screen, move two fingers up on a card or empty canvas to sel
 
 Resize the window to adjust how many cards you can see. Overview arranges cards across the window and centers them vertically. The folder and tag buttons at the top have a frosted glass background. The clear glass buttons on the left float over the cards. With **Reduce transparency** turned on in macOS, the filters have a solid background. Click a filter to select it, or click the visible part of a card between filters to open it. A wide task card can appear between two taller cards when there’s room for it there. Opening the Chief input box keeps the cards in place.
 
+Use the green window button to enter full screen. The wallpaper from that display appears as a still picture between the cards. If the picture is unavailable or stored in a protected folder such as Desktop or Downloads, the canvas is warm off-white in Light appearance or charcoal in Dark appearance. To refresh the picture after changing your wallpaper, exit full screen and enter again. To return to the frosted window, move the pointer to the top of the screen and click the green button.
+
 Right-click Chief Bar to read your conversation with Chief and reply. Scroll inside a long reply to read more. Click a run link in the compact bar or your conversation to open that result.
 
-When the cards extend beyond the right edge, swipe left or right with two fingers on a trackpad, or scroll horizontally with a mouse. With keyboard focus on a card, use the Left and Right Arrow keys to scroll. In the Inbox **Completed** view, an outline marks the task card with keyboard focus. Click a task card, or press Return on a focused task, to open it.
+When the cards extend beyond the right edge, swipe left or right with two fingers on a trackpad, or scroll horizontally with a mouse. In the Inbox **Completed** view, an outline marks the task card with keyboard focus. Click a task card to open it.
 
 Overview keeps your place when you close a conversation or Settings. If you widen the window or choose a filter so all the cards fit, Overview centers them. Horizontal scrolling leaves a fitting grid centered. If some columns are still offscreen, you can scroll to the last one.
 
-If the cards in your current view would extend past the window, Overview can group Super Threads into a collection. Widen the window or choose a folder or tag with fewer cards. Super Threads reappear as individual cards as space opens up. Reports you haven’t visited for a day can stay grouped. Click a collection’s page count to browse its members. [Browse Super Threads in a collection](reports-tags-and-changes.md#browse-super-threads-in-a-collection)
+When you’re browsing outside **Unread**, Overview can group Super Threads into a collection if the cards extend past the window. Widen the window or choose a folder or tag with fewer cards. Super Threads reappear as individual cards as space opens up. Reports that have been idle for 30 minutes can stay grouped. Click a collection’s page count to browse its members. [Browse Super Threads in a collection](reports-tags-and-changes.md#browse-super-threads-in-a-collection)
 
 ## Check progress or respond
 
@@ -62,7 +68,7 @@ A completed task card shows how long ago its latest run finished. It shows **now
 
 When the main part of a task card spans two rows, you can see up to two recent message previews and, for agents that show tool activity on cards, up to five recent tool calls. A single-row main area shows one message preview when available. Open the conversation for the full context.
 
-While a task is running, look for tiny dots sweeping from upper left to lower right behind its emoji. A soft highlight in the same harness color catches the card edge nearest the badge as the dots pass. With **Reduce Motion** turned on in macOS, both the dots and the edge light stay still. When the task completes, a check mark appears on the badge.
+While a task is running, look for tiny dots sweeping from upper left to lower right behind its emoji. A soft highlight in the same harness color catches the card edge nearest the badge as the dots pass. When the task completes, a check mark appears on the badge.
 
 A red bookmark on the upper-left edge of the emoji badge means there’s a completed result or Super Thread document you haven’t viewed. Open the card and let the result or document appear in the foreground. When you return to Overview, the bookmark is gone. Chief remembers this after you quit. A newly completed run or a new version of the document brings the bookmark back.
 
@@ -70,10 +76,12 @@ Overview hides a task conversation if its latest run failed or Chief stopped it.
 
 ## Archive a conversation
 
-After you stop a task yourself, you can archive its conversation once it has no input waiting to send and no background work. Hover over the card and click the close icon that replaces the emoji. You can also focus **Archive conversation** and press Return. The card disappears from Overview and the saved conversation stays on your Mac. If archiving fails, the card shows an error and you can retry there. Overview and Settings have no restore list for archived conversations.
+After you stop a task yourself, you can archive its conversation once it has no input waiting to send and no background work. Hover over the card and click the close icon that replaces the emoji. The card disappears from Overview and the saved conversation stays on your Mac. If archiving fails, the card shows an error and you can retry there. Overview and Settings have no restore list for archived conversations.
 
 Super Threads have a separate archive action that also hides their source conversations. [Archive a Super Thread](reports-tags-and-changes.md#archive-a-super-thread)
 
 When the workspace has no cards left, Chief opens its input box as the last card fades away.
 
 [Back to the product guide](README.md)
+
+If you already enabled keyboard navigation, you can switch spaces or open a visible card by number. [Keyboard navigation](keyboard-navigation.md)

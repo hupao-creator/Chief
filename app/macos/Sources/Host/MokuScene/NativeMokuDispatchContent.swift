@@ -5,6 +5,7 @@ import SwiftUI
 struct NativeMokuDispatchContent: View {
     let dispatch: NativeMokuDispatch
     let harness: AnyHarnessPlugin?
+    var exchangesInBar = false
     @Environment(\.locale) private var locale
     private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
 
@@ -23,7 +24,7 @@ struct NativeMokuDispatchContent: View {
                 }
                 .id(dispatch.harnessID)
                 .transition(.opacity)
-            }.mokuInk(value: dispatch.harnessID)
+            }.animation(exchangesInBar ? nil : .mokuInk, value: dispatch.harnessID)
             // The status width determines the configuration's position and can
             // switch the fit from one line to two. Exchange the whole text row
             // through clear so no surviving word jumps between the two layouts.
@@ -41,7 +42,7 @@ struct NativeMokuDispatchContent: View {
                 .id(label)
                 .transition(.modifier(active: NativeMokuHandoffInk(progress: 0), identity: NativeMokuHandoffInk(progress: 1)))
             }
-            .mokuInk(value: label)
+            .animation(exchangesInBar ? nil : .mokuInk, value: label)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .lineLimit(1).truncationMode(.tail)

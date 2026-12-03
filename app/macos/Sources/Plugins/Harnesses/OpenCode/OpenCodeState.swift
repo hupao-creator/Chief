@@ -301,11 +301,16 @@ func ocJSONString(_ value: JSONValue) -> JSONText {
     }
     return JSONText(String(decoding: (try? value.encodedData()) ?? Data(), as: UTF8.self))
 }
-func ocTrimText(_ value: JSONText) -> JSONText {
-    func whitespace(_ unit: UInt16) -> Bool {
-        switch unit { case 9...13, 32, 160, 5760, 8192...8202, 8232, 8233, 8239, 8287, 12288, 65279: true; default: false }
+func ocIsECMAScriptWhitespace(_ unit: UInt16) -> Bool {
+    switch unit {
+    case 0x09...0x0D, 0x20, 0xA0, 0x1680, 0x2000...0x200A,
+         0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
+    default: false
     }
-    return JSONText(codeUnits: Array(value.codeUnits.drop(while: whitespace).reversed().drop(while: whitespace).reversed()))
+}
+func ocTrimText(_ value: JSONText) -> JSONText {
+    return JSONText(codeUnits: Array(value.codeUnits.drop(while: ocIsECMAScriptWhitespace)
+        .reversed().drop(while: ocIsECMAScriptWhitespace).reversed()))
 }
 func ocHeadText(_ value: JSONText, points: Int) -> JSONText {
     var index = 0, count = 0

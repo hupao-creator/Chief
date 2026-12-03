@@ -21,7 +21,11 @@ public actor RuntimeClient {
     var handshakeTask: Task<Void, Never>?
     var starting: Task<Void, Error>?
     var ready: CheckedContinuation<Void, Error>?
-    var observers: [UUID: AsyncStream<RuntimeClientEvent>.Continuation] = [:]
+    private struct Observer {
+        let contentID: String?
+        let continuation: AsyncStream<RuntimeClientEvent>.Continuation
+    }
+    private var observers: [UUID: Observer] = [:]
     var state: JSONValue?
     var stateAuthority = UUID()
     var hydration: Task<JSONValue, Error>?
@@ -62,39 +66,59 @@ public actor RuntimeClient {
     }
 
     public func events() -> AsyncStream<RuntimeClientEvent> {
+        events(contentSubscription: nil)
+    }
+
+    /// Resident readers only need connection changes and their own page.
+    /// Filter here so unrelated catalog traffic never wakes the reader's UI task.
+    package func events(contentSubscription: String?) -> AsyncStream<RuntimeClientEvent> {
         restoreOfflineState()
         let id = UUID()
         let pair = AsyncStream<RuntimeClientEvent>.makeStream(bufferingPolicy: .bufferingNewest(128))
         guard !closed else { pair.continuation.finish(); return pair.stream }
-        observers[id] = pair.continuation
+        observers[id] = Observer(contentID: contentSubscription, continuation: pair.continuation)
         pair.continuation.onTermination = { [weak self] _ in Task { await self?.removeObserver(id) } }
         // Install the current catalog before restoring availability. In
         // particular, a settings draft must not resume against an obsolete
         // revision just because the observer missed a reconnect's snapshot.
-        let isHydrating = hydration != nil
-        if status != .connected { pair.continuation.yield(.connection(status)) }
-        if isHydrating { pair.continuation.yield(.synchronizing(true)) }
-        if let state { pair.continuation.yield(.snapshot(state, authority: stateAuthority)) }
-        if status == .connected { pair.continuation.yield(.connection(status)) }
-        if !isHydrating { pair.continuation.yield(.synchronizing(false)) }
+        if contentSubscription == nil {
+            let isHydrating = hydration != nil
+            if status != .connected { pair.continuation.yield(.connection(status)) }
+            if isHydrating { pair.continuation.yield(.synchronizing(true)) }
+            if let state { pair.continuation.yield(.snapshot(state, authority: stateAuthority)) }
+            if status == .connected { pair.continuation.yield(.connection(status)) }
+            if !isHydrating { pair.continuation.yield(.synchronizing(false)) }
+        } else {
+            pair.continuation.yield(.connection(status))
+        }
         // A slow UI reattaches after bounded-queue overflow. Its existing
         // content handles survive that observer, so replay their authoritative
         // values too; otherwise a dropped final ready/error event stays loading
         // forever although the transport has already completed the request.
-        for (subscriptionID, resource) in contentResources where idleContentCosts[subscriptionID] == nil {
+        for (subscriptionID, resource) in contentResources where idleContentCosts[subscriptionID] == nil
+            && (contentSubscription == nil || contentSubscription == subscriptionID) {
             let current: RuntimeContentState
             if let failure = resource.failure { current = .error(failure) }
             else if let value = resource.value { current = .ready(value) }
             else { current = .loading }
             pair.continuation.yield(.threadContent(subscriptionId: subscriptionID, state: current))
         }
-        if let overviewRequest { pair.continuation.yield(.overviewFilter(overviewRequest)) }
-        if let commandJournalFailure { pair.continuation.yield(.failure(commandJournalFailure)) }
+        if contentSubscription == nil {
+            if let overviewRequest { pair.continuation.yield(.overviewFilter(overviewRequest)) }
+            if let commandJournalFailure { pair.continuation.yield(.failure(commandJournalFailure)) }
+        }
         return pair.stream
     }
     private func removeObserver(_ id: UUID) { observers.removeValue(forKey: id) }
     func emit(_ event: RuntimeClientEvent) {
-        for (id, continuation) in observers {
+        for (id, observer) in observers {
+            if let content = observer.contentID {
+                switch event {
+                case .connection, .threadContent(content, _): break
+                default: continue
+                }
+            }
+            let continuation = observer.continuation
             if case .dropped = continuation.yield(event) {
                 continuation.yield(.failure(RuntimeError("CONSUMER_OVERFLOW", "Client event consumer fell behind; subscribe again for the current snapshot")))
                 continuation.finish(); observers.removeValue(forKey: id)
@@ -102,7 +126,15 @@ public actor RuntimeClient {
         }
     }
     func setStatus(_ value: RuntimeConnectionStatus) {
-        guard status != value else { return }; status = value; emit(.connection(value))
+        guard status != value else { return }
+        status = value
+        switch value {
+        case .connecting: DevDiagnostics.event("runtime.connection", "connecting")
+        case .connected: DevDiagnostics.event("runtime.connection", "connected")
+        case .disconnected: DevDiagnostics.event("runtime.connection", "disconnected")
+        case .stopped: DevDiagnostics.event("runtime.connection", "stopped")
+        }
+        emit(.connection(value))
     }
     func assertOpen() throws { if closed { throw RuntimeError("CLIENT_CLOSED", "Runtime client is closed") } }
     public func connectionStatus() -> RuntimeConnectionStatus { status }
@@ -140,6 +172,7 @@ public actor RuntimeClient {
                 if self.generation == expected { self.starting = nil }
             } catch {
                 if self.generation == expected {
+                    DevDiagnostics.failure("runtime.connect", error)
                     self.starting = nil
                     if !self.closed && !self.explicitlyStopped {
                         self.setStatus(.disconnected)
@@ -264,6 +297,7 @@ public actor RuntimeClient {
     }
     private func failed(_ error: Error, stream id: UUID, generation expected: Int) {
         guard generation == expected, streamID == id else { return }
+        DevDiagnostics.failure("runtime.event_stream", error)
         let wasReady = ready == nil
         ready?.resume(throwing: error); ready = nil
         if !closed && !explicitlyStopped { setStatus(.disconnected) }
@@ -409,7 +443,7 @@ public actor RuntimeClient {
         starting?.cancel(); reconnectTask?.cancel(); retireStream()
         for command in activeCommands.values { command.cancel() }
         connection = nil; contentResources.removeAll(); setStatus(.disconnected)
-        for continuation in observers.values { continuation.finish() }; observers.removeAll()
+        for observer in observers.values { observer.continuation.finish() }; observers.removeAll()
     }
     public func stopService() async throws {
         try assertOpen()

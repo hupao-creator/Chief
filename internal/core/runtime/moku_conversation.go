@@ -12,28 +12,54 @@ import (
 )
 
 type conversationMessage struct {
-	ID          string   `json:"id"`
-	Role        string   `json:"role"`
-	CreatedAt   int64    `json:"createdAt"`
-	Text        string   `json:"text"`
-	Attachments []string `json:"attachments,omitempty"`
+	ID             string                  `json:"id"`
+	Role           string                  `json:"role"`
+	CreatedAt      int64                   `json:"createdAt"`
+	Text           string                  `json:"text"`
+	Attachments    []string                `json:"attachments,omitempty"`
+	FailureCode    string                  `json:"failureCode,omitempty"`
+	ResendState    string                  `json:"resendState,omitempty"`
+	ThreadID       string                  `json:"threadId,omitempty"`
+	FailureID      string                  `json:"failureId,omitempty"`
+	TargetReceipts []model.ChiefToolTarget `json:"targetReceipts,omitempty"`
+	Dispatch       *conversationDispatch   `json:"dispatch,omitempty"`
 }
 
-// Only the coordinator's user-admission and completed Talk records are public
-// dialogue. In particular, a Harness user turn may contain injected context.
-func dialogueMessage(owner string, raw json.RawMessage) (conversationMessage, bool) {
+type conversationDispatch struct {
+	Target          map[string]any `json:"target"`
+	Status          string         `json:"status,omitempty"`
+	Pending         bool           `json:"pending,omitempty"`
+	StartedThreadID string         `json:"startedThreadId,omitempty"`
+}
+
+// Project only explicit public coordinator rows. Harness turns and diagnostic
+// strings may contain injected context or credentials.
+func dialogueMessage(thread *model.ThreadRecord, raw json.RawMessage) (conversationMessage, bool) {
 	var row struct {
 		ID, Type, Role, Status, Content, Name, ExecutionID, Presentation string
-		SystemEvent, IsError                                             bool
+		FailureCode, ResendState                                         string
+		SystemEvent, IsError, Interrupted                                bool
+		TargetReceipts                                                   []model.ChiefToolTarget
 		CreatedAt, CompletedAt                                           int64
-		Arguments                                                        struct{ Text string }
-		Result                                                           struct{ OK bool }
-		Attachments                                                      []struct{ Name string }
+		Arguments                                                        struct {
+			Text   string
+			Target any
+		}
+		Result struct {
+			OK              bool
+			ThreadID, Error string
+		}
+		Attachments []struct{ Name string }
 	}
 	if json.Unmarshal(raw, &row) != nil || row.ID == "" || row.CreatedAt <= 0 || row.SystemEvent ||
 		(row.Presentation != "" && row.Presentation != "visible") {
 		return conversationMessage{}, false
 	}
+	if row.Type == "tool-operation" && (row.Name == "send_to_thread" || row.Name == "create_thread") &&
+		len(row.TargetReceipts) == 0 && row.CompletedAt > 0 && (!row.IsError || row.Interrupted || model.LegacyChiefToolInterruption(row.Result.Error)) {
+		row.TargetReceipts = model.LegacyChiefToolTargets(raw)
+	}
+	owner := thread.ID
 	m := conversationMessage{ID: owner + "/" + row.ID, CreatedAt: row.CreatedAt}
 	switch {
 	case row.Type == "message" && row.Role == "user" && row.Status == "complete":
@@ -44,6 +70,63 @@ func dialogueMessage(owner string, raw json.RawMessage) (conversationMessage, bo
 			}
 		}
 		return m, strings.TrimSpace(m.Text) != "" || len(m.Attachments) > 0
+	case row.Type == "chief-failure":
+		m.Role, m.ThreadID, m.FailureID = "chief", owner, row.ID
+		m.FailureCode, m.ResendState = row.FailureCode, row.ResendState
+		switch m.FailureCode {
+		case "authentication":
+			m.Text = "The model service rejected authentication. Check the host account or API key, then resend."
+		case "rate-limit":
+			m.Text = "The model service reached its request limit. Wait a moment, then resend."
+		case "connection":
+			m.Text = "Chief lost its connection and could not reconnect."
+		case "startup":
+			m.Text = "Chief could not open its host session. Check the host in Settings."
+		case "host":
+			m.Text = "Chief could not start. Choose an available host or model in Settings."
+		case "execution":
+			m.Text = "Chief stopped before it could finish the request."
+		default:
+			return conversationMessage{}, false
+		}
+		return m, true
+	case row.Type == "tool-operation" && row.Name == "create_thread" && row.ExecutionID != "":
+		target := auditTargetPreview(row.Arguments.Target)
+		if target == nil {
+			return conversationMessage{}, false
+		}
+		dispatch := &conversationDispatch{Target: target}
+		m.Role, m.Text, m.Dispatch = "chief", "Dispatch failed", dispatch
+		m.TargetReceipts = row.TargetReceipts
+		execution := thread.Observation.LatestExecution
+		active := row.CompletedAt == 0 && thread.Moku && execution != nil && execution.ExecutionID == row.ExecutionID && !execution.Terminal()
+		switch {
+		case len(row.TargetReceipts) == 1 && row.TargetReceipts[0].Status == model.ToolAccepted:
+			dispatch.StartedThreadID = row.TargetReceipts[0].ThreadID
+			m.Text = "Thread started"
+		case row.CompletedAt > 0 && !row.IsError && row.Result.OK && row.Result.ThreadID != "":
+			dispatch.StartedThreadID = row.Result.ThreadID
+			m.Text = "Thread started"
+		case active:
+			dispatch.Pending = true
+			m.Text = "Dispatching task"
+		case len(row.TargetReceipts) == 1:
+			receipt := row.TargetReceipts[0]
+			dispatch.Status = receipt.Status
+			if receipt.ThreadID != "" {
+				m.Text = "Thread created"
+			} else if receipt.Status == model.ToolNotCalled {
+				m.Text = "Task was not dispatched"
+			} else if receipt.Status == model.ToolUncertain {
+				m.Text = "Dispatch unconfirmed"
+			}
+		case row.Interrupted || model.LegacyChiefToolInterruption(row.Result.Error):
+			dispatch.Status, m.Text = model.ToolUncertain, "Dispatch unconfirmed"
+		}
+		return m, true
+	case row.Type == "tool-operation" && row.Name == "send_to_thread" && row.ExecutionID != "" && len(row.TargetReceipts) > 0:
+		m.Role, m.Text, m.TargetReceipts = "chief", "Task input delivery", row.TargetReceipts
+		return m, true
 	case row.Type == "tool-operation" && row.Name == "talk" && row.ExecutionID != "" &&
 		row.CompletedAt > 0 && !row.IsError && row.Result.OK && strings.TrimSpace(row.Arguments.Text) != "":
 		m.Role, m.Text = "chief", row.Arguments.Text
@@ -75,7 +158,7 @@ func mokuConversationPage(ctx context.Context, threads []model.ThreadRecord, bef
 		index, err := strconv.Atoi(rawIndex)
 		for i, s := range sources {
 			if s.thread.ID == owner && err == nil && index >= 0 && index < len(s.thread.Transcript) {
-				if row, ok := dialogueMessage(owner, s.thread.Transcript[index]); ok {
+				if row, ok := dialogueMessage(&s.thread, s.thread.Transcript[index]); ok {
 					boundary, boundarySource, sources[i].index = row.CreatedAt, i, index
 				}
 				break
@@ -88,8 +171,11 @@ func mokuConversationPage(ctx context.Context, threads []model.ThreadRecord, bef
 	advance := func(i int) {
 		s := &sources[i]
 		for s.index--; s.index >= 0 && ctx.Err() == nil; s.index-- {
-			row, ok := dialogueMessage(s.thread.ID, s.thread.Transcript[s.index])
+			row, ok := dialogueMessage(&s.thread, s.thread.Transcript[s.index])
 			if ok && (boundary == 0 || row.CreatedAt < boundary || row.CreatedAt == boundary && i >= boundarySource) {
+				if row.FailureID != "" && !s.thread.Moku && row.ResendState == "ready" {
+					row.ResendState = "unavailable"
+				}
 				s.row = row
 				return
 			}

@@ -24,6 +24,8 @@ are removed, and restoring a report does not restore its sources.
 
 [threads.go](threads.go) owns thread identity, execution admission and serialized session access. Harness session data remains opaque; each Harness validates it and produces its public observation and renderer projection. Accepted work belongs to the service and survives client disconnection.
 
+An ordinary follow-up goes to the original Harness with its configured tools and permissions. Each managed send uses the verified execution directory and tells the Agent it is already in the prepared worktree. [Workspace admission](../../services/workspaces/README.md#continuing-a-task)
+
 [Explicit worktree removal](worktree.go) requires an idle ordinary Thread.
 The command lease, native admission and cancellation gates fence foreground,
 background and pending input during retirement. The base cwd continues to own
@@ -78,7 +80,8 @@ The composer's known-directory lookup takes one store snapshot and reads each
 cwd from the matching immutable Thread record in the catalog cache. A changed
 record is decoded on demand. Each lookup repeats Harness discovery and policy
 checks and resolves each distinct cleaned path once, preserving the first
-eligible spelling for a canonical directory.
+eligible spelling for a canonical directory. Profile and Harness exclusion
+roots cover both their stored paths and their resolved filesystem locations.
 
 Thread enumeration preserves stored order and appends unlisted records with
 linear identity reconciliation. Committed-thread subscribers receive owned
@@ -146,15 +149,29 @@ interruption with no pending input or background work, using the existing
 
 The `moku-conversation` content scope belongs to the current Chief Thread. On demand, Runtime reads one profile snapshot and merges that Thread’s full coordinator transcript with its retained, read-only Chief sessions. The compact catalog preview is limited to recent operations and truncated text. The [conversation projection](moku_conversation.go) reads the stored audit rows directly.
 
-Existing SQLite records may contain a legacy `note` field. Typed Thread reads ignore it and preserve the owner, session state and transcript. Loading a profile requires no rewrite. Historical tool operations stay in the audit and only successful Talk operations produce Chief dialogue.
+Existing SQLite records may contain a legacy `note` field. Typed Thread reads ignore it and preserve the owner, session state and transcript. Loading a profile requires no rewrite. Historical tool operations stay in the audit. A successful Talk contributes its public text to the conversation.
 
-The coordinator records the original user input after admission. The reader takes complete user messages, their attachment names and completed, successful `talk` arguments. The [Talk submission limits](../../services/moku/README.md#talk) apply at tool invocation. Saved replies keep their full text, including those beyond the current submission limits. Directories retain their submitted mention text. Native Harness turns can include injected context and are ineligible as a dialogue source. Assistant reasoning, diagnostics, dispatches, timers, failed or pending Talk calls, and private tool arguments have no dialogue row.
+The coordinator records the original user input after admission. The reader takes complete user messages, their attachment names, completed successful `talk` arguments, recognized `create_thread` dispatches and the coordinator’s `chief-failure` rows. Each dispatch retains its operation ID and creation time. Its public target uses the catalog’s bounded display fields. A pending call belongs to the active execution of the current Chief. A successful receipt supplies the started Thread ID. A failed or abandoned call stays readable as a failed dispatch. The failure projection exposes a public reason code, receipt state and command target. The original resend payload stays in the owning transcript. Archived failures are readable. The [Talk submission limits](../../services/moku/README.md#talk) apply at tool invocation. Saved replies keep their full text, including those beyond the current submission limits. Directories retain their submitted mention text. Native Harness turns can include injected context and are ineligible as a dialogue source. Assistant reasoning, diagnostics, timers, failed or pending Talk calls, and private tool arguments have no dialogue row.
 
 Rows use the owning Thread and audit ID for identity. For a transported user submission the audit ID is `steer:<commandId>`. Internal submissions without a transport command use a generated ID. Pages advertise this admission contract with `commandRowIds: true` and retain all stored row identities, including earlier opaque IDs. Equal text from distinct records appears twice. Pages follow audit creation time, breaking ties by saved session order and transcript position. Each page returns up to 64 messages within a 1 MiB source budget, allowing a single larger message on its own. Its optional `before` cursor identifies the earliest returned source row. A fresh subscription without a cursor follows the newest page. A history reset replaces the owner and removes retained sessions. The [SQLite store](../store/README.md#file-ownership-and-format) owns recovery across restarts, including profiles using the legacy database directory. Cleared or missing audit rows cannot be reconstructed from the catalog or from a model prompt.
+
+The [global voice call](../../services/moku/README.md#global-voice) counts as service activity through native teardown. A competing request fails while the current media lease is live. After the runtime observes cancellation, a new request can wait for the previous relay to finish cleanup. Cancelling the waiting request drops it. Releasing the media lease leaves accepted Chief executions under the same runtime cancellation and persistence rules as typed input.
 
 ## Settings
 
 [settings.go](settings.go) separates saved settings revision from streaming thread revisions. `app:update-settings` checks the DTO, application schema and local Harness settings shapes, preserves retained execution profiles and compares `expectedSettingsRevision` in the store transaction. The save performs no native snapshot or catalog acquisition. A conflict returns the latest settings; invalid writes leave state unchanged. An unchanged save does not advance the revision.
+
+When Chief admission holds the configuration gate, an already applied settings
+save validates the submitted fields and checks the expected revision in the
+store writer. A successful same-value save keeps its revision, refreshes
+background settings and publishes pending state. A stale revision reports a
+conflict, including when a save overtakes a validation failure. Validators run
+once per submitted draft. A validator that declares live runtime dependencies
+keeps its admission lease. If an input-only validator rewrites a repeated draft,
+the rewrite checks its original revision under admission before committing.
+Changed effective settings commit and notify under the admission gate.
+
+At startup a fresh profile receives defaults for every registered Harness at revision zero. An existing profile receives defaults for missing Harness keys in one store transaction. The revision advances once when any key is added. Saved target selections and existing configuration values are preserved.
 
 The [Settings DTO](../model/state.go) contains ordinary Harness defaults, Moku's separate concrete execution profiles, plugin settings and desired plugin enablement. Ordinary thread settings are saved session configuration, not a live reference to global defaults. Thread configuration has its own CAS revision. Moku and background agents retain the configuration of already admitted work; newer saved settings apply at their next admission boundary.
 
@@ -191,6 +208,8 @@ Configuration admission uses a cancellable gate. A settings presentation that
 leaves its page releases its waiting HTTP request even when another native
 discovery still owns the gate; a cancelled waiter never enters the operation.
 Nested preparation shares the owning admission context.
+
+Registered Harness roles govern dispatch targets, execution settings reads and saves, and native admission. A background role is identified by its registered execution-settings binding. Independent choices retained under inheritance are validated on save. On profile startup, unsupported Chief selections return to automatic host resolution. An unsupported independent selection returns to the role’s inherited default. Other eligible saved profiles and the role’s on/off switch are retained. Reconciliation writes the settings revision only when it repairs a selection or profile. Ordinary Thread history, directories and Harness defaults have separate ownership. [Role contract](../../plugins/harness/README.md#3-声明可用角色和能力) · [Profile reconciliation](harness_roles.go)
 
 Settings presentation and startup recovery discover missing execution profiles
 outside that gate. Their short commit merges only changed execution fields,
@@ -257,8 +276,10 @@ history and cannot substitute for successful-execution evidence.
 
 Command locks count both holders and waiters. Only the final lease release
 removes a lock, so deleting a thread cannot split concurrent callers across two
-mutexes. Cancellation gates retain live-session identity and pending send claims;
+command gates. Cancellation gates retain live-session identity and pending send claims;
 a deleted session's gate is reclaimed after its final reference is released. History reset prunes unreferenced gates after removing durable session records. Unknown-ID requests do not retain gates.
+
+History questions share one 90-second deadline across waiting for the source command lock, opening the Harness and reading its history. An earlier caller deadline wins. Expiry cancels the read and returns an error after native cleanup. An independent Harness failure during opening or retirement remains observable alongside the deadline. Queued readers can leave independently while the current owner retains its lease.
 
 ## Shutdown and history reset
 
@@ -268,7 +289,10 @@ History clearing stops participants, restores sessions that require cleanup, dra
 
 Factory reset uses the zero-argument `history:prepare-reset` write to perform
 the same native owner recovery, cancellation, drain and background-work
-recheck. A successful preparation keeps the generation fenced until shutdown.
+recheck. Once the generation is fenced, a late snapshot for the same execution
+cannot overwrite its durable terminal outcome or turn a duplicate settlement
+into a shutdown failure. Native close errors and outstanding background work
+still block reset. A successful preparation keeps the generation fenced until shutdown.
 Workspace cleanup and the history replacement transaction belong only to
 `history:clear`. The [profile owner](../../platform/profile/README.md#factory-reset)
 commits the native confirmation after the daemon drains receipts and closes storage.
@@ -351,6 +375,15 @@ labels retains the [Thread's classification history](../model/README.md).
 Actual title
 changes emit `thread.title-changed`, independently of execution terminal facts.
 
+The classification index groups ordinary task titles and memberships by exact
+base directory. It reconciles the thread prefix of each requested snapshot,
+including staged writes. The normal writer supplies classification fields with
+the record hash. A cold or raw record supplies these fields once when the index
+first encounters those bytes. Creating an unused tag changes the pool without
+loading task bodies or applying Report updates. A membership edit loads the
+full record only for tasks whose stored names or decorations change.
+
+
 Moku model routing presets are validated settings fields, participate in
 configuration equality, and are captured at execution
 admission. Missing/custom keeps existing manual routing guidance. Selecting a
@@ -366,7 +399,7 @@ fields in different orders. Completions before commit, after commit or
 through cancellation check which source may be returned and which operation may
 advance the revision. **PBT-RUNTIME-ROLE-SETTINGS** checks read-only independent
 previews, conflicting saves and retention across retry. It also checks that cold
-initialization captures only the missing slot. The
+initialization captures only the missing slot and that an adapter with exclusive tools can opt into just one of the two background roles. The
 [properties](../../../tools/verification/pbt/runtime/settings_property_test.go)
 use a real Runtime and isolated SQLite with controlled Harness adapters.
 

@@ -16,7 +16,7 @@ ROOT = DEMO.parents[1]
 sys.path[:0] = [str(ROOT / "tools/e2e"), str(ROOT / "tools/benchmarks"), str(ROOT / "tools/native-interaction"), str(ROOT)]
 from adapter import wait_for
 from build import validate
-from collection import activate
+from collection import activate, enable_agent
 from desktop import Desktop
 from gate.runner import lease
 from gate.ux import native_lease
@@ -176,7 +176,19 @@ def workspace(session, app, driver, collector, output):
         for receipt in session.peer.receipts.values():
             completed(session, receipt["threadId"])
         act("escape")
-        state = stable(overview)
+        # Completed cards live in their semantic inbox once the Tag Agent files them.
+        created = {r["threadId"] for r in session.peer.receipts.values()}
+        session.peer.tagged_ids = created
+        enable_agent(session, "tag", True)
+        try:
+            wait_for(session.runtime.state, lambda s: created <= {t["id"] for t in s["threads"] if t.get("tags")}, 75)
+        finally:
+            enable_agent(session, "tag", False)
+        def inbox(state):
+            return next((f for f in state["overview"]["filters"] if f["kind"] == "semantic" and f["scope"] == "inbox"), None)
+        selected = inbox(stable(inbox))
+        desktop.request({"name": "overview.filters.activate", "group": selected["kind"], "id": selected["id"]})
+        state = stable(lambda s: overview(s) and created <= set(s["overview"]["mountedCardIds"]))
         card = max(state["overview"]["placements"], key=lambda p: p["column"])["id"]
         release.clear()
         submit()

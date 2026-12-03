@@ -65,7 +65,7 @@ public enum NativePluginLocalization {
         "网页区域不可见": "The selected area is not visible", "截图失败": "Screenshot failed",
         "截图超过 20 MB": "The screenshot exceeds 20 MB", "好": "OK",
         "轻点元素或拖动框选 · 再点批注按钮取消": "Click an element or drag to select · Click Annotate again to cancel",
-        "点击元素或拖拽框选 · Esc 取消": "Click an element or drag to select · Esc to cancel",
+        "点击元素或拖拽框选 · 再点批注按钮取消": "Click an element or drag to select · Click Annotate again to cancel",
         "执行失败，批注已恢复。可以重试，或仅发送文字。": "Execution failed. Annotations were restored. Retry or send text only.",
         "执行已停止，批注已恢复。": "Execution stopped. Annotations were restored.",
         "请先处理此 Thread 等待中的交互，再发送批注。": "Respond to this thread's pending interaction before sending annotations.",

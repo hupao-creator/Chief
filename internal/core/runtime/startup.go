@@ -37,14 +37,15 @@ func (r *Runtime) settleStaleMokuTranscript(ctx context.Context) error {
 					delete(item, "statusLabel")
 					dirty = true
 				}
-				if item["type"] == "tool-operation" {
-					if _, complete := item["completedAt"]; !complete {
-						item["result"] = map[string]any{"error": "Chief runtime restarted before the tool completed"}
-						item["isError"] = true
-						item["completedAt"] = at
-						dirty = true
+				if item["type"] == "tool-operation" && item["completedAt"] == nil {
+					encoded, err := model.InterruptChiefTool(raw, at, "Chief runtime restarted before the tool completed")
+					if err != nil {
+						return err
 					}
+					thread.Transcript[i] = encoded
+					changed = true
 				}
+
 				if dirty {
 					encoded, err := json.Marshal(item)
 					if err != nil {

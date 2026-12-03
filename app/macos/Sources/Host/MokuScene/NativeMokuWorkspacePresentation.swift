@@ -17,8 +17,14 @@ public struct NativeMokuDockIntervention: Equatable, Sendable {
     public let questions: [InteractionQuestionSpec]
     public let submitActionID: JSONText?
     public var isQuestion: Bool { request.kind == .question }
+    var actions: [PublicInteractionAction] {
+        if isQuestion && request.questions.isEmpty {
+            return request.actions.filter { $0.intent == .deny || $0.intent == .cancel }
+        }
+        return request.actions
+    }
     public var identity: JSONText {
-        JSONText(nativeMokuPresentationTuple([.string(threadID), .string(request.id)]))
+        JSONText(nativeMokuPresentationTuple([.string(threadID), .string(executionID), .string(request.id)]))
     }
 }
 
@@ -63,19 +69,8 @@ public final class NativeMokuWorkspacePresentation {
     public private(set) var replyKey: JSONText?
     public private(set) var intervention: NativeMokuDockIntervention?
     public private(set) var activeOperation: NativeOverviewMokuOperation?
-    public private(set) var activity: HarnessActivity?
     public private(set) var error: String?
     public var interactionIsQuestion: Bool { intervention?.isQuestion == true }
-    public var executionKey: String? {
-        guard let thread = workspace.catalog.moku, let execution = thread.observation.latestExecution else { return nil }
-        return nativeMokuPresentationTuple([.string(thread.id), .string(thread.harnessID), .string(execution.executionID)])
-    }
-    /// Foreground reasoning is live execution content. A tool, answer,
-    /// terminal state or disconnect retires it immediately.
-    public var reasoning: MokuReasoningContent? {
-        workspace.runtimeAvailable && activeOperation == nil ? reasoningContent : nil
-    }
-    private var reasoningContent: MokuReasoningContent?
     public var interaction: AnyView? {
         guard let intervention else { return nil }
         return AnyView(NativeMokuDockInteractionPanel(intervention: intervention,
@@ -87,7 +82,7 @@ public final class NativeMokuWorkspacePresentation {
     }
 
     @ObservationIgnored private var previousThread: HarnessThread?
-    @ObservationIgnored private var harnessPresentation: HarnessMokuPresentation?
+    @ObservationIgnored private var harnessReply: HarnessMokuReply?
     @ObservationIgnored private var landingInitialized = false
 
     public init(workspace: NativeWorkspaceModel, overview: NativeOverviewWorkspaceModel) {
@@ -114,10 +109,10 @@ public final class NativeMokuWorkspacePresentation {
         if moku != previousThread || refreshHarness {
             previousThread = moku
             do {
-                harnessPresentation = try moku.flatMap { try workspace.harnessHost.mokuPresentation(input: .init(thread: $0)) }
+                harnessReply = try moku.flatMap { try workspace.harnessHost.mokuPresentation(input: .init(thread: $0))?.reply }
                 error = nil
             } catch {
-                harnessPresentation = nil
+                harnessReply = nil
                 self.error = error.localizedDescription
                 workspace.report(error)
             }
@@ -132,14 +127,6 @@ public final class NativeMokuWorkspacePresentation {
             guard let id = run["agentId"]?.stringValue else { return false }
             return id == "tag.agent" || id.hasPrefix("tag.agent.")
         }
-        activity = harnessPresentation?.activity.flatMap { value in
-            execution?.status == .running && value.executionID == execution?.executionID ? value : nil
-        }
-        if let moku, let activity, case .reasoning(let text, let offset) = activity.body {
-            reasoningContent = MokuReasoningContent(sourceText: text.string, sourceOffset: offset ?? 0,
-                segmentKey: nativeMokuPresentationTuple([.string(moku.id), .string(moku.harnessID),
-                    .string(activity.executionID), .integer(activity.sequence)]))
-        } else { reasoningContent = nil }
         let currentTranscript = execution.map { execution in
             (moku?.transcript?.arrayValue ?? []).filter { $0["executionId"] == .string(execution.executionID) }
         } ?? []
@@ -154,7 +141,7 @@ public final class NativeMokuWorkspacePresentation {
         }
         talkMessage = NativeMokuTalkMessage.latest(in: moku)
         talkID = talkMessage?.id; talk = talkMessage?.text
-        replyKey = moku.flatMap { thread in harnessPresentation?.reply.flatMap { value in
+        replyKey = moku.flatMap { thread in harnessReply.flatMap { value in
             let text = value.excerpt.string.replacingOccurrences(of: "[*_~`>#-]+", with: " ", options: .regularExpression)
             guard !Self.normalizeWhitespace(text).isEmpty else { return nil }
             return JSONText(nativeMokuPresentationTuple([.string(thread.id), .string(thread.harnessID), .string(value.id)]))
@@ -176,7 +163,7 @@ public final class NativeMokuWorkspacePresentation {
             .compactMap { NativeMokuDispatch(operation: $0, executionIsActive: executionActive) }
         let pending = dispatches.contains { $0.phase == .dispatching }
         let started = dispatches.contains { dispatch in
-            dispatch.threadID.map { overview.containsGlobalThread(JSONText($0)) } == true
+            dispatch.phase == .started && dispatch.threadID.map { overview.containsGlobalThread(JSONText($0)) } == true
         }
         if !landingInitialized {
             landing = pending && !overview.hasEstablishedConversation
@@ -199,7 +186,11 @@ public final class NativeMokuWorkspacePresentation {
                   thread.observation.latestExecution?.executionID == intervention.executionID else {
                 throw PluginContractError("This interaction is no longer awaiting a response")
             }
-            try await workspace.harnessHost.actions(for: thread).respond(response)
+            // Preparation can suspend. Recheck the owning execution on the host's
+            // second authority read before it constructs the response command.
+            let source = NativeHarnessConversationSource(read: { [workspace] in workspace.catalog.moku },
+                canExecute: { [workspace] in workspace.catalog.moku?.observation.latestExecution?.executionID == intervention.executionID })
+            try await workspace.harnessHost.actions(for: thread, source: source).respond(response)
         } catch { workspace.report(error); throw error }
     }
 
@@ -208,11 +199,12 @@ public final class NativeMokuWorkspacePresentation {
               execution.status == .waitingForUser else { return nil }
         for interaction in execution.interactions where !interaction.actions.isEmpty {
             let submit = interaction.kind == .question ? interaction.actions.first { $0.intent == .submit } : nil
-            if interaction.kind == .question && (interaction.questions.isEmpty || submit == nil) { continue }
+            if interaction.kind == .question && !interaction.questions.isEmpty && submit == nil { continue }
             let questions = submit == nil ? [] : PublicInteractionQuestionnaire.specs(for: interaction)
-            return NativeMokuDockIntervention(threadID: thread.id, harnessID: thread.harnessID,
+            let intervention = NativeMokuDockIntervention(threadID: thread.id, harnessID: thread.harnessID,
                 executionID: execution.executionID, threadTitle: thread.title.string, request: interaction,
                 questions: questions, submitActionID: submit?.id)
+            if !intervention.actions.isEmpty { return intervention }
         }
         return nil
     }
@@ -320,12 +312,16 @@ struct NativeMokuDockInteractionPanel: View {
         .accessibilityLabel(intervention.isQuestion ? localize("用户问题", "User question") : localize("权限请求", "Permission request"))
     }
     private var actionButtons: some View {
-        ForEach(intervention.request.actions.filter { !intervention.isQuestion || $0.id != intervention.submitActionID || lastStep }, id: \.id) { action in
-            Button(busyActionID == action.id ? localize("处理中…", "Working…") : action.label.string) { submit(action.id) }
+        ForEach(intervention.actions.filter { !intervention.isQuestion || $0.id != intervention.submitActionID || lastStep }, id: \.id) { action in
+            let label = busyActionID == action.id ? localize("处理中…", "Working…") : action.label.string
+            let button = Button(label) { submit(action.id) }
+            button
                 .buttonStyle(NativeMokuInteractionButtonStyle(primary: action.intent == .allow || action.intent == .submit || action.id == intervention.submitActionID,
                     question: intervention.isQuestion))
-                .disabled(busy || (action.id == intervention.submitActionID && !questionnaire.canSubmit))
+                // The custom style dims its ink, but macOS needs a standard button to expose AXEnabled.
+                .accessibilityRepresentation { button.buttonStyle(.bordered) }
                 .accessibilityIdentifier("moku-interaction-action-\(action.id.string)")
+                .disabled(busy || (action.id == intervention.submitActionID && !questionnaire.canSubmit))
         }
     }
     private var previousButton: some View {

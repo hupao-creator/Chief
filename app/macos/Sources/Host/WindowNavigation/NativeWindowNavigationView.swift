@@ -10,16 +10,44 @@ public extension Scene {
     }
 }
 
+private struct OverviewWallpaperPreference: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+public extension View {
+    func nativeOverviewWallpaper(in scene: NativeMokuSceneState, visible: Bool = true) -> some View {
+        preference(key: OverviewWallpaperPreference.self,
+            value: visible && scene.overviewVisible && !scene.dockCovered && scene.conversation?.presented != true)
+    }
+}
+
 /// The material belongs to the window so it samples the desktop behind it.
 /// A transparent toolbar gives the real system controls room without a header.
 /// Keep the toolbar empty: even a clear placeholder creates a titlebar hit
 /// region over the content-hosted back button.
 public struct NativeWorkspaceWindowSurface: ViewModifier {
+    @State private var isFullScreen = false
+    @State private var wallpaper = NativeDesktopWallpaperSession()
+
     public init() {}
-    @ViewBuilder
+
     public func body(content: Content) -> some View {
         content
-            .background { NativeWindowControlPlacement().allowsHitTesting(false).accessibilityHidden(true) }
+            .backgroundPreferenceValue(OverviewWallpaperPreference.self) { overview in
+                if isFullScreen {
+                    NativePalette.pair(0xe9e7df, 0x20211f).swiftUI
+                        .overlay { if overview { wallpaper.visibleImage } }
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .background {
+                NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             .ignoresSafeArea()
             .containerBackground(.ultraThinMaterial, for: .window)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -60,21 +88,15 @@ public struct NativeWindowNavigationView: View {
     public let action: ThreadDetailBackAction?
     public let hidden: Bool
     public let suspended: Bool
-    public let managesNativeButtons: Bool
-    public let compact: Bool
-    public let reading: NativeReadingNavigationState?
     public let onRevealChange: ((Bool) -> Void)?
     public let onBackFrameChange: ((CGRect) -> Void)?
     private let backFocus: FocusState<Bool>.Binding?
     @FocusState private var unmanagedBackFocus: Bool
-    @Environment(\.locale) private var locale
     public init(action: ThreadDetailBackAction?, hidden: Bool = false, suspended: Bool = false,
-                managesNativeButtons: Bool = true, compact: Bool = false, reading: NativeReadingNavigationState? = nil,
                 onRevealChange: ((Bool) -> Void)? = nil,
                 backFocus: FocusState<Bool>.Binding? = nil, onBackFrameChange: ((CGRect) -> Void)? = nil) {
-        self.action = action; self.hidden = hidden; self.suspended = suspended; self.compact = compact
-        self.managesNativeButtons = managesNativeButtons
-        self.reading = reading; self.onRevealChange = onRevealChange
+        self.action = action; self.hidden = hidden; self.suspended = suspended
+        self.onRevealChange = onRevealChange
         self.backFocus = backFocus; self.onBackFrameChange = onBackFrameChange
     }
     public var body: some View {
@@ -93,7 +115,6 @@ public struct NativeWindowNavigationView: View {
                     .accessibilityLabel(action?.label ?? "").help(action?.label ?? "")
                     .accessibilityHidden(action == nil)
                     .accessibilityIdentifier("window-navigation.back")
-                    .keyboardShortcut(.leftArrow, modifiers: .option)
                     .padding(.leading, 6)
                     .offset(x: action == nil ? -7 : 0)
                     Spacer(minLength: 0)

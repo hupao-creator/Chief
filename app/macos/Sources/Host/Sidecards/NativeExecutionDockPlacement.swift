@@ -9,7 +9,32 @@ import SwiftUI
 /// that hosting boundary, including workspace scaling and shell scrolling.
 @MainActor @Observable
 final class NativeExecutionDockPlacement {
-    private(set) var frame: CGRect?
+    private struct Column: Equatable {
+        let frame: CGRect
+        let viewportWidth: CGFloat
+        let trailing: Bool
+        let layoutWidth: CGFloat?
+
+        func frame(in width: CGFloat) -> CGRect {
+            guard width != viewportWidth else { return frame }
+            var adjusted = frame
+            let delta = width - viewportWidth
+            if trailing {
+                // The sidecard keeps its trailing margin until its new native layout arrives.
+                let right = max(0, frame.maxX + delta)
+                adjusted.size.width = min(frame.width, right)
+                adjusted.origin.x = right - adjusted.width
+            } else {
+                // The main and stacked columns start at the same leading edge.
+                adjusted.size.width = max(0, frame.width + delta)
+            }
+            return adjusted
+        }
+    }
+
+    private var column: Column?
+    var frame: CGRect? { column?.frame }
+    func frame(in width: CGFloat) -> CGRect? { column?.frame(in: width) }
     private(set) var threadID: JSONText?
     private(set) var dragging = false
     private(set) var travelRevision = 0
@@ -24,7 +49,12 @@ final class NativeExecutionDockPlacement {
     func beginRoute(_ route: UUID, retaining frame: CGRect? = nil, threadID: JSONText? = nil,
                     continuing: Bool = false) {
         self.route = route
-        self.frame = frame; self.threadID = threadID
+        if let frame {
+            if column?.frame != frame {
+                column = Column(frame: frame, viewportWidth: scene?.bounds.width ?? frame.maxX, trailing: frame.minX > 0, layoutWidth: nil)
+            }
+        } else { column = nil }
+        self.threadID = threadID
         self.continuing = continuing
         destinationReady = false
         execution = nil; dragging = false
@@ -85,7 +115,15 @@ final class NativeExecutionDockPlacement {
             }
             destinationReady = true
             if threadID != nextThread { threadID = nextThread }
-            if frame != next { frame = next }
+            // A scene resize can publish before the execution host has moved.
+            // Keep the measured rectangle paired with the width that produced it.
+            if let next {
+                if frame != next || column?.layoutWidth != execution.layoutWidth {
+                    column = Column(frame: next, viewportWidth: scene?.bounds.width ?? next.maxX,
+                                    trailing: (execution.destination ?? execution.bounds).minX > 0,
+                                    layoutWidth: execution.layoutWidth)
+                }
+            } else if column != nil { column = nil }
             if travelSettled, next != nil || !execution.active {
                 continuing = false
                 execution.onSettled()
@@ -108,15 +146,17 @@ struct NativeExecutionDockRegion: NSViewRepresentable {
     var threadID: JSONText?
     var onSettled: () -> Void = {}
     var destination: CGRect?
+    var layoutWidth: CGFloat?
     @Environment(\.nativeReadingEntranceReady) private var readingReady
     @Environment(\.nativeExecutionDockRoute) private var route
 
-    func destinationFrame(_ frame: CGRect?) -> some View {
+    func destinationFrame(_ frame: CGRect?, measuredIn layoutWidth: CGFloat? = nil) -> some View {
         var region = self
         // Keep the native marker at the workspace origin. A SwiftUI offset can
         // move via an ancestor transform without a native frame notification;
         // publishing the local destination explicitly also covers equal widths.
         region.destination = frame
+        region.layoutWidth = layoutWidth
         return region.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -128,6 +168,7 @@ struct NativeExecutionDockRegion: NSViewRepresentable {
         // route. That temporary absence cannot publish a full-window seat.
         view.route = route; view.ready = ready && readingReady
         view.destination = destination
+        view.layoutWidth = layoutWidth
         view.onSettled = onSettled
         placement?.attach(view)
     }
@@ -142,6 +183,7 @@ struct NativeExecutionDockRegion: NSViewRepresentable {
         var dragging = false
         var threadID: JSONText?
         var destination: CGRect?
+        var layoutWidth: CGFloat?
         var onSettled: () -> Void = {}
         init(isScene: Bool) { self.isScene = isScene; super.init(frame: .zero) }
         required init?(coder: NSCoder) { nil }

@@ -17,9 +17,6 @@ import (
 	appvalue "github.com/hupao-creator/Chief/internal/plugins/applications/value"
 	"github.com/hupao-creator/Chief/internal/services/taglabel"
 	htmlnode "golang.org/x/net/html"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
-	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -33,7 +30,7 @@ const (
 )
 
 type TagSource struct {
-	TagEmojis     map[string]string `json:"tagEmojis"`
+	TagEmojis     map[string]string `json:"tagEmojis,omitzero"`
 	SemanticTags  []string          `json:"semanticTags"`
 	DirectoryTags []string          `json:"directoryTags"`
 }
@@ -245,16 +242,8 @@ func ParseData(raw json.RawMessage) (Data, error) {
 	}
 	for _, ref := range value.RelatedExecutions {
 		source, ok := value.TagSources[ref.Thread.ThreadID]
-		if !ok || source.SemanticTags == nil || source.DirectoryTags == nil || source.TagEmojis == nil {
+		if !ok || source.SemanticTags == nil || source.DirectoryTags == nil {
 			return value, errors.New("Report tag sources must match its execution references")
-		}
-		if len(source.TagEmojis) != len(source.SemanticTags) {
-			return value, errors.New("Report tag emojis must match semantic tags")
-		}
-		for _, name := range source.SemanticTags {
-			if !taglabel.ValidEmoji(source.TagEmojis[name]) || taglabel.HasEmojiPrefix(name) {
-				return value, errors.New("invalid Report semantic tag decoration")
-			}
 		}
 	}
 	return value, nil
@@ -267,8 +256,8 @@ func ProjectTags(value Data) model.TagProjection {
 	candidates := map[string]string{}
 	for _, ref := range value.RelatedExecutions {
 		source := value.TagSources[ref.Thread.ThreadID]
-		for name, emoji := range source.TagEmojis {
-			if _, exists := candidates[name]; !exists {
+		for _, name := range source.SemanticTags {
+			if emoji := source.TagEmojis[name]; candidates[name] == "" && taglabel.ValidEmoji(emoji) {
 				candidates[name] = emoji
 			}
 		}
@@ -277,7 +266,10 @@ func ProjectTags(value Data) model.TagProjection {
 	semantic, directory = uniqueTags(semantic), uniqueTags(directory)
 	emojis := map[string]string{}
 	for _, name := range semantic {
-		emojis[name] = candidates[name]
+		emojis[name] = taglabel.Fallback
+		if emoji := candidates[name]; emoji != "" {
+			emojis[name] = emoji
+		}
 	}
 	return model.TagProjection{Tags: uniqueTags(append(append([]string{}, directory...), semantic...)), SemanticTags: semantic, DirectoryTags: directory, TagEmojis: emojis}
 }
@@ -285,7 +277,7 @@ func uniqueTags(values []string) []string {
 	result := []string{}
 	seen := map[string]bool{}
 	for _, value := range values {
-		key := cases.Lower(language.Und).String(strings.Join(strings.Fields(norm.NFKC.String(value)), " "))
+		key := model.SemanticTagKey(value)
 		if key != "" && !seen[key] {
 			seen[key] = true
 			result = append(result, value)

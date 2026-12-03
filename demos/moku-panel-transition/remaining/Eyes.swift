@@ -20,7 +20,11 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     let queue = DispatchQueue(label: "chief.bar.eye-pixels")
     var frames = [[Double]]()
     let region: CGRect
-    init(region: CGRect = CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6)) { self.region = region }
+    let darkPixelThreshold: UInt8?
+    init(region: CGRect = CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), darkPixelThreshold: UInt8? = nil) {
+        self.region = region
+        self.darkPixelThreshold = darkPixelThreshold
+    }
     func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
         let received = CACurrentMediaTime()
         guard let info = (CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false)
@@ -39,7 +43,9 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
             var ink = 0
             for y in Int(Double(height) * region.minY)..<Int(Double(height) * region.maxY) {
                 for x in Int(Double(width) * region.minX)..<Int(Double(width) * region.maxX) {
-                    ink += Int(bytes[y * pitch + (width * lane + x) * 4 + 1])
+                    let green = bytes[y * pitch + (width * lane + x) * 4 + 1]
+                    if let darkPixelThreshold { ink += green < darkPixelThreshold ? 1 : 0 }
+                    else { ink += Int(green) }
                 }
             }
             row.append(Double(ink))
@@ -89,7 +95,7 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     showControl(false)
     func input(_ expression: MokuExpression) -> NativeMokuCharacterInput {
         NativeMokuCharacterInput(expression: expression, focus: 0, running: false,
-            presentsReasoning: false, capsuleSize: NativeMokuCapsuleLayout.idleSize, cornerRadius: 29, motion: true, dark: true)
+            capsuleSize: NativeMokuCapsuleLayout.idleSize, cornerRadius: 29, motion: true, dark: true)
     }
     func configure(_ expression: MokuExpression) {
         references.forEach { $0.configure(input(expression)) }
@@ -122,7 +128,6 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     try await betweenBlinks()
     configure(.curious)
     try await hold("permission")
-    try await stream.stopCapture()
     try save(heldFrames, "eye-holds.json")
     for hold in heldFrames {
         let rows = hold["frames"] as! [[Double]]
@@ -146,17 +151,11 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
             // Use only the submitted leg's clock anchor to synchronize the
             // independent old controller. It calculates its own geometry
             // and velocity before turning toward the new expression.
-            func anchor() throws -> Double {
-                guard let value = Mirror(reflecting: product).descendant("frameClock") as? Double else {
-                    throw ReplayFailure("Unavailable product clock anchor")
-                }
-                return value
-            }
             configure(.happy)
-            let first = try anchor()
+            let first = product.transitionAt
             try await pause(137)
             product.configure(input(expression))
-            let elapsed = try anchor() - first
+            let elapsed = product.transitionAt - first
             try check((100..<320).contains(elapsed), "Redirect happened outside the moving interval")
             redirectPhase = elapsed
             references.forEach { $0.seek(milliseconds: elapsed); $0.configure(input(expression)) }
@@ -239,18 +238,25 @@ final class LaneStream: NSObject, SCStreamOutput, @unchecked Sendable {
     configure(.idle)
     try await pause(115)
     configure(.happy)
-    let redirectedOnLink = product.hasScheduledFrame && eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") == nil }
+    let redirected = eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
+    try await hold("third-expression")
     try await until("Redirected mixed expression settled") { !product.isTransitioning }
-    while !(0.12...0.32).contains(NativeMokuCapsuleBlinkTiming.window(at: .now).lowerBound.timeIntervalSinceNow) {
+    while !(0.12...0.22).contains(NativeMokuCapsuleBlinkTiming.window(at: .now).lowerBound.timeIntervalSinceNow) {
         try await pause(15)
     }
     configure(.idle)
-    let retainedBlink = eyes[2].allSatisfy { $0.animation(forKey: "moku.blink") != nil && $0.animation(forKey: "moku.expression") == nil }
-    let sharedFrames = product.hasScheduledFrame
+    let overlap = eyes[2].allSatisfy { $0.animation(forKey: "moku.expression") != nil }
+    try await hold("blink-overlap")
+    try await stream.stopCapture()
+    try save(heldFrames, "eye-holds.json")
     try await until("Blink-overlap expression settled") { !product.isTransitioning }
-    try save(["hiddenClock": hiddenClock, "pausedClock": pausedClock, "overlapKeptBlink": retainedBlink,
-              "overlapUsedDisplayLink": sharedFrames, "thirdExpressionUsedDisplayLink": redirectedOnLink,
-              "settled": !product.isTransitioning], "eye-lifecycle.json")
-    try check(retainedBlink && sharedFrames && redirectedOnLink, "Blink overlap and mixed redirects must share their display clock")
+    try save(["hiddenClock": hiddenClock, "pausedClock": pausedClock, "overlapOnLayers": overlap,
+              "thirdExpressionOnLayers": redirected, "settled": !product.isTransitioning], "eye-lifecycle.json")
+    for visit in heldFrames.suffix(2) {
+        let rows = visit["frames"] as! [[Double]]
+        try check(rows.count >= 3 && Set(rows.map { $0[4] }).count >= 3,
+                  "No independent optical motion during " + String(describing: visit["visit"]))
+    }
+    try check(redirected && overlap, "Blink overlap and mixed redirects require installed layer tracks")
     try check(samples.allSatisfy { ($0["sameSlotPeak"] as! Int) == 0 }, "Same-position eye phase raster mismatch")
 }

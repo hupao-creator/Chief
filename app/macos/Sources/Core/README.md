@@ -2,6 +2,12 @@
 
 [RuntimeClient.swift](RuntimeClient.swift) owns connection authority and public state. [RuntimeProtocol.swift](RuntimeProtocol.swift), [RuntimeCommands.swift](RuntimeCommands.swift), [RuntimeState.swift](RuntimeState.swift) and [JSONDelta.swift](JSONDelta.swift) mirror the [Go protocol](../../../../internal/platform/transport/README.md). [JSONValue.swift](JSONValue.swift) preserves integer tokens separately from floating-point values, including cursors and revisions sent to Go integer DTOs.
 
+The [global voice module](../Voice/README.md) uses [RuntimeVoice](RuntimeVoice.swift) for a call-scoped authenticated SDP stream. The existing live client lease and service epoch fence the operation.
+
+The packaged development client correlates loopback commands, foreground
+content and voice with [local diagnostics](../../../../internal/platform/diagnostics/README.md).
+Command receipts and content identities remain independent of diagnostic traces.
+
 Connection epochs and host identities fence callbacks. The client hydrates from a complete snapshot, applies valid deltas, and obtains a fresh snapshot after gaps. Catalog data is separate from [RuntimeContent](RuntimeContent.swift) subscriptions for full conversations, turns and execution bodies. A released ready subscription may remain live for 30 seconds in the bounded
 [reading retention cache](RuntimeReadingRetention.swift) (four entries, 8MiB
 accounting budget); the consumer ID retires immediately and its live wire can
@@ -10,6 +16,9 @@ stream retirement/reset, errors, gaps or budget pressure. Pending reads never
 transfer. Connected reads await fresh snapshots; persisted content is an offline
 fallback. The cached catalog has a distinct authority from live hydration.
 Route-owned prefetch uses the same production subscription path; opening a reading view does not start an agent process.
+The Chief conversation reader observes connection changes and its own content
+handle. The client filters catalog and unrelated page events before delivering
+to that observer, including while the fitted reader is idle in Overview.
 
 Catalog arrays are admitted once into [persistent ordered records](RuntimeRecordCollection.swift).
 An ordinary upsert copies logarithmic index paths and retains earlier event
@@ -65,11 +74,33 @@ the lock files themselves are never removed or replaced during cleanup.
 
 [RuntimeOfflineStore](RuntimeOfflineStore.swift) and [RuntimeOfflineRecovery](RuntimeOfflineRecovery.swift) keep profile-local cached reading data, drafts and uncertain command identity. Offline reading/editing does not queue automatic sends or cancellations. On reconnect, a mutation with an uncertain response is checked by its original receipt identity; a newer draft cannot be consumed by an older completion.
 
+Reading content uses a version 1 envelope with an optional `sourceRevision`.
+All writers lock the cache directory through version comparison, atomic
+replacement and eviction. A versioned entry accepts only a strictly newer
+source revision for the same host, thread and scope. Entries without a
+revision remain readable and accept both unversioned and versioned updates.
+
 Draft document version 2 publishes `attachmentIDs` beside the opaque `value` in
 the same atomic file replacement. Composer saves and accepted-receipt consumption
 supply the exact ready attachment identities; text-only stores supply an empty
 array. The Go attachment repository can retain saved input without interpreting
 the native value schema. Unreadable ownership records stop collection.
+
+The native composer keeps PNG previews in private files named by draft scope and
+content digest. It synchronizes new bytes before replacing the version 2
+manifest, and releases unused previews after publication under the ownership
+lock. A text edit synchronously replaces that manifest with a new revision and
+keeps the current attachment IDs, pending send and preview references. Inline
+previews in installed Alpha drafts remain readable and migrate on a save.
+Missing thumbnail bytes do not prevent recovery of text or staged files.
+
+A same-Thread execution continuation can move an editable draft between exact
+execution scopes under the same exclusive ownership lock. Publishing the
+destination commits the move. If the client exits during the transfer, readers
+can still locate the draft in the source or the committed destination. Its
+attachment references remain visible to collection throughout. The move pins
+the merged attachments for the destination editor before releasing the lock,
+so another process can replace its saved draft immediately.
 
 `loadRetainingAttachments` reads and pins saved files under the shared
 `ownership.lock` gate. Each restored draft and pending submission holds an
@@ -160,7 +191,20 @@ Downloads retain the validated host basename, including `.partial`.
 Directory-list entries use their own host, target and entry name for UI identity,
 so distinct symlinks to the same target retain stable labels after redraws.
 
-Native navigation and drafts belong to the workspace. [Desktop preferences](../Host/Shell/DesktopPreferences.swift) persist profile-local selection, onboarding and reading activity. The native app [derives its interface settings from macOS](../../README.md#system-appearance-and-language) and publishes the resolved language for generated output through profile metadata.
+Native navigation and drafts belong to the workspace. [Desktop preferences](../Host/Shell/DesktopPreferences.swift)
+serialize writers on the profile directory. Each writer reads the current
+`desktop-preferences.json` under that lock, edits the requested field, then
+atomically replaces the file. Interactive navigation, onboarding and report visits
+try the lock immediately. During contention the window continues to handle
+input while a background task waits. Queued edits run in order against the
+latest durable state when the lock becomes available. A report visit edits its
+own report key. Choosing Running clears the remembered semantic tag for that folder, and choosing a tag
+clears its Running choice. Returning to Overview clears the saved Thread ID.
+An existing file with no onboarding field establishes prior use. Explicit
+pending setup and legacy application opening times survive unrelated edits.
+An unreadable preference file surfaces an error and retains its contents.
+
+The native app [derives its interface settings from macOS](../../README.md#system-appearance-and-language) and publishes the resolved language for generated output through profile metadata.
 Before connection, reconnection and commands (including installation discovery),
 the language publisher compares the private file with its canonical JSON under
 an exclusive lock on the runtime directory. Matching bytes require only a read.

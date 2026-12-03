@@ -24,7 +24,6 @@ public struct ConversationExecutionPane: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(t("执行卡片"))
             .accessibilityIdentifier("conversation-sidecard")
-            .nativeReadingExitCommand(perform: presentation.context.suppressed ? nil : presentation.context.close)
             .onChange(of: locale.identifier) { _, _ in
                 navigation = ThreadDetailBackAction(label: t("收起卡片"), onBack: { presentation.context.close() })
             }
@@ -34,7 +33,9 @@ public struct ConversationExecutionPane: View {
     private var conversation: some View {
         if let executionID = presentation.sidecardExecutionID {
             let readingTarget = presentation.context.readingTarget
+            let continuing = presentation.context.executionReveal?.continues(to: readingTarget) == true
             presentation.context.conversation(executionID, readingTarget?.executionID == executionID ? readingTarget : nil)
+                .environment(\.threadContinuationRequestID, continuing ? readingTarget?.requestID : nil)
                 .disabled(presentation.context.executionDisabled)
         } else if presentation.pendingExecution {
             NativeSurfaceLoading(locale.language.languageCode?.identifier == "zh" ? "正在打开对话…" : "Opening conversation…")
