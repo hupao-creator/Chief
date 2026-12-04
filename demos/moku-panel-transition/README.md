@@ -538,7 +538,18 @@ event times are written to `control-ink` beside the disposable bundle.
 The replay checks the native draft, responder and foreground owner. The
 [frame checker](check_control_ink.py) reads each encoded frame. It checks
 action ink against the settled Stop and Send seats, measures reversal and
-compares status and configuration glyphs with their settled references throughout each handoff. The accepted receipt must cross the glass from left to right, reaching the status before the model. Both accepted operations must sweep once, including the one whose pending state never reached the Dock. The waiting and failed states keep the glass still. The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
+compares status and configuration glyphs with their settled references throughout each handoff. The accepted receipt must cross the glass from left to right, reaching the status before the model. Both accepted operations must sweep once, including the one whose pending state never reached the Dock. The waiting and failed states keep the glass still.
+
+For each standard-motion acceptance, the checker compares the outer 14 points of
+each cap with the resting glass. A pixel counts as lit when it exceeds its
+resting luminance by more than 12 levels on the 8-bit recording. Each cap must
+light at least 25 pixels and show an intermediate frame between 5% and 50% of
+its peak count on the way down. The last frame above 5% must fall within one
+third of the observed cap-to-cap travel time after that cap's peak, with one
+frame of sampling tolerance. The JSON records both fade times and the limit
+for this 400-point bar.
+
+The observation includes the frame already on screen at its start when the recording has variable presentation intervals. Run it with the capture directory
 and a JSON output path. Use standard motion to verify the traveling glyph exchange. Run the same checker on the `--reduced-motion` capture to verify a direct exchange. These fixture operations do not call a Harness.
 The [recordings and frame measurements](evidence/state-ink/README.md) include
 both motion settings, an interrupted fold, and receipts from the mounted routes.
