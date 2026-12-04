@@ -185,7 +185,6 @@ struct NativeReportDetail: View {
                             .nativeReadingEntranceOpacity(visible: referencesRevealed)
                             .animation(nil) { $0.opacity(excerptsReady ? 1 : 0) }
                             .allowsHitTesting(listVisible)
-                            .disabled(!listVisible)
                             .accessibilityHidden(!listVisible)
                             .overlay {
                                 if expanded && !suppressed && !excerptsReady {
@@ -394,7 +393,7 @@ struct NativeReportDetail: View {
                     }
                     ForEach(references, id: \.reference) { item in
                         let open = {
-                            guard !sidecards.retainingForReturn, !item.missing, opening == nil else { return }
+                            guard visible, !sidecards.retainingForReturn, !item.missing, opening == nil else { return }
                             if !expanded { sidecards.open(.relatedExecutions) }
                             guard sidecards.active == .relatedExecutions else { return }
                             failure = nil
