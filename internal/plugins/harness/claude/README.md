@@ -42,6 +42,12 @@ pending entities still become cancelled. `review` and `error` are canonical
 latest-only markers: replacing either after the selected prefix means the fork
 does not inherit the earlier revision.
 
+[Role session identity](role_identity.go) binds the launcher and Claude
+configuration directory to the selected backend’s credential and endpoint.
+The native login report, read with the same bare-mode selection, supplies the authentication
+method, principal when available, and native configuration and projects paths.
+A role stores only the resulting digest.
+
 [harness.go](harness.go), [session.go](session.go) and [transport.go](transport.go) adapt the installed Claude CLI's stream-json protocol. Claude owns native account/model configuration and conversation history. Chief supplies admitted inputs, public observations and scoped tool injection.
 
 Installation owns the shell pipeline's process group and both output readers. Cancellation and leader exit drain descendants with bounded TERM/KILL cleanup

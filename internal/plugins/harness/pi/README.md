@@ -21,6 +21,12 @@ at least 0.99.0 for authoritative `started`/`queued`/`handled` prompt replies.
 Chief does not launch a Node renderer, bridge server, or
 separate JavaScript build for this adapter.
 
+[Role session identity](role_identity.go) starts Pi with the exclusive host
+extension and session persistence disabled. The selected model registry entry
+supplies the effective provider, endpoint and request authentication. Only a
+digest crosses the extension channel. Role admission also binds the launcher
+and Pi agent directory.
+
 The adapter implements `plugin.Harness`, `Forker`, `PromptCompleter`,
 `AvailabilityProbe`, and static dispatch options. Installation of the external
 Pi CLI is manual through the native client's installation guide; this adapter

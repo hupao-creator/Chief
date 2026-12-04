@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -32,41 +33,35 @@ func Identity(environment map[string]string, paths ...string) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-// RoleRoute names an adapter's resolved account route and launcher. Models on
-// the same provider can share a native session.
-type RoleRoute struct{ Account, Provider, Executable string }
+// RoleNamespace persists only a digest of the adapter's effective native
+// route. The broader inputs that invalidate a discovery read stay in memory.
+func RoleNamespace(storage, executable string, binding any) (string, error) {
+	value, err := json.Marshal([]any{RolePath(storage), RolePath(executable), binding})
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.Sum256(value)
+	return "role-v2:" + hex.EncodeToString(hash[:]), nil
+}
 
-// RoleNamespace hashes the native storage location and observable account
-// selectors. Directory mtimes change whenever native sessions are written.
-// Only the adapter's account/configuration files participate by generation.
-// The model, effort and other per-execution selections do not enter this key.
-func RoleNamespace(env map[string]string, root string, route RoleRoute, files ...string) string {
-	if path, err := filepath.Abs(root); err == nil {
-		root = path
+func RolePath(path string) string {
+	if path == "" || path == ":memory:" {
+		return path
 	}
-	if path, err := filepath.EvalSymlinks(root); err == nil {
-		root = path
+	if absolute, err := filepath.Abs(path); err == nil {
+		path = absolute
 	}
-	selectors := map[string]string{"storage": root, "account": route.Account, "home": env["HOME"], "provider": route.Provider, "executable": route.Executable}
-	if filepath.IsAbs(route.Executable) {
-		if target, err := filepath.EvalSymlinks(route.Executable); err == nil {
-			selectors["executableTarget"] = target
-		}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err == nil {
+		return resolved
 	}
-	// Native providers and wrappers can select credentials by an arbitrary
-	// environment name (for example Codex's env_key). Keep the resolved launch
-	// values private to this digest. Shell bookkeeping, Chief's ephemeral tool
-	// transport, and known model-only choices do not identify the account.
-	for key, value := range env {
-		switch key {
-		case "_", "PWD", "OLDPWD", "SHLVL", "TMPDIR", "TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "ITERM_SESSION_ID", "SSH_TTY", "XPC_SERVICE_NAME", "XPC_FLAGS",
-			"CHIEF_LAUNCH_FD", "CHIEF_HEADLESS", "CHIEF_TOOL_BRIDGE_TOKEN", "CHIEF_TOOL_BRIDGE_URL", "CHIEF_TOOL_SERVER_NAME", "CHIEF_PI_BRIDGE_CONFIG",
-			"OPENAI_MODEL", "CODEX_MODEL", "CODEX_MODEL_REASONING_EFFORT", "PI_MODEL", "OPENCODE_MODEL", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_DISABLE_THINKING", "MAX_THINKING_TOKENS":
-			continue
-		}
-		selectors["env."+key] = value
+	// Native storage may be allocated on the first turn. Resolve its existing
+	// parent so creating the directory cannot change its recorded identity.
+	parent := filepath.Dir(path)
+	if errors.Is(err, os.ErrNotExist) && parent != path {
+		return filepath.Join(RolePath(parent), filepath.Base(path))
 	}
-	return Identity(selectors, files...)
+	return filepath.Clean(path)
 }
 
 // Include file replacement/change identity without atime: executing a binary or

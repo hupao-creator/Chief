@@ -30,6 +30,12 @@ native failures cannot authorize replay or clear an uncertain outbox attempt.
 
 ## Changing the coordinating Harness
 
+An ordinary Agent can keep running while Chief accepts typed or spoken input
+on the same native account, provider and session storage. Refreshing the login
+shell rechecks the native binding. A changed binding takes the same exclusive
+admission gate as a coordinating Harness switch. While it is busy, the input
+is rejected before it is admitted to either owner.
+
 The first effective input for a replacement owner can carry recent admitted
 user messages, successful Talk replies, and settled `create_thread` and
 `send_to_thread` facts. The Runtime reads the host transcript of the retained

@@ -151,7 +151,7 @@ func (r *Runtime) UpdateSettings(ctx context.Context, expected int64, settings m
 		}
 	}
 	if previous.Moku.HostHarnessPreference != settings.Moku.HostHarnessPreference {
-		release, changeErr := r.beginMokuHarnessChange(false)
+		release, changeErr := r.beginMokuHarnessChange(false, mokuHarnessBusyMessage)
 		if changeErr != nil {
 			return SettingsResult{}, changeErr
 		}

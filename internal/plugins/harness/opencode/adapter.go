@@ -20,6 +20,7 @@ type Harness struct {
 	reviewSlots   chan struct{}
 	host          plugin.HostContext
 	settings      *SettingsAPI
+	roleOwners    discovery.Cache[string]
 	backgroundMu  sync.Mutex
 	lifetime      context.Context
 	stop          context.CancelFunc
@@ -44,22 +45,7 @@ func (h *Harness) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "opencode", DisplayName: "OpenCode", Roles: plugin.StandardHarnessRoles(), ThreadCapabilities: plugin.ThreadCapabilities{Instructions: true, ThreadContext: true, SendContext: true, ToolModes: []string{"extend", "exclusive"}}}
 }
 func (h *Harness) DefaultSettings() json.RawMessage { return json.RawMessage(`{"threadSettings":{}}`) }
-func (h *Harness) RoleSessionIdentity(ctx context.Context, _ string, settings json.RawMessage) (string, error) {
-	thread, err := NormalizeSettings(settings)
-	if err != nil {
-		return "", err
-	}
-	env, err := hostEnvironment(ctx, h.host)
-	if err != nil {
-		return "", err
-	}
-	account, err := catalogAccountIdentity(ctx, env, true)
-	if err != nil {
-		return "", err
-	}
-	root := nativeDataDirectory(env)
-	return discovery.RoleNamespace(env, root, discovery.RoleRoute{Account: account, Provider: thread.Provider, Executable: thread.ExecutablePath}, filepath.Join(root, "auth.json")), nil
-}
+
 func (h *Harness) Settings() plugin.HarnessSettings         { return h.settings }
 func (h *Harness) SessionState() plugin.SessionStateAdapter { return StateAdapter{} }
 func (h *Harness) Metadata() plugin.ThreadMetadataAdapter   { return plugin.GeneratedThreadMetadata{} }
@@ -205,7 +191,7 @@ func (h *Harness) Close() error {
 		h.stop()
 		h.backgroundMu.Unlock()
 		h.workers.Wait()
-		h.closeErr = h.settings.Close()
+		h.closeErr = errors.Join(h.roleOwners.Close(), h.settings.Close())
 	})
 	return h.closeErr
 }

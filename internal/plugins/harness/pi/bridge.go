@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,28 +23,30 @@ var hostExtension []byte
 var readGuard []byte
 
 type BridgeOptions struct {
-	Injection  plugin.Injection
-	CanExecute func() bool
+	Injection        plugin.Injection
+	CanExecute       func() bool
+	ReadRoleIdentity bool
 }
 type hostBridge struct {
-	conn        net.Conn
-	ctx         context.Context
-	cancel      context.CancelFunc
-	opts        BridgeOptions
-	mu          sync.Mutex
-	writeMu     sync.Mutex
-	ready       chan struct{}
-	readyOnce   sync.Once
-	readyErr    error
-	closed      bool
-	closeOnce   sync.Once
-	closeErr    error
-	workers     sync.WaitGroup
-	pending     map[string]context.CancelFunc
-	seen        map[string]bool
-	nativeCalls map[string]bool
-	bindings    map[string]plugin.ToolBinding
-	fail        func(error)
+	conn         net.Conn
+	ctx          context.Context
+	cancel       context.CancelFunc
+	opts         BridgeOptions
+	mu           sync.Mutex
+	writeMu      sync.Mutex
+	ready        chan struct{}
+	readyOnce    sync.Once
+	readyErr     error
+	roleIdentity string
+	closed       bool
+	closeOnce    sync.Once
+	closeErr     error
+	workers      sync.WaitGroup
+	pending      map[string]context.CancelFunc
+	seen         map[string]bool
+	nativeCalls  map[string]bool
+	bindings     map[string]plugin.ToolBinding
+	fail         func(error)
 }
 
 func validateInjection(injection *plugin.Injection) error {
@@ -168,12 +171,13 @@ func (b *hostBridge) read() {
 	scanner.Buffer(make([]byte, 4096), 8*1024*1024)
 	for scanner.Scan() {
 		var value struct {
-			Type      string          `json:"type"`
-			ID        string          `json:"id"`
-			CallID    string          `json:"callId"`
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-			Tools     []string        `json:"tools"`
+			Type         string          `json:"type"`
+			ID           string          `json:"id"`
+			CallID       string          `json:"callId"`
+			Name         string          `json:"name"`
+			Arguments    json.RawMessage `json:"arguments"`
+			Tools        []string        `json:"tools"`
+			RoleIdentity string          `json:"roleIdentity"`
 		}
 		if err := json.Unmarshal(scanner.Bytes(), &value); err != nil {
 			b.failed(errors.New("invalid Pi Host bridge JSON"))
@@ -192,6 +196,15 @@ func (b *hostBridge) read() {
 		}
 		if value.Type == "ready" {
 			valid := value.Tools != nil
+			if b.opts.ReadRoleIdentity {
+				_, err := hex.DecodeString(value.RoleIdentity)
+				if len(value.RoleIdentity) != 64 || err != nil {
+					b.mu.Unlock()
+					b.failed(errors.New("Pi could not identify the selected provider account"))
+					return
+				}
+				b.roleIdentity = value.RoleIdentity
+			}
 			if b.opts.Injection.Tools != nil && b.opts.Injection.Tools.Mode == "exclusive" {
 				seen := map[string]bool{}
 				valid = valid && len(value.Tools) == len(b.bindings)

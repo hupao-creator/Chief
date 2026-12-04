@@ -10,32 +10,17 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/discovery"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
 type Adapter struct {
-	host     plugin.HostContext
-	settings *settingsAPI
+	host       plugin.HostContext
+	settings   *settingsAPI
+	roleOwners discovery.Cache[string]
 }
 
 func New(host plugin.HostContext) *Adapter { return &Adapter{host: host, settings: newSettings(host)} }
-func (a *Adapter) Close() error            { return a.settings.close() }
-func (a *Adapter) RoleSessionIdentity(ctx context.Context, _ string, settings json.RawMessage) (string, error) {
-	thread, err := normalizeThread(settings)
-	if err != nil {
-		return "", err
-	}
-	env, err := inheritedEnvironment(ctx, a.host)
-	if err != nil {
-		return "", err
-	}
-	home := env["PI_CODING_AGENT_DIR"]
-	if home == "" {
-		home = filepath.Join(env["HOME"], ".pi", "agent")
-	}
-	return discovery.RoleNamespace(env, home, discovery.RoleRoute{Provider: thread.Provider, Executable: thread.ExecutablePath}, filepath.Join(home, "auth.json"), filepath.Join(home, "models.json")), nil
-}
+func (a *Adapter) Close() error            { return errors.Join(a.roleOwners.Close(), a.settings.close()) }
 
 func (*Adapter) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "pi", DisplayName: "Pi Agent", Roles: plugin.StandardHarnessRoles(), ThreadCapabilities: plugin.ThreadCapabilities{Instructions: true, ThreadContext: true, SendContext: true, ToolModes: []string{"exclusive"}}}

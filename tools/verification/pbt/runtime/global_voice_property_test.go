@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,10 +17,25 @@ import (
 	core "github.com/hupao-creator/Chief/internal/core/runtime"
 	"github.com/hupao-creator/Chief/internal/core/store"
 	"github.com/hupao-creator/Chief/internal/platform/transport"
+	"github.com/hupao-creator/Chief/internal/plugins/harness/claude"
+	"github.com/hupao-creator/Chief/internal/services/attachments"
 	"github.com/hupao-creator/Chief/internal/services/moku"
 	"github.com/hupao-creator/Chief/tools/verification/pbt/rapidcheck"
 	"pgregory.net/rapid"
 )
+
+type voiceDestinationPeer struct {
+	injectedToolPeer
+	account *claude.Harness
+}
+
+func (*voiceDestinationPeer) Descriptor() plugin.HarnessDescriptor {
+	return roleSettingsHarness{id: "fixture"}.Descriptor()
+}
+
+func (p *voiceDestinationPeer) RoleSessionIdentity(ctx context.Context, cwd string, _ json.RawMessage) (string, error) {
+	return p.account.RoleSessionIdentity(ctx, cwd, nil)
+}
 
 // PBT-MOKU-GLOBAL-VOICE observes the destination's actual admission, tool
 // audit, public conversation and retained execution through a non-Codex Harness.
@@ -39,14 +55,34 @@ func TestGlobalVoiceAdmissionProperties(t *testing.T) {
 		db, err := store.Open(filepath.Join(root, "state.sqlite"))
 		check(err)
 		defer db.Close()
-		peer := &injectedToolPeer{}
+		// The destination scripts native sends but uses Claude's real API-key account
+		// and storage identity when the login environment refreshes mid-call.
+		executable := filepath.Join(root, "claude")
+		check(os.WriteFile(executable, []byte("#!/bin/sh\necho '{\"loggedIn\":true,\"apiProvider\":\"firstParty\",\"authMethod\":\"api_key\",\"apiKeySource\":\"ANTHROPIC_API_KEY\"}'\n"), 0700))
+		var shellSession, credential, endpoint, storage atomic.Uint64
+		peer := &voiceDestinationPeer{account: claude.New(plugin.HostContext{
+			ResolveExecutable: func(context.Context, string, string, string) (string, error) {
+				return executable, nil
+			},
+			Environment: func(ctx context.Context) (map[string]string, error) {
+				return map[string]string{
+					"HOME": root, "STARSHIP_SESSION_KEY": fmt.Sprint(shellSession.Load()),
+					"COLORTERM": fmt.Sprint(shellSession.Load()), "UNRELATED_CLI_OPTION": fmt.Sprint(shellSession.Load()),
+					"ANTHROPIC_API_KEY":  fmt.Sprint(credential.Load()),
+					"CLAUDE_CONFIG_DIR":  filepath.Join(root, fmt.Sprint(storage.Load())),
+					"ANTHROPIC_BASE_URL": fmt.Sprintf("https://provider-%d.invalid", endpoint.Load()),
+					"AWS_PROFILE":        fmt.Sprint(shellSession.Load()),
+				}, ctx.Err()
+			},
+		})}
+		defer peer.account.Close()
 		harnesses := map[string]plugin.Harness{"fixture": peer}
 		r, err := core.New(ctx, core.Config{Store: db, Harnesses: harnesses, DataDir: root, DefaultCwd: root})
 		check(err)
 		defer r.Close(context.Background())
 		chief, err := r.EnsureMokuThread(ctx, "fixture", nil, root)
 		check(err)
-		config := chiefToolConfiguration(r, root, harnesses)
+		config := chiefHandoffConfiguration(r, root, harnesses, attachments.NewWithClientStorage(filepath.Join(root, "attachments"), root))
 		opened := make(chan plugin.GlobalVoice, 1)
 		drain, releaseDrain := context.WithCancel(ctx)
 		config.RunVoice = func(ctx context.Context, _ string, call plugin.GlobalVoice) error {
@@ -92,6 +128,12 @@ func TestGlobalVoiceAdmissionProperties(t *testing.T) {
 		if err := r.RunGlobalVoice(ctx, "duplicate", nil); err == nil {
 			t.Fatal("two clients acquired media")
 		}
+		child, err := create(r)
+		check(err)
+		if active := child.Record.Observation.LatestExecution; active == nil || active.Status != "running" {
+			t.Fatal("ordinary Agent Thread did not start")
+		}
+		shellSession.Add(1)
 		words := rapid.SampledFrom([]string{"same words", "重复的请求", "A & <B>"}).Draw(t, "repeated-utterance")
 		reply := rapid.SampledFrom([]string{"same reply", "原样\n回复"}).Draw(t, "public-talk")
 		rounds := rapid.IntRange(2, 7).Draw(t, "handoffs")
@@ -197,5 +239,21 @@ func TestGlobalVoiceAdmissionProperties(t *testing.T) {
 		}
 		closeNext()
 		<-finished
+		change := rapid.SampledFrom([]string{"credential", "endpoint", "storage"}).Draw(t, "changed-role-source")
+		switch change {
+		case "credential":
+			credential.Add(1)
+		case "endpoint":
+			endpoint.Add(1)
+		case "storage":
+			storage.Add(1)
+		}
+		err = r.RunGlobalVoice(ctx, "changed role source", func(string) error {
+			return errors.New("voice connected to a changed owner with an active Agent Thread")
+		})
+		var busy *model.Error
+		if !errors.As(err, &busy) || busy.Code != "MOKU_HARNESS_BUSY" {
+			t.Fatalf("%s change with an active Agent Thread: %v", change, err)
+		}
 	})
 }

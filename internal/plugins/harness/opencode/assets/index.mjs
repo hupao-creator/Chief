@@ -15,8 +15,8 @@ const RPC = { id: 'chief.harness', methods: {
     required: ['revisions', 'tools']
   } },
   credential: { input: { type: 'object', properties: { providerID: { type: 'string' },
-    modelID: { type: 'string' }, variant: { type: 'string' } }, required: ['providerID'] },
-    output: { type: 'object', properties: { baseUrl: { type: 'string' }, apiKey: { type: 'string' }, authentication: { type: 'string', enum: ['oauth'] } } } },
+    modelID: { type: 'string' }, variant: { type: 'string' }, roleOwner: { type: 'boolean' } }, required: ['providerID'] },
+    output: { type: 'object', properties: { baseUrl: { type: 'string' }, apiKey: { type: 'string' }, authentication: { type: 'string', enum: ['oauth'] }, roleIdentity: { type: 'string' } } } },
   consoleAccount: { input: { type: 'object', properties: { providerID: { type: 'string' },
     modelID: { type: 'string' }, variant: { type: 'string' }, sourceCredentialID: { type: 'string' },
     phase: { type: 'string', enum: ['describe', 'lease'] } },
@@ -156,6 +156,16 @@ export default {
       const settings = { ...provider.settings, ...model?.settings, ...variant?.settings,
         ...value?.metadata, ...value?.configuration };
       const headers = { ...provider.headers, ...model?.headers, ...variant?.headers };
+      if (input.roleOwner) {
+        const active = await ctx.integration.connection.active(provider.integrationID || input.providerID);
+        if (active?.id !== connection?.id || active?.name !== connection?.name ||
+            active?.type !== connection?.type || active?.method !== connection?.method) throw new Error('Chief native account changed');
+        const route = { provider: provider.id, integration: provider.integrationID, package: model?.package || provider.package,
+          connection: connection?.type === 'env' ? connection.name : connection?.id, method: connection?.method, baseURL: settings.baseURL, headers: { ...settings.headers, ...headers },
+          key: value?.type === 'key' ? value.key : settings.apiKey, organization: settings.orgID || settings.organization,
+          workspace: settings.workspaceID, account: settings.accountID, project: settings.project, server: settings.server };
+        return { roleIdentity: contextHash(route) };
+      }
       if (Object.keys(headers).some(name => /^(authorization|x-api-key|api-key)$/i.test(name))) return {};
       if (!input.modelID && input.providerID === 'opencode-go') {
         if (provider.id !== input.providerID || !['opencode', 'opencode-go'].includes(provider.integrationID)) return {};

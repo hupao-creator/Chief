@@ -20,7 +20,9 @@ As you speak, the white ring brightens and the blue cloud moves with your voice.
 
 Click the orb to mute your microphone. Its blue color fades while you’re muted. Click again to speak, or right-click the orb to end the call. **Control-click** also ends it. **⇧⌘V** starts Voice Mode from the bar, cancels a pending connection or ends an active call.
 
-Voice goes to the **Chief Agent** selected in Settings, even when you open another task. Typing in that task still sends to the task, and opening Voice Mode keeps your draft and selection. You may hear a brief acknowledgement. Chief’s replies appear as text. Right-click Chief Bar to read them in the conversation. Ending the call lets accepted work continue. [Choose your Chief Agent](settings.md)
+Voice goes to the **Chief Agent** selected in Settings. You can speak while other tasks are running, even when you have a different task open. Typing in that task still sends to the task, and opening Voice Mode keeps your draft and selection. You may hear a brief acknowledgement. Chief’s replies appear as text. Right-click Chief Bar to read them in the conversation. Ending the call lets accepted work continue. [Choose your Chief Agent](settings.md)
+
+If you switch the account, provider or storage location used by the Chief Agent, finish active tasks and Chief’s current work before starting a new conversation on that connection.
 
 If transcription stalls for 30 seconds on one phrase, Chief skips it and keeps listening. You can say your next sentence in the same call. To check which requests reached Chief, open the Chief conversation and repeat any missing request.
 

@@ -316,6 +316,8 @@ the current scoped statusbar on each admitted batch. History clearing removes
 the continuation records in the same transaction as the sessions.
 [Chief conversation](../../services/moku/README.md#changing-the-coordinating-harness) · [Report evidence](../../plugins/applications/report/README.md#evidence-across-harness-switches)
 
+Runtime compares the [adapter’s native binding](../../platform/discovery/README.md) before replacing a role owner. A refresh that resolves to the same binding preserves the owner and the current admission. A different fingerprint uses the protected handoff.
+
 Cold native open checks the persisted account and storage fingerprint, including
 recovery of a running execution or pending approval. A missing Alpha fingerprint
 with retained native state also requires a fresh binding. When the old account

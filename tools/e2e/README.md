@@ -151,7 +151,7 @@ by E2E-SETTINGS-002.
 ## Role handoff on the native model wire
 
 Build the Runtime from the checkout under test. On macOS with Codex, Pi,
-OpenCode and Claude Code on PATH, run the headless replay with a new output directory.
+OpenCode and Claude Code on PATH, run the Runtime replay with a new output directory.
 
 ```sh
 mkdir -p .build/e2e
@@ -164,7 +164,10 @@ The replay takes the shared performance lease and starts a disposable SQLite
 profile. It submits a different message for each step of Codex → Pi →
 OpenCode → Claude → Codex, including provider switches inside the same Pi
 and OpenCode homes. The second provider has its own loopback endpoint and uses
-the same model name. The replay then changes only the Codex model and submits
+the same model name. On each of the four CLIs the replay forces a login-shell
+refresh with a different prompt session, color and unrelated variable, without
+saving settings. The next input must reach the same owner with the same
+handoff receipt. The replay then changes only the Codex model and submits
 another request after restarting the disposable Runtime with another Codex home.
 It also rotates the isolated provider's custom credential in that home.
 The model edit reuses the owner and supplies just the new user request to the

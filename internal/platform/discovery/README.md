@@ -21,16 +21,22 @@ Adapters own the list of native configuration paths. File metadata cannot observ
 keychain/remote account changes or every transitive native configuration include;
 TTL, explicit refresh and live native execution checks remain necessary.
 
-For role session reuse, `RoleNamespace` hashes the canonical native storage
-root, home directory, observable account selectors and adapter-selected account
-or configuration file generations. Pi and OpenCode include the resolved
-provider, so two configured routes can independently offer the same model.
-The digest includes the selected launcher and its effective environment,
-including credentials selected by a custom variable name. Common process
-bookkeeping and known model-only settings are excluded. Runtime persists
-the opaque fingerprint. Different fingerprints require a
-fresh native session. Model choices within one provider stay outside the
-fingerprint.
+For role session reuse, the adapter reads the effective native account,
+provider route, launcher and session storage. `RoleNamespace` hashes that
+binding into a versioned opaque value. Runtime stores only the digest.
+Login-shell variables and observable configuration file generations can expire
+a cached read. The returned binding decides whether the current session can
+receive another input. Prompt session IDs, terminal colors and unrelated
+providers' credentials can change while an Agent Thread is running.
+
+Codex reads the selected provider's native configuration and account, including
+credentials and headers named by that provider. Pi reads the selected model's
+request authentication from its registry. OpenCode reads the selected model
+route and active integration connection. Claude reads the native login report under the same launch mode and uses
+the authentication inputs of the reported backend.
+An account with a stable native principal can retain its binding across token
+refreshes. An opaque credential identifies its own value. A distinct binding
+requires a fresh native session through the ordinary admission gate.
 
 Adapters wrap cleanup errors with `Cleanup`. The cache retains this ownership
 failure even after the reader leaves, fences replacement acquisition and reports
