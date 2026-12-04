@@ -192,7 +192,8 @@ card accepts a pointer click after its excerpt appears and after returning from 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
 the current excerpt sources, with a progress indicator while preparation is
-pending. Back reuses ready text even when the list rows remount. Preparation is
+pending. The list keeps its native scroll view enabled while its cards reject
+activation until visible. Back reuses ready text even when the list rows remount. Preparation is
 cancellable on source changes, folding, coverage and exit. Unchanged source text
 is reused within the visit, and a source with no eligible excerpt needs no parse.
 
