@@ -183,6 +183,9 @@ def source_pointer_replay(desktop, input_event, reports, thread, latest):
     def visible():
         return {item["id"] for item in input_event("list") if item["role"] == "AXButton"}
 
+    # Attach system accessibility to the mounted workspace before changing its page.
+    wait_for(lambda: input_event("dump"),
+             lambda items: any(item["id"] == "overview-status-running" for item in items), 8)
     desktop.request({"name": "thread.open", **report["ref"]})
     desktop.stable(lambda s: s["selectedThread"] == report["ref"] and s["reading"]["entranceAdmitted"])
     for source in reversed(sources):
