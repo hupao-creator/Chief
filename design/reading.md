@@ -195,7 +195,8 @@ during the turn.
 The expanded Chief Bar stays anchored beneath that viewport through both
 directions of travel, including a change of source Thread. The destination
 reader must publish its exact input before Send or Stop can act on that run.
-The Report document stays mounted and Back returns to the related list.
+The Report document stays mounted and Back returns to the related list. Each available
+card accepts a pointer click after its excerpt appears and after returning from a reader.
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
