@@ -1,5 +1,4 @@
 import AppKit
-import Observation
 import QuartzCore
 import SwiftUI
 
@@ -177,8 +176,7 @@ private struct SidecardFoldSurface<Content: View>: NSViewRepresentable {
         view.update(request, returning: returning, content: AnyView(content.environment(\.self, context.environment)),
             paper: NativePalette.thread.canvas.swiftUI.resolve(in: context.environment).cgColor,
             border: NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: context.environment).cgColor,
-            markerID: identifier + "-frame", enabled: context.environment.isEnabled,
-            transaction: context.transaction, onCompletion: onCompletion)
+            markerID: identifier + "-frame", enabled: context.environment.isEnabled, onCompletion: onCompletion)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: SidecardFoldView, context: Context) -> CGSize? {
         proposal.replacingUnspecifiedDimensions()
@@ -197,17 +195,8 @@ private final class SidecardFrameMarker: NSView, NativeReadingPresentedFrame {
 }
 
 private final class SidecardFoldView: NSView {
-    // Keep SwiftUI's pointer handlers attached as the list or reader changes inside this seat.
-    @Observable fileprivate final class Document {
-        var content = AnyView(EmptyView())
-    }
-    private struct Root: View {
-        let document: Document
-        var body: some View { document.content }
-    }
     private let seat = SidecardSeat()
-    private let document = Document()
-    private lazy var host = NSHostingView(rootView: Root(document: document))
+    private let host = NSHostingView(rootView: AnyView(EmptyView()))
     private let aperture = CALayer()
     private let marker = SidecardFrameMarker()
     private var request: SidecardFoldRequest?
@@ -250,8 +239,7 @@ private final class SidecardFoldView: NSView {
     required init?(coder: NSCoder) { nil }
 
     func update(_ next: SidecardFoldRequest, returning route: NativeReportPanelReturn?, content: AnyView,
-                paper: CGColor, border: CGColor, markerID: String, enabled: Bool,
-                transaction: Transaction, onCompletion: @escaping (UUID) -> Void) {
+                paper: CGColor, border: CGColor, markerID: String, enabled: Bool, onCompletion: @escaping (UUID) -> Void) {
         self.onCompletion = onCompletion
         interactive = enabled && next.progress > 0 && route == nil
         marker.identifier = .init(markerID)
@@ -284,7 +272,7 @@ private final class SidecardFoldView: NSView {
             }
             return
         }
-        withTransaction(transaction) { document.content = content }
+        host.rootView = content
         let interruptedReturn = returning
         returning = false
         returnStart = nil
@@ -431,6 +419,6 @@ private final class SidecardFoldView: NSView {
         stop()
         onCompletion = nil
         request = nil
-        document.content = AnyView(EmptyView())
+        host.rootView = AnyView(EmptyView())
     }
 }

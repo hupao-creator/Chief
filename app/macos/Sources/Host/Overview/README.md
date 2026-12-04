@@ -1037,6 +1037,8 @@ Return. Physical device performance needs separate evidence.
 
 Vim keyboard navigation defaults to off when the desktop profile has no saved value. A saved `vimNavigationEnabled: true` in `desktop-preferences.json` enables a per-window AppKit event monitor. Settings → General applies this preference immediately. A bare Command hold of 300 ms snapshots the visible actionable regions of the current page, ordered by their top edge and then their left edge. One hold uses one fixed-width number map. Each choice rechecks its identity, availability and visibility before calling the card’s existing open action. Releasing Command, changing route or key window, scrolling, Escape, and unrelated Command chords end the hold. A numbered preview leaves the card unread. Ordinary Command shortcuts go to the application menu, including Quit while the labels are visible.
 
+The enabled keyboard monitor observes route changes in its own view. Showing related sources, opening a reader, and switching Overview filters keep the workspace’s pointer targets active in either Vim mode.
+
 Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. With the composer closed, unmodified h/l select adjacent entries of the top Tag Space strip and k/j select adjacent entries of the left rail. Editable inputs and marked text retain priority. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
 
 In a window and in native full screen, the key workspace owns navigation while its

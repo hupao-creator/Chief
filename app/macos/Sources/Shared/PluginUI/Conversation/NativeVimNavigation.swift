@@ -244,7 +244,7 @@ private struct VimWindowMonitor: NSViewRepresentable {
 }
 
 public extension View {
-    func nativeVimWorkspace(enabled: Bool, route: AnyHashable, page: @escaping () -> NativeVimPage,
+    func nativeVimWorkspace(enabled: Bool, route: @autoclosure @escaping () -> AnyHashable, page: @escaping () -> NativeVimPage,
                             perform: @escaping (NativeVimCommand) -> Bool) -> some View {
         modifier(NativeVimWorkspace(enabled: enabled, route: route, page: page, perform: perform))
     }
@@ -252,7 +252,7 @@ public extension View {
 
 private struct NativeVimWorkspace: ViewModifier {
     let enabled: Bool
-    let route: AnyHashable
+    let route: () -> AnyHashable
     let page: () -> NativeVimPage
     let perform: (NativeVimCommand) -> Bool
     @State private var navigation = NativeVimNavigation()
@@ -260,9 +260,13 @@ private struct NativeVimWorkspace: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(\.nativeVimNavigation, enabled ? navigation : nil)
             .background {
-                if enabled { VimWindowMonitor(navigation: navigation, page: page, perform: perform) }
+                if enabled {
+                    // Observe the page in the keyboard monitor. A workspace-level read also
+                    // rebuilds nested pointer hosts when the reader admits a new route.
+                    VimWindowMonitor(navigation: navigation, page: page, perform: perform)
+                        .onChange(of: route()) { _, _ in navigation.deactivate() }
+                }
             }
-            .onChange(of: route) { _, _ in navigation.deactivate() }
             .overlay {
                 if enabled && navigation.help {
                     let zh = locale.language.languageCode?.identifier == "zh"

@@ -16,7 +16,7 @@
 
 - [角色切换与 Chief 会话](../../internal/services/moku/README.md#changing-the-coordinating-harness)、[Report 投递证据](../../internal/plugins/applications/report/README.md#evidence-across-harness-switches)和 [Tag 快照](../../internal/plugins/applications/tag/README.md#statusbar-and-tools)对应 [PBT 清单](pbt/README.md)中的会话、作用域、回执与编码预算属性，以及[原生请求回放](../e2e/README.md#role-handoff-on-the-native-model-wire)。
 - [工作区快捷键回放](../e2e/README.md#workspace-menu-shortcuts)检查两种偏好下 ⌘,、Esc 与 ⌘Q 的窗口和进程结果，以及演示退出。
-- [Vim 键盘导航](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation)的默认关闭、通用设置启用与重启、窗口与全屏下的点击和文本输入、编号选择与 Super Thread 来源回放见 [E2E-VIM-001](../e2e/README.md#keyboard-navigation)。
+- [Vim 键盘导航](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation)的默认关闭、通用设置启用与重启、窗口与全屏下的点击和文本输入、编号选择与两种 Vim 设置下的 Super Thread 关联卡片点击回放见 [E2E-VIM-001](../e2e/README.md#keyboard-navigation)。
 
 普通单测不是验证 boundary。显式 Rapid 反例有独立执行与输入身份见证，
 [CLI e2e](pbt/verify.py)检查输入拒绝和真实属性执行，

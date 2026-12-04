@@ -76,7 +76,7 @@ func inspect(_ press: String?, dump: Bool = false, clickID: String? = nil) {
             click(node)
             return
         }
-        if dump || id.hasPrefix("vim-number-") || id == "sidecard-toggle-report-executions" {
+        if dump || id.hasPrefix("vim-number-") || id.hasPrefix("report-source-") || id == "sidecard-toggle-report-executions" {
             let title = [kAXDescriptionAttribute, kAXTitleAttribute, kAXValueAttribute].compactMap {
                 attribute(node, $0) as? String
             }.first { !$0.isEmpty } ?? ""

@@ -177,6 +177,7 @@ struct NativeReportDetail: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(applicationText(locale, "返回关联执行", "Back to related executions"))
+                                .accessibilityIdentifier("report-sources-back")
                                 .padding(12)
                             }
                     } else {
