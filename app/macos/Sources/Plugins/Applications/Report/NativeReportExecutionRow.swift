@@ -84,6 +84,7 @@ struct NativeReportExecutionRow: View {
         .opacity(item.missing ? 0.45 : 1)
         .onHover { hovered = $0 }
         .help(item.title.string)
+        .accessibilityIdentifier("report-source-" + item.reference.executionID.string)
         .environment(\.threadCardAnimationVisibility, visibility)
         // A hidden or preparing list does not tick its clocks.
         .onChange(of: visible, initial: true) { _, value in visibility.isVisible = value }

@@ -15,7 +15,7 @@
 | 构建/静态 | 格式、依赖、注册、vet、Go/Swift 编译 | Makefile 与 CI 可执行；`Complete coverage` 聚合构建/静态与常规 PBT，不是代码覆盖率或完整行为认证 |
 
 - [工作区快捷键回放](../e2e/README.md#workspace-menu-shortcuts)检查两种偏好下 ⌘,、Esc 与 ⌘Q 的窗口和进程结果，以及演示退出。
-- [Vim 键盘导航](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation)的默认关闭、通用设置启用与重启、编号选择与 Super Thread 来源回放见 [E2E-VIM-001](../e2e/README.md#keyboard-navigation)。
+- [Vim 键盘导航](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation)的默认关闭、通用设置启用与重启、编号选择与两种 Vim 设置下的 Super Thread 关联卡片点击回放见 [E2E-VIM-001](../e2e/README.md#keyboard-navigation)。
 
 普通单测不是验证 boundary。显式 Rapid 反例有独立执行与输入身份见证，
 [CLI e2e](pbt/verify.py)检查输入拒绝和真实属性执行，

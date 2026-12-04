@@ -19,6 +19,7 @@ def journey(desktop, executable, reports, thread, initial, latest):
     subprocess.run(["xcrun", "swiftc", "-warnings-as-errors", Path(__file__).with_name("vim_keyboard.swift"),
                     "-o", driver], check=True, timeout=60)
     with keyboard(session, executable, driver) as input_event:
+        source_pointer_replay(desktop, input_event, reports, thread, latest)
         select_library(desktop, input_event)
         prefs = session.profile / "desktop-preferences.json"
         assert "vimNavigationEnabled" not in json.loads(prefs.read_text())
@@ -46,6 +47,7 @@ def journey(desktop, executable, reports, thread, initial, latest):
     activate(session)
     desktop.reconnect()
     with keyboard(session, executable, driver) as input_event:
+        source_pointer_replay(desktop, input_event, reports, thread, latest)
         exercise(desktop, reports, thread, initial, latest, input_event)
 
 
@@ -100,6 +102,35 @@ def select_library(desktop, input_event):
     return overview, folders, library_id
 
 
+def turn(state, execution):
+    return any(c["role"] == "turn" and c["value"].get("executionId") == execution
+               and c["value"].get("state") == "ready" for c in state["reading"]["controls"])
+
+
+def source_pointer_replay(desktop, input_event, reports, thread, latest):
+    report = next(r for r in reports if len(r["view"]["relatedExecutions"]) == 2)
+    sources = report["view"]["relatedExecutions"]
+    identifiers = {"report-source-" + source["executionId"] for source in sources}
+
+    def visible():
+        return {item["id"] for item in input_event("list") if item["role"] == "AXButton"}
+
+    desktop.request({"name": "thread.open", **report["ref"]})
+    desktop.stable(lambda s: s["selectedThread"] == report["ref"] and s["reading"]["entranceAdmitted"])
+    for source in reversed(sources):
+        wait_for(visible, identifiers.issubset, 8)
+        input_event("click", "report-source-" + source["executionId"])
+        expected = latest if source["thread"]["threadId"] == thread else source["executionId"]
+        desktop.stable(lambda s: s["selectedThread"] == report["ref"] and turn(s, expected)
+                       and s["overview"]["dock"]["inputOpen"])
+        input_event("click", "report-sources-back")
+        desktop.stable(lambda s: s["selectedThread"] == report["ref"] and not turn(s, expected)
+                       and not s["overview"]["dock"]["inputOpen"])
+    wait_for(visible, identifiers.issubset, 8)
+    desktop.request({"name": "overview.show"})
+    desktop.stable(lambda s: s["page"] == "overview")
+
+
 def exercise(desktop, reports, thread, initial, latest, input_event):
     session = desktop.session
     output = session.output
@@ -133,10 +164,6 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
 
     def read(report):
         return desktop.stable(lambda s: s["selectedThread"] == report and s["reading"]["entranceAdmitted"])
-
-    def turn(state, execution):
-        return any(c["role"] == "turn" and c["value"].get("executionId") == execution
-                   and c["value"].get("state") == "ready" for c in state["reading"]["controls"])
 
     overview, folders, library_id = select_library(desktop, input_event)
     initial_numbers = hold()
