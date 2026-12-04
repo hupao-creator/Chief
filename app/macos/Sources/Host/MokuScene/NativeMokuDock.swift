@@ -494,7 +494,7 @@ public struct NativeMokuDock: View {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, faceCenter: faceCenter, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
                     settingsFrame: settingsFrame, viewport: geometry.size,
-                    nativeShadow: usesBarMaterial && travelHost?.view != nil,
+                    usesNativeMaterial: usesBarMaterial && travelHost?.view != nil,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
                     .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { layoutIsCompact = $0 })
@@ -690,7 +690,7 @@ public struct NativeMokuDock: View {
     }
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, faceCenter: CGPoint, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat, readerLimit: CGSize,
                          settingsFrame: CGRect, viewport: CGSize,
-                         nativeShadow: Bool, holdsMark: Bool) -> some View {
+                         usesNativeMaterial: Bool, holdsMark: Bool) -> some View {
         let shortEditorReveal = ordinaryOverviewDock && !conversationVisible && state.conversation == nil
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
@@ -895,7 +895,7 @@ public struct NativeMokuDock: View {
         }
         .contentShape(NativeMokuCapsuleLayout.shape).onHover(perform: updateHover)
         .background {
-            if !nativeShadow { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
+            if !usesNativeMaterial { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .nativeCanvasNavigationRegion()
         // In detail, only Dock focus may use this close route. A window-sized
@@ -910,7 +910,7 @@ public struct NativeMokuDock: View {
                            "Click to type or right-click for messages")
                 : localize("点击打开输入框", "Click to type"))
         .accessibilityIdentifier("moku-capsule")
-        .modifier(VoiceDock(voice: voice, scene: state, mounted: $voiceOrbMounted,
+        .modifier(VoiceDock(voice: voice, scene: state, mounted: $voiceOrbMounted, usesNativeMaterial: usesNativeMaterial,
             pressArea: voicePressArea(center: CGPoint(x: faceCenter.x, y: surface.height - faceCenter.y))))
     }
 

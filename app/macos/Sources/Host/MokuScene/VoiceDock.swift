@@ -35,9 +35,8 @@ struct VoiceDock: ViewModifier {
     let voice: VoiceDockControls?
     let scene: NativeMokuSceneState
     @Binding var mounted: Bool
+    let usesNativeMaterial: Bool
     let pressArea: VoiceBarPress.Area?
-    @Environment(\.nativeMokuHorizontalTravel) private var dockTravel
-    @Environment(\.self) private var environment
     @Environment(\.locale) private var locale
     @State private var separated = false
 
@@ -54,14 +53,11 @@ struct VoiceDock: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                Group {
-                    if let barMaterial = dockTravel?.view?.material {
-                        NativeMokuBarGlass(material: barMaterial) { material.environment(\.self, environment) }
-                    } else { material }
+                if !usesNativeMaterial {
+                    // Keep the glass and button in the same animation transaction
+                    // as the orb separates from or returns to the trailing cap.
+                    material.opacity(scene.settingsExpanded ? 0 : 1)
                 }
-                // The opaque page no longer samples the native glass at rest.
-                // Closing restores its material before the aperture contracts.
-                .opacity(scene.settingsExpanded && (!scene.settingsTransitioning || dockTravel?.view == nil) ? 0 : 1)
             }
             .overlay { press }
             .overlay(alignment: .trailing) { orbButton }

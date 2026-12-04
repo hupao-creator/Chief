@@ -6,9 +6,6 @@ import SwiftUI
 /// Settings, history and input all move the same resident surface. The glass
 /// samples the backdrop while the tint, rim and shadow fit each presented size.
 @MainActor final class NativeMokuBarMaterial {
-    weak var glass: NSView? {
-        didSet { glass?.isHidden = materialSeat.superview != nil }
-    }
     private let materialHost = NSHostingView(rootView: BarBackdrop())
     private let materialSeat = BarMaterialSeat()
     private let shadow = NativeMokuHoverShadow.Shadow()
@@ -58,7 +55,6 @@ import SwiftUI
             parent.addSubview(materialSeat, positioned: .below, relativeTo: hosting)
             parent.addSubview(shadow, positioned: .below, relativeTo: materialSeat)
         }
-        glass?.isHidden = true
         shadow.frame = hosting.frame
         let shadowRect = shadow.convertToLayer(shadow.convert(shell, from: hosting))
         if shadow.shell != shadowRect {
@@ -135,7 +131,6 @@ import SwiftUI
     func detach() {
         shadow.removeFromSuperview()
         materialSeat.removeFromSuperview()
-        glass?.isHidden = false
     }
 }
 
@@ -159,25 +154,6 @@ struct NativeMokuShellAnimation {
         group.isRemovedOnCompletion = !holdsEndpoint
         group.fillMode = holdsEndpoint ? .both : .backwards
         layer.add(group, forKey: key)
-    }
-}
-
-/// The backing material travels separately from the already fitted native
-/// document. The root remains the same between presses, including Voice ink.
-struct NativeMokuBarGlass<Content: View>: NSViewRepresentable {
-    let material: NativeMokuBarMaterial
-    @ViewBuilder var content: Content
-
-    func makeNSView(context: Context) -> NSHostingView<Content> {
-        let host = NSHostingView(rootView: content)
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        host.wantsLayer = true
-        material.glass = host
-        return host
-    }
-    func updateNSView(_ view: NSHostingView<Content>, context: Context) {
-        view.rootView = content
     }
 }
 
