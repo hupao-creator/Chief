@@ -73,6 +73,31 @@ private struct CollapseCaptureError: Error, CustomStringConvertible {
     let description: String
 }
 
+/// The same full-width reading visit with the call idle and already listening.
+/// Capture only after the orb has had time to separate from the compact Bar.
+@MainActor func captureCenteredFold(window: NSWindow, scene: NativeMokuSceneState, listening: Bool,
+                                   enterAgent: (NativeComposerDraft) -> Void, closeAgent: () -> Void) async throws {
+    let draft = NativeComposerDraft(services: .init(stageFiles: { _, _ in [] }, discardAttachments: { _ in }))
+    let folder = listening ? "voice-fold-listening" : "voice-fold-idle"
+    try await Task.sleep(for: .milliseconds(800))
+    let movie = try await DockMovieCapture(window: window, folder: folder, continuousSamples: true)
+    try await Task.sleep(for: .milliseconds(250))
+    enterAgent(draft)
+    let opening = ContinuousClock.now + .seconds(4)
+    while !scene.inputOpen && .now < opening { try await Task.sleep(for: .milliseconds(10)) }
+    try await Task.sleep(for: .milliseconds(750))
+    let opened = scene.inputOpen && scene.capsuleFrame.width == 560
+    closeAgent()
+    let closing = ContinuousClock.now + .seconds(4)
+    while !scene.overviewVisible && .now < closing { try await Task.sleep(for: .milliseconds(10)) }
+    try await Task.sleep(for: .milliseconds(650))
+    try await movie.finish()
+    guard opened, scene.overviewVisible, !scene.inputOpen,
+          scene.capsuleFrame.size == NativeMokuCapsuleLayout.idleSize else {
+        throw CollapseCaptureError(description: "Centered OpenCode visit did not settle: \(folder)")
+    }
+}
+
 @MainActor func captureAgentEntrance(window: CollapseCapturePanel, scene: NativeMokuSceneState, overviewDraft: NativeComposerDraft,
                                 enterAgent: (String, NativeComposerDraft, CaptureOpeningClock) -> Void, closeAgent: () -> Void,
                                 setCentered: (Bool) -> Void, publishTalk: (String) -> Void) async throws {

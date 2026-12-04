@@ -224,6 +224,18 @@ An empty AppKit panel can isolate the recorder by varying only the title bar,
 the stream or its recording output. Use the mounted events and frame checker
 to verify that the recorded route still performs each interaction.
 
+## Voice orb during a reader visit
+
+Build the isolated preview as above and run it under the shared native verification lease on a graphical Mac. Use a fresh preview build for each capture. The 1024 × 650 point window opens the centered OpenCode reader from a compact Overview Bar and closes it at normal speed. It repeats the same visit with an already listening call. The call state and task are fixtures. The reading panel, input admission, OpenCode logo, capsule and orb use their production views.
+
+```sh
+replay_app="$(cat .build/moku-panel-evidence/app-path.txt)"
+"$replay_app/Contents/MacOS/MokuPanelPreview" --capture-voice-fold
+python3 demos/moku-panel-transition/check_voice_fold.py "$(dirname "$replay_app")"
+```
+
+The checker uses OpenCV and NumPy. It reads every encoded frame of both 2× window recordings, including the intermediate widths in both directions. It checks the centered 168 × 44 and 560 × 58 point endpoints and samples both caps near their upper and lower edges. A listening orb must measure 40 points on each axis and sit 16 points beyond the Bar on its midline, with two points of optical tolerance. The idle visit must show only the Bar. Output includes the movie hashes and failing frame indices. [Dock geometry](../../app/macos/Sources/Host/MokuScene/README.md#global-voice-mode)
+
 ## Agent entrance replay
 
 Use the same isolated preview build and the shared verification lease.

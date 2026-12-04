@@ -34,11 +34,11 @@ struct VoiceDock: ViewModifier {
     static let gap: CGFloat = 16
     let voice: VoiceDockControls?
     let scene: NativeMokuSceneState
+    @Binding var mounted: Bool
     let pressArea: VoiceBarPress.Area?
     @Environment(\.nativeMokuHorizontalTravel) private var dockTravel
     @Environment(\.self) private var environment
     @Environment(\.locale) private var locale
-    @State private var mounted = false
     @State private var separated = false
 
     static func hitFrame(_ bar: CGRect, scale: CGFloat) -> CGRect {
