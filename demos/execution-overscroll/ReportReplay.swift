@@ -2,7 +2,7 @@ import AppKit
 @testable import ChiefApplications
 import ChiefCore
 import ChiefPluginAPI
-import ChiefPluginUI
+@testable import ChiefPluginUI
 import ChiefUI
 import SwiftUI
 
@@ -82,11 +82,15 @@ private struct ReportDocument: NSViewRepresentable {
                     value: .init(source: source, thread: report, generation: documentVisit, ready: true))
             }),
             .init(ApplicationCapabilities.executionReferencesUI, value: ApplicationExecutionReferencesUI(read: { refs in
-                refs.compactMap { ref in
+                try refs.compactMap { ref in
                     guard let source = sources.first(where: { $0.thread == ref.thread }),
                           let run = Execution.history.first(where: { $0.id == ref.executionID }) else { return nil }
+                    let preview = try source.current.map { _ in
+                        try HarnessExecutionPreview(startedAt: run.time, finishedAt: run.time + 42_000,
+                            running: false, excerpt: JSONText(run.reply))
+                    }
                     return .init(reference: ref, title: JSONText(run.title), emoji: "🧾", missing: source.current == nil,
-                                 running: false, harness: nil, preview: nil)
+                                 running: false, harness: nil, preview: preview)
                 }
             }, subscribe: { _, _ in {} }, logo: { _, _ in AnyView(EmptyView()) }, execution: { ref in
                 guard let source = sources.first(where: { $0.thread == ref.thread }), let current = source.current else {
@@ -162,7 +166,7 @@ private struct ReportDocument: NSViewRepresentable {
     }
     func click(x: CGFloat, fromTop: CGFloat) async throws {
         let point = CGPoint(x: x, y: window.contentLayoutRect.maxY - fromTop)
-        for phase in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        for phase in [NSEvent.EventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
             guard let event = NSEvent.mouseEvent(with: phase, location: point, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                 eventNumber: 0, clickCount: 1, pressure: phase == .leftMouseDown ? 1 : 0) else {
@@ -171,6 +175,42 @@ private struct ReportDocument: NSViewRepresentable {
             NSApp.postEvent(event, atStart: false)
             try await Task.sleep(for: .milliseconds(35))
         }
+    }
+    func mountedFrame(_ measure: (NSView) -> CGRect?) -> CGRect? {
+        func search(_ view: NSView) -> CGRect? {
+            if let frame = measure(view) { return frame }
+            for child in view.subviews {
+                if let frame = search(child) { return frame }
+            }
+            return nil
+        }
+        return window.contentView.flatMap(search)
+    }
+    func clickCard(_ source: RelatedSource) async throws {
+        // Use the mounted card's number-target frame only to aim the mouse.
+        let frame = mountedFrame { view in
+            guard let region = view as? NativeVimRegion, region.key?.id == AnyHashable(source.citation),
+                  region.available() else { return nil }
+            return region.visibleFrame(in: window)
+        }
+        guard let frame else { throw ReplayError(description: "Missing related card: \(source.thread.threadID)") }
+        try await click(x: frame.midX, fromTop: window.contentLayoutRect.maxY - frame.midY)
+    }
+    func backToList() async throws {
+        let leftEdge = (window.contentLayoutRect.width + 16) / 2
+        // Reader readiness can precede the end of its horizontal expansion.
+        try await waitFor({
+            let frame = mountedFrame { view in
+                guard view.identifier?.rawValue == "report-executions-sidecard-frame" else { return nil }
+                return (view as? NativeReadingPresentedFrame)?.presentedFrame(in: nil)
+            }
+            return frame.map { abs($0.minX - leftEdge) < 1 } == true
+        }, "Selected reader did not reach the Back button's pointer position")
+        try await click(x: leftEdge + 30, fromTop: 30)
+        try await waitFor({ cards.selectedExecution == nil && cards.active == .relatedExecutions },
+                          "Back did not return to related executions")
+        try require(probe.mounts == 1 && probe.view?.window === window, "Back replaced the Report document")
+        try await Task.sleep(for: .milliseconds(550))
     }
     func wheel(_ delta: Int, _ phase: NSEvent.Phase, momentum: Int64 = 0, left: Bool = false) async throws {
         let rect = window.contentLayoutRect
@@ -199,13 +239,13 @@ private struct ReportDocument: NSViewRepresentable {
         window.contentView = NSHostingView(rootView: NativeReportDetail(props: props)
             .onPreferenceChange(NativeReportExecutionInputKey.self) { mountedInput = $0 }
             .environment(\.nativeReportSidecards, cards)
+            .environment(\.nativeVimNavigation, NativeVimNavigation())
             .environment(\.nativeReadingInteractions, reader.controls)
             .environment(\.nativeReadingInteractionVisit, reader.visit)
             .environment(\.scenePhase, .active))
         try await waitFor({ cards.active == .relatedExecutions }, "Related list did not mount")
         try await Task.sleep(for: .milliseconds(550))
-        let width = window.contentLayoutRect.width
-        try await click(x: width * 0.86, fromTop: 43)
+        try await clickCard(sources[0])
         let long = try await arrival(0, 3)
         try require(Reader.limits(of: long.contentView).upperBound > 100, "Expected a scrollable source")
 
@@ -313,18 +353,18 @@ private struct ReportDocument: NSViewRepresentable {
         try require(cards.selectedExecution?.thread == sources[3].thread, "Endpoint changed selection")
         observations.append(["scenario": "short page to next, momentum isolation and endpoint"])
 
-        try await click(x: (width + 16) / 2 + 30, fromTop: 30)
-        try await waitFor({ cards.selectedExecution == nil && cards.active == .relatedExecutions }, "Back did not return to related executions")
-        try require(probe.mounts == 1 && probe.view?.window === window, "Back replaced the Report document")
-        try await Task.sleep(for: .milliseconds(550))
-        try await click(x: width * 0.86, fromTop: 43)
+        try await backToList()
+        try await clickCard(sources[2])
+        _ = try await arrival(2, 4)
+        try await backToList()
+        try await clickCard(sources[0])
         _ = try await arrival(0, 3)
         try await wheel(150, .changed)
         try require(reader.pull == nil, "A continued gesture previewed a run in the reopened panel")
         try await wheel(0, .ended)
         try await arm(1, target: 0, from: 3)
         try await wheel(0, .cancelled)
-        observations.append(["scenario": "Back and reopen retains the list and requires a fresh contact"])
+        observations.append(["scenario": "Back and mouse selection open each linked Thread with its matching input"])
         try JSONSerialization.data(withJSONObject: observations, options: [.prettyPrinted, .sortedKeys])
             .write(to: evidence.appendingPathComponent("report-replay.json"))
     } catch {

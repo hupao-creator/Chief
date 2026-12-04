@@ -186,12 +186,14 @@ On release, the right-hand viewport turns and lands at the destination heading.
 The expanded Chief Bar stays anchored beneath that viewport through both
 directions of travel, including a change of source Thread. The destination
 reader must publish its exact input before Send or Stop can act on that run.
-The Report document stays mounted and Back returns to the related list.
+The Report document stays mounted and Back returns to the related list. Each available
+card accepts a pointer click after its excerpt appears and after returning from a reader.
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
 the current excerpt sources, with a progress indicator while preparation is
-pending. Back reuses ready text even when the list rows remount. Preparation is
+pending. The list keeps its native scroll view enabled while its cards reject
+activation until visible. Back reuses ready text even when the list rows remount. Preparation is
 cancellable on source changes, folding, coverage and exit. Unchanged source text
 is reused within the visit, and a source with no eligible excerpt needs no parse.
 
