@@ -30,7 +30,10 @@ paths, a live Harness and calibrated interaction latency are outside this captur
 
 ## Recheck the evidence
 
-From the repository root, with FFmpeg, ffprobe, Python, NumPy and OpenCV:
+Run these commands from the root of a checkout at
+`070b1277eac76aaf62c07c1cabbeb86e39d4841e`, with FFmpeg, ffprobe, Python,
+NumPy and OpenCV. That revision contains the recordings and the frame checkers
+identified in the capture manifest.
 
 ```sh
 replay=demos/moku-panel-transition

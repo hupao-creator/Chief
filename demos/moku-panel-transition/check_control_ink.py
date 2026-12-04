@@ -9,6 +9,23 @@ import numpy as np
 from check_overview import read_frames
 
 
+def check_rim_fade(name, times, lit):
+    peaks = lit.max(axis=0)
+    if min(peaks) < 25:
+        raise ValueError(f"Wave did not light both caps on {name}: {peaks}")
+    peak_times = times[lit.argmax(axis=0)]
+    fading = (times[:, None] > peak_times) & (lit > .05 * peaks) & (lit < .5 * peaks)
+    if not fading.any(axis=0).all():
+        raise ValueError(f"Missing an intermediate fade on one or both caps on {name}")
+    last_lit = [times[counts > .05 * peak][-1] for counts, peak in zip(lit.T, peaks)]
+    release = np.asarray(last_lit) - peak_times
+    # Use the observed cap-to-cap travel and allow one frame for sampling.
+    limit = (peak_times[1] - peak_times[0]) / 3 + np.median(np.diff(times))
+    if max(release) > limit:
+        raise ValueError(f"Rim lingered on {name}: left/right {release.round(3)}s, limit {limit:.3f}s")
+    return {"leftSeconds": float(release[0]), "rightSeconds": float(release[1]), "limitSeconds": float(limit)}
+
+
 def check(folder):
     receipt = json.loads((folder / "observations.json").read_text())
     if not receipt["foregroundUnchanged"]:
@@ -96,13 +113,20 @@ def check(folder):
         raise ValueError(f"Configuration changed before the crest reached it: {handoffs}")
     # Sample the top and bottom of the glass, clear of text, eyes and Stop.
     margin = np.concatenate((bands[:, 12:20, 178:542], bands[:, 52:59, 178:542]), axis=1).astype(float)
-    baseline = np.median(margin[interval(events["started"] - .22, events["started"] - .045)], axis=0)
+    resting_frames = interval(events["started"] - .22, events["started"] - .045)
+    baseline = np.median(margin[resting_frames], axis=0)
     bright = (margin - baseline > 29).sum(axis=1)
+    # These outer 14-point strips contain glass clear of the eye and action seats.
+    caps = np.stack((bands[:, 5:65, 160:174], bands[:, 5:65, 546:560]), axis=1)
+    resting = np.median(caps[resting_frames], axis=0)
+    cap_ink = (caps - resting > 12).sum(axis=(2, 3))
     waves = {}
+    rim_fades = {}
     for name, end in [("started", events["next-dispatch"]), ("accepted-first", times[-1])]:
         start = events[name]
+        visible = interval(start, end)
         hits = []
-        for i in np.flatnonzero(interval(start, end)):
+        for i in np.flatnonzero(visible):
             weights = bright[i]
             if weights.sum() >= 12:
                 hits.append((times[i], float(np.average(np.arange(len(weights)), weights=weights))))
@@ -114,12 +138,14 @@ def check(folder):
               or np.min(np.diff(centers)) < -25 or np.quantile(np.diff(centers), .1) < -5
               or hits[-1][0] - start > 1.72):
             raise ValueError(f"Expected one left-to-right receipt wave on {name}: {hits}")
+        else:
+            rim_fades[name] = check_rim_fade(name, times[visible], cap_ink[visible])
         waves[name] = centers
     quiet = interval(events["next-dispatch"] + .035, events["accepted-first"] - .035)
     if np.any(bright[quiet].sum(axis=1) >= 12):
         raise ValueError("Waiting or a failed receipt produced a traveling wave")
     return dict(frames=len(frames), reduceMotion=reduced, actionLegs=legs, statusLegs=statuses,
-                waveCenters=waves, glyphHandoffs=handoffs,
+                waveCenters=waves, glyphHandoffs=handoffs, rimFades=rim_fades,
                 sameRoleMaxDeviation=float(max(abs(steady - 1))),
                 samples=[dict(row, action=round(float(v), 3)) for row, v in zip(frames, progress)])
 

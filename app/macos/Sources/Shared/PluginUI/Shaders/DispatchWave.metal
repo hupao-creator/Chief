@@ -41,7 +41,10 @@ static float square(float2 p, float pitch, float side) {
     float2 q = abs(center - size * 0.5) - (size * 0.5 - radius);
     float inset = radius - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
     float passed = 1.0 - smoothstep(-0.85, 0.15, band);
-    float edge = exp(-max(inset, 0.0) / 3.1) * passed * (1.0 - smoothstep(0.57, 1.0, progress));
+    // Each rim cell fades as the crest moves away from it.
+    float rimFade = 1.0 - smoothstep(1.05, 2.6, -band);
+    float edge = exp(-max(inset, 0.0) / 3.1) * passed * rimFade
+               * (1.0 - smoothstep(0.57, 1.0, progress));
     float density = saturate(0.90 * crest + 0.37 * wake + edge);
     float admitted = smoothstep(-0.028, 0.028, density - threshold(cell));
 

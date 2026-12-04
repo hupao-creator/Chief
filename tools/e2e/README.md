@@ -891,7 +891,7 @@ The same mounted replay checks [message web links](../../app/macos/Sources/Host/
 
 ### Chief Bar dispatch receipt
 
-The [control ink replay](../../demos/moku-panel-transition/README.md#control-ink-recording) mounts the production Dock in an isolated native window. It checks the status and configuration throughout a pending-to-accepted handoff, a failed delivery, and a receipt that first appears as accepted and is delivered again. Standard motion requires one left-to-right sweep for each acceptance. With Reduce Motion the glyphs update directly. The [workspace replay](../../demos/moku-panel-transition/README.md#joint-workspace-replay) connects the app and Runtime to a deterministic peer for task creation and Stop.
+The [control ink replay](../../demos/moku-panel-transition/README.md#control-ink-recording) mounts the production Dock in an isolated native window. It checks the status and configuration throughout a pending-to-accepted handoff, a failed delivery, and a receipt that first appears as accepted and is delivered again. With standard motion, it checks for one left-to-right sweep per acceptance and a return to resting glass at each end as the wave passes. With Reduce Motion the glyphs update directly. The [workspace replay](../../demos/moku-panel-transition/README.md#joint-workspace-replay) connects the app and Runtime to a deterministic peer for task creation and Stop.
 
 ### Chief Bar opening
 
