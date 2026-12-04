@@ -211,7 +211,7 @@ public final class NativeWorkspacePresentation {
         }
         return VoiceDockControls(phase: phase, microphoneMuted: voice.isMicrophoneMuted,
             levels: { [voice] in (voice.microphoneLevel, voice.playbackLevel) },
-            start: startVoice, toggleMute: { [voice] in voice.setMicrophoneMuted(!voice.isMicrophoneMuted) },
+            start: startVoice, toggleMute: voice.toggleMicrophone,
             end: voice.stop)
     }
 

@@ -13,9 +13,37 @@ struct NativeVoiceProbe {
         let sdp: String?
     }
 
+    /// Include the final gap so a synchronous call that prevented every
+    /// heartbeat from running is still measured.
+    @MainActor private final class Pulse {
+        let start = ContinuousClock.now
+        var last: ContinuousClock.Instant
+        var longest = Duration.zero
+        var ticks = 0
+        init() { last = start }
+        func sample() {
+            let now = ContinuousClock.now
+            longest = max(longest, last.duration(to: now))
+            last = now
+        }
+        func measure(_ action: () async throws -> Void) async rethrows -> [String: Double] {
+            let timer = Task {
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
+                    sample()
+                    ticks += 1
+                }
+            }
+            defer { timer.cancel() }
+            try await action()
+            sample()
+            func ms(_ duration: Duration) -> Double { duration / .milliseconds(1) }
+            return ["elapsedMS": ms(start.duration(to: last)), "longestMainGapMS": ms(longest), "ticks": Double(ticks)]
+        }
+    }
+
     static func main() async throws {
         var media: VoiceMedia?
-        defer { media?.close() }
         var monitorEngine: AVAudioEngine?
         let room = RoomBands()
         defer { monitorEngine?.stop() }
@@ -47,9 +75,9 @@ struct NativeVoiceProbe {
                     try await media.connect(answer: sdp)
                 case "mute", "unmute":
                     guard let media else { throw VoiceFailure("Missing active media.") }
-                    try media.setMicrophoneMuted(request.action == "mute")
+                    result["response"] = try await Pulse().measure { try await media.setMicrophoneMuted(request.action == "mute") }
                 case "close":
-                    media?.close()
+                    result["response"] = await Pulse().measure { await media?.close() }
                     media = nil
                 case "monitor":
                     guard media == nil, monitorEngine == nil,
@@ -84,15 +112,16 @@ struct NativeVoiceProbe {
                     throw VoiceFailure("Unknown native probe action.")
                 }
                 try result.merge(processIO()) { _, new in new }
-                result["speaking"] = media?.isRemoteSpeaking ?? false
-                if let failure = media?.failure { result["mediaFailure"] = failure }
+                result["speaking"] = await media?.isRemoteSpeaking ?? false
+                if let failure = await media?.failure { result["mediaFailure"] = failure }
             } catch {
                 result["error"] = error.localizedDescription
-                media?.close()
+                await media?.close()
             }
             let bytes = try JSONSerialization.data(withJSONObject: result)
             try FileHandle.standardOutput.write(contentsOf: bytes + Data([10]))
         }
+        await media?.close()
     }
 
     private static func property(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,

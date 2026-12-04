@@ -266,10 +266,11 @@ async def exercise(native, report, args, binary):
                 await observer.command("stopMonitor")
             if args.require_input_signal:
                 print("The separate near-end tone can stop now.", file=sys.stderr, flush=True)
-        peer.tone.enabled = True
-        states["remoteAudio"] = await native.wait(inputRunning=True, outputRunning=True, speaking=True)
-        await native.command("mute")
-        states["playingWhileMuted"] = await native.wait(inputRunning=False, outputRunning=True, speaking=True)
+        peer.tone.enabled = not args.silent
+        states["silentBeforeMute" if args.silent else "remoteAudio"] = await native.wait(
+            inputRunning=True, outputRunning=True, speaking=not args.silent)
+        states["muteReturned"] = await native.command("mute")
+        states["playingWhileMuted"] = await native.wait(inputRunning=False, outputRunning=True, speaking=not args.silent)
         await asyncio.sleep(0.45)  # Let in-flight RTP drain before measuring the muted sender.
         before = await peer.packets()
         await asyncio.sleep(1.1)  # Spans two production health checks.
@@ -277,7 +278,7 @@ async def exercise(native, report, args, binary):
         report["mutedInboundRTPPackets"] = [before, after]
         if before != after:
             raise RuntimeError("the muted microphone still sent RTP")
-        await native.wait(inputRunning=False, outputRunning=True, speaking=True)
+        await native.wait(inputRunning=False, outputRunning=True, speaking=not args.silent)
         peer.tone.enabled = False
         states["remoteSilence"] = await native.wait(inputRunning=False, outputRunning=True, speaking=False)
         if acoustics is not None:
@@ -300,10 +301,15 @@ async def exercise(native, report, args, binary):
         states["freshStartReturned"] = fresh.start_receipt
         states["freshCall"] = await native.wait(inputRunning=True, outputRunning=True, speaking=False)
         await fresh.wait_for_input()
-        fresh.tone.enabled = True
-        states["playingBeforeHangup"] = await native.wait(inputRunning=True, outputRunning=True, speaking=True)
-        await native.command("close")
+        fresh.tone.enabled = not args.silent
+        states["playingBeforeHangup"] = await native.wait(inputRunning=True, outputRunning=True, speaking=not args.silent)
+        states["hangupReturned"] = await native.command("close")
         states["hungUp"] = await native.wait(inputRunning=False, outputRunning=False, speaking=False)
+
+    for step in ("muteReturned", "unmuteReturned", "hangupReturned"):
+        timing = states[step]["response"]
+        if timing["longestMainGapMS"] > 100:
+            raise RuntimeError(f"Main actor stopped responding during {step}: {timing}")
 
 
 @asynccontextmanager
@@ -367,6 +373,7 @@ async def run(args, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exercise", action="store_true", help="Use the existing microphone and play a quiet tone locally.")
+    parser.add_argument("--silent", action="store_true", help="Send only silent remote audio during the hardware exercise.")
     parser.add_argument("--require-input-signal", action="store_true", help="Require non-silent input before the remote tone starts.")
     parser.add_argument("--acoustic-loopback", action="store_true", help="Check local playback rejection and audible remote playback with a room microphone.")
     parser.add_argument("--framework", type=Path, default=FRAMEWORK)
@@ -376,7 +383,9 @@ def main():
     args = parser.parse_args()
     if (args.require_input_signal or args.acoustic_loopback) and not args.exercise:
         parser.error("acoustic measurements need --exercise")
-    report = {}
+    if args.silent and (not args.exercise or args.acoustic_loopback):
+        parser.error("--silent requires --exercise and is incompatible with --acoustic-loopback")
+    report = {"remoteSignal": "silence" if args.silent else "tone"} if args.exercise else {}
     try:
         code = asyncio.run(run(args, report))
     except Blocked as error:
