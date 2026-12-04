@@ -27,6 +27,21 @@ def option(key, default):
     return args[args.index(key) + 1] if key in args else default
 
 
+def tag_observation(texts):
+    message = next((text for text in texts if text.startswith("You manage the five-slot tag pool")), None)
+    if message is None:
+        return None
+    instructions, status = message.split("\nStatusbar: ", 1)
+    threads = [thread["id"] for thread in json.loads(status)["threads"]]
+    if os.environ["PBT_TAG_THREAD"] not in threads:
+        return None
+    language = re.search(r"Current application output language: [^()]+ \(([^)]+)\)", instructions)
+    if not language:
+        raise ValueError("Tag input omitted the batch language")
+    return {"locale": language[1], "threads": threads, "batchId": instructions.split(" Batch: ", 1)[1],
+            "serviceRun": os.environ.get("PBT_TAG_RUN", "initial")}
+
+
 def claude():
     if "--version" in args:
         print("2.1.0 (Claude Code)")
@@ -40,7 +55,9 @@ def claude():
     guide = []
     pause_next_probe = False
 
-    def settle(frame, marker, notice):
+    def settle(frame, marker, notice, batch):
+        if batch:
+            event("tag-input", gate="tag-" + frame["uuid"], token=frame["uuid"], **batch)
         if notice is not None:
             event("notice", gate="notice-result", source=notice["threadId"])
         if marker:
@@ -62,10 +79,11 @@ def claude():
                 notice = next((json.loads(text[len(prefix):]) for text in texts if text.startswith(prefix)), None)
                 if notice:
                     pause_next_probe = True
+            batch = tag_observation(texts) if os.environ.get("PBT_TAG_THREAD") else None
             emit(frame)
             # Only labelled business inputs are held. Catalog and background
             # participants must be able to answer while that execution is running.
-            Thread(target=settle, args=(frame, marker, notice), daemon=True).start()
+            Thread(target=settle, args=(frame, marker, notice, batch), daemon=True).start()
         elif frame["type"] == "control_request":
             request = frame["request"]
             kind = request["subtype"]

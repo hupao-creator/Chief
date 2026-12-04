@@ -2,6 +2,7 @@
   {"id":"PBT-HEADLESS-SETTINGS","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessSettingsProperties","doc":"internal/core/runtime/README.md","cases":8},
   {"id":"PBT-HEADLESS-VOICE","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessVoiceProperties","doc":"app/macos/Sources/Voice/README.md","cases":8},
   {"id":"PBT-HEADLESS-TERMINAL-ADMISSION","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessTerminalAdmissionProperties","doc":"internal/plugins/harness/claude/README.md","cases":8},
+  {"id":"PBT-HEADLESS-OUTPUT-LOCALE","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessOutputLocaleProperties","doc":"app/macos/Sources/Core/README.md","cases":8},
   {"id":"PBT-HEADLESS-THREAD-SETTINGS","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessThreadSettingsProperties","doc":"internal/core/runtime/README.md","cases":8},
   {"id":"PBT-HEADLESS-CAPTURE-SAVE","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessCapturedSettingsProperties","doc":"internal/core/runtime/README.md","cases":8},
   {"id":"PBT-ROLE-HISTORY-BUDGET","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleHistoryBudgetProperties","doc":"internal/core/plugin/README.md","cases":30},

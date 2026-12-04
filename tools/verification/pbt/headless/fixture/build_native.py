@@ -1,4 +1,4 @@
-"""Compile the production client and session from this checkout with a device peer."""
+"""Compile the production Core module with the property's native entry point."""
 from pathlib import Path
 import platform
 import subprocess
@@ -13,6 +13,11 @@ compiler = ["xcrun", "swiftc", "-parse-as-library", "-package-name", "ChiefNativ
 subprocess.run([*compiler, "-module-name", "ChiefCore", "-emit-library", "-emit-module",
                 "-emit-module-path", out / "ChiefCore.swiftmodule", "-o", out / "libChiefCore.dylib",
                 *sorted((sources / "Core").glob("*.swift"))], check=True)
-subprocess.run([*compiler, "-module-name", "VoiceProperty", "-I", out, "-L", out, "-lChiefCore",
-                "-Xlinker", "-rpath", "-Xlinker", out, sources / "Voice/GlobalVoiceSession.swift",
-                here / "VoiceDriver.swift", "-o", out / "voice-driver"], check=True)
+if sys.argv[2] == "locale":
+    module, binary = "LocaleProperty", "locale-writer"
+    entry = [here / "LocaleWriter.swift"]
+else:
+    module, binary = "VoiceProperty", "voice-driver"
+    entry = [sources / "Voice/GlobalVoiceSession.swift", here / "VoiceDriver.swift"]
+subprocess.run([*compiler, "-module-name", module, "-I", out, "-L", out, "-lChiefCore",
+                "-Xlinker", "-rpath", "-Xlinker", out, *entry, "-o", out / binary], check=True)

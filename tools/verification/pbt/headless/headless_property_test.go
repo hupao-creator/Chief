@@ -93,6 +93,15 @@ func TestHeadlessCapturedSettingsProperties(t *testing.T) {
 	})
 }
 
+func TestHeadlessOutputLocaleProperties(t *testing.T) {
+	runProperty(t, "locale", func(t *rapid.T) any {
+		return map[string]any{
+			"edits":  rapid.SliceOfN(rapid.SampledFrom([]string{"en-US", "zh-CN"}), 1, 4).Draw(t, "locale-before-next-batch"),
+			"thread": rapid.Bool().Draw(t, "scope"),
+		}
+	})
+}
+
 func runProperty(t *testing.T, kind string, generate func(*rapid.T) any) {
 	t.Helper()
 	build := t.TempDir()
@@ -102,9 +111,9 @@ func runProperty(t *testing.T, kind string, generate func(*rapid.T) any) {
 	if log, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build chief-runtime: %v\n%s", err, log)
 	}
-	if kind == "voice" {
-		if log, err := exec.Command("python3", "fixture/build_voice.py", build).CombinedOutput(); err != nil {
-			t.Fatalf("build workspace voice: %v\n%s", err, log)
+	if kind == "voice" || kind == "locale" {
+		if log, err := exec.Command("python3", "fixture/build_native.py", build, kind).CombinedOutput(); err != nil {
+			t.Fatalf("build native property driver: %v\n%s", err, log)
 		}
 	}
 	rapidcheck.Check(t, func(rt *rapid.T) {

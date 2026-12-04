@@ -15,6 +15,8 @@ def main():
         service = Service(build / "chief-runtime", root, url)
         if kind == "settings":
             service.env["PBT_COLD_PROBE"] = "1"
+        if kind == "locale":
+            service.env["PBT_TAG_THREAD"] = threads[int(plan["thread"])]
         if kind == "terminal":
             service.env["PBT_NOTICE_BARRIER"] = "1"
         try:
@@ -25,6 +27,9 @@ def main():
                 settings.idle_thread(service, control, plan, threads)
             elif kind == "capture":
                 settings.captured_save(service, plan)
+            elif kind == "locale":
+                import output_locale
+                output_locale.exercise(build, service, control, plan, threads)
             elif kind == "terminal":
                 import terminal
                 terminal.exercise(service, control, plan, threads)
