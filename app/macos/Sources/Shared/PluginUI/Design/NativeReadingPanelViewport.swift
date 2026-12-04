@@ -4,6 +4,10 @@ private extension EnvironmentValues {
     @Entry var threadDocumentMinimumInset: CGFloat = 0
 }
 
+extension NativeGeometry {
+    static let readingPanelBottomInset: CGFloat = 22
+}
+
 public extension View {
     func nativeThreadReadingViewport() -> some View {
         nativeReadingPanelViewport(topInset: 22, clearsCloseHorizontally: true)
@@ -22,7 +26,7 @@ public extension View {
         return environment(\.threadDocumentMinimumInset, clearsCloseHorizontally ? closeEdge - side : 0)
             .padding(.horizontal, side)
             .padding(.top, topInset)
-            .padding(.bottom, balancedVerticalInsets ? topInset : 22)
+            .padding(.bottom, balancedVerticalInsets ? topInset : NativeGeometry.readingPanelBottomInset)
     }
 
     /// The main timeline supplies its viewport width before SwiftUI allocates a scroller.

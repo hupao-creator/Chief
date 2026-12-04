@@ -105,7 +105,13 @@ remain unavailable.
 `DispatchOptions.DispatchSchema` declares an adapter's static ordinary creation
 arguments. `ResolveSettingsRequest.Dispatch` identifies conversion of an explicit
 request for native execution. [Published configurations](../../services/dispatchconfig/README.md)
-supply available values to the settings panel and coordinator.
+supply available values to the settings panel and coordinator. Settings adapters
+implement `ThreadModelSource` so Core can compare resolved native settings
+against the profile's exact provider/model choices before committing an ordinary
+thread. `ExplicitThreadModel` reads this selector for adapters that already
+store `model` and optional `provider` at the top level. An ordinary thread
+settings presentation uses its optional `ModelVisible` callback when
+enumerating models, retaining the thread's existing choice for other edits.
 
 `SettingsPresentationRequest.ExecutionProfile` identifies Chief and background execution editors, including independent previews. These editors can depend on model availability filtering to finish before the returned choices become actionable.
 
@@ -131,3 +137,28 @@ quota fields intended for Chief. [Tool contract](../../services/moku/README.md#t
 message. Its send-time read must validate local identity and keep remote I/O
 in the background. Moku can warm the provider through `MokuContextContributor`
 and requests the message-scoped text when composing each send.
+
+## Role history on a native input
+
+`SendRequest.Handoff` carries quoted business records alongside one native
+user input. Codex encodes them in the input to its turn RPC, Claude in a user
+content block, Pi in its prompt message, and OpenCode in the POSTed prompt
+text. The host prepares trusted instructions, scoped tools and current context
+independently. The four role-capable adapters retain the original input for
+their local user rows. Antigravity supports ordinary tasks.
+
+`InputDelivery.BeforeWrite` fences the actual native write.
+`InputDelivery.Accepted` identifies the input the target accepted. Codex uses
+the turn RPC reply, Pi the prompt RPC response, OpenCode the prompt request
+response, and Claude the replayed user message UUID. `SendRequest.Admitted`
+identifies a locally retained input. A process or transport failure can leave a
+durable local admission and an unknown delivery outcome.
+
+The [encoder](role_history.go) selects recent records by stable identity and
+preserves their order. The escaped history block has a 16 KiB ceiling and
+holds up to 32 records. The current input and context have priority. The
+attachment allowance covers the base64 size of each known local file and
+keeps a minimum reserve for each attachment. The host omits history when
+the current input consumes the budget. A clipped text field carries a truncation
+flag. These byte limits are conservative transport budgets, independent of a
+provider tokenizer.

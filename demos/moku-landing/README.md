@@ -138,7 +138,13 @@ opens at the top of the 129-point compact shell (111-point viewport).
 An AppKit scroll reveals its last link, which opens the cited run. The top
 and scrolled captures and `notification-overflow.json` record that visit.
 
-The replay clicks the native execution capsules in the compact notification and the Chief conversation with window-addressed AppKit mouse events. The replay window ignores physical desktop clicks. It captures each surface before navigating. The message contains labeled and bare links to different runs, a deleted Thread and a malformed URL. The replay checks the destination filter, historical row, loaded content and top scroll position, plus the unavailable page for a missing run. It observes the one-minute notification expiry and follows the saved link into a Super Thread that cites a newer run. `talk-links.json` identifies the source surface and execution for each visit. The catalog and reading data are fixtures in a private profile.
+The replay clicks the native execution capsules in the compact notification and the Chief conversation with window-addressed AppKit mouse events. The replay window ignores physical desktop clicks. It captures each surface before navigating. The message contains labeled and bare links to different runs, a deleted Thread and a malformed URL. The replay checks the destination filter, historical row, loaded content and top scroll position, plus the unavailable page for a missing run. It observes the 30-second notification expiry and follows the saved link into a Super Thread that cites a newer run. `talk-links.json` identifies the source surface and execution for each visit. The catalog and reading data are fixtures in a private profile.
+
+Add `--capture` to record a same-tag visit in `history-link-trip.mp4`. The replay
+right-clicks the Bar, clicks the saved execution link, and clicks Close in the
+reader. Inspect the shell as the reader appears. Its width and height should
+continue shrinking until it reaches the compact seat. The recording includes
+the return to Overview.
 
 For a missing run, the replay checks that the history timeline contains no row and
 verifies both the unavailable heading and its explanation in `notification-missing-execution.png`.
@@ -161,7 +167,7 @@ python3 demos/moku-landing/verify_header.py --bar-swipe --output .build/overview
 
 This scenario keeps the workspace at 1× throughout, including its first frame.
 It checks the empty Overview with folded input as well as the populated canvas.
-The replay posts AppKit events to the window. A right-click opens the conversation in Overview, and a Control-click opens it on Landing. The replay checks filter swipes, native tag scrolling, camera travel, the return of the conversation draft to Compose, and gesture ownership while the editor or Settings is open. The replay installs a historical reminder operation and checks that Bar gestures stay available. In cached history it pages both ways through a page containing only a task creation receipt. It checks that the page has navigation controls and no message or date label, and that an ordinary reply reading **Thread started** appears. The results are in `overview-bar-swipe.json` and `landing-bar-swipe.json`.
+The replay posts AppKit events to the window. A right-click opens the conversation in Overview, and a Control-click opens it on Landing. The replay checks filter swipes, native tag scrolling, camera travel, the return of the conversation draft to Compose, and gesture ownership while the editor or Settings is open. The replay installs a historical reminder operation and checks that Bar gestures stay available. In cached history it pages both ways through a page containing only task creation and accepted follow-up receipts. That page must show navigation controls with no bubbles or date labels. The latest page checks that an accepted receipt between messages leaves no bubble or date break, that a mixed batch shows only its rejected target, and that an ordinary reply reading **Thread started** appears. The results are in `overview-bar-swipe.json` and `landing-bar-swipe.json`.
 
 The [live conversation replay](verify_conversation.py) uses the same production window with the real Runtime, SQLite, Codex CLI and an isolated loopback model peer. Build the current artifacts and choose a new evidence directory.
 

@@ -128,19 +128,25 @@ private enum TimelineEdge: Hashable { case top, bottom }
 
 /// Cursor handling attaches only to the timeline; shared styling belongs to NativeScrollView.
 private struct TimelineCursorAttachment: NSViewRepresentable {
+    let jumpScroll: TimelineJumpScroll
     var active: Bool
     func makeNSView(context: Context) -> TimelineCursorAttachmentView {
         TimelineCursorAttachmentView()
     }
     func updateNSView(_ view: TimelineCursorAttachmentView, context: Context) {
+        view.jumpScroll = jumpScroll
         view.active = active
         view.configure()
     }
-    static func dismantleNSView(_ view: TimelineCursorAttachmentView, coordinator: ()) { view.cursorDeferral.detach() }
+    static func dismantleNSView(_ view: TimelineCursorAttachmentView, coordinator: ()) {
+        view.cursorDeferral.detach()
+        view.jumpScroll?.attach(to: nil, from: view)
+    }
 }
 
 @MainActor private final class TimelineCursorAttachmentView: NSView {
     let cursorDeferral = TimelineCursorDeferral()
+    weak var jumpScroll: TimelineJumpScroll?
     var active = true
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); configure() }
@@ -149,6 +155,7 @@ private struct TimelineCursorAttachment: NSViewRepresentable {
     func configure() {
         let scroll = window == nil ? nil : enclosingScrollView
         cursorDeferral.attach(to: scroll, enabled: active)
+        jumpScroll?.attach(to: scroll, from: self)
     }
 }
 
@@ -190,6 +197,8 @@ public struct HarnessMessageTimeline: View {
     @State private var showLatest = false
     @State private var userPositioned = false
     @State private var userScrolling = false
+    @State private var jumpScroll = TimelineJumpScroll()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var latestTransition: UUID?
     @State private var viewport = TimelineViewport()
     @State private var anchors: [JSONText: CGFloat] = [:]
@@ -236,6 +245,10 @@ public struct HarnessMessageTimeline: View {
         let visible = visibleRows
         ScrollViewReader { proxy in
             GeometryReader { bounds in
+                let inset = readingVerticalInset(bounds.size.width)
+                let topInset = inset + (relatedExecution ? 20 : 0)
+                // The related reader scrolls the panel's bottom clearance with its document.
+                let bottomInset = inset + (relatedExecution ? NativeGeometry.readingPanelBottomInset : 0)
                 NativeScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id(TimelineEdge.top)
@@ -263,7 +276,7 @@ public struct HarnessMessageTimeline: View {
                             }.accessibilityElement(children: .contain)
                                 .accessibilityLabel(localize("已加载消息"))
                         }
-                        .opacity(bodyEntranceHidden ? 0 : 1)
+                        .nativeReadingEntranceOpacity(visible: !bodyEntranceHidden)
                         .allowsHitTesting(!bodyEntranceHidden)
                         .accessibilityHidden(bodyEntranceHidden)
                         Color.clear.frame(height: 0).id(TimelineEdge.bottom)
@@ -277,11 +290,11 @@ public struct HarnessMessageTimeline: View {
                     }
                     .nativeThreadDocumentMargins(standard: bounds.size.width <= 540 ? 18 : 32,
                                                 viewportWidth: bounds.size.width)
-                    .padding(.vertical, readingVerticalInset(bounds.size.width))
-                    .padding(.top, relatedExecution ? 20 : 0)
+                    .padding(.top, topInset)
+                    .padding(.bottom, bottomInset)
                     .frame(maxWidth: .infinity)
                     .coordinateSpace(name: "thread-timeline-content")
-                    .environment(\.nativeReadingPageCapacity, readingPageCapacity(bounds.size))
+                    .environment(\.nativeReadingPageCapacity, max(0, bounds.size.height - topInset - bottomInset))
                     .nativeVimCommands(relatedExecution ? .source : .thread, active: !suspended && vimReaderActive) { command in
                         guard case let .scroll(movement) = command else { return false }
                         let maximum = max(0, geometry.height - geometry.viewport)
@@ -294,12 +307,13 @@ public struct HarnessMessageTimeline: View {
                         case .start: y = 0
                         case .end: y = maximum
                         }
+                        cancelJump()
                         userPositioned = true
                         following = false
                         position.scrollTo(y: min(maximum, max(0, y)))
                         return true
                     }
-                    .background(TimelineCursorAttachment(active: !suspended).allowsHitTesting(false))
+                    .background(TimelineCursorAttachment(jumpScroll: jumpScroll, active: !suspended).allowsHitTesting(false))
                 }
                 .scrollIndicators(.automatic)
                 .scrollPosition($position)
@@ -309,7 +323,7 @@ public struct HarnessMessageTimeline: View {
                     userScrolling = phase == .interacting || phase == .decelerating
                     if phase == .tracking || userScrolling {
                         if latestTransition != nil { following = false }
-                        userPositioned = true; clampedRequest = nil; latestTransition = nil
+                        userPositioned = true; clampedRequest = nil; cancelJump()
                     }
                     if userScrolling && !suspended && geometry.distance > 1 { following = false }
                 }
@@ -347,11 +361,11 @@ public struct HarnessMessageTimeline: View {
                     // A visit exists before its message/row anchor is projected.
                     // Anchor readiness alone must never undo a user's scroll.
                     userPositioned = false
-                    if readingVisitId != nil || readingTarget != nil { latestTransition = nil }
+                    if readingVisitId != nil || readingTarget != nil { cancelJump() }
                     locate()
                 }
                 .onChange(of: timelineKey, initial: true) { _, _ in
-                    visibleCount = 120; tailLength = rows.count; userPositioned = false; latestTransition = nil
+                    visibleCount = 120; tailLength = rows.count; userPositioned = false; cancelJump()
                     if readingTarget?.requestId != locatedRequestId || locatedRequestId == nil {
                         following = opensAtBottom && !followPaused; locatedRequest = nil; clampedRequest = nil
                         if following { position.scrollTo(edge: .bottom) }
@@ -372,14 +386,14 @@ public struct HarnessMessageTimeline: View {
                     // arrives. Its bottom-follow state does not belong to the
                     // completed document left in main. Settlement alone keeps
                     // the same document key and must not reset the reader.
-                    following = false; latestTransition = nil
+                    following = false; cancelJump()
                     if !userPositioned { position.scrollTo(y: 0) }
                 }
                 .onChange(of: opensAtBottom) { _, new in
                     if new && latestTransition == nil { openBottom() }
                 }
                 .onChange(of: followPaused) { old, new in
-                    if new { following = false; latestTransition = nil }
+                    if new { following = false; cancelJump() }
                     else if old && !suspended && latestTransition == nil {
                         // A requested message may still be resolving its anchor.
                         // Generic follow must not take that visit's position.
@@ -396,7 +410,7 @@ public struct HarnessMessageTimeline: View {
                 .onChange(of: suspended) { _, new in
                     reportReading()
                     if new {
-                        latestTransition = nil
+                        cancelJump()
                         suspendedSnapshot = (geometry.top, following)
                         following = false
                     } else {
@@ -422,21 +436,29 @@ public struct HarnessMessageTimeline: View {
                     reportReading()
                 }
                 .onDisappear {
-                    latestTransition = nil
+                    cancelJump()
                     previousReadingNavigation?.remove(source: readingSource)
                 }
                 .background { interactionRegistration(visible: visible) }
                 .overlay(alignment: .bottom) {
-                    if allowsJumpToLatest && followOutput && showLatest && !suspended {
-                        Button { jumpToLatest() } label: {
-                            NativeIcon(name: "ArrowDown", size: 13)
-                                .frame(width: 42, height: 42).contentShape(Circle())
-                        }.buttonStyle(.plain)
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .padding(.bottom, 16)
-                            .accessibilityLabel(localize("回到最新"))
-                            .help(localize("回到最新"))
-                            .nativeReadingAction("jumpLatest", role: "jumpLatest", label: localize("回到最新")) { jumpToLatest() }
+                    if allowsJumpToLatest && followOutput && !suspended && (showLatest || latestTransition != nil) {
+                        let retiring = latestTransition != nil
+                        TimelineJumpButton(retiring: retiring) {
+                            Button { jumpToLatest() } label: {
+                                NativeIcon(name: "ArrowDown", size: 13)
+                                    .frame(width: 42, height: 42).contentShape(Circle())
+                            }.buttonStyle(.plain)
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .accessibilityLabel(localize("回到最新"))
+                                .help(localize("回到最新"))
+                                .nativeReadingAction("jumpLatest", role: "jumpLatest", label: localize("回到最新")) { jumpToLatest() }
+                                .nativeReadingActive(!retiring)
+                                .disabled(retiring)
+                        }
+                        .frame(width: 42, height: 42)
+                        .allowsHitTesting(!retiring)
+                        .accessibilityHidden(retiring)
+                        .padding(.bottom, 16)
                     }
                 }
             }
@@ -450,14 +472,14 @@ public struct HarnessMessageTimeline: View {
                 throw NativeReadingControlError("invalid_request", "Scroll offset must be a finite number within 10000000 points")
             }
             let offset = operation == "scrollBy" ? Double(geometry.top) + amount : amount
-            userPositioned = true; following = false; clampedRequest = nil; latestTransition = nil
+            userPositioned = true; following = false; clampedRequest = nil; cancelJump()
             position.scrollTo(y: min(max(0, geometry.height - geometry.viewport), max(0, CGFloat(offset))))
         }
     }
     private func applyEdgeHeading() -> Bool {
         guard let edgeHeadingVisit, appliedEdgeHeadingVisit != edgeHeadingVisit else { return false }
         appliedEdgeHeadingVisit = edgeHeadingVisit
-        userPositioned = true; following = false; latestTransition = nil
+        userPositioned = true; following = false; cancelJump()
         position.scrollTo(y: 0)
         return true
     }
@@ -467,39 +489,33 @@ public struct HarnessMessageTimeline: View {
         position.scrollTo(edge: .bottom)
     }
     private func loadEarlier() {
-        userPositioned = true; following = false; latestTransition = nil
+        userPositioned = true; following = false; cancelJump()
         prependSnapshot = geometry
         visibleCount += 100 + max(0, rows.count - tailLength)
         tailLength = rows.count
     }
     private func jumpToLatest() {
         onJumpToLatest?()
-        let transition = UUID()
-        withAnimation(.easeInOut(duration: 0.35), completionCriteria: .removed) {
-            following = true; showLatest = false; clampedRequest = nil; userPositioned = true
-            latestTransition = transition
-            // An edge target follows content growth inside SwiftUI itself.
-            // Animate to this snapshot instead, then admit ordinary following.
-            position.scrollTo(y: max(0, geometry.height - geometry.viewport))
-        } completion: {
-            guard latestTransition == transition else { return }
+        following = true; showLatest = false; clampedRequest = nil; userPositioned = true
+        let visit = UUID()
+        latestTransition = visit
+        let complete: @MainActor () -> Void = {
+            guard latestTransition == visit else { return }
             latestTransition = nil
-            // Resolve any content growth that arrived during the transition.
+            // Rows received during the fixed-distance move now join ordinary follow.
             if following && !followPaused && !suspended { alignToLatest() }
         }
+        if reduceMotion || !jumpScroll.start(distance: geometry.distance, completion: complete) { complete() }
+    }
+    private func cancelJump() {
+        jumpScroll.cancel()
+        latestTransition = nil
     }
     private func alignToLatest() {
         var transaction = Transaction(); transaction.disablesAnimations = true
         withTransaction(transaction) { position.scrollTo(edge: .bottom) }
     }
     private func localize(_ value: String) -> String { NativePluginLocalization.localize(value, locale: locale) }
-
-    /// One page is the content height actually visible under the timeline's
-    /// symmetric document insets. A taller page would not be visible as a
-    /// whole when it flushes; resizing must update padding and capacity together.
-    private func readingPageCapacity(_ size: CGSize) -> CGFloat {
-        max(0, size.height - 2 * readingVerticalInset(size.width))
-    }
 
     private func readingVerticalInset(_ width: CGFloat) -> CGFloat {
         contentTopInset ?? (readingNavigation != nil ? 94 : width >= 1024 ? 24 : width <= 540 ? 28 : 44)

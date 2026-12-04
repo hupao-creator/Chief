@@ -27,6 +27,7 @@ type BatchRequest struct {
 	Events   []plugin.LifecycleEvent
 	Steering bool
 }
+type toolBatchKey struct{}
 
 // MarshalEvents is the complete lifecycle delivery representation for both
 // initial batches and steering. Keep Data opaque: decoding it into a projection
@@ -46,7 +47,10 @@ type Behavior struct {
 	Instructions []string
 	Tools        func(context.Context) []plugin.ToolBinding
 	Message      func(context.Context, BatchRequest) (model.AgentInput, error)
-	Initialize   func(context.Context) error
+	// A role that consumes execution evidence may resolve saved documents for
+	// its own previously delivered events when its native owner changes.
+	HandoffReports func(context.Context, []plugin.LifecycleHistoryEntry) ([]plugin.RoleDocumentRef, error)
+	Initialize     func(context.Context) error
 }
 
 // Runner serializes one durable inbox and private native session. Only admission
@@ -96,6 +100,9 @@ func (r *Runner) WriteOptions(ctx context.Context, invocationID string) (plugin.
 	work := r.consumer.Work()
 	if work == nil {
 		return plugin.DomainCommandOptions{}, errors.New("No active background batch")
+	}
+	if expected, ok := ctx.Value(toolBatchKey{}).(string); ok && expected != work.ID {
+		return plugin.DomainCommandOptions{}, errors.New("background tool belongs to a retired batch")
 	}
 	if invocationID == "" {
 		invocationID = UUID()
@@ -475,6 +482,15 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 		observation = session.Record.Observation
 	}
 	execution := observation.LatestExecution
+	// An accepted local execution is not a receipt from the native prompt.
+	// Recover active ownership normally, but do not submit a new execution for
+	// the same batch once its handoff may have crossed the native boundary.
+	if session != nil && session.UnconfirmedBatch == work.ID && !busy(observation) {
+		if execution != nil && execution.ExecutionID == work.ExecutionID && execution.Status == "completed" {
+			return finish("processed")
+		}
+		return finish("failed")
+	}
 	// A crash can separate the durable native failure from scheduling its retry.
 	// Reopen a session with surviving background work so normal cleanup drains it.
 	if deadline := quotaDeadline(session, work.ExecutionID); deadline > work.NextAttemptAt && observation.BackgroundWork == nil {
@@ -504,6 +520,9 @@ func (r *Runner) process(shutdown context.Context) (returned error) {
 	for {
 		prepared, err := r.ensureInstance(ctx)
 		if err != nil {
+			if work.ExecutionID != "" && errors.Is(err, plugin.ErrRoleNativeOwnerChanged) {
+				return finish("failed")
+			}
 			return err
 		}
 		handle = prepared.handle
@@ -682,7 +701,11 @@ func (r *Runner) prepareInstance(ctx context.Context) (instancePreparation, erro
 	}
 	opening, cancel := context.WithCancel(lifetime)
 	stop := context.AfterFunc(ctx, cancel)
-	bindings := r.behavior.Tools(opening)
+	batchID := ""
+	if work != nil {
+		batchID = work.ID
+	}
+	bindings := r.behavior.Tools(context.WithValue(opening, toolBatchKey{}, batchID))
 	handle, err = r.sessions.Open(opening, plugin.OpenSessionRequest{SessionKey: r.sessionKey(), Injection: plugin.Injection{Instructions: r.behavior.Instructions, Tools: &plugin.ToolInjection{Mode: "exclusive", Bindings: bindings}}})
 	stop()
 	if err != nil {
@@ -753,6 +776,27 @@ func (r *Runner) sendEvents(ctx context.Context, handle plugin.PrivateSessionHan
 	}
 	if err = ctx.Err(); err != nil {
 		return plugin.SessionSendResult{}, err
+	}
+	if r.behavior.HandoffReports != nil {
+		batch := plugin.BackgroundBatchInput{ConsumerID: r.consumer.ID(), BatchID: batchID}
+		for _, event := range events {
+			batch.EventIDs = append(batch.EventIDs, event.ID)
+		}
+		session, err := r.sessions.Read(r.sessionKey())
+		if err != nil {
+			return plugin.SessionSendResult{}, err
+		}
+		if session != nil && session.HandoffPending && len(session.DeliveredEventIDs) > 0 {
+			history, err := r.ReadEvents(ctx, session.DeliveredEventIDs)
+			if err != nil {
+				return plugin.SessionSendResult{}, err
+			}
+			batch.Reports, err = r.behavior.HandoffReports(ctx, history)
+			if err != nil {
+				return plugin.SessionSendResult{}, err
+			}
+		}
+		ctx = batch.Context(ctx)
 	}
 	return handle.Send(ctx, input, nil, func(admission plugin.SessionSendResult) error {
 		work := r.consumer.Work()

@@ -30,6 +30,7 @@ from lease import DesktopLease
 import collection
 import onboarding
 import operator_input
+import orchestration_settings
 import overview_spaces
 import vim_navigation
 from report import save, sha256, finish, verify
@@ -96,7 +97,8 @@ def run(args):
     output = args.output.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     specs = json.loads((Path(__file__).parent / "scenarios.json").read_text())["scenarios"]
-    suites = {"supported": {"E2E-CHIEF-001", "E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-READ-001", "E2E-SETTINGS-001"}, "composer": {"E2E-COMPOSER-001"},
+    suites = {"supported": {"E2E-CHIEF-001", "E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-READ-001", "E2E-SETTINGS-001", "E2E-SETTINGS-002"},
+              "settings": {"E2E-SETTINGS-001", "E2E-SETTINGS-002"}, "composer": {"E2E-COMPOSER-001"},
               "collection": {"E2E-OVERVIEW-002", "E2E-OVERVIEW-004", "E2E-COLLECTION-001"}, "onboarding": {"E2E-ONBOARDING-001"},
               "overview-spaces": {"E2E-OVERVIEW-005"}, "vim-navigation": {"E2E-VIM-001"}}
     suites["all"] = suites["supported"] | suites["composer"] | suites["collection"]
@@ -201,6 +203,7 @@ def run(args):
                 session.peer.prepare_overview()
             report["validity"] = "valid"
             event("prepare-thread")
+            session.peer.allow_tag_response.clear()
             receipt = session.runtime.invoke("moku:submit", [{"input": {"parts": [{"kind": "text", "text":
                 f"BENCHMARK CREATE {session.peer.count} completed tasks. E2E " + session.peer.nonce}]}}])
             wait_for(lambda: session.peer.receipts, lambda v: len(v) == session.peer.count, 60)
@@ -219,10 +222,16 @@ def run(args):
                                        peer.receipts["bench_create_03"]["threadId"]: peer.overview_project.name})
             elif peer.overview_project:
                 peer.tagged_ids.remove(peer.receipts["bench_create_14"]["threadId"])
-            collection.enable_agent(session, "tag", True)
+            if uses_reports:
+                # Title updates steer the live Tag session. Give it the complete
+                # collection inventory before it starts classifying report sources.
+                expected_titles = {(peer.receipts[f"bench_create_{index:02d}"]["threadId"], peer.title(index))
+                                   for index in range(1, peer.count + 1)}
+                wait_for(session.runtime.state, lambda state: expected_titles.issubset(
+                    (t["id"], t.get("title")) for t in state["threads"]), 60)
+            peer.allow_tag_response.set()
             catalog = wait_for(session.runtime.state, lambda state: peer.tagged_ids <= {
                 t["id"] for t in state["threads"] if t.get("tags")}, 90)
-            collection.enable_agent(session, "tag", False)
             if uses_reports:
                 standalone = {thread, peer.receipts["bench_create_10"]["threadId"]}
                 peer.report_sources = {t["id"]: t["observation"]["latestExecution"]["executionId"]
@@ -281,7 +290,10 @@ def run(args):
                 execute("E2E-CHIEF-001", desktop.chief_controls)
             if "E2E-READ-001" in requested:
                 execute("E2E-READ-001", lambda: desktop.read(thread, initial, followup))
+            if "E2E-SETTINGS-001" in requested:
                 execute("E2E-SETTINGS-001", desktop.settings)
+            if "E2E-SETTINGS-002" in requested:
+                execute("E2E-SETTINGS-002", lambda: orchestration_settings.journey(desktop))
             if args.suite in ("all", "composer"):
                 def composer():
                     if not args.operator_composer:
@@ -345,7 +357,7 @@ def main():
     execute = sub.add_parser("run")
     execute.add_argument("--runtime", type=Path, required=True)
     execute.add_argument("--output", type=Path, required=True, help="new evidence directory; never overwrite")
-    execute.add_argument("--suite", choices=("supported", "all", "composer", "collection", "onboarding", "overview-spaces", "vim-navigation"), default="supported")
+    execute.add_argument("--suite", choices=("supported", "settings", "all", "composer", "collection", "onboarding", "overview-spaces", "vim-navigation"), default="supported")
     execute.add_argument("--timeout", type=int)
     execute.add_argument("--prepare-only", action="store_true", help="do not launch GUI; exits 2 because interactions remain uncovered")
     execute.add_argument("--app", type=Path)

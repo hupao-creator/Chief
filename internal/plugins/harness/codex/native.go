@@ -12,6 +12,7 @@ import (
 )
 
 type NativeOptions struct {
+	Delivery                                              *plugin.InputDelivery
 	Cwd, SessionID, ForkSessionID, Instructions, ToolMode string
 	ForkLastTurnID                                        string
 	RequireExplicitSettings                               bool
@@ -310,6 +311,10 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 	params["clientUserMessageId"] = executionID
 	params["input"] = input
 	params["cwd"] = o.Cwd
+	if err := o.Delivery.BeforeWrite(); err != nil {
+		n.finish(Map{"status": "failed", "error": Map{"message": err.Error()}})
+		return err
+	}
 	r, err := n.server.Call(ctx, "turn/start", params)
 	if err != nil {
 		n.finish(Map{"status": "failed", "error": Map{"message": err.Error()}})
@@ -325,6 +330,9 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 	if !n.confirmTurnStart(turnID) {
 		_ = n.server.Close()
 		return errors.New("Codex turn identity mismatch")
+	}
+	if err := o.Delivery.Accepted(); err != nil {
+		return err
 	}
 	n.mu.Lock()
 	failure := n.failure
@@ -401,6 +409,9 @@ func (n *NativeSession) waitForSettlement(ctx context.Context) (bool, error) {
 
 // Isolated completions pass the same cancellable context for both lifetimes.
 func (n *NativeSession) steer(ctx, requestParent context.Context, input []any) error {
+	return n.steerInput(ctx, requestParent, input, nil)
+}
+func (n *NativeSession) steerInput(ctx, requestParent context.Context, input []any, delivery *plugin.InputDelivery) error {
 	n.mu.Lock()
 	id, turn, terminal, done := n.id, n.turnID, n.terminal, n.completed
 	n.mu.Unlock()
@@ -415,9 +426,12 @@ func (n *NativeSession) steer(ctx, requestParent context.Context, input []any) e
 	}
 	requestCtx, cancel := context.WithTimeout(requestParent, 30*time.Second)
 	defer cancel()
+	if err := delivery.BeforeWrite(); err != nil {
+		return err
+	}
 	_, err := n.server.Call(requestCtx, "turn/steer", Map{"threadId": id, "expectedTurnId": turn, "input": input})
 	if err == nil {
-		return nil
+		return delivery.Accepted()
 	}
 	var rejection *RPCError
 	if !errors.As(err, &rejection) || rejection.Code != -32600 || strings.ToLower(strings.TrimSpace(rejection.Message)) != "no active turn to steer" {

@@ -37,7 +37,9 @@ let state = presentation.interactionSnapshot()
 
 The macOS App's opt-in Unix socket validates external request envelopes and action
 arguments before dispatch. The macOS App owns transport outside the presentation
-module.
+module. Its reply envelope includes `completedFullScreen` for the key window on
+the active Space after AppKit posts its entry or exit completion. The value is
+null before the first completion or while another window owns focus.
 
 `settings.control` addresses a mounted control ID and observed handle, then
 invokes the registration owned by that control. `settings.controls` includes

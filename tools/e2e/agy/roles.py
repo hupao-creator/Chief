@@ -64,10 +64,16 @@ def check_repaired_roles(runtime, saved):
     state = wait_for(runtime.state, lambda s: s["settings"]["moku"]["hostHarnessPreference"] == "codex", 30)
     settings = state["settings"]
     expected = copy.deepcopy(saved)
+    codex = copy.deepcopy(saved["moku"]["executionHarnesses"]["codex"])
+    codex["threadSettings"].update({"permissionMode": "approve-for-me", "approvalPolicy": "on-request",
+                                   "approvalsReviewer": "auto_review", "sandbox": "workspace-write"})
+    codex["threadSettings"].pop("sandboxPolicy", None)
     for entry in expected["pluginSettings"]:
         if entry["id"] in ("tag.settings", "report.settings"):
-            entry["value"] = {"mode": "inherit", "enabled": False, "independent": {
-                "harnessPreference": "auto", "harnesses": {"codex": saved["moku"]["executionHarnesses"]["codex"]}}}
+            entry["value"] = {"mode": "inherit", "independent": {
+                "harnessPreference": "auto", "harnesses": {"codex": codex}}}
+            if entry["id"] == "report.settings":
+                entry["value"]["enabled"] = False
     before_save = copy.deepcopy(expected)
     before_save["harnesses"]["agy"]["authMethod"] = "oauth-business"
     assert settings == before_save, "recovery changed unrelated settings or lost a retained model"

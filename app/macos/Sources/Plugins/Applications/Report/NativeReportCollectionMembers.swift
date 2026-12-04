@@ -14,7 +14,6 @@ struct NativeReportCollectionMembers: View {
     @State private var replayIDs: [CoverIdentity: Int] = [:]
     @State private var completed: [CoverIdentity: Int] = [:]
 
-    private static let exitDuration = 0.16
     private struct Member: Identifiable {
         let id: ApplicationThreadRef
         let props: ApplicationThreadProps<NativeReportView>
@@ -54,19 +53,19 @@ struct NativeReportCollectionMembers: View {
                         let exiting = live == nil
                         let identity = CoverIdentity(reference: member.entry.ref, revision: member.entry.view.coverRevision)
                         let replayID = replayIDs[identity, default: 0]
-                        CollectionMemberCard(member: member, width: width,
-                            replayID: replayID, initiallyFinished: completed[identity] == replayID,
-                            replay: { replayIDs[identity, default: 0] += 1 },
-                            onPlaybackCompleted: { reference, revision, generation in
-                                completed[CoverIdentity(reference: reference, revision: revision)] = generation
-                            },
-                            exiting: exiting, allowsActions: { !exiting && allowsActions(member.entry.ref) },
-                            openThread: { openThread(member.entry.ref) })
-                            .scaleEffect(exiting ? 0.98 : 1)
-                            .opacity(exiting ? 0 : 1)
-                            .animation(.easeOut(duration: Self.exitDuration), value: exiting)
-                            .allowsHitTesting(!exiting)
-                            .accessibilityHidden(exiting)
+                        NativeCollectionSurface(.member, visible: !exiting, interactive: !exiting) {
+                            CollectionMemberCard(member: member,
+                                replayID: replayID, initiallyFinished: completed[identity] == replayID,
+                                replay: { replayIDs[identity, default: 0] += 1 },
+                                onPlaybackCompleted: { reference, revision, generation in
+                                    completed[CoverIdentity(reference: reference, revision: revision)] = generation
+                                },
+                                exiting: exiting, allowsActions: { !exiting && allowsActions(member.entry.ref) },
+                                openThread: { openThread(member.entry.ref) })
+                        }
+                        .frame(height: member.entry.view.hasCover ? NativeReportCoverLayout.height(for: width) + 160 : 208)
+                        .allowsHitTesting(!exiting)
+                        .accessibilityHidden(exiting)
                     }
                 }.frame(maxWidth: .infinity)
                     .padding(.horizontal, inset)
@@ -103,7 +102,7 @@ struct NativeReportCollectionMembers: View {
     private func reconcileMembers(currentIDs: Set<ApplicationThreadRef>) {
         var next = props.map(Member.init)
         if let displayedMembers {
-            let deadline = ContinuousClock.now + .seconds(Self.exitDuration)
+            let deadline = ContinuousClock.now + .seconds(NativeCollectionAppearance.memberExitDuration)
             // Retain only the outgoing card's last content and seat. A restored
             // reference keeps its mounted identity and drops its old deadline.
             for (index, var member) in displayedMembers.enumerated() where !currentIDs.contains(member.id) {
@@ -123,7 +122,6 @@ private struct CoverIdentity: Hashable {
 /// Playback history belongs to the panel visit, independent of WebKit appearance.
 private struct CollectionMemberCard: View {
     let member: ApplicationThreadProps<NativeReportView>
-    let width: CGFloat
     let replayID: Int
     let initiallyFinished: Bool
     let replay: () -> Void
@@ -141,7 +139,7 @@ private struct CollectionMemberCard: View {
             coverReplayID: replayID, coverInitiallyFinished: initiallyFinished,
             onCoverPlaybackCompleted: onPlaybackCompleted,
             showsArchiveAction: true, allowsActions: allowsActions, memberSource: source)
-            .frame(height: member.entry.view.hasCover ? NativeReportCoverLayout.height(for: width) + 160 : 208)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(NativeCollectionPanelAnchor(source))
             .background(NativePalette.overview.surface.swiftUI, in: RoundedRectangle(cornerRadius: 22))
             .overlay { RoundedRectangle(cornerRadius: 22).stroke(NativePalette.overview.lineSoft.swiftUI) }

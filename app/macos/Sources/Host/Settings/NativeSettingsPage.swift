@@ -65,7 +65,6 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     @State private var keyboardNavigation = false
     @State private var mokuMotion = NativeMokuSettingsAnimationState()
     @State private var animationVisits = NativeSettingsAnimationVisits()
-    @Namespace private var tabSelection
 
     public init(model: NativeSettingsModel, navigation: NativeSettingsNavigation? = nil, locale: DesktopLocale, harnesses: [AnyHarnessPlugin],
                 general: Binding<NativeGeneralPreferences>? = nil,
@@ -228,12 +227,8 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                         .background {
                             if hoveredTab == id { RoundedRectangle(cornerRadius: 10).fill(.primary.opacity(0.045)) }
                         }
-                        .overlay(alignment: .bottom) {
-                            if activeSection == id {
-                                Capsule().fill(.primary.opacity(0.8)).frame(width: 18, height: 2)
-                                    .matchedGeometryEffect(id: "settings-tab", in: tabSelection)
-                            }
-                        }.contentShape(Rectangle())
+                        .animation(.smooth(duration: 0.22), value: activeSection == id)
+                        .contentShape(Rectangle())
                 }.buttonStyle(.plain).focusable(activeSection == id).focused($focusedTab, equals: id)
                     .modifier(SettingsNavigationFocusRing(visible: keyboardNavigation && focusedTab == id))
                     .onHover { hovering in
@@ -252,7 +247,15 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                     .settingsTabAccessibilityAnchor(id: id).id(id)
             }
         }.padding(.horizontal, 4)
-            .animation(.smooth(duration: 0.22), value: activeSection)
+            .overlayPreferenceValue(SettingsTabBoundsPreference.self) { anchors in
+                GeometryReader { geometry in
+                    NativeSettingsTabIndicator(section: activeSection, targetX: anchors[activeSection].map { geometry[$0].midX })
+                        .frame(height: 2)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .settingsTabListAccessibility(title: locale.text("设置分类", "Settings sections"),
                 tabs: sections.map { id in
                     SettingsAccessibilityTab(id: id, title: sectionLabel(id), selected: activeSection == id, focused: focusedTab == id) {
@@ -274,6 +277,9 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     @ViewBuilder private func sectionBody(illustrationWidth: CGFloat) -> some View {
         if activeSection == "general" {
             NativeGeneralSettings(preferences: general ?? $samplePreferences, locale: locale)
+        } else if activeSection == "orchestration", model.runtimeAvailable {
+            NativeTaskOrchestrationSettings(model: model, harnesses: harnesses, locale: locale,
+                                            focusRequest: navigation.focusRequest)
         } else if let role = NativeSettingsRole(section: activeSection), model.runtimeAvailable {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {
@@ -302,6 +308,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
         navigation.requestClose(model: model, onClose: onClose)
     }
     private func sectionLabel(_ id: String) -> String {
+        if id == "orchestration" { return locale.text("任务编排", "Task Orchestration") }
         if id == "general" { return locale.text("通用", "General") }
         return NativeSettingsRole(section: id)?.tabLabel(locale)
             ?? activeApplications.first(where: { $0.id == id }).map { locale.text($0.label, $0.englishLabel) }
@@ -325,26 +332,31 @@ struct NativeHarnessSettingsIcon: View {
     let harness: AnyHarnessPlugin
     var hostSlot = false
     var hideLogo = false
+    var centerX: CGFloat?
     var preservesDisabledOpacity = false
-    var logoTransform = NativeMokuSettingsMotion.Transform()
-    var logoOpacity: Double = 1
+    var logoClip: SettingsMapClip?
     var action: () -> Void
     @State private var hovered = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
 
     var body: some View {
+        let scale: CGFloat = hostSlot ? (hideLogo ? 1.7 : 0.88) : 1
         Button(action: action) {
-            icon
-                .background(hovered ? NativeAppKitPalette.pair(0xedf0f4, 0x292e34).swiftUI : .clear,
-                            in: RoundedRectangle(cornerRadius: 13))
-                .overlay {
-                    if focused {
-                        RoundedRectangle(cornerRadius: 18).stroke(NativeAppKitPalette.settings.accent.swiftUI, lineWidth: 2)
-                            .padding(-5).allowsHitTesting(false)
+            NativeSettingsMapArt(centerX: centerX, scale: scale, changeDuration: 0.48) {
+                icon
+                    .background(hovered ? NativeAppKitPalette.pair(0xedf0f4, 0x292e34).swiftUI : .clear,
+                                in: RoundedRectangle(cornerRadius: 13))
+                    .overlay {
+                        if focused {
+                            RoundedRectangle(cornerRadius: 18).stroke(NativeAppKitPalette.settings.accent.swiftUI, lineWidth: 2)
+                                .padding(-5).allowsHitTesting(false)
+                        }
                     }
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 13))
+            }
+            .frame(width: 48, height: 48)
+            .frame(width: 48 * scale, height: 48 * scale)
+            .contentShape(RoundedRectangle(cornerRadius: 13 * scale))
         }.buttonStyle(MokuMapButtonStyle())
             .offset(y: hovered && !hostSlot ? -1 : 0)
             .opacity(enabled || preservesDisabledOpacity ? 1 : 0.45)
@@ -357,10 +369,10 @@ struct NativeHarnessSettingsIcon: View {
     }
 
     private var icon: some View {
-        harness.logo(size: 26)
-            .modifier(NativeMokuSettingsTransform(pose: logoTransform, scale: 1, anchor: .center))
-            .opacity(hideLogo ? 0 : logoOpacity)
-            .animation(hostSlot ? .timingCurve(0.25, 0.1, 0.25, 1, duration: hideLogo ? 0.14 : 0.16).delay(hideLogo ? 0.56 : 0.18) : nil, value: hideLogo)
+        NativeSettingsMapArt(clip: logoClip, alpha: hideLogo ? 0 : 1,
+            changeDuration: hostSlot ? (hideLogo ? 0.14 : 0.16) : 0, delay: hideLogo ? 0.56 : 0.18) {
+            harness.logo(size: 26)
+        }.frame(width: 26, height: 26)
             .frame(width: 48, height: 48)
     }
 }

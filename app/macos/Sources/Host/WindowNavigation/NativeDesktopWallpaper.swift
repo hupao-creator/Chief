@@ -23,7 +23,7 @@ final class NativeDesktopWallpaperSession {
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var enabled: Bool
     @ObservationIgnored private var accessRequested = false
-    @ObservationIgnored private var overviewVisible = false
+    @ObservationIgnored private var wallpaperVisible = false
     @ObservationIgnored private var load: Task<Void, Never>?
 
     init(enabled: Bool, remembersAccess: Bool) {
@@ -49,8 +49,8 @@ final class NativeDesktopWallpaperSession {
         source?.display == windowDisplay ? image : nil
     }
 
-    func setOverviewVisible(_ visible: Bool) {
-        overviewVisible = visible
+    func setWallpaperVisible(_ visible: Bool) {
+        wallpaperVisible = visible
         loadIfNeeded()
     }
 
@@ -103,7 +103,7 @@ final class NativeDesktopWallpaperSession {
     }
 
     private func loadIfNeeded(requestAccess: Bool = false) {
-        guard enabled, overviewVisible || requestAccess, load == nil, let source, source.display == windowDisplay else { return }
+        guard enabled, wallpaperVisible || requestAccess, load == nil, let source, source.display == windowDisplay else { return }
         read(source.url, on: source.display, for: source)
     }
 

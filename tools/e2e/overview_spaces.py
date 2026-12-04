@@ -2,7 +2,7 @@
 import json
 
 from adapter import wait_for
-from collection import activate, enable_agent
+from collection import activate
 from report import save
 
 
@@ -144,6 +144,8 @@ def journey(desktop, app, send, thread_state):
     assert empty["selectedFilterId"] is None and not empty["overview"]["cards"]
     record("emptyRelaunch", empty)
     assert evidence["stages"]["emptyRelaunch"]["preference"] == evidence["stages"]["inboxBeforeEmpty"]["preference"]
+    peer = session.peer
+    peer.allow_tag_response.clear()
     archive(inbox, False)
     def untagged_view(cards):
         return desktop.stable(lambda state: state["page"] == "overview" and state["runtimeAvailable"]
@@ -161,7 +163,7 @@ def journey(desktop, app, send, thread_state):
     assert not active["tags"] and active["observation"]["latestExecution"]["executionId"] == run
     assert active["observation"]["latestExecution"]["status"] == "running"
     record("runningBeforeTag", untagged_view({inbox}))
-    enable_agent(session, "tag", True)
+    peer.allow_tag_response.set()
     capture("tagArrived", "inbox", "semantic", {inbox}, tag=inbox_tag["tag"])
     tagged = thread_state(session, inbox)
     assert tagged["tags"] == [inbox_tag["tag"]]
@@ -173,7 +175,6 @@ def journey(desktop, app, send, thread_state):
         archive(thread, False)
     wait_for(session.runtime.state, lambda state: project <= {
         row["id"] for row in state["threads"] if row.get("tags")})
-    enable_agent(session, "tag", False)
     restored = capture("moreSpacesArrived", "inbox", "semantic", {inbox}, tag=inbox_tag["tag"], top_count=2)
     assert restored["overview"]["filters"][0]["id"] == folder["id"]
 
@@ -202,11 +203,11 @@ def journey(desktop, app, send, thread_state):
 
     # Restore clears the inherited label. Reopen while it is unassigned, then
     # reclassify it alongside two never-tagged forks in one assign_threads call.
+    peer.allow_tag_response.clear()
     archive(inherited, True)
     archive(inherited, False)
     first, second = fork(inherited), fork(inherited)
     assigned = {inherited: "Review work", first: folder["tag"], second: "Plan work"}
-    peer = session.peer
     peer.tag_names.update(assigned)
     peer.tagged_ids.update(assigned)
     all_threads = project | assigned.keys()
@@ -215,7 +216,7 @@ def journey(desktop, app, send, thread_state):
     stop()
     reopen()
     capture("beforeFirstAssignments", scope, "directory", all_threads, first=True)
-    enable_agent(session, "tag", True)
+    peer.allow_tag_response.set()
     classified = wait_for(session.runtime.state, lambda state: {
         row["id"]: row["tags"][0] for row in state["threads"] if row["id"] in assigned and row["tags"]
     } == assigned)
@@ -225,11 +226,11 @@ def journey(desktop, app, send, thread_state):
                 and tag in row["tags"]}
     desktop.stable(lambda state: set(state["overview"]["mountedCardIds"]) == expected)
     capture("firstAssignmentsInBatch", scope, "semantic", expected, tag=tag)
-    enable_agent(session, "tag", False)
 
     # Give the same three tasks fresh classifications after an App restart.
     # A manual folder choice survives all three updates.
     choose(folder)
+    peer.allow_tag_response.clear()
     for thread in assigned:
         archive(thread, True)
         archive(thread, False)
@@ -237,7 +238,7 @@ def journey(desktop, app, send, thread_state):
     stop()
     reopen()
     capture("clearedTagsRelaunch", scope, "directory", all_threads)
-    enable_agent(session, "tag", True)
+    peer.allow_tag_response.set()
     wait_for(session.runtime.state, lambda state: assigned.keys() <= {
         row["id"] for row in state["threads"] if row["tags"]})
     desktop.stable(lambda state: set(state["overview"]["mountedCardIds"]) == all_threads)

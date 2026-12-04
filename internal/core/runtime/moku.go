@@ -118,12 +118,15 @@ func (r *Runtime) ReplaceConfiguredMokuThread(ctx context.Context, oldID string,
 		if err != nil {
 			return model.ThreadRecord{}, err
 		}
-		if old.HarnessID != configuration.HarnessID {
+		if old.HarnessID != configuration.HarnessID || configuration.PreserveHistory {
 			release, err := r.beginMokuHarnessChange(true)
 			if err != nil {
 				return model.ThreadRecord{}, err
 			}
 			defer release()
+		}
+		if old.Observation.BackgroundWork != nil || old.Observation.LatestExecution != nil && !old.Observation.LatestExecution.Terminal() {
+			return model.ThreadRecord{}, errors.New("cannot replace a Chief session with active work")
 		}
 		if err := r.CloseMokuThread(ctx, oldID); err != nil {
 			return model.ThreadRecord{}, err
@@ -173,6 +176,9 @@ func (r *Runtime) createMokuShell(ctx context.Context, oldID, harnessID string, 
 			if !ok || !old.Moku {
 				return errors.New("Chief session changed during replacement")
 			}
+			if old.Observation.BackgroundWork != nil || old.Observation.LatestExecution != nil && !old.Observation.LatestExecution.Terminal() {
+				return errors.New("cannot replace a Chief session with active work")
+			}
 			if preserveHistory {
 				// Native state can contain Moku-only instructions and tools. Keep
 				// it readable, but never turn it into an executable ordinary task.
@@ -185,6 +191,12 @@ func (r *Runtime) createMokuShell(ctx context.Context, oldID, harnessID string, 
 				archive.UpdatedAt = now
 				archive.Revision++
 				if err := tx.Put("thread:"+oldID, archive); err != nil {
+					return err
+				}
+				if err := tx.Delete(roleHistoryKey(oldID)); err != nil {
+					return err
+				}
+				if err := tx.Put(roleHistoryKey(id), roleContinuity{Generation: id, Status: "pending"}); err != nil {
 					return err
 				}
 				if err := r.threadEvents(tx, &old, &archive); err != nil {
@@ -211,6 +223,9 @@ func (r *Runtime) createMokuShell(ctx context.Context, oldID, harnessID string, 
 				}
 				order = kept
 				for retiredID := range remove {
+					if err := tx.Delete(roleHistoryKey(retiredID)); err != nil {
+						return err
+					}
 					var previous model.ThreadRecord
 					if _, err := tx.Get("thread:"+retiredID, &previous); err != nil {
 						return err
@@ -247,7 +262,7 @@ func (r *Runtime) createMokuShell(ctx context.Context, oldID, harnessID string, 
 			return err
 		}
 		if applied != nil {
-			if err := tx.Put("moku-applied-settings", map[string]any{"settings": applied.AppliedSettings, "settingsRevision": applied.SettingsRevision}); err != nil {
+			if err := tx.Put("moku-applied-settings", map[string]any{"settings": applied.AppliedSettings, "settingsRevision": applied.SettingsRevision, "nativeIdentity": applied.NativeIdentity}); err != nil {
 				return err
 			}
 		} else if err := tx.Delete("moku-applied-settings"); err != nil {
@@ -262,7 +277,17 @@ func (r *Runtime) createMokuShell(ctx context.Context, oldID, harnessID string, 
 	}
 	return thread, err
 }
-func (r *Runtime) ConfigureMokuThread(ctx context.Context, id string, expected int64, harnessID string, settings json.RawMessage, applied model.Settings, settingsRevision int64, cwd string) error {
+func (r *Runtime) ConfigureMokuThread(ctx context.Context, id string, expected int64, harnessID string, settings json.RawMessage, applied model.Settings, settingsRevision int64, cwd string, identity ...string) error {
+	nativeIdentity := ""
+	if len(identity) > 0 {
+		nativeIdentity = identity[0]
+	} else {
+		var err error
+		nativeIdentity, err = plugin.NativeRoleIdentity(ctx, r.config.Harnesses[harnessID], cwd, settings)
+		if err != nil {
+			return err
+		}
+	}
 	lock := r.threadLock(id)
 	lock.Lock()
 	defer lock.Unlock()
@@ -287,8 +312,13 @@ func (r *Runtime) ConfigureMokuThread(ctx context.Context, id string, expected i
 		if err := r.assertAppliedConfiguration(tx, MokuConfiguration{AppliedSettings: applied, SettingsRevision: settingsRevision}); err != nil {
 			return err
 		}
-		if thread.HarnessID != harnessID && !model.IsNull(thread.SessionState) {
-			return errors.New("replace Chief session before changing its harness")
+		var previous struct{ NativeIdentity string }
+		configured, err := tx.Get("moku-applied-settings", &previous)
+		if err != nil {
+			return err
+		}
+		if (thread.HarnessID != harnessID || previous.NativeIdentity != nativeIdentity) && (configured || !thread.IsEmptyChiefShell()) {
+			return errors.New("replace Chief session before changing its native owner")
 		}
 		before := thread
 		thread.HarnessID = harnessID
@@ -299,7 +329,7 @@ func (r *Runtime) ConfigureMokuThread(ctx context.Context, id string, expected i
 		if err := tx.Put("thread:"+id, thread); err != nil {
 			return err
 		}
-		if err := tx.Put("moku-applied-settings", map[string]any{"settings": applied, "settingsRevision": settingsRevision}); err != nil {
+		if err := tx.Put("moku-applied-settings", map[string]any{"settings": applied, "settingsRevision": settingsRevision, "nativeIdentity": nativeIdentity}); err != nil {
 			return err
 		}
 		return r.threadEvents(tx, &before, &thread)

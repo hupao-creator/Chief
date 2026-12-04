@@ -83,6 +83,8 @@ public final class NativeSettingsModel {
     public enum InstallationLoadState: Equatable, Sendable {
         case notLoaded, loading, loaded, failed(String)
     }
+    let loadDispatchOptions: () async throws -> JSONValue
+    private(set) var dispatchPresentationVersions: JSONValue = .object([:])
     public let draft: NativeSettingsDraft
     public private(set) var installationLoadState: InstallationLoadState = .notLoaded
     public private(set) var plugins: [NativeSettingsPlugin] = []
@@ -110,9 +112,11 @@ public final class NativeSettingsModel {
     public init(settings: JSONValue, revision: Int,
                 save: @escaping (JSONValue, Int) async throws -> NativeSettingsSaveResult,
                 loadInstallations: @escaping () async throws -> JSONValue,
-                loadInstallation: ((String) async throws -> JSONValue)? = nil) {
+                loadInstallation: ((String) async throws -> JSONValue)? = nil,
+                loadDispatchOptions: @escaping () async throws -> JSONValue = { .object([:]) }) {
         draft = NativeSettingsDraft(settings: settings, revision: revision, save: save)
         self.loadInstallations = loadInstallations
+        self.loadDispatchOptions = loadDispatchOptions
         self.loadInstallation = loadInstallation
     }
 
@@ -122,6 +126,8 @@ public final class NativeSettingsModel {
             if let settings = snapshot["settings"], let revision = snapshot["settingsRevision"]?.intValue {
                 draft.receive(settings: settings, revision: revision)
             }
+            let versions = snapshot["dispatchPresentationVersions"] ?? .object([:])
+            if dispatchPresentationVersions != versions { dispatchPresentationVersions = versions }
             plugins = (snapshot["plugins"]?.arrayValue ?? []).compactMap(NativeSettingsPlugin.init)
             defaultCwd = snapshot["defaultCwd"]?.stringValue ?? defaultCwd
         }

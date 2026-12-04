@@ -102,7 +102,7 @@ public struct NativeMokuTalkState: Equatable {
         // Start only on actual presentation. Same-operation result updates and
         // repeated view callbacks must retain the original lease.
         if presented, deadline == nil, message?.failure == nil {
-            deadline = now.advanced(by: .seconds(message?.dispatch != nil ? 10 : 60))
+            deadline = now.advanced(by: .seconds(message?.dispatch != nil ? 10 : 30))
         }
     }
 

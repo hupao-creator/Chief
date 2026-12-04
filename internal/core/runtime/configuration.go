@@ -15,6 +15,7 @@ import (
 
 type configurationContextKey struct{}
 type MokuConfiguration struct {
+	NativeIdentity   string
 	HarnessID        string
 	Settings         json.RawMessage
 	Cwd              string
@@ -120,6 +121,7 @@ func (r *Runtime) ReadMokuConfiguration() (MokuConfiguration, error) {
 		return MokuConfiguration{}, err
 	}
 	var saved struct {
+		NativeIdentity   string         `json:"nativeIdentity"`
 		Settings         model.Settings `json:"settings"`
 		SettingsRevision int64          `json:"settingsRevision"`
 	}
@@ -132,7 +134,7 @@ func (r *Runtime) ReadMokuConfiguration() (MokuConfiguration, error) {
 	} else {
 		unapplied = true
 	}
-	return MokuConfiguration{HarnessID: thread.HarnessID, Settings: thread.Settings, Cwd: thread.Cwd, AppliedSettings: settings, SettingsRevision: revision, Unapplied: unapplied}, nil
+	return MokuConfiguration{NativeIdentity: saved.NativeIdentity, HarnessID: thread.HarnessID, Settings: thread.Settings, Cwd: thread.Cwd, AppliedSettings: settings, SettingsRevision: revision, Unapplied: unapplied}, nil
 }
 
 // Reject a new Chief execution if its running host still has an older profile.
@@ -465,11 +467,23 @@ func (r *Runtime) captureExecutionProfiles(ctx context.Context, settings *model.
 		if len(settingsSource) == 0 {
 			settingsSource = h.DefaultSettings()
 		}
-		value, err := h.Settings().SnapshotExecution(ctx, plugin.SettingsRequest{Settings: settingsSource, Cwd: cwd}, true)
+		var err error
+		if background != nil {
+			settingsSource, err = automaticPermissionProfile(h, settingsSource)
+			if err != nil {
+				return false, err
+			}
+		}
+		captured, err = h.Settings().SnapshotExecution(ctx, plugin.SettingsRequest{Settings: settingsSource, Cwd: cwd}, true)
 		if err != nil {
 			return false, err
 		}
-		captured = value
+		if background != nil {
+			captured, err = automaticPermissionProfile(h, captured)
+			if err != nil {
+				return false, err
+			}
+		}
 	}
 	if !json.Valid(captured) {
 		return false, errors.New("execution snapshot is not JSON")
@@ -587,7 +601,7 @@ func (r *Runtime) validateBackgroundProfiles(settings, previous model.Settings) 
 			old[entry.ID] = value
 		}
 	}
-	for _, entry := range settings.PluginSettings {
+	for index, entry := range settings.PluginSettings {
 		var value backgroundSettings
 		if !r.isBackgroundBinding(entry.ID) || json.Unmarshal(entry.Value, &value) != nil {
 			continue
@@ -624,9 +638,20 @@ func (r *Runtime) validateBackgroundProfiles(settings, previous model.Settings) 
 				return err
 			}
 		}
+		changed, err := r.normalizeBackgroundPermissions(profiles)
+		if err != nil {
+			return err
+		}
+		if changed {
+			normalized, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			settings.PluginSettings[index].Value = normalized
+		}
 	}
 	return nil
 }
 func sameMokuConfiguration(a, b model.Settings) bool {
-	return same(a.Harnesses, b.Harnesses) && same(a.Moku.ExecutionHarnesses, b.Moku.ExecutionHarnesses) && a.Moku.HostHarnessPreference == b.Moku.HostHarnessPreference && same(a.Moku.TargetHarnessIDs, b.Moku.TargetHarnessIDs) && same(a.Moku.RoutingGuidance, b.Moku.RoutingGuidance) && a.Moku.RoutingPreset == b.Moku.RoutingPreset
+	return same(a.Harnesses, b.Harnesses) && same(a.Moku, b.Moku)
 }

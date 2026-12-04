@@ -31,7 +31,7 @@ func (r *Runtime) Invoke(ctx context.Context, channel string, args []json.RawMes
 	}
 	arity := 1
 	switch channel {
-	case "state:load", "history:clear", "history:prepare-reset", "moku:clear", "moku:deliveries", "harness:detect-installations", "workspace:list-known-directories":
+	case "state:load", "history:clear", "history:prepare-reset", "moku:clear", "moku:deliveries", "harness:detect-installations", "harness:dispatch-options", "workspace:list-known-directories":
 		arity = 0
 	case "attachment:preview", "attachment:image-path", "thread:set-archived", "application:archive":
 		arity = 2
@@ -143,6 +143,10 @@ func (r *Runtime) Invoke(ctx context.Context, channel string, args []json.RawMes
 			return nil, errors.New("Chief history is read-only")
 		}
 		if thread.Moku {
+			response.OwnerThreadID = thread.ID
+			if response.ExecutionID == "" && thread.Observation.LatestExecution != nil {
+				response.ExecutionID = thread.Observation.LatestExecution.ExecutionID
+			}
 			r.mu.Lock()
 			moku := r.config.Moku
 			r.mu.Unlock()
@@ -202,6 +206,14 @@ func (r *Runtime) Invoke(ctx context.Context, channel string, args []json.RawMes
 		return r.DetectInstallation(ctx, id)
 	case "harness:detect-installations":
 		return r.DetectInstallations(ctx)
+	case "harness:dispatch-options":
+		var ids []string
+		for id, harness := range r.config.Harnesses {
+			if harness.Descriptor().SupportsRole(plugin.AgentThreadRole) {
+				ids = append(ids, id)
+			}
+		}
+		return r.DispatchOptions(ids), nil
 	case "workspace:list-known-directories":
 		// Protocol 11 clients can request candidates when opening the editor.
 		return []any{}, nil

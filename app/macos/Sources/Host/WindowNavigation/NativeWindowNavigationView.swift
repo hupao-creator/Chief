@@ -10,15 +10,16 @@ public extension Scene {
     }
 }
 
-private struct OverviewWallpaperPreference: PreferenceKey {
+struct WorkspaceWallpaperPreference: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 public extension View {
-    func nativeOverviewWallpaper(in scene: NativeMokuSceneState, visible: Bool = true) -> some View {
-        preference(key: OverviewWallpaperPreference.self,
-            value: visible && scene.overviewVisible && !scene.dockCovered && scene.conversation?.presented != true)
+    func nativeWorkspaceWallpaper(in scene: NativeMokuSceneState, visible: Bool = true) -> some View {
+        preference(key: WorkspaceWallpaperPreference.self,
+            value: visible && (scene.overviewVisible || scene.readingPanelVisible)
+                && !scene.dockCovered && scene.conversation?.presented != true)
     }
 }
 
@@ -39,10 +40,10 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
 
     public func body(content: Content) -> some View {
         content
-            .backgroundPreferenceValue(OverviewWallpaperPreference.self) { overview in
+            .backgroundPreferenceValue(WorkspaceWallpaperPreference.self) { visible in
                 if isFullScreen {
                     NativePalette.pair(0xe9e7df, 0x20211f).swiftUI
-                        .overlay { if overview && preferences.fullScreenWallpaperEnabled { wallpaper.visibleImage } }
+                        .overlay { if visible && preferences.fullScreenWallpaperEnabled { wallpaper.visibleImage } }
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -53,7 +54,7 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
             }
             .onChange(of: preferences.fullScreenWallpaperEnabled) { _, enabled in wallpaper.setEnabled(enabled) }
             .onDisappear { wallpaper.detach() }
-            .onPreferenceChange(OverviewWallpaperPreference.self) { wallpaper.setOverviewVisible($0) }
+            .onPreferenceChange(WorkspaceWallpaperPreference.self) { wallpaper.setWallpaperVisible($0) }
             .background {
                 NativeWindowControlPlacement(isFullScreen: $isFullScreen, wallpaper: wallpaper)
                     .allowsHitTesting(false)

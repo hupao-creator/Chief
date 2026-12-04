@@ -1,14 +1,63 @@
 package model
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+	"slices"
+)
+
+type DispatchModel struct {
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model"`
+}
+
+type TaskRole struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name,omitempty"`
+	WhenToUse string          `json:"whenToUse"`
+	HarnessID string          `json:"harnessId"`
+	Options   json.RawMessage `json:"options"`
+}
+
+func (r TaskRole) DisplayName() string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.WhenToUse
+}
 
 type MokuSettings struct {
+	ModelAllowlists       map[string][]DispatchModel `json:"modelAllowlists,omitzero"`
+	TaskRoles             []TaskRole                 `json:"taskRoles,omitzero"`
 	HostHarnessPreference string                     `json:"hostHarnessPreference"`
 	ExecutionHarnesses    map[string]json.RawMessage `json:"executionHarnesses"`
 	TargetHarnessIDs      []string                   `json:"targetHarnessIds"`
 	RoutingPreset         string                     `json:"routingPreset,omitempty"`
 	RoutingGuidance       *string                    `json:"routingGuidance"`
 }
+
+// A missing policy leaves native model selection unrestricted. An explicitly
+// empty list excludes every model for this Harness.
+func (s MokuSettings) AllowsDispatchModel(harnessID string, candidate DispatchModel) bool {
+	allowed, restricted := s.ModelAllowlists[harnessID]
+	return !restricted || slices.Contains(allowed, candidate)
+}
+
+func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {
+	for _, role := range s.TaskRoles {
+		if role.ID == id {
+			return role, true
+		}
+	}
+	return TaskRole{}, false
+}
+
+// Role options are canonical JSON after settings admission.
+func (r TaskRole) Equal(other TaskRole) bool {
+	return r.ID == other.ID && r.Name == other.Name && r.WhenToUse == other.WhenToUse &&
+		r.HarnessID == other.HarnessID && bytes.Equal(r.Options, other.Options)
+}
+
 type PluginSettings struct {
 	ID            string          `json:"id"`
 	SchemaVersion int             `json:"schemaVersion"`

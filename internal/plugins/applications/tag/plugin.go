@@ -18,10 +18,10 @@ type Plugin struct{}
 
 func New() *Plugin { return &Plugin{} }
 func (*Plugin) Manifest() plugin.ApplicationManifest {
-	return plugin.ApplicationManifest{ID: "tag", DisplayName: "Tag", APIVersion: 1, Contributes: plugin.Contributions{BackgroundAgents: []string{"tag.agent"}, ThreadTypes: []string{}, Settings: []string{"tag.settings"}, Collections: []string{}, Queries: []string{}, Commands: []string{}}}
+	return plugin.ApplicationManifest{BuiltIn: true, ID: "tag", DisplayName: "Tag", APIVersion: 1, Contributes: plugin.Contributions{BackgroundAgents: []string{"tag.agent"}, ThreadTypes: []string{}, Settings: []string{"tag.settings"}, Collections: []string{}, Queries: []string{}, Commands: []string{}}}
 }
 func (*Plugin) Register(registry plugin.Registry) error {
-	if err := background.RegisterSettings(registry, "tag", "tag.settings"); err != nil {
+	if err := background.RegisterSettings(registry, "tag", "tag.settings", true); err != nil {
 		return err
 	}
 	return registry.BackgroundAgent(plugin.BackgroundAgentDefinition{ID: "tag.agent", ExecutionSettingsID: "tag.settings", InstancePolicy: plugin.PerDirectoryScope, Requires: []plugin.CapabilityKey{plugin.BackgroundConfigurationCapabilityKey, plugin.BackgroundEnvironmentCapabilityKey, plugin.BackgroundSessionsCapabilityKey, plugin.LifecycleCapabilityKey, plugin.SemanticTagsReadCapabilityKey, plugin.SemanticTagsWriteCapabilityKey}, Create: newAgent})

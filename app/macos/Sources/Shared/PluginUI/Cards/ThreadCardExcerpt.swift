@@ -1,5 +1,6 @@
 import Foundation
 import CoreText
+import QuartzCore
 import Markdown
 import ChiefCore
 import SwiftUI
@@ -18,7 +19,6 @@ public struct ThreadCardExcerpt: View {
     @State private var display: ExcerptDisplay?
     @State private var settledKey: ExcerptKey?
     @State private var reveal: ExcerptReveal?
-    @State private var revealProgress: CGFloat = 0
 
     private var isVisible: Bool { scenePhase != .background && (visibility?.isVisible ?? true) }
 
@@ -42,20 +42,13 @@ public struct ThreadCardExcerpt: View {
                 if let reveal {
                     // Reveal and settled text must share vertical compression;
                     // intrinsic-height layers would clip without a tail ellipsis.
-                    ZStack(alignment: .topLeading) {
-                        text(reveal.incoming)
-                            .mask(ThreadCardInkMask(progress: revealProgress, outgoing: false))
-                        text(reveal.previous)
-                            .mask(ThreadCardInkMask(progress: revealProgress, outgoing: true))
-                    }
-                    // A disabled-animation reset does not retire an offset's
-                    // in-flight presentation. Replace only these stateless
-                    // visual layers when a new reveal takes ownership.
-                    .id(reveal.key)
-                    .transition(.identity)
-                    .clipped()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                    ThreadCardInkExchange(effect: .excerpt, start: reveal.start,
+                                          previous: text(reveal.previous), incoming: text(reveal.incoming))
+                        .id(reveal.key)
+                        .transition(.identity)
+                        .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .clipped()
@@ -76,13 +69,8 @@ public struct ThreadCardExcerpt: View {
             .onDisappear { suspend() }
             .task(id: activeReveal?.key) {
                 guard !Task.isCancelled, let active = activeReveal, reveal?.key == active.key else { return }
-                var transaction = Transaction(); transaction.disablesAnimations = true
-                withTransaction(transaction) { revealProgress = 0 }
-                await Task.yield()
-                guard !Task.isCancelled, buffer.active, reveal?.key == active.key else { return }
-                withAnimation(.linear(duration: 0.28)) { revealProgress = 1 }
-                do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
-
+                let remaining = max(0, active.start + 0.28 - CACurrentMediaTime())
+                do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
                 guard !Task.isCancelled, buffer.active, reveal?.key == active.key else { return }
                 reveal = nil; settledKey = active.key
             }
@@ -141,7 +129,7 @@ public struct ThreadCardExcerpt: View {
         buffer.frame = nil
         buffer.held = nil
         var transaction = Transaction(); transaction.disablesAnimations = true
-        withTransaction(transaction) { reveal = nil; revealProgress = 0; settledKey = display?.key }
+        withTransaction(transaction) { reveal = nil; settledKey = display?.key }
     }
 
     private func install(_ next: ExcerptFrame, animates: Bool) {
@@ -149,14 +137,13 @@ public struct ThreadCardExcerpt: View {
         if animates, let display, next.key != display.key, next.visible != display.text {
             var transaction = Transaction(); transaction.disablesAnimations = true
             withTransaction(transaction) {
-                revealProgress = 0
                 reveal = ExcerptReveal(key: next.key, previous: display.text, incoming: next.visible)
                 settledKey = nil
             }
         } else if !animates || display == nil || next.key != display?.key {
-            if reveal != nil || revealProgress != 0 || settledKey != next.key {
+            if reveal != nil || settledKey != next.key {
                 var transaction = Transaction(); transaction.disablesAnimations = true
-                withTransaction(transaction) { reveal = nil; revealProgress = 0; settledKey = next.key }
+                withTransaction(transaction) { reveal = nil; settledKey = next.key }
             }
         } else if var active = reveal, active.key == next.key,
                   !active.incoming.utf16.elementsEqual(next.visible.utf16) {
@@ -210,7 +197,12 @@ private struct ExcerptInput: Equatable {
     }
 }
 private struct ExcerptKey: Hashable { let session: UUID; let id: JSONText?; let revision: Int; let offset: Int }
-private struct ExcerptReveal { let key: ExcerptKey; let previous: String; var incoming: String }
+private struct ExcerptReveal {
+    let key: ExcerptKey
+    let previous: String
+    var incoming: String
+    let start = CACurrentMediaTime()
+}
 private struct ExcerptHold { let key: ExcerptKey; let since: Date }
 private struct ExcerptBatch { let text: String; let end: Int; let count: Int }
 

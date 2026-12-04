@@ -1555,16 +1555,25 @@ private final class WheelSample: NSEvent {
             .object(["id": .text("message-\(seconds)"), "text": .text(text), "createdAt": .integer((midnight + seconds) * 1000),
                      "role": .text(user ? "user" : "chief")])
         }
+        let accepted: JSONValue = .object(["receiptId": .text("follow-up/0"), "status": .text("accepted"),
+            "threadId": .text("accepted-target"), "executionId": .text("accepted-run")])
+        let rejected: JSONValue = .object(["receiptId": .text("follow-up/1"), "status": .text("rejected"),
+            "threadId": .text("rejected-target")])
+        func delivery(_ seconds: Int, _ receipts: [JSONValue]) -> JSONValue {
+            .object(["id": .text("delivery-\(seconds)"), "role": .text("chief"), "text": .text("Task input delivery"),
+                "createdAt": .integer((midnight + seconds) * 1000), "targetReceipts": .array(receipts)])
+        }
         let rows = [row("Can we finish this tomorrow?", -120, user: true), row("One more thing.", -60, user: true),
                     row("Thread started", 60, user: false), row("Ready to continue?", 959, user: false),
-                    row("Let’s send them.", 1859, user: true)]
+                    delivery(1000, [accepted]), row("Let’s send them.", 1859, user: true),
+                    delivery(1860, [accepted, rejected])]
         try cache.saveContent(.object(["messages": .array(rows), "before": .text("message--120")]),
                               thread: "moku", scope: .mokuConversation(before: nil))
         let dispatch: JSONValue = .object(["id": .text("dispatch"), "role": .text("chief"), "text": .text("Thread started"),
             "createdAt": .integer((midnight - 1800) * 1000),
             "dispatch": .object(["target": .object(["codex": .object([:])]), "startedThreadId": .text("child")]),
             "targetReceipts": .array([.object(["receiptId": .text("create/0"), "status": .text("accepted"), "threadId": .text("child")])])])
-        try cache.saveContent(.object(["messages": .array([dispatch]), "before": .text("dispatch")]),
+        try cache.saveContent(.object(["messages": .array([dispatch, delivery(-1700, [accepted])]), "before": .text("dispatch")]),
                               thread: "moku", scope: .mokuConversation(before: "message--120"))
         let earlier = (1...20).map { index in row("Earlier plan \(index)", -7200 + index * 60, user: false) }
         try cache.saveContent(.object(["messages": .array(earlier)]),
@@ -1746,7 +1755,7 @@ private final class WheelSample: NSEvent {
         }
         func visit(from start: NativeOverviewFilter, to end: NativeOverviewFilter, reader: ApplicationThreadRef,
                    history: Bool = true, bare: Bool = false, fromRunning: Bool = false, missingRun: Bool = false,
-                   linkTitle: String? = nil) async throws {
+                   linkTitle: String? = nil, captureTrip: Bool = false) async throws {
             let citation = ApplicationExecutionRef(thread: source, executionID: missingRun ? "removed-run" : bare ? "prior-run" : "cited-run")
             let title = linkTitle ?? (missingRun ? "Missing run" : bare ? "Linked task" : "Earlier run")
             try await focusReplayWindow(window)
@@ -1756,7 +1765,11 @@ private final class WheelSample: NSEvent {
                 guard model.statusFilter == .running, model.items.isEmpty else { throw ReplayError("Expected empty folder Running") }
             }
             await presentation.canvas.prepareForPresentation()
-            if history { scene.openConversation() }
+            if captureTrip {
+                try await Task.sleep(for: .milliseconds(800))
+                let eyes = window.convertFromScreen(try filterButton("moku-open-input", in: window).frame)
+                try await postClick(window, at: CGPoint(x: eyes.midX, y: eyes.midY), secondary: true)
+            } else if history { scene.openConversation() }
             try await wait("Talk surface did not appear") { history ? scene.conversationOpen : scene.talkPresentation.presented }
             if visits.count < 2 {
                 let surface = history ? "history" : "notification"
@@ -1779,6 +1792,7 @@ private final class WheelSample: NSEvent {
                     }
                 })
             }
+            if captureTrip { try await Task.sleep(for: .milliseconds(650)) }
             try await click(title, history: history)
             try await wait("Destination reader did not mount") { presentation.mountedReadingThread == reader }
             guard model.statusFilter == .all,
@@ -1839,7 +1853,15 @@ private final class WheelSample: NSEvent {
                 }
             }
             visits.append(record)
-            presentation.showOverview()
+            if captureTrip {
+                try await Task.sleep(for: .milliseconds(800))
+                let label = workspace.locale.text("关闭 Thread", "Close thread")
+                guard let button = conversationElements(in: window).first(where: { $0.role == "AXButton" && $0.label == label }) else {
+                    throw ReplayError("Missing reader Close button")
+                }
+                let frame = window.convertFromScreen(button.frame)
+                try await postClick(window, at: CGPoint(x: frame.midX, y: frame.midY))
+            } else { presentation.showOverview() }
             try await wait("Reader did not close to the destination space") {
                 presentation.selected == nil && model.presentationActive && !presentation.messageMotion.active
                     && model.selectedFilter?.id == end.id
@@ -1847,7 +1869,14 @@ private final class WheelSample: NSEvent {
         }
         try await visit(from: project, to: other, reader: source, history: false)
         try await visit(from: bugs, to: design, reader: source, bare: true)
-        try await visit(from: design, to: design, reader: source)
+        if CommandLine.arguments.contains("--capture") {
+            try await recordWindow(window, to: directory.appending(path: "history-link-trip.mp4")) {
+                try await visit(from: design, to: design, reader: source, captureTrip: true)
+                try await Task.sleep(for: .milliseconds(800))
+            }
+        } else {
+            try await visit(from: design, to: design, reader: source)
+        }
         try await visit(from: other, to: other, reader: source, fromRunning: true)
 
         try await install(revision: 3, text: "通知\n" + body)
@@ -1945,11 +1974,14 @@ private final class WheelSample: NSEvent {
         fields["presentations"] = .array([.object(["id": .text("mokusei.overview"), "apiVersion": .integer(1),
             "schemaVersion": .integer(1), "value": .object(["coversExecutions": related])])])
         try await install(revision: 8, reports: [.object(fields)])
-        // A fresh operation gets one real minute. The same message remains a
+        // A fresh operation gets 30 seconds. The same message remains a
         // usable navigation source in the conversation after the compact bar folds.
         try await wait("Notification did not start its lease") { scene.talkPresentation.presented && scene.talkPresentation.deadline != nil }
         let leaseStart = ContinuousClock.now, deadline = scene.talkPresentation.deadline!
-        guard leaseStart.duration(to: deadline) > .seconds(58) else { throw ReplayError("Short Talk lease") }
+        let initialRemaining = leaseStart.duration(to: deadline)
+        guard initialRemaining > .seconds(28), initialRemaining <= .seconds(30) else {
+            throw ReplayError("Expected a 30-second Talk lease, time remaining at first observation: \(initialRemaining)")
+        }
         try await Task.sleep(until: deadline - .seconds(1), tolerance: .zero, clock: .continuous)
         let remaining = ContinuousClock.now.duration(to: deadline)
         guard remaining > .zero else { throw ReplayError("Missed pre-expiry sample, time remaining: \(remaining)") }
@@ -2078,7 +2110,11 @@ private final class WheelSample: NSEvent {
         try await Task.sleep(for: .milliseconds(650))
         let page = conversationElements(in: window)
         let periods = page.filter { $0.id == "moku-conversation-period" }
-        guard page.contains(where: { $0.id == "moku-conversation-message" && ($0.label + $0.value).contains(", Thread started — ") }),
+        let bubbles = page.filter { $0.id == "moku-conversation-message" }
+        let receipts = page.filter { $0.id == "moku-target-receipt" }
+        guard bubbles.count == 6, receipts.count == 1,
+              (receipts[0].label + receipts[0].value).contains("rejected-target"),
+              bubbles.contains(where: { ($0.label + $0.value).contains(", Thread started — ") }),
               let shell = page.first(where: { $0.id == "moku-capsule" })?.frame, periods.count == 3,
               periods.allSatisfy({ abs($0.frame.midX - shell.midX) < 1.5 }),
               page.filter({ $0.id == "moku-conversation-message" }).allSatisfy({
@@ -2094,7 +2130,7 @@ private final class WheelSample: NSEvent {
             }) else { throw ReplayError("Missing \(button) in the conversation timeline") }
             try await postClick(window, at: window.convertPoint(fromScreen: CGPoint(x: pageButton.frame.midX, y: pageButton.frame.midY)))
             guard let message else {
-                try await wait("A task creation page must expose both paging buttons and no bubbles", timeout: .seconds(3)) {
+                try await wait("A page of hidden receipts must expose both paging buttons and no bubbles", timeout: .seconds(3)) {
                     let ids = Set(conversationElements(in: window).map(\.id))
                     return ids.contains(earlier) && ids.contains(newer) && ids.isDisjoint(with: [
                         "moku-conversation-message", "moku-conversation-period", "moku-target-receipt"

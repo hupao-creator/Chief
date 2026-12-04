@@ -21,6 +21,17 @@ Adapters own the list of native configuration paths. File metadata cannot observ
 keychain/remote account changes or every transitive native configuration include;
 TTL, explicit refresh and live native execution checks remain necessary.
 
+For role session reuse, `RoleNamespace` hashes the canonical native storage
+root, home directory, observable account selectors and adapter-selected account
+or configuration file generations. Pi and OpenCode include the resolved
+provider, so two configured routes can independently offer the same model.
+The digest includes the selected launcher and its effective environment,
+including credentials selected by a custom variable name. Common process
+bookkeeping and known model-only settings are excluded. Runtime persists
+the opaque fingerprint. Different fingerprints require a
+fresh native session. Model choices within one provider stay outside the
+fingerprint.
+
 Adapters wrap cleanup errors with `Cleanup`. The cache retains this ownership
 failure even after the reader leaves, fences replacement acquisition and reports
 it from Close. Ordinary native read failures do not poison other keys.

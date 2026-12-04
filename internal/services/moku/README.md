@@ -5,11 +5,11 @@ Chief is the assistant’s display and prompt identity. The implementation uses
 
 [coordinator.go](coordinator.go) owns Moku's conversation, admission queue, saved/applied execution configuration and native handle. [ports.go](ports.go) declares injected Runtime capabilities. Ordinary tasks remain Runtime-owned; Moku coordinates them through admitted tools and lifecycle facts.
 
-Startup recovery prepares native configuration without reserving the settings
-admission gate. Runtime verifies the captured source and settings revision before
-applying it, so slow catalog discovery does not block a prompt save and a newer
-edit wins a recovery race. User input retains the full admission gate through
-native acknowledgment; recovery itself never submits a task.
+Startup restores the owner of surviving work. An idle conversation keeps its
+saved owner until the next eligible input. Recovery runs outside the settings
+admission gate. Runtime verifies the captured source and settings revision
+before applying a configuration. User input retains the admission gate through
+its admission callback. Historical input has a separate native delivery receipt.
 The coordinator's serial queue observes cancellation while waiting, so abandoned
 inputs release their claims before a slow owner finishes.
 Cancellation of a waiter does not interrupt the admitted owner.
@@ -28,9 +28,30 @@ consumed. This covers typed, lifecycle-event and durable outbox inputs. An exact
 native `ErrExecutionEnded` can provide that guarantee; wrapped or uncertain
 native failures cannot authorize replay or clear an uncertain outbox attempt.
 
+## Changing the coordinating Harness
+
+The first effective input for a replacement owner can carry recent admitted
+user messages, successful Talk replies, and settled `create_thread` and
+`send_to_thread` facts. The Runtime reads the host transcript of the retained
+Chief owners in conversation order. A complete user row without an execution
+ID or a saved resend payload is the admitted user record in older Alpha
+profiles. A host startup failure carries its saved resend payload and no
+execution ID. Its input stays with the failed owner. Dispatch outcomes keep the target and
+execution identities where known. An interrupted legacy operation can have an
+unknown outcome. These records describe prior work and authorize no new action.
+
+The conversation reader, original attachment ownership, tool receipts and
+pending interactions keep their existing owner identities. The new owner starts
+with an empty native session on a cross-Harness switch, including a switch
+back. It receives attachment names from earlier messages. The current request
+uses its own retained files, directory hints, report-source lookup and exclusive
+tools. Clearing Chief history also removes previous owners from the handoff.
+[Wire contract](../../core/plugin/README.md#role-history-on-a-native-input) ·
+[Runtime property](../../../tools/verification/pbt/runtime/role_handoff_property_test.go)
+
 ## Tools and creation
 
-[tool_schema.go](tool_schema.go) composes tool schemas from Harness declarations. `create_thread` takes a `target` object with exactly one Harness key containing its native settings. Each Harness has its own named property, so model-facing fields and catalog descriptions retain their ownership even when a host discards root composition keywords. Inclusive property hints expose model/thinking choices only within that Harness; native fields are never merged across targets. The target's union selects a key without validating other Harnesses' options, keeping bounded error output focused on the supplied target. [schema_validation.go](schema_validation.go) and each Harness validate the actual request before execution; the parser decodes the one key into the existing internal Harness/options pair. Before validation, [schema_validation.go](schema_validation.go) repairs one narrow serialization fault: a container that a Harness stringified where the schema declares object/array is decoded, while declared strings, invalid JSON and values hidden behind `$ref`/`$defs` or conditional keywords pass through unchanged so the original schema error still surfaces.
+[tool_schema.go](tool_schema.go) composes tool schemas from Harness declarations. `create_thread` accepts either a `target` object with exactly one Harness key containing its native settings, or a saved `roleId` when task roles are configured. Each Harness has its own named property, so model-facing fields and catalog descriptions retain their ownership even when a host discards root composition keywords. Inclusive property hints expose model/thinking choices only within that Harness; native fields are never merged across targets. The target's union selects a key without validating other Harnesses' options, keeping bounded error output focused on the supplied target. [schema_validation.go](schema_validation.go) and each Harness validate the actual request before execution; the parser decodes the one key into the existing internal Harness/options pair. Before validation, [schema_validation.go](schema_validation.go) repairs one narrow serialization fault: a container that a Harness stringified where the schema declares object/array is decoded, while declared strings, invalid JSON and values hidden behind `$ref`/`$defs` or conditional keywords pass through unchanged so the original schema error still surfaces.
 
 Fixed tool schemas compile once per installed binding and are reused for that
 configuration generation. Published option changes are delivered through context and preserve the installed bindings.
@@ -134,8 +155,10 @@ coalescing, previous delivery and native rejection at the coordinator port.
 The runtime also pins the expected execution and enforces follow-up-only
 delivery at native admission.
 
-Both creation/follow-up prompt schemas carry target-routing guidance: explicit
-user choices take precedence over general routing guidance and belong under the single Harness key in `create_thread.target`. Moku addresses the receiving Agent
+Both creation/follow-up prompt schemas carry target-routing guidance. Explicit
+user choices take precedence over general routing preferences within the allowed
+models. A new task can use a saved `roleId` or native options under the single
+Harness key in `create_thread.target`. Moku addresses the receiving Agent
 with the actual work and omits only dispatch requirements already fulfilled by
 that selection. A target-model choice alone is not a request for a child Agent.
 Explicit child-Agent, parallel-work and role requirements, and model names or
@@ -455,6 +478,25 @@ cost-effective models; balanced adds no routing guidance. Performance prioritize
 for routine tasks. These are general priorities, with
 no fixed model mapping, candidate groups or preset-specific admission restrictions.
 Published configurations describe model choices. Native execution reports the dispatch outcome.
+
+The user can restrict ordinary task dispatch to exact native model IDs per
+Harness. Multi-provider Harnesses also match the native provider ID. A missing
+Harness key preserves unrestricted dispatch, including unpublished IDs. An
+explicit empty list permits no model for that Harness. Chief's dispatch context
+only includes published rows that satisfy the current configuration's list and
+identifies allowed choices even when discovery is offline. The creation tool
+checks its requested model against the latest saved policy during resolution;
+Runtime separately checks the resolved model before it publishes the new Thread.
+
+Saved task roles have a stable ID, a purpose, a fixed Harness and native
+creation options. The dispatch context gives Chief the purpose and display
+label for each role and marks roles with a disabled target or excluded model
+as ineligible. Chief selects a role using `create_thread.roleId`, resolves
+the current settings and supplies the role's options to the adapter. The
+receiving Thread starts with the original task prompt. The routing purpose
+stays with the coordinator.
+A role change during creation requires a new dispatch. Previously created
+Threads keep their own configuration and task history.
 
 [routing_preferences.go](routing_preferences.go) generates the guidance solely from
 settings. The coordinator appends nonempty guidance after the base prompt with the

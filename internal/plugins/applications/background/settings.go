@@ -72,8 +72,22 @@ func parseSettings(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	return json.Marshal(object)
 }
-func RegisterSettings(registry plugin.Registry, owner, id string) error {
+func RegisterSettings(registry plugin.Registry, owner, id string, alwaysEnabled bool) error {
 	contract := SettingsContract()
+	if alwaysEnabled {
+		contract.Parse = func(raw json.RawMessage) (json.RawMessage, error) {
+			validated, err := parseSettings(raw)
+			if err != nil {
+				return nil, err
+			}
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(validated, &fields); err != nil {
+				return nil, err
+			}
+			delete(fields, "enabled")
+			return json.Marshal(fields)
+		}
+	}
 	return registry.Settings(plugin.SettingsDefinition{ID: id, OwnerPluginID: owner, Contract: contract, Defaults: json.RawMessage(`{"mode":"inherit"}`), Validate: func(_ context.Context, value json.RawMessage, _ plugin.CapabilityAccess) (json.RawMessage, error) {
 		return contract.Validate(value)
 	}})

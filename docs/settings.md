@@ -14,11 +14,11 @@ Open **Settings → General**. Changes take effect immediately. Chief remembers 
 
 - **Interface theme** starts on **Follow System**. Choose **Light** or **Dark** to give Chief its own appearance. You can see the change in Settings and Overview. Chief Bar, its conversation and the first-run setup keep their dark design.
 - **Vim navigation** starts off. Turn it on, close Settings and hold **⌘** in Overview to see numbers on the cards you can open. [Navigate with the keyboard](keyboard-navigation.md)
-- **Full-screen wallpaper** starts off. Turn it on to use the desktop picture from the display that contains Chief. If macOS asks for access to the picture’s folder, choose **Allow**. Close Settings and enter full screen to see the picture between the cards. Turning it off restores the plain background. [Use Overview in full screen](overview.md)
+- **Full-screen wallpaper** starts off. Turn it on to use the desktop picture from the display that contains Chief. If macOS asks for access to the picture’s folder, choose **Allow**. Close Settings and enter full screen to see the picture between cards and around an open thread. Turning it off restores the plain background. [Use Overview in full screen](overview.md)
 
 ## Choose who coordinates and who can take tasks
 
-On the **Chief Agent** tab, choose the coordinating agent in the top row and at least one agent it can assign tasks to in the bottom row. Dashed lines connect Chief to the agents it can assign work to. Use **Chief Model** to choose the coordinating agent’s model. Before switching the coordinating agent, finish work that's running, waiting for a response, or waiting to send. Switching to a different agent starts a new Chief session. You can still read the saved messages from the previous agent by right-clicking Chief Bar in Overview.
+On the **Chief Agent** tab, choose the coordinating agent in the top row and at least one agent it can assign tasks to in the bottom row. Dashed lines connect Chief to the agents it can assign work to. Use **Chief Model** to choose the coordinating agent’s model. Before switching the coordinating agent, finish work that's running, waiting for a response, or waiting to send. Close Settings, then send your next request in Chief Bar. The new agent can use recent messages you sent, Chief’s replies and the recorded outcomes of tasks Chief assigned. Right-click Chief Bar in Overview to read the saved conversation across agents.
 
 You can change a ready agent’s settings while Chief checks the others. Close Settings, then reopen **Chief Agent** to see the saved model and reasoning choice or variant. If an agent check fails, click **Retry** to check again.
 
@@ -30,13 +30,27 @@ Use **Task Orchestration Preferences** to guide which models Chief chooses when 
 
 Chief can use Artificial Analysis measurements for the specific model and reasoning effort it matched. If you ask Chief to compare models, it can compare Intelligence Index scores and cost per task when their published index versions match. A model with an unknown version stays available for assignment.
 
+## Choose models and roles for tasks
+
+Open **Settings → Task Orchestration** to set which models an agent can use for ordinary tasks and to save roles for recurring work.
+
+Under **Allowed Models**, choose an **Agent** and turn on **Only allow selected models**. Check each model you want Chief to use. When two providers offer the same model, choose the entry for the provider you want. Leaving the list empty stops that agent from taking new tasks. Turn the switch off to allow all models again. An existing conversation can continue on its saved model.
+
+Under **Task Roles**, click **Add Role**. Enter a description such as “Review a completed change for regressions” under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. Chief uses the description as the title of a new role and to help match it to your request. Roles with a saved name still display that name.
+
+Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use my code review role to check my latest change and list findings by severity.” A role uses its saved agent and model. Include any instructions for the agent in your request. If you later exclude that model, open the role and choose another model or add it back to **Allowed Models**. The agent must also be enabled as a task target on **Chief Agent**.
+
 ## Set up Tag Agent and Super Thread Agent
 
-Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up Super Thread Agent. Each page lists the installed agents that can run that role. You can use Antigravity for ordinary tasks alongside either role. When an agent is available, an illustration on a rounded glass panel plays above the role's settings. In the Super Thread illustration, several documents come together into one page with three diagrams. You can turn either role on independently. Hover over a choice marked with an info icon to see what it does.
+Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up Super Thread Agent. Auto-categorization is always on. Each page lists the agents that can run that role. Hover over a choice marked with an info icon to see what it does.
 
-- **Agent off** stops automatic work for that role and keeps its existing tags or Super Threads and saved choices. Pending work resumes when you turn the agent back on.
 - **Use Chief** uses Chief's agent and model settings for future work.
-- **Configure separately** opens with the role’s saved choices, or Chief’s choices the first time. You can edit them while the list of models updates. If a refresh fails, use **Retry** in the form. Chief keeps those choices if you later switch to **Use Chief** or **Agent off**.
+- **Configure separately** opens with the role’s saved choices, or Chief’s choices the first time. You can edit them while the list of models updates. If a refresh fails, use **Retry** in the form. Chief keeps the separate choices when you switch modes.
+- **Agent off** appears on **Super Thread** and pauses automatic report generation. Chief keeps your reports and saved choices. Pending work resumes when you turn the agent back on.
+
+The next batch of work for each folder uses the agent you saved. Tag Agent sees the folder’s current titles and tags. Super Thread Agent can pick up recent completed work it already received for that folder, even if it has yet to write a report about it. Inbox has its own tags and report sources.
+
+Both roles use automatic approval where their agent supports it. Pi Agent uses its native permission behavior.
 
 Choose **OpenCode** to see its providers, models and variants. If **Loading Agent configuration…** appears, wait for the options to open, then make your selections. If your saved model is marked **Unavailable in catalog**, check the provider in OpenCode or choose another listed model.
 

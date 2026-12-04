@@ -23,6 +23,7 @@ import (
 )
 
 type CreateThreadRequest struct {
+	TaskRole        *model.TaskRole
 	HarnessID       string
 	Input           model.AgentInput
 	Cwd             string
@@ -67,6 +68,8 @@ type threadHandle struct {
 	beforeNativeAdmission func(context.Context) error
 	admitNewExecution     func(context.Context) error
 	admissionMu           sync.Mutex
+	roleSendMu            sync.Mutex
+	roleIdentity          string
 	admission             *sendAdmission
 }
 type sendAdmission struct {
@@ -197,6 +200,10 @@ func (r *Runtime) openThreadWithAdmission(ctx context.Context, t model.ThreadRec
 	if err != nil {
 		return nil, err
 	}
+	roleIdentity, err := r.checkRoleOpen(ctx, h, t)
+	if err != nil {
+		return nil, err
+	}
 	if r.config.Workspaces != nil {
 		if err := r.config.Workspaces.ValidateThread(ctx, t); err != nil {
 			return nil, err
@@ -206,6 +213,7 @@ func (r *Runtime) openThreadWithAdmission(ctx context.Context, t model.ThreadRec
 	// Native Open may restore and admit work before returning its handle.
 	// Install the authority check before exposing ExecutionAdmission to it.
 	owner := &threadHandle{runtime: r, moku: t.Moku, recoveryOnly: t.Moku && injection == nil, id: t.ID, generation: generation, harness: h, beforeNativeAdmission: before, ctx: lifetime, cancel: cancel, changed: make(chan struct{}, 1), opened: make(chan struct{})}
+	owner.roleIdentity = roleIdentity
 	if injection != nil {
 		owner.admitNewExecution = injection.AdmitNewExecution
 	}
@@ -813,6 +821,9 @@ func (r *Runtime) CreateThread(ctx context.Context, request CreateThreadRequest)
 	archived := false
 	record.Archived = &archived
 	_, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
+		if err := r.checkTaskConfiguration(tx, request.HarnessID, record.Settings, nil, request.TaskRole); err != nil {
+			return err
+		}
 		if err := tx.Put("thread:"+id, record); err != nil {
 			return err
 		}
@@ -1128,7 +1139,7 @@ func (r *Runtime) sendLockedAdmitted(ctx context.Context, id string, input model
 			case "codex", "claude", "pi", "opencode", "agy":
 				diagnostics.Event(ctx, "harness.dispatch", t.HarnessID)
 			}
-			err := r.sendChiefToolTarget(ctx, sendCtx, owner, request, started)
+			err := r.sendRoleInput(ctx, sendCtx, owner, request, started)
 			switch {
 			case err == plugin.ErrExecutionEnded:
 				diagnostics.Event(ctx, "harness.send", "execution_ended")

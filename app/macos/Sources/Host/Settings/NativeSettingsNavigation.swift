@@ -27,7 +27,7 @@ public final class NativeSettingsNavigation {
             model.plugins.first { $0.key == "extension:\(definition.owner)" }?.enabled != false
         }.map(\.id)
         let roles = ["tag.settings", "report.settings"].filter { available.contains($0) }
-        return [defaultSection] + roles + available.filter { !roles.contains($0) } + ["general"]
+        return [defaultSection, "orchestration"] + roles + available.filter { !roles.contains($0) } + ["general"]
     }
 
     public func closeBlockReason(model: NativeSettingsModel) -> String? {
@@ -39,8 +39,8 @@ public final class NativeSettingsNavigation {
 
     @discardableResult
     public func requestClose(model: NativeSettingsModel, onClose: (CGRect) -> Void) -> Bool {
-        if model.draft.firstInvalidField != nil {
-            section = "moku"; focusRequest += 1
+        if let field = model.draft.firstInvalidField {
+            section = field.hasPrefix("role.") ? "orchestration" : "moku"; focusRequest += 1
             return false
         }
         if let scope = model.draft.incompleteEditorScope {

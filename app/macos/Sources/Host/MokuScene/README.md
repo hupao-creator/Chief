@@ -8,8 +8,9 @@ both interface languages, including their Accessibility labels.
 [Settings](../Settings/README.md) occupies the resident Dock throughout an
 open or returning visit. The [native reveal](../Settings/NativeSettingsReveal.swift)
 moves the shell aperture, material, resident face and fitted page on the
-same compositor spring. SwiftUI owns the underlying Overview blur and the
-form's own controls. Closing keeps the live form until the return completes.
+same compositor spring. The [settings backdrop](../Settings/NativeSettingsBackdrop.swift)
+blurs and shades the live Overview on its own layer. The form retains its
+SwiftUI controls until the return completes.
 
 Chief communicates through the Dock. Historical tool records stay in the audit. Current recognized operations drive the Bar. Talk links open ordinary Agent executions or the associated Super Thread. The current Chief Thread and retained coordinator sessions are unavailable as workspace readers.
 
@@ -170,6 +171,10 @@ the shell carries that seat with it.
 The Overview editor reserves one 32-point trailing action seat. A submittable
 draft shows Send, including ready attachments or directory references alone.
 Otherwise a running Chief shows Stop and an idle Chief shows disabled Send.
+When the first attachment or directory adds a row to an open composer, the
+glass, rim and shadow follow the fitted height as the row is revealed. Landing
+expands about its center. Overview keeps its bottom edge anchored. The editor
+and its controls keep their seats within the moving shell.
 Removing the last directory from an otherwise empty idle draft removes the
 43-point strip above the editor. The bottom of the Overview capsule stays
 anchored while the top moves. Send dims in place beside the editor. Attachment
@@ -464,8 +469,7 @@ shares the Send seat in Overview and for an active Thread execution. Blink/cloud
 not message-bar controls.
 
 Dispatch notifications (pending, started or failed) expire 10 seconds after their
-first actual presentation; ordinary Talk notifications retain their 60-second
-timeout. Both use a monotonic deadline retained by the scene. Refreshes and
+first actual presentation. Ordinary Talk notifications expire after 30 seconds. Both use a monotonic deadline retained by the scene. Refreshes and
 in-place operation updates do not extend it; a replacement operation gets its
 own full interval. The Dock's
 deadline task is cancelled on replacement, dismissal or unmount and checks the
@@ -488,10 +492,13 @@ the fallback. Other outcomes show their reported status directly. Reduce Motion
 uses steady text and a brief tinted outline on acceptance. The two visual seats
 sample the same [operation clock](NativeMokuDispatchMotion.swift).
 
-For follow-ups to existing Threads, [receipt lines](NativeMokuTargetReceipt.swift) in the expanded conversation show each target’s delivery status. Selecting a known accepted target opens
-its execution. A known ordinary Thread with an unconfirmed input can be
-opened from its receipt. **Copy receipt** copies the receipt, Thread and
-execution identifiers that are available.
+For follow-ups to existing Threads, the expanded conversation filters accepted
+[delivery receipts](NativeMokuTargetReceipt.swift) before laying out the timeline.
+This also applies to saved pages. A receipt-only row with no remaining statuses
+is omitted. Rejected, not sent and unconfirmed targets remain visible, including
+in mixed batches. A known ordinary Thread can be opened from its visible receipt.
+**Copy receipt** copies the available receipt, Thread and execution identifiers.
+Talk replies can link directly to a task run.
 
 The notification first fits the complete status and configuration on one line.
 When their intrinsic width exceeds the available content seat, configuration
@@ -522,7 +529,7 @@ Switching the coordinating Harness retains the previous conversation as a read-o
 The compact notification and both Chief conversation bubble directions share
 [inline link parsing](../../Shared/PluginUI/Reading/NativeMessageText.swift) and selectable TextKit rendering. Bare HTTP(S) and `www.` addresses, angle-bracket autolinks and Markdown links to web addresses use the same inline capsule as execution links. Both conversation directions use the same solid dark fill and subtle border. Compact capsules use clear glass. A globe icon identifies a web link. The capsule shows the address or Markdown label and exposes the exact address on hover. Clicking one hands it to the system’s default browser. Prose, line breaks, code and unsupported destinations remain literal. For bare addresses, surrounding sentence punctuation stays outside the link. Web destinations require a host and reject embedded credentials.
 
-Each execution capsule shows its Harness logo and an arrow. It displays the supplied label or the public task title for a bare URL. A missing title or Harness uses the localized Execution label or terminal icon. Only links accepted by `ApplicationExecutionLink` invoke the workspace’s typed navigation action. Opening an execution link retires the notification or folds the conversation while preserving its draft. After notification expiry the stored message remains available in the conversation.
+Each execution capsule shows its Harness logo and an arrow. It displays the supplied label or the public task title for a bare URL. A missing title or Harness uses the localized Execution label or terminal icon. Only links accepted by `ApplicationExecutionLink` invoke the workspace’s typed navigation action. Opening an execution link retires the notification or folds the conversation while preserving its draft. The conversation folds to compact bounds in the Dock host’s coordinates. When the reader moves the Dock to its lower seat, the host carries the entire fold with it. After notification expiry the stored message remains available in the conversation.
 
 The workspace locates the exact run in an ordinary Agent reader or its owning Super Thread. Closing either reader returns to Overview. See [window navigation](../WindowNavigation/README.md) and the [mounted Talk link replay](../../../../../demos/moku-landing/README.md#talk-execution-links).
 
@@ -713,8 +720,8 @@ IME marked text, native menus, sheets, popovers and explicit
 control cancellation retain priority. Native transient/IME-owned presses are recorded
 before delivery so mouse-up cannot close the reading panel after AppKit commits a
 mark or removes a popup. The window-sharing indicator can stay visible while
-the reader handles a blank-margin click or the composer handles Escape. Only
-child windows that can take keyboard focus claim those actions.
+the reader handles a blank-margin click or the composer handles Escape. Visible focusable child
+windows claim those actions, except for the workspace’s own full-screen titlebar.
 Covering routes keep their surface priority and release
 the Agent editor afterward; its draft remains owned by the same Thread.
 Execution Sidecards stay usable

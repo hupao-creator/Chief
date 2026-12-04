@@ -33,7 +33,7 @@ func seed(path string) error {
 	}
 	s.Moku.TargetHarnessIDs = []string{"claude"}
 	s.Moku.HostHarnessPreference = "claude"
-	s.PluginEnabled = map[string]bool{"harness:codex": false, "harness:pi": false, "harness:opencode": false, "context:artificial-analysis": false, "extension:tag": false, "extension:report": false}
+	s.PluginEnabled = map[string]bool{"harness:codex": false, "harness:pi": false, "harness:opencode": false, "context:artificial-analysis": false, "extension:report": false}
 	_, err = db.Update(context.Background(), func(tx *store.Tx) error {
 		if err := tx.Put("settings", s); err != nil {
 			return err

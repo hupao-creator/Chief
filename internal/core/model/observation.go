@@ -75,6 +75,8 @@ type PublicQuestionForm struct {
 	MaxItems       *int                      `json:"maxItems,omitempty"`
 }
 type RespondRequest struct {
+	// The command owner is captured by Core before the coordinator queue.
+	OwnerThreadID string                     `json:"-"`
 	ExecutionID   string                     `json:"executionId,omitempty"`
 	InteractionID string                     `json:"interactionId"`
 	ActionID      string                     `json:"actionId"`

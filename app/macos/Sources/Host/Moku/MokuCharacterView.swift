@@ -5,7 +5,7 @@ import SwiftUI
 /// Retains the Settings character's natural gaze and blink clocks across view updates.
 @MainActor public final class MokuCharacterController {
     private var model = MokuCharacterModel(now: MokuCharacterController.now)
-    private var eyeMotion: MokuEyeMotion?
+    fileprivate private(set) var eyeMotion: MokuEyeMotion?
     private var suspendedAt: Double?
     private weak var canvas: MokuCharacterCanvas?
 
@@ -18,7 +18,7 @@ import SwiftUI
     fileprivate func configure(eyeMotion: MokuEyeMotion?) {
         guard self.eyeMotion != eyeMotion else { return }
         self.eyeMotion = eyeMotion
-        canvas?.requestFrame()
+        canvas?.updateEyeTrack()
     }
 
     fileprivate func suspend() {
@@ -30,14 +30,13 @@ import SwiftUI
         suspendedAt = nil
     }
 
-    fileprivate func paint(in context: CGContext, now: Double, material: MokuBodyMaterial) {
+    fileprivate func eyes(at now: Double) -> (MokuEye, MokuEye) {
         model.advance(now: suspendedAt == nil ? now : model.lastFrameAt)
-        model.paint(in: context, eyeOffset: eyeMotion?.sample(nowMilliseconds: now) ?? .zero, material: material)
+        return model.eyeShapes
     }
 
     fileprivate func nextWake(now: Double) -> Double {
         guard suspendedAt == nil else { return .infinity }
-        if eyeMotion?.isActive(nowMilliseconds: now) == true { return now }
         return model.nextWake(now: now)
     }
 }
@@ -48,6 +47,10 @@ import SwiftUI
     fileprivate var controller: MokuCharacterController
     private let glass = MokuGlassBodyView()
     private let foreground = MokuCharacterForeground()
+    private let gaze = CALayer()
+    private let left = CAShapeLayer(), right = CAShapeLayer()
+    private var eyeTrack: MokuEyeMotion?
+    private var eyeScale: CGFloat = 0
     private var timer: Timer?
     private var observerTokens: [NSObjectProtocol] = []
     fileprivate var motionActive = true
@@ -64,6 +67,12 @@ import SwiftUI
             addSubview(view)
         }
         foreground.canvas = self
+        gaze.anchorPoint = .zero
+        foreground.layer?.addSublayer(gaze)
+        for shape in [left, right] {
+            shape.fillColor = MokuGeometry.eyeColor.cgColor
+            gaze.addSublayer(shape)
+        }
         setAccessibilityElement(false)
         controller.attach(self)
     }
@@ -99,6 +108,36 @@ import SwiftUI
         timer?.invalidate(); timer = nil
         if visible { controller.resume(); requestFrame() }
         else { controller.suspend() }
+        updateEyeTrack()
+    }
+    public override func layout() {
+        super.layout()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        gaze.bounds = bounds
+        gaze.position = .zero
+        left.frame = bounds; right.frame = bounds
+        CATransaction.commit()
+        updateEyeTrack()
+    }
+
+    fileprivate func updateEyeTrack() {
+        let scale = min(bounds.width, bounds.height) / 640
+        let motion = visible ? controller.eyeMotion : nil
+        guard eyeScale != scale || eyeTrack != motion else { return }
+        eyeScale = scale; eyeTrack = motion
+        gaze.removeAnimation(forKey: "settings.gaze")
+        guard let motion, scale > 0, motion.points.count > 1, motion.durationMilliseconds > 0,
+              motion.isActive(nowMilliseconds: MokuCharacterController.now) else { return }
+        let animation = CAKeyframeAnimation(keyPath: "position")
+        animation.values = motion.points.map { NSValue(point: CGPoint(x: $0.offset.x * scale, y: $0.offset.y * scale)) }
+        animation.keyTimes = motion.points.map { NSNumber(value: $0.atMilliseconds / motion.durationMilliseconds) }
+        // Linear time on the x axis with zero endpoint slopes exactly reproduces smoothstep.
+        let smooth = CAMediaTimingFunction(controlPoints: 1/3, 0, 2/3, 1)
+        animation.timingFunctions = Array(repeating: smooth, count: motion.points.count - 1)
+        animation.duration = motion.durationMilliseconds / 1000
+        animation.beginTime = gaze.convertTime(CACurrentMediaTime(), from: nil)
+            - max(0, MokuCharacterController.now - motion.startedAtMilliseconds) / 1000
+        gaze.add(animation, forKey: "settings.gaze")
     }
     private var visible: Bool {
         motionActive && !isHiddenOrHasHiddenAncestor && !visibleRect.isEmpty && window != nil
@@ -118,9 +157,22 @@ import SwiftUI
         let side = min(bounds.width, bounds.height)
         context.translateBy(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2)
         context.scaleBy(x: side / 640, y: side / 640)
-        controller.paint(in: context, now: now, material: material)
+        MokuBodyMaterial.fill(MokuGeometry.bodyPath, in: context, material: material)
         context.restoreGState()
         glass.update(material)
+        let shapes = controller.eyes(at: now)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for (layer, eye) in [(left, shapes.0), (right, shapes.1)] {
+            let w = max(0.2, eye.w), h = max(0.2, eye.h), radius = max(0, min(eye.radius, w / 2, h / 2))
+            let scale = side / 640
+            var transform = CGAffineTransform(translationX: (bounds.width - side) / 2 + (320 + eye.x) * scale,
+                                              y: (bounds.height - side) / 2 + (300 + eye.y) * scale)
+                .scaledBy(x: scale, y: scale).rotated(by: eye.rotation * .pi / 180)
+            layer.path = CGPath(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h),
+                                cornerWidth: radius, cornerHeight: radius, transform: &transform)
+            layer.opacity = Float(eye.opacity)
+        }
+        CATransaction.commit()
         guard visible else { return }
         let deadline = controller.nextWake(now: now)
         guard deadline.isFinite else { return }

@@ -71,6 +71,19 @@
       ]
     },
     {
+      "id": "E2E-SETTINGS-002",
+      "implementation": "implemented",
+      "title": "Edit task orchestration and verify background role controls",
+      "doc": "app/macos/Sources/Host/Settings/README.md#e2e-contract",
+      "evidence": [
+        "orchestration-edited.json",
+        "orchestration-saved.json",
+        "orchestration-reopened.json",
+        "orchestration-cleared.json",
+        "background-role-controls.json"
+      ]
+    },
+    {
       "id": "E2E-COLLECTION-001",
       "implementation": "implemented",
       "title": "Read reports, collect the oldest under space pressure and release them as the grid gains space",
@@ -82,7 +95,7 @@
     {
       "id": "E2E-VIM-001",
       "implementation": "implemented",
-      "title": "Click related sources with Vim off and on, open numbered cards and read adjacent runs",
+      "title": "Click related sources with Vim off and on, navigate Overview, open numbered cards and read adjacent runs",
       "doc": "app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation",
       "evidence": ["collection-catalog.json", "followup-oracle.json", "vim-input.jsonl", "vim-navigation.json"]
     },

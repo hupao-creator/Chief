@@ -100,7 +100,7 @@ public final class NativeVimNavigation {
     }
     private func eligible(_ window: NSWindow) -> Bool {
         guard window.isKeyWindow, NSApp.modalWindow == nil, window.attachedSheet == nil,
-              !(window.childWindows ?? []).contains(where: { $0.isVisible && $0.canBecomeKey }),
+              !window.hasInputOwningChild,
               currentPage() != .inactive else { return false }
         if let text = window.firstResponder as? NSTextView, text.isEditable { return false }
         if let client = window.firstResponder as? NSTextInputClient, client.hasMarkedText() { return false }
@@ -162,10 +162,10 @@ public final class NativeVimNavigation {
         else if text == "i" { command = .compose }
         else if page == .overview {
             switch (event.keyCode, text) {
-            case (_, "H"): command = .top(-1)
-            case (_, "L"): command = .top(1)
-            case (_, "K"): command = .filter(-1)
-            case (_, "J"): command = .filter(1)
+            case (_, "h") where modifiers.isEmpty: command = .top(-1)
+            case (_, "l") where modifiers.isEmpty: command = .top(1)
+            case (_, "k") where modifiers.isEmpty: command = .filter(-1)
+            case (_, "j") where modifiers.isEmpty: command = .filter(1)
             case (123, _) where modifiers.isEmpty: command = .pan(-1)
             case (124, _) where modifiers.isEmpty: command = .pan(1)
             default: return false
@@ -280,7 +280,7 @@ private struct NativeVimWorkspace: ViewModifier {
                         switch page() {
                         case .overview:
                             Text(zh ? "长按 ⌘，按编号打开卡片" : "Hold ⌘ and type a card number")
-                            Text(zh ? "H / L　切换顶部空间\nK / J　切换左栏筛选\n← / →　滚动画布" : "H / L   Previous / next space\nK / J   Previous / next filter\n← / →   Scroll the canvas")
+                            Text(zh ? "h / l　切换顶部空间\nk / j　切换左栏筛选\n← / →　滚动画布" : "h / l   Previous / next space\nk / j   Previous / next filter\n← / →   Scroll the canvas")
                         case .members:
                             Text(zh ? "长按 ⌘，按编号打开成员报告" : "Hold ⌘ and type a report number")
                         case .source, .report, .thread:

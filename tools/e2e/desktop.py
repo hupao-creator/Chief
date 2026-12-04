@@ -29,6 +29,7 @@ class Desktop:
             raise RuntimeError("UI response came from a different process")
         if result.get("ok") is not True:
             raise AssertionError(f"UI rejected operation: {result.get('error')}")
+        self.completed_fullscreen = result.get("completedFullScreen")
         return result["snapshot"]
 
     def stable(self, predicate=lambda s: True):
@@ -228,7 +229,7 @@ class Desktop:
         def wait_for_chief():
             state = self.stable(lambda s: s["page"] == "settings")
             assert state["settingsSection"] == "moku", state["settingsSection"]
-            assert state["settingsSections"] == ["moku", "tag.settings", "report.settings", "general"], state["settingsSections"]
+            assert state["settingsSections"] == ["moku", "orchestration", "tag.settings", "report.settings", "general"], state["settingsSections"]
 
         state = self.stable()
         if state["page"] != "overview":

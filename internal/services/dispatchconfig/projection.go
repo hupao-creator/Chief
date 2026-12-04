@@ -2,6 +2,7 @@ package dispatchconfig
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 )
 
@@ -119,19 +120,48 @@ func project(raw, bench json.RawMessage) (Publication, bool) {
 		return choices[i]["model"].(string) < choices[j]["model"].(string)
 	})
 	options, _ := json.Marshal(choices)
-	var ranks struct {
-		Models []struct {
-			Selector    string   `json:"selector"`
-			DisplayName string   `json:"displayName,omitempty"`
-			Aliases     []string `json:"aliases,omitempty"`
-			Provenance  struct {
-				Kind string `json:"kind"`
-			} `json:"provenance"`
-		} `json:"models"`
-	}
+	var ranks benchmarkCatalog
 	var safeBench json.RawMessage
 	if len(bench) > 0 && json.Unmarshal(bench, &ranks) == nil && ranks.Models != nil {
 		safeBench, _ = json.Marshal(ranks)
 	}
 	return Publication{Presentation: presentation, Options: options, Benchmarks: safeBench}, true
+}
+
+type benchmarkCatalog struct {
+	Models []benchmarkReference `json:"models"`
+}
+
+type benchmarkReference struct {
+	Provider    string   `json:"provider,omitempty"`
+	Model       string   `json:"model,omitempty"`
+	Selector    string   `json:"selector"`
+	DisplayName string   `json:"displayName,omitempty"`
+	Aliases     []string `json:"aliases,omitempty"`
+	Provenance  struct {
+		Kind string `json:"kind"`
+	} `json:"provenance"`
+}
+
+// Keep ranking evidence attached to the same native model as the dispatch choice.
+// Older single-provider publications use the selector itself as the model ID.
+func (p Publication) ModelBenchmarks(allowed func(provider, model string) bool) json.RawMessage {
+	if len(p.Benchmarks) != 0 {
+		if allowed == nil {
+			return p.Benchmarks
+		}
+		var ranks benchmarkCatalog
+		if json.Unmarshal(p.Benchmarks, &ranks) == nil && ranks.Models != nil {
+			ranks.Models = slices.DeleteFunc(ranks.Models, func(entry benchmarkReference) bool {
+				id := entry.Model
+				if id == "" {
+					id = entry.Selector
+				}
+				return !allowed(entry.Provider, id)
+			})
+			raw, _ := json.Marshal(ranks)
+			return raw
+		}
+	}
+	return json.RawMessage(`{"models":[]}`)
 }

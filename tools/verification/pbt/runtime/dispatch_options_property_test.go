@@ -112,6 +112,7 @@ type dispatchTargetPeer struct {
 	reject   bool
 	sends    int
 	settings json.RawMessage
+	input    model.AgentInput
 }
 
 func (h *dispatchTargetPeer) Descriptor() plugin.HarnessDescriptor {
@@ -131,37 +132,54 @@ type dispatchHandle struct {
 
 func (h *dispatchHandle) Send(ctx context.Context, req plugin.SendRequest) error {
 	h.peer.sends++
+	h.peer.input = req.Input
 	if h.peer.reject {
 		return errors.New("native rejected requested model")
 	}
 	return h.handle.Send(ctx, req)
 }
 
+type dispatchFixture struct {
+	root      string
+	db        *store.Store
+	native    *opencode.Harness
+	peer      *dispatchChiefPeer
+	target    *dispatchTargetPeer
+	harnesses map[string]plugin.Harness
+	runtime   *core.Runtime
+}
+
+func newDispatchFixture(t *rapid.T, ctx context.Context, reject bool) *dispatchFixture {
+	t.Helper()
+	root, err := os.MkdirTemp("", "chief-dispatch-admission-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	db, err := store.Open(filepath.Join(root, "state.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	unavailable := errors.New("OpenCode account identity schema is unavailable")
+	native := opencode.New(plugin.HostContext{Environment: func(context.Context) (map[string]string, error) { return nil, unavailable }})
+	t.Cleanup(func() { native.Close() })
+	peer := &dispatchChiefPeer{}
+	target := &dispatchTargetPeer{adapter: native, reject: reject}
+	harnesses := map[string]plugin.Harness{"fixture": peer, "opencode": target}
+	r, err := core.New(ctx, core.Config{Store: db, Harnesses: harnesses, DefaultCwd: root, DataDir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { r.Close(ctx) })
+	return &dispatchFixture{root: root, db: db, native: native, peer: peer, target: target, harnesses: harnesses, runtime: r}
+}
+
 func TestDispatchAdmissionProperties(t *testing.T) {
 	rapidcheck.Check(t, func(t *rapid.T) {
 		ctx := context.Background()
-		root, err := os.MkdirTemp("", "chief-dispatch-admission-")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer os.RemoveAll(root)
-		db, err := store.Open(filepath.Join(root, "state.sqlite"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
-		unavailable := errors.New("OpenCode account identity schema is unavailable")
-		native := opencode.New(plugin.HostContext{Environment: func(context.Context) (map[string]string, error) { return nil, unavailable }})
-		defer native.Close()
-		peer := &dispatchChiefPeer{}
-		target := &dispatchTargetPeer{adapter: native, reject: rapid.Bool().Draw(t, "native-rejection")}
-		harnesses := map[string]plugin.Harness{"fixture": peer, "opencode": target}
-		r, err := core.New(ctx, core.Config{Store: db, Harnesses: harnesses, DefaultCwd: root, DataDir: root})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer r.Close(ctx)
-		_, err = db.Update(ctx, func(tx *store.Tx) error {
+		f := newDispatchFixture(t, ctx, rapid.Bool().Draw(t, "native-rejection"))
+		_, err := f.db.Update(ctx, func(tx *store.Tx) error {
 			var s model.Settings
 			_, e := tx.Get("settings", &s)
 			if e != nil {
@@ -175,26 +193,26 @@ func TestDispatchAdmissionProperties(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Reproduce a cold, indefinitely unreadable target source before using Chief.
-		if _, availability, e := native.DiscoverMokuTarget(ctx, plugin.SettingsRequest{Settings: native.DefaultSettings(), Cwd: root}); e == nil && availability.Available {
+		if _, availability, e := f.native.DiscoverMokuTarget(ctx, plugin.SettingsRequest{Settings: f.native.DefaultSettings(), Cwd: f.root}); e == nil && availability.Available {
 			t.Fatal("fault fixture unexpectedly discovered a catalog")
 		}
-		c, tool := openChiefTool(t, ctx, r, root, harnesses, &peer.injectedToolPeer, model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: "delegate"}}}, "create_thread")
+		c, tool := openChiefTool(t, ctx, f.runtime, f.root, f.harnesses, &f.peer.injectedToolPeer, model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: "delegate"}}}, "create_thread")
 		defer c.Stop(ctx)
 		name := fmt.Sprintf("unpublished-%d", rapid.Uint32().Draw(t, "model"))
-		call := plugin.ToolCall{DeliveryKey: "native-creation", Arguments: raw(map[string]any{"prompt": "work", "worktree": false, "cwd": root, "target": map[string]any{"opencode": map[string]any{"provider": "private", "model": name, "thinking": map[string]string{"mode": "fixed"}}}})}
+		call := plugin.ToolCall{DeliveryKey: "native-creation", Arguments: raw(map[string]any{"prompt": "work", "worktree": false, "cwd": f.root, "target": map[string]any{"opencode": map[string]any{"provider": "private", "model": name, "thinking": map[string]string{"mode": "fixed"}}}})}
 		result, err := tool.Execute(ctx, call)
 		replayed, replayErr := tool.Execute(ctx, call)
 		if string(result) != string(replayed) || fmt.Sprint(err) != fmt.Sprint(replayErr) {
 			t.Fatalf("child creation receipt changed on readback: %s %v, %s %v", result, err, replayed, replayErr)
 		}
-		if target.sends != 1 {
-			t.Fatalf("native sends=%d: %v", target.sends, err)
+		if f.target.sends != 1 {
+			t.Fatalf("native sends=%d: %v", f.target.sends, err)
 		}
 		var settings map[string]any
-		if json.Unmarshal(target.settings, &settings) != nil || settings["model"] != name {
+		if json.Unmarshal(f.target.settings, &settings) != nil || settings["model"] != name {
 			t.Fatal("native received different settings")
 		}
-		records, readErr := r.Threads()
+		records, readErr := f.runtime.Threads()
 		if readErr != nil {
 			t.Fatal(readErr)
 		}
@@ -228,10 +246,10 @@ func TestDispatchAdmissionProperties(t *testing.T) {
 		if id == "" {
 			t.Fatal("missing created Thread")
 		}
-		if receipt.ReceiptID == "" || receipt.ThreadID != id || (receipt.Status == model.ToolAccepted) == target.reject {
+		if receipt.ReceiptID == "" || receipt.ThreadID != id || (receipt.Status == model.ToolAccepted) == f.target.reject {
 			t.Fatalf("child association or acceptance changed: %+v", receipt)
 		}
-		if target.reject {
+		if f.target.reject {
 			var caller *plugin.ToolCallError
 			if !errors.As(err, &caller) || !strings.Contains(err.Error(), id) || !strings.Contains(err.Error(), "native rejected") {
 				t.Fatalf("lost failure identity: %v", err)

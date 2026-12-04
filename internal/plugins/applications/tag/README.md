@@ -41,6 +41,11 @@ can span calls: move members, delete an empty tag, create a better category, and
 redistribute. Each call is atomic; the whole multi-call reorganization is resumable.
 Before finishing, the agent reads status again and checks complete active coverage.
 
+On a Harness switch, the first classification batch in the replacement native
+session uses this same snapshot and revision. A rename, archive or reassignment
+is reflected by the next capture. Historical titles, event bodies and report
+evidence stay outside Tag’s input. Active batch steering keeps its bound agent.
+
 ## Archive boundary
 
 An archived Thread retains its name/emoji decoration as a historical snapshot,
@@ -54,14 +59,12 @@ batch steering retains its admitted profile. A save during native discovery
 causes re-resolution without spending a batch retry, including when the initial
 discovery result matches an existing idle session.
 
-`tag.settings.enabled` is independent of Report and defaults to true when
-omitted. Saving false immediately revokes the active attempt and its tools;
-the runner interrupts/closes its native session and pauses without deleting the
-pool, assignments, profiles, batch identity or receipts. User pauses refund the
-interrupted attempt rather than exhausting failure retries. Re-enabling resumes
-pending work, including events retained across a disabled restart. The consumer
-uses durable pending replay so a queued event cannot disappear before admission.
-Overview filtering and existing tags remain available while the Agent is off.
+Tag Agent is built in and always enabled. The schema v1 settings contract
+accepts Boolean `tag.settings.enabled` for compatibility and canonicalizes it
+to omission on startup and save. The built-in application has no plugin-enable
+preference. The durable pending consumer retains work across restarts. Tag Agent
+uses the [background permission policy](../../../core/runtime/README.md#background-execution-permissions)
+in both inherited and independent mode.
 
 ## Names and emoji
 

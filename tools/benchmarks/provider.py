@@ -63,6 +63,7 @@ class Provider:
         self.directory, self.count = directory, count
         self.model, self.effort = None, None
         self.receipts, self.failures, self.cancellations = {}, [], []
+        self.expected_bearer = "fixture-only"
         self.request_count = 0
         self.streams = {}
         self.stopping = threading.Event()
@@ -82,7 +83,7 @@ class Provider:
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
                     if (self.path != "/v1/responses" or not 0 < length <= 8 * 1024 * 1024
-                            or self.headers.get("Authorization") != "Bearer fixture-only"):
+                            or self.headers.get("Authorization") != "Bearer " + owner.expected_bearer):
                         raise ValueError("unexpected provider request")
                     request = json.loads(self.rfile.read(length))
                     control=find_tool(declared_tools(request),'create_thread') is not None
@@ -157,6 +158,10 @@ class Provider:
         self.request_count += 1
         inputs = request.get("input", [])
         declarations = declared_tools(request)
+        if find_tool(declarations, "assign_threads"):
+            # Keep the fixed-count fixture free of model-generated tags while
+            # allowing the built-in Tag Agent to settle its real executions.
+            return self.response_events("Fixture classification complete.", None)
         create = find_tool(declarations, "create_thread")
         properties = request.get("text", {}).get("format", {}).get("schema", {}).get("properties", {})
         payload = json.dumps(inputs)

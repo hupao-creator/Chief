@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -608,10 +609,17 @@ func csAssign(target, source Map) {
 // presentation and validation. Runtime admission still repeats capability checks
 // against the exact connection that executes the turn.
 type SettingsAPI struct {
+	plugin.ExplicitThreadModel
 	catalog *Catalog
 }
 
 var _ plugin.HarnessSettings = (*SettingsAPI)(nil)
+
+func (*SettingsAPI) ApplyAutomaticPermissions(thread model.Object) {
+	thread["permissionMode"] = DefaultPermissionMode
+	delete(thread, "sandboxPolicy")
+	csAssign(thread, PermissionPreset(DefaultPermissionMode))
+}
 
 func (s *SettingsAPI) Normalize(raw json.RawMessage) (json.RawMessage, error) {
 	settings, err := model.DecodeObject(raw)
@@ -748,6 +756,12 @@ func (s *SettingsAPI) Presentation(ctx context.Context, request plugin.SettingsP
 	presentation, err := s.catalog.LoadPresentation(ctx, request.Cwd, configured, request.Refresh, request.ModelReferences)
 	if err != nil {
 		return nil, err
+	}
+	if request.ModelVisible != nil {
+		models := ccModels(presentation["models"])
+		presentation["models"] = slices.DeleteFunc(models, func(m Map) bool {
+			return !request.ModelVisible("", csString(m["value"]))
+		})
 	}
 	return json.Marshal(presentation)
 }

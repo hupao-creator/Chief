@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -35,7 +36,7 @@ func (c *Coordinator) tools(owner string, description ThreadCreationDescription)
 	bindings := ToolSchemas(description, usageHarnessIDs)
 	for index := range bindings {
 		binding := bindings[index]
-		validate := newToolJSONValidator(binding.InputSchema)
+		validate := model.NewJSONSchemaValidator(binding.InputSchema)
 		bindings[index].Execute = func(ctx context.Context, call plugin.ToolCall) (json.RawMessage, error) {
 			ctx, finish, err := c.begin(ctx)
 			if err != nil {
@@ -180,8 +181,22 @@ func (c *Coordinator) executeTool(ctx context.Context, name string, raw json.Raw
 		if err != nil {
 			return nil, plugin.CallerError(err)
 		}
+		input := textInput(target.Prompt)
+		var role *model.TaskRole
+		if target.RoleID != "" {
+			settings, _, err := c.config.Settings()
+			if err != nil {
+				return nil, err
+			}
+			saved, found := settings.Moku.TaskRoleByID(target.RoleID)
+			if !found {
+				return nil, plugin.CallerError(fmt.Errorf("Task role %q has been removed. Check Task Orchestration before dispatching", target.RoleID))
+			}
+			role = &saved
+			target.HarnessID, target.Options = role.HarnessID, role.Options
+		}
 		resolve := func(ctx context.Context, cwd string) (json.RawMessage, error) {
-			h, settings, err := c.target(ctx, target.HarnessID, description)
+			h, settings, err := c.target(ctx, target, role, description)
 			if err != nil {
 				return nil, err
 			}
@@ -202,7 +217,7 @@ func (c *Coordinator) executeTool(ctx context.Context, name string, raw json.Raw
 		if target.Worktree != nil && *target.Worktree {
 			worktree = &model.WorktreeOptions{Enabled: target.Worktree, Name: target.WorktreeName}
 		}
-		created, err := c.config.CreateThread(ctx, CreateThreadRequest{HarnessID: target.HarnessID, Input: textInput(target.Prompt), Cwd: target.Cwd, ResolveSettings: resolve, Worktree: worktree})
+		created, err := c.config.CreateThread(ctx, CreateThreadRequest{HarnessID: target.HarnessID, Input: input, Cwd: target.Cwd, ResolveSettings: resolve, Worktree: worktree, TaskRole: role})
 		receipt, recordErr := c.finishTarget(ctx, created.Record.ID, created.Execution, err)
 		if recordErr != nil {
 			return nil, recordErr
@@ -412,21 +427,29 @@ func (c *Coordinator) sendToThread(ctx context.Context, arguments map[string]any
 	return json.Marshal(map[string]any{"ok": ok, "results": results})
 }
 
-func (c *Coordinator) target(ctx context.Context, id string, description ThreadCreationDescription) (plugin.Harness, json.RawMessage, error) {
+func (c *Coordinator) target(ctx context.Context, request CreateRequest, role *model.TaskRole, description ThreadCreationDescription) (plugin.Harness, json.RawMessage, error) {
 	settings, _, err := c.config.Settings()
 	if err != nil {
 		return nil, nil, err
 	}
-	contains := func(values []string) bool {
-		for _, value := range values {
-			if value == id {
-				return true
-			}
+	id := request.HarnessID
+	if role != nil {
+		current, found := settings.Moku.TaskRoleByID(role.ID)
+		if !found || !role.Equal(current) {
+			return nil, nil, plugin.CallerError(fmt.Errorf("Task role %q changed during dispatch. Check its current settings and retry", role.DisplayName()))
 		}
-		return false
 	}
-	if !contains(settings.Moku.TargetHarnessIDs) || !contains(description.TargetHarnessIDs) {
+	if !slices.Contains(settings.Moku.TargetHarnessIDs, id) || !slices.Contains(description.TargetHarnessIDs, id) {
 		return nil, nil, plugin.CallerError(fmt.Errorf("Harness is absent from the current Thread creation schema: %s", id))
+	}
+	if _, restricted := settings.Moku.ModelAllowlists[id]; restricted {
+		choice := optionModel(request.Options)
+		if !settings.Moku.AllowsDispatchModel(id, choice) {
+			if role != nil {
+				return nil, nil, plugin.CallerError(fmt.Errorf("Task role %q uses a model outside the allowlist for %s. Edit the role or allowed models in Task Orchestration", role.DisplayName(), id))
+			}
+			return nil, nil, plugin.CallerError(fmt.Errorf("Model %q (provider %q) is outside the allowlist for %s. Select an allowed model in Task Orchestration", choice.Model, choice.Provider, id))
+		}
 	}
 	if c.config.HarnessEnabled != nil && !c.config.HarnessEnabled(id) {
 		return nil, nil, plugin.CallerError(errors.New("Chief Target Harness is disabled"))

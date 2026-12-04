@@ -74,6 +74,11 @@ func (r *Runtime) ForkThread(ctx context.Context, id string, request json.RawMes
 	if !ok {
 		return "", errors.New("harness does not support forks")
 	}
+	// Forking can allocate a native session. Reject a disallowed source before
+	// that work, then check the derived model again when publishing the fork.
+	if err := r.checkTaskConfiguration(r.config.Store.Snapshot(), source.HarnessID, source.Settings, nil, nil); err != nil {
+		return "", err
+	}
 	derived, err := forker.Fork(ctx, plugin.ForkRequest{Source: source, Request: request})
 	if err != nil {
 		return "", err
@@ -143,6 +148,9 @@ func (r *Runtime) ForkThread(ctx context.Context, id string, request json.RawMes
 		}
 		if !ok || current.Revision != source.Revision {
 			return errors.New("source thread changed during fork")
+		}
+		if err := r.checkTaskConfiguration(tx, next.HarnessID, next.Settings, nil, nil); err != nil {
+			return err
 		}
 		if err = tx.Put("thread:"+id, next); err != nil {
 			return err
@@ -372,7 +380,7 @@ func (r *Runtime) ClearHistory(ctx context.Context) error {
 		moku = model.ThreadRecord{SessionRecord: model.SessionRecord{ID: id, HarnessID: moku.HarnessID, SessionState: json.RawMessage("null"), Settings: settings, Cwd: cwd, CreatedAt: at, UpdatedAt: at}, Moku: true, Title: "Chief", Tags: []string{}, TagEmojis: map[string]string{}, Transcript: []json.RawMessage{}}
 	}
 	_, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
-		for _, prefix := range []string{mokuDeliveryPrefix, "directory-scope:", "thread:", "interaction-answer:", "telemetry:", "event:", "lifecycle-work:", "lifecycle-outcome:", "private-session:", "private-session-index:", "application-receipt:", "tag-receipt:", "semantic-tags:", "tag-redirects:", "tag-inventory-initialized:"} {
+		for _, prefix := range []string{mokuDeliveryPrefix, roleHistoryPrefix, "directory-scope:", "thread:", "interaction-answer:", "telemetry:", "event:", "lifecycle-work:", "lifecycle-outcome:", "private-session:", "private-session-index:", "application-receipt:", "tag-receipt:", "semantic-tags:", "tag-redirects:", "tag-inventory-initialized:"} {
 			for _, key := range tx.Keys(prefix) {
 				if err := tx.Delete(key); err != nil {
 					return err

@@ -101,15 +101,13 @@ private struct HTMLDocumentSession: View {
             NativeAppKitPalette.thread.canvas.swiftUI
             if let document {
                 HTMLWebDocument(vimDocument: vimDocument, document: document, thread: thread, theme: theme, suppressed: suppressed, panel: panel, locale: locale,
-                    zoomPreferencesURL: zoomPreferencesURL, preloader: preloader,
+                    revealed: hasRevealedDocument, zoomPreferencesURL: zoomPreferencesURL, preloader: preloader,
                     openExternal: openExternal, openLinkCard: openLinkCard, onLoading: {
                         readySource = nil; onNativeNavigationChange(false)
                     }, onReady: { revision in
                         guard revision == source.contentRevision else { return }
                         readySource = source; onNativeNavigationChange(!panel)
-                        if !hasRevealedDocument {
-                            withAnimation(.easeOut(duration: 0.2)) { hasRevealedDocument = true }
-                        }
+                        hasRevealedDocument = true
                     }, onFailure: fail, onNavigation: { intent in
                         guard !suppressed else { return }
                         switch intent {
@@ -124,7 +122,8 @@ private struct HTMLDocumentSession: View {
                         guard case let .scroll(movement) = command else { return false }
                         return vimDocument.scroll(movement)
                     }
-                    .opacity(hasRevealedDocument ? 1 : 0)
+                    .allowsHitTesting(hasRevealedDocument)
+                    .accessibilityHidden(!hasRevealedDocument)
             }
             if let failure {
                 VStack(spacing: 12) {
@@ -251,6 +250,8 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
     let suppressed: Bool
     let panel: Bool
     let locale: JSONText
+    let revealed: Bool
+    @Environment(\.scenePhase) var scenePhase
     let zoomPreferencesURL: URL?
     let preloader: NativeApplicationHTMLPreloader?
     let openExternal: @MainActor (URL) async throws -> Void
@@ -272,6 +273,7 @@ private struct HTMLWebDocument: HTMLViewRepresentable {
     }
 
     func updateNSView(_ view: HTMLDocumentContainer, context: Context) {
+        view.updateEntrance(visible: revealed, animated: !suppressed && scenePhase == .active)
         context.coordinator.update(self, in: view)
         if suppressed { context.coordinator.cancelPageDialog() }
         view.onHover = onHover
@@ -799,11 +801,13 @@ final class HTMLDocumentContainer: NSView {
     var onDocumentVisible: (() -> Void)?
     private var revealTracking: NSTrackingArea?
     private let documentViewport = HTMLDocumentViewport()
+    private let entrance = NativeReadingEntranceOpacity()
     override var isFlipped: Bool { true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         documentViewport.identifier = NSUserInterfaceItemIdentifier("chief-report-document-portal")
+        documentViewport.wantsLayer = true
     }
     required init?(coder: NSCoder) { nil }
 
@@ -839,6 +843,10 @@ final class HTMLDocumentContainer: NSView {
         // layout. Synchronize immediately to preserve hit geometry without
         // forcing a fresh AppKit subtree layout for every notification.
         synchronizeVisibility(); updateTrackingAreas()
+    }
+
+    func updateEntrance(visible: Bool, animated: Bool) {
+        if let layer = documentViewport.layer { entrance.apply(to: layer, visible: visible, animated: animated) }
     }
 
     private func synchronizeDocumentGeometry() {

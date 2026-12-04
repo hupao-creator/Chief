@@ -261,6 +261,7 @@ private struct NativeApplicationReferencedExecution: View {
     private let thread: HarnessThread
     private let reference: ApplicationExecutionRef
     @Environment(\.nativeReportSidecards) private var sidecards
+    @Environment(\.nativeReportReaderVisit) private var readerVisit
     @Environment(\.locale) private var locale
 
     public init(host: any NativeThreadReadingHost, thread: HarnessThread, reference: ApplicationExecutionRef) {
@@ -271,8 +272,8 @@ private struct NativeApplicationReferencedExecution: View {
 
     public var body: some View {
         Group {
-            if let sidecards {
-                reportConversation(sidecards)
+            if let sidecards, let readerVisit {
+                reportConversation(sidecards, visit: readerVisit)
             } else {
                 host.conversation(input: .init(thread: thread), presentation: .execution(reference.executionID),
                                   routes: .init(), onIndexChange: { _ in })
@@ -282,13 +283,13 @@ private struct NativeApplicationReferencedExecution: View {
         .environment(\.nativeReadingNavigation, nil)
     }
 
-    private func reportConversation(_ sidecards: NativeReportSidecardPresentation) -> some View {
-        let visit = sidecards.executionVisit
-        let request = HarnessReadingTarget(executionID: reference.executionID, requestID: JSONText(visit.uuidString),
-            mode: .history, position: sidecards.entryPosition)
+    private func reportConversation(_ sidecards: NativeReportSidecardPresentation,
+                                    visit: NativeReportSidecardPresentation.ReaderVisit) -> some View {
+        let request = HarnessReadingTarget(executionID: reference.executionID, requestID: JSONText(visit.id.uuidString),
+            mode: .history, position: visit.position)
         let label = locale.language.languageCode?.identifier == "zh" ? "返回关联执行" : "Back to related executions"
         let back = ThreadDetailBackAction(label: label) {
-            if sidecards.executionVisit == visit { sidecards.selectExecution(nil) }
+            if sidecards.executionVisit == visit.id { sidecards.selectExecution(nil) }
         }
         return ThreadDetailFrame(navigation: back, onNavigationChange: { _ in }, isolatedNavigation: true) {
             host.conversation(input: .init(thread: thread, readingTarget: request),
@@ -297,7 +298,7 @@ private struct NativeApplicationReferencedExecution: View {
                     if let target, target.threadID != reference.thread.threadID || target.requestID != request.requestID { return }
                     let displayed = target?.executionID.map { ApplicationExecutionRef(thread: reference.thread, executionID: $0) }
                     sidecards.updateInput(displayed, ready: target?.ready == true,
-                                          displayedExecutionID: target?.displayedExecutionID, visit: visit)
+                                          displayedExecutionID: target?.displayedExecutionID, visit: visit.id)
                 }
         }
     }

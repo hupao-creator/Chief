@@ -22,10 +22,10 @@ type Plugin struct{}
 
 func New() *Plugin { return &Plugin{} }
 func (*Plugin) Manifest() plugin.ApplicationManifest {
-	return plugin.ApplicationManifest{ID: "report", DisplayName: "Super Thread Agent", APIVersion: 1, Contributes: plugin.Contributions{BackgroundAgents: []string{"report.agent"}, ThreadTypes: []string{ThreadTypeID}, Settings: []string{SettingsID}, Collections: []string{CollectionID}, Queries: []string{"report.read", "report.list", "report.statusbar", "report.html", "report.cover", "report.relations", "report.context"}, Commands: []string{"report.create", "report.update", "report.unlink"}}}
+	return plugin.ApplicationManifest{ID: "report", DisplayName: "Super Thread Agent", APIVersion: 1, Contributes: plugin.Contributions{BackgroundAgents: []string{"report.agent"}, ThreadTypes: []string{ThreadTypeID}, Settings: []string{SettingsID}, Collections: []string{CollectionID}, Queries: []string{"report.read", "report.list", "report.statusbar", "report.handoff-references", "report.html", "report.cover", "report.relations", "report.context"}, Commands: []string{"report.create", "report.update", "report.unlink"}}}
 }
 func (*Plugin) Register(registry plugin.Registry) error {
-	if err := background.RegisterSettings(registry, "report", SettingsID); err != nil {
+	if err := background.RegisterSettings(registry, "report", SettingsID, false); err != nil {
 		return err
 	}
 	if err := RegisterDomain(registry); err != nil {
@@ -54,6 +54,25 @@ func newAgent(ctx plugin.BackgroundAgentContext) (plugin.RuntimeParticipant, err
 			return model.AgentInput{}, err
 		}
 		return background.Input(fmt.Sprintf("You maintain reports only for scope %q (%s). Never read or aggregate evidence or reports from another scope. %s Read relevant context as needed. Batch: %s\n%s\nStatusbar: %s", ctx.Owner.ScopeLabel, ctx.Owner.Binding.Scope, instruction, request.BatchID, events, status)), nil
+	}, HandoffReports: func(callCtx context.Context, history []plugin.LifecycleHistoryEntry) ([]plugin.RoleDocumentRef, error) {
+		sources := make([]model.ExecutionRef, 0, len(history))
+		for _, event := range history {
+			var execution model.PublicExecution
+			if err := json.Unmarshal(event.Data, &execution); err != nil {
+				return nil, err
+			}
+			if execution.ExecutionID != "" && execution.Status == "completed" {
+				sources = append(sources, model.ExecutionRef{Thread: model.ThreadRef{ThreadID: event.Subject.ID, TypeID: event.Subject.TypeID}, ExecutionID: execution.ExecutionID})
+			}
+		}
+		input, _ := json.Marshal(handoffReferenceInput{Executions: sources})
+		value, err := ctx.Domain.Query(callCtx, "report.handoff-references", input)
+		if err != nil {
+			return nil, err
+		}
+		var refs []plugin.RoleDocumentRef
+		err = json.Unmarshal(value, &refs)
+		return refs, err
 	}, Tools: func(lifetime context.Context) []plugin.ToolBinding {
 		return reportTools(lifetime, ctx.Domain, runner)
 	}})

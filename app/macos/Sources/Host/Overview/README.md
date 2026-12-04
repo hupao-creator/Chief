@@ -278,7 +278,8 @@ On direct admission from full-window loading, the empty status view takes the
 current toss pose and aligns the pan bottom with the sleeping artwork in the
 measured title layout. Throughout the 800 ms entrance the same opaque bowl and
 handle travel together. The rim hides the landing agents as the sleeping faces
-rise behind it. The filters and Dock fade in during travel. The title and z’s
+rise behind it. Core Animation fades the filters, recent Threads panel and Dock
+from the shared admission timestamp through the first 640 ms of travel. The title and z’s
 appear with the sleeping faces and the skillet joins its idle bob.
 Cards, landing,
 onboarding, restored readers, Settings and errors use their own presentations.
@@ -322,7 +323,10 @@ The accessible heading starts at the same left inset as the rows and shares
 their untinted regular Liquid Glass surface and rim. Reduce Transparency and
 Increase Contrast use the solid reading-card face with a neutral border. Each
 row has the owning Harness logo, the Thread title and the relevant relative
-time. The title and time use the same high-contrast ink and differ in size and
+time. Recently completed uses the execution finish time and Recently read uses
+the reading visit time. Both show localized “Just now” (“刚刚”) for the first
+60 seconds, then use the narrow numeric relative time. The title and time use
+the same high-contrast ink and differ in size and
 weight. Hover and press shade only the active row, including its end insets,
 with the bottom row clipped to the panel's rounded edge. Keyboard focus draws
 a neutral inset outline. Activating a row opens the ordinary Agent reader.
@@ -892,7 +896,8 @@ Both invoke the same atomic
 application archive command: hide the report and its persisted associated ordinary
 Threads. UI membership and counts follow the authoritative catalog, not optimistic
 per-card removals. While the member panel remains open, an outgoing card keeps
-its last content and grid seat for a 160ms fade and slight shrink. It immediately
+its last content and grid seat while Core Animation fades its live card and
+scales it to 98% about the center over 160ms. It immediately
 stops accepting input, leaves the accessibility tree and pauses cover playback.
 Other members and Close remain available. Each exit has its own deadline.
 A returning reference resumes in the same mounted card with the current data.
@@ -1034,6 +1039,11 @@ Vim keyboard navigation defaults to off when the desktop profile has no saved va
 
 The enabled keyboard monitor observes route changes in its own view. Showing related sources, opening a reader, and switching Overview filters keep the workspace’s pointer targets active in either Vim mode.
 
-Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. Uppercase H/L select adjacent entries of the top Tag Space strip. K/J select adjacent entries of the left rail. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
+Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. With the composer closed, unmodified h/l select adjacent entries of the top Tag Space strip and k/j select adjacent entries of the left rail. Editable inputs and marked text retain priority. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
+
+In a window and in native full screen, the key workspace owns navigation while its
+standard titlebar, including its separate full-screen host, remains part of that
+workspace. Sheets, modal windows and other visible focusable child windows keep
+input priority.
 
 The shared window monitor and mounted region views live in [ChiefPluginUI](../../Shared/PluginUI/Conversation/NativeVimNavigation.swift). [E2E-VIM-001](../../../../../tools/e2e/README.md#keyboard-navigation) checks the default and Settings surface, then exercises visible numbering, collection return and Super Thread source selection with a saved enabled preference in an isolated product window.

@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 /// The plugin supplies all semantic contents; this view only places/render its cells.
@@ -16,6 +17,8 @@ public struct HarnessThreadCard: View {
     private let state: AnyView?
     private let harnessLogo: AnyView?
     @State private var hovered = false
+    @State private var initialStructure: String
+    @State private var hasHostedExtensions = false
 
     public init(identity: ThreadCardIdentityView, presentation: ThreadCardPresentation,
                 onRespond: ThreadCardInterventionHandler? = nil, onOpen: (() -> Void)? = nil,
@@ -25,6 +28,7 @@ public struct HarnessThreadCard: View {
                 status: ThreadCardStatusProjection? = nil, completedAt: Double? = nil, emoji: String? = nil,
                 providerStatus: AnyView? = nil, state: AnyView? = nil, harnessLogo: AnyView? = nil,
                 onInterventionResponse: ThreadCardInterventionHandler? = nil, onOpenThread: (() -> Void)? = nil) {
+        _initialStructure = State(initialValue: presentation.key)
         self.identity = identity; self.presentation = presentation; self.onRespond = onInterventionResponse ?? onRespond
         self.onOpen = onOpenThread ?? onOpen; self.slots = slots
         self.interventionDetails = interventionDetails; self.interventionActionLabel = interventionActionLabel
@@ -55,16 +59,23 @@ public struct HarnessThreadCard: View {
                             .offset(x: CGFloat(slot.col) * (cell.width + 16), y: CGFloat(slot.row) * (cell.height + 16))
                     }
                 case .standard(_, _, let placements, _):
-                    ForEach(placements, id: \.kind) { placement in
-                        if let item = extensionProjection(placement.kind) {
-                            extensionContent(item, placement: placement)
+                    if !placements.isEmpty || hasHostedExtensions {
+                        ThreadCardExtensionPlanes(initialStructure: initialStructure, structure: presentation.key, cells: placements.compactMap { placement in
+                            guard let item = extensionProjection(placement.kind) else { return nil }
+                            let frame = CGRect(x: CGFloat(placement.col) * (cell.width + 16),
+                                               y: CGFloat(placement.row) * (cell.height + 16),
+                                               width: span(placement.selectedSize.cols, cell.width),
+                                               height: span(placement.selectedSize.rows, cell.height))
+                            let content = extensionContent(item, placement: placement)
                                 .padding(.horizontal, 18).padding(.vertical, 16)
-                                .frame(width: span(placement.selectedSize.cols, cell.width),
-                                       height: span(placement.selectedSize.rows, cell.height), alignment: .topLeading)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                 .clipped()
-                                .offset(x: CGFloat(placement.col) * (cell.width + 16), y: CGFloat(placement.row) * (cell.height + 16))
-                                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: placement.col > 0 ? -16 : 0, y: placement.row > 0 ? -16 : 0)), removal: .opacity))
-                        }
+                            return .init(kind: placement.kind, frame: frame,
+                                         insertion: CGPoint(x: placement.col > 0 ? -16 : 0, y: placement.row > 0 ? -16 : 0),
+                                         content: AnyView(content))
+                        })
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .onAppear { hasHostedExtensions = true }
                     }
                 }
             }
@@ -216,65 +227,71 @@ private struct CardTitleSwap: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.threadCardAnimationVisibility) private var visibility
     @State private var displayed: String
-    @State private var phase = 0
-    @State private var visualIdentity = UUID()
-    @State private var transition = CardTitleTransition()
-    init(text: String) { self.text = text; _displayed = State(initialValue: text) }
+    @State private var pending: String
+    @State private var exchange: Exchange?
+
+    private struct Exchange {
+        let start = CACurrentMediaTime()
+        let previous: String
+        var incoming: String
+    }
+    private struct Input: Equatable { let text: String; let animates: Bool }
+
+    init(text: String) {
+        self.text = text
+        _displayed = State(initialValue: text)
+        _pending = State(initialValue: text)
+    }
+
+    private func ink(_ value: String) -> some View {
+        Text(value).cardFont(size: 15, weight: 620)
+            .foregroundStyle(NativePalette.overview.ink.swiftUI)
+            .lineLimit(1, reservesSpace: true).truncationMode(.tail)
+    }
+
     var body: some View {
-        Text(displayed).cardFont(size: 15, weight: 620).offset(y: phase == 1 ? -4 : phase == 2 ? 4 : 0)
-            .blur(radius: phase == 0 ? 0 : 2).opacity(phase == 0 ? 1 : 0)
-            .id(visualIdentity).transition(.identity)
-            .onChange(of: Input(text: text, animates: scenePhase != .background
-                && (visibility?.isVisible ?? true)), initial: true) { _, input in
-                transition.latest = input.text
-                guard input.animates else { settle(); return }
-                guard transition.task == nil, displayed != transition.latest else { return }
-                let owner = UUID()
-                transition.owner = owner
-                // One owner finishes its current beat. Streaming title changes
-                // replace the pending value instead of cancelling the 150ms wait.
-                transition.task = Task { @MainActor in
-                    while transition.owner == owner && displayed != transition.latest {
-                        withAnimation(.easeInOut(duration: 0.15)) { phase = 1 }
-                        do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-                        guard !Task.isCancelled, transition.owner == owner else { return }
-                        displayed = transition.latest; phase = 2
-                        do { try await Task.sleep(for: .seconds(NativeFrameRate.interval)) } catch { return }
-                        guard !Task.isCancelled, transition.owner == owner else { return }
-                        withAnimation(.easeInOut(duration: 0.15)) { phase = 0 }
-                        do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-                        guard !Task.isCancelled, transition.owner == owner else { return }
-                    }
-                    guard transition.owner == owner else { return }
-                    phase = 0
-                    transition.task = nil
+        ZStack(alignment: .leading) {
+            ink(displayed)
+            if let exchange { ink(exchange.incoming).hidden() }
+        }
+            .opacity(exchange == nil ? 1 : 0)
+            .overlay(alignment: .topLeading) {
+                if let exchange {
+                    ThreadCardInkExchange(effect: .title, start: exchange.start,
+                                          previous: ink(exchange.previous), incoming: ink(exchange.incoming))
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            .onDisappear { settle() }
+            .onChange(of: Input(text: text, animates: scenePhase != .background
+                && (visibility?.isVisible ?? true)), initial: true) { _, input in
+                pending = input.text
+                if !input.animates {
+                    exchange = nil
+                    displayed = input.text
+                } else if var active = exchange {
+                    // The outgoing beat accepts the newest title without resetting its clock.
+                    if CACurrentMediaTime() < active.start + 0.15, active.incoming != input.text {
+                        active.incoming = input.text
+                        exchange = active
+                    }
+                } else if displayed != input.text {
+                    exchange = Exchange(previous: displayed, incoming: input.text)
+                }
+            }
+            .task(id: exchange?.start) {
+                guard let exchange else { return }
+                let end = exchange.start + 0.3 + NativeFrameRate.interval
+                do { try await Task.sleep(for: .seconds(max(0, end - CACurrentMediaTime()))) }
+                catch { return }
+                guard let active = self.exchange, active.start == exchange.start else { return }
+                displayed = active.incoming
+                self.exchange = pending != active.incoming ? Exchange(previous: active.incoming, incoming: pending) : nil
+            }
+            .onDisappear {
+                displayed = pending
+                exchange = nil
+            }
     }
-
-    private func settle() {
-        let retiresAnimation = transition.task != nil || phase != 0
-        transition.owner = UUID()
-        transition.task?.cancel(); transition.task = nil
-        var transaction = Transaction(animation: nil); transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            displayed = transition.latest; phase = 0
-            // During fade-in the model phase is already zero. Retire only the
-            // stateless animated leaf so cancelling also clears its in-flight
-            // presentation, without remounting this owner or the card.
-            if retiresAnimation { visualIdentity = UUID() }
-        }
-    }
-
-    private struct Input: Equatable { let text: String; let animates: Bool }
-}
-
-/// Pending input and task ownership do not participate in SwiftUI observation.
-@MainActor private final class CardTitleTransition {
-    var latest = ""
-    var owner = UUID()
-    var task: Task<Void, Never>?
 }
 
 public struct ThreadCardLatestTool: View {

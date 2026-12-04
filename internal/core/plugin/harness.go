@@ -171,7 +171,11 @@ type SendRequest struct {
 	// New executions admit before native dispatch; follow-ups may wait for native
 	// acceptance so a rejected steer does not acknowledge delivery. Stream updates
 	// for older input do not admit a send.
-	Admitted       func() error
+	Admitted func() error
+	// Handoff belongs only to this input's user-content channel. The original
+	// Input remains the source for retention, metadata, tools and permissions.
+	Handoff        *RoleHandoff
+	Delivery       *InputDelivery
 	ExecutionID    string
 	Input          model.AgentInput
 	ContextEntries []ContextEntry
@@ -323,6 +327,9 @@ type UpdateSettingsRequest struct {
 	Cwd        string
 }
 type SettingsPresentationRequest struct {
+	// Supplied for ordinary thread editors with a model allowlist. Includes
+	// their current selector so unrelated settings remain editable.
+	ModelVisible func(provider, modelID string) bool
 	// The provider can attach advisory model references from this same observation.
 	ModelReferences  func(json.RawMessage)
 	ExecutionProfile bool // Chief or background-role execution settings, including independent previews

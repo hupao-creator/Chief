@@ -132,23 +132,27 @@ func (c backgroundCapability) Resolve(ctx context.Context, sessionKey string) (p
 	if len(merged) == 0 {
 		return plugin.ResolvedBackgroundConfiguration{}, errors.New("background execution profile is not captured")
 	}
+	merged, err = automaticPermissionProfile(h, merged)
+	if err != nil {
+		return plugin.ResolvedBackgroundConfiguration{}, err
+	}
 	defaults, err := h.Settings().DefaultThread(merged)
 	if err != nil {
 		return plugin.ResolvedBackgroundConfiguration{}, err
 	}
-	request := plugin.ResolveSettingsRequest{Merged: defaults, Cwd: cwd}
+	var previous *model.SessionRecord
+	var previousIdentity string
 	if existing != nil && existing.Record.HarnessID == harnessID && existing.Record.Cwd == cwd {
-		request.Existing = model.CloneRaw(existing.Record.Settings)
-		request.SessionState = model.CloneRaw(existing.Record.SessionState)
+		previous, previousIdentity = &existing.Record, existing.NativeIdentity
 	}
-	threadSettings, err := h.Settings().ResolveThread(ctx, request)
+	threadSettings, identity, err := plugin.ResolveRoleSettings(ctx, h, cwd, defaults, previous, previousIdentity)
 	if err != nil {
 		return plugin.ResolvedBackgroundConfiguration{}, err
 	}
 	if err = ctx.Err(); err != nil {
 		return plugin.ResolvedBackgroundConfiguration{}, err
 	}
-	result := plugin.ResolvedBackgroundConfiguration{SessionKey: sessionKey, SettingsRevision: revision, HarnessID: harnessID, Cwd: cwd, ThreadSettings: threadSettings, ConfigurationKey: backgroundConfigurationKey(harnessID, cwd, merged)}
+	result := plugin.ResolvedBackgroundConfiguration{SessionKey: sessionKey, SettingsRevision: revision, HarnessID: harnessID, Cwd: cwd, NativeIdentity: identity, ThreadSettings: threadSettings, ConfigurationKey: backgroundConfigurationKey(harnessID, cwd, merged, identity)}
 	if existing != nil {
 		result.SessionRevision = &existing.Record.Revision
 	}
@@ -177,8 +181,12 @@ func (c backgroundCapability) effectiveSettings(settings model.Settings) (map[st
 	}
 	return nil, "", fmt.Errorf("unknown background settings: %s", c.settingsID)
 }
-func backgroundConfigurationKey(harnessID, cwd string, settings json.RawMessage) string {
-	raw, _ := json.Marshal([]any{harnessID, cwd, settings})
+func backgroundConfigurationKey(harnessID, cwd string, settings json.RawMessage, identity string) string {
+	fields := []any{harnessID, cwd, settings}
+	if identity != "" {
+		fields = append(fields, identity)
+	}
+	raw, _ := json.Marshal(fields)
 	hash := sha256.Sum256(raw)
 	return hex.EncodeToString(hash[:])
 }
@@ -247,12 +255,26 @@ func (c backgroundCapability) Read(sessionKey string) (*plugin.PrivateSessionSna
 		return nil, err
 	}
 	var snapshot plugin.PrivateSessionSnapshot
-	ok, err := c.runtime.config.Store.Snapshot().Get(privateSessionKey(c.owner, sessionKey), &snapshot)
+	snap := c.runtime.config.Store.Snapshot()
+	ok, err := snap.Get(privateSessionKey(c.owner, sessionKey), &snapshot)
 	if err != nil || !ok {
 		return nil, err
 	}
 	if snapshot.Ref.Owner != c.owner {
 		return nil, errors.New("private session owner mismatch")
+	}
+	if c.owner.PluginID == "report" && sessionKey == "primary" {
+		var state roleContinuity
+		if _, err = snap.Get(roleHistoryKey(snapshot.Record.ID), &state); err != nil {
+			return nil, err
+		}
+		snapshot.HandoffPending = state.Status == "pending"
+		if state.Status == "uncertain" {
+			snapshot.UnconfirmedBatch = state.BatchID
+		}
+		if snapshot.HandoffPending {
+			snapshot.DeliveredEventIDs = state.Evidence
+		}
 	}
 	execution := snapshot.Record.Observation.LatestExecution
 	harness := c.runtime.config.Harnesses[snapshot.Record.HarnessID]
@@ -336,8 +358,11 @@ func (c backgroundCapability) Configure(ctx context.Context, request plugin.Conf
 			return nil, err
 		}
 		harness := c.runtime.config.Harnesses[configuration.HarnessID]
-		profile := harnesses[configuration.HarnessID]
-		if harness == nil || !harness.Descriptor().SupportsRole(executionRole(c.settingsID)) || c.runtime.config.DisabledHarnesses[configuration.HarnessID] != "" || len(profile) == 0 || configuration.Cwd != expectedCwd || configuration.ConfigurationKey != backgroundConfigurationKey(configuration.HarnessID, expectedCwd, profile) {
+		profile, err := automaticPermissionProfile(harness, harnesses[configuration.HarnessID])
+		if err != nil {
+			return nil, err
+		}
+		if harness == nil || !harness.Descriptor().SupportsRole(executionRole(c.settingsID)) || c.runtime.config.DisabledHarnesses[configuration.HarnessID] != "" || len(profile) == 0 || configuration.Cwd != expectedCwd || configuration.ConfigurationKey != backgroundConfigurationKey(configuration.HarnessID, expectedCwd, profile, configuration.NativeIdentity) {
 			return nil, errors.New("stale or unregistered background configuration")
 		}
 		var current plugin.PrivateSessionSnapshot
@@ -369,6 +394,14 @@ func (c backgroundCapability) Configure(ctx context.Context, request plugin.Conf
 	if err != nil {
 		return plugin.PrivateSessionSnapshot{}, err
 	}
+	h := c.runtime.config.Harnesses[configuration.HarnessID]
+	identity, err := plugin.NativeRoleIdentity(ctx, h, expectedCwd, configuration.ThreadSettings)
+	if err != nil {
+		return plugin.PrivateSessionSnapshot{}, err
+	}
+	if identity != configuration.NativeIdentity {
+		return plugin.PrivateSessionSnapshot{}, model.NewError("BACKGROUND_CONFIGURATION_CHANGED", "native account or storage changed during configuration")
+	}
 	if current != nil && current.ConfigurationKey == configuration.ConfigurationKey {
 		return *current, nil
 	}
@@ -398,12 +431,31 @@ func (c backgroundCapability) Configure(ctx context.Context, request plugin.Conf
 			record.Revision = current.Record.Revision + 1
 			record.CreatedAt = current.Record.CreatedAt
 			record.UpdatedAt = max(now, current.Record.UpdatedAt)
-			if current.Record.HarnessID == record.HarnessID && current.Record.Cwd == record.Cwd {
+			if current.Record.HarnessID == record.HarnessID && current.Record.Cwd == record.Cwd && current.NativeIdentity == configuration.NativeIdentity {
 				record.SessionState = current.Record.SessionState
 				record.Observation = current.Record.Observation
 			}
 		}
-		configured = plugin.PrivateSessionSnapshot{Ref: plugin.PrivateSessionRef{Owner: c.owner, SessionKey: request.SessionKey, SessionID: id}, ConfigurationKey: configuration.ConfigurationKey, Record: record}
+		configured = plugin.PrivateSessionSnapshot{Ref: plugin.PrivateSessionRef{Owner: c.owner, SessionKey: request.SessionKey, SessionID: id}, NativeIdentity: configuration.NativeIdentity, ConfigurationKey: configuration.ConfigurationKey, Record: record}
+		if c.owner.PluginID == "report" && request.SessionKey == "primary" {
+			var state roleContinuity
+			if _, err := tx.Get(roleHistoryKey(id), &state); err != nil {
+				return err
+			}
+			if state.Generation == "" {
+				state.Generation = id
+			}
+			if current != nil && (current.Record.HarnessID != record.HarnessID || current.Record.Cwd != record.Cwd || current.NativeIdentity != configuration.NativeIdentity) {
+				generation, err := newID()
+				if err != nil {
+					return err
+				}
+				state.Generation, state.Status, state.Attempt, state.BatchID = generation, "pending", "", ""
+			}
+			if err := tx.Put(roleHistoryKey(id), state); err != nil {
+				return err
+			}
+		}
 		if err := tx.Put(key, configured); err != nil {
 			return err
 		}
@@ -455,6 +507,33 @@ func (c backgroundCapability) Open(ctx context.Context, request plugin.OpenSessi
 	if err := requireBackgroundExecution(c.runtime.config.Store.Snapshot(), c.settingsID); err != nil {
 		return nil, err
 	}
+	// Recovery can reopen an admitted batch without resolving a fresh profile.
+	// Apply the permission policy before native Open reads the retained record.
+	harness, err := c.runtime.harness(snapshot.Record.HarnessID)
+	if err != nil {
+		return nil, err
+	}
+	if permissions, ok := harness.Settings().(plugin.AutomaticPermissionSettings); ok {
+		raw := snapshot.Record.Settings
+		settings, err := model.DecodeObject(raw)
+		if err != nil {
+			return nil, err
+		}
+		permissions.ApplyAutomaticPermissions(settings)
+		normalized, err := json.Marshal(settings)
+		if err != nil {
+			return nil, err
+		}
+		if !sameExecutionProfile(raw, normalized) {
+			if err := c.runtime.updateSessionThread(ctx, snapshot.Record.ID, func(thread *model.ThreadRecord) error {
+				thread.Settings = normalized
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+			snapshot.Record.Settings = normalized
+		}
+	}
 	thread := model.ThreadRecord{SessionRecord: snapshot.Record, Tags: []string{}, TagEmojis: map[string]string{}}
 	owner, err := c.runtime.openThreadWithAdmission(ctx, thread, &request.Injection, func(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
@@ -476,6 +555,9 @@ type privateHandle struct {
 
 func (h *privateHandle) Ref() plugin.PrivateSessionRef { return h.ref }
 func (h *privateHandle) Observation() model.PublicObservation {
+	if h.owner.active() != nil {
+		return model.PublicObservation{}
+	}
 	snapshot, err := h.cap.Read(h.ref.SessionKey)
 	if err != nil || snapshot == nil || snapshot.Ref.SessionID != h.ref.SessionID {
 		return model.PublicObservation{}
@@ -514,6 +596,32 @@ func (h *privateHandle) Send(ctx context.Context, input model.AgentInput, entrie
 	}
 	if snapshot == nil || snapshot.Ref.SessionID != h.ref.SessionID {
 		return SendResult{}, errors.New("private session replaced")
+	}
+	if batch, ok := plugin.BackgroundBatchFrom(ctx); ok && h.cap.owner.PluginID == "report" && h.ref.SessionKey == "primary" {
+		if batch.ConsumerID != h.cap.owner.AgentID+".events" || h.cap.owner.Binding.Kind != plugin.DirectoryScopeKind || len(batch.EventIDs) == 0 {
+			return SendResult{}, errors.New("invalid Report delivery owner")
+		}
+		events, err := reportEvents(r.config.Store.Snapshot(), h.cap.owner.Binding.Scope, batch.EventIDs)
+		if err != nil {
+			return SendResult{}, err
+		}
+		if len(events) != len(batch.EventIDs) {
+			return SendResult{}, errors.New("Report delivery outside this event scope")
+		}
+		// An Alpha slot may resume a bound batch without going through Configure.
+		// Start collecting receipts only for newly confirmed inputs.
+		key := roleHistoryKey(h.ref.SessionID)
+		if !r.config.Store.Snapshot().Has(key) {
+			if _, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
+				if tx.Has(key) {
+					return nil
+				}
+				return tx.Put(key, roleContinuity{Generation: h.ref.SessionID})
+			}); err != nil {
+				return SendResult{}, err
+			}
+		}
+		ctx = context.WithValue(ctx, reportBatchKey{}, reportBatch{batch, h.cap.owner.Binding.Scope})
 	}
 	return r.sendLockedAdmitted(ctx, h.ref.SessionID, input, nil, entries, onAdmitted)
 }

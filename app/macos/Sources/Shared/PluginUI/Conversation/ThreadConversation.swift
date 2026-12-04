@@ -470,7 +470,7 @@ public struct ThreadConversation: View {
         GeometryReader { _ in
             NativeReadingPageStack(open: readingPage, identity: readingIdentity, motion: pageMotion,
                                    axis: .vertical,
-                                   direction: pageDirection,
+                                   direction: pageDirection, historyPageID: selectedPage?.id,
                                    onClose: finishClosingHistory) {
                 if hasMountedCurrentDocument || !readingPage || !entryRoute {
                     HarnessMessageTimeline(timelineKey: threadId, edgeHeadingVisit: edgeHeadingVisit,
@@ -922,9 +922,7 @@ private enum NativeReadingCancellation {
             if (current as? NativeSettingsEscapeCancelling)?.cancelSettingsPresentation() == true { return .handled }
             responder = current.nextResponder
         }
-        // A window-sharing indicator may be visible during reading. Only a
-        // child that can take keyboard focus owns cancellation here.
-        return (window.childWindows ?? []).contains { $0.isVisible && $0.canBecomeKey } ? .native : .reading
+        return window.hasInputOwningChild ? .native : .reading
     }
 }
 

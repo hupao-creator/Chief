@@ -87,7 +87,7 @@ python3 tools/e2e/agy/run.py --runtime .build/go/chief-runtime
 
 To also exercise the production macOS Settings and reader, build `xcrun swift build --package-path app/macos --product Chief` and append `--desktop app/macos/.build/debug/Chief` to the Python command in a graphical session. The runner opens that executable with the disposable profile and holds the shared host and desktop verification leases. With Screen Recording access, append `--capture COLLECTOR DIRECTORY` to save the three Settings pages, the Overview card and the Thread reader with the native benchmark collector.
 
-A separate runtime with a controlled PATH first checks a missing executable, another ACP identity and an old Antigravity version. The coordinator then receives the published Antigravity model choices through `moku:submit` and calls the injected `create_thread` tool with a non-default native model. The replay checks its receipt, the exact task reply and a same-session recall. After a Runtime restart it reads both turns by execution ID, resumes the native session, approves one temporary marker file and denies another. Stop interrupts an in-flight prompt. An injected provider error must settle as failed. The coordinator must receive terminal notifications for the completed, stopped and failed executions. The replay rejects explicit AGY role settings and execution catalog requests through the public API. Between restarts it seeds obsolete Chief, Tag and retained Super Thread preferences and a stale Antigravity sign-in method in the stopped disposable store. Reopening must preserve eligible profiles, role switches, AGY defaults, the selected target and the existing conversation. With the desktop option, the mounted Chief Host row, dispatch row and both independent role pickers must match the declared roles of installed agents. The replay enables Antigravity in the dispatch row and waits for the saved selection before submitting. After restart the reader must show a mounted, ready turn with visible rows. Output identifies the source revision, dirty state, executables' SHA-256, CLI version and model. Real Google account access, physical Settings/approval gestures and visual layout have separate verification boundaries. [Adapter contract](../../internal/plugins/harness/agy/README.md)
+A separate runtime with a controlled PATH first checks a missing executable, another ACP identity and an old Antigravity version. The coordinator then receives the published Antigravity model choices through `moku:submit` and calls the injected `create_thread` tool with a non-default native model. The replay checks its receipt, the exact task reply and a same-session recall. After a Runtime restart it reads both turns by execution ID, resumes the native session, approves one temporary marker file and denies another. Stop interrupts an in-flight prompt. An injected provider error must settle as failed. The coordinator must receive terminal notifications for the completed, stopped and failed executions. The replay rejects explicit AGY role settings and execution catalog requests through the public API. Between restarts it seeds obsolete Chief, Tag and retained Super Thread preferences and a stale Antigravity sign-in method in the stopped disposable store. Reopening must preserve eligible profiles, the Super Thread switch, AGY defaults, the selected target and the existing conversation. Tag Agent must be enabled. With the desktop option, the mounted Chief Host row, dispatch row and both independent role pickers must match the declared roles of installed agents. The replay enables Antigravity in the dispatch row and waits for the saved selection before submitting. After restart the reader must show a mounted, ready turn with visible rows. Output identifies the source revision, dirty state, executables' SHA-256, CLI version and model. Real Google account access, physical Settings/approval gestures and visual layout have separate verification boundaries. [Adapter contract](../../internal/plugins/harness/agy/README.md)
 
 ## Antigravity account usage
 
@@ -124,6 +124,63 @@ uv run --script tools/e2e/global-voice/native.py --exercise
 
 The [local hardware replay](global-voice/native.py) runs the production media code with a loopback WebRTC peer. It observes CoreAudio input and output for the probe PID, sender RTP, decoded remote audio while muted, restoration, disconnect and release. With `--acoustic-loopback`, concurrent room and uplink measurements check local speaker leakage. Adding `--require-input-signal` uses an independent 2100 Hz source to check that near-end audio survives the same playback windows. The default invocation checks existing permissions without starting audio. `--exercise` needs a previously authorized launch host and live audio devices. These hardware and window checks share the desktop lock. The [fixture interaction replay](../../demos/global-voice-mode/README.md) separately covers drag cancellation, navigation, resizing, text ownership and glass geometry. [Native audio contract](../../app/macos/Sources/Voice/README.md)
 
+## Background role settings and execution
+
+Build the Runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh` and run:
+
+```sh
+python3 tools/e2e/background_roles.py --runtime .build/e2e/chief-runtime \
+  --output output/e2e/background-roles
+```
+
+The replay seeds a stopped disposable SQLite profile with disabled Tag settings
+and an old Tag plugin preference, manual permission choices in both roles and
+an ordinary Codex profile. Reopen the same profile and classify a task through
+the normal accepted-input flow. Check the saved modes for Codex, Claude,
+OpenCode and Pi. Require completed Tag and Super Thread Codex runs under the
+applied automatic policy after startup and after a public save that resubmits
+legacy fields and reverses the roles' profile sources. The second run also
+reopens private session records seeded with legacy manual permissions. The ordinary task uses
+its own permission profile. Receipts include artifact identity, the public
+settings calls, completed private execution settings and cleanup. This replay
+uses a real Codex CLI with a deterministic loopback model. Other Harnesses
+are covered at the persisted-profile boundary. Mounted controls are exercised
+by E2E-SETTINGS-002.
+[Runtime contract](../../internal/core/runtime/README.md#background-execution-permissions)
+
+## Role handoff on the native model wire
+
+Build the Runtime from the checkout under test. On macOS with Codex, Pi,
+OpenCode and Claude Code on PATH, run the headless replay with a new output directory.
+
+```sh
+mkdir -p .build/e2e
+./scripts/go.sh build -o .build/e2e/chief-runtime ./cmd/chief-runtime
+python3 tools/e2e/role-handoff/run.py --runtime .build/e2e/chief-runtime \
+  --output output/e2e/role-handoff
+```
+
+The replay takes the shared performance lease and starts a disposable SQLite
+profile. It submits a different message for each step of Codex → Pi →
+OpenCode → Claude → Codex, including provider switches inside the same Pi
+and OpenCode homes. The second provider has its own loopback endpoint and uses
+the same model name. The replay then changes only the Codex model and submits
+another request after restarting the disposable Runtime with another Codex home.
+It also rotates the isolated provider's custom credential in that home.
+The model edit reuses the owner and supplies just the new user request to the
+current turn. The different home gets a fresh owner and bounded history. The four
+installed CLIs connect to deterministic loopback model endpoints with synthetic
+credentials. Each endpoint checks that previous messages occur once in user
+content and that instruction and tool channels contain none of the markers.
+The replay also reads the target owner's durable delivery receipt.
+`result.json` records the source and binary identities, CLI versions, owners,
+executions and observed marker counts. The isolated Runtime log is saved beside it.
+
+This replay exercises Chief through the public command interface. The scoped
+Runtime properties cover Tag, Report, delivery faults, restart and history
+clearing. Live provider inference and the macOS interface have separate
+verification boundaries. [Input contract](../../internal/core/plugin/README.md#role-history-on-a-native-input) · [Property map](../verification/pbt/README.md#contract-map)
+
 ## Claude thread permission selection
 
 For a live headless replay, use a signed-in Pi coordinator and Claude Code on
@@ -145,7 +202,7 @@ settings = state["settings"]
 settings["moku"]["hostHarnessPreference"] = "pi"
 settings["moku"]["targetHarnessIds"] = ["claude"]
 for entry in settings["pluginSettings"]:
-    if entry["id"] in ("report.settings", "tag.settings"):
+    if entry["id"] == "report.settings":
         entry["value"]["enabled"] = False
 settings.setdefault("pluginEnabled", {})["context:artificial-analysis"] = False
 result = runtime.invoke("app:update-settings", [{
@@ -229,7 +286,7 @@ The replay first checks the manifest preview, the turn projection with deferred 
 
 A nonactivating panel mounts the ordinary Agent workspace with an isolated content store and live subscriptions. The replay checks native Markdown order, turn state, work controls, group counts and metadata during execution, settlement, permission requests, success and failure. It records paragraph geometry and fonts, unfolds the work summary, then closes and remounts the reader. On remount, Codex, Claude and Pi read the saved completed turn. OpenCode reads the turn after the adapter reconciles its message history. All four readers must show the completed reply with the work summary collapsed. The Codex case separates catalog and scoped completion updates and locates an earlier reply by its message link.
 
-The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. These frames check whether the sweep appears at the right time. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
+The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. The same caption crops check for blue Codex pixels during the sweep and neutral ink after it stops. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
 
 ### Live reader bottom follow
 
@@ -327,7 +384,8 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu activation, eye placement and the click target require native window observation. |
 | `E2E-READ-001` | Open the prepared Agent from Overview; observe its ready, nonempty mounted turn; deliver an external follow-up; observe its mounted successor; activate the first history entry; Back returns to the successor; Overview closes the reader | Fresh profile, real Codex directory, settled source reply; `creation.json`, scoped content, `ui-initial/current/history/return/overview.json`, `ui-events.jsonl` | Navigation callbacks, content acquisition and mounted turn identity; HTTP follow-up input, not composer submission. Semantic readiness is not proof of exact rendered pixels or text layout |
 | `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
-| `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The Library and Studio fixtures contain eight and four tagged reports respectively. Each cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
+| `E2E-SETTINGS-002` | Open Task Orchestration, add a Codex role, restrict the allowed models to one published selection, choose its thinking option, and close Settings. Reopen to inspect the purpose-based title, edit the purpose under the same role ID, then remove the role and disable the restriction. Open each Codex background role and check its advanced fields. | A connected native Codex catalog in the isolated profile. `orchestration-{edited,saved,reopened,cleared}.json`, `background-role-controls.json`, mounted control receipts and public settings revisions. | Uses real Settings controls and persistence. Runtime properties cover actual role dispatch. The scripted peer supplies deterministic work to prepare the workspace. |
+| `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The public catalog must show the generated titles of all fourteen tasks before Tag starts. Library has eight tagged reports and Studio has four. Each report cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
 | `E2E-COMPOSER-001` | Type a follow-up and activate the actual Send button; observe accepted draft clearing and completed output; send a held task, observe Stop in the empty action seat, activate it and observe interruption and an editable empty composer without navigating away | Exclusive desktop, accessible isolated bundle, external operator; `operator-send/stop.json` AX observations, exact persisted prompts, `composer-send-content/oracle/ui.json`, `composer-running/stopped/stop-content/stop-ui.json` | Operator-assisted OS input, not unattended CI; current ordinary Thread text input and cancellation only, not pause/resume, historical forks, IME or uncertain receipt recovery |
 
 The [shared-profile Overview replay](overview_shared_reading.py) runs independently
@@ -506,11 +564,10 @@ applies to the separate configuration editor on both pages.
 
 In a fresh profile with ready Codex and Pi catalogs, open **Configure separately**
 on the Tag and Super Thread Agent pages. Select Codex and capture the form with
-**Advanced options** collapsed and expanded. Compare the vertical distance
-between the Model and Reasoning effort popups with that between Service tier and
-Permission mode. With equally sized rows, those distances should match.
-Collapse and reopen the disclosure to check that it reserves no space for hidden
-fields and that the previously selected values reappear. Switch to Pi and check
+**Advanced options** collapsed and expanded. Check that expanding reveals
+Service tier and keeps the Model and Reasoning effort rows in place. Collapse
+and reopen the disclosure to check that it reserves no space for hidden fields
+and that the previously selected service tier reappears. Switch to Pi and check
 that no empty disclosure or advanced rows remain. Return to Codex and confirm
 the disclosure starts collapsed and the basic fields keep their spacing.
 
@@ -635,8 +692,8 @@ owns resolution, profile compatibility and window appearance.
    that the next command publishes after the obstruction is removed. See the
    [profile publication contract](../../app/macos/Sources/Core/README.md).
 3. Open Settings from loaded Overview and confirm Chief Agent is selected and the
-   English tabs read Chief Agent, Auto-Categorization, Super Thread and General, in order.
-   In Chinese, check Chief Agent, 自动归类, 超级线程 and 通用. At normal and narrow widths,
+   English tabs read Chief Agent, Task Orchestration, Auto-Categorization, Super Thread and General, in order.
+   In Chinese, check Chief Agent, 任务编排, 自动归类, 超级线程 and 通用. At normal and narrow widths,
    select each tab and check its content and selection indicator. On Chief Agent,
    choose an available model under Chief Model (Chief 模型 in Chinese). Check the
    selected value after switching away and back. Close Settings from another
@@ -649,8 +706,9 @@ owns resolution, profile compatibility and window appearance.
    step, select Pi Agent and OpenCode in turn and check that each mark is
    legible against the black character. With Follow System selected, Settings should follow the Mac on the active tab. In General, select Light and Dark and check that the same panel and its header eyes change immediately. Restore Follow System. Reopen Settings using the Overview gear or the Settings menu item and check the form labels and background. Open the
    Chief Model menu and choose an available model. Under Auto-Categorization,
-   switch between Agent off and Configure separately. Check that the selected
-   mode and visible fields match, then close Settings and inspect Overview.
+   switch between Use Chief and Configure separately. Check that Agent off
+   appears only under Super Thread. Verify the role forms omit permission
+   selection, then close Settings and inspect Overview.
 5. With an installed, enabled agent, compare the Chief map and the Tag and
    Super Thread animation backdrops in both appearances. Capture the animations
    during playback and after switching away and back. At the full Settings
@@ -700,6 +758,11 @@ check. Follow the [Overview presentation contract](../../app/macos/Sources/Host/
    its result. Close it and check the first Recently read row as it appears.
    Repeat with Reduce Motion and compare the row face and rim with the settled
    empty state.
+5. With the list visible, check a completion in Running and a reading visit
+   in Unread at 59 and 60 seconds of age. At 59 seconds the row shows
+   **Just now** in English and **刚刚** in Chinese. At 60 seconds it switches
+   to the narrow numeric relative time. Record the source timestamp alongside
+   each observation.
 
 Record the revision, fixture or profile, effective appearance, background,
 accessibility settings, input route, frames and contrast samples. A static
@@ -712,9 +775,12 @@ desktop with a known, shareable static picture in a custom local folder, open
 Overview on that display. In a fresh profile verify the solid full-screen background and both General switches off. Exit full screen and enable Full-screen wallpaper in General.
 Compare the windowed material with native full screen after entry settles.
 Check the picture’s landmarks, original colors, crop and letterbox color in exposed canvas
-and check filter and empty-state text in both appearances. Open a reader and
-Settings, then return to Overview and check that the same picture reappears.
-Exit full screen and check that the windowed material returns.
+and check filter and empty-state text in both appearances. Open an Agent card, close it,
+then open a different Thread and a Super Thread. Check the same landmarks in
+exposed margins during opening, reading and closing. Check that text and controls
+remain readable on the panel. Open Settings from Overview and check that the
+picture returns on dismissal. Repeat the reader visits with the switch off to check
+the solid full-screen margins, and in a regular window to check the window material.
 
 On a disposable desktop, change its picture during the session. Check that
 Overview keeps the original until the next entry. With two distinct desktop
@@ -814,7 +880,7 @@ an isolated connected workspace. `E2E-SETTINGS-001` exercises preset persistence
 
 ### Chief Talk execution links
 
-In an isolated workspace, send a Talk message with links to two different runs. Click one execution capsule in the compact bar. Check that the reader starts at the cited run’s heading, including when the task has since run again. Close the reader and right-click Chief Bar. Click the other link in the saved message and check its run independently. Repeat from another tag and from a Super Thread whose related card cites a different execution. After a fresh notification hides at one minute, follow the link from conversation history again. An invalid URL stays readable. A deleted Thread shows an unavailable notice. A missing run in an existing Thread opens the unavailable historical page.
+In an isolated workspace, send a Talk message with links to two different runs. Click one execution capsule in the compact bar. Check that the reader starts at the cited run’s heading, including when the task has since run again. Close the reader and right-click Chief Bar. Click the other link in the saved message and check its run independently. Repeat from another tag and from a Super Thread whose related card cites a different execution. After a fresh notification hides after 30 seconds, follow the link from conversation history again. An invalid URL stays readable. A deleted Thread shows an unavailable notice. A missing run in an existing Thread opens the unavailable historical page.
 
 The [mounted two-surface replay](../../demos/moku-landing/README.md#talk-execution-links) uses window-addressed mouse events, an isolated catalog and cached execution content. It checks full visibility for a short multiline reply and the scroll-to-link path for a saved report above the current submission limit. The [live conversation replay](../../demos/moku-landing/verify_conversation.py) clicks Send in the native window and compares the visible messages with the public Runtime page before and after restart. The loopback provider starts a task so the replay can check that its receipt appears only in the Runtime page. Its `--failure-resend` scenario clicks Resend in both the compact Bar and history, checks the saved request and reply, reopens the profile, and attempts to reuse each consumed failure.
 
@@ -912,6 +978,12 @@ same timeline fixture using its standard document padding. The heading starts
 20pt lower in the same viewport. Scroll beyond the added padding and back to
 the start. The padding travels with the document, and the Back button and
 left-hand Report stay in place throughout.
+
+The [related-list fixture replay](../../demos/execution-overscroll/README.md#super-thread-关联执行回放)
+also opens a long execution from the mounted list and scrolls to rest at the
+bottom. It measures 34pt of document clearance below the final row, within 1pt,
+and captures the window at rest. The short execution must fit without vertical
+scroll travel and still support the edge gesture.
 
 To check the [Dock return](../../design/composer.md#geometry-and-surfaces), type a
 draft beneath the selected execution. Record the window while clicking the
@@ -1058,7 +1130,10 @@ captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.
 The Agent replay also captures both edges at 480 points wide with a long title before and after arming.
 The Super Thread replay opens a related card and pages backward and forward within
-its Thread in single-card and multi-card reports. At the history boundary it skips a deleted source,
+its Thread in single-card and multi-card reports. Consecutive round trips in the
+single-card report check that each outgoing reader keeps its original reading
+request throughout the turn, and that each destination lands at its heading
+with the matching input target. At the history boundary it skips a deleted source,
 crosses two Agent Threads from a short page, and checks the retained Report
 document and Back to related executions. The [whole-window replay](../../demos/moku-panel-transition/README.md#host-receipt-replay)
 uses `--switch-executions` to check each destination's draft and measure
@@ -1138,7 +1213,7 @@ python3 tools/e2e/overview_shared_reading.py --runtime .build/e2e/chief-runtime 
 ```
 
 Output directories must be new; no rerun overwrites evidence. The default
-`supported` suite requests Overview, Reading and Settings. Use `--suite collection` on the
+`supported` suite requests Overview, Reading and Settings. Use `--suite settings` for the two Settings journeys. Use `--suite collection` on the
 same run command to check the populated camera and report grouping under its real clock. It enables
 the isolated Super Thread Agent, activates the uniquely bundled test application and waits for the mounted reader to own foreground before timing visits.
 `all` additionally requests collection and Composer. Composer requires `--operator-composer` and real external
@@ -1454,6 +1529,12 @@ python3 tools/e2e/run.py run --suite vim-navigation --runtime .build/e2e/chief-r
   --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner vim-navigation
 ~~~
 
+The driver clicks the AX centers of a top space, a rail tag and an Agent card
+with a system mouse after confirming the frontmost process owns the target.
+It waits for AppKit’s full-screen completion in the key window before sending
+the first navigation key. It checks default-off clicks, navigation, numbered labels, pointer
+selection and ordinary text input in native full screen and after returning to a window.
+
 With Vim off and on, the driver waits for the Running filter to appear in the system accessibility tree on Overview, then opens a two-source Super Thread and clicks both source cards. After each click it checks the displayed execution and the open composer, then clicks Back and waits for the source list to return.
 
-Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and turns on the mounted General switch. It verifies the existing profile key and relaunches the isolated app with that saved preference. With numbered cards visible, Command-comma opens Settings and Escape returns to Overview. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).
+Use a fresh output directory. E2E-VIM-001 creates two folders and a Super Thread citing a previous execution, sends a successor through the isolated Runtime, and drives the test bundle with PID-bound macOS input. It checks that holding Command with no saved Vim preference shows no numbers and turns on the mounted General switch. It verifies that lowercase h/j/k/l leave the Overview selection alone while Vim is off, then relaunches the isolated app with the saved enabled preference. In Vim Overview it checks lowercase h/l top-row movement and j/k rail movement, uppercase pass-through, and lowercase text entry in the focused composer. With numbered cards visible, Command-comma opens Settings and Escape returns to Overview. It records both processes' key and AX transcripts, numbered labels, selected references, the source draft after canceling a peek, and the execution created by Command–Return. The journey checks the sent text through a public Runtime content read. Its pass criteria follow the [Overview contract](../../app/macos/Sources/Host/Overview/README.md#vim-keyboard-navigation).

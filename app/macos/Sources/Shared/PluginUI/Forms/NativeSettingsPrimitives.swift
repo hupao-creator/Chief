@@ -33,6 +33,8 @@ public extension EnvironmentValues {
     @Entry var nativeSettingsModelLabel: String? = nil
     /// Host-provided title for the OpenCode variant selector.
     @Entry var nativeSettingsOpenCodeVariantLabel: String? = nil
+    /// Background roles use the Harness's automatic approval contract.
+    @Entry var nativeSettingsAutomaticPermissions = false
     /// Locks configuration values while allowing disclosures and resource retries.
     var nativeSettingsReadOnly: Bool {
         get { self[NativeSettingsReadOnlyKey.self] }

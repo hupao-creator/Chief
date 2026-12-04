@@ -1017,6 +1017,9 @@ func (t *Thread) Send(ctx context.Context, request plugin.SendRequest) error {
 	if err != nil {
 		return err
 	}
+	if text := request.Handoff.Text(); text != "" {
+		prepared.Text = text + "\n\n" + prepared.Text
+	}
 	t.mu.Lock()
 	if t.closed || t.stopping {
 		t.mu.Unlock()
@@ -1130,9 +1133,15 @@ func (t *Thread) Send(ctx context.Context, request plugin.SendRequest) error {
 			t.mu.Unlock()
 		}
 		if err == nil {
+			err = request.Delivery.BeforeWrite()
+		}
+		if err == nil {
 			dispatched = true
 			err = runtime.Request(ctx, "POST", sessionPath(id, "/prompt"), Object{"id": promptID, "text": prepared.Text, "files": prepared.Files, "metadata": Object{"chiefExecutionId": request.ExecutionID, "chiefPresentation": presentation}, "delivery": "steer"}, nil)
 			received = err == nil
+			if received {
+				err = request.Delivery.Accepted()
+			}
 		}
 		if err == nil && active != nil {
 			// Inbox/history evidence may already have retained this exact input.

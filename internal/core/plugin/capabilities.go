@@ -113,6 +113,7 @@ type LifecycleCapability interface {
 }
 
 type ResolvedBackgroundConfiguration struct {
+	NativeIdentity   string
 	SessionKey       string
 	SessionRevision  *int64
 	SettingsRevision int64
@@ -130,10 +131,14 @@ type PrivateSessionRef struct {
 	SessionID  string             `json:"sessionId"`
 }
 type PrivateSessionSnapshot struct {
-	RetryAt          int64 `json:"-"`
-	Ref              PrivateSessionRef
-	ConfigurationKey string
-	Record           model.SessionRecord
+	NativeIdentity    string   `json:"nativeIdentity,omitempty"`
+	HandoffPending    bool     `json:"-"`
+	DeliveredEventIDs []string `json:"-"`
+	UnconfirmedBatch  string   `json:"-"`
+	RetryAt           int64    `json:"-"`
+	Ref               PrivateSessionRef
+	ConfigurationKey  string
+	Record            model.SessionRecord
 }
 type SessionSendResult struct {
 	ExecutionID         string `json:"executionId"`

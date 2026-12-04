@@ -40,7 +40,8 @@ struct NativeMokuHistorySeat: Equatable {
     private var departure: NativeSettingsSeat.Pose?
     private var previous: NativeMokuHistorySeat?
     private var sequence = 0
-    private(set) var active = false
+    private enum Motion { case fold, inputResize }
+    private var motion: Motion?
     private let key = "chief.history.reveal"
 
     init(material: NativeMokuBarMaterial, travel: NativeMokuHorizontalTravelHandle) {
@@ -70,12 +71,23 @@ struct NativeMokuHistorySeat: Equatable {
             outsideInk.path = path
         }
         guard let old, old.available && next.available, old.viewport == next.viewport,
-              !old.shell.isEmpty, !next.shell.isEmpty, old.visit != next.visit || old.row != next.row || active && old.shell != next.shell else {
+              !old.shell.isEmpty, !next.shell.isEmpty else {
             let handoff = old.flatMap { seat in
                 seat.available && !next.available && seat.viewport == next.viewport ? displayedPose(for: seat) : nil
             }
-            if active && (old?.viewport != next.viewport || !next.available) { stop() }
+            if motion != nil && (old?.viewport != next.viewport || !next.available) { stop() }
             return handoff
+        }
+        let nextMotion: Motion
+        if old.visit != next.visit || old.row != next.row || motion == .fold && old.shell != next.shell {
+            nextMotion = .fold
+        } else if next.row == .input, next.visit == nil, old.reading == next.reading,
+                  old.usesBarMaterial && next.usesBarMaterial, old.shell.width == next.shell.width,
+                  old.shell.height != next.shell.height {
+            nextMotion = .inputResize
+        } else {
+            if motion == .inputResize && (old.shell != next.shell || !next.usesBarMaterial) { stop() }
+            return nil
         }
         // The previous track can still be on screen when Escape or another
         // secondary press arrives. Start the next leg at its displayed bounds.
@@ -111,7 +123,7 @@ struct NativeMokuHistorySeat: Equatable {
             timingFunction: next.reading ? NativeReadingPageTiming.emphasizedOpening : nil)
 
         content = rendered
-        active = true
+        motion = nextMotion
         aperture.frame = rendered.bounds
         opening.frame = next.shell
         opening.cornerRadius = min(NativeMokuCapsuleLayout.cornerRadius, next.shell.height / 2, next.shell.width / 2)
@@ -124,7 +136,7 @@ struct NativeMokuHistorySeat: Equatable {
         material.animate(frames: frames, fittedTo: next.shell, hosting: hosting, animation: animation)
         // The eyes cross the attachment seat while the editor is already legible.
         // Reveal artwork to their right without delaying the text or the Send seat.
-        if next.row == .input, next.visit == nil, !next.reading,
+        if nextMotion == .fold, next.row == .input, next.visit == nil, !next.reading,
            let editor = editorInk {
             let layer = editor.fill
             let width = max(editor.bounds.width, next.shell.width)
@@ -140,7 +152,9 @@ struct NativeMokuHistorySeat: Equatable {
             editorLayer = layer
             animation.apply(editorAperture, [("position", positions)])
         }
-        if let view = characterFace(in: hosting), let eye = view.layer {
+        // During an open editor resize the live row already carries its eyes
+        // and controls. Only a fold needs to move the face independently.
+        if nextMotion == .fold, let view = characterFace(in: hosting), let eye = view.layer {
             face = eye
             let a = view.convertToLayer(view.convert(sourceFace, from: hosting))
             let b = view.convertToLayer(view.convert(next.face, from: hosting))
@@ -158,7 +172,7 @@ struct NativeMokuHistorySeat: Equatable {
     }
 
     private func displayedPose(for seat: NativeMokuHistorySeat) -> NativeSettingsSeat.Pose {
-        guard active, let departure else { return seat.pose }
+        guard motion != nil, let departure else { return seat.pose }
         guard let frame = opening.presentation()?.frame else { return departure }
         let width = seat.shell.width - departure.shell.width
         let height = seat.shell.height - departure.shell.height
@@ -179,7 +193,7 @@ struct NativeMokuHistorySeat: Equatable {
 
     private var compactShellPresented: Bool? {
         guard let previous, previous.available else { return nil }
-        return !active && previous.compact
+        return motion == nil && previous.compact
     }
 
     private func reportCompactShell() {
@@ -195,8 +209,8 @@ struct NativeMokuHistorySeat: Equatable {
 
     func stop() {
         sequence &+= 1
-        guard active else { return }
-        active = false
+        guard motion != nil else { return }
+        motion = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         material.removeAnimations(forKey: key)

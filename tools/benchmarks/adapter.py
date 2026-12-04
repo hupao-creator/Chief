@@ -47,7 +47,7 @@ class Runtime:
         settings["moku"]["executionHarnesses"]["codex"] = selection
         settings["harnesses"]["codex"] = selection
         for entry in settings["pluginSettings"]:
-            if entry["id"] in ("tag.settings", "report.settings"):
+            if entry["id"] == "report.settings":
                 entry["value"]["enabled"] = False
         for key in ("harness:claude", "harness:pi", "harness:opencode", "context:artificial-analysis"):
             settings.setdefault("pluginEnabled", {})[key] = False

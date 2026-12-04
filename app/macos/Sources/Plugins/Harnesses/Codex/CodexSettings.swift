@@ -292,6 +292,7 @@ public struct CodexHarnessSettingsView: View {
     @State private var lastReady: CodexStableModels?
     @NativeSettingsEditorState("pendingProfile", blocksCommit: { $0 != nil }) private var pendingProfile: CodexThreadSettings? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.nativeSettingsAutomaticPermissions) private var automaticPermissions
 
     public init(props: HarnessSettingsProps<CodexHarnessSettings, CodexSettingsPresentationData>) { self.props = props }
     private var cwd: JSONText { props.host?.cwd ?? "" }
@@ -359,7 +360,8 @@ public struct CodexHarnessSettingsView: View {
     private func changeProfile(_ profile: CodexThreadSettings) {
         if props.executionSnapshot {
             let selected = models.first { $0.value == profile.text("model") }
-            let complete = profile.text("model") != nil && profile.text("serviceTier") != nil && profile.text("permissionMode") != nil &&
+            let complete = profile.text("model") != nil && profile.text("serviceTier") != nil &&
+                (automaticPermissions || profile.text("permissionMode") != nil) &&
                 (selected?.thinkingKind == "fixed" || profile.text("effort") != nil)
             if !complete { pendingProfile = profile; return }
         }
@@ -375,6 +377,7 @@ private struct CodexStableModels {
 }
 
 private struct CodexProfileFields: View {
+    @Environment(\.nativeSettingsAutomaticPermissions) private var automaticPermissions
     let value: CodexThreadSettings
     let models: [CodexSettingsModel]
     let disabled: Bool
@@ -427,10 +430,12 @@ private struct CodexProfileFields: View {
                                         selection: binding("serviceTier"), options: tierOptions).nativeSettingsControl("serviceTier")
                         .disabled(disabled)
                 }
-                CodexSettingsField(label: t("权限模式"), page: page) {
-                    CodexSettingsSelect(page: page, label: label + " " + t("权限模式"),
-                                        selection: binding("permissionMode"), options: permissionOptions).nativeSettingsControl("permissionMode")
-                        .disabled(disabled)
+                if !automaticPermissions {
+                    CodexSettingsField(label: t("权限模式"), page: page) {
+                        CodexSettingsSelect(page: page, label: label + " " + t("权限模式"),
+                                            selection: binding("permissionMode"), options: permissionOptions).nativeSettingsControl("permissionMode")
+                            .disabled(disabled)
+                    }
                 }
             }
         }

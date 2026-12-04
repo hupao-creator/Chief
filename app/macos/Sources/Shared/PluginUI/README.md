@@ -41,15 +41,20 @@ workspace’s shared Report transition. Back reveals the same grid and resumes
 its controls. Callers refresh the contents when member facts change and retain
 their own selection, playback and
 data lifetimes.
-The collection parent remains mounted for those updates while drawing, input and
-accessibility are suppressed. The shared compositor's auxiliary lane stays
+The reading parent keeps a stable hosting root as the live Overview changes filters
+and cards. AppKit can deliver the next click to the updated tag or card.
+The collection parent remains mounted for those updates. Core Animation fades
+the live Overview and Dock carriers over 420ms while the panel owns input and
+accessibility. A return redirects each carrier from its current presentation
+opacity. The shared compositor's auxiliary lane stays
 outside the collection's regular Liquid Glass panel. The compositor carries
 the glass through opening and return and uses an opaque reading fill with
 Reduce Transparency. Close floats over the panel and
 stays fixed while the member grid scrolls. The collection and a report opened
 from it host SwiftUI content in window points.
-Blank-margin dismissal ignores nonfocusable system child accessories such as the
-window-sharing indicator. Visible focusable child windows, sheets, modal windows
+Blank-margin dismissal ignores the full-screen window that carries the workspace’s
+standard titlebar controls and nonfocusable accessories such as the window-sharing
+indicator. Other visible focusable child windows, sheets, modal windows
 and the press forwarded while closing an NSPopover still block dismissal.
 
 Settings role editors can opt into `NativeSettingsEditorDrafts` and
@@ -183,8 +188,11 @@ its environment comes from the enclosing SwiftUI surface and its layout width
 stays at the destination width throughout return travel. Reversal samples native
 presentation layers, and generation-fenced completion cannot admit or close a
 replacement route. Resize, cancellation and inactive scenes
-settle through the reading stack's existing ownership. Conversation history opens and returns on native carriers. History-to-history
-replacement uses its SwiftUI identity transition and completion timer. Horizontal
+settle through the reading stack's existing ownership. Conversation history opens and returns on native carriers.
+When one historical execution replaces another, the [replacement viewport](Conversation/NativeHistoryReplacementViewport.swift)
+retains both documents and slides them vertically on separate layers. A reversal
+starts at their displayed positions. Only the destination can report readiness
+or receive input on arrival. Horizontal
 non-panel navigation samples its shared progress on display callbacks. Returning refreshes the retained Overview
 before starting a settled panel's close.
 
@@ -207,8 +215,9 @@ reader visit, so streaming, retries and history changes do not replay the fade.
 The timeline toolbar (including title, emoji and header controls), history rail
 and scroll container stay visible; the title/emoji handoff never fades again.
 The transparent preparation frame excludes hit testing and accessibility.
-The fade changes only opacity and preserves layout and scroll ownership. Inactive scenes settle the fade
-immediately while preserving readiness rules. See the
+A Core Animation opacity mask reveals the mounted rows. Their scroll anchors,
+layout, focus and reading preferences stay in the timeline. Inactive scenes
+settle the fade immediately while preserving readiness rules. See the
 [reading choreography](../../../../../design/reading.md)
 for lifecycle and readiness details.
 
@@ -329,6 +338,7 @@ tall at full extension. It shares the Thread heading’s fixed 44-point emoji
 and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
 a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
 paints the strip over the document and Close button.
+The strip follows each claimed outward delta directly. On release, Core Animation carries the mounted strip past its edge over 160 ms. A new pull immediately takes over at its own measured distance.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
 contact. After 144 points of accumulated outward travel the strip offers
@@ -454,9 +464,12 @@ keeps their position as a reply finishes. The jump button appears at a bottom
 distance of 64 pt or more when the live reader allows it. Explicit reading scroll
 controls take ownership of the offset. Returning to the running document or
 choosing “Jump to latest” enables following again. Ordinary following and initial
-positioning are immediate. The explicit jump animates to a fixed offset and then
-aligns to the current bottom to include any growth during the animation. A new
-manual scroll takes ownership. Hiding the reader invalidates the old completion.
+positioning are immediate. The explicit jump uses the native clip view’s Core
+Animation bounds-origin animator for 350 ms. The glass button fades while the
+clip view moves to its fixed destination. AppKit retains scroll geometry, text
+layout and selection. Completion aligns to the current bottom to include any
+growth during the jump. A new manual scroll takes ownership at the displayed
+offset. Hiding the reader invalidates the old completion.
 Explicit reading visits retain position ownership while their anchors
 resolve, including when an inline historical execution stops pausing follow.
 Generic execution changes cannot supersede that visit. This does not change
@@ -569,7 +582,7 @@ conversation viewports.
 
 `NativeMarkdownView` reports a requested document token after the parsed blocks have been applied.
 
-[Conversation/ThreadConversation.swift](Conversation/ThreadConversation.swift) and [ThreadTimeline.swift](Conversation/ThreadTimeline.swift) organize reading from the Harness's public turn index. [ThreadExecutionGroups.swift](Conversation/ThreadExecutionGroups.swift) presents adjacent execution rows under a summary with reasoning/tool counts and reported reasoning usage. Only the latest process summary in the running execution carries a left-to-right text highlight, and only while it is also the final message-stream group. Harnesses classify the native tail before withholding streaming replies; a later assistant reply stops the sweep immediately, including before its text is mounted. OpenCode checks the last native part because replies, reasoning and tools can share a message. The 64pt band uses opaque strong reading ink with a broad center and soft edges. Only while motion is admitted, its text base uses 55% muted ink so both sides of the band visibly recede; the wrench keeps normal ink. Inactive scenes and pending entrance restore normal static ink. Colors follow the light/dark palette; earlier groups, history, completed/interrupted/failed executions and waiting-for-user states stay static. Harnesses supply execution-running state separately from reader activity. The text mask clips a [native gradient layer](Conversation/ThreadExecutionLoadingSweep.swift). Its position animation holds off the far edge for 250 ms per cycle. Removing the running or entrance gate, losing the active scene or detaching the view retires the sweep. The decoration adds no accessibility content or hit target. The highlight travels at roughly 180pt/s with a short gap between passes, without animating the wrench or changing text layout. In Agent detail, the reading header's execution visibility control shows only this summary: nested Used tools group titles, Hooks, tool calls, commands, reasoning bodies and failed-tool diagnostics are details and never mount. Agent-only background terminal/task sections likewise show static counts/status rather than commands or descriptions, and hide with work; task failure is not a standalone Harness error. Summary-only historical groups do not acquire the scoped loader in [ThreadDeferredExecution.swift](Conversation/ThreadDeferredExecution.swift). The full member-row presentation uses scoped historical demand when explicitly selected. Execution membership takes precedence over attention styling, so a tool failure cannot escape the visibility group. Standalone errors and pending interactions keep their own timeline rows; a visible nonmember splitting a native run receives distinct summary identities. The summary itself has no disclosure arrow, hover treatment, keyboard focus or accessibility/reading action. Individual activity disclosures on other conversation surfaces retain their existing behavior.
+[Conversation/ThreadConversation.swift](Conversation/ThreadConversation.swift) and [ThreadTimeline.swift](Conversation/ThreadTimeline.swift) organize reading from the Harness's public turn index. [ThreadExecutionGroups.swift](Conversation/ThreadExecutionGroups.swift) presents adjacent execution rows under a summary with reasoning/tool counts and reported reasoning usage. Only the latest process summary in the running execution carries a left-to-right text highlight, and only while it is also the final message-stream group. Harnesses classify the native tail before withholding streaming replies; a later assistant reply stops the sweep immediately, including before its text is mounted. OpenCode checks the last native part because replies, reasoning and tools can share a message. The 64pt band uses the owning Harness’s adaptive execution summary color, with an opaque broad center and soft edges. A Harness without a color uses strong reading ink. Connection and status labels use strong reading ink. Only while motion is admitted, its text base uses 55% muted ink so both sides of the band visibly recede; the wrench keeps normal ink. Inactive scenes and pending entrance restore normal static ink. Colors follow the light/dark palette; earlier groups, history, completed/interrupted/failed executions and waiting-for-user states stay static. Harnesses supply execution-running state separately from reader activity. The text mask clips a [native gradient layer](Conversation/ThreadExecutionLoadingSweep.swift). Its position animation holds off the far edge for 250 ms per cycle. Removing the running or entrance gate, losing the active scene or detaching the view retires the sweep. The decoration adds no accessibility content or hit target. The highlight travels at roughly 180pt/s with a short gap between passes, without animating the wrench or changing text layout. In Agent detail, the reading header's execution visibility control shows only this summary: nested Used tools group titles, Hooks, tool calls, commands, reasoning bodies and failed-tool diagnostics are details and never mount. Agent-only background terminal/task sections likewise show static counts/status rather than commands or descriptions, and hide with work; task failure is not a standalone Harness error. Summary-only historical groups do not acquire the scoped loader in [ThreadDeferredExecution.swift](Conversation/ThreadDeferredExecution.swift). The full member-row presentation uses scoped historical demand when explicitly selected. Execution membership takes precedence over attention styling, so a tool failure cannot escape the visibility group. Standalone errors and pending interactions keep their own timeline rows; a visible nonmember splitting a native run receives distinct summary identities. The summary itself has no disclosure arrow, hover treatment, keyboard focus or accessibility/reading action. Individual activity disclosures on other conversation surfaces retain their existing behavior.
 
 The Report submission page's connection label and an otherwise empty turn's
 inline status use the same 16pt Inter text style. When a running Agent's only
@@ -611,8 +624,12 @@ identity and OpenCode child-session input stay hidden; Claude's unscoped inherit
 transcript has no per-execution prompt index and is not guessed into follow-ups.
 The window supplies locally captured input to the same transcript layout in
 ordinary Agent and Report execution readers. The command-derived occurrence
-ID joins the local and retained occurrences. The [live steer entrance](../../../../../design/reading.md#content-and-execution-identity) uses the local capture time to preserve visual progress across receipt and content updates. The normal
-composer retains ownership of pending/error/unknown command receipts.
+ID joins the local and retained occurrences. The [live steer entrance](../../../../../design/reading.md#content-and-execution-identity)
+reserves the measured height and submits the 18 pt travel and opacity to Core
+Animation at the local capture time. A remounted row resumes that same 420 ms
+interval. Expanding or collapsing selects the new content at its measured height
+and crossfades the row for 180 ms. The normal composer owns pending, error and
+unknown command receipts.
 
 [ThreadDetailFrame.swift](Conversation/ThreadDetailFrame.swift) and shared typography retain reading insets and the centered column. [NativeReadingPageStack.swift](Conversation/NativeReadingPageStack.swift) owns retained page transitions, with host navigation described [here](../../Host/WindowNavigation/README.md).
 
@@ -1035,11 +1052,10 @@ Harnesses remain responsible for available options and dependent selections.
 ## Motion and materials
 
 The timeline’s “Jump to latest” button uses the same native regular interactive
-Liquid Glass as other floating actions, with a downward arrow and a six-point
-rounded shape. The package requires macOS 26, so no older-system fallback
-is needed. SwiftUI owns light/dark appearance and accessibility material
-adaptation; the button keeps its localized accessibility label and help, native button semantics and
-`jumpLatest` reading action, with no change to following or scroll behavior.
+Liquid Glass as other floating actions, with a downward arrow in a 42-point
+circle. SwiftUI owns appearance and material adaptation. The button exposes its
+localized accessibility label and help, native button semantics and the
+`jumpLatest` reading action. Reduce Motion positions the document immediately.
 
 [Thread-card numbers](Cards/ThreadCardMetrics.swift) retain positional cells from
 right to left while usage changes. Changed digits enter from above and retire
@@ -1093,22 +1109,23 @@ parsed preview; partial windows, rewrites, message replacement and transport-win
 shifts keep the ordinary preview path. Each resumed buffer has a new session so
 an obsolete reveal or hold cannot install a prior presentation.
 
-The 280ms ink reveal uses the built-in offset effect to translate its two
-`ThreadCardInkMask` gradient masks. The Report collection reuses that mask with
-its own shared 460ms cover progress and mirrors it for backward paging; excerpt
-buffer ownership, 280ms timing and its fixed reveal direction are unchanged.
-The mask view itself does not interpolate progress, removing
-that cause of per-frame body evaluation. Buffer advancement, reveal
-ownership, disabled-animation resets and the 800ms hold remain leaf-owned.
-Each new reveal key replaces only its two stateless visual layers, retiring
-the previous offset animation's presentation before the incoming mask starts
-at zero. The excerpt owner, buffer and tasks remain mounted; appends within
-the same window and local width changes retain the current visual identity.
+The 280ms excerpt reveal moves two Core Animation gradient masks over the
+actual previous and incoming text. Both receive the settled text’s height
+proposal, truncation and raster tier. The Report collection uses the same
+gradient profile on its 460ms cover exchange and mirrors it for backward
+paging. The excerpt keeps its buffer and hold schedule across the reveal.
+Appends to the current window and width changes use the same animation clock.
 
-One title transition consumes the latest pending value at each completed beat;
-new titles do not cancel its wait, so sustained updates cannot starve display. Hiding, backgrounding or detaching cancels that owner and settles the latest title. Cancelling an active transition replaces only its stateless animated text leaf,
-so an in-flight fade-in is retired even when its model phase is already settled;
-the transition owner and card keep their identity. Text updates continue while card decorations are paused. The [motion contract](../../../../../design/motion.md)
+The title exchanges two text layers in 150ms beats. Core Animation schedules
+their opacity, 4pt travel and 2pt blur on a common clock. The outgoing beat can
+accept a newer incoming title. Updates during the incoming beat wait for the
+next exchange. Hiding, backgrounding or detaching settles the latest title.
+The card keeps its own accessibility label and text layout throughout the exchange.
+
+Standard card extensions keep their controls mounted through a 220ms layer fade
+and 16pt entrance from the adjoining cell edge. Retiring cells release input
+and accessibility immediately. Reappearing cells redirect the same carrier from
+its current presentation. The [motion contract](../../../../../design/motion.md)
 describes Collection member opening and card removal. Native framework defaults
 and external Report HTML/CSS remain renderer-owned.
 
@@ -1360,14 +1377,16 @@ is added. Readers derive their available width/height from the inset viewport.
 
 ### Thread document spacing
 
-`HarnessMessageTimeline` uses one vertical document inset for both ends, including
+`HarnessMessageTimeline` uses one base vertical document inset for both ends, including
 history/unavailable pages and execution presentations. The inset selection uses
 explicit `contentTopInset` (12pt for Agent detail and execution), otherwise
 94pt under reading navigation, or 24/28/44pt for widths >=1024 / <=540 / between.
 Despite its name, the explicit top override applies to both document edges.
-The streaming Markdown page capacity subtracts this inset twice from the current
-viewport height; resize, sidebar changes and content growth use the same layout
-proposal rather than a cached height.
+The Super Thread related execution adds 20pt at the top and the reading panel's
+22pt bottom clearance at the bottom, inside the document. The timeline measures
+the full scrollable height, including these insets, for edge gestures and following
+new content. Streaming Markdown page capacity subtracts the document's actual
+top and bottom insets from the current viewport height.
 
 Measure spacing from the **layout bounds**, not emoji/font ink: at scroll start,
 from the viewport top to the first document element (normally the heading emoji);
@@ -1401,7 +1420,8 @@ scrolling, launcher and dismissal ownership remain unchanged. Report uses the
 balanced viewport argument with an 8pt top inset; its related-execution reader
 retains its own page-stack spacing.
 
-No mounted viewport correctness replay is configured in this source tree.
+The [mounted related-execution replay](../../../../../demos/execution-overscroll/README.md#super-thread-关联执行回放)
+measures its scrollable bottom clearance.
 
 The later live Sidecard alignment was reviewed against the source geometry and
 checked with Swift parsing and lint; its rendered scroll limits and interactions
@@ -1572,8 +1592,10 @@ Window resize and divider drag fit the panes directly.
 The fold and the main column share a 380ms cubic Bézier `(0.22, 1, 0.36, 1)`.
 The [Agent main shell](Conversation/NativeSidecardMainSurface.swift) animates
 its bounds and the retained document’s horizontal center. The Report shell
-animates its bounds and fits the live WebKit viewport to its displayed width
-on each frame of column travel. The Agent native-content gate uses the same
+animates its bounds. A display link fits the retained WebKit viewport to the
+shell track for the upcoming frame during column travel, so responsive CSS
+reevaluates at intermediate widths. A pointer hit, captured drag or mouse-up
+synchronizes the live layout to the event-time shell before dispatch. The Agent native-content gate uses the same
 duration. See the [reading layout contract](../../../../../design/reading.md).
 
 Report’s linked Browser opens from its launcher and fades in place on dismissal.

@@ -33,15 +33,33 @@ func TestDispatchLifecycleProperties(t *testing.T) {
 		record.Observation.LatestExecution = observation
 		settings := model.Settings{}
 		settings.Moku.TargetHarnessIDs = []string{"host"}
-		visible := ""
+		visible := "model-0"
+		restricted := rapid.Bool().Draw(t, "filtered-catalog")
+		if restricted {
+			settings.Moku.ModelAllowlists = map[string][]model.DispatchModel{"host": {
+				{Provider: "chosen", Model: "model-0"}, {Provider: "chosen", Model: "model-1"}, {Provider: "chosen", Model: "model-2"},
+			}}
+		}
+		settings.Moku.TaskRoles = []model.TaskRole{{ID: "review", Name: "Release reviewer", WhenToUse: "route-on-review",
+			HarnessID: "host", Options: json.RawMessage(`{"provider":"chosen","model":"model-0"}`)}}
+		checkPublication := func(entry plugin.ContextEntry) bool {
+			return strings.Contains(entry.Content, "shown-"+visible) &&
+				strings.Contains(entry.Content, "other-provider-only") != restricted &&
+				strings.Contains(entry.Content, "Release reviewer") && strings.Contains(entry.Content, "route-on-review")
+		}
 		steers := 0
 		reject := false
 		c := Coordinator{id: "chief", applied: &SessionConfiguration{AppliedSettings: settings}, injection: &plugin.Injection{}, config: Configuration{
 			Thread: func(string) (model.ThreadRecord, error) { return record, nil }, Harnesses: map[string]plugin.Harness{"host": host},
-			DispatchOptions: func([]string) json.RawMessage { return mokuRaw(map[string]any{"host": []string{visible}}) },
+			DispatchOptions: func([]string) json.RawMessage {
+				return mokuRaw(map[string]any{"host": []map[string]string{
+					{"provider": "chosen", "model": visible, "name": "shown-" + visible},
+					{"provider": "other", "model": visible, "name": "other-provider-only"},
+				}})
+			},
 			SteerDispatchOptions: func(_ context.Context, owner, execution string, _ *plugin.Injection, entry plugin.ContextEntry) error {
 				steers++
-				if owner != "chief" || execution != observation.ExecutionID || !strings.Contains(entry.Content, visible) {
+				if owner != "chief" || execution != observation.ExecutionID || !checkPublication(entry) {
 					t.Fatal("steer lost execution or replacement content")
 				}
 				if reject {
@@ -66,7 +84,7 @@ func TestDispatchLifecycleProperties(t *testing.T) {
 				}
 				found := false
 				for _, e := range entries {
-					if e.ID == "dispatch-options" && strings.Contains(e.Content, visible) {
+					if e.ID == "dispatch-options" && checkPublication(e) {
 						found = true
 					}
 				}

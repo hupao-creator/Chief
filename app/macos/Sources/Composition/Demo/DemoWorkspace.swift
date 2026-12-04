@@ -243,7 +243,7 @@ public struct DemoWorkspace: View {
         .overlay(alignment: .topLeading) {
             NativeWindowNavigationView(action: nil, hidden: reading != nil, suspended: shell.scene.settingsOpen)
         }
-        .nativeOverviewWallpaper(in: shell.scene)
+        .nativeWorkspaceWallpaper(in: shell.scene)
         .onAppear {
             selection.mount(catalog.filters)
             shell.showOverview()

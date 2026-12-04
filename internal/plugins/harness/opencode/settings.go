@@ -53,6 +53,7 @@ type settingsCatalogFlight struct {
 	err         error
 }
 type SettingsAPI struct {
+	plugin.ExplicitThreadModel
 	host            plugin.HostContext
 	launch          func(context.Context, Settings, string) (*Runtime, error)
 	mu              sync.Mutex
@@ -204,6 +205,10 @@ func normalizeHarnessSettings(raw json.RawMessage) (HarnessSettings, error) {
 	}
 	return result, nil
 }
+func (*SettingsAPI) ApplyAutomaticPermissions(thread model.Object) {
+	thread["permissionMode"] = "auto"
+}
+
 func (s *SettingsAPI) Normalize(raw json.RawMessage) (json.RawMessage, error) {
 	settings, err := normalizeHarnessSettings(raw)
 	if err != nil {
@@ -939,6 +944,9 @@ func (s *SettingsAPI) Presentation(ctx context.Context, input plugin.SettingsPre
 		cli["message"] = restriction
 	}
 	models := append([]CatalogModel{}, observed.Models...)
+	if input.ModelVisible != nil {
+		models = slices.DeleteFunc(models, func(m CatalogModel) bool { return !input.ModelVisible(m.Provider, m.ID) })
+	}
 	for i, m := range models {
 		variants := append([]CatalogVariant{}, m.Variants...)
 		for j, v := range variants {
@@ -1095,7 +1103,7 @@ func catalogProjection(observed *CatalogSnapshot) (json.RawMessage, error) {
 			aliases = append(aliases, selector)
 		}
 		provenance := Object{"kind": kind}
-		models = append(models, Object{"selector": entry.Provider + "/" + entry.ID, "displayName": entry.Name, "aliases": aliases, "provenance": provenance})
+		models = append(models, Object{"selector": entry.Provider + "/" + entry.ID, "provider": entry.Provider, "model": entry.ID, "displayName": entry.Name, "aliases": aliases, "provenance": provenance})
 	}
 	return json.Marshal(Object{"models": models})
 }

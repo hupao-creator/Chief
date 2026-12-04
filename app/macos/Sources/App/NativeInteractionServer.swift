@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 import ChiefCore
@@ -22,6 +23,8 @@ final class NativeInteractionServer {
     private let timer: DispatchSourceTimer
     private let presentation: () -> NativeWorkspacePresentation?
     private var clients: [Int32: Client] = [:]
+    private weak var spaceWindow: NSWindow?
+    private var settledFullScreen = false
     private var stopped = false
     private let session = UUID().uuidString
     private var sequence = 0
@@ -75,11 +78,20 @@ final class NativeInteractionServer {
             guard let self else { return }
             for client in self.clients.values where Date().timeIntervalSince(client.lastActivity) > 30 { self.close(client.fd) }
         } }
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(spaceDidSettle), name: name, object: nil)
+        }
         listener.resume(); timer.resume()
+    }
+
+    @objc private func spaceDidSettle(_ note: Notification) {
+        spaceWindow = note.object as? NSWindow
+        settledFullScreen = note.name == NSWindow.didEnterFullScreenNotification
     }
 
     func stop() {
         guard !stopped else { return }; stopped = true
+        NotificationCenter.default.removeObserver(self)
         timer.cancel(); listener.cancel()
         for fd in Array(clients.keys) { close(fd) }
         var info = stat()
@@ -198,10 +210,15 @@ final class NativeInteractionServer {
         } catch let error as NativeInteractionError { failure = error }
         catch { failure = NativeInteractionError("invalid_request", "Malformed JSON request") }
         sequence += 1
+        // AXFullScreen changes before Space travel finishes. Only the key window
+        // on the active Space can acknowledge completion to the input driver.
+        let windowMode: JSONValue = if let spaceWindow, spaceWindow.isKeyWindow, spaceWindow.isOnActiveSpace {
+            .bool(settledFullScreen)
+        } else { .null }
         let reply = JSONValue.object([
             "protocol": .integer(1), "id": id, "session": .text(session), "sequence": .integer(sequence),
             "pid": .integer(ProcessInfo.processInfo.processIdentifier), "ok": .bool(failure == nil),
-            "error": failure?.json ?? .null, "snapshot": current?.interactionSnapshot() ?? .null
+            "completedFullScreen": windowMode, "error": failure?.json ?? .null, "snapshot": current?.interactionSnapshot() ?? .null
         ])
         return (try? reply.encodedData()) ?? Data("{\"ok\":false,\"error\":{\"code\":\"encoding_failed\"}}".utf8)
     }

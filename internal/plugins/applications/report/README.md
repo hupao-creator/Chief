@@ -21,15 +21,41 @@ Super Thread Agent's exclusive tool bindings are `create_report`, `list_reports`
 `read_report` and `update_report`. It uses automatically delivered successful
 execution evidence, saved reports and the scoped title-only inventory described
 below. It cannot query current task status, look up historical lifecycle events
-or ask model-based source-history questions. Earlier evidence absent from its
-current context and saved reports cannot be recovered by the agent. Moku's task
-tools are independent.
+or ask model-based source-history questions. A change of Harness supplies
+bounded historical evidence from that same private slot. Moku owns its task tools.
+
+### Evidence across Harness switches
+
+Each per-directory private slot retains the IDs of successful ordinary
+execution events whose input its native Harness acknowledged. This includes
+events supplied by steering. The original event supplies the source thread,
+execution and summary even when that thread has a newer run or the agent has
+yet to write a report. The replacement agent receives recent evidence and
+applicable saved report references as quoted history alongside its first new
+batch. A report reference carries its current revision and a related thread
+and execution that match acknowledged evidence in the same scope. The current
+batch and its write receipts keep their own identities.
+A saved report must still be read at its current revision before editing it.
+
+A local admission, catalog title, processed outcome or completion recorded
+before delivery tracking supplies no proof of native receipt. History selection
+uses the acknowledged IDs for the slot. Directory identity and Inbox membership
+bound both sources and report access. Clearing workspace history removes the
+evidence. A failure before the target write leaves the first handoff eligible
+for the batch's usual retry. When the write may have reached the target and
+confirmation is missing, recovery keeps the original execution or settles the
+batch. A new batch can then proceed. [Scoped runtime property](../../../../tools/verification/pbt/runtime/background_handoff_property_test.go) · [Delivery fault property](../../../../tools/verification/pbt/runtime/handoff_delivery_property_test.go)
 
 The operational prompt describes the delivered evidence and report content
 requirements without prescribing tool invocation. The verbatim ELI5 snapshot
 and existing writing/host-integration requirements remain unchanged.
 
 The agent uses the shared [background runner](../background/runner.go), initializing native work lazily and disposing idle sessions. It follows Moku's saved execution profile or an independent configuration via [background settings](../background/settings.go). Admitted batches retain their configuration and request/receipt identity across retries. When OpenCode reports a timed free-usage limit, the batch stays pending until the provider deadline under the [host retry policy](../../../hosts/applicationhost/README.md#lifecycle-batch-delivery). Settings-retention data survives history clearing.
+
+Report supports pausing automatic work through `report.settings.enabled`.
+Pausing retains reports, pending work and the execution profile. Its next
+admitted batch uses the [background permission policy](../../../core/runtime/README.md#background-execution-permissions)
+with either profile source.
 
 The runner retains its internal lifecycle history reads for initial batches and
 retry recovery; removing model-facing queries does not remove that authority.

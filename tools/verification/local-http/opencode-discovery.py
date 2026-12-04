@@ -86,7 +86,7 @@ def exercise_session(client, profile):
         "When asked for the workspace verification sentence, use the talk tool. "
         f"Use this exact English sentence once: {sentence}")
     for entry in settings["pluginSettings"]:
-        if entry["id"] in ("tag.settings", "report.settings"):
+        if entry["id"] == "report.settings":
             entry["value"]["enabled"] = False
     saved = client.invoke("control", "app:update-settings", {"settings": settings,
                            "expectedSettingsRevision": state["settingsRevision"]})

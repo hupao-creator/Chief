@@ -144,6 +144,14 @@ while let line = readLine() {
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
     }
     switch op {
+    case "fullscreen" where fields.count == 2:
+        let wanted = fields[1] == "on"
+        let result = AXUIElementSetAttributeValue(focusedWindow(), "AXFullScreen" as CFString,
+                                                  wanted ? kCFBooleanTrue : kCFBooleanFalse)
+        guard result == .success else { stop("Could not toggle native full screen") }
+        print("true")
+    case "is-fullscreen":
+        print(attribute(focusedWindow(), "AXFullScreen") as? Bool == true ? "true" : "false")
     case "window-focused": print(attribute(owner, kAXFocusedWindowAttribute) == nil ? "false" : "true")
     case "click" where fields.count == 2: inspect(nil, clickID: fields[1])
     case "menu": menuShortcuts()

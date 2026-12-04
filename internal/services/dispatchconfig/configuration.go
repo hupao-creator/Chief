@@ -145,14 +145,17 @@ func (c *Configurations) acquire(ctx context.Context, id string, f *pending, loa
 		if err := tx.Put(c.scope+"provider:"+id, publication); err != nil {
 			return err
 		}
-		if bytes.Equal(previous.Presentation, publication.Presentation) {
+		if bytes.Equal(previous.Presentation, publication.Presentation) && bytes.Equal(previous.Options, publication.Options) {
 			return nil
 		}
 		versions := map[string]string{}
 		if _, err := tx.Get(c.VersionsKey(), &versions); err != nil {
 			return err
 		}
-		versions[id] = fmt.Sprintf("%x", sha256.Sum256(publication.Presentation))
+		digest := sha256.New()
+		digest.Write(publication.Presentation)
+		digest.Write(publication.Options)
+		versions[id] = fmt.Sprintf("%x", digest.Sum(nil))
 		return tx.Put(c.VersionsKey(), versions)
 	})
 	if f.err == nil && !bytes.Equal(previous.Options, publication.Options) {

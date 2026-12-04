@@ -415,9 +415,15 @@ func (p *steerReservation) observe(result rpcResult) {
 }
 
 func (p *steerReservation) submit(ctx context.Context, input PromptInput) (bool, error) {
+	return p.submitInput(ctx, input, nil)
+}
+func (p *steerReservation) submitInput(ctx context.Context, input PromptInput, delivery *plugin.InputDelivery) (bool, error) {
 	command := map[string]any{"type": "prompt", "message": input.Message, "streamingBehavior": "steer"}
 	if len(input.Images) > 0 {
 		command["images"] = input.Images
+	}
+	if err := delivery.BeforeWrite(); err != nil {
+		return false, err
 	}
 	_, written, err := p.session.rpc.requestObserved(ctx, command, p.observe)
 	s := p.session
@@ -439,6 +445,9 @@ func (p *steerReservation) submit(ctx context.Context, input PromptInput) (bool,
 		s.fail(err)
 		go func() { _ = s.rpc.Close() }()
 	}
+	if accepted && err == nil {
+		err = delivery.Accepted()
+	}
 	return accepted, err
 }
 
@@ -457,14 +466,24 @@ func (p *steerReservation) release() {
 }
 
 func (s *Session) submitInitial(ctx context.Context, run *nativeRun, input PromptInput) error {
+	return s.submitInitialInput(ctx, run, input, nil)
+}
+func (s *Session) submitInitialInput(ctx context.Context, run *nativeRun, input PromptInput, delivery *plugin.InputDelivery) error {
 	command := map[string]any{"type": "prompt", "message": input.Message}
 	if len(input.Images) > 0 {
 		command["images"] = input.Images
 	}
-	response, err := s.rpc.request(ctx, command)
+	err := delivery.BeforeWrite()
+	var response map[string]any
+	if err == nil {
+		response, err = s.rpc.request(ctx, command)
+	}
 	if err == nil && response["disposition"] == "handled" {
 		// Extensions may consume an input without starting agent work.
 		err = fmt.Errorf("Pi consumed this input in an extension without starting or queuing it as an agent task. Check Pi input extensions and resend the task")
+	}
+	if err == nil {
+		err = delivery.Accepted()
 	}
 	if err != nil {
 		s.mu.Lock()
@@ -479,6 +498,9 @@ func (s *Session) submitInitial(ctx context.Context, run *nativeRun, input Promp
 
 // Prompt resolves on input acceptance. Subscribe to settled for completion.
 func (s *Session) Prompt(ctx context.Context, input PromptInput) error {
+	return s.promptInput(ctx, input, nil)
+}
+func (s *Session) promptInput(ctx context.Context, input PromptInput, delivery *plugin.InputDelivery) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -488,14 +510,14 @@ func (s *Session) Prompt(ctx context.Context, input PromptInput) error {
 			return err
 		}
 		defer pending.release()
-		_, err = pending.submit(ctx, input)
+		_, err = pending.submitInput(ctx, input, delivery)
 		return err
 	}
 	run, err := s.begin(nil)
 	if err != nil {
 		return err
 	}
-	return s.submitInitial(ctx, run, input)
+	return s.submitInitialInput(ctx, run, input, delivery)
 }
 
 // Complete submits an isolated prompt and waits for that run's own successful

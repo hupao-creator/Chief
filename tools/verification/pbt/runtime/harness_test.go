@@ -175,7 +175,7 @@ func chiefToolConfiguration(r *core.Runtime, chiefCwd string, harnesses map[stri
 	return moku.Configuration{
 		DispatchOptions: r.DispatchOptions,
 		CreateThread: func(ctx context.Context, req moku.CreateThreadRequest) (moku.CreatedThread, error) {
-			v, err := r.CreateThread(ctx, core.CreateThreadRequest{HarnessID: req.HarnessID, Input: req.Input, Cwd: req.Cwd, Worktree: req.Worktree, ResolveSettings: req.ResolveSettings})
+			v, err := r.CreateThread(ctx, core.CreateThreadRequest{HarnessID: req.HarnessID, Input: req.Input, Cwd: req.Cwd, Worktree: req.Worktree, ResolveSettings: req.ResolveSettings, TaskRole: req.TaskRole})
 			return moku.CreatedThread{Record: v.Record, Execution: v.Execution, Acknowledgement: v.Acknowledgement}, err
 		},
 		Workspace: chiefCwd, Harnesses: harnesses, Settings: r.Settings, Threads: r.Threads, OrdinaryThreadSummaries: r.OrdinaryThreadSummaries, Thread: r.Thread, UpdateThread: r.UpdateThread,

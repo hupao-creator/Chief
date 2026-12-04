@@ -1,30 +1,50 @@
+import QuartzCore
 import SwiftUI
 
-/// Shared stationary-ink reveal. Hosts own timing and layer outgoing ink above
-/// incoming ink; the 240%-wide mask travels from x=0 to x=-140% of its viewport.
-/// The built-in offset interpolates the translation without reevaluating this
-/// gradient/geometry view for every intermediate progress value.
+/// The feathered edge of a stationary-ink exchange sweeps across the viewport.
 public struct ThreadCardInkMask: View {
     public var progress: CGFloat
     public let outgoing: Bool
+
+    private static let widthMultiplier = CGFloat(2.4)
+    private static let outgoingStops: [(location: CGFloat, alpha: CGFloat)] = [(0.45, 1), (0.53, 0.36), (0.56, 0.20), (0.58, 0)]
+    private static let incomingStops: [(location: CGFloat, alpha: CGFloat)] = [(0.45, 0), (0.55, 1)]
 
     public init(progress: CGFloat, outgoing: Bool) {
         self.progress = progress; self.outgoing = outgoing
     }
 
     public var body: some View {
+        let stops = outgoing ? Self.outgoingStops : Self.incomingStops
         GeometryReader { geometry in
-            LinearGradient(stops: outgoing ? [
-                .init(color: .white, location: 0.45),
-                .init(color: .white.opacity(0.36), location: 0.53),
-                .init(color: .white.opacity(0.20), location: 0.56),
-                .init(color: .clear, location: 0.58),
-            ] : [
-                .init(color: .clear, location: 0.45),
-                .init(color: .white, location: 0.55),
-            ], startPoint: .leading, endPoint: .trailing)
-                .frame(width: geometry.size.width * 2.4, height: geometry.size.height)
-                .offset(x: -geometry.size.width * 1.4 * progress)
+            LinearGradient(stops: stops.map { .init(color: .white.opacity($0.alpha), location: $0.location) },
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(width: geometry.size.width * Self.widthMultiplier, height: geometry.size.height)
+                .offset(x: -geometry.size.width * (Self.widthMultiplier - 1) * progress)
         }
+    }
+
+    /// The caller supplies a clock in the masked layer's time space. The mask
+    /// holds its final geometry even if the main thread delivers completion late.
+    @MainActor public static func layer(in bounds: CGRect, outgoing: Bool, mirrored: Bool,
+                                        animation: CABasicAnimation) -> CAGradientLayer {
+        let stops = outgoing ? outgoingStops : incomingStops
+        let gradient = CAGradientLayer()
+        gradient.locations = stops.map { NSNumber(value: Double($0.location)) }
+        gradient.colors = stops.map { CGColor(gray: 1, alpha: $0.alpha) }
+        gradient.startPoint = CGPoint(x: mirrored ? 1 : 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: mirrored ? 0 : 1, y: 0.5)
+        gradient.anchorPoint = .zero
+        gradient.bounds = CGRect(x: 0, y: 0, width: bounds.width * widthMultiplier, height: bounds.height)
+        let left = bounds.maxX - gradient.bounds.width
+        let right = bounds.minX
+        let end = mirrored ? right : left
+        gradient.position = CGPoint(x: end, y: bounds.minY)
+        let move = animation.copy() as! CABasicAnimation
+        move.keyPath = "position.x"
+        move.fromValue = mirrored ? left : right
+        move.toValue = end
+        gradient.add(move, forKey: "card.ink.sweep")
+        return gradient
     }
 }

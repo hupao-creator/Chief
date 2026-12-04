@@ -118,6 +118,9 @@ public final class NativeWorkspaceModel {
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installations")
             }, loadInstallation: { [weak self] id in
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installation", args: [.text(id)])
+            }, loadDispatchOptions: { [weak self] in
+                guard let self else { throw CancellationError() }
+                return try await self.invoke("harness:dispatch-options")
             })
         model.onDiscoveryChange = { [weak self] in self?.refreshSettingsPrefetch() }
         model.draft.onClosedSaveError = { [weak self] message in

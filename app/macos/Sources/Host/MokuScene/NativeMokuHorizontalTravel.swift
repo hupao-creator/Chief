@@ -14,6 +14,10 @@ struct NativeMokuHorizontalDestination: Equatable {
     let inactive: Bool
     let composer: UUID
     let reading: Bool
+
+    func frameInHost(_ frame: CGRect) -> CGRect {
+        frame.offsetBy(dx: -offset, dy: -verticalOffset)
+    }
 }
 
 @MainActor @Observable final class NativeMokuHorizontalTravelHandle {
@@ -52,6 +56,25 @@ struct NativeMokuHorizontalTravel<Content: View>: NSViewRepresentable {
     static func dismantleNSView(_ view: MokuHorizontalTravelView, coordinator: ()) { view.retire() }
 }
 
+extension View {
+    func nativeCollectionDockVisibility(parentVisible: Bool, reading: Bool) -> some View {
+        background {
+            NativeCollectionDockVisibility(parentVisible: parentVisible, reading: reading)
+                .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+private struct NativeCollectionDockVisibility: NSViewRepresentable {
+    let parentVisible: Bool
+    let reading: Bool
+    @Environment(\.nativeMokuHorizontalTravel) private var handle
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        handle?.view?.configureCollectionVisibility(parentVisible: parentVisible, reading: reading)
+    }
+}
+
 struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     let destination: NativeMokuHorizontalDestination
     let hitRects: [CGRect]
@@ -72,6 +95,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var hosting: NSHostingView<MokuHorizontalContent>?
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
+    private var collectionParentVisible: Bool?
     let material = NativeMokuBarMaterial()
     private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material, travel: handle)
     private(set) lazy var settingsReveal = NativeSettingsReveal(material: material)
@@ -80,8 +104,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var onSettled: ((NativeMokuHorizontalDestination) -> Void)?
     private var generation = 0
     private var activeAxes: [String: Int] = [:]
-    // SwiftUI installs the destination reading inset at route release. Keep
-    // the old screen y in the native seat until the column trip has arrived.
+    // Keep the old screen y until the returning column arrives.
     private var heldLift: CGFloat = 0
     private var travelling: Bool { !activeAxes.isEmpty || heldLift != 0 }
 
@@ -123,8 +146,23 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     }
 
     private func placeSurface() {
-        let frame = bounds.offsetBy(dx: destination?.offset ?? 0, dy: heldLift)
+        let frame = bounds.offsetBy(dx: destination?.offset ?? 0, dy: (destination?.verticalOffset ?? 0) + heldLift)
         if surface.frame != frame { surface.frame = frame }
+    }
+
+    func configureCollectionVisibility(parentVisible: Bool, reading: Bool) {
+        guard let layer = surface.layer else { return }
+        // Entering a member reader immediately admits its Dock. Only the parent
+        // handoff itself owns a fade, on the surface that carries the live glass.
+        let animate = collectionParentVisible.map { $0 != parentVisible } ?? false
+        collectionParentVisible = parentVisible
+        NativeCollectionAppearance.overview.setVisible(parentVisible || reading, on: layer,
+            animated: animate && window != nil)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { surface.layer?.removeAnimation(forKey: "collection.opacity") }
     }
 
     func configureSettings(_ seat: NativeSettingsSeat, state: NativeMokuSceneState, openingFrom departure: NativeSettingsSeat.Pose?) {
@@ -151,8 +189,8 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
         let current = generation
         let delta = CGPoint(x: visible.x + (previous?.offset ?? next.offset) - next.offset,
             y: visible.y + (previous?.verticalOffset ?? next.verticalOffset) - next.verticalOffset)
-        // Commit the horizontal model seat with its presentation correction.
-        // A separate SwiftUI offset can show the destination a frame early.
+        // Commit both model offsets with their presentation corrections. Moving
+        // the host leaves a folding shell's local destination unchanged.
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let columnChanged = previous?.frame != next.frame

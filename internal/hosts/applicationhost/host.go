@@ -4,6 +4,7 @@ package applicationhost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -88,6 +89,12 @@ func (h *Host) BackgroundSettingsWorkspace(settingsID string) (string, string, b
 	return "", "", false
 }
 
+// NormalizeBackgroundSettings applies the registered value contract during
+// startup reconciliation, without invoking live settings validators.
+func (h *Host) NormalizeBackgroundSettings(id string, value json.RawMessage) (json.RawMessage, error) {
+	return h.settings[id].Contract.Validate(value)
+}
+
 var contributionID = regexp.MustCompile(`^[a-z][a-z0-9_.-]*$`)
 var recordControl = regexp.MustCompile(`[\x00-\x1f]`)
 var pluginID = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -137,12 +144,13 @@ func (h *Host) begin() error {
 	return nil
 }
 func (h *Host) enabled(id string) bool {
-	if h.manifests[id].BuiltIn {
+	if h.IsBuiltInApplication(id) {
 		return true
 	}
 	value, present := h.config.PluginEnabled["extension:"+id]
 	return !present || value
 }
+func (h *Host) IsBuiltInApplication(id string) bool { return h.manifests[id].BuiltIn }
 func (h *Host) application(id string) error {
 	if _, ok := h.manifests[id]; !ok {
 		return fmt.Errorf("unknown application: %s", id)

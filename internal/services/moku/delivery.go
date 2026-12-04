@@ -53,9 +53,14 @@ func (c *Coordinator) drainDeliveries(ctx context.Context) {
 }
 func (c *Coordinator) deliverNotification(ctx context.Context, delivery plugin.MokuDelivery) error {
 	return retryConfigurationAdmission(func() error {
-		record, err := c.ensure(ctx)
+		// A lazy notice may have waited behind a finishing execution. It may
+		// only steer that active owner and cannot prepare an idle replacement.
+		record, err := c.ensurePrepared(ctx, !delivery.Lazy)
 		if err != nil {
 			return err
+		}
+		if delivery.Lazy && (record.Observation.LatestExecution == nil || record.Observation.LatestExecution.Terminal()) {
+			return plugin.ErrMokuIdle
 		}
 		thread := publicThread(delivery.Thread)
 		if delivery.UserAction != nil {

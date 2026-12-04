@@ -14,17 +14,12 @@ import SwiftUI
     var onCloseRequest: () -> Void = {}
     var showsRoutingGuidance = false
     var illustrationWidth: CGFloat? = nil
-    private struct DispatchGeometry: Equatable {
-        var frame = CGRect.zero
-        var width: CGFloat = 0
-
-        func globalX(_ x: CGFloat) -> CGFloat {
-            frame.minX + x * frame.width / max(1, width)
-        }
-    }
     @State private var presentedInstallations: [String: NativeHarnessInstallation] = [:]
-    @State private var coordinatorFrame = CGRect.zero
-    @State private var dispatchGeometry = DispatchGeometry()
+    private struct MapSize: Equatable {
+        let width: CGFloat
+        let screenWidth: CGFloat
+    }
+    @State private var mapSize = MapSize(width: 0, screenWidth: 0)
     @Environment(\.nativeSettingsInteractionScope) private var interactionScope
     @FocusState private var focusedHost: String?
 
@@ -181,101 +176,85 @@ import SwiftUI
             let host = hostIndex.map { hosts[$0] }
             let sourceX = hostIndex.map { hostX($0, count: hosts.count, width: geometry.size.width) }
             let source = sourceX.map { CGPoint(x: $0, y: 111.8) }
-            TimelineView(.animation(minimumInterval: NativeFrameRate.interval)) { _ in
-                let now = NativeMokuSettingsAnimationState.now
-                ZStack(alignment: .topLeading) {
-                    Canvas { context, _ in
-                        if let point = motion.dispatchPosition(at: now) ?? source {
-                            for (index, harness) in dispatchTargets.enumerated() where selectedTargets.contains(harness.descriptor.id.string) {
-                                let destination = CGPoint(x: targetX(index, count: dispatchTargets.count, width: geometry.size.width), y: 179)
-                                let bend = (destination.y - point.y) * 0.55
-                                var path = Path(); path.move(to: point)
-                                path.addCurve(to: destination, control1: CGPoint(x: point.x, y: point.y + bend),
-                                              control2: CGPoint(x: destination.x, y: destination.y - bend))
-                                let accent = NativePalette.settings.accent.swiftUI
-                                let color = illustrationWidth != nil ? (harness.themeColor ?? accent) : accent.opacity(0.7)
-                                context.stroke(path, with: .color(color),
-                                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 7],
-                                                       dashPhase: NativeMokuSettingsMotion.dispatchDashPhase(nowMilliseconds: now)))
-                            }
-                        }
-                    }.allowsHitTesting(false)
-                    ForEach(Array(hosts.enumerated()), id: \.element.descriptor.id) { index, harness in
-                        let id = harness.descriptor.id.string
-                        let x = hostX(index, count: hosts.count, width: geometry.size.width)
-                        let selected = host?.descriptor.id == harness.descriptor.id
-                        NativeHarnessSettingsIcon(harness: harness,
-                                                  hostSlot: true, hideLogo: selected) { selectHost(harness) }
-                            .accessibilityIdentifier("moku-host-" + id)
-                            .nativeSettingsAction("host." + id, label: harness.descriptor.displayName.string, selected: selected) { selectHost(harness) }
-                            .scaleEffect(selected ? 1.7 : 0.88).position(x: x, y: 71)
-                            .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.48), value: selected)
-                            .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.48), value: x)
-                            .focusable(selected || (host == nil && hosts.first?.descriptor.id == harness.descriptor.id))
-                            .focused($focusedHost, equals: id)
-                            .accessibilityLabel(harness.descriptor.displayName.string + " · " + hostStatusText(id))
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end]) { event in
-                                navigateHost(current: id, key: event.key); return .handled
-                            }
-                    }
-                    ForEach(Array(dispatchTargets.enumerated()), id: \.element.descriptor.id) { index, harness in
-                        let id = harness.descriptor.id.string
-                        let feedback = feedbackSample(target: id, now: now)
-                        NativeHarnessSettingsIcon(harness: harness,
-                                                  preservesDisabledOpacity: true, logoTransform: feedback?.target ?? .init(),
-                                                  logoOpacity: feedback?.targetOpacity ?? 1) { toggleTarget(id) }
-                            .nativeSettingsAction("target." + id, label: harness.descriptor.displayName.string, selected: selectedTargets.contains(id)) { toggleTarget(id) }
-                            .overlay(alignment: .bottom) {
-                                Capsule().fill(NativePalette.settings.accent.swiftUI).frame(width: 13, height: 2)
-                                    .scaleEffect(x: selectedTargets.contains(id) ? 1 : 0.5, y: 1)
-                                    .opacity(selectedTargets.contains(id) ? 0.6 : 0).offset(y: -2)
-                                    .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.18), value: selectedTargets.contains(id))
-                            }.position(x: targetX(index, count: dispatchTargets.count, width: geometry.size.width), y: 203)
-                            .disabled(selectedTargets.contains(id) && visibleCount == 1)
-                            .help(selectedTargets.contains(id) && visibleCount == 1 ? locale.text("至少保留一个可派发的 provider", "Keep at least one dispatch target") : "")
-                            .accessibilityLabel(harness.descriptor.displayName.string + " · " + hostStatusText(id))
-                            .accessibilityAddTraits(selectedTargets.contains(id) ? .isSelected : [])
-                    }
-                    if let host, let sourceX { coordinator(host, sourceX: sourceX, now: now) }
-                }.frame(width: geometry.size.width, height: geometry.size.height)
+            let connected = dispatchTargets.enumerated().compactMap { index, harness -> NativeSettingsDispatchPaths.Connection? in
+                guard selectedTargets.contains(harness.descriptor.id.string) else { return nil }
+                let accent = NativePalette.settings.accent.swiftUI
+                return .init(id: harness.descriptor.id.string,
+                    end: CGPoint(x: targetX(index, count: dispatchTargets.count, width: geometry.size.width), y: 179),
+                    color: illustrationWidth != nil ? (harness.themeColor ?? accent) : accent.opacity(0.7))
             }
+            ZStack(alignment: .topLeading) {
+                NativeSettingsDispatchPaths(source: source, move: motion.dispatchMove, connections: connected, visible: motion.visible)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                ForEach(Array(hosts.enumerated()), id: \.element.descriptor.id) { index, harness in
+                    let id = harness.descriptor.id.string
+                    let x = hostX(index, count: hosts.count, width: geometry.size.width)
+                    let selected = host?.descriptor.id == harness.descriptor.id
+                    NativeHarnessSettingsIcon(harness: harness,
+                                              hostSlot: true, hideLogo: selected, centerX: x) { selectHost(harness) }
+                        .accessibilityIdentifier("moku-host-" + id)
+                        .nativeSettingsAction("host." + id, label: harness.descriptor.displayName.string, selected: selected) { selectHost(harness) }
+                        .position(x: x, y: 71)
+                        .focusable(selected || (host == nil && hosts.first?.descriptor.id == harness.descriptor.id))
+                        .focused($focusedHost, equals: id)
+                        .accessibilityLabel(harness.descriptor.displayName.string + " · " + hostStatusText(id))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end]) { event in
+                            navigateHost(current: id, key: event.key); return .handled
+                        }
+                }
+                ForEach(Array(dispatchTargets.enumerated()), id: \.element.descriptor.id) { index, harness in
+                    let id = harness.descriptor.id.string
+                    let feedback = motion.feedback.flatMap { $0.request.targetID == id && motion.visible ? $0 : nil }
+                    NativeHarnessSettingsIcon(harness: harness, preservesDisabledOpacity: true,
+                        logoClip: feedback.map { .feedback($0, .target) }) { toggleTarget(id) }
+                        .nativeSettingsAction("target." + id, label: harness.descriptor.displayName.string, selected: selectedTargets.contains(id)) { toggleTarget(id) }
+                        .overlay(alignment: .bottom) {
+                            NativeSettingsMapArt(scale: selectedTargets.contains(id) ? 1 : 0.5,
+                                alpha: selectedTargets.contains(id) ? 0.6 : 0, changeDuration: 0.18, horizontalScaleOnly: true) {
+                                Capsule().fill(NativePalette.settings.accent.swiftUI)
+                            }.frame(width: 13, height: 2).offset(y: -2).allowsHitTesting(false).accessibilityHidden(true)
+                        }.position(x: targetX(index, count: dispatchTargets.count, width: geometry.size.width), y: 203)
+                        .disabled(selectedTargets.contains(id) && visibleCount == 1)
+                        .help(selectedTargets.contains(id) && visibleCount == 1 ? locale.text("至少保留一个可派发的 provider", "Keep at least one dispatch target") : "")
+                        .accessibilityLabel(harness.descriptor.displayName.string + " · " + hostStatusText(id))
+                        .accessibilityAddTraits(selectedTargets.contains(id) ? .isSelected : [])
+                }
+                if let host, let sourceX { coordinator(host, sourceX: sourceX) }
+            }.frame(width: geometry.size.width, height: geometry.size.height)
             .onChange(of: source, initial: true) { _, point in motion.configureDispatch(source: point, hasTargets: visibleCount > 0) }
             .onChange(of: visibleCount) { _, _ in motion.configureDispatch(source: source, hasTargets: visibleCount > 0) }
-            .onGeometryChange(for: DispatchGeometry.self) { map in
-                DispatchGeometry(frame: map.frame(in: .global), width: map.size.width)
-            } action: { dispatchGeometry = $0 }
+            .onGeometryChange(for: MapSize.self) {
+                MapSize(width: $0.size.width, screenWidth: $0.frame(in: .global).width)
+            } action: { mapSize = $0 }
         }.frame(height: 246)
     }
 
-    private func coordinator(_ host: AnyHarnessPlugin, sourceX: CGFloat, now: Double) -> some View {
-        let handoff = motion.handoff.map { NativeMokuSettingsMotion.handoff(elapsedMilliseconds: now - $0.startedAt, direction: $0.direction) }
-        let feedback = motion.feedback.map { NativeMokuSettingsMotion.feedback(enabled: $0.request.enabled, gazeX: $0.request.gazeX,
-                                                                              elapsedMilliseconds: now - $0.startedAt) }
-        let idle = motion.idleStartedAt.map { NativeMokuSettingsMotion.idle(elapsedMilliseconds: now - $0) }
-        let previous = motion.handoff?.previousID.flatMap { id in harnesses.first { $0.descriptor.id.string == id } }
-        return ZStack {
-            MokuCharacterView(controller: controller, eyeMotion: motion.handoff?.eyeMotion ?? motion.feedback?.eyeMotion)
-                .frame(width: 122.4, height: 122.4)
-            NativeMokuEngineHandoff(current: host, previous: previous, elapsedMilliseconds: motion.handoff.map { now - $0.startedAt } ?? 1050)
-                .scaleEffect(feedback?.engine.scale ?? 1).opacity(feedback?.engine.opacity ?? 1)
-                .scaleEffect(1.7).offset(y: 18.7)
-        }.frame(width: 81.6, height: 81.6)
-            .modifier(NativeMokuSettingsTransform(pose: feedback?.body ?? idle ?? .init()))
-            .modifier(NativeMokuSettingsTransform(pose: handoff?.receipt ?? .init()))
-            .offset(y: (handoff?.approachY ?? 0) * 1.7)
-            .background(GeometryReader { seat in
-                Color.clear.onAppear { coordinatorFrame = seat.frame(in: .global) }
-                    .onChange(of: seat.frame(in: .global)) { _, rect in coordinatorFrame = rect }
-            }).position(x: sourceX, y: 71).allowsHitTesting(false)
-            .animation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.72), value: sourceX)
+    private func coordinator(_ host: AnyHarnessPlugin, sourceX: CGFloat) -> some View {
+        let handoff = motion.visible ? motion.handoff : nil
+        let feedback = motion.visible ? motion.feedback : nil
+        let bodyClip = handoff.map { SettingsMapClip.handoff($0, .body) }
+            ?? feedback.map { .feedback($0, .body) } ?? motion.idleStartedAt.map { .idle($0) }
+        let previous = handoff?.previousID.flatMap { id in harnesses.first { $0.descriptor.id.string == id } }
+        return NativeSettingsMapArt(clip: bodyClip, travel: motion.visible ? motion.dispatchMove : nil, pivotY: 0.7) {
+            ZStack {
+                MokuCharacterView(controller: controller, eyeMotion: handoff?.eyeMotion ?? feedback?.eyeMotion)
+                    .frame(width: 122.4, height: 122.4)
+                NativeSettingsMapArt(clip: feedback.map { .feedback($0, .confirmation) }) {
+                    ZStack {
+                        if let handoff, let previous, previous.descriptor.id != host.descriptor.id {
+                            NativeSettingsMapArt(clip: .handoff(handoff, .departing)) { previous.logo(size: 12) }
+                        }
+                        let arriving = previous?.descriptor.id != host.descriptor.id ? handoff : nil
+                        NativeSettingsMapArt(clip: arriving.map { .handoff($0, .arriving) }) { host.logo(size: 12) }
+                    }.environment(\.colorScheme, .dark)
+                }.frame(width: 12, height: 12).scaleEffect(1.7).offset(y: 18.7)
+            }
+        }
+        .frame(width: 122.4, height: 122.4).position(x: sourceX, y: 71)
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 
-    private func feedbackSample(target: String, now: Double) -> NativeMokuSettingsMotion.Feedback? {
-        guard let clip = motion.feedback, clip.request.targetID == target else { return nil }
-        return NativeMokuSettingsMotion.feedback(enabled: clip.request.enabled, gazeX: clip.request.gazeX,
-                                                 elapsedMilliseconds: now - clip.startedAt)
-    }
     private func hostX(_ index: Int, count: Int, width: CGFloat) -> CGFloat {
         19 + max(0, width - 38) * (CGFloat(index) + 0.5) / CGFloat(max(1, count))
     }
@@ -316,9 +295,10 @@ import SwiftUI
     }
     private func selectHost(_ harness: AnyHarnessPlugin) {
         guard host?.descriptor.id != harness.descriptor.id else { return }
-        if !coordinatorFrame.isEmpty, let index = hosts.firstIndex(where: { $0.descriptor.id == harness.descriptor.id }) {
-            let destination = dispatchGeometry.globalX(hostX(index, count: hosts.count, width: dispatchGeometry.width))
-            motion.beginHandoff(to: harness.descriptor.id.string, direction: destination - coordinatorFrame.midX)
+        if let source = motion.dispatchPosition(at: NativeMokuSettingsAnimationState.now),
+           let index = hosts.firstIndex(where: { $0.descriptor.id == harness.descriptor.id }) {
+            let destination = hostX(index, count: hosts.count, width: mapSize.width)
+            motion.beginHandoff(to: harness.descriptor.id.string, direction: destination - source.x)
         }
         changeMoku("hostHarnessPreference", .string(harness.descriptor.id))
     }
@@ -326,8 +306,12 @@ import SwiftUI
         let selected = targets.contains(id)
         guard !selected || visibleTargets.count > 1 else { return }
         let index = dispatchTargets.firstIndex { $0.descriptor.id.string == id }
-        let gaze = index.map { (dispatchGeometry.globalX(targetX($0, count: dispatchTargets.count, width: dispatchGeometry.width)) - coordinatorFrame.midX) / 4 } ?? 0
-        motion.requestFeedback(targetID: id, enabled: !selected, gazeX: coordinatorFrame.isEmpty ? 0 : gaze)
+        let source = motion.dispatchPosition(at: NativeMokuSettingsAnimationState.now)
+        let screenScale = mapSize.screenWidth / max(1, mapSize.width)
+        let gaze = index.flatMap { index in
+            source.map { (targetX(index, count: dispatchTargets.count, width: mapSize.width) - $0.x) * screenScale / 4 }
+        } ?? 0
+        motion.requestFeedback(targetID: id, enabled: !selected, gazeX: gaze)
         changeMoku("targetHarnessIds", .array((selected ? targets.filter { $0 != id } : targets + [id]).map(JSONValue.text)))
     }
     private func navigateHost(current: String, key: KeyEquivalent) {

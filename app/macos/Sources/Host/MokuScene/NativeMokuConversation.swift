@@ -66,8 +66,12 @@ struct NativeMokuConversationPage: Sendable {
                 return name
             }
             let receipts = (row["targetReceipts"]?.arrayValue ?? []).compactMap(NativeMokuTargetReceipt.init)
+            // Receipt rows use a placeholder for text. Drop rows with no remaining
+            // status before the timeline lays out bubbles and date headings.
+            let visibleReceipts = receipts.filter { $0.status != "accepted" }
+            if !receipts.isEmpty && visibleReceipts.isEmpty { return nil }
             return Message(id: id, fromUser: role == "user", date: Date(timeIntervalSince1970: Double(ms) / 1000),
-                           text: text, attachments: files, failure: NativeMokuFailure(row), receipts: receipts)
+                           text: text, attachments: files, failure: NativeMokuFailure(row), receipts: visibleReceipts)
         }
         if case .string(let cursor) = value["before"] { before = cursor } else { before = nil }
     }

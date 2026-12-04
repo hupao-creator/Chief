@@ -118,9 +118,10 @@ private extension RuntimeClient {
         }
     }
 
-    func sampleSummary(_ bounds: CGRect) async throws -> [Int] {
+    func sampleSummary(_ bounds: CGRect) async throws -> (changes: [Int], bluePixels: [Int]) {
         var previous: [UInt8]?
         var changes: [Int] = []
+        var bluePixels: [Int] = []
         for _ in 0..<9 {
             let image = try await frame()
             let rect = CGRect(x: bounds.minX * CGFloat(image.width), y: (1 - bounds.maxY) * CGFloat(image.height),
@@ -134,10 +135,25 @@ private extension RuntimeClient {
             if let previous {
                 changes.append(zip(previous, pixels).filter { abs(Int($0) - Int($1)) > 6 }.count)
             }
+            // A neutral sweep also changes luminance. Read the Codex blue from the
+            // same on-screen caption, excluding neutral ink and antialiased edges.
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let rgba = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8,
+                    bytesPerRow: crop.width * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                        CGBitmapInfo.byteOrder32Big.rawValue), let storage = rgba.data else {
+                throw Mismatch("Missing summary color pixels")
+            }
+            rgba.draw(crop, in: CGRect(origin: .zero, size: rect.size))
+            let rgb = storage.assumingMemoryBound(to: UInt8.self)
+            let count = (0..<(crop.width * crop.height)).reduce(into: 0) { count, index in
+                let p = rgb.advanced(by: index * 4)
+                if Int(p[2]) > max(Int(p[0]), Int(p[1])) + 35 { count += 1 }
+            }
+            bluePixels.append(count)
             previous = pixels
             try await Task.sleep(for: .milliseconds(100))
         }
-        return changes
+        return (changes, bluePixels)
     }
 
     func wait(_ reason: String, until predicate: () -> Bool) async throws {
@@ -180,6 +196,7 @@ private struct ReaderSurface: View {
     }
     func check(_ stage: String, paragraphs: [String], work: Bool, filter: Bool, status: String) async throws {
         var sweep: [String: [Int]] = [:]
+        var accentPixels: [Int] = []
         try await reader.wait(stage) {
             guard let state = reader.control("turn")?["value"]?["status"]?.stringValue else { return false }
             let matchesStatus = status == "Running"
@@ -219,10 +236,14 @@ private struct ReaderSurface: View {
         }
         if harness == "codex", ["work", "stream", "expanded"].contains(stage),
            let line = lines.first(where: { $0.0.contains("Execution process") }) {
-            let changes = try await reader.sampleSummary(line.1)
+            let (changes, bluePixels) = try await reader.sampleSummary(line.1)
             guard changes.contains(where: { $0 > 0 }) == (stage == "work") else {
                 throw Mismatch("\(stage): unexpected summary motion on \(reader.thread.id.string): \(changes)")
             }
+            guard bluePixels.contains(where: { $0 > 2 }) == (stage == "work") else {
+                throw Mismatch("\(stage): unexpected Codex summary color samples \(bluePixels)")
+            }
+            accentPixels = bluePixels
             sweep[reader.thread.id.string] = changes
         }
         // Vision can split the date, clock, count and unit into separate boxes.
@@ -273,7 +294,8 @@ private struct ReaderSurface: View {
             "fonts": .array(fonts), "paragraphFrames": .array(geometry), "markdown": .array(paragraphs.map(JSONValue.text))
         ])
         evidence.append(["harness": harness, "stage": stage, "surfaces": ["Agent"],
-                         "reading": try JSONSerialization.jsonObject(with: snapshot.encodedData()), "summaryPixelChanges": sweep])
+                         "reading": try JSONSerialization.jsonObject(with: snapshot.encodedData()), "summaryPixelChanges": sweep,
+                         "codexSummaryBluePixels": accentPixels])
     }
 
     let final = ["Result", "Use café."]

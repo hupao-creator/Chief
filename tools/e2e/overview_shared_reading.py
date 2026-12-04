@@ -23,6 +23,7 @@ def prepare(session, completed):
     """Use public Runtime commands and the external peer to make real folder, Inbox and Report cards."""
     peer = session.peer
     peer.prepare_overview(count=4, project_count=3)
+    peer.allow_tag_response.clear()
     project = peer.overview_project
     explicit = session.root / "Explicit"
     explicit.mkdir()
@@ -34,10 +35,9 @@ def prepare(session, completed):
         completed(session, thread)
     peer.tagged_ids = set(ids)
     peer.tag_names = dict(zip(ids, ["Plan", "Build", "Plan", "Plan"]))
-    enable_agent(session, "tag", True)
+    peer.allow_tag_response.set()
     catalog = wait_for(session.runtime.state, lambda state: peer.tagged_ids <= {
         row["id"] for row in state["threads"] if row.get("tags")}, 90)
-    enable_agent(session, "tag", False)
     peer.collection_projects = [project, explicit]
     source = next(row for row in catalog["threads"] if row["id"] == ids[2])
     peer.report_sources = {source["id"]: source["observation"]["latestExecution"]["executionId"]}

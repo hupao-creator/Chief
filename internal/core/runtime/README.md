@@ -194,6 +194,16 @@ At startup a fresh profile receives defaults for every registered Harness at rev
 
 The [Settings DTO](../model/state.go) contains ordinary Harness defaults, Moku's separate concrete execution profiles, plugin settings and desired plugin enablement. Ordinary thread settings are saved session configuration, not a live reference to global defaults. Thread configuration has its own CAS revision. Moku and background agents retain the configuration of already admitted work; newer saved settings apply at their next admission boundary.
 
+[Ordinary task admission](task_orchestration.go) checks the latest model
+allowlist against the destination Harness's resolved provider/model in the same
+transaction that inserts the Thread or commits a model change. Dispatch by role
+also requires that the saved role still matches the one selected for this task
+and that its Harness is still a target. Forks check the inherited model before
+native preparation and the resulting model before publication. An existing
+Thread can continue or change other settings with its current model. Its
+editor offers its existing model and the permitted catalog choices. An open
+ordinary editor reloads these choices after its Harness allowlist changes.
+
 Changing Moku's Harness preference requires idle ordinary Agent Threads and
 Moku: running or waiting executions, native background work and pending inputs
 reject the save without changing settings. Actual cross-Harness replacement
@@ -228,7 +238,7 @@ leaves its page releases its waiting HTTP request even when another native
 discovery still owns the gate; a cancelled waiter never enters the operation.
 Nested preparation shares the owning admission context.
 
-Registered Harness roles govern dispatch targets, execution settings reads and saves, and native admission. A background role is identified by its registered execution-settings binding. Independent choices retained under inheritance are validated on save. On profile startup, unsupported Chief selections return to automatic host resolution. An unsupported independent selection returns to the role’s inherited default. Other eligible saved profiles and the role’s on/off switch are retained. Reconciliation writes the settings revision only when it repairs a selection or profile. Ordinary Thread history, directories and Harness defaults have separate ownership. [Role contract](../../plugins/harness/README.md#3-声明可用角色和能力) · [Profile reconciliation](harness_roles.go)
+Registered Harness roles govern dispatch targets, execution settings reads and saves, and native admission. A background role is identified by its registered execution-settings binding. Independent choices retained under inheritance are validated on save. On profile startup, unsupported Chief selections return to automatic host resolution. An unsupported independent selection returns to the role’s inherited default. Other eligible saved profiles, including independent choices retained under inheritance, are preserved. Report retains its on/off switch. The built-in Tag settings contract canonicalizes the legacy enablement field. Reconciliation writes the settings revision only when it repairs a selection or profile. Ordinary Thread history, directories and Harness defaults have separate ownership. [Role contract](../../plugins/harness/README.md#3-声明可用角色和能力) · [Profile reconciliation](harness_roles.go)
 
 Settings presentation and startup recovery discover missing execution profiles
 outside that gate. Their short commit merges only changed execution fields,
@@ -259,15 +269,19 @@ Each actual execution continues to resolve its saved configuration at admission.
 
 [configuration.go](configuration.go) initializes missing internal execution profiles from actual native facts. It persists complete choices before use and fences late discovery against newer saves. Background settings select inheritance from Moku or an independent profile. Native credentials and context budgets remain Harness-owned. Moku and background agents use their built-in system instructions; execution profiles do not contain a system-prompt replacement.
 
-Report and Tag execution settings have independent optional `enabled` switches,
-with omission meaning enabled. These switches take effect live, independently of
-plugin registration. After committing settings, Runtime synchronously revokes
-current background attempts through the Application host before releasing
-configuration admission. Native configuration, sends and spontaneous starts
-check saved enablement; semantic-tag writes check it inside the store transaction.
-Disabling does not clear data, execution profiles, lifecycle work or receipts.
+The optional Report `enabled` switch takes effect live, with omission meaning
+enabled. After committing settings, Runtime synchronously revokes the current
+Report attempt through the Application host before releasing configuration
+admission. Native configuration, sends and spontaneous starts check saved
+enablement. Disabling Report keeps reports, execution profiles, lifecycle work
+and receipts. Tag Agent is always enabled.
 
-Plugin enablement is captured by the composition at startup. Saving desired `harness:`, `extension:`, `context:` or `sidecard:` keys does not change active registrations until the service restarts. Built-in Git has no switch. Client appearance, language, selection and drafts belong to the [native client](../../../app/macos/Sources/Core/README.md).
+Plugin enablement is captured by composition at startup. Saving desired
+`harness:`, `extension:`, `context:` or `sidecard:` keys takes effect when the
+service restarts. Built-in Git and Tag have no plugin switch. Legacy preferences
+for built-in applications are discarded at startup and on save. Client
+appearance, language, selection and drafts belong to the
+[native client](../../../app/macos/Sources/Core/README.md).
 
 ## Lifecycle and directory scopes
 
@@ -292,6 +306,22 @@ to list unclassified Threads; inventory does not expose execution status or
 history and cannot substitute for successful-execution evidence.
 
 ## Coordination state lifetime
+
+Chief's active owner and each directory's Super Thread private slot have
+independent handoff generations. SQLite stores the pending transition with
+the owner replacement, the attempted native write with its unique attempt ID,
+and any confirmed Report event IDs with the matching generation. The old
+Chief owner keeps its transcript, file access and tool receipts. Tag reads
+the current scoped statusbar on each admitted batch. History clearing removes
+the continuation records in the same transaction as the sessions.
+[Chief conversation](../../services/moku/README.md#changing-the-coordinating-harness) · [Report evidence](../../plugins/applications/report/README.md#evidence-across-harness-switches)
+
+Cold native open checks the persisted account and storage fingerprint, including
+recovery of a running execution or pending approval. A missing Alpha fingerprint
+with retained native state also requires a fresh binding. When the old account
+is unavailable, a foreground execution with no independent native background
+work can settle locally as interrupted. An outstanding independent background
+process keeps its original owner for cleanup. [Recovery property](../../../tools/verification/pbt/runtime/handoff_delivery_property_test.go)
 
 Command locks count both holders and waiters. Only the final lease release
 removes a lock, so deleting a thread cannot split concurrent callers across two
@@ -409,6 +439,45 @@ admission. Missing/custom keeps existing manual routing guidance. Selecting a
 preset preserves that guidance for later restoration; the Moku service owns
 general routing priorities and instruction generation.
 
+### Background execution permissions
+
+Settings reconciliation and saves apply the Harness's automatic permission
+profile to independent and retained background choices. Private-session
+resolution applies the same policy to inherited settings before native
+resolution and includes the effective profile in the configuration key.
+Private-session Open also repairs saved execution permissions before a native
+resume, including a retained batch that skips fresh profile resolution.
+The Chief and ordinary Thread profiles have separate ownership.
+
+| Harness | Permission policy for Tag and Super Thread |
+| --- | --- |
+| Codex | `approve-for-me`, with `auto_review`, `on-request` and `workspace-write`. Native validation fails if the reviewer is unavailable. |
+| Claude | `auto`. Native mode validation applies. |
+| OpenCode | `auto`. Chief reviews native requests and can allow a routine action once. Native deny rules still apply. |
+| Pi | Native RPC behavior. Pi exposes no configurable automatic approval mode. |
+
+### Task orchestration settings
+
+The ordinary task model allowlists and role presets share the settings revision
+and Moku configuration admission. A save that omits either field retains the
+stored field. An explicit `modelAllowlists: {}` clears all model restrictions
+and `taskRoles: []` removes all task roles. Inside `modelAllowlists`, an empty
+array for a particular Harness disallows every model for that Harness.
+Entries are unique by provider and model ID and are stored in sorted order.
+The registered dispatch schema determines whether an entry requires a provider
+(OpenCode and Pi) or accepts the model alone (Codex, Claude and Antigravity).
+Unpublished native IDs remain eligible for storage.
+
+A role requires a registered ordinary Harness, a unique ID, an intended use
+and a native model choice. A save admits up to 64 roles, with 128 UTF-16 units
+for the ID and an optional display name, and 2,000 for the intended use.
+The legacy `instructions` field accepts text of up to 12,000 UTF-16 units and
+is discarded during settings admission. New or changed options must pass
+the target's static dispatch schema and native dispatch conversion. Model
+discovery and live native execution remain separate. Removing an allowed
+model or disabling a dispatch target keeps the saved role for editing.
+[Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go)
+
 ## Property boundaries
 
 **PBT-RUNTIME-SETTINGS** orders a pinned execution or ordinary defaults
@@ -416,7 +485,8 @@ presentation around public saves of routing guidance and optional Claude model e
 The native capture and the real Claude save normalizer can serialize the same
 fields in different orders. Completions before commit, after commit or
 through cancellation check which source may be returned and which operation may
-advance the revision. **PBT-RUNTIME-ROLE-SETTINGS** checks read-only independent
+advance the revision. A generated invalid orchestration edit leaves a saved native
+task role and its settings revision intact, including after a profile reopen. **PBT-RUNTIME-ROLE-SETTINGS** checks read-only independent
 previews, conflicting saves and retention across retry. It also checks that cold
 initialization captures only the missing slot and that an adapter with exclusive tools can opt into just one of the two background roles. The
 [properties](../../../tools/verification/pbt/runtime/settings_property_test.go)

@@ -131,19 +131,5 @@ struct MokuCharacterModel {
         return min(nextNaturalBlink, returnAt > now ? returnAt : nextSweepAt)
     }
 
-    @MainActor func paint(in context: CGContext, eyeOffset: CGPoint, material: MokuBodyMaterial) {
-        MokuBodyMaterial.fill(MokuGeometry.bodyPath, in: context, material: material)
-        context.saveGState()
-        context.translateBy(x: eyeOffset.x, y: eyeOffset.y)
-        Self.paintEye(leftEye.eye, in: context); Self.paintEye(rightEye.eye, in: context)
-        context.restoreGState()
-    }
-
-    private static func paintEye(_ eye: MokuEye, in context: CGContext) {
-        context.saveGState(); context.setAlpha(eye.opacity); context.setFillColor(MokuGeometry.eyeColor.cgColor)
-        context.translateBy(x: 320 + eye.x, y: 300 + eye.y); context.rotate(by: eye.rotation * .pi / 180)
-        let w = max(0.2, eye.w), h = max(0.2, eye.h), r = max(0, min(eye.radius, w / 2, h / 2))
-        context.addPath(CGPath(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerWidth: r, cornerHeight: r, transform: nil))
-        context.fillPath(); context.restoreGState()
-    }
+    var eyeShapes: (MokuEye, MokuEye) { (leftEye.eye, rightEye.eye) }
 }

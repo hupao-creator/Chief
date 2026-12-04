@@ -55,6 +55,9 @@ func Tool(lifetime context.Context, name, description string, properties model.O
 	}
 	schema, _ := json.Marshal(model.Object{"type": "object", "properties": properties, "required": required, "additionalProperties": false})
 	return plugin.ToolBinding{Name: name, Description: description, InputSchema: schema, Execute: func(ctx context.Context, call plugin.ToolCall) (json.RawMessage, error) {
+		if batch, ok := lifetime.Value(toolBatchKey{}).(string); ok {
+			ctx = context.WithValue(ctx, toolBatchKey{}, batch)
+		}
 		ctx, cancel := context.WithCancel(ctx)
 		stop := context.AfterFunc(lifetime, cancel)
 		defer func() { stop(); cancel() }()

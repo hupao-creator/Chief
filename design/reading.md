@@ -167,13 +167,19 @@ suppression during selected-execution handoff.
 List state uses a 3:7 Sidecard-to-Report ratio; exact execution detail uses 5:5,
 subject to shared width/stacking constraints. HTML stays mounted, anchored left,
 and its viewport follows the Core Animation shell bounds through a display link
-while the column is moving. Closing the Report freezes the current viewport
+while the column is moving. The retained document reflows at intermediate sizes;
+pointer hits and an active text-selection drag use the shell at event time.
+Closing the Report freezes the current viewport
 and the Sidecard aperture together. A selected execution waits for
 scoped content and Markdown readiness, then fades one retained host over 200ms.
 Hidden controls/accessibility cannot act. Streaming/retry does not replay the
 entrance; unavailable/error content admits as readable content.
-The referenced execution timeline adds 20pt of top padding inside its scrolling
-document. The floating Back control stays anchored to the sidecard viewport.
+The referenced execution timeline adds 20pt above its standard document inset
+and 22pt below it, both inside the scrollable document. The bottom clearance
+uses the same spacing as the ordinary execution Sidecard's fixed bottom chrome.
+At the scroll limit this leaves 34pt below the final row with the standard
+12pt inset. Short executions stay top aligned. The floating Back control stays
+anchored to the sidecard viewport.
 
 In a related reader, the same gentle or brisk pull at the top or bottom previews the previous or
 next readable execution in the displayed Thread’s contents. This works even
@@ -182,7 +188,10 @@ same pull can open the latest execution of the adjacent openable source in
 related-card order. The displayed Thread locates its card after a contents
 selection or a follow-up. Cross-Thread releases recheck the destination
 through `report.relations`. A stale preview leaves the current reader in place.
-On release, the right-hand viewport turns and lands at the destination heading.
+On release, the outgoing reader keeps its visit, displayed content and scroll
+position while the destination prepares. The right-hand viewport then turns
+and lands at the destination heading. The retained reader has no input authority
+during the turn.
 The expanded Chief Bar stays anchored beneath that viewport through both
 directions of travel, including a change of source Thread. The destination
 reader must publish its exact input before Send or Stop can act on that run.
@@ -191,9 +200,10 @@ card accepts a pointer click after its excerpt appears and after returning from 
 
 The Report visit owns the related list's prepared excerpts. An open related
 sidecard prepares them even while showing an execution. List reveal waits for
-the current excerpt sources, with a progress indicator while preparation is
-pending. The list keeps its native scroll view enabled while its cards reject
-activation until visible. Back reuses ready text even when the list rows remount. Preparation is
+the first related-list result and its current excerpt sources, with a progress
+indicator during preparation. The list keeps its native scroll view enabled while
+its cards reject activation until visible. Its first display uses a 200ms Core Animation
+opacity track. Back reuses ready text even when the list rows remount. Preparation is
 cancellable on source changes, folding, coverage and exit. Unchanged source text
 is reused within the visit, and a source with no eligible excerpt needs no parse.
 

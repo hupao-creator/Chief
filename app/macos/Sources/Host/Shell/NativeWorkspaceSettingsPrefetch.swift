@@ -29,7 +29,10 @@ final class NativeWorkspaceSettingsPrefetch {
                 && model.installations[$0.descriptor.id.string]?.status == .installed
         }
         let backgroundSettings = workspace.plugins.applications.modules
-            .filter { enabled.contains("extension:" + $0.manifest.id.string) }
+            .filter { module in
+                let status = model.plugins.first { $0.key == "extension:" + module.manifest.id.string }
+                return status?.enabled != false && status?.unavailableReason == nil
+            }
             .flatMap(\.settings)
             .filter { $0.requires.contains(ApplicationCapabilities.backgroundConfigurationUI.requirement) }
         var next: [NativeHarnessSettingsConfiguration] = []

@@ -1,91 +1,45 @@
-import SwiftUI
 import ChiefPluginAPI
+import QuartzCore
+import SwiftUI
 
 struct NativeOnboardingReportAnimation: View {
     let harnesses: [AnyHarnessPlugin]
     var visitPlaybackStarted: Binding<Bool>? = nil
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var windowVisible = true
-    @State private var phase = 0
-    @State private var travel: CGFloat = 0
     @State private var playbackStarted = false
-    private var started: Bool {
-        get { visitPlaybackStarted?.wrappedValue ?? playbackStarted }
-        nonmutating set {
-            if let visitPlaybackStarted { visitPlaybackStarted.wrappedValue = newValue }
-            else { playbackStarted = newValue }
-        }
-    }
-    private var agents: [AnyHarnessPlugin] { Array(harnesses.prefix(3)) }
+    @State private var startedAt: CFTimeInterval?
     private var active: Bool { windowVisible && scenePhase == .active }
-    private var paper: Color { Color(white: colorScheme == .dark ? 0.17 : 1) }
 
     var body: some View {
-        if !agents.isEmpty { animation }
-    }
-
-    private var animation: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            ZStack {
-                documents(width: width)
-                reportDocument(width: width)
-                    .opacity(phase >= 2 ? 1 : 0)
-                    .scaleEffect(x: phase >= 2 ? 1 : 0.28, y: phase >= 2 ? 1 : 0.6)
-            }
-            .frame(width: width, height: 250)
-        }
-        .frame(height: 250)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "Long documents come together in one illustrated Super Thread"))
-        .accessibilityIdentifier("report-capability-animation")
-        .background(NativeSettingsWindowVisibility { windowVisible = $0 })
-        .task(id: active) {
-            guard NativeCapabilityPlayback.shouldPlay(active: active,
-                                                       started: Binding(get: { started }, set: { started = $0 })) else {
-                var final = Transaction(); final.disablesAnimations = true
-                withTransaction(final) { phase = 3 }
-                return
-            }
-            // Keep this visit consumed across activation changes and task cancellation.
-            NativeCapabilityPlayback.begin(Binding(get: { started }, set: { started = $0 }))
-            do {
-                var reset = Transaction(); reset.disablesAnimations = true
-                withTransaction(reset) { phase = 0; travel = 0 }
-                try await Task.sleep(for: .milliseconds(300))
-                withAnimation(.linear(duration: 3.4)) { travel = -300 }
-                try await Task.sleep(for: .milliseconds(3450))
-                withAnimation(.spring(response: 0.72, dampingFraction: 0.88)) { phase = 1 }
-                try await Task.sleep(for: .milliseconds(650))
-                withAnimation(.smooth(duration: 0.65)) { phase = 2 }
-                try await Task.sleep(for: .milliseconds(650))
-                withAnimation(.smooth(duration: 0.7)) { phase = 3 }
-            } catch { return } // Leaving this step or hiding the window cancels the sequence.
+        if !harnesses.isEmpty {
+            NativeReportIllustrationSurface(agents: Array(harnesses.prefix(3)), startedAt: startedAt)
+                .frame(height: 250)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "Long documents come together in one illustrated Super Thread"))
+                .accessibilityIdentifier("report-capability-animation")
+                .background(NativeSettingsWindowVisibility { windowVisible = $0 })
+                .onChange(of: active, initial: true) { _, visible in
+                    let visit = visitPlaybackStarted ?? $playbackStarted
+                    if NativeCapabilityPlayback.shouldPlay(active: visible, started: visit) {
+                        NativeCapabilityPlayback.begin(visit)
+                        startedAt = CACurrentMediaTime()
+                    } else {
+                        startedAt = nil
+                    }
+                }
         }
     }
+}
 
-    private func documents(width: CGFloat) -> some View {
-        ZStack {
-            ForEach(0..<6, id: \.self) { index in
-                document(index)
-                    .rotationEffect(.degrees(phase == 0 ? Double(index % 3 - 1) * 3 : Double(index % 3 - 1) * 7))
-                    .scaleEffect(phase == 0 ? 1 : 0.32)
-                    .position(x: phase == 0 ? 52 + CGFloat(index) * 176 + travel : width / 2 + CGFloat(index % 3 - 1) * 9,
-                              y: phase == 0 ? 125 + CGFloat(index % 2) * 5 : 121)
-                    .opacity(phase < 2 ? 1 : 0)
-            }
-        }
-        .frame(width: width, height: 250)
-        .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.06),
-                                   .init(color: .white, location: 0.94), .init(color: .clear, location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-        }
-        .clipped()
-    }
+/// Render each static piece at the window's backing scale. Separate document, figure,
+/// and stroke layers can then play the whole illustration from one admission timestamp.
+@MainActor struct NativeReportIllustrationArt {
+    let agents: [AnyHarnessPlugin]
+    let colorScheme: ColorScheme
+    private var paper: Color { Color(white: colorScheme == .dark ? 0.17 : 1) }
 
-    private func document(_ index: Int) -> some View {
+    func document(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
                 agents[index % agents.count].logo(size: 19).frame(width: 19, height: 19)
@@ -113,7 +67,7 @@ struct NativeOnboardingReportAnimation: View {
         .shadow(color: .black.opacity(0.06), radius: 9, y: 5)
     }
 
-    private func reportDocument(width: CGFloat) -> some View {
+    func reportDocument(width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 17) {
             HStack(spacing: 9) {
                 ForEach(agents, id: \.descriptor.id) { agent in
@@ -122,29 +76,25 @@ struct NativeOnboardingReportAnimation: View {
                 Spacer()
                 Capsule().fill(.primary.opacity(0.13)).frame(width: 36, height: 3)
             }
-            HStack(alignment: .top, spacing: 18) {
-                ForEach(0..<3, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: 9) {
-                        abstractFigure(index)
-                            .frame(height: 102)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Capsule().fill(.primary.opacity(0.12)).frame(height: 2.5)
-                            Capsule().fill(.primary.opacity(0.08)).frame(height: 2.5)
-                                .padding(.trailing, CGFloat(24 + index * 7))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(phase >= 3 ? 1 : 0)
-                    .offset(y: phase >= 3 ? 0 : 9)
-                    .animation(active ? .smooth(duration: 0.6).delay(Double(index) * 0.16) : nil, value: phase)
-                }
-            }
+            Spacer(minLength: 0)
         }
         .padding(18)
-        .frame(width: width - 16, height: 214, alignment: .topLeading)
+        .frame(width: width, height: 214, alignment: .topLeading)
         .background(paper, in: RoundedRectangle(cornerRadius: 13))
         .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(.primary.opacity(0.10), lineWidth: 1) }
         .shadow(color: .black.opacity(0.07), radius: 13, y: 7)
+    }
+
+    func column(_ index: Int, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            abstractFigure(index).frame(height: 102)
+            VStack(alignment: .leading, spacing: 4) {
+                Capsule().fill(.primary.opacity(0.12)).frame(height: 2.5)
+                Capsule().fill(.primary.opacity(0.08)).frame(height: 2.5)
+                    .padding(.trailing, CGFloat(24 + index * 7))
+            }
+        }
+        .frame(width: width)
     }
 
     /// An abstract reading sequence, not a fixed template or a claim about real report data.
@@ -155,15 +105,7 @@ struct NativeOnboardingReportAnimation: View {
             let ink = Color.primary.opacity(0.24)
             ZStack {
                 if index == 0 {
-                    let center = CGPoint(x: width * 0.50, y: 51)
-                    let satellites = [CGPoint(x: width * 0.16, y: 24), CGPoint(x: width * 0.79, y: 18),
-                                      CGPoint(x: width * 0.86, y: 67), CGPoint(x: width * 0.49, y: 89),
-                                      CGPoint(x: width * 0.13, y: 75)]
-                    Path { path in
-                        for point in satellites { path.move(to: center); path.addLine(to: point) }
-                    }
-                    .trim(from: 0, to: phase >= 3 ? 1 : 0)
-                    .stroke(ink, style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                    let (center, satellites) = ReportFigureDrawing.network(width)
                     Circle().fill(accent.opacity(0.12)).frame(width: 45, height: 45).position(center)
                     Circle().fill(accent).frame(width: 19, height: 19).position(center)
                     ForEach(satellites.indices, id: \.self) { node in
@@ -172,19 +114,7 @@ struct NativeOnboardingReportAnimation: View {
                             .position(satellites[node])
                     }
                 } else if index == 1 {
-                    let left = CGPoint(x: width * 0.14, y: 51)
-                    let middle = CGPoint(x: width * 0.48, y: 51)
-                    let destinations = [CGPoint(x: width * 0.84, y: 23), CGPoint(x: width * 0.84, y: 79)]
-                    Path { path in
-                        path.move(to: left); path.addLine(to: middle)
-                        for point in destinations {
-                            path.move(to: middle)
-                            path.addCurve(to: point, control1: .init(x: width * 0.68, y: 51),
-                                          control2: .init(x: width * 0.64, y: point.y))
-                        }
-                    }
-                    .trim(from: 0, to: phase >= 3 ? 1 : 0)
-                    .stroke(ink, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                    let (left, middle, destinations) = ReportFigureDrawing.branches(width)
                     Circle().fill(paper).frame(width: 17, height: 17)
                         .overlay { Circle().strokeBorder(ink, lineWidth: 1.2) }.position(left)
                     RoundedRectangle(cornerRadius: 7).fill(accent).frame(width: 29, height: 29).position(middle)
@@ -210,5 +140,39 @@ struct NativeOnboardingReportAnimation: View {
             }
             .frame(width: width, height: 102)
         }
+    }
+}
+
+enum ReportFigureDrawing {
+    static func network(_ width: CGFloat) -> (CGPoint, [CGPoint]) {
+        (CGPoint(x: width * 0.50, y: 51),
+         [CGPoint(x: width * 0.16, y: 24), CGPoint(x: width * 0.79, y: 18),
+          CGPoint(x: width * 0.86, y: 67), CGPoint(x: width * 0.49, y: 89),
+          CGPoint(x: width * 0.13, y: 75)])
+    }
+
+    static func branches(_ width: CGFloat) -> (CGPoint, CGPoint, [CGPoint]) {
+        (CGPoint(x: width * 0.14, y: 51), CGPoint(x: width * 0.48, y: 51),
+         [CGPoint(x: width * 0.84, y: 23), CGPoint(x: width * 0.84, y: 79)])
+    }
+
+    static func path(_ index: Int, width: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        if index == 0 {
+            let (center, satellites) = network(width)
+            for point in satellites { path.move(to: center); path.addLine(to: point) }
+        } else {
+            let (left, middle, destinations) = branches(width)
+            path.move(to: left)
+            path.addLine(to: middle)
+            for point in destinations {
+                path.move(to: middle)
+                path.addCurve(to: point, control1: CGPoint(x: width * 0.68, y: 51),
+                              control2: CGPoint(x: width * 0.64, y: point.y))
+            }
+        }
+        // Artwork uses a top-left origin. The layer tree has a bottom-left origin.
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 120)
+        return path.copy(using: &flip)!
     }
 }

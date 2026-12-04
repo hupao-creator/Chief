@@ -94,13 +94,13 @@ When the selected model offers only **Default configuration**, the independent
 OpenCode editor records that choice in the draft for confirmation.
 See the [form spacing replay](../../../../../tools/e2e/README.md#onboarding-agent-configuration-form-spacing).
 
-Tag and Super Thread share Settings' Agent off, Use Chief and Configure separately
-choices. Turning a role off keeps its source mode and retained independent
-profile, and bypasses that role's resource/availability gate. Selecting either
-enabled choice restores the ordinary readiness gate. Existing reports, tags and
-pending backend work are retained.
+Tag and Super Thread share Settings' Use Chief and Configure separately
+choices. Super Thread also offers Agent off. Turning Super Thread off keeps its
+source mode, retained independent profile, reports and pending work, and
+bypasses that role's resource and availability gate. Both forms omit permission
+choices. Available model and reasoning fields continue to gate readiness.
 
-The Tag SpriteKit and Report SwiftUI sequences are abstract capability examples,
+The Tag and Super Thread illustrations are abstract capability examples,
 shared with Settings through `NativeRoleConfigurationPanel` and with the visual
 demo. Each configuration step opens with its role title. Each mounted Tag
 or Super Thread page plays once with the discovered Harness logos eligible for that role and retains
@@ -110,26 +110,35 @@ the scattered and grouped cards. Settings uses the same behavior
 without onboarding step admission. Leaving the page cancels playback; entering
 it again creates a new playback visit. Hiding or deactivating the window during
 playback settles to the completed composition without replaying on activation.
-Tag
-also rebuilds a static final frame on size, appearance, locale or Harness changes
-after playback starts, and pauses SpriteKit once that frame is rendered. Tag's
-collision boundaries remain invisible. A native `SKView` adapter makes both the
-view and its backing Metal layer nonopaque and clears the layer before presenting
-the scene. This keeps tab entry transparent before SpriteKit's first drawable;
-a clear scene background alone does not configure the native host. Ordinary
-updates retain scene identity, and unmounting pauses and detaches it.
+Tag rebuilds its grouped frame on size, appearance, locale or Harness changes
+after playback begins. SpriteKit draws and simulates the falling cards with
+invisible collision boundaries. At grouping, the transparent native surface
+pauses the solver and carries the live positions and angles into Core Animation.
+The category labels fade in over 300ms. Cards start 35ms apart, move into their
+columns over 950ms and straighten over 750ms. The final layer tree remains visible
+while the physics renderer is paused. The native host clears the SpriteKit view
+and its backing layer before the first drawable. Ordinary updates retain scene
+identity, and unmounting detaches the scene and its layers.
 No native Tag-surface capture suite is configured in this source tree;
 transparent host/layer state and playback lifecycle are production constraints,
 not a claim of continuous-frame coverage.
-The Super Thread illustration gathers dense documents into one landscape document.
+The Super Thread illustration gathers six dense documents into one landscape document.
+Core Animation moves the document artwork, reveals the report and draws its diagram
+connections from one visit timestamp. Appearance, geometry and backing-scale changes
+refresh the illustration at the current playback time.
 Each of its three abstract figures sits directly above two placeholder lines.
 The illustration has no visible text and exposes a single accessibility description.
 
-Setup keeps the composer unmounted until the final save. Each page's controls
-become available when the transition completes and the editor is ready. After
-persistence, the panel fades its contents over 140ms while preparing the hidden
+Setup keeps the composer unmounted until the final save. Step changes retain both
+hosted pages during a 320ms Core Animation fade and 10pt vertical translation.
+The progress marks move with the pages. Each page's controls become available
+when the transition completes and the editor is ready. The form inherits locale
+and scene activation from the workspace. Its native host exposes Continue to
+assistive input with the same readiness as the visible button. After persistence, the panel fades its contents over 140ms while preparing the hidden
 Dock, contracts to the laid-out Dock over 780ms, then reveals the Dock behind
-the panel's fade. These stages advance on animation completion. Workspace input
+the panel's fade. Core Animation drives the real form, the rounded shell and its
+shadow. Resizing retargets the shell to the measured Dock. The active stage
+advances on animation completion. Workspace input
 and accessibility become available after the reveal. In an active, visible window, the
 resident eyes stay open through the 180ms final fade and blink once for 320ms
 as the input box comes fully into view. Leaving the foreground or hiding

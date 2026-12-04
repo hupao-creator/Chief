@@ -27,14 +27,10 @@ public struct NativeMokuScene<Outside: View, Dock: View, Settings: View>: View {
     }
     public var body: some View {
         ZStack {
-            outside
-                .allowsHitTesting(!state.settingsOpen)
-                .accessibilityHidden(state.settingsOpen)
-                .blur(radius: state.settingsExpanded ? 12 : 0)
-                .animation(reducesMotion ? nil : NativeMokuCapsuleLayout.overviewExpansionAnimation, value: state.settingsExpanded)
+            NativeSettingsBackdrop(expanded: state.settingsExpanded, modal: state.settingsOpen,
+                animated: scenePhase == .active && !reducesMotion, content: outside)
             if state.settingsOpen {
-                Color.black.opacity(state.settingsExpanded ? 0.08 : 0)
-                    .animation(reducesMotion ? nil : NativeMokuCapsuleLayout.overviewExpansionAnimation, value: state.settingsExpanded)
+                Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { if !state.settingsClosing { closeSettings() } }
                     .accessibilityHidden(true)

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
+	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
 
 type Settings struct {
@@ -57,6 +58,7 @@ type controlResult struct {
 type nativeBoundary struct {
 	id              string
 	admitted, ended bool
+	delivery        *plugin.InputDelivery
 }
 type nativeExecution struct {
 	id                             string
@@ -521,6 +523,9 @@ func (t *Transport) Send(ctx context.Context, executionID string, input model.Ag
 // SendWithAdmission reserves the native result boundary before durable admission.
 // A preceding result cannot complete a queued follow-up while its host commit runs.
 func (t *Transport) SendWithAdmission(ctx context.Context, executionID string, input model.AgentInput, priority string, beforeWrite func(string) error) (string, error) {
+	return t.sendInput(ctx, executionID, input, priority, nil, beforeWrite)
+}
+func (t *Transport) sendInput(ctx context.Context, executionID string, input model.AgentInput, priority string, delivery *plugin.InputDelivery, beforeWrite func(string) error) (string, error) {
 	if executionID == "" {
 		return "", errors.New("empty Claude execution ID")
 	}
@@ -583,7 +588,7 @@ func (t *Transport) SendWithAdmission(ctx context.Context, executionID string, i
 		return "", err
 	}
 	id := newID()
-	boundary := &nativeBoundary{id: id}
+	boundary := &nativeBoundary{id: id, delivery: delivery}
 	t.mu.Lock()
 	if t.active == nil || t.active.id != executionID || t.active.cancelled {
 		t.mu.Unlock()
@@ -597,6 +602,9 @@ func (t *Transport) SendWithAdmission(ctx context.Context, executionID string, i
 	}
 	if beforeWrite != nil {
 		err = beforeWrite(id)
+	}
+	if err == nil {
+		err = delivery.BeforeWrite()
 	}
 	if err == nil {
 		err = t.writeContext(ctx, map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}, "parent_tool_use_id": nil, "session_id": t.options.SessionID, "uuid": id, "priority": priority, "origin": map[string]any{"kind": "human"}})
@@ -801,7 +809,12 @@ func (t *Transport) handleFrame(frame map[string]any) {
 			for _, b := range active.boundaries {
 				if b.id == id {
 					b.admitted = true
+					delivery := b.delivery
+					b.delivery = nil
 					t.mu.Unlock()
+					if err := delivery.Accepted(); err != nil {
+						t.failProtocol(err.Error())
+					}
 					return
 				}
 			}

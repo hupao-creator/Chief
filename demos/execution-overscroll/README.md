@@ -31,9 +31,13 @@ python3 demos/execution-overscroll/build.py --replay
 [关联列表契约](../../design/reading.md#report-and-execution-sidecards) 的回放挂载产品的
 `NativeReportDetail` 和 `NativeReferencedExecutionReader`。列表包含三个可打开的
 来源 Thread 和一个已删除的来源。第一张卡引用旧执行，点击必须打开该 Thread 的最新执行。
+单来源场景连续向上、向下各翻两次，检查翻页中的离场阅读器保留原阅读请求，
+并检查新页从标题落地且拥有匹配的输入目标。
 从长页底部停稳后重新向外拖动，跳过已删除的来源，抵达中间短页。短页分别从顶部和底部切到邻居，
 松手后检查新页标题处的原生滚动位置。只有一张关联卡片和有多张卡片时，回放都从真实卡片入口打开最新执行，向上拉到同一 Thread 的旧执行，再从底部拉回，逐次核对正文和输入框绑定。回放同时检查 144 点阈值、反向撤回、取消事件、
 松手后的惯性、首尾边界、左侧文档的挂载身份。返回带摘要的列表后，回放向两张不同卡片依次投递鼠标事件，逐次核对来源 Thread、最新执行和输入目标。
+从关联列表打开长页后，回放用定向 AppKit 滚动事件抵达底部，检查末行布局下沿到视口下沿的距离为
+34 pt（容差 1 pt）。`report-replay.json` 记录末行间距、实际偏移和滚动上限，`report-bottom.png` 保留窗口截图。
 
 每次运行分别记录[单张关联卡片](evidence/single-source-replay.json)和[多张关联卡片](evidence/report-replay.json)的结果，把提交和工作树状态写入 `launch.json`。
 回放使用内存关系、执行数据和左侧文档，覆盖挂载的原生阅读组件与定向 AppKit 事件。

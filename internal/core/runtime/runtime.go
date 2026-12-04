@@ -376,6 +376,11 @@ func (r *Runtime) UpdateThread(ctx context.Context, id string, update func(*mode
 			return err
 		}
 		if !same(before.Settings, t.Settings) {
+			if !t.Moku && !t.MokuHistory {
+				if err := r.checkTaskConfiguration(tx, t.HarnessID, t.Settings, before.Settings, nil); err != nil {
+					return err
+				}
+			}
 			if before.SettingsRevision >= model.MaximumSafeInteger {
 				return errors.New("thread settings revision exhausted")
 			}
