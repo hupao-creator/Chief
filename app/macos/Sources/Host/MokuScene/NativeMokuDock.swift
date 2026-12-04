@@ -461,7 +461,7 @@ public struct NativeMokuDock: View {
             let surface = state.settingsFitted ? settingsFrame : heldShell ?? barSurface
             let placedSurface = state.settingsFitted ? settingsFrame : heldShell ?? placedBar
             let residentScale = state.settingsFitted || heldShell != nil ? 1 : barScale
-            let accessory = voice?.phase.connected == true && !state.settingsOpen
+            let accessory = hasVoiceOrb && !state.settingsOpen
                 ? VoiceDock.hitFrame(placedSurface, scale: residentScale) : nil
             // With an orb, fit the joined glass to each presented size. Scaling
             // the fitted host would stretch both the capsule ends and the orb.
