@@ -1288,7 +1288,7 @@ public struct NativeWorkspaceView: View {
                         NativeOverviewTagSpaceKeys { forward in
                             guard presentation.overviewNavigationAvailable, !presentation.scene.interactionPaused,
                                   !presentation.moku.landing else { return false }
-                            return presentation.overview.navigateByKey(.top(forward ? 1 : -1))
+                            return presentation.overview.stepTopFilter(forward: forward, wraps: false)
                         }
                     }
                     .environment(\.overviewSwipeActions, NativeOverviewSwipeActions(

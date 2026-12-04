@@ -1039,7 +1039,7 @@ Vim keyboard navigation defaults to off when the desktop profile has no saved va
 
 The enabled keyboard monitor observes route changes in its own view. Showing related sources, opening a reader, and switching Overview filters keep the workspace’s pointer targets active in either Vim mode.
 
-Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. With the composer closed, unmodified h/l select adjacent entries of the top Tag Space strip and k/j select adjacent entries of the left rail. Editable inputs and marked text retain priority. Both stop at their boundaries. The horizontal arrows pan the current camera. The keyboard path uses the same selection and directory memory as the native controls.
+Overview uses the existing emoji badge. A collection opens its member grid and supplies a new set of numbers on the next hold. With the composer closed, unmodified h/l move backward/forward through the visible top Tag Spaces in display order, and k/j move backward/forward through the visible left choices in the current scope. Both lists wrap at either end. From a whole directory with no left choice selected, j selects the first choice and k leaves the whole directory selected. An empty list or a single already-selected choice stays put. The keys use the native controls’ selection and directory memory, and the left rail shares cyclic indexing with vertical swipes. Keyboard steps use the ordinary selection transition. Editable inputs and marked text retain priority. The horizontal arrows pan the current camera.
 
 In a window and in native full screen, the key workspace owns navigation while its
 standard titlebar, including its separate full-screen host, remains part of that

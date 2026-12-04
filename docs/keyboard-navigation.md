@@ -49,3 +49,5 @@ Uppercase letters below use **Shift**. With the composer closed in Overview, pre
 | Overview, conversation or source | **i** | Place the cursor in the available composer. |
 | Composer | **Return** / **⌘ Return** | Insert a new line / send the draft when Send is available. |
 | Composer | **Esc** | Finish editing and keep the draft. If your input method is showing candidates, the first Escape dismisses them. |
+
+In Overview, going past either end of the top strip or left rail with these Vim keys takes you to the opposite end. From a whole folder, **j** selects the first filter on the left.

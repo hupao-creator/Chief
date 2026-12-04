@@ -3,6 +3,13 @@ import Foundation
 import ChiefCore
 import ChiefPluginAPI
 
+package func overviewCyclicIndex(count: Int, current: Int?, forward: Bool) -> Int? {
+    guard count > 0 else { return nil }
+    guard let current else { return forward ? 0 : nil }
+    guard count > 1 else { return nil }
+    return (current + (forward ? 1 : count - 1)) % count
+}
+
 public struct NativeOverviewTagSelection: Codable, Equatable, Sendable {
     public let tag: String
     public let kind: NativeOverviewTagKind

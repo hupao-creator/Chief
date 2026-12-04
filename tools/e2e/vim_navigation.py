@@ -236,7 +236,7 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
     def read(report):
         return desktop.stable(lambda s: s["selectedThread"] == report and s["reading"]["entranceAdmitted"])
 
-    overview, folders, library_id = select_library(desktop, input_event)
+    overview, _, library_id = select_library(desktop, input_event)
     initial_numbers = hold()
     release()
     assert initial_numbers
@@ -257,21 +257,24 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
         assert current["overview"]["sceneKey"] == overview["overview"]["sceneKey"]
         assert current["overview"]["selectedRailId"] == overview["overview"]["selectedRailId"]
     rail = overview["overview"]["rail"]
-    if len(rail) > 1:
-        if overview["overview"]["selectedRailId"] is None:
-            input_event("key", "j")
-            desktop.stable(lambda s: s["overview"]["selectedRailId"] == rail[0])
-        input_event("key", "j")
-        desktop.stable(lambda s: s["overview"]["selectedRailId"] == rail[1])
-        input_event("key", "k")
-        desktop.stable(lambda s: s["overview"]["selectedRailId"] == rail[0])
-    overview = page("overview")
-    index = next(i for i, f in enumerate(folders) if f["id"] == library_id)
-    outward, inward = ("l", "h") if index + 1 < len(folders) else ("h", "l")
-    input_event("key", outward)
-    desktop.stable(lambda s: s["overview"]["sceneKey"] != overview["overview"]["sceneKey"])
-    input_event("key", inward)
-    desktop.stable(lambda s: s["overview"]["sceneKey"] == overview["overview"]["sceneKey"])
+    assert len(rail) > 2 and overview["overview"]["selectedRailId"] is None, overview["overview"]
+    input_event("key", "k")
+    assert page("overview")["overview"]["selectedRailId"] is None
+    # Start in the whole folder, traverse the rail forward, then visit both wraps.
+    for key, destinations in (("j", rail + rail[:1]), ("k", rail[-1:]), ("j", rail[:1])):
+        for target in destinations:
+            input_event("key", key)
+            desktop.stable(lambda s: s["overview"]["selectedRailId"] == target and s["overview"]["rail"] == rail)
+
+    spaces = overview["overview"]["filters"]
+    assert len(spaces) > 1, spaces
+    index = next(i for i, space in enumerate(spaces) if space["id"] == library_id)
+    before, library, after = spaces[:index], spaces[index], spaces[index + 1:]
+    for key, destinations in (("l", after + before + [library]), ("h", before[::-1] + after[::-1] + [library])):
+        for target in destinations:
+            input_event("key", key)
+            desktop.stable(lambda s: s["selectedFilterId"] in folder_filters(target))
+        assert page("overview")["overview"]["selectedRailId"] == rail[0]
     overview = page("overview")
     unread = {f["id"]: f["unreadCount"] for f in overview["overview"]["filters"]}
     cards = hold()

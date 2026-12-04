@@ -303,10 +303,15 @@ public struct DemoWorkspace: View {
         return board.nativeVimCommands(.overview, active: reading == nil && !shell.scene.inputOpen) { command in
             switch command {
             case .top(let direction):
-                return selection.stepDirectory(forward: direction > 0)
+                let current = catalog.filters.firstIndex { $0.id == folder.id }
+                if let index = overviewCyclicIndex(count: catalog.filters.count, current: current, forward: direction > 0) {
+                    selection.selectDirectory(catalog.filters[index].id)
+                }
             case .filter(let direction):
-                let i = (choices.firstIndex { $0.id == choice?.id } ?? (direction > 0 ? -1 : 0)) + direction
-                if choices.indices.contains(i) { selection.selectRail(choices[i], in: folder.id) }
+                let current = choices.firstIndex { $0.id == choice?.id }
+                if let index = overviewCyclicIndex(count: choices.count, current: current, forward: direction > 0) {
+                    selection.selectRail(choices[index], in: folder.id)
+                }
             case .pan(let direction):
                 canvas.camera.scroll(by: Double(direction) * canvas.cardRegionInWindow.width * 0.8)
             default: return false

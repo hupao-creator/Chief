@@ -38,6 +38,11 @@ an initially offscreen Inbox tag. The replay posts window-local AppKit
 key events and checks both directions, both ends, visibility of the selected
 Inbox chip, mounted cards, remembered folder selection, modifier matching,
 native field-editor and Settings priority, and single or empty rows.
+With Vim enabled, it checks that h reaches a focused native text field,
+that the bracket shortcut still stops at the edge,
+that h/l wrap the top strip and restore a directory's remembered tag,
+and that k/j wrap the left rail. It posts repeated l/j key-down events at the
+boundary and h/l events with single and empty top strips.
 `source.json` identifies the revision and `tag-space-keys.json` records the
 key codes and checked steps. Physical input, other input sources and IME
 composition require separate verification.
