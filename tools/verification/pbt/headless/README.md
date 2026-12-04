@@ -58,6 +58,8 @@ python3 tools/verification/pbt/run.py --property PBT-HEADLESS-CAPTURE-SAVE --fai
 
 `--artifacts` takes a new directory. The runner records the revision, working-tree state, command, seed, witnessed generated count and exit code. The log contains the concrete trace and observed assertion. Rapid shrinks failing input and retains its replay words. The suite stops at its first failing property. Select individual properties to exercise later ones independently. [Runner evidence contract](../README.md#replay-and-evidence)
 
+The checked-in Rapid corpus includes the two Tag shutdown schedules and the successful Chief notice that settles before a typed follow-up is written. The runner replays these inputs with their corresponding properties.
+
 ## Client and hardware boundaries
 
 Interface theme, Vim navigation and full-screen wallpaper take effect immediately in the native workspace profile. The visible language follows macOS. Generated Tag output uses the separate metadata row above. Selection, unsaved drafts, panel-close save gestures, onboarding, mounted controls, orb hit targets and animation need client observation. Factory reset is a separate service action with a dedicated Runtime property. This suite measures neither physical audio nor main-actor or frame latency. WebRTC device scheduling, recording/playout, acoustic cancellation, account-backed speech, and the 100 ms hardware criterion require their respective replays. [Native Settings](../../../../app/macos/Sources/Host/Settings/README.md#general-preferences) · [Voice hardware replay](../../../../app/macos/Sources/Voice/README.md#verify-native-microphone-and-playout) · [Product e2e inventory](../../../e2e/README.md)
