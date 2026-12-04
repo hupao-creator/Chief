@@ -1561,7 +1561,9 @@ removes the preference. The Host keeps Close and browser-first cancellation.
 
 Agent and Report use `NativeSidecardWorkspaceGeometry` for the 16pt gap and
 the vertical stack below 760pt. [NativeSidecardFold](Conversation/NativeSidecardFold.swift)
-hosts each destination-sized document inside a movable native seat. Core
+hosts each destination-sized document inside a movable native seat. Its SwiftUI
+hosting root stays mounted as the displayed content updates, preserving pointer
+handling when a list refreshes or returns from a reader. Core
 Animation moves the seat, changes its opacity and opens its rounded mask
 from the measured launcher. Hit testing and native frame probes read that
 presentation aperture on demand. Input, reversals and Report return preparation
