@@ -36,7 +36,7 @@ typecheck:
 check: lint typecheck
 	$(MAKE) pbt
 
-.PHONY: pbt pbt-go pbt-native pbt-native-state pbt-system
+.PHONY: pbt pbt-go pbt-native pbt-native-state pbt-system pbt-headless
 .NOTPARALLEL: pbt
 pbt: pbt-go pbt-native
 pbt-go:
@@ -47,5 +47,7 @@ pbt-native-state:
 	python3 tools/verification/pbt/run.py --suite native-state $(PBT_ARGS)
 pbt-system:
 	python3 tools/verification/pbt/run.py --suite system --go "$(GO)" $(PBT_ARGS)
+pbt-headless:
+	python3 tools/verification/pbt/run.py --suite headless --go "$(GO)" $(PBT_ARGS)
 install-hooks:
 	$(GO) run ./cmd/chief-check install-hooks

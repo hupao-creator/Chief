@@ -20,6 +20,10 @@ selects only these entries and requires evidence that they actually ran.
 
 | Property ID | Contract and generated domain | Oracle / boundary |
 | --- | --- | --- |
+| PBT-HEADLESS-SETTINGS | [Settings and admission matrix](headless/README.md#settings-and-admission-matrix). Vary edits, concurrent saves, selected scope and the order of changes around cold discovery, held executions and two service restarts. | Compare each whole settings receipt, independent revisions, running plugin catalog, native inputs and shutdown rejection through the authenticated service. |
+| PBT-HEADLESS-VOICE | [Voice transitions](headless/README.md#voice-and-transition-matrix). Generate clicks during device transitions, cancellation at offer/answer, concurrent scoped inputs and edits while connecting, listening and stopping. | Observe the production workspace session, real relay lease, exact microphone requests, old and new execution IDs and the successor's native configuration. Devices and external agents are deterministic peers. |
+| PBT-HEADLESS-THREAD-SETTINGS | [Ordinary Thread edits](headless/README.md#settings-and-admission-matrix). Vary idle Thread, default profile and permission edit sequence. | Check independent CAS receipts and the real Claude adapter's result. A valid edit must reach the addressed Thread and its next input. |
+| PBT-HEADLESS-CAPTURE-SAVE | [Execution settings capture](headless/README.md#settings-and-admission-matrix). Vary the number of initial presentations, an intervening restart and key order in the subsequent unchanged draft. | Observe the native profile capture and the next public save. Compare the entire semantic value and durable revision. |
 | PBT-ROLE-HISTORY-BUDGET | [Native input budget](../../../internal/core/plugin/README.md#role-history-on-a-native-input). Generate repeated IDs, multibyte and escaped text, and current images, audio or files ranging from empty to larger than the budget. | Measure the escaped JSON block and reserve space for native base64 content. Check order, truncation and byte-for-byte preservation of the current input and attachment descriptors. |
 | PBT-ROLE-HANDOFF-DELIVERY | [Report delivery](../../../internal/plugins/applications/report/README.md#evidence-across-harness-switches). Vary the event identity, delay and SQLite reopen point with a fault before the native write or after the target receives it. | Count target writes, check the actual lifecycle outcome and inspect the next Harness input. Only a confirmed delivery contributes evidence. A delayed acknowledgement cannot modify a replacement generation. |
 | PBT-ROLE-OWNER-RECOVERY | [Native role ownership](../../../internal/core/runtime/README.md#coordination-state-lifetime). Reopen a SQLite image containing three live roles under a different account of the same Harness, with either current or Alpha binding records. | Observe the peer at native open and send. The next work uses fresh sessions. Chief retains admitted messages, Tag obtains its current snapshot and Report can transfer only a witnessed event. |
@@ -119,6 +123,7 @@ make pbt-native-state
 CHIEF_SYSTEM_CODEX=/absolute/path/to/native/codex make pbt-system
 make pbt-go PBT_ARGS='--seed 20261117 --cases 300'
 python3 tools/verification/pbt/run.py --property PBT-MOKU-QUEUE --race --cases 300
+make pbt-headless PBT_ARGS='--seed 73021 --cases 16'
 python3 tools/verification/pbt/run.py --list
 ```
 
@@ -128,6 +133,8 @@ serially. The system suite requires macOS, a native executable (not the npm
 JavaScript launcher), `sandbox-exec` and loopback listeners. It uses isolated
 profiles/configuration and a scripted model provider; it does not read user
 conversations or contact a real model service.
+
+The separate [headless suite](headless/README.md#execution-and-replay) starts the shipped foreground service with local stdio agent peers and a continuation-controlled Swift media peer. It defaults to eight generated traces per property and holds the performance host lease. Its four properties can be run independently.
 
 Rapid defaults to seed 1 and 100 cases per property. Stream storage runs 30 cases, worktree removal runs 5 and the system property runs 3. Swift timeline follow, geometry and collection budgets
 default to 480 seeds, deferred regrouping to 64, mounted Overview and Harness settings to 8 each plus corpus. `--cases` (1–10000),

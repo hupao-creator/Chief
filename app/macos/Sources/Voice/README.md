@@ -50,6 +50,8 @@ The active Chief configuration selects the target across all reading pages. The 
 
 ## Verify native microphone and playout
 
+The [headless voice property](../../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) couples this workspace session and the real service to a controlled device peer. Generated inputs exercise overlapping clicks, cancellation at offer or answer, retired callbacks and settings changes while Chief and ordinary executions are live. The physical device checks below measure the separate WebRTC and scheduling boundary.
+
 Resolve the macOS Swift package to install its pinned WebRTC framework. The [native probe](../../../../tools/e2e/global-voice/native.py) holds the shared desktop lease while compiling the production media files and running the probe. Its default mode reads the launch host's microphone authorization and default device availability without requesting permission or starting I/O.
 
 ```sh
