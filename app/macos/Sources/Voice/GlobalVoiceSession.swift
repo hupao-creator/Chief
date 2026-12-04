@@ -17,29 +17,33 @@ public final class GlobalVoiceSession {
     public private(set) var playbackLevel = 0.0
     private let client: RuntimeClient
     @ObservationIgnored private var operation: Task<Void, Never>?
+    @ObservationIgnored private var microphoneTransition: Task<Void, Never>?
+    @ObservationIgnored private var requestedMute = false
+    @ObservationIgnored private var restartAfterStop = false
     @ObservationIgnored private var media: VoiceMedia?
     @ObservationIgnored private var diagnosticTrace: DevDiagnostics.Trace?
 
     public init(client: RuntimeClient) { self.client = client }
 
     public func start() {
+        if state == .stopping { restartAfterStop = true; return }
         guard operation == nil else { return }
-        let media = VoiceMedia()
+        requestedMute = false
+        let media = VoiceMedia { [weak self] source, event in
+            guard let self, self.media === source else { return }
+            switch event {
+            case let .levels(input, output) where self.state == .listening:
+                self.microphoneLevel = self.isMicrophoneMuted ? 0 : input
+                self.playbackLevel = output
+            case let .speaking(speaking) where self.state == .listening:
+                self.isRemoteSpeaking = speaking
+            case .failed where self.state != .stopping:
+                DevDiagnostics.event("voice.media", "device_or_connection_failed", trace: self.diagnosticTrace)
+                self.stop()
+            default: break
+            }
+        }
         self.media = media
-        media.onLevels = { [weak self, weak media] input, output in
-            guard let self, let media, self.media === media, self.state == .listening else { return }
-            self.microphoneLevel = input
-            self.playbackLevel = output
-        }
-        media.onRemoteSpeaking = { [weak self, weak media] speaking in
-            guard let self, let media, self.media === media, self.state == .listening else { return }
-            self.isRemoteSpeaking = speaking
-        }
-        media.onFailure = { [weak self, weak media] in
-            guard let self, let media, self.media === media else { return }
-            DevDiagnostics.event("voice.media", "device_or_connection_failed", trace: self.diagnosticTrace)
-            self.stop()
-        }
         let trace = DevDiagnostics.makeTrace()
         diagnosticTrace = trace
         DevDiagnostics.event("voice.session", "connecting", trace: trace)
@@ -63,60 +67,87 @@ public final class GlobalVoiceSession {
                             if !Task.isCancelled { DevDiagnostics.event("voice.media", "negotiation_failed", trace: trace) }
                             throw error
                         }
-                        await self?.listening(media)
+                        let speaking = await media.isRemoteSpeaking
+                        await self?.listening(media, speaking: speaking)
                     }
                 }
             } catch {
                 if !Task.isCancelled { failure = error.localizedDescription }
             }
-            media.close()
+            await media.close()
+            let reason = await media.failure ?? failure
             guard let self, self.media === media else { return }
             self.media = nil
             self.operation = nil
+            self.microphoneTransition?.cancel()
+            self.microphoneTransition = nil
             self.isMicrophoneMuted = false
             self.microphoneLevel = 0
             self.playbackLevel = 0
             self.isRemoteSpeaking = false
-            self.state = (media.failure ?? failure).map(State.failed) ?? .idle
+            self.state = reason.map(State.failed) ?? .idle
             if case .failed = self.state { DevDiagnostics.event("voice.session", "failed", trace: trace) }
             else { DevDiagnostics.event("voice.session", "ended", trace: trace) }
             self.diagnosticTrace = nil
+            if self.restartAfterStop {
+                self.restartAfterStop = false
+                self.start()
+            }
         }
     }
 
-    private func listening(_ media: VoiceMedia) {
+    private func listening(_ media: VoiceMedia, speaking: Bool) {
         guard self.media === media, state == .connecting else { return }
-        isRemoteSpeaking = media.isRemoteSpeaking
+        isRemoteSpeaking = speaking
         state = .listening
         DevDiagnostics.event("voice.session", "media_ready", trace: diagnosticTrace)
     }
 
-    /// Mute releases the input device and sender. Incoming audio keeps playing.
+    public func toggleMicrophone() { setMicrophoneMuted(!requestedMute) }
+
+    /// Publish the confirmed device state. Clicks during a transition update
+    /// its destination without racing another hardware reconfiguration.
     public func setMicrophoneMuted(_ muted: Bool) {
-        guard state == .listening, let media, isMicrophoneMuted != muted else { return }
-        do {
-            try media.setMicrophoneMuted(muted)
-            isMicrophoneMuted = muted
-            DevDiagnostics.event("voice.session", muted ? "microphone_muted" : "microphone_unmuted", trace: diagnosticTrace)
-        } catch {
-            DevDiagnostics.failure("voice.device_transition", error, trace: diagnosticTrace)
-            media.fail(error.localizedDescription)
+        guard state == .listening, let media else { return }
+        requestedMute = muted
+        guard microphoneTransition == nil, isMicrophoneMuted != muted else { return }
+        microphoneTransition = Task {
+            defer { if self.media === media { microphoneTransition = nil } }
+            while self.media === media, state == .listening, requestedMute != isMicrophoneMuted {
+                let target = requestedMute
+                do { try await media.setMicrophoneMuted(target) }
+                catch {
+                    guard self.media === media, state == .listening, !Task.isCancelled else { return }
+                    DevDiagnostics.failure("voice.device_transition", error, trace: diagnosticTrace)
+                    await media.fail(error.localizedDescription)
+                    return
+                }
+                guard self.media === media, state == .listening else { return }
+                isMicrophoneMuted = target
+                if target { microphoneLevel = 0 }
+                DevDiagnostics.event("voice.session", target ? "microphone_muted" : "microphone_unmuted", trace: diagnosticTrace)
+            }
         }
     }
 
-    /// Releases the microphone synchronously. The stopping state covers the
-    /// transport drain and fences a rapid second start. Chief tasks run on.
+    /// Release the device and transport before admitting another call.
     public func stop() {
-        guard let operation else { return }
+        restartAfterStop = false
+        guard let operation, state != .stopping else { return }
         state = .stopping
         DevDiagnostics.event("voice.session", "stopping", trace: diagnosticTrace)
         isMicrophoneMuted = false
         microphoneLevel = 0
         playbackLevel = 0
         isRemoteSpeaking = false
-        media?.close()
+        microphoneTransition?.cancel()
         operation.cancel()
+        if let media { Task { await media.close() } }
     }
 
-    isolated deinit { media?.close(); operation?.cancel() }
+    isolated deinit {
+        microphoneTransition?.cancel()
+        operation?.cancel()
+        if let media { Task { await media.close() } }
+    }
 }

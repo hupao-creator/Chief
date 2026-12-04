@@ -2,6 +2,7 @@
 """Run the declared properties with explicit budgets and retained evidence."""
 
 import argparse
+from contextlib import ExitStack
 import datetime
 import hashlib
 import json
@@ -28,9 +29,9 @@ def positive(value):
     return parsed
 
 
-def main():
+def main(locks):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["go", "native", "native-state", "system"], default="go")
+    parser.add_argument("--suite", choices=["go", "native", "native-state", "system", "headless"], default="go")
     parser.add_argument("--property", choices=[p["id"] for p in INVENTORY])
     parser.add_argument("--seed", type=positive, default=os.environ.get("CHIEF_PBT_SEED", "1"))
     parser.add_argument("--cases", type=positive, default=os.environ.get("CHIEF_PBT_CASES"))
@@ -50,6 +51,10 @@ def main():
     if args.list:
         print(json.dumps(selected, indent=2))
         return 0
+    if sys.platform == "darwin" and any(p["suite"] == "headless" for p in selected):
+        sys.path.insert(0, str(ROOT))
+        from tools.benchmarks.gate.runner import lease
+        locks.enter_context(lease())
     if args.seed >= 2**64 or args.cases is not None and args.cases > 10000:
         parser.error("seed must fit UInt64; cases must be 1..10000")
     for option, engine in [(args.failfile, "rapid"), (args.replay, "swift")]:
@@ -96,7 +101,7 @@ def main():
             env["CHIEF_PBT_RAPID_REPLAY"] = str(replay)
         engine = prop["engine"]
         capability_error = None
-        if engine == "swift" or prop["suite"] == "system":
+        if engine == "swift" or prop["suite"] in ("system", "headless"):
             if sys.platform != "darwin":
                 capability_error = "macOS required"
         if prop["suite"] == "system":
@@ -213,7 +218,8 @@ def main():
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        with ExitStack() as locks:
+            sys.exit(main(locks))
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         print(f"PBT runner configuration/evidence error: {error}", file=sys.stderr)
         sys.exit(2)

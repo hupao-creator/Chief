@@ -178,7 +178,9 @@ The [global voice call](../../services/moku/README.md#global-voice) counts as se
 
 ## Settings
 
-[settings.go](settings.go) separates saved settings revision from streaming thread revisions. `app:update-settings` checks the DTO, application schema and local Harness settings shapes, preserves retained execution profiles and compares `expectedSettingsRevision` in the store transaction. The save performs no native snapshot or catalog acquisition. A conflict returns the latest settings; invalid writes leave state unchanged. An unchanged save does not advance the revision.
+[settings.go](settings.go) separates saved settings revision from streaming thread revisions. `app:update-settings` checks the DTO, application schema and local Harness settings shapes, preserves retained execution profiles and compares `expectedSettingsRevision` in the store transaction. The save performs no native snapshot or catalog acquisition. A conflict returns the latest settings; invalid writes leave state unchanged. An unchanged save retains its revision, including when native capture and the editor serialize the same nested fields in a different order. Array order and values remain significant.
+
+An idle ordinary Thread edit receives its Harness's effective Thread defaults through `DefaultThread`. A resettable field inherits the current default for that Harness. Other Threads retain their own choices and revisions. An unchanged Thread choice preserves its settings revision across restart.
 
 When Chief admission holds the configuration gate, an already applied settings
 save validates the submitted fields and checks the expected revision in the
@@ -334,7 +336,7 @@ History questions share one 90-second deadline across waiting for the source com
 
 ## Shutdown and history reset
 
-[service.go](service.go) revokes admission and drains participants and native owners before storage ownership is released. A protocol disconnect alone is not proof that a child process exited. Cleanup errors remain observable and prevent a replacement owner.
+[Runtime.Close](runtime.go) revokes admission and drains participants and native owners before storage ownership is released. A protocol disconnect alone is not proof that a child process exited. Cleanup errors remain observable and prevent a replacement owner. Claude keeps a proposed turn private until its first running snapshot commits. If shutdown cancels that commit, the owner drains its last durable execution.
 
 History clearing stops participants, restores sessions that require cleanup, drains native owners and rechecks public/private background observations before replacing history in one SQLite transaction. Settings survive a full clear. Failed cleanup preserves history and fences the generation; it does not silently erase uncertain native work or start another owner.
 
@@ -481,6 +483,8 @@ model or disabling a dispatch target keeps the saved role for editing.
 [Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go)
 
 ## Property boundaries
+
+The [headless settings and admission matrix](../../../tools/verification/pbt/headless/README.md#settings-and-admission-matrix) exercises the authenticated foreground service across discovery, admission, shutdown and profile reopen. Separate properties check valid idle Claude Thread edits and an unchanged public save after first native profile capture. The [voice matrix](../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) links the real client and workspace voice state to relay and execution ownership.
 
 **PBT-RUNTIME-SETTINGS** orders a pinned execution or ordinary defaults
 presentation around public saves of routing guidance and optional Claude model edits.

@@ -17,7 +17,7 @@ struct NativeMokuHistorySeat: Equatable {
     var shell: CGRect
     var face: CGPoint
     var viewport: CGSize
-    var outsideInk: [CGRect]
+    var orbitBounds: CGRect?
     var available: Bool
     var usesBarMaterial: Bool
     var opaque: Bool
@@ -64,11 +64,8 @@ struct NativeMokuHistorySeat: Equatable {
         material.place(in: next.shell, hosting: hosting, enabled: next.usesBarMaterial, opaque: next.opaque, hovered: next.hovered)
         let old = previous
         previous = next
-        // The hosting layer also draws the voice orb and running dots outside the shell.
-        if old?.outsideInk != next.outsideInk {
-            let path = CGMutablePath()
-            for rect in next.outsideInk { path.addRect(rect) }
-            outsideInk.path = path
+        if old?.orbitBounds != next.orbitBounds {
+            outsideInk.path = next.orbitBounds.map { CGPath(rect: $0, transform: nil) }
         }
         guard let old, old.available && next.available, old.viewport == next.viewport,
               !old.shell.isEmpty, !next.shell.isEmpty else {

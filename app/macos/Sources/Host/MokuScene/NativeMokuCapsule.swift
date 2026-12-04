@@ -135,14 +135,14 @@ struct NativeMokuCapsuleGlass<Orb: View>: View {
     let interactive: Bool
     let strength: Double
     let forceOpaque: Bool
-    let orbPlacement: (diameter: CGFloat, offset: CGFloat)?
+    let orbPlacement: (diameter: CGFloat, offset: CGFloat, reveal: Double)?
     let orb: (Namespace.ID, Bool) -> Orb
     @Namespace private var glass
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
     private var opaque: Bool { systemOpaque || forceOpaque }
 
     init(interactive: Bool = true, strength: Double = 1, forceOpaque: Bool = false,
-         orbPlacement: (diameter: CGFloat, offset: CGFloat)? = nil,
+         orbPlacement: (diameter: CGFloat, offset: CGFloat, reveal: Double)? = nil,
          @ViewBuilder orb: @escaping (Namespace.ID, Bool) -> Orb = { _, _ in EmptyView() }) {
         self.interactive = interactive
         self.strength = strength
@@ -182,8 +182,11 @@ struct NativeMokuCapsuleGlass<Orb: View>: View {
             }
             .overlay(alignment: .trailing) {
                 if let orbPlacement {
+                    // Fill the opening in the charcoal as the orb rejoins the
+                    // cap. An opaque cutout leaves a pale disk until unmount.
                     Circle().frame(width: orbPlacement.diameter, height: orbPlacement.diameter)
-                        .offset(x: orbPlacement.offset).blendMode(.destinationOut)
+                        .offset(x: orbPlacement.offset).opacity(orbPlacement.reveal)
+                        .blendMode(.destinationOut)
                 }
             }
             .compositingGroup()

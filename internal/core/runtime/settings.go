@@ -115,7 +115,7 @@ func (r *Runtime) UpdateSettings(ctx context.Context, expected int64, settings m
 				}
 				return SettingsResult{}, validationErr
 			}
-			if same(current, value) {
+			if sameSavedSettings(current, value) {
 				return r.persistSettingsSave(ctx, expected, value, true)
 			}
 			// A dynamic validator can turn a repeated draft into a real edit.
@@ -181,6 +181,24 @@ func sameSettingsDraft(stored, draft model.Settings) bool {
 	left, leftErr := normalizeSettingsShell(stored)
 	right, rightErr := normalizeSettingsShell(draft)
 	return leftErr == nil && rightErr == nil && same(left, right)
+}
+
+// Native capture and each Harness validator can encode the same fields in a
+// different order. Existing profiles retain their saved encoding and revision.
+func sameSavedSettings(left, right model.Settings) bool {
+	a, err := json.Marshal(left)
+	if err != nil {
+		return false
+	}
+	b, err := json.Marshal(right)
+	return err == nil && sameSettingsJSON(a, b)
+}
+
+func sameSettingsJSON(left, right json.RawMessage) bool {
+	if bytes.Equal(left, right) {
+		return true
+	}
+	return sameExecutionProfile(left, right)
 }
 
 func (r *Runtime) validateSettingsSave(ctx context.Context, settings, previous model.Settings) (model.Settings, error) {
@@ -283,7 +301,7 @@ func (r *Runtime) persistSettingsSave(ctx context.Context, expected int64, setti
 		if revision != expected {
 			return nil
 		}
-		if same(current, settings) {
+		if sameSavedSettings(current, settings) {
 			result.Status = "saved"
 			return nil
 		}
@@ -313,7 +331,7 @@ func (r *Runtime) persistSettingsSave(ctx context.Context, expected int64, setti
 				if err := errors.Join(beforeErr, afterErr); err != nil {
 					return err
 				}
-				if beforePreference != afterPreference || !same(beforeHarnesses, afterHarnesses) {
+				if beforePreference != afterPreference || !sameExecutionProfiles(beforeHarnesses, afterHarnesses) {
 					if err := r.appendEvent(tx, "settings.changed", store.Subject{Kind: "settings", ID: agentID, TypeID: agentID}, "user", map[string]any{}, nil); err != nil {
 						return err
 					}
@@ -376,7 +394,12 @@ func (r *Runtime) UpdateThreadSettings(ctx context.Context, id, harnessID string
 	if err != nil {
 		return result, err
 	}
-	resolved, err := h.Settings().ApplyThreadUpdate(ctx, plugin.UpdateSettingsRequest{Current: source.Settings, Defaults: settings.Harnesses[harnessID], Update: change, HasContent: h.Settings().HasThreadContent(source.SessionState), Cwd: effectiveCwd(source)})
+	adapter := h.Settings()
+	defaults, err := adapter.DefaultThread(settings.Harnesses[harnessID])
+	if err != nil {
+		return result, err
+	}
+	resolved, err := adapter.ApplyThreadUpdate(ctx, plugin.UpdateSettingsRequest{Current: source.Settings, Defaults: defaults, Update: change, HasContent: adapter.HasThreadContent(source.SessionState), Cwd: effectiveCwd(source)})
 	if err != nil {
 		return result, err
 	}
@@ -384,21 +407,22 @@ func (r *Runtime) UpdateThreadSettings(ctx context.Context, id, harnessID string
 		if t.MokuHistory {
 			return errors.New("Chief history is read-only")
 		}
-		if t.SettingsRevision != expected || !same(t.Settings, source.Settings) || t.HarnessID != source.HarnessID {
+		if t.SettingsRevision != expected || !sameSettingsJSON(t.Settings, source.Settings) || t.HarnessID != source.HarnessID {
 			result = ThreadSettingsResult{Status: "conflict", SettingsRevision: t.SettingsRevision, Settings: model.CloneRaw(t.Settings)}
 			return errThreadSettingsConflict
 		}
 		if t.PendingInput || t.Observation.LatestExecution != nil && !t.Observation.LatestExecution.Terminal() {
 			return errors.New("thread execution or input admission started while resolving settings")
 		}
-		if t.SettingsRevision == model.MaximumSafeInteger && !same(t.Settings, resolved) {
-			return errors.New("thread settings revision exhausted")
-		}
-		result = ThreadSettingsResult{Status: "saved", SettingsRevision: t.SettingsRevision, Settings: model.CloneRaw(resolved)}
-		if !same(t.Settings, resolved) {
+		result = ThreadSettingsResult{Status: "saved", SettingsRevision: t.SettingsRevision, Settings: model.CloneRaw(t.Settings)}
+		if !sameSettingsJSON(t.Settings, resolved) {
+			if t.SettingsRevision == model.MaximumSafeInteger {
+				return errors.New("thread settings revision exhausted")
+			}
 			result.SettingsRevision++
+			result.Settings = model.CloneRaw(resolved)
+			t.Settings = resolved
 		}
-		t.Settings = resolved
 		return nil
 	})
 	if errors.Is(err, errThreadSettingsConflict) {

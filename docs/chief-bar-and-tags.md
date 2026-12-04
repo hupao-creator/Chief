@@ -18,9 +18,9 @@ Chief glances to the right while it connects. The first time, allow Chief to use
 
 As you speak, the white ring brightens and the blue cloud moves with your voice. Incoming audio also moves the cloud.
 
-Click the orb to mute your microphone. Its blue color fades while you’re muted. Click again to speak, or right-click the orb to end the call. **Control-click** also ends it. **⇧⌘V** starts Voice Mode from the bar, cancels a pending connection or ends an active call.
+Click the orb to mute your microphone. Its blue color fades while you’re muted. Click again to speak, or right-click the orb to end the call. **Control-click** also ends it. The orb slides back into the bar. If you start Voice Mode again right away, the next call opens with the microphone on after the previous call closes. **⇧⌘V** starts Voice Mode from the bar, cancels a pending connection or ends an active call.
 
-Voice goes to the **Chief Agent** selected in Settings. You can speak while other tasks are running, even when you have a different task open. Typing in that task still sends to the task, and opening Voice Mode keeps your draft and selection. You may hear a brief acknowledgement. Chief’s replies appear as text. Right-click Chief Bar to read them in the conversation. Ending the call lets accepted work continue. [Choose your Chief Agent](settings.md)
+Voice goes to the **Chief Agent** selected in Settings. When you open a task or return to Overview, the orb stays beside the bar as it expands or folds. You can keep speaking to Chief. Typing in the open task still sends to that task, and opening Voice Mode keeps your draft and selection. You may hear a brief acknowledgement. Chief’s replies appear as text. Right-click Chief Bar to read them in the conversation. Ending the call lets accepted work continue. [Choose your Chief Agent](settings.md)
 
 If you switch the account, provider or storage location used by the Chief Agent, finish active tasks and Chief’s current work before starting a new conversation on that connection.
 

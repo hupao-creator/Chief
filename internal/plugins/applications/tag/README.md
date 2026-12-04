@@ -14,6 +14,8 @@ outside this title-only context contract.
 
 ## Statusbar and tools
 
+Tag reads the workspace output locale when preparing its batch input. The [headless locale property](../../../../tools/verification/pbt/headless/README.md#settings-and-admission-matrix) observes the language in native Tag inputs while the client republishes its language and after the service reopens.
+
 Every initial send, retry and active steering captures one authoritative statusbar:
 `pool`, opaque `revision`, `capacity` (five), `occupiedSlots` (distinct nonempty
 match keys), `tags` (stable ID/name/emoji), `threads`

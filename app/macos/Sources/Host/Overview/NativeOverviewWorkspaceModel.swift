@@ -419,17 +419,28 @@ public final class NativeOverviewWorkspaceModel {
                        kind: filter.map { $0.isDirectory ? .directory : .semantic }, unread: unread)
     }
 
+    func stepTopFilter(forward: Bool, wraps: Bool) -> Bool {
+        let choices = visibleFilters
+        let selectedID = selectedTopFilter?.id
+        let current = choices.firstIndex { $0.id == selectedID }
+        let index = wraps
+            ? overviewCyclicIndex(count: choices.count, current: current, forward: forward)
+            : (current ?? (forward ? -1 : 0)) + (forward ? 1 : -1)
+        if let index, choices.indices.contains(index) { selectTopFilter(choices[index]) }
+        return true
+    }
+
     func navigateByKey(_ command: NativeVimCommand) -> Bool {
         switch command {
         case .top(let offset):
-            let current = selectedTopFilter.flatMap { selected in visibleFilters.firstIndex { $0.id == selected.id } }
-            let index = (current ?? (offset > 0 ? -1 : 0)) + offset
-            if visibleFilters.indices.contains(index) { selectTopFilter(visibleFilters[index]) }
+            return stepTopFilter(forward: offset > 0, wraps: true)
         case .filter(let offset):
             let choices = railChoices
-            let current = choices.firstIndex { $0.id == selectedRailID }
-            let index = (current ?? (offset > 0 ? -1 : 0)) + offset
-            if choices.indices.contains(index) { selectRailChoice(choices[index]) }
+            let selectedID = selectedRailID
+            let current = choices.firstIndex { $0.id == selectedID }
+            if let index = overviewCyclicIndex(count: choices.count, current: current, forward: offset > 0) {
+                selectRailChoice(choices[index])
+            }
         case .pan(let direction):
             if canvasState.canScroll, let viewport = canvasState.camera.viewport {
                 canvasState.camera.scroll(by: Double(direction) * max(1, viewport.width * 0.8))
@@ -442,16 +453,11 @@ public final class NativeOverviewWorkspaceModel {
     func stepRail(up: Bool) -> Bool {
         let choices = railChoices
         let previousID = selectedRailID
-        let target: NativeOverviewRailChoice
-        if let previousID {
-            guard choices.count > 1, let index = choices.firstIndex(where: { $0.id == previousID }) else { return false }
-            target = choices[(index + (up ? 1 : choices.count - 1)) % choices.count]
-        } else {
-            guard up, let first = choices.first else { return false }
-            target = first
-        }
+        let current = choices.firstIndex { $0.id == previousID }
+        guard previousID == nil || current != nil,
+              let index = overviewCyclicIndex(count: choices.count, current: current, forward: up) else { return false }
         let previousScene = sceneKey, previousRevision = content.structureRevision
-        selectRailChoice(target)
+        selectRailChoice(choices[index])
         if sceneKey != previousScene || content.structureRevision != previousRevision {
             canvasState.pendingRailSwipe = (sceneKey, content.structureRevision, up)
         }

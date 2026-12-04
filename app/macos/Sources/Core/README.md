@@ -233,7 +233,7 @@ the language publisher compares the private file with its canonical JSON under
 an exclusive lock on the runtime directory. Matching bytes require only a read.
 A missing, different or invalid file goes through the synced atomic replacement.
 Each publisher checks disk again on the next call, including after failure or
-another client’s language change.
+another client’s language change. The [headless output language property](../../../../tools/verification/pbt/headless/README.md#settings-and-admission-matrix) checks file identity on repeated publications and reads the language instruction actually received by Tag across batch and service boundaries.
 
 HTTP and command rejections after handoff retain the original fork identity;
 an explicit replacement preserves it until the accepted draft is consumed.

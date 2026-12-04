@@ -69,7 +69,7 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
             try await click("voice-orb", in: main)
             try await expect("second left click resumes listening") { model.voice.phase == .listening && orbPresent(in: main) }
             try await Task.sleep(for: .milliseconds(430))
-            try await hangUp(.listening, in: main, model: model)
+            try await hangUp(.listening, in: main, model: model, measureReturn: true)
             guard !model.scene.inputOpen else { throw ReplayFailure(description: "Hanging up the compact Bar opened the editor") }
             // Leave enough recorded frames for the returning glass and its settled surface.
             try await Task.sleep(for: .milliseconds(700))
@@ -443,14 +443,37 @@ private struct ReplayFailure: Error, CustomStringConvertible { let description: 
             """
     }
 
-    private static func hangUp(_ phase: VoicePhase, in window: NSWindow, model: Workspace) async throws {
+    private static func hangUp(_ phase: VoicePhase, in window: NSWindow, model: Workspace, measureReturn: Bool = false) async throws {
         let rect = try await wait("clickable orb while \(phase)") {
             model.voice.phase == phase ? nativeRect("voice-orb", in: window) : nil
         }
         let point = CGPoint(x: rect.midX, y: rect.midY)
         let target = hitTarget(at: point, in: window)
+        let probe = measureReturn ? OrbReturnProbe(window: window, orb: rect) : nil
+        defer { probe?.remove() }
+        if let probe {
+            _ = probe.sample { hitView(at: $0, in: window)?.identifier?.rawValue == "voice-orb" }
+            try await Task.sleep(for: .milliseconds(100))
+        }
         try mouse(.rightMouseDown, at: point, in: window)
         try mouse(.rightMouseUp, at: point, in: window)
+        if let probe {
+            var clicked = false
+            let end = ContinuousClock.now + .milliseconds(650)
+            while ContinuousClock.now < end {
+                let center = probe.sample { hitView(at: $0, in: window)?.identifier?.rawValue == "voice-orb" }
+                // Click the returning control once it overlaps the compact Bar.
+                if !clicked, model.voice.phase == .idle, let center, center.x < rect.midX - rect.width {
+                    try mouse(.leftMouseDown, at: center, in: window)
+                    try mouse(.leftMouseUp, at: center, in: window)
+                    clicked = true
+                }
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            guard clicked, probe.contiguous, !model.scene.inputOpen, !model.voice.microphoneMuted else {
+                throw ReplayFailure(description: "Retiring orb did not absorb a click over the Bar (clicked=\(clicked), editor=\(model.scene.inputOpen))")
+            }
+        }
         do {
             try await expect("orb ends the call") { model.voice.phase == .idle && !orbPresent(in: window) }
         } catch {

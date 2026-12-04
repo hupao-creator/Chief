@@ -3,9 +3,26 @@ import CoreAudio
 import Foundation
 @preconcurrency import LiveKitWebRTC
 
-/// All native handles and pending SDP completions belong to this one attempt.
-@MainActor
+/// WebRTC may synchronously wait for CoreAudio to rebuild its duplex graph.
+/// Keep all of its handles and their teardown on the same serial queue.
+@globalActor actor VoiceMediaActor {
+    static let shared = VoiceMediaActor()
+    private let queue = DispatchSerialQueue(label: "com.chief.voice.media")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+}
+
+@VoiceMediaActor
 final class VoiceMedia {
+    enum Event: Sendable {
+        case levels(Double, Double), speaking(Bool), failed
+    }
+    private let onEvent: @MainActor @Sendable (VoiceMedia, Event) -> Void
+    nonisolated init(onEvent: @escaping @MainActor @Sendable (VoiceMedia, Event) -> Void = { _, _ in }) {
+        self.onEvent = onEvent
+    }
+    private func publish(_ event: Event) {
+        Task { @MainActor in onEvent(self, event) }
+    }
     private static let sslReady = LKRTCInitializeSSL()
     private var factory: LKRTCPeerConnectionFactory?
     private var peer: LKRTCPeerConnection?
@@ -20,11 +37,8 @@ final class VoiceMedia {
     private var metering: Task<Void, Never>?
     private var muted = false
     private var closed = false
-    var onFailure: (() -> Void)?
     private(set) var microphoneLevel = 0.0
     private(set) var playbackLevel = 0.0
-    var onLevels: ((Double, Double) -> Void)?
-    var onRemoteSpeaking: ((Bool) -> Void)?
     private(set) var isRemoteSpeaking = false
     private(set) var failure: String?
 
@@ -96,6 +110,7 @@ final class VoiceMedia {
         remoteTrack = remote
         remote.add(playback)
         try startCapture(adm, track: track)
+        try checkOpen()
         track.isEnabled = true
         try await wait("Could not start the microphone or speaker.") { adm.isRecording && adm.isPlaying && adm.isEngineRunning }
         metering = Task { [weak self] in
@@ -107,23 +122,34 @@ final class VoiceMedia {
                 if input != self.microphoneLevel || output != self.playbackLevel {
                     self.microphoneLevel = input
                     self.playbackLevel = output
-                    self.onLevels?(input, output)
+                    self.publish(.levels(input, output))
                 }
                 let speaking = self.playback.isAudible
                 if speaking != self.isRemoteSpeaking {
                     self.isRemoteSpeaking = speaking
-                    self.onRemoteSpeaking?(speaking)
+                    self.publish(.speaking(speaking))
                 }
             }
         }
         health = Task { [weak self] in
+            var stoppedSince: ContinuousClock.Instant?
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
                 guard let self, !self.closed else { return }
                 guard peer.connectionState == .connected, channel.readyState == .open,
-                      Self.deviceAvailable(input: false), adm.isPlaying, adm.isEngineRunning,
+                      Self.deviceAvailable(input: false), adm.isPlaying,
                       self.muted ? !adm.isRecording : (adm.isRecording && Self.deviceAvailable(input: true)) else {
                     self.fail("The voice connection or audio device disconnected.")
+                    return
+                }
+                // While switching to playout alone, CoreAudio can briefly
+                // stop and resume the engine even after the input gate closes.
+                if adm.isEngineRunning {
+                    stoppedSince = nil
+                } else if self.muted, (stoppedSince?.duration(to: .now) ?? .zero) < .seconds(2) {
+                    if stoppedSince == nil { stoppedSince = .now }
+                } else {
+                    self.fail("The voice audio engine stopped.")
                     return
                 }
             }
@@ -150,11 +176,12 @@ final class VoiceMedia {
                 throw VoiceFailure("Could not restart the microphone.")
             }
             try startCapture(adm, track: track)
+            try checkOpen()
             track.isEnabled = true
         }
         capture.meter.reset()
         microphoneLevel = 0
-        onLevels?(0, playbackLevel)
+        publish(.levels(0, playbackLevel))
         self.muted = muted
     }
 
@@ -189,9 +216,8 @@ final class VoiceMedia {
     func fail(_ message: String) {
         guard !closed else { return }
         failure = message
-        let notify = onFailure
+        publish(.failed)
         close()
-        notify?()
     }
 
     private func setDescription(_ sdp: String, remote: Bool) async throws {
@@ -216,8 +242,6 @@ final class VoiceMedia {
         isRemoteSpeaking = false
         microphoneLevel = 0
         playbackLevel = 0
-        onLevels = nil
-        onRemoteSpeaking = nil
         pending?(); pending = nil
         track?.isEnabled = false
         sender?.track = nil; sender = nil
@@ -227,7 +251,6 @@ final class VoiceMedia {
         _ = factory?.audioDeviceModule.stopRecording()
         _ = factory?.audioDeviceModule.stopPlayout()
         track = nil; factory = nil
-        onFailure = nil
     }
 
     private func checkOpen() throws {
@@ -257,10 +280,10 @@ final class VoiceMedia {
                         gate.finish(.failure(VoiceFailure(message)))
                     }
                 }
-                start { result in Task { @MainActor in gate.finish(result.mapError { $0 as Error }) } }
+                start { result in Task { @VoiceMediaActor in gate.finish(result.mapError { $0 as Error }) } }
             }
         } onCancel: {
-            Task { @MainActor [weak self] in self?.close() }
+            Task { @VoiceMediaActor [weak self] in self?.close() }
         }
     }
     private static func deviceAvailable(input: Bool) -> Bool {
@@ -283,7 +306,7 @@ struct VoiceFailure: LocalizedError, Sendable {
     init(_ message: String) { errorDescription = message }
 }
 
-@MainActor
+@VoiceMediaActor
 private final class VoiceCompletion<T: Sendable> {
     private var continuation: CheckedContinuation<T, Error>?
     var timeout: Task<Void, Never>?

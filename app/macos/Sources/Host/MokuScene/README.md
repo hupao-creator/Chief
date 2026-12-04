@@ -26,7 +26,9 @@ In Overview's standalone expanded composer, hold the primary button for half a s
 
 While connecting, Chief glances toward the right cap. The [joined glass surfaces](VoiceDock.swift) share a material container and a horizontal center. Only a ready call mounts the orb, with an expanded editor reserving space at the right of its viewport as needed. The travel host and the outside-click monitor include the orb's swept hit region. Clicking the orb toggles the input, secondary click ends the call, and the workspace reports connection failures through its operation notice. The [cloud disk](VoiceOrb.swift) uses a white inner ring with a dark outline for the microphone level. The ring sits above the cloud mask and maps quiet input to more of its opacity range. Cloud-band amplitude follows the stronger of the visible microphone level and the playback level. When muted, only playback drives the cloud. The orb reads both levels in its own body. Reduce Transparency uses an opaque surface.
 
-The [mounted interaction replay](../../../../../demos/global-voice-mode/README.md) drives these production surfaces with fixture audio. The [live replay](../../../../../tools/e2e/README.md#global-voice) identifies the account, destination and audio boundaries it exercises.
+While the orb is entering, present or retracting, the Dock lays out the shared glass at each displayed shell size. The cloud, glass opening and native button travel to and from the trailing cap together. On hangup the call actions end immediately. The disk absorbs clicks on its way back, and the charcoal fills its opening before the button unmounts. At standard Dock scale, the separated disk measures 40 points across and follows the right edge with a 16-point gap on the shell’s midline. The native travel host still moves the whole Dock into its reading column. Settings owns its own reveal while it covers the Bar.
+
+The mounted interaction replay drives the production surfaces with fixture audio. It compares the returning disk with the window’s actual mouse hit region and clicks it as it crosses the Bar. The centered OpenCode replay measures the visible contour and orb through opening and closing the reader. [Voice controls](../../../../../demos/global-voice-mode/README.md) · [Reader fold frames](../../../../../demos/moku-panel-transition/README.md#voice-orb-during-a-reader-visit) · [Live account and audio coverage](../../../../../tools/e2e/README.md#global-voice)
 
 ### State and transition map
 
@@ -80,7 +82,7 @@ Moku’s Dock (idle, landing, composer, conversation, Talk and dispatch) and its
 panel use a dark SwiftUI environment. The Dock supplies that scheme at the
 horizontal travel host so the composer and inline link capsules resolve their
 foreground colors against the charcoal Bar even in a light Overview window.
-Settings inherits the workspace theme for its page and header eyes. Onboarding uses its own dark form. Settings uses the
+Settings shares the Dock’s dark appearance for its page and header eyes. Onboarding uses its own dark form. Settings uses the
 opaque native window background, including with Reduce Transparency. The
 illustrations have their own [Liquid Glass panels](../Settings/README.md).
 The resident eyes travel into the reserved header seat during expansion and
@@ -132,7 +134,7 @@ The small downward reading-seat shift uses the existing native travel host,
 with a 420ms ease-in/ease-out curve rather than SwiftUI layout animation. Reader
 preparation cannot stall submitted travel frames. Both axes share sampled
 replacement geometry, completion fencing and moving-control hit protection;
-SwiftUI measures the destination. The native host plays an admitted composer fold; direct resize and other layout changes use the placement transaction.
+SwiftUI measures the destination. The native host plays an admitted composer fold for the standalone Bar. A visible voice orb shares the Bar’s animated layout. Direct resize and other layout changes use the placement transaction.
 Rapid replacement retains the current mark during travel. The same Harness
 reuses a settled or in-flight flip. Reopening during a return waits for the
 Harness mark to settle before the editor expands, even with the same draft.
@@ -616,7 +618,7 @@ control at its invisible destination.
 Switching columns can also change input width. The editor adopts that width
 once, inside its own geometry group, while the shell retains its existing size
 and vertical animation. The eyes and Harness mark flip in a single shell-local seat.
-SwiftUI measures the bottom-anchored destination through Landing, Overview and reader transitions. The native host plays admitted history and input folds after measurement. A busy main thread can delay destination layout and submission. The complete Dock owns its
+SwiftUI measures the bottom-anchored destination through Landing, Overview and reader transitions. The native host plays admitted history and input folds for the standalone Bar after measurement. A busy main thread can delay destination layout and submission. The complete Dock owns its
 state and geometry within one hosting tree, including Settings height
 preferences and input hit regions.
 The hosting root stays fixed while observable content carries outer updates;

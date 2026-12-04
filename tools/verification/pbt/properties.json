@@ -1,4 +1,10 @@
 [
+  {"id":"PBT-HEADLESS-SETTINGS","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessSettingsProperties","doc":"internal/core/runtime/README.md","cases":8},
+  {"id":"PBT-HEADLESS-VOICE","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessVoiceProperties","doc":"app/macos/Sources/Voice/README.md","cases":8},
+  {"id":"PBT-HEADLESS-TERMINAL-ADMISSION","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessTerminalAdmissionProperties","doc":"internal/plugins/harness/claude/README.md","cases":8},
+  {"id":"PBT-HEADLESS-OUTPUT-LOCALE","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessOutputLocaleProperties","doc":"app/macos/Sources/Core/README.md","cases":8},
+  {"id":"PBT-HEADLESS-THREAD-SETTINGS","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessThreadSettingsProperties","doc":"internal/core/runtime/README.md","cases":8},
+  {"id":"PBT-HEADLESS-CAPTURE-SAVE","suite":"headless","engine":"rapid","package":"tools/verification/pbt/headless","test":"TestHeadlessCapturedSettingsProperties","doc":"internal/core/runtime/README.md","cases":8},
   {"id":"PBT-ROLE-HISTORY-BUDGET","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleHistoryBudgetProperties","doc":"internal/core/plugin/README.md","cases":30},
   {"id":"PBT-ROLE-HANDOFF-DELIVERY","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleHandoffDeliveryProperties","doc":"internal/plugins/applications/report/README.md","cases":12},
   {"id":"PBT-ROLE-OWNER-RECOVERY","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestRoleOwnerRecoveryProperties","doc":"internal/core/runtime/README.md","cases":8},
@@ -41,6 +47,7 @@
   {"id":"PBT-MOKU-TOOL-INTERRUPTION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestChiefToolInterruptionProperties","doc":"internal/services/moku/README.md","cases":10},
   {"id":"PBT-MOKU-TOOL-SAVED-RECEIPTS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestChiefToolSavedReceiptProperties","doc":"internal/services/moku/README.md","cases":40},
   {"id":"PBT-RUNTIME-CLAUDE-ADMISSION-SETTLEMENT","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestClaudeAdmissionSettlementProperties","doc":"internal/plugins/harness/claude/README.md","cases":8},
+  {"id":"PBT-RUNTIME-CLAUDE-TURN-COMMIT","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestClaudeTurnCommitProperties","doc":"internal/plugins/harness/claude/README.md","cases":12},
   {"id":"PBT-CLAUDE-TOOL-IDENTITY","suite":"go","engine":"rapid","package":"internal/plugins/harness/claude","test":"TestClaudeToolIdentityProperties","doc":"internal/plugins/harness/claude/README.md","cases":40},
   {"id":"PBT-OPENCODE-TOOL-IDENTITY","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeToolIdentityProperties","doc":"internal/plugins/harness/opencode/README.md","cases":40},
   {"id":"PBT-MOKU-CLAUDE-TOOLS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestClaudeToolSchemaProperties","doc":"internal/plugins/harness/claude/README.md","cases":100},

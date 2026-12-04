@@ -72,7 +72,6 @@ public struct NativeMokuDock: View {
     public var presentation: NativeMokuWorkspacePresentation?
     var overviewAllowsIdleReading: () -> Bool = { false }
     public var openExecution: ((ApplicationExecutionRef) -> Void)?
-    @Environment(\.nativeMokuSettingsColorScheme) private var settingsColorScheme
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
@@ -94,6 +93,7 @@ public struct NativeMokuDock: View {
     }
     @State private var inputColumn: InputColumn?
     @State private var layoutIsCompact = true
+    @State private var voiceOrbMounted = false
     @State private var settledDestination: NativeMokuHorizontalDestination?
     @State private var capsuleHeight: CGFloat = 58
     @State private var focusGeneration: UUID?
@@ -424,7 +424,8 @@ public struct NativeMokuDock: View {
             // Reserve only the space the orb would actually overrun. Keep the
             // left editor margin and the ordinary compact Bar's center.
             let trailingLimit = dockViewport.maxX - 12 - VoiceDock.gap - VoiceDock.diameter
-            let editorWidth = voice?.phase.connected == true
+            let hasVoiceOrb = voice?.phase.connected == true || voiceOrbMounted
+            let editorWidth = hasVoiceOrb
                 ? max(0, min(baseFrame.maxX, trailingLimit) - baseFrame.minX) : baseFrame.width
             let fittedFrame = CGRect(origin: baseFrame.origin, size: CGSize(
                 width: rowExpanded ? editorWidth : baseFrame.width, height: baseFrame.height))
@@ -441,7 +442,6 @@ public struct NativeMokuDock: View {
             let readerLimit = CGSize(width: editorWidth, height: max(0,
                 min(maximumConversationHeight, dockViewport.height * 0.96, frame.height) - composerRowHeight))
             let preparingSettings = state.settingsOpen && !state.settingsFitted && !state.settingsClosing
-            let admitsShellMotion = !immediate && (!state.dockCovered || preparingSettings) && readingInputAnimation == nil
             // Fit the underlying row even while the page is mounted. A resize or
             // a changed notification can give it a different seat on return.
             let conversationHeight = barShowsConversation ? min(conversationContentHeight, readerLimit.height) : 0
@@ -461,9 +461,13 @@ public struct NativeMokuDock: View {
             let surface = state.settingsFitted ? settingsFrame : heldShell ?? barSurface
             let placedSurface = state.settingsFitted ? settingsFrame : heldShell ?? placedBar
             let residentScale = state.settingsFitted || heldShell != nil ? 1 : barScale
-            let accessory = voice?.phase.connected == true && !state.settingsOpen
+            let accessory = hasVoiceOrb && !state.settingsOpen
                 ? VoiceDock.hitFrame(placedSurface, scale: residentScale) : nil
-            let usesBarMaterial = (admitsShellMotion || state.settingsOpen) && accessory == nil
+            // With an orb, fit the joined glass to each presented size. Scaling
+            // the fitted host would stretch both the capsule ends and the orb.
+            let admitsNativeFold = !immediate && (!state.dockCovered || preparingSettings)
+                && readingInputAnimation == nil && (!hasVoiceOrb || state.settingsOpen)
+            let usesBarMaterial = admitsNativeFold || state.settingsOpen
             let hitRects = [placedSurface.insetBy(dx: -5, dy: -5)]
                 + [accessory].compactMap { $0 }
             let destination = NativeMokuHorizontalDestination(offset: placedSurface.midX - geometry.size.width / 2,
@@ -490,7 +494,7 @@ public struct NativeMokuDock: View {
                 capsule(width: width, room: max(58, frame.height - 18),
                     surface: surface, faceCenter: faceCenter, sizesRow: sizesRow, messageWidth: messageWidth, rowHeight: rowHeight, readerLimit: readerLimit,
                     settingsFrame: settingsFrame, viewport: geometry.size,
-                    nativeShadow: usesBarMaterial && travelHost?.view != nil,
+                    usesNativeMaterial: usesBarMaterial && travelHost?.view != nil,
                     holdsMark: returningHarness && !immediate
                         && (!shellIsCompact || (travelHost != nil && settledDestination != destination)))
                     .modifier(CapsuleSurfaceFrame(size: surface.size, sizesRow: sizesRow) { layoutIsCompact = $0 })
@@ -517,10 +521,10 @@ public struct NativeMokuDock: View {
                         }
                     }
                     .transaction(value: conversationVisible) { transaction in
-                        if travelHost != nil && admitsShellMotion { transaction.animation = nil }
+                        if travelHost != nil && admitsNativeFold { transaction.animation = nil }
                     }
                     .transaction(value: row) { transaction in
-                        if travelHost != nil && admitsShellMotion { transaction.animation = nil }
+                        if travelHost != nil && admitsNativeFold { transaction.animation = nil }
                     }
                     .animation(departure == nil ? surfaceAnimation : nil, value: placedSurface)
                     // Standalone Dock previews have no native travel host.
@@ -541,10 +545,9 @@ public struct NativeMokuDock: View {
                     hitRects: hitRects, history: NativeMokuHistorySeat(
                         visit: conversationVisible ? state.conversation?.id : nil, row: row, reading: readingSeat,
                         compact: NativeMokuCapsuleLayout.isCompact(surface.size), shell: shellInHost, face: pose.face,
-                        viewport: geometry.size, outsideInk: [accessory,
-                            runningFeedback ? placedSurface.insetBy(dx: -Self.orbitPadding, dy: -Self.orbitPadding) : nil]
-                            .compactMap { $0.map(destination.frameInHost) },
-                        available: admitsShellMotion, usesBarMaterial: usesBarMaterial,
+                        viewport: geometry.size, orbitBounds: runningFeedback
+                            ? shellInHost.insetBy(dx: -Self.orbitPadding, dy: -Self.orbitPadding) : nil,
+                        available: admitsNativeFold, usesBarMaterial: usesBarMaterial,
                         opaque: opaqueCapsule || (state.settingsExpanded && !state.settingsTransitioning), hovered: hovered),
                     settings: (NativeSettingsSeat(pose: pose, bar: bar, viewport: geometry.size,
                         mounted: state.settingsOpen, fitted: state.settingsFitted, expanded: state.settingsExpanded,
@@ -687,7 +690,7 @@ public struct NativeMokuDock: View {
     }
     private func capsule(width: CGFloat, room: CGFloat, surface: CGRect, faceCenter: CGPoint, sizesRow: Bool, messageWidth: CGFloat, rowHeight: CGFloat, readerLimit: CGSize,
                          settingsFrame: CGRect, viewport: CGSize,
-                         nativeShadow: Bool, holdsMark: Bool) -> some View {
+                         usesNativeMaterial: Bool, holdsMark: Bool) -> some View {
         let shortEditorReveal = ordinaryOverviewDock && !conversationVisible && state.conversation == nil
         let composerStop = ordinaryOverviewDock && composerVisible
         // The conversation retires both message and editor ink before the eyes
@@ -699,7 +702,7 @@ public struct NativeMokuDock: View {
             // Settings covers the Dock but keeps the face on screen in the page's
             // header, so its blink and expression keep their clock.
             motion: scenePhase == .active && state.windowVisible,
-            dark: !state.settingsFitted || settingsColorScheme == .dark, immediateOrbit: threadID != nil)
+            dark: true, immediateOrbit: threadID != nil)
         return Color.clear
         .frame(width: sizesRow ? nil : surface.width, height: sizesRow ? nil : surface.height)
         .overlay(alignment: .bottom) {
@@ -788,7 +791,6 @@ public struct NativeMokuDock: View {
                         settingsContent.opacity(state.settingsExpanded ? 1 : 0)
                     }
                 }
-                    .environment(\.colorScheme, settingsColorScheme)
                     .frame(width: settingsFrame.width, height: settingsFrame.height)
                     .transaction(value: state.settingsFitted) { $0.animation = nil }
                     .disabled(state.settingsClosing)
@@ -833,7 +835,7 @@ public struct NativeMokuDock: View {
         }
         .background {
             if state.settingsOpen && travelHost?.view == nil {
-                NativeSettingsPanelBackground().environment(\.colorScheme, settingsColorScheme)
+                NativeSettingsPanelBackground()
                     .opacity(state.settingsExpanded ? 1 : 0)
             }
         }.clipShape(NativeMokuCapsuleLayout.shape)
@@ -893,7 +895,7 @@ public struct NativeMokuDock: View {
         }
         .contentShape(NativeMokuCapsuleLayout.shape).onHover(perform: updateHover)
         .background {
-            if !nativeShadow { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
+            if !usesNativeMaterial { NativeMokuHoverShadow(hovered: hovered).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .nativeCanvasNavigationRegion()
         // In detail, only Dock focus may use this close route. A window-sized
@@ -908,7 +910,7 @@ public struct NativeMokuDock: View {
                            "Click to type or right-click for messages")
                 : localize("点击打开输入框", "Click to type"))
         .accessibilityIdentifier("moku-capsule")
-        .modifier(VoiceDock(voice: voice, scene: state,
+        .modifier(VoiceDock(voice: voice, scene: state, mounted: $voiceOrbMounted, usesNativeMaterial: usesNativeMaterial,
             pressArea: voicePressArea(center: CGPoint(x: faceCenter.x, y: surface.height - faceCenter.y))))
     }
 

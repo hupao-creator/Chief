@@ -182,6 +182,21 @@ private struct SettingsHandoffMark: View {
     let page = root.descendants(NativeSettingsPageView.self).first
     try check(page != nil && model.navigation.mounted, "Missing mounted form")
     try await savePNG(SCScreenshotManager.captureImage(contentFilter: filter, configuration: config), "settings-open.png")
+    model.navigation.section = "general"
+    for appearance in [NSAppearance.Name.aqua, .darkAqua, .aqua] {
+        panel.appearance = NSAppearance(named: appearance)
+        try await until("Dark Settings controls in " + appearance.rawValue) {
+            let schemes: [NSAppearance.Name] = [.aqua, .darkAqua]
+            guard let popup = page?.descendants(NSPopUpButton.self).first(where: {
+                $0.accessibilityIdentifier() == "general.theme"
+            }) else { return false }
+            return panel.effectiveAppearance.bestMatch(from: schemes) == appearance
+                && page?.effectiveAppearance.bestMatch(from: schemes) == .darkAqua
+                && popup.effectiveAppearance.bestMatch(from: schemes) == .darkAqua
+                && popup.menu?.appearance?.bestMatch(from: schemes) == .darkAqua
+        }
+    }
+    model.navigation.section = "moku"
     let closeRect = model.navigation.returnRect
     try check(closeRect.width > 5 && scene.capsuleFrame.contains(CGPoint(x: closeRect.midX, y: closeRect.midY)),
               "Close button did not report workspace coordinates")

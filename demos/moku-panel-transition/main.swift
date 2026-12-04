@@ -4,6 +4,7 @@ import ScreenCaptureKit
 import SwiftUI
 import ChiefCore
 import ChiefHarnessCodex
+import ChiefHarnessOpenCode
 import ChiefPluginAPI
 import ChiefPluginUI
 @testable import ChiefUI
@@ -25,7 +26,9 @@ class ComposerReplayPanel: NSPanel {
     var thread = true
     var collapseCapture = false
     var agentEntranceCapture = false
+    let capturesVoiceFold = CommandLine.arguments.contains("--capture-voice-fold")
     var centeredAgent = false
+    var listening = false
     var talk: String?
     var overviewCapture = false
     var reducedMotion = false
@@ -38,11 +41,14 @@ class ComposerReplayPanel: NSPanel {
     var sendReplay: PendingSendReplay?
     var isolatedReplay: Bool { collapseCapture || agentEntranceCapture || overviewCapture || sendReplay != nil }
     let route = UUID()
-    let harness = AnyHarnessPlugin(CodexHarnessPlugin())
+    let harness: AnyHarnessPlugin
     var status = "普通 Thread · 点击胶囊打开，Escape 或外部点击收起"
     var resize: (CGSize) -> Void = { _ in }
 
-    init() { scene = NativeMokuSceneState(readingPanelMotion: readingMotion) }
+    init() {
+        scene = NativeMokuSceneState(readingPanelMotion: readingMotion)
+        harness = capturesVoiceFold ? AnyHarnessPlugin(OpenCodeHarnessPlugin()) : AnyHarnessPlugin(CodexHarnessPlugin())
+    }
 
     func enterAgent(title: String, draft: NativeComposerDraft, openingClock: CaptureOpeningClock) {
         self.openingClock = openingClock
@@ -76,7 +82,10 @@ private struct Surface: View {
             if model.agentEntranceCapture {
                 NativeReadingPageStack(open: model.thread, identity: JSONText(model.readingRoute.uuidString),
                     motion: model.readingMotion, stationaryParent: true, panel: true,
-                    threadPanelMotion: true, prepareParent: { await model.scene.waitForReturningEyes() },
+                    threadPanelMotion: true, prepareParent: {
+                        // A normal Agent releases its reader while the Dock folds.
+                        if !model.capturesVoiceFold { await model.scene.waitForReturningEyes() }
+                    },
                     onClose: model.finishReturn) {
                     Color(white: 0.91)
                 } front: {
@@ -142,7 +151,9 @@ private struct Surface: View {
         if model.openingClock == .heldFrames {
             dock.readingInputAnimation = Animation(HeldOpeningFrames())
         }
-        return dock
+        return dock.environment(\.chiefVoiceDock, model.capturesVoiceFold ? VoiceDockControls(
+            phase: model.listening ? .listening : .idle, microphoneMuted: false,
+            levels: { (0, 0) }, start: {}, toggleMute: {}, end: {}) : nil)
     }
 
     @Environment(\.scenePhase) private var scenePhase
@@ -238,7 +249,7 @@ private struct Controls: View {
             startOverviewCapture()
             return
         }
-        if CommandLine.arguments.contains("--capture-agent-entrance") {
+        if CommandLine.arguments.contains("--capture-agent-entrance") || model.capturesVoiceFold {
             startAgentEntranceCapture()
             return
         }
@@ -548,6 +559,17 @@ private struct Controls: View {
         window.orderFrontRegardless()
         Task {
             do {
+                if model.capturesVoiceFold {
+                    model.centeredAgent = true
+                    for listening in [false, true] {
+                        model.listening = listening
+                        try await captureCenteredFold(window: panel, scene: model.scene, listening: listening,
+                            enterAgent: { model.enterAgent(title: "OpenCode", draft: $0, openingClock: .realtime) },
+                            closeAgent: model.readingMotion.close)
+                    }
+                    NSApp.terminate(nil)
+                    return
+                }
                 try await captureAgentEntrance(window: panel, scene: model.scene, overviewDraft: model.overviewDraft,
                     enterAgent: model.enterAgent, closeAgent: model.readingMotion.close,
                     setCentered: { model.centeredAgent = $0 }, publishTalk: { model.talk = $0 })
@@ -662,7 +684,7 @@ private struct Controls: View {
         try prepareIsolatedNativeReplay()
         NativeTypography.registerFonts()
         let app = NSApplication.shared
-        let isolated = ["--capture-collapse", "--capture-agent-entrance", "--capture-overview", "--replay-send", "--replay-chief-input"]
+        let isolated = ["--capture-collapse", "--capture-agent-entrance", "--capture-voice-fold", "--capture-overview", "--replay-send", "--replay-chief-input"]
             .contains { CommandLine.arguments.contains($0) }
         app.setActivationPolicy(isolated ? .accessory : .regular)
         let delegate = Delegate(); app.delegate = delegate

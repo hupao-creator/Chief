@@ -360,7 +360,7 @@ func (r *Runtime) persistCapturedSettings(ctx context.Context, expected int64, s
 		if revision != expected {
 			return errors.New("settings changed during native snapshot")
 		}
-		if same(current, settings) {
+		if sameSavedSettings(current, settings) {
 			return nil
 		}
 		revision++

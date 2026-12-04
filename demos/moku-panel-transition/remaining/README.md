@@ -54,6 +54,8 @@ retain the window images, bounds and contrast samples.
   bitmaps. These images document layout and do not measure composited glass.
 
 - `settings-reveal` clicks the real Overview gear and Settings close button,
+  checks that the mounted General page, native theme control and its menu stay
+  dark as the replay window switches from Aqua to Dark Aqua and back,
   verifies the composing draft gate, redirects a return without replacing the
   form, resizes during return and reopens a short window with Reduce Motion.
   `settings-holds.json` records WindowServer display and receipt times and

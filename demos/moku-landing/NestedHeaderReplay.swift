@@ -2782,10 +2782,10 @@ private final class WheelSample: NSEvent {
 
         let flags: NSEvent.ModifierFlags = [.command, .shift]
         func key(_ code: UInt16, _ type: NSEvent.EventType, _ modifiers: NSEvent.ModifierFlags,
-                 _ text: String = "") -> NSEvent {
+                 _ text: String = "", repeating: Bool = false) -> NSEvent {
             NSEvent.keyEvent(with: type, location: .zero, modifierFlags: modifiers,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!
+                characters: text, charactersIgnoringModifiers: text, isARepeat: repeating, keyCode: code)!
         }
         func bracketCode(_ bracket: String) throws -> UInt16 {
             guard let code = (0..<128).map(UInt16.init).first(where: {
@@ -2795,9 +2795,10 @@ private final class WheelSample: NSEvent {
         }
         let left = try bracketCode("[")
         let right = try bracketCode("]")
-        func press(_ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [.command, .shift]) async throws {
-            let text = key(code, .keyDown, modifiers).characters(byApplyingModifiers: modifiers) ?? ""
-            NSApp.postEvent(key(code, .keyDown, modifiers, text), atStart: false)
+        func press(_ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [.command, .shift],
+                   text: String? = nil, repeating: Bool = false) async throws {
+            let text = text ?? key(code, .keyDown, modifiers).characters(byApplyingModifiers: modifiers) ?? ""
+            NSApp.postEvent(key(code, .keyDown, modifiers, text, repeating: repeating), atStart: false)
             NSApp.postEvent(key(code, .keyUp, modifiers, text), atStart: false)
             try await Task.sleep(for: .milliseconds(50))
         }
@@ -2828,6 +2829,12 @@ private final class WheelSample: NSEvent {
         try await press(right)
         try expect(last.id, "right edge keeps Inbox tag")
 
+        var general = workspace.preferences.general
+        general.vimNavigationEnabled = true
+        workspace.preferences.setGeneral(general, onError: workspace.report)
+        try await wait("Vim preference did not apply", timeout: .seconds(5)) {
+            workspace.preferences.general.vimNavigationEnabled
+        }
         guard let content = window.contentView else { throw ReplayError("Workspace has no content view") }
         let field = NSTextField(frame: CGRect(x: 10, y: 10, width: 100, height: 24))
         field.stringValue = "Keep editing"
@@ -2838,6 +2845,11 @@ private final class WheelSample: NSEvent {
         try await press(left)
         try expect(last.id, "field editor keeps selection")
         guard field.currentEditor()?.string == "Keep editing" else { throw ReplayError("Field contents changed") }
+        try await press(4, [], text: "h")
+        try expect(last.id, "Vim h in the field editor keeps selection")
+        guard field.currentEditor()?.string.contains("h") == true else {
+            throw ReplayError("Vim h did not reach the field editor")
+        }
         window.makeFirstResponder(nil)
         field.removeFromSuperview()
 
@@ -2859,16 +2871,39 @@ private final class WheelSample: NSEvent {
             presentation.canvas.mountedCardIDs == ["task-2"] && !presentation.canvas.isLayingOut
         }
 
+        try await press(left)
+        try expect(child.id, "bracket still stops with Vim enabled")
+        try await press(4, [], text: "h")
+        try expect(last.id, "Vim h wraps first top space to last")
+        try await press(37, [], text: "l", repeating: true)
+        try expect(child.id, "repeated Vim l wraps last top space and restores its child")
+
+        let rail = model.railChoices.map(\.id)
+        guard let firstChoice = rail.first, let lastChoice = rail.last, rail.count > 2 else {
+            throw ReplayError("Unexpected fixture rail")
+        }
+        try model.chromeInteractions.activate(.semantic, id: firstChoice)
+        try await press(40, [], text: "k")
+        guard model.selectedRailID == lastChoice else { throw ReplayError("Vim k missed backward rail wrap") }
+        visited.append("Vim k wraps first rail choice to last")
+        try await press(38, [], text: "j", repeating: true)
+        guard model.selectedRailID == firstChoice else { throw ReplayError("Vim j missed forward rail wrap") }
+        visited.append("repeated Vim j wraps last rail choice to first")
+
         try await installTasks(1, revision: 3, authority: authority)
         guard model.visibleFilters.count == 1 else { throw ReplayError("Expected one top-row chip") }
         let only = model.selectedFilter?.id
         try await press(left)
         try await press(right)
+        try await press(4, [], text: "h")
+        try await press(37, [], text: "l")
         try expect(only, "single space keeps selection")
         try await installTasks(0, revision: 4, authority: authority)
         guard model.visibleFilters.isEmpty else { throw ReplayError("Expected no top-row chips") }
         try await press(left)
         try await press(right)
+        try await press(4, [], text: "h")
+        try await press(37, [], text: "l")
         try expect(nil, "empty top row keeps selection")
 
         try JSONSerialization.data(withJSONObject: ["keyCodes": [left, right], "steps": visited], options: [.prettyPrinted])

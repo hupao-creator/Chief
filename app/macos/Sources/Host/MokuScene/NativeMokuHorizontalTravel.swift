@@ -96,7 +96,7 @@ struct NativeMokuHorizontalTravelCommand: NSViewRepresentable {
     private var contentState: MokuHorizontalContentState?
     private var destination: NativeMokuHorizontalDestination?
     private var collectionParentVisible: Bool?
-    let material = NativeMokuBarMaterial()
+    private let material = NativeMokuBarMaterial()
     private(set) lazy var historyReveal = NativeMokuHistoryReveal(material: material, travel: handle)
     private(set) lazy var settingsReveal = NativeSettingsReveal(material: material)
     let handle = NativeMokuHorizontalTravelHandle()

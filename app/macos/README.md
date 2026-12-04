@@ -227,8 +227,8 @@ New shared features register once through `NativePlugins.make()`. Platform-speci
 
 General’s interface theme controls the application’s AppKit appearance. Follow System
 leaves the appearance inherited. Light and Dark set Aqua and Dark Aqua for this process.
-Settings, auxiliary windows and SwiftUI and WebKit reading surfaces inherit the
-workspace appearance. The first-run panel, Chief Bar and Chief conversation use local dark chrome.
+Auxiliary windows and SwiftUI and WebKit reading surfaces inherit the
+workspace appearance. Settings, the first-run panel, Chief Bar and Chief conversation use local dark chrome.
 
 Chief uses the first language in macOS's global preferred-language list. Chinese
 language identifiers, across scripts and regions, resolve to Simplified Chinese

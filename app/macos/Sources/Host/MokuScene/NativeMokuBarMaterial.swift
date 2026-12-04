@@ -6,9 +6,6 @@ import SwiftUI
 /// Settings, history and input all move the same resident surface. The glass
 /// samples the backdrop while the tint, rim and shadow fit each presented size.
 @MainActor final class NativeMokuBarMaterial {
-    weak var glass: NSView? {
-        didSet { glass?.isHidden = materialSeat.superview != nil }
-    }
     private let materialHost = NSHostingView(rootView: BarBackdrop())
     private let materialSeat = BarMaterialSeat()
     private let shadow = NativeMokuHoverShadow.Shadow()
@@ -58,7 +55,6 @@ import SwiftUI
             parent.addSubview(materialSeat, positioned: .below, relativeTo: hosting)
             parent.addSubview(shadow, positioned: .below, relativeTo: materialSeat)
         }
-        glass?.isHidden = true
         shadow.frame = hosting.frame
         let shadowRect = shadow.convertToLayer(shadow.convert(shell, from: hosting))
         if shadow.shell != shadowRect {
@@ -94,27 +90,26 @@ import SwiftUI
     }
 
     func animate(frames: [CGRect], fittedTo shell: CGRect, hosting: NSView, animation: NativeMokuShellAnimation) {
-        if materialSeat.superview != nil {
-            // A scale transform would stretch the corner and thicken the rim
-            // during a tall panel fold. Fit both paths at each sampled size.
-            let poses = frames.map { paintSeat.convertToLayer(paintSeat.convert($0, from: hosting)) }
-            let sizes = poses.map(\.size)
-            let geometry: [(String, [Any])] = [("bounds.size", sizes), ("cornerRadius", sizes.map(radius)),
-                ("position", poses.map { CGPoint(x: $0.midX, y: $0.midY) })]
-            let shadowOutline = frames.map { NativeMokuHoverShadow.Shadow.outline(shadow.convertToLayer(shadow.convert($0, from: hosting))) }
-            animation.apply(shadow.caster, [("shadowPath", shadowOutline)])
-            animation.apply(shadow.outside, [("path", shadowOutline.map(shadow.outsidePath))])
-            animation.apply(tint, geometry)
-            animation.apply(materialClip, geometry)
-            animation.apply(rim, [("bounds.size", sizes)])
-            animation.apply(line, [("bounds.size", sizes), ("path", sizes.map(outline))])
-        }
-        if let glass = materialSeat.superview != nil ? materialHost : glass, let layer = glass.layer {
-            let size = glass.convertToLayer(glass.convert(shell, from: hosting)).size
+        guard materialSeat.superview != nil else { return }
+        // A scale transform would stretch the corner and thicken the rim
+        // during a tall panel fold. Fit both paths at each sampled size.
+        let poses = frames.map { paintSeat.convertToLayer(paintSeat.convert($0, from: hosting)) }
+        let sizes = poses.map(\.size)
+        let geometry: [(String, [Any])] = [("bounds.size", sizes), ("cornerRadius", sizes.map(radius)),
+            ("position", poses.map { CGPoint(x: $0.midX, y: $0.midY) })]
+        let shadowOutline = frames.map { NativeMokuHoverShadow.Shadow.outline(shadow.convertToLayer(shadow.convert($0, from: hosting))) }
+        animation.apply(shadow.caster, [("shadowPath", shadowOutline)])
+        animation.apply(shadow.outside, [("path", shadowOutline.map(shadow.outsidePath))])
+        animation.apply(tint, geometry)
+        animation.apply(materialClip, geometry)
+        animation.apply(rim, [("bounds.size", sizes)])
+        animation.apply(line, [("bounds.size", sizes), ("path", sizes.map(outline))])
+        if let layer = materialHost.layer {
+            let size = materialHost.convertToLayer(materialHost.convert(shell, from: hosting)).size
             let pivot = CGPoint(x: size.width * (0.5 - layer.anchorPoint.x),
                                 y: size.height * (0.5 - layer.anchorPoint.y))
             func center(_ rect: CGRect) -> CGPoint {
-                glass.convertToLayer(glass.convert(CGPoint(x: rect.midX, y: rect.midY), from: hosting))
+                materialHost.convertToLayer(materialHost.convert(CGPoint(x: rect.midX, y: rect.midY), from: hosting))
             }
             let target = center(shell)
             animation.apply(layer, [("transform", frames.map { rect in
@@ -131,13 +126,11 @@ import SwiftUI
     func removeAnimations(forKey key: String) {
         for layer in [tint, rim, line, materialClip, shadow.caster, shadow.outside] { layer.removeAnimation(forKey: key) }
         materialHost.layer?.removeAnimation(forKey: key)
-        glass?.layer?.removeAnimation(forKey: key)
     }
 
     func detach() {
         shadow.removeFromSuperview()
         materialSeat.removeFromSuperview()
-        glass?.isHidden = false
     }
 }
 
@@ -161,25 +154,6 @@ struct NativeMokuShellAnimation {
         group.isRemovedOnCompletion = !holdsEndpoint
         group.fillMode = holdsEndpoint ? .both : .backwards
         layer.add(group, forKey: key)
-    }
-}
-
-/// The backing material travels separately from the already fitted native
-/// document. The root remains the same between presses, including Voice ink.
-struct NativeMokuBarGlass<Content: View>: NSViewRepresentable {
-    let material: NativeMokuBarMaterial
-    @ViewBuilder var content: Content
-
-    func makeNSView(context: Context) -> NSHostingView<Content> {
-        let host = NSHostingView(rootView: content)
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        host.wantsLayer = true
-        material.glass = host
-        return host
-    }
-    func updateNSView(_ view: NSHostingView<Content>, context: Context) {
-        view.rootView = content
     }
 }
 

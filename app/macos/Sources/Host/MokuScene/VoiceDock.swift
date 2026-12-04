@@ -34,11 +34,10 @@ struct VoiceDock: ViewModifier {
     static let gap: CGFloat = 16
     let voice: VoiceDockControls?
     let scene: NativeMokuSceneState
+    @Binding var mounted: Bool
+    let usesNativeMaterial: Bool
     let pressArea: VoiceBarPress.Area?
-    @Environment(\.nativeMokuHorizontalTravel) private var dockTravel
-    @Environment(\.self) private var environment
     @Environment(\.locale) private var locale
-    @State private var mounted = false
     @State private var separated = false
 
     static func hitFrame(_ bar: CGRect, scale: CGFloat) -> CGRect {
@@ -54,14 +53,11 @@ struct VoiceDock: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                Group {
-                    if let barMaterial = dockTravel?.view?.material {
-                        NativeMokuBarGlass(material: barMaterial) { material.environment(\.self, environment) }
-                    } else { material }
+                if !usesNativeMaterial {
+                    // Keep the glass and button in the same animation transaction
+                    // as the orb separates from or returns to the trailing cap.
+                    material.opacity(scene.settingsExpanded ? 0 : 1)
                 }
-                // The opaque page no longer samples the native glass at rest.
-                // Closing restores its material before the aperture contracts.
-                .opacity(scene.settingsExpanded && (!scene.settingsTransitioning || dockTravel?.view == nil) ? 0 : 1)
             }
             .overlay { press }
             .overlay(alignment: .trailing) { orbButton }
@@ -88,7 +84,7 @@ struct VoiceDock: ViewModifier {
     }
 
     @ViewBuilder private var orbButton: some View {
-        if active, mounted, let voice {
+        if mounted, !scene.settingsOpen {
             OrbButton(voice: voice, language: language)
                 .frame(width: Self.diameter, height: Self.diameter)
                 .nativeCanvasNavigationRegion(in: scene.swipeRegions.voice)
@@ -101,16 +97,15 @@ struct VoiceDock: ViewModifier {
     private var material: some View {
         // The container occupies exactly the presented Bar. Offsetting the orb
         // from its trailing edge reserves no second layout width during a fold.
-        NativeMokuCapsuleGlass(orbPlacement: mounted ? (Self.diameter, orbTravel) : nil) { glass, opaque in
+        NativeMokuCapsuleGlass(orbPlacement: mounted ? (Self.diameter, orbTravel, separated ? 1 : 0) : nil) { glass, opaque in
             Circle().fill(opaque ? Color(white: 0.25) : .clear)
                 .glassEffect(opaque ? .identity : .clear.tint(.blue.opacity(0.16)), in: .circle)
                 .glassEffectID("voice", in: glass)
                 .glassEffectTransition(.matchedGeometry)
                 .overlay {
-                    if let voice {
-                        VoiceOrb(phase: voice.phase, microphoneMuted: voice.microphoneMuted, levels: voice.levels)
-                            .opacity(separated ? 1 : 0)
-                    }
+                    VoiceOrb(phase: voice?.phase ?? .idle, microphoneMuted: voice?.microphoneMuted == true,
+                             levels: { voice?.levels() ?? (0, 0) })
+                        .opacity(separated ? 1 : 0)
                 }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
@@ -155,12 +150,13 @@ struct VoiceGlance: ViewModifier {
 }
 
 private struct OrbButton: NSViewRepresentable {
-    let voice: VoiceDockControls
+    let voice: VoiceDockControls?
     let language: DesktopLocale
 
     func makeNSView(context: Context) -> Button {
         let button = Button()
         button.identifier = .init("voice-orb")
+        button.setAccessibilityIdentifier("voice-orb")
         button.isBordered = false
         button.title = ""
         button.refusesFirstResponder = true
@@ -170,7 +166,14 @@ private struct OrbButton: NSViewRepresentable {
     }
 
     func updateNSView(_ button: Button, context: Context) {
-        button.voice = voice
+        // Keep receiving presses on the moving disk after the call has ended.
+        button.voice = voice?.phase.connected == true ? voice : nil
+        button.setAccessibilityElement(button.voice != nil)
+        guard let voice = button.voice else {
+            button.toolTip = nil
+            button.setAccessibilityCustomActions([])
+            return
+        }
         let primary = voice.microphoneMuted ? language.text("恢复收音", "Unmute") : language.text("静音", "Mute")
         let exit = language.text("退出语音模式", "End Voice Mode")
         button.toolTip = language.text("轻点\(primary)，右键退出语音模式", "Click to \(primary.lowercased()) or right-click to end Voice Mode")
@@ -179,7 +182,6 @@ private struct OrbButton: NSViewRepresentable {
         let input = voice.microphoneMuted ? language.text("麦克风已静音", "Microphone muted") : language.text("正在聆听", "Listening")
         button.setAccessibilityValue(voice.phase == .speaking ? language.text("Chief 正在说话", "Chief is speaking") + ", " + input : input)
         button.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: exit, target: button, selector: #selector(Button.exitVoice))])
-        button.setAccessibilityIdentifier("voice-orb")
     }
 
     final class Button: NSButton {
@@ -194,9 +196,10 @@ private struct OrbButton: NSViewRepresentable {
             return true
         }
 
-        override func rightMouseDown(with event: NSEvent) { secondaryPress = true }
+        override func rightMouseDown(with event: NSEvent) { secondaryPress = voice != nil }
         override func rightMouseUp(with event: NSEvent) { finishSecondaryPress(event) }
         override func mouseDown(with event: NSEvent) {
+            guard voice != nil else { return }
             if event.modifierFlags.contains(.control) { secondaryPress = true }
             else {
                 secondaryPress = false

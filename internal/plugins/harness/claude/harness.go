@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -193,6 +194,7 @@ type Handle struct {
 	transportSession  string
 	bridge            *ToolBridge
 	executionCancel   context.CancelFunc
+	executionDone     <-chan struct{}
 	sendCancel        context.CancelFunc
 	lastError         error
 	recordNativeUsage bool
@@ -217,6 +219,57 @@ func (h *Handle) commitLocked(ctx context.Context) error {
 	}
 	return e
 }
+
+func (h *Handle) startTurnLocked(ctx context.Context, r plugin.SendRequest, settings Settings) error {
+	// NewTurn appends a single turn. Until the first commit succeeds, Close
+	// and any native callbacks must still see the last durable execution.
+	next := *h.state
+	next.Turns = slices.Clip(next.Turns)
+	if next.PendingFork == nil {
+		if settings.GoalMode && next.PrimarySessionID == "" {
+			next.GoalPromptPending = true
+		}
+		next.PrimarySessionID = h.transportSession
+	}
+	next.NewTurn(r.ExecutionID, r.Input, settings)
+	raw, err := next.Encode()
+	if err != nil {
+		return err
+	}
+	executionCtx, cancel := context.WithCancel(h.ctx)
+	if h.bridge != nil {
+		err = h.bridge.Activate(executionCtx, r.ExecutionID)
+	}
+	if err == nil {
+		err = h.open.SessionState.Commit(ctx, raw)
+	}
+	if err != nil {
+		cancel()
+		if h.bridge != nil {
+			h.bridge.Deactivate()
+		}
+		return err
+	}
+	h.state = &next
+	h.parsers[r.ExecutionID] = newParser(settings.requestedPermissionMode())
+	h.executionCancel = cancel
+	h.executionDone = executionCtx.Done()
+	return nil
+}
+
+// Only an untouched input targeting the latest durable success may move to
+// a successor. Failed or interrupted work keeps its original admission error.
+func (h *Handle) endedBeforeInputLocked(id string, cause error) error {
+	if h.lastError != nil {
+		return h.lastError
+	}
+	end := h.open.ReadThread().Observation.LatestExecution
+	if !h.closing && end != nil && end.ExecutionID == id && end.Status == "completed" {
+		return plugin.ErrExecutionEnded
+	}
+	return cause
+}
+
 func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 	// Continuous CLI input cannot guarantee no new work after native settlement.
 	if r.FollowUpOnly {
@@ -256,13 +309,15 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 	h.mu.Lock()
 	current := h.state.Current()
 	followup := current != nil && current.Status == "running"
+	executionDone := h.executionDone
 	if followup && current.ExecutionID != r.ExecutionID {
 		h.mu.Unlock()
 		return errors.New("active Claude execution must retain its execution ID")
 	}
 	if !followup && h.state.Find(r.ExecutionID) != nil {
+		err := h.endedBeforeInputLocked(r.ExecutionID, errors.New("Claude execution ID was already used"))
 		h.mu.Unlock()
-		return errors.New("Claude execution ID was already used")
+		return err
 	}
 	if followup && len(current.Prompts) >= 200 {
 		h.mu.Unlock()
@@ -278,21 +333,12 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 	}
 	h.mu.Lock()
 	if followup && current.Status != "running" {
+		err := h.endedBeforeInputLocked(r.ExecutionID, errors.New("Claude execution ended before follow-up admission"))
 		h.mu.Unlock()
-		return errors.New("Claude execution ended before follow-up admission")
+		return err
 	}
 	if !followup {
-		h.state.NewTurn(r.ExecutionID, r.Input, settings)
-		h.parsers[r.ExecutionID] = newParser(settings.requestedPermissionMode())
-		executionCtx, executionCancel := context.WithCancel(h.ctx)
-		h.executionCancel = executionCancel
-		if h.bridge != nil {
-			if e = h.bridge.Activate(executionCtx, r.ExecutionID); e != nil {
-				h.mu.Unlock()
-				return e
-			}
-		}
-		if e = h.commitLocked(sendCtx); e != nil {
+		if e = h.startTurnLocked(sendCtx, r, settings); e != nil {
 			h.mu.Unlock()
 			return e
 		}
@@ -313,6 +359,10 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 	_, e = transport.sendInput(sendCtx, r.ExecutionID, input, priority, r.Delivery, func(messageID string) error {
 		h.mu.Lock()
 		turn := h.state.Find(r.ExecutionID)
+		if followup && turn != nil && turn.Status != "running" {
+			h.mu.Unlock()
+			return errTurnEndedBeforeWrite
+		}
 		if turn == nil || turn.Status != "running" {
 			h.mu.Unlock()
 			return errors.New("Claude execution ended before input admission")
@@ -333,6 +383,19 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		}
 		return nil
 	})
+	if followup && e == errTurnEndedBeforeWrite {
+		select {
+		case <-executionDone:
+			// The result callback cancels this turn under mu and commits before
+			// unlocking. Keep the retained transport and its background work.
+			h.mu.Lock()
+			e = h.endedBeforeInputLocked(r.ExecutionID, e)
+			h.mu.Unlock()
+			return e
+		case <-sendCtx.Done():
+			return sendCtx.Err()
+		}
+	}
 	h.mu.Lock()
 	if e != nil {
 		if h.executionCancel != nil {
@@ -377,9 +440,6 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 		session = newID()
 	}
 	goal := pending == nil && settings.GoalMode && (state.GoalPromptPending || !hadPrimary)
-	if goal {
-		state.GoalPromptPending = true
-	}
 	cwd := record.Cwd
 	if record.Worktree != nil {
 		cwd = record.Worktree.Cwd
@@ -439,9 +499,6 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 	h.mu.Lock()
 	h.transport = NewTransport(options)
 	h.transportSession = session
-	if pending == nil {
-		h.state.PrimarySessionID = session
-	}
 	h.mu.Unlock()
 	return nil
 }
@@ -484,6 +541,7 @@ func (h *Handle) onEvent(e NativeEvent) {
 		h.nativeIDs[e.ExecutionID] = id
 		executionCtx, cancel := context.WithCancel(h.ctx)
 		h.executionCancel = cancel
+		h.executionDone = executionCtx.Done()
 		if h.bridge != nil {
 			if err := h.bridge.Activate(executionCtx, id); err != nil {
 				h.lastError = err

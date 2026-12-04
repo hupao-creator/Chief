@@ -28,7 +28,7 @@ python3 demos/global-voice-mode/build.py --open
 
 ## 实现与回放
 
-原型和正式工作区共用语音球、准备表情和鼠标交互。窗口挂载生产的 `NativeMokuScene`、`NativeMokuDock`、原生编辑器及 Claude 标识。Bar 和直径 40 pt 的球共用一个 SwiftUI `GlassEffectContainer`，各有稳定的 `glassEffectID`，在同一水平中线上从相叠移至相距 16 pt。系统根据两块表面的距离绘制玻璃连接。启用「减弱动态效果」时，球直接就位。启用「降低透明度」时使用实色底。[玻璃与布局](../../app/macos/Sources/Host/MokuScene/VoiceDock.swift) · [Apple 的自定义 Liquid Glass 指南](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)
+原型和正式工作区共用语音球、准备表情和鼠标交互。窗口挂载生产的 `NativeMokuScene`、`NativeMokuDock`、原生编辑器及 Claude 标识。Bar 和直径 40 pt 的球共用一个 SwiftUI `GlassEffectContainer`，各有稳定的 `glassEffectID`，在同一水平中线上从相叠移至相距 16 pt。系统根据两块表面的距离绘制玻璃连接。启用「降低透明度」时使用实色底。[玻璃与布局](../../app/macos/Sources/Host/MokuScene/VoiceDock.swift) · [Apple 的自定义 Liquid Glass 指南](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)
 
 按满半秒发起连接，提早松手进入文字输入。会话进入聆听后球才出现。全局通话的可视反馈由球承担。样例回复使用 macOS 的 Tingting 声音预先生成。[按压手势](../../app/macos/Sources/Host/MokuScene/VoiceBarPress.swift) · [工作区](Workspace.swift) · [语音菜单](Demo.swift) · [示例会话](VoiceSession.swift)
 
@@ -39,3 +39,9 @@ python3 demos/global-voice-mode/build.py --replay
 ```
 
 [回放](Replay.swift)向窗口投递鼠标事件，核对球首次出现时已进入聆听、单击静音或恢复、右键退出，以及通话中的焦点、选区、草稿和任务文字接收方。它从「语音演示」菜单选择「模拟说一句」或「取消语音连接」，比较模拟发言前后的窗口文本和附属窗口，并在概览、展开的输入框、任务列和缩放后测量球与实际 Bar 的位置。回放使用独立的临时应用标识。结果、截图和录下分离、静音及回收的主窗口视频 `voice-glass.mp4` 写入 `.build/global-voice-mode/evidence/`。
+
+紧凑栏右键挂断时，视频里的绿线标出 AppKit 在球体中线上实际接收点击的范围。紫点固定在分离位置外侧，供逐帧对齐。回放会在球移回栏内时单击一次，检查编辑器保持收起。安装 OpenCV 和 NumPy 的 Python 可以对照视频中的球和绿线，检查中途位置、点击宽度以及右端底色是否平滑恢复。
+
+```sh
+python3 demos/global-voice-mode/check_return.py .build/global-voice-mode/evidence/voice-glass.mp4
+```
