@@ -72,7 +72,6 @@ public struct NativeMokuDock: View {
     public var presentation: NativeMokuWorkspacePresentation?
     var overviewAllowsIdleReading: () -> Bool = { false }
     public var openExecution: ((ApplicationExecutionRef) -> Void)?
-    @Environment(\.nativeMokuSettingsColorScheme) private var settingsColorScheme
     @Environment(\.nativeMokuSettingsContent) private var settingsContent
     @Environment(\.locale) private var locale
     @Environment(\.nativeOfflineDraftEditing) private var offlineDraftEditing
@@ -699,7 +698,7 @@ public struct NativeMokuDock: View {
             // Settings covers the Dock but keeps the face on screen in the page's
             // header, so its blink and expression keep their clock.
             motion: scenePhase == .active && state.windowVisible,
-            dark: !state.settingsFitted || settingsColorScheme == .dark, immediateOrbit: threadID != nil)
+            dark: true, immediateOrbit: threadID != nil)
         return Color.clear
         .frame(width: sizesRow ? nil : surface.width, height: sizesRow ? nil : surface.height)
         .overlay(alignment: .bottom) {
@@ -788,7 +787,6 @@ public struct NativeMokuDock: View {
                         settingsContent.opacity(state.settingsExpanded ? 1 : 0)
                     }
                 }
-                    .environment(\.colorScheme, settingsColorScheme)
                     .frame(width: settingsFrame.width, height: settingsFrame.height)
                     .transaction(value: state.settingsFitted) { $0.animation = nil }
                     .disabled(state.settingsClosing)
@@ -833,7 +831,7 @@ public struct NativeMokuDock: View {
         }
         .background {
             if state.settingsOpen && travelHost?.view == nil {
-                NativeSettingsPanelBackground().environment(\.colorScheme, settingsColorScheme)
+                NativeSettingsPanelBackground()
                     .opacity(state.settingsExpanded ? 1 : 0)
             }
         }.clipShape(NativeMokuCapsuleLayout.shape)

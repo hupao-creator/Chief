@@ -54,6 +54,7 @@ private struct SettingsPageRoot: View {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        appearance = NSAppearance(named: .darkAqua)
         wantsLayer = true
         layer?.addSublayer(fill)
         updateColor()

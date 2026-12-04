@@ -707,7 +707,7 @@ owns resolution, profile compatibility and window appearance.
    and capture each window. Repeat with the same Settings visit and the same
    first-run form mounted. Check that onboarding stays dark and keeps its setup step. On the Chief
    step, select Pi Agent and OpenCode in turn and check that each mark is
-   legible against the black character. With Follow System selected, Settings should follow the Mac on the active tab. In General, select Light and Dark and check that the same panel and its header eyes change immediately. Restore Follow System. Reopen Settings using the Overview gear or the Settings menu item and check the form labels and background. Open the
+   legible against the black character. With Follow System selected, check that the Settings background, cards, header eyes and native menus stay dark on the active tab. In General, select Light and Dark and verify that Overview changes theme while the open panel stays dark. Restore Follow System. Reopen Settings using the Overview gear or the Settings menu item and check the form labels and background. Open the
    Chief Model menu and choose an available model. Under Auto-Categorization,
    switch between Use Chief and Configure separately. Check that Agent off
    appears only under Super Thread. Verify the role forms omit permission

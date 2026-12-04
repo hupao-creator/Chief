@@ -138,8 +138,9 @@ and advanced options.
 Unavailable selections fall back to Chief and normalize when the available sections change or the page mounts. When disconnected, the selected tab stays in place and Agent forms show a connection notice until the Runtime is available. General stays editable offline.
 Thread archive data and commands remain independent of Settings.
 
-The expanded Dock passes the workspace appearance to the Settings page, its
-header eyes, form controls, menus and help popovers. Onboarding shares the form
+The Settings page and its header eyes share the Dock’s local dark appearance.
+The page’s AppKit host uses Dark Aqua for its background, native controls and
+attached menus. Help popovers use the page’s color scheme. Onboarding shares the form
 components and supplies its own local dark appearance. The selected Harness
 mark on the black Chief character uses its dark-surface colors throughout a host switch.
 

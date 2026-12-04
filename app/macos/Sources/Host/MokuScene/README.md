@@ -80,7 +80,7 @@ Moku’s Dock (idle, landing, composer, conversation, Talk and dispatch) and its
 panel use a dark SwiftUI environment. The Dock supplies that scheme at the
 horizontal travel host so the composer and inline link capsules resolve their
 foreground colors against the charcoal Bar even in a light Overview window.
-Settings inherits the workspace theme for its page and header eyes. Onboarding uses its own dark form. Settings uses the
+Settings shares the Dock’s dark appearance for its page and header eyes. Onboarding uses its own dark form. Settings uses the
 opaque native window background, including with Reduce Transparency. The
 illustrations have their own [Liquid Glass panels](../Settings/README.md).
 The resident eyes travel into the reserved header seat during expansion and
