@@ -482,6 +482,8 @@ model or disabling a dispatch target keeps the saved role for editing.
 
 ## Property boundaries
 
+The [headless settings and admission matrix](../../../tools/verification/pbt/headless/README.md#settings-and-admission-matrix) exercises the authenticated foreground service across discovery, admission, shutdown and profile reopen. Separate properties check valid idle Claude Thread edits and an unchanged public save after first native profile capture. The [voice matrix](../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) links the real client and workspace voice state to relay and execution ownership.
+
 **PBT-RUNTIME-SETTINGS** orders a pinned execution or ordinary defaults
 presentation around public saves of routing guidance and optional Claude model edits.
 The native capture and the real Claude save normalizer can serialize the same

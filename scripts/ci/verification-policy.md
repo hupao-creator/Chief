@@ -32,6 +32,8 @@ environment is not supplied by routine CI. Missing capability fails, not skips.
 Their unique boundary coverage and limitations are in the property inventory;
 neither is a user-experience latency gate.
 
+The opt-in [headless Runtime properties](../../tools/verification/pbt/headless/README.md) require local loopback, the macOS Swift SDK and the performance host lease. They verify public CAS receipts and native admission across process reopen, and place workspace voice actions inside suspended device transitions. They use temporary profiles and offline agent peers.
+
 Before remote integration, inspect actual branch protection and final-revision
 checks. The aggregate is named `Complete coverage`; local checks cannot replace
 a required hosted check. Local-only artifact delivery does not publish or launch
