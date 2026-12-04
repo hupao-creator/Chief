@@ -166,10 +166,15 @@ A failed or interrupted run keeps its original result and the unaccepted
 follow-up returns an error. A later submission can start a new run.
 
 A new turn becomes the Handle's current turn once its first running snapshot
-commits. Cancellation before that commit releases its tool context. Closing
-drains the last published turn. The [first-commit property](../../../../tools/verification/pbt/runtime/claude_turn_commit_property_test.go)
+commits. An unforked session publishes its native resume ID and pending goal
+with that snapshot. Cancelling the first commit releases its tool context and
+leaves an empty Thread available for a fresh session. Its first accepted goal
+input carries `/goal`. Closing drains the last published turn. The [first-commit property](../../../../tools/verification/pbt/runtime/claude_turn_commit_property_test.go)
 orders caller cancellation, shutdown and successful commit at this boundary,
-then compares reopened SQLite history with the native inputs.
+then compares reopened SQLite history with native inputs for both an empty
+Thread and a Thread with a completed execution. After shutdown it sends again
+and checks whether the new native process opens a fresh session or resumes
+the one with durable history.
 
 The [headless terminal-admission property](../../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) holds an ordinary Thread's completion notice at its destination. It observes one native write and one public user message when a typed Chief request arrives before, during or after successful settlement.
 

@@ -225,6 +225,12 @@ func (h *Handle) startTurnLocked(ctx context.Context, r plugin.SendRequest, sett
 	// and any native callbacks must still see the last durable execution.
 	next := *h.state
 	next.Turns = slices.Clip(next.Turns)
+	if next.PendingFork == nil {
+		if settings.GoalMode && next.PrimarySessionID == "" {
+			next.GoalPromptPending = true
+		}
+		next.PrimarySessionID = h.transportSession
+	}
 	next.NewTurn(r.ExecutionID, r.Input, settings)
 	raw, err := next.Encode()
 	if err != nil {
@@ -434,9 +440,6 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 		session = newID()
 	}
 	goal := pending == nil && settings.GoalMode && (state.GoalPromptPending || !hadPrimary)
-	if goal {
-		state.GoalPromptPending = true
-	}
 	cwd := record.Cwd
 	if record.Worktree != nil {
 		cwd = record.Worktree.Cwd
@@ -496,9 +499,6 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 	h.mu.Lock()
 	h.transport = NewTransport(options)
 	h.transportSession = session
-	if pending == nil {
-		h.state.PrimarySessionID = session
-	}
 	h.mu.Unlock()
 	return nil
 }

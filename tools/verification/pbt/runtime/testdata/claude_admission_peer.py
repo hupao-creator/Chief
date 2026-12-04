@@ -20,10 +20,12 @@ for line in sys.stdin:
         if log := os.environ.get("PEER_COMPLETED_INPUTS"):
             content = frame["message"]["content"]
             texts = [content] if isinstance(content, str) else [part.get("text", "") for part in content]
+            prompts = [text for text in texts if text.startswith(("commit-", "/goal commit-"))]
+            session = next(arg.split("=", 1)[0] for arg in sys.argv
+                           if arg.startswith(("--session-id=", "--resume=")))
             with Path(log).open("a") as writes:
-                for text in texts:
-                    if text.startswith("commit-"):
-                        print(text, file=writes)
+                # Record every user frame, including one missing its intended prompt.
+                print(session, *prompts, sep="\t", file=writes)
             emit({"type": "result", "user_message_uuid": previous, "subtype": "success", "result": "Done"})
             previous = None
     elif frame["type"] == "control_request":
