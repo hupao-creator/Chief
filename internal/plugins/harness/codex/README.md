@@ -25,6 +25,11 @@ Codex publishes model choices, supported reasoning controls and service tiers.
 Ordinary task creation accepts explicit selectors and passes them to the native
 session. The live session checks the requested permission policy.
 
+[Role session identity](role_identity.go) reads the selected native provider
+configuration, resolves its named credential and headers from the launch
+environment, and binds the Codex home and SQLite location. ChatGPT login
+supplies the user and workspace across access-token refreshes.
+
 The [global voice relay](voice/README.md) uses its own native app-server and account admission. Its media lifetime is independent of ordinary Codex task handles.
 
 ## Settings, tools and execution

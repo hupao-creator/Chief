@@ -32,6 +32,11 @@ The adapter accepts stable OpenCode 2.x releases beginning with 2.0.25. Protocol
 native event shapes and the descending session allocator follow the installed
 `@opencode/protocol` and `@opencode/schema` 2.0.25 definitions.
 
+[Role session identity](role_identity.go) uses an observation-only server to
+read the effective provider, model route and active connection through the
+native plugin. The digest is scoped to the selected database, data directory
+and launcher. Other providers' credential revisions can trigger a fresh read.
+
 Installation owns npm's process group, its lifecycle-script descendants and both
 output readers. Cancellation and leader exit drain them with bounded TERM/KILL
 cleanup before returning; uncertain cleanup remains an error. Combined captured

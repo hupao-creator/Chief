@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/hupao-creator/Chief/internal/core/model"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
 func readAccountSettings(path string) (model.Object, error) {
@@ -26,39 +28,37 @@ func readAccountSettings(path string) (model.Object, error) {
 	return parsed, nil
 }
 
-func usesNativeAccount(ctx context.Context, cwd string, environment map[string]string) (bool, error) {
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	root := environment["CLAUDE_CONFIG_DIR"]
-	if root == "" {
-		homeDirectory, _ := os.UserHomeDir()
-		root = filepath.Join(homeDirectory, ".claude")
-	}
-	settingsEnvironment := map[string]string{}
-	for _, path := range []string{filepath.Join(root, "settings.json"), filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")} {
+func nativeSettingsPaths(root, cwd string) []string {
+	return []string{filepath.Join(root, "settings.json"), filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
+}
+
+func accountEnvironment(ctx context.Context, launch map[string]string, paths []string) (map[string]string, error) {
+	env := map[string]string{}
+	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
-			return false, err
+			return nil, err
 		}
 		settings, err := readAccountSettings(path)
 		if err != nil {
-			return false, nil
+			return nil, err
 		}
-		if env, ok := settings["env"].(map[string]any); ok {
-			for key, value := range env {
-				if text, ok := value.(string); ok {
-					settingsEnvironment[key] = text
-				}
+		for key, value := range obj(settings["env"]) {
+			if text, ok := value.(string); ok {
+				env[key] = text
 			}
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return false, err
+	maps.Copy(env, launch)
+	return env, ctx.Err()
+}
+
+func usesNativeAccount(ctx context.Context, cwd string, environment map[string]string) (bool, error) {
+	home, _ := os.UserHomeDir()
+	root := nonempty(environment["CLAUDE_CONFIG_DIR"], filepath.Join(nonempty(environment["HOME"], home), ".claude"))
+	env, err := accountEnvironment(ctx, environment, nativeSettingsPaths(root, cwd))
+	if err != nil {
+		return false, ctx.Err()
 	}
-	for key, value := range environment {
-		settingsEnvironment[key] = value
-	}
-	env := settingsEnvironment
 	external := (env["ANTHROPIC_BASE_URL"] != "" && !nativeAnthropicBase(env["ANTHROPIC_BASE_URL"])) || env["ANTHROPIC_API_KEY"] != "" || env["ANTHROPIC_AUTH_TOKEN"] != "" || env["CLAUDE_CODE_USE_BEDROCK"] == "1" || env["CLAUDE_CODE_USE_VERTEX"] == "1" || env["CLAUDE_CODE_USE_FOUNDRY"] == "1"
 	return !external, nil
 }

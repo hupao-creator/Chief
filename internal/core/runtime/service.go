@@ -27,13 +27,15 @@ func (r *Runtime) beginServiceAdmission() (func(), error) {
 	return release, nil
 }
 
+const mokuHarnessBusyMessage = "Finish active Agent Threads and Chief work before changing Chief's harness"
+
 // Reserve the existing native admission boundary without holding its mutex
 // across native cleanup. A queued Moku input may trigger the idle replacement;
 // it will be sent to the new owner only after the replacement commits.
-func (r *Runtime) beginMokuHarnessChange(allowMokuInput bool) (func(), error) {
+func (r *Runtime) beginMokuHarnessChange(allowMokuInput bool, message string) (func(), error) {
 	r.serviceMu.Lock()
 	defer r.serviceMu.Unlock()
-	busy := model.NewError("MOKU_HARNESS_BUSY", "Finish active Agent Threads and Chief work before changing Chief's harness")
+	busy := model.NewError("MOKU_HARNESS_BUSY", message)
 	if r.mokuHarnessChanging || r.serviceAdmissions != 0 {
 		return nil, busy
 	}

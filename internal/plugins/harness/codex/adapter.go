@@ -20,10 +20,11 @@ import (
 )
 
 type Adapter struct {
-	host     plugin.HostContext
-	settings *SettingsAPI
-	mu       sync.Mutex
-	handles  map[*Handle]bool
+	host       plugin.HostContext
+	settings   *SettingsAPI
+	roleOwners discovery.Cache[string]
+	mu         sync.Mutex
+	handles    map[*Handle]bool
 }
 
 func New(host plugin.HostContext) *Adapter {
@@ -90,22 +91,7 @@ func (a *Adapter) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "codex", DisplayName: "Codex", Roles: plugin.StandardHarnessRoles(), ThreadCapabilities: plugin.ThreadCapabilities{FollowUpOnly: true, Instructions: true, ThreadContext: true, SendContext: true, ToolModes: []string{"extend", "exclusive"}}}
 }
 func (a *Adapter) DefaultSettings() json.RawMessage { return json.RawMessage(`{"threadSettings":{}}`) }
-func (a *Adapter) RoleSessionIdentity(ctx context.Context, _ string, settings json.RawMessage) (string, error) {
-	values, err := a.environment(ctx)
-	if err != nil {
-		return "", err
-	}
-	env := ceEnvironment(values)
-	home := ceCodexHome(env)
-	files := []string{filepath.Join(home, "auth.json"), filepath.Join(home, "config.toml")}
-	// Native keyring storage may change without an auth.json. Invalidate
-	// conservatively on a changed login keychain generation in that case.
-	if _, err := os.Stat(files[0]); errors.Is(err, os.ErrNotExist) {
-		db := filepath.Join(env["HOME"], "Library", "Keychains", "login.keychain-db")
-		files = append(files, db, db+"-wal")
-	}
-	return discovery.RoleNamespace(env, home, discovery.RoleRoute{Executable: csString(rawMap(settings)["executablePath"])}, files...), nil
-}
+
 func (a *Adapter) Settings() plugin.HarnessSettings         { return a.settings }
 func (a *Adapter) SessionState() plugin.SessionStateAdapter { return NewSessionStateAdapter() }
 func (a *Adapter) Metadata() plugin.ThreadMetadataAdapter   { return plugin.GeneratedThreadMetadata{} }
@@ -239,7 +225,7 @@ func (a *Adapter) Close() error {
 	}
 	a.mu.Unlock()
 	var errs []error
-	errs = append(errs, a.settings.catalog.Close())
+	errs = append(errs, a.roleOwners.Close(), a.settings.catalog.Close())
 
 	for _, h := range handles {
 		errs = append(errs, h.Close())

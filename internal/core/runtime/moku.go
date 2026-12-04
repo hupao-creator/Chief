@@ -119,7 +119,11 @@ func (r *Runtime) ReplaceConfiguredMokuThread(ctx context.Context, oldID string,
 			return model.ThreadRecord{}, err
 		}
 		if old.HarnessID != configuration.HarnessID || configuration.PreserveHistory {
-			release, err := r.beginMokuHarnessChange(true)
+			message := mokuHarnessBusyMessage
+			if old.HarnessID == configuration.HarnessID {
+				message = "Finish active Agent Threads and Chief work before opening a new Chief session for the selected account, provider or storage location"
+			}
+			release, err := r.beginMokuHarnessChange(true, message)
 			if err != nil {
 				return model.ThreadRecord{}, err
 			}

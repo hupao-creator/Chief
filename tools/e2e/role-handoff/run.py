@@ -121,7 +121,7 @@ requires_openai_auth = false
 supports_websockets = false
 ''')
     env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(scratch), "PATH": os.environ["PATH"],
-           "SHELL": "/bin/sh", "CHIEF_HEADLESS": "1", "CODEX_HOME": str(native), "CODEX_SQLITE_HOME": str(native),
+           "SHELL": "/bin/sh", "CODEX_HOME": str(native), "CODEX_SQLITE_HOME": str(native),
            "FIXTURE_KEY": "fixture-only", "ANTHROPIC_API_KEY": "fixture-only", "ANTHROPIC_BASE_URL": anthropic, "ANTHROPIC_MODEL": "claude-sonnet-4-6",
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1",
            "OPENCODE_DISABLE_AUTOUPDATE": "true", "OPENCODE_DISABLE_MODELS_FETCH": "true"}
@@ -171,6 +171,20 @@ supports_websockets = false
                                        "version": subprocess.check_output([wrapper, "--version"], cwd=root, env=env,
                                                                          text=True, timeout=10).strip()}
     env["PATH"] = str(wrappers) + ":" + env["PATH"]
+    shell = root / "login-shell"
+    shell_input, shell_seen = root / "prompt-session", root / "observed-prompt-session"
+    shell_input.write_text("initial")
+    shell.write_text(f'''#!/bin/sh
+if [ "$1" = "-ilc" ]; then
+  export STARSHIP_SESSION_KEY=$(/bin/cat {shlex.quote(str(shell_input))})
+  export COLORTERM="color-$STARSHIP_SESSION_KEY" UNRELATED_CLI_OPTION="$STARSHIP_SESSION_KEY"
+  /bin/echo "$STARSHIP_SESSION_KEY" > {shlex.quote(str(shell_seen))}
+  exec /usr/bin/env -0
+fi
+exec /bin/sh "$@"
+''')
+    shell.chmod(0o700)
+    env["SHELL"] = str(shell)
     profile = root / "profile"
     service = Runtime(profile)
     def start():
@@ -192,9 +206,18 @@ supports_websockets = false
     stop = start()
     service.configure()
     markers, owners = [], set()
-    for harness, change in (("codex", "initial"), ("pi", "harness"), ("pi", "provider"),
-                            ("opencode", "harness"), ("opencode", "provider"), ("claude", "harness"),
-                            ("codex", "harness"), ("codex", "model"), ("codex", "home"), ("codex", "credential")):
+    for harness, change in (("codex", "initial"), ("pi", "harness"), ("pi", "shell"), ("pi", "provider"),
+                            ("opencode", "harness"), ("opencode", "shell"), ("opencode", "provider"),
+                            ("claude", "harness"), ("claude", "shell"),
+                            ("codex", "harness"), ("codex", "shell"), ("codex", "model"), ("codex", "home"), ("codex", "credential")):
+        same_owner = change in ("model", "shell")
+        if change == "shell":
+            saved_revision = service.state()["settingsRevision"]
+            fresh = uuid.uuid4().hex
+            shell_input.write_text(fresh)
+            service.invoke("harness:detect-installations", [])
+            if shell_seen.read_text().strip() != fresh:
+                raise ValueError("the runtime did not acquire the changed login shell")
         if change in ("home", "credential"):
             stop()
             if change == "home":
@@ -208,6 +231,8 @@ supports_websockets = false
             stop = start()
         state = service.state()
         settings = state["settings"]
+        for name in captures:
+            settings["pluginEnabled"]["harness:" + name] = True
         settings["moku"]["hostHarnessPreference"] = harness
         if change == "provider":
             selected = {"provider": "other-fixture", "model": "voice-replay"}
@@ -222,9 +247,10 @@ supports_websockets = false
             current = settings["moku"]["executionHarnesses"]["codex"]["threadSettings"]
             model = next(m for m in choices if m["value"] != current["model"] and m.get("defaultReasoningEffort"))
             current.update(model=model["value"], thinking={"mode": "effort", "effort": model["defaultReasoningEffort"]})
-        saved = service.invoke("app:update-settings", [{"settings": settings, "expectedSettingsRevision": state["settingsRevision"]}])
-        if saved.get("status") != "saved":
-            raise ValueError(f"settings conflict for {harness}")
+        if change != "shell":
+            saved = service.invoke("app:update-settings", [{"settings": settings, "expectedSettingsRevision": state["settingsRevision"]}])
+            if saved.get("status") != "saved":
+                raise ValueError(f"settings conflict for {harness}")
         marker = "role-history-" + uuid.uuid4().hex
         previous_exec = result["turns"][-1]["execution"] if result["turns"] else None
         service.invoke("moku:submit", [{"input": {"parts": [{"kind": "text", "text": marker}]}}])
@@ -243,9 +269,11 @@ supports_websockets = false
                                     "targetModelRequests": len(observations),
                                     "savedProfile": settings["moku"]["executionHarnesses"].get(harness)}
             raise
-        if change == "model":
+        if change == "shell" and service.state()["settingsRevision"] != saved_revision:
+            raise ValueError("login-shell refresh changed the saved settings")
+        if same_owner:
             if record["id"] != result["turns"][-1]["owner"]:
-                raise ValueError("model-only edit replaced the Chief owner")
+                raise ValueError(f"{change} replaced the Chief owner")
         elif record["id"] in owners:
             raise ValueError(f"{harness} reused owner {record['id']} after {change} changed")
         owners.add(record["id"])
@@ -255,11 +283,11 @@ supports_websockets = false
         request = received[0]
         user, high = channels(request)
         expected = [*markers, marker]
-        if change == "model":
-            user_items = [item for item in request["input"] if item.get("role") == "user"]
+        if same_owner:
+            user_items = [item for item in request.get("input", request.get("messages", [])) if item.get("role") == "user"]
             latest = json.dumps(user_items[-1], ensure_ascii=False)
-            if request["model"] != model["value"] or marker not in latest or any(m in latest for m in markers):
-                raise ValueError("model change replayed history into the current input or did not select the requested model")
+            if (model and request["model"] != model["value"]) or marker not in latest or any(m in latest for m in markers):
+                raise ValueError(f"{change} replayed history into the current input or selected the wrong model")
             expected = [marker]
         for item in expected:
             if user.count(item) != 1 or item in high:
@@ -270,13 +298,13 @@ supports_websockets = false
         if markers:
             receipt = wait_for(lambda: delivery_receipt(profile, record["id"]),
                                lambda row: row.get("status") == "delivered", 8)
-            if change == "model" and receipt.get("attempt") != result["turns"][-1]["handoffAttempt"]:
-                raise ValueError("model-only change initiated another history delivery")
+            if same_owner and receipt.get("attempt") != result["turns"][-1]["handoffAttempt"]:
+                raise ValueError(f"{change} initiated another history delivery")
         markers.append(marker)
         entry = {"harness": harness, "transition": change, "model": request.get("model"),
                  "owner": record["id"], "execution": record["observation"]["latestExecution"]["executionId"],
-                 "nativeDelivery": receipt.get("status") if change != "model" else None,
-                 "handoffAttempt": receipt.get("attempt"), "priorMessages": 0 if change == "model" else len(markers) - 1,
+                 "nativeDelivery": receipt.get("status") if not same_owner else None,
+                 "handoffAttempt": receipt.get("attempt"), "priorMessages": 0 if same_owner else len(markers) - 1,
                  "modelRequestCountWithCurrentMarker": len(received),
                  "wireWitnesses": witnesses, "userInputSHA256": hashlib.sha256(user.encode()).hexdigest()}
         result["turns"].append(entry)

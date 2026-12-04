@@ -19,8 +19,9 @@ import (
 )
 
 type Harness struct {
-	host     plugin.HostContext
-	settings *settingsAdapter
+	host       plugin.HostContext
+	settings   *settingsAdapter
+	roleOwners discovery.Cache[string]
 }
 
 func New(host plugin.HostContext) *Harness {
@@ -29,52 +30,14 @@ func New(host plugin.HostContext) *Harness {
 	return h
 }
 func (h *Harness) Close() error {
-	return errors.Join(h.settings.routingCatalogs.Close(), h.settings.catalogs.Close())
+	return errors.Join(h.settings.routingCatalogs.Close(), h.settings.catalogs.Close(), h.roleOwners.Close())
 }
 
 func (h *Harness) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "claude", DisplayName: "Claude Code", Roles: plugin.StandardHarnessRoles(), ThreadCapabilities: plugin.ThreadCapabilities{Instructions: true, ThreadContext: true, SendContext: true, ToolModes: []string{"additive", "exclusive"}}}
 }
 func (h *Harness) DefaultSettings() json.RawMessage { return json.RawMessage(`{"threadSettings":{}}`) }
-func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, settings json.RawMessage) (string, error) {
-	var route struct{ ExecutablePath string }
-	if !model.IsNull(settings) {
-		if err := json.Unmarshal(settings, &route); err != nil {
-			return "", err
-		}
-	}
-	env, err := h.resolveEnvironment(ctx)
-	if err != nil {
-		return "", err
-	}
-	root := env["CLAUDE_CONFIG_DIR"]
-	if root == "" {
-		root = filepath.Join(env["HOME"], ".claude")
-	}
-	files := []string{filepath.Join(root, ".credentials.json"), filepath.Join(root, "settings.json"), filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
-	// Claude also records a stable account UUID alongside frequently changing
-	// UI preferences. Ignore those unrelated preference writes.
-	var account struct {
-		OAuthAccount struct{ AccountUUID, OrganizationUUID string }
-	}
-	global := filepath.Join(env["HOME"], ".claude.json")
-	if env["CLAUDE_CONFIG_DIR"] != "" {
-		global = filepath.Join(root, ".claude.json")
-	}
-	if raw, err := os.ReadFile(global); err == nil {
-		if err := json.Unmarshal(raw, &account); err != nil {
-			return "", errors.New("cannot read Claude account identity")
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	id := account.OAuthAccount.AccountUUID + "/" + account.OAuthAccount.OrganizationUUID
-	if id == "/" && env["ANTHROPIC_API_KEY"] == "" && env["CLAUDE_CODE_OAUTH_TOKEN"] == "" {
-		db := filepath.Join(env["HOME"], "Library", "Keychains", "login.keychain-db")
-		files = append(files, db, db+"-wal")
-	}
-	return discovery.RoleNamespace(env, root, discovery.RoleRoute{Account: id, Executable: route.ExecutablePath}, files...), nil
-}
+
 func (h *Harness) Settings() plugin.HarnessSettings         { return h.settings }
 func (h *Harness) SessionState() plugin.SessionStateAdapter { return StateAdapter{} }
 func (h *Harness) Metadata() plugin.ThreadMetadataAdapter   { return plugin.GeneratedThreadMetadata{} }
