@@ -88,8 +88,8 @@ Below the independent Harness picker, basic and expanded advanced fields use
 the shared Settings form rhythm. The field stacks get their spacing from each
 row's vertical padding. **Advanced options** starts collapsed, and
 conditional fields only occupy space while visible.
-In Simplified Chinese, the independent OpenCode form labels the variant picker
-“思考强度”.
+The OpenCode variant picker uses the same labels in Settings and onboarding.
+In Simplified Chinese the picker is “思考强度” and its base option is “默认配置”.
 When the selected model offers only **Default configuration**, the independent
 OpenCode editor records that choice in the draft for confirmation.
 See the [form spacing replay](../../../../../tools/e2e/README.md#onboarding-agent-configuration-form-spacing).
