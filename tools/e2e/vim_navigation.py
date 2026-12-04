@@ -115,6 +115,9 @@ def source_pointer_replay(desktop, input_event, reports, thread, latest):
     def visible():
         return {item["id"] for item in input_event("list") if item["role"] == "AXButton"}
 
+    # Attach system accessibility to the mounted workspace before changing its page.
+    wait_for(lambda: input_event("dump"),
+             lambda items: any(item["id"] == "overview-status-running" for item in items), 8)
     desktop.request({"name": "thread.open", **report["ref"]})
     desktop.stable(lambda s: s["selectedThread"] == report["ref"] and s["reading"]["entranceAdmitted"])
     for source in reversed(sources):
@@ -201,7 +204,7 @@ def exercise(desktop, reports, thread, initial, latest, input_event):
     release()
     assert {f["id"]: f["unreadCount"] for f in page("overview")["overview"]["filters"]} == unread
     assert hold() == cards
-    collection_number = next(k for k, title in cards.items() if "collection" in title.lower() or "合集" in title)
+    [collection_number] = [k for k, title in cards.items() if title in {"Super Thread collection", "Super Thread 合集"}]
     choose(collection_number)
     page("collection")
     members = hold()
