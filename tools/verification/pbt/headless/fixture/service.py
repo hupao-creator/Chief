@@ -185,6 +185,26 @@ class Service:
     def state(self):
         return self.invoke("state:load")
 
+    def content(self, ident, scope):
+        with ExitStack() as streams:
+            client, events = self.request("GET", "/events")
+            streams.callback(client.close)
+            streams.callback(events.close)
+            hello = json.loads(events.readline())
+            subscription = str(uuid.uuid4())
+            api, reply = self.request("POST", "/thread-content/subscription", {
+                "clientId": hello["clientId"], "subscriptionId": subscription,
+                "target": {"threadId": ident, "scope": scope}})
+            streams.callback(api.close)
+            equal(json.loads(reply.read())["ok"], True, "content subscription")
+            while line := events.readline():
+                message = json.loads(line)
+                event = message.get("event", {})
+                if message["type"] == "thread-content" and event.get("subscriptionId") == subscription:
+                    equal(event["type"], "snapshot", "addressed content snapshot")
+                    return event["value"]
+            raise EOFError("event stream ended before the requested content")
+
     @contextmanager
     def voice(self, offer):
         with ExitStack() as streams:

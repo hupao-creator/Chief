@@ -118,8 +118,6 @@ def exercise(binary, service, control, plan, threads):
         equal(service.execution(selected, "running"), ordinary["executionId"], "hangup retained ordinary execution")
         if plan["alternateScope"]:
             equal(service.execution(other, "running"), second["executionId"], "alternate scope during new call")
-            control.release("PBT-INPUT-OTHER")
-            equal(service.execution(other, "completed"), second["executionId"], "alternate scope settled")
         else:
             equal(service.thread(other)["observation"]["latestExecution"], None, "foreign thread received input")
         # A different concrete profile and custom guidance must first reach the
@@ -138,10 +136,10 @@ def exercise(binary, service, control, plan, threads):
         action("wait-idle", generation=generation, muted=False)
         proc.stdin.write(b"quit\n")
         equal(proc.wait(timeout=10), 0, "voice driver exit")
-        for ident, held, execution in ((selected, "PBT-INPUT-ORDINARY", ordinary["executionId"]),
-                                        (chief["id"], marker, chief_execution)):
-            control.release(held)
-            equal(service.execution(ident, "completed"), execution, "settled original execution")
+        # Ordinary completions enqueue independent inputs to Chief. Hold those
+        # sources until the next user admission has taken its settings snapshot.
+        control.release(marker)
+        equal(service.execution(chief["id"], "completed"), chief_execution, "settled original voice input")
         service.invoke("moku:submit", {"input": {"parts": [{"kind": "text", "text": "PBT-INPUT-NEXT"}]}})
         successor = control.wait("input", marker="PBT-INPUT-NEXT")
         equal((successor["model"], successor["effort"], successor["guides"]), (next_model, "low", [guidance]),
@@ -151,8 +149,15 @@ def exercise(binary, service, control, plan, threads):
             raise AssertionError("successor reused the settled voice execution")
         control.release("PBT-INPUT-NEXT")
         equal(service.execution(chief["id"], "completed"), next_execution, "typed successor")
+        control.release("PBT-INPUT-ORDINARY")
+        equal(service.execution(selected, "completed"), ordinary["executionId"], "ordinary scope settled")
+        if plan["alternateScope"]:
+            control.release("PBT-INPUT-OTHER")
+            equal(service.execution(other, "completed"), second["executionId"], "alternate scope settled")
         model.reopen()
-        equal(service.execution(chief["id"], "completed"), next_execution, "successor after restart")
+        history = service.content(chief["id"], {"kind": "execution", "key": next_execution})
+        equal([(turn["executionId"], turn["status"]) for turn in history["turns"]],
+              [(next_execution, "completed")], "addressed successor after restart")
         print(f"voice generations={generation} overlappingClicks={len(plan['clicks'])} settingsPhases=3 reopens=1")
     finally:
         if proc.poll() is None:

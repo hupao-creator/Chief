@@ -74,6 +74,15 @@ func TestHeadlessThreadSettingsProperties(t *testing.T) {
 	})
 }
 
+func TestHeadlessTerminalAdmissionProperties(t *testing.T) {
+	runProperty(t, "terminal", func(t *rapid.T) any {
+		return map[string]any{
+			"timing": rapid.SampledFrom([]string{"after", "before", "prewrite", "concurrent"}).Draw(t, "typed-input-versus-notice-result"),
+			"thread": rapid.Bool().Draw(t, "select-second-thread"),
+		}
+	})
+}
+
 func TestHeadlessCapturedSettingsProperties(t *testing.T) {
 	runProperty(t, "capture", func(t *rapid.T) any {
 		return map[string]any{

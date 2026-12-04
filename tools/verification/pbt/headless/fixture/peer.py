@@ -36,12 +36,17 @@ def claude():
               "apiKeySource": "ANTHROPIC_API_KEY"})
         return
     model, effort = option("--model", "cedar"), option("--effort", "medium")
+    permission = option("--permission-mode", "auto")
     guide = []
+    pause_next_probe = False
 
-    def settle(frame, marker):
+    def settle(frame, marker, notice):
+        if notice is not None:
+            event("notice", gate="notice-result", source=notice["threadId"])
         if marker:
             event("input", gate=marker, marker=marker, model=model, effort=effort,
-                  cwd=os.getcwd(), permission=option("--permission-mode", "auto"), guides=guide)
+                  cwd=os.getcwd(), permission=permission, guides=guide,
+                  priority=frame.get("priority"))
         emit({"type": "result", "subtype": "success", "user_message_uuid": frame["uuid"],
               "is_error": False, "result": "Done."})
 
@@ -51,10 +56,16 @@ def claude():
             content = frame["message"]["content"]
             texts = [content] if isinstance(content, str) else [p.get("text", "") for p in content]
             marker = next((text for text in texts if re.fullmatch(r"PBT-INPUT-[A-Z0-9]+", text)), None)
+            notice = None
+            if os.environ.get("PBT_NOTICE_BARRIER"):
+                prefix = "Chief Agent Thread terminal event:\n"
+                notice = next((json.loads(text[len(prefix):]) for text in texts if text.startswith(prefix)), None)
+                if notice:
+                    pause_next_probe = True
             emit(frame)
             # Only labelled business inputs are held. Catalog and background
             # participants must be able to answer while that execution is running.
-            Thread(target=settle, args=(frame, marker), daemon=True).start()
+            Thread(target=settle, args=(frame, marker, notice), daemon=True).start()
         elif frame["type"] == "control_request":
             request = frame["request"]
             kind = request["subtype"]
@@ -64,9 +75,16 @@ def claude():
                 value = {"models": [{"value": name, "supportedEffortLevels": ["low", "medium", "high"]}
                                     for name in ("cedar", "maple")]}
             elif kind == "get_settings":
+                if pause_next_probe:
+                    pause_next_probe = False
+                    event("prewrite", gate="prewrite")
                 value = {"applied": {"model": model, "effort": effort}}
             elif kind == "set_model":
                 model = request["model"]
+            elif kind == "set_permission_mode":
+                permission = request["mode"]
+            elif kind == "apply_flag_settings":
+                effort = request.get("settings", {}).get("effortLevel", effort)
             emit({"type": "control_response", "response": {"subtype": "success",
                   "request_id": frame["request_id"], "response": value}})
 
