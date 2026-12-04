@@ -234,7 +234,7 @@ replay_app="$(cat .build/moku-panel-evidence/app-path.txt)"
 python3 demos/moku-panel-transition/check_voice_fold.py "$(dirname "$replay_app")"
 ```
 
-The checker uses OpenCV and NumPy. It reads every encoded frame of both 2× window recordings, including the intermediate widths in both directions. It checks the centered 168 × 44 and 560 × 58 point endpoints and samples both caps near their upper and lower edges. A listening orb must measure 40 points on each axis and sit 16 points beyond the Bar on its midline, with two points of optical tolerance. The idle visit must show only the Bar. Output includes the movie hashes and failing frame indices. [Dock geometry](../../app/macos/Sources/Host/MokuScene/README.md#global-voice-mode)
+The checker uses OpenCV and NumPy. It reads every encoded frame of both 2× window recordings, including the intermediate widths in both directions. A fixed blue marker locates the window origin in each frame. The checker measures the centered 168 × 44 and 560 × 58 point endpoints and samples both caps near their upper and lower edges. A listening orb must measure 40 points on each axis and sit 16 points beyond the Bar on its midline, with two points of optical tolerance. The idle visit must show only the Bar. Output includes the movie hashes and failing frame indices. [Dock geometry](../../app/macos/Sources/Host/MokuScene/README.md#global-voice-mode)
 
 ## Agent entrance replay
 

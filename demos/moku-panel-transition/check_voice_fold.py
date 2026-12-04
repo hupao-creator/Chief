@@ -11,6 +11,14 @@ import numpy as np
 def measure(image):
     if image.shape[:2] != (1300, 2048):
         raise ValueError("Expected a 2× recording of the 1024 × 650 point panel")
+    # ScreenCaptureKit can translate the entire window inside its first frame.
+    # The fixed 8 × 12 point phase marker starts at x=64 in panel coordinates.
+    blue, green, red = cv2.split(image[:400, :256].astype(np.int16))
+    marker = (blue - green > 100) & (blue - red > 100)
+    marker_x, _, marker_w, marker_h = cv2.boundingRect(marker.astype("uint8"))
+    if abs(marker_w - 16) > 1 or abs(marker_h - 24) > 1:
+        raise ValueError("Missing or ambiguous window origin marker")
+    origin_x = marker_x - 128
     band = image[-260:]
     dark = cv2.cvtColor(band, cv2.COLOR_BGR2GRAY) < 88
     boxes = cv2.connectedComponentsWithStats(dark.astype("uint8"))[2][1:]
@@ -29,7 +37,7 @@ def measure(image):
     blue, _, red = cv2.split(band)
     pigment = (blue > 120) & (blue.astype(np.int16) - red > 45)
     ox, oy, ow, oh = cv2.boundingRect(pigment.astype("uint8"))
-    return dict(width=w / 2, height=h / 2, center=(x + w / 2) / 2, capError=cap_error / 2,
+    return dict(width=w / 2, height=h / 2, center=(x + w / 2 - origin_x) / 2, capError=cap_error / 2,
                 orbWidth=ow / 2, orbHeight=oh / 2, gap=(ox - x - w) / 2,
                 midlineOffset=(oy + oh / 2 - y - h / 2) / 2)
 
