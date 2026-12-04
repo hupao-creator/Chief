@@ -484,8 +484,10 @@ configuration and contracts for narrow viewports.
 
 While dispatch is pending, the requested configuration and eyes breathe in
 place on a 1.85-second cycle. The first accepted receipt for the visible operation
-starts one 1.62-second left-to-right sweep. The fitted outgoing and incoming
-glyphs exchange along its crest while the eyes glance right and return. The
+starts one 1.62-second left-to-right sweep. The lit rim fades behind the crest.
+The left end has returned to its resting glass by the time the crest reaches the
+right end, where the last dots fade as the crest leaves. The fitted outgoing
+and incoming glyphs exchange along its crest while the eyes glance right and return. The
 current status is available to accessibility immediately. The sweep takes its
 color from the operation’s target Harness, with the adaptive Settings accent as
 the fallback. Other outcomes show their reported status directly. Reduce Motion
