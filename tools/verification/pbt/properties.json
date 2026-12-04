@@ -47,6 +47,7 @@
   {"id":"PBT-MOKU-TOOL-INTERRUPTION","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestChiefToolInterruptionProperties","doc":"internal/services/moku/README.md","cases":10},
   {"id":"PBT-MOKU-TOOL-SAVED-RECEIPTS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestChiefToolSavedReceiptProperties","doc":"internal/services/moku/README.md","cases":40},
   {"id":"PBT-RUNTIME-CLAUDE-ADMISSION-SETTLEMENT","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestClaudeAdmissionSettlementProperties","doc":"internal/plugins/harness/claude/README.md","cases":8},
+  {"id":"PBT-RUNTIME-CLAUDE-TURN-COMMIT","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestClaudeTurnCommitProperties","doc":"internal/plugins/harness/claude/README.md","cases":12},
   {"id":"PBT-CLAUDE-TOOL-IDENTITY","suite":"go","engine":"rapid","package":"internal/plugins/harness/claude","test":"TestClaudeToolIdentityProperties","doc":"internal/plugins/harness/claude/README.md","cases":40},
   {"id":"PBT-OPENCODE-TOOL-IDENTITY","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeToolIdentityProperties","doc":"internal/plugins/harness/opencode/README.md","cases":40},
   {"id":"PBT-MOKU-CLAUDE-TOOLS","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestClaudeToolSchemaProperties","doc":"internal/plugins/harness/claude/README.md","cases":100},

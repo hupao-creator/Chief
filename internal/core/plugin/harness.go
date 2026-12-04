@@ -320,7 +320,8 @@ type ResolveSettingsRequest struct {
 	Cwd          string
 }
 type UpdateSettingsRequest struct {
-	Current    json.RawMessage
+	Current json.RawMessage
+	// Defaults is the result of DefaultThread for this Harness's saved defaults.
 	Defaults   json.RawMessage
 	Update     json.RawMessage
 	HasContent bool

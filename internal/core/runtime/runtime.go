@@ -375,7 +375,7 @@ func (r *Runtime) UpdateThread(ctx context.Context, id string, update func(*mode
 		if err := update(&t); err != nil {
 			return err
 		}
-		if !same(before.Settings, t.Settings) {
+		if !sameSettingsJSON(before.Settings, t.Settings) {
 			if !t.Moku && !t.MokuHistory {
 				if err := r.checkTaskConfiguration(tx, t.HarnessID, t.Settings, before.Settings, nil); err != nil {
 					return err

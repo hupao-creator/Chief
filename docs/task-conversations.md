@@ -44,7 +44,7 @@ When the agent has switched branches in its task folder, send your next instruct
 
 If a length message appears, shorten the text or split it across messages. Your draft stays in the box until you can send it.
 
-If a Claude run ends while you are sending a follow-up, Chief may tell you the message was not accepted. You can still read the run's original result. Review your draft and send it again in the same conversation to start a new run.
+If a Claude run finishes successfully just as you send a follow-up, Chief can start the next run with that message. You can read the previous result and see your message once in the same conversation. If the run fails or is stopped and Chief tells you the message was not accepted, review your draft and send it again when you want to continue.
 
 Click **+** to attach files or point the agent to a folder on your Mac. Command-click to select several items together. Their names or image previews appear above your draft. Supported attachments vary by agent. If the agent rejects an attachment, remove it and try a supported type or describe it in text. You can return to finish an unsent draft after opening a different conversation.
 

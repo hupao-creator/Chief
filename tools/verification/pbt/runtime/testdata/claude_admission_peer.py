@@ -17,6 +17,15 @@ for line in sys.stdin:
     if frame["type"] == "user":
         previous = frame["uuid"]
         emit(frame)
+        if log := os.environ.get("PEER_COMPLETED_INPUTS"):
+            content = frame["message"]["content"]
+            texts = [content] if isinstance(content, str) else [part.get("text", "") for part in content]
+            with Path(log).open("a") as writes:
+                for text in texts:
+                    if text.startswith("commit-"):
+                        print(text, file=writes)
+            emit({"type": "result", "user_message_uuid": previous, "subtype": "success", "result": "Done"})
+            previous = None
     elif frame["type"] == "control_request":
         response = {}
         kind = frame["request"]["subtype"]

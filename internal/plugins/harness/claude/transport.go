@@ -67,6 +67,10 @@ type nativeExecution struct {
 	deferredOutcome, deferredError string
 }
 
+// The same execution left the wire before this input reserved a boundary.
+// Its result may still be on the Handle's serialized event queue.
+var errTurnEndedBeforeWrite = errors.New("Claude execution ended before admission")
+
 // Transport owns one retained Claude CLI. Its read loop always drains control
 // replies independently of serialized event delivery, so state callbacks may
 // issue native controls without deadlocking the stream.
@@ -538,7 +542,11 @@ func (t *Transport) sendInput(ctx context.Context, executionID string, input mod
 		return "", errors.New("Claude execution cannot accept input")
 	}
 	if t.active == nil && priority == "next" {
+		ended := t.lastExecution == executionID
 		t.mu.Unlock()
+		if ended {
+			return "", errTurnEndedBeforeWrite
+		}
 		return "", errors.New("Claude execution ended before follow-up admission")
 	}
 	if t.active == nil {
@@ -590,6 +598,10 @@ func (t *Transport) sendInput(ctx context.Context, executionID string, input mod
 	id := newID()
 	boundary := &nativeBoundary{id: id, delivery: delivery}
 	t.mu.Lock()
+	if priority == "next" && t.active == nil && t.lastExecution == executionID {
+		t.mu.Unlock()
+		return "", errTurnEndedBeforeWrite
+	}
 	if t.active == nil || t.active.id != executionID || t.active.cancelled {
 		t.mu.Unlock()
 		return "", errors.New("Claude execution ended before admission")

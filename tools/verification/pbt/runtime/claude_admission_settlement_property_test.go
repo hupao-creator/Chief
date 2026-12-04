@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,25 +20,35 @@ import (
 	"pgregory.net/rapid"
 )
 
-func TestClaudeAdmissionSettlementProperties(t *testing.T) {
+const claudeFixtureThreadSettings = `{"executablePath":"claude","model":"fixture","permissionMode":"auto",
+	"effort":"medium","thinking":{"mode":"effort","effort":"medium"}}`
+
+func propertyClaude(t *rapid.T, root string, nativeEnv map[string]string) *claude.Harness {
 	peer, err := filepath.Abs("testdata/claude_admission_peer.py")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return claude.New(plugin.HostContext{
+		ResolveExecutable: func(context.Context, string, string, string) (string, error) { return peer, nil },
+		Environment: func(context.Context) (map[string]string, error) {
+			env := maps.Clone(nativeEnv)
+			env["HOME"], env["PATH"], env["CLAUDE_CONFIG_DIR"] = root, os.Getenv("PATH"), filepath.Join(root, ".claude")
+			return env, nil
+		},
+		HarnessDataRoot: root, TemporaryWorkspaceRoot: root,
+	})
+}
+
+func claudeInput(text string) model.AgentInput {
+	return model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: text}}}
+}
+
+func TestClaudeAdmissionSettlementProperties(t *testing.T) {
 	rapidcheck.Check(t, func(rt *rapid.T) {
 		message := rapid.StringMatching("[a-z][a-z0-9 ]{0,32}").Draw(rt, "native-error")
 		errorField := rapid.SampledFrom([]string{"errors", "result"}).Draw(rt, "native-error-field")
 		root := t.TempDir()
-		adapter := claude.New(plugin.HostContext{
-			ResolveExecutable: func(context.Context, string, string, string) (string, error) { return peer, nil },
-			Environment: func(context.Context) (map[string]string, error) {
-				return map[string]string{
-					"HOME": root, "PATH": os.Getenv("PATH"), "CLAUDE_CONFIG_DIR": filepath.Join(root, ".claude"),
-					"PEER_ERROR": message, "PEER_ERROR_FIELD": errorField,
-				}, nil
-			},
-			HarnessDataRoot: root, TemporaryWorkspaceRoot: root,
-		})
+		adapter := propertyClaude(rt, root, map[string]string{"PEER_ERROR": message, "PEER_ERROR_FIELD": errorField})
 		defer adapter.Close()
 		db, err := store.Open(filepath.Join(root, "state.sqlite"))
 		if err != nil {
@@ -52,13 +63,8 @@ func TestClaudeAdmissionSettlementProperties(t *testing.T) {
 		defer r.Close(context.Background())
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		input := func(text string) model.AgentInput {
-			return model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: text}}}
-		}
-		settings := json.RawMessage(`{"executablePath":"claude","model":"fixture","permissionMode":"auto",
-			"effort":"medium","thinking":{"mode":"effort","effort":"medium"}}`)
 		task, err := r.CreateThread(ctx, core.CreateThreadRequest{HarnessID: "claude", Cwd: root,
-			Settings: settings, Input: input("start")})
+			Settings: json.RawMessage(claudeFixtureThreadSettings), Input: claudeInput("start")})
 		if err != nil {
 			rt.Fatal(err)
 		}
@@ -66,7 +72,7 @@ func TestClaudeAdmissionSettlementProperties(t *testing.T) {
 		defer unsubscribe()
 		sent := make(chan error, 1)
 		go func() {
-			_, err := r.SendThread(ctx, task.Record.ID, input("follow-up"))
+			_, err := r.SendThread(ctx, task.Record.ID, claudeInput("follow-up"))
 			sent <- err
 		}()
 		// The peer withholds the follow-up's settings response until the first
@@ -103,11 +109,11 @@ func TestClaudeAdmissionSettlementProperties(t *testing.T) {
 		case <-ctx.Done():
 			rt.Fatal("follow-up did not return after settlement")
 		}
-		next, err := r.SendThread(ctx, task.Record.ID, input("next"))
+		next, err := r.SendThread(ctx, task.Record.ID, claudeInput("next"))
 		if err != nil || next.ExecutionID == "" || next.ExecutionID == task.Execution.ExecutionID {
 			rt.Fatalf("subsequent input could not start a new execution: %+v, %v", next, err)
 		}
-		continued, err := r.SendThread(ctx, task.Record.ID, input("accepted follow-up"))
+		continued, err := r.SendThread(ctx, task.Record.ID, claudeInput("accepted follow-up"))
 		if err != nil || continued.ExecutionID != next.ExecutionID {
 			rt.Fatalf("subsequent execution could not accept a follow-up: %+v, %v", continued, err)
 		}

@@ -305,6 +305,17 @@ def idle_thread(service, control, plan, threads):
     equal(observation["permission"], current["permissionMode"], "next execution received saved permission")
     control.release("PBT-INPUT-EDITED")
     service.execution(owner, "completed")
+    untouched = sibling_before["settings"]
+    equal(update(sibling, untouched["permissionMode"], 0),
+          {"status": "saved", "settingsRevision": 0, "settings": untouched}, "repeat on original Thread encoding")
+    if plan["explicit"]:
+        s.step("ordinary", 1)
+    inherited = {**current, "permissionMode": "plan" if plan["explicit"] else "auto"}
+    reset_revision = revision + int(current != inherited)
+    reset = {"status": "saved", "settingsRevision": reset_revision, "settings": inherited}
+    equal(update(owner, None, revision), reset, "reset to this Harness's current Thread defaults")
+    equal(update(owner, None, reset_revision), reset, "repeated reset")
+    s.observe()
     print(f"idle edits={len(plan['modes'])} reopens=1")
 
 
@@ -336,4 +347,7 @@ def captured_save(service, plan):
         other = captured.submit(competing, captured.rev)
         raise AssertionError(f"unchanged captured settings advanced revision {captured.rev} -> {durable.rev}; "
                              f"another editor at {captured.rev} received {other['status']}")
+    competing = deepcopy(draft)
+    competing["moku"]["routingGuidance"] = "another editor"
+    captured.commit(competing)
     print(f"capture reads={plan['reads']} repeatedSaves=1")

@@ -159,11 +159,19 @@ Send returns `ErrFollowUpUnavailable` before retaining or dispatching anything;
 ordinary inputs keep their existing behavior.
 
 A follow-up enters the turn history when Claude has reserved its input
-boundary. If the run finishes before then, the send returns its admission
-error. The thread retains the original result and its accepted prompts.
-A later send can start a new execution on the same thread.
+boundary. If the latest run succeeds before Claude retains or writes the
+follow-up, the adapter confirms the durable success and returns
+`ErrExecutionEnded`. Runtime can reserve one successor for that input.
+A failed or interrupted run keeps its original result and the unaccepted
+follow-up returns an error. A later submission can start a new run.
 
-The [headless terminal-admission property](../../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) holds an ordinary Thread's completion notice at its destination. It observes the native input and public conversation while a typed Chief request arrives before, during or after settlement, and checks recovery after a pre-write rejection.
+A new turn becomes the Handle's current turn once its first running snapshot
+commits. Cancellation before that commit releases its tool context. Closing
+drains the last published turn. The [first-commit property](../../../../tools/verification/pbt/runtime/claude_turn_commit_property_test.go)
+orders caller cancellation, shutdown and successful commit at this boundary,
+then compares reopened SQLite history with the native inputs.
+
+The [headless terminal-admission property](../../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) holds an ordinary Thread's completion notice at its destination. It observes one native write and one public user message when a typed Chief request arrives before, during or after successful settlement.
 
 `search.go` supplies completed-execution public passages with their execution IDs
 for Moku grep. Existing index text joins the same passages, preserving its prior
