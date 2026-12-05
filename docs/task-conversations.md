@@ -36,7 +36,7 @@ In an OpenCode task, the **auto** permission mode uses the task’s model to rev
 
 When an OpenCode form in the task conversation asks for an email address, enter an address with one `@` and a dot inside the domain, such as `用户@example.com`. You can leave an optional email field untouched. If you clear an address you typed or one the form filled in, enter a valid replacement to enable **Submit**. The other required fields must also be complete.
 
-In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. You can send another message in the same conversation when the run ends.
+In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. If Antigravity reports that the tool finished or failed while you were deciding, its request disappears. You can still answer other pending requests. You can send another message in the same conversation when the run ends.
 
 To stop the current run, click **Stop this thread**. The button shares the **Send** position and appears when the run is active and the input box is empty. Keep any unsent draft you want before clearing the box. When the run stops, Chief receives a notification that you stopped it. You can send a new message to continue later. Closing the conversation or its **Execution** sidecard leaves the task running. [Watch a live run](sidecards.md#watch-a-run-in-progress)
 

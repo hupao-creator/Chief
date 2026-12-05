@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -45,6 +46,7 @@ type client struct {
 	mu        sync.Mutex
 	pending   *request
 	done      chan struct{}
+	exited    chan struct{}
 	readErr   error
 	path      string
 	geminiDir string
@@ -71,12 +73,14 @@ func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, e
 	if err != nil {
 		return nil, err
 	}
-	out, err := cmd.StdoutPipe()
+	out, writer, err := os.Pipe()
 	if err != nil {
 		in.Close()
 		return nil, err
 	}
 
+	cmd.Stdout = writer
+	defer writer.Close()
 	if err = cmd.Start(); err != nil {
 		in.Close()
 		out.Close()
@@ -90,8 +94,17 @@ func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, e
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
 	}
-	c := &client{geminiDir: dir, cmd: cmd, in: in, out: out, scanner: scanner, path: path, done: make(chan struct{})}
+	c := &client{geminiDir: dir, cmd: cmd, in: in, out: out, scanner: scanner, path: path, done: make(chan struct{}), exited: make(chan struct{})}
 	go c.read()
+	go func() {
+		_ = cmd.Wait()
+		// Drain the leader's final frames. An inherited writer cannot keep a
+		// pending permission alive after the ACP server itself has exited.
+		if err := out.SetReadDeadline(time.Now().Add(250 * time.Millisecond)); err != nil {
+			_ = out.Close()
+		}
+		close(c.exited)
+	}()
 	return c, nil
 }
 func (c *client) abort() { _ = c.cmd.Process.Kill(); c.out.Close(); c.in.Close() }
@@ -100,7 +113,7 @@ func (c *client) close() error {
 	c.out.Close()
 	// EOF lets agy flush its native history before the next process resumes it.
 	timer := time.AfterFunc(2*time.Second, func() { _ = c.cmd.Process.Kill() })
-	_ = c.cmd.Wait()
+	<-c.exited
 	timer.Stop()
 	<-c.done
 	return processgroup.DrainAfterExit(c.cmd.Process.Pid)
@@ -195,13 +208,19 @@ func (c *client) read() {
 		}
 	}
 	c.readErr = c.scanner.Err()
+	if errors.Is(c.readErr, os.ErrDeadlineExceeded) {
+		c.readErr = errors.New("Antigravity exited before sending its ACP response")
+	}
 	if c.readErr == nil {
 		c.readErr = errors.New("Antigravity closed its ACP connection")
 	}
 }
+func (c *client) cancelPermission(id json.RawMessage) error {
+	return c.write(object{"id": id, "result": object{"outcome": object{"outcome": "cancelled"}}})
+}
 func (c *client) unsupported(f frame) error {
 	if f.Method == "session/request_permission" {
-		return c.write(object{"id": f.ID, "result": object{"outcome": object{"outcome": "cancelled"}}})
+		return c.cancelPermission(f.ID)
 	}
 	return c.write(object{"id": f.ID, "error": object{"code": -32601, "message": "Unsupported client method"}})
 }

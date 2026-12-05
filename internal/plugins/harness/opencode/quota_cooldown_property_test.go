@@ -128,7 +128,7 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 
 		// A restart can export a newer idle record than the durable SSE cursor.
 		// The absolute deadline comes from the original native completion time.
-		branch := rapid.SampledFrom([]string{"stale", "different outcome", "superseded", "expired", "foreign export"}).Draw(t, "snapshot-control")
+		branch := rapid.SampledFrom([]string{"stale", "different outcome", "superseded", "expired", "foreign export", "missing session outcome", "missing all outcomes"}).Draw(t, "snapshot-control")
 		idle := time.Now().UnixMilli() - 2_000
 		hint := 60_000 + delay
 		for _, mode := range []string{"matched", branch} {
@@ -146,6 +146,8 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 				"error": Object{"type": "provider.free-limit", "status": 429, "retryAfterMs": hint}}
 			messages := []Object{record}
 			owner := session
+			info := Object{"id": session, "outcome": "failed", "time": Object{"idle": idle}}
+			startup := rapid.Bool().Draw(t, "reopening")
 			switch mode {
 			case "stale":
 				record["time"] = Object{"created": idle - 1}
@@ -155,6 +157,11 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 				messages = append(messages, Object{"id": "idle_2", "type": "idle", "outcome": "succeeded", "time": Object{"created": idle + 1}})
 			case "expired":
 				record["error"].(Object)["retryAfterMs"] = 1
+			case "missing session outcome":
+				delete(info, "outcome")
+			case "missing all outcomes":
+				delete(info, "outcome")
+				messages = []Object{}
 			case "foreign export":
 				owner = "ses_other"
 			}
@@ -170,13 +177,13 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 				case "/api/experimental/session/" + session + "/export":
 					return quotaReply(200, Object{"info": Object{"id": owner}, "messages": messages})
 				case sessionPath(session, ""):
-					return quotaReply(200, Object{"id": session, "outcome": "failed", "time": Object{"idle": idle}})
+					return quotaReply(200, info)
 				default:
 					return nil, fmt.Errorf("unexpected native request %s", req.URL.Path)
 				}
 			})}
 			recovery := &Thread{state: scenario, native: native, observed: map[string]bool{}, open: plugin.OpenContext{SessionState: store}}
-			err = recovery.reconcile(test.Context(), true)
+			err = recovery.reconcile(test.Context(), startup)
 			if mode == "foreign export" {
 				if err == nil || len(store.Read()) != 0 {
 					t.Fatal("foreign export admitted")
@@ -187,13 +194,19 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 				t.Fatal(err)
 			}
 			expected := int64(0)
+			status := "failed"
 			switch mode {
-			case "matched":
+			case "missing all outcomes":
+				status = "running"
+				if startup {
+					status = "interrupted"
+				}
+			case "matched", "missing session outcome":
 				expected = idle + hint
 			case "expired":
 				expected = idle + 1 // A later reopen must not move a past provider deadline forward.
 			}
-			settled := project(store, "recovery", "failed", expected)
+			settled := project(store, "recovery", status, expected)
 			if expected != 0 && (settled.FinishedAt == nil || *settled.FinishedAt != idle) {
 				t.Fatalf("recovered end time = %v, want native idle %d", settled.FinishedAt, idle)
 			}
