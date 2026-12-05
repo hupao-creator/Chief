@@ -163,16 +163,42 @@ follow-up, the adapter confirms the durable success and returns
 A failed or interrupted run keeps its original result and the unaccepted
 follow-up returns an error. A later submission can start a new run.
 
-A new turn becomes the Handle's current turn once its first running snapshot
-commits. An unforked session publishes its native resume ID and pending goal
-with that snapshot. Cancelling the first commit releases its tool context and
-leaves an empty Thread available for a fresh session. Its first accepted goal
-input carries `/goal`. Closing drains the last published turn. The [first-commit property](../../../../tools/verification/pbt/runtime/claude_turn_commit_property_test.go)
-orders caller cancellation, shutdown and successful commit at this boundary,
-then compares reopened SQLite history with native inputs for both an empty
-Thread and a Thread with a completed execution. After shutdown it sends again
-and checks whether the new native process opens a fresh session or resumes
-the one with durable history.
+### Native session ownership
+
+The first running snapshot records the attempted native session ID on the turn.
+A matching `system/init` or a result joined to an admitted input UUID establishes
+the primary session and consumes a pending fork. The initialization control
+reply and local stdin write alone leave the launch unconfirmed. An independent
+send after an unconfirmed exit opens a fresh ID or uses the saved fork source
+and checkpoint. A confirmed session remains resumable after an ordinary error.
+The launch ID and input checkpoint remain available when delivery is uncertain.
+
+A terminal result with `stop_reason: "refusal"` retires its native session.
+When a failed result omits its stop reason, a native no-fallback notice naming
+the same session and admitted user UUID supplies the refusal evidence.
+The result and retirement are committed together. Closing the CLI drains its
+queued events. The next independent input starts a fresh native conversation
+in the same Chief Thread, including after reopen. The refused input is never
+automatically resubmitted. Assistant refusal frames, fallback notifications
+and error prose alone do not retire a session. Each selected execution or
+checkpoint forks its own native transcript. A read spanning multiple native
+sessions uses the retained Chief Thread snapshot. A read that ends in a
+structured refusal returns that error without retrying the question.
+
+Version 2 records without per-turn native IDs use their saved primary session.
+Replacing it preserves that association for historical forks. On open, a legacy
+launch ID can be dropped when all turns failed before a checkpoint and there
+is no fork or native runtime evidence. A historical error message alone cannot
+establish a terminal refusal.
+
+Cancelling the first commit releases its tool context. If the commit reply is
+lost, the adapter reads the durable state and settles any published attempt
+before returning the error. The first accepted goal input carries `/goal`.
+The [first-commit property](../../../../tools/verification/pbt/runtime/claude_turn_commit_property_test.go)
+orders cancellation, shutdown and commit against real SQLite. The
+[session recovery property](../../../../tools/verification/pbt/runtime/claude_session_property_test.go)
+checks launch arguments, native writes, retained failures and fork ownership
+against a stream-json peer and a store with injectable acknowledgement loss.
 
 The [headless terminal-admission property](../../../../tools/verification/pbt/headless/README.md#voice-and-transition-matrix) holds an ordinary Thread's completion notice at its destination. It observes one native write and one public user message when a typed Chief request arrives before, during or after successful settlement.
 

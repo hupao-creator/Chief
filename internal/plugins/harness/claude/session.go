@@ -21,7 +21,9 @@ func (h *Harness) Fork(ctx context.Context, r plugin.ForkRequest) (plugin.ForkRe
 	if e != nil {
 		return plugin.ForkResult{}, e
 	}
-	if source.PrimarySessionID == "" {
+	source.discardUnstartedLegacySession()
+	session := source.PrimarySessionID
+	if session == "" {
 		return plugin.ForkResult{}, errors.New("Claude source has no primary native session")
 	}
 	var request struct {
@@ -55,7 +57,8 @@ func (h *Harness) Fork(ctx context.Context, r plugin.ForkRequest) (plugin.ForkRe
 				messageID = str(item["messageId"])
 			}
 		}
-		executionCheckpoint, e = h.forkCheckpoint(ctx, source.PrimarySessionID, messageID)
+		session = nonempty(turn.NativeSessionID, session)
+		executionCheckpoint, e = h.forkCheckpoint(ctx, session, messageID)
 		if e != nil {
 			return plugin.ForkResult{}, e
 		}
@@ -84,6 +87,7 @@ func (h *Harness) Fork(ctx context.Context, r plugin.ForkRequest) (plugin.ForkRe
 			}
 			if checkpointIndex >= 0 {
 				found = true
+				session = nonempty(turn.NativeSessionID, session)
 				end := checkpointIndex + 1
 				for index := checkpointIndex + 1; index < len(selected); index++ {
 					if str(selected[index]["kind"]) == "assistant" {
@@ -188,8 +192,8 @@ func (h *Harness) Fork(ctx context.Context, r plugin.ForkRequest) (plugin.ForkRe
 	if !found {
 		return plugin.ForkResult{}, errors.New("Claude checkpoint does not belong to source thread")
 	}
-	history := map[string]any{"sourceSessionId": source.PrimarySessionID, "items": items}
-	pending := map[string]any{"sourceSessionId": source.PrimarySessionID}
+	history := map[string]any{"sourceSessionId": session, "items": items}
+	pending := map[string]any{"sourceSessionId": session}
 	if request.CheckpointID != "" {
 		history["checkpointId"] = request.CheckpointID
 		pending["checkpointId"] = request.CheckpointID
