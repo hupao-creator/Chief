@@ -372,6 +372,20 @@ func (r *Runtime) ClearHistory(ctx context.Context) error {
 		moku = model.ThreadRecord{SessionRecord: model.SessionRecord{ID: id, HarnessID: moku.HarnessID, SessionState: json.RawMessage("null"), Settings: settings, Cwd: cwd, CreatedAt: at, UpdatedAt: at}, Moku: true, Title: "Chief", Tags: []string{}, TagEmojis: map[string]string{}, Transcript: []json.RawMessage{}}
 	}
 	_, err = r.config.Store.Update(ctx, func(tx *store.Tx) error {
+		for _, thread := range threads {
+			if err := r.rememberNativeHistoryOwner(tx, thread.SessionRecord); err != nil {
+				return err
+			}
+		}
+		for _, key := range tx.Keys("private-session:") {
+			var session plugin.PrivateSessionSnapshot
+			if _, err := tx.Get(key, &session); err != nil {
+				return err
+			}
+			if err := r.rememberNativeHistoryOwner(tx, session.Record); err != nil {
+				return err
+			}
+		}
 		for _, prefix := range []string{mokuDeliveryPrefix, roleHistoryPrefix, "directory-scope:", "thread:", "interaction-answer:", "telemetry:", "event:", "lifecycle-work:", "lifecycle-outcome:", "private-session:", "private-session-index:", "application-receipt:", "tag-receipt:", "semantic-tags:", "tag-redirects:", "tag-inventory-initialized:"} {
 			for _, key := range tx.Keys(prefix) {
 				if err := tx.Delete(key); err != nil {

@@ -56,7 +56,7 @@ Reads of an already-published ordinary presentation use the store directly and b
 Single-Harness detection is read-only and retains no uncertain write receipt.
 
 Role identity generation uses a cancellable read. Each attempt can consume
-model service resources, so a failed `role:generate-identity` call surfaces
+model service resources, so a failed `role:generate-identity` or `role:recommend-team` call surfaces
 in the editor and another attempt requires an explicit retry. [Command delivery](RuntimeCommands.swift)
 
 A failed content release retires its owning stream so server demand cannot leak;

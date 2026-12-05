@@ -459,6 +459,18 @@ saves the revision. Editing a member retains its identity. A role without a
 portrait uses a stable bundled kitchen character, and one without a name
 displays its intended use.
 
+**Build Team from History** discloses that task excerpts go to the selected
+Chief model. It starts only from the closed editor, uses catalog options from
+the enabled dispatch Harnesses, gives the configured model priority when it is
+available, and shares the visit's cancellation token
+with role generation. Team Preview shows the intended use, target and source
+Harness names for each suggestion. Each selection can be toggled independently.
+Adding the selection assigns ordinary role IDs and appends to the current
+draft in a single change. Existing roles with a matching name or purpose and
+suggestions with unavailable targets cannot be added. Retry resamples history.
+Closing the visit cancels pending work and discards any unapplied preview.
+The normal settings save persists added roles. [Mounted replay](../../../../../tools/e2e/README.md#team-from-native-history)
+
 The lower panel animates its width and height around its top center. Its glass
 and content clip use the same displayed bounds. Form controls keep their
 full-size layout and fade in once the aperture reaches the form's content

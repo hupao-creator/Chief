@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Deterministic ACP observation peer with an auditable method boundary."""
+import json
+import os
+from pathlib import Path
+import sys
+
+root = Path(os.environ["HISTORY_FIXTURE"])
+if sys.argv[1:] == ["--version"]:
+    print("agy 1.5.1")
+    sys.exit(0)
+assert sys.argv[1:] == ["acp", "--stdio"], sys.argv
+
+
+def send(**fields):
+    print(json.dumps({"jsonrpc": "2.0", **fields}), flush=True)
+
+
+def chunk(kind, text, session="external"):
+    send(method="session/update", params={"sessionId": session, "update": {
+        "sessionUpdate": kind, "content": {"type": "text", "text": text}}})
+
+
+for line in sys.stdin:
+    request = json.loads(line)
+    method, ident = request.get("method"), request.get("id")
+    with (root / "agy-methods.jsonl").open("a") as log:
+        log.write(json.dumps(method) + "\n")
+    if method == "initialize":
+        send(id=ident, result={"protocolVersion": 1,
+            "agentInfo": {"name": "Antigravity ACP Server", "version": "1.5.1"},
+            "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}, "close": {}}}})
+    elif method == "session/list":
+        if (root / "agy-unavailable").exists():
+            send(id=ident, error={"code": -32601})
+        else:
+            send(id=ident, result={"sessions": [] if (root / "agy-empty").exists() else [
+                {"sessionId": "child", "parentSessionId": "external", "cwd": str(root)},
+                {"sessionId": "external", "cwd": str(root)}]})
+    elif method == "session/load":
+        assert request["params"]["sessionId"] == "external", request
+        assert request["params"]["mcpServers"] == []
+        chunk("user_message_chunk", "AGY-EXTERNAL: Edit the")
+        chunk("user_message_chunk", " product guide.")
+        chunk("agent_message_chunk", "FORBIDDEN AGY ASSISTANT")
+        chunk("user_message_chunk", "FORBIDDEN AGY OTHER SESSION", session="child")
+        chunk("tool_call", "FORBIDDEN AGY TOOL")
+        send(id=ident, result={})
+    elif method == "session/close":
+        send(id=ident, result={})
+    elif method == "session/new":
+        # Separate catalog discovery can open an empty observation session.
+        send(id=ident, result={"sessionId": "catalog"})
+    else:
+        raise AssertionError(request)

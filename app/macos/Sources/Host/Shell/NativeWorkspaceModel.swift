@@ -121,6 +121,9 @@ public final class NativeWorkspaceModel {
             }, generateRoleIdentity: { [weak self] request in
                 guard let self else { throw CancellationError() }
                 return try await self.invoke("role:generate-identity", args: [request])
+            }, recommendTeam: { [weak self] request in
+                guard let self else { throw CancellationError() }
+                return try await self.invoke("role:recommend-team", args: [request])
             }, loadDispatchOptions: { [weak self] in
                 guard let self else { throw CancellationError() }
                 return try await self.invoke("harness:dispatch-options")

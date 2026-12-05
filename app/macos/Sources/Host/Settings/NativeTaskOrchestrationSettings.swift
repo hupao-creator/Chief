@@ -20,7 +20,28 @@ struct NativeTaskOrchestrationSettings: View {
 
     private var roles: [JSONValue] { model.draft.value["moku"]?["taskRoles"]?.arrayValue ?? [] }
     private var available: [AnyHarnessPlugin] { harnesses.filter { model.supports($0, role: .agentThread) } }
-    private var compact: Bool { editor == nil && identities.pending == nil }
+    private var reviewingTeam: Bool { identities.teamResult != nil || identities.teamFailure != nil }
+    private var canBuildTeam: Bool { !loading && roles.count < 64 && model.runtimeAvailable }
+    private var canEditRole: Bool { identities.pending == nil && !reviewingTeam }
+    private var compact: Bool { editor == nil && identities.pending == nil && !reviewingTeam }
+    private var targetIDs: [String] {
+        model.draft.value["moku"]?["targetHarnessIds"]?.arrayValue?.compactMap(\.stringValue) ?? []
+    }
+    private var teamTargets: [JSONValue] {
+        available.flatMap { harness in
+            let id = harness.descriptor.id.string
+            guard targetIDs.contains(id) else { return [JSONValue]() }
+            var models = catalog[JSONText(id)] ?? []
+            let configured = TaskDispatchModel(model.draft.value["harnesses"]?[id]?["threadSettings"])
+            if let index = models.firstIndex(where: { $0.id == configured && $0.startingOptions != nil }) {
+                let preferred = models.remove(at: index)
+                models.insert(preferred, at: 0)
+            }
+            return models.compactMap(\.startingOptions).prefix(4).map {
+                .object(["harnessId": .text(id), "options": $0])
+            }
+        }
+    }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -66,6 +87,8 @@ struct NativeTaskOrchestrationSettings: View {
     @ViewBuilder private var creation: some View {
         if identities.pending != nil {
             generating.frame(height: editorHeight)
+        } else if reviewingTeam {
+            teamReview.padding(rolePanelContentInset)
         } else if let editor {
             RoleEditor(draft: editor, harnesses: available, catalog: catalog, locale: locale, loading: loading,
                        targets: model.draft.value["moku"]?["targetHarnessIds"]?.arrayValue?.compactMap(\.stringValue) ?? [],
@@ -75,16 +98,145 @@ struct NativeTaskOrchestrationSettings: View {
                     if height > 0 { editorHeight = height }
                 }
         } else {
-            Button(action: add) {
-                Label(locale.text("添加角色", "Add Role"), systemImage: "plus")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 112, height: 39)
-                    .contentShape(.capsule)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    Button(action: add) {
+                        Label(locale.text("添加角色", "Add Role"), systemImage: "plus")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 112, height: 39)
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("roles.add")
+                    .nativeSettingsAction("role.add", label: locale.text("添加角色", "Add Role"), action: add)
+                    .disabled(roles.count >= 64 || available.isEmpty)
+                    RoleGlassButton(title: locale.text("从历史搭建团队", "Build Team from History"),
+                                    action: buildTeam)
+                        .nativeSettingsAction("role.team.build", label: locale.text("从历史搭建团队", "Build Team from History"),
+                                              enabled: canBuildTeam, action: buildTeam)
+                        .accessibilityIdentifier("roles.team.build")
+                        .disabled(!canBuildTeam)
+                }
+                Text(locale.text(
+                    "使用你在其他 Harness 中直接完成的会话。少量任务原文节选会发给当前的 Chief 模型。",
+                    "Use sessions you started directly in other harnesses. Short excerpts of your tasks are sent to the current Chief model."))
+                    .font(.system(size: 12)).foregroundStyle(RoleInk.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(rolePanelContentInset)
+        }
+    }
+
+    private func buildTeam() {
+        guard canBuildTeam else { return }
+        identities.buildTeam(targets: teamTargets, model: model, locale: locale)
+    }
+
+    private func harnessName(_ id: String) -> String {
+        harnesses.first { $0.descriptor.id.string == id }?.descriptor.displayName.string ?? id
+    }
+
+    private func canAdd(_ suggestion: JSONValue) -> Bool {
+        guard let id = suggestion["harnessId"]?.stringValue, targetIDs.contains(id),
+              let destination = TaskDispatchModel(suggestion["options"]),
+              catalog[JSONText(id)]?.contains(where: { $0.id == destination && $0.startingOptions != nil }) == true,
+              let name = suggestion["name"]?.stringValue, let purpose = suggestion["whenToUse"]?.stringValue,
+              !roles.contains(where: {
+                  $0.roleName.lowercased() == name.lowercased() ||
+                  $0["whenToUse"]?.stringValue?.lowercased() == purpose.lowercased()
+              }) else { return false }
+        return true
+    }
+
+    private var teamReview: some View {
+        let result = identities.teamResult
+        let suggestions = result?["roles"]?.arrayValue ?? []
+        let selected = suggestions.enumerated().compactMap { index, suggestion in
+            identities.selectedSuggestions.contains(index) && canAdd(suggestion) ? suggestion : nil
+        }
+        let failed = (result?["failedSources"]?.arrayValue ?? []).compactMap(\.stringValue).map(harnessName)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(locale.text("团队建议", "Team Preview"))
+                    .font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                RoleGlassButton(title: locale.text("关闭", "Dismiss"), symbol: "xmark", action: identities.discardTeam)
+                    .nativeSettingsAction("role.team.dismiss", label: locale.text("关闭", "Dismiss"), action: identities.discardTeam)
+            }
+            if let failure = identities.teamFailure {
+                SettingsNotice(failure, error: true)
+            } else if suggestions.isEmpty {
+                SettingsNotice(teamStatus(result?["status"]?.stringValue))
+            }
+            if !failed.isEmpty {
+                let sources = failed.joined(separator: ", ")
+                SettingsNotice(locale.text("部分历史无法读取（\(sources)）。", "Some history could not be read (\(sources))."))
+            }
+            ForEach(suggestions.indices, id: \.self) { index in
+                teamRow(suggestions[index], index: index)
+            }
+            HStack {
+                let retryTitle = locale.text("重试", "Retry")
+                RoleGlassButton(title: retryTitle, action: buildTeam)
+                    .nativeSettingsAction("role.team.retry", label: retryTitle, enabled: canBuildTeam, action: buildTeam)
+                    .disabled(!canBuildTeam)
+                if !suggestions.isEmpty {
+                    let title = locale.text("添加所选角色", "Add Selected Roles")
+                    let enabled = !selected.isEmpty && roles.count + selected.count <= 64
+                    let add = { identities.addTeam(selected, model: model, locale: locale) }
+                    RoleGlassButton(title: title, action: add)
+                        .nativeSettingsAction("role.team.add", label: title, enabled: enabled, action: add)
+                        .disabled(!enabled)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func teamRow(_ suggestion: JSONValue, index: Int) -> some View {
+        let name = suggestion["name"]?.stringValue ?? ""
+        let destination = TaskDispatchModel(suggestion["options"])?.label ?? ""
+        let target = harnessName(suggestion["harnessId"]?.stringValue ?? "")
+        let sources = (suggestion["sources"]?.arrayValue ?? []).compactMap(\.stringValue).map(harnessName).joined(separator: ", ")
+        let selectable = canAdd(suggestion)
+        let active = selectable && identities.selectedSuggestions.contains(index)
+        let select = {
+            guard selectable else { return }
+            if identities.selectedSuggestions.contains(index) {
+                identities.selectedSuggestions.remove(index)
+            } else {
+                identities.selectedSuggestions.insert(index)
+            }
+        }
+        return HStack(alignment: .top, spacing: 10) {
+            Button(action: select) {
+                Image(systemName: active ? "checkmark.square.fill" : "square")
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("roles.add")
-            .nativeSettingsAction("role.add", label: locale.text("添加角色", "Add Role"), action: add)
-            .disabled(roles.count >= 64 || available.isEmpty)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(active ? .isSelected : [])
+            .nativeSettingsAction("role.team.select.\(index)", label: name, selected: active, enabled: selectable, action: select)
+            .disabled(!selectable)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.system(size: 14, weight: .semibold))
+                Text(suggestion["whenToUse"]?.stringValue ?? "")
+                Text(target + " · " + destination).foregroundStyle(RoleInk.secondary)
+                Text(locale.text("参考历史（\(sources)）", "Based on \(sources) history")).foregroundStyle(RoleInk.secondary)
+                if !selectable {
+                    Text(locale.text("角色已存在或目标不可用。", "A matching role exists or this target is unavailable."))
+                        .foregroundStyle(RoleInk.secondary)
+                }
+            }
+            .font(.system(size: 12))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func teamStatus(_ status: String?) -> String {
+        switch status {
+        case "noTargets": locale.text("请在首席智能体页底栏启用至少一个有可用模型的 Harness。", "Enable at least one harness with an available model in the bottom row on Chief Agent.")
+        case "noSuggestions": locale.text("示例不足以建议可复用的任务角色。", "These examples did not support reusable task roles.")
+        default: locale.text("没有找到符合条件的外部会话任务。", "No eligible tasks were found in external sessions.")
         }
     }
 
@@ -120,7 +272,7 @@ struct NativeTaskOrchestrationSettings: View {
 
     private func member(_ role: JSONValue) -> some View {
         let edit = {
-            guard identities.pending == nil else { return }
+            guard canEditRole else { return }
             identities.edit(editor?.id == role.roleID ? nil : RoleDraft(role: role))
         }
         return Button(action: edit) {
@@ -128,21 +280,25 @@ struct NativeTaskOrchestrationSettings: View {
                      name: role.roleName, selected: editor?.id == role.roleID)
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(identities.pending == nil)
-        .accessibilityRespondsToUserInteraction(identities.pending == nil)
+        .allowsHitTesting(canEditRole)
+        .accessibilityRespondsToUserInteraction(canEditRole)
         .accessibilityLabel(role.roleName)
         .accessibilityHint(locale.text("查看或修改角色配置", "View or edit role settings"))
-        .nativeSettingsAction("role.edit." + role.roleID, label: role.roleName, selected: editor?.id == role.roleID, action: edit)
-        .disabled(identities.pending != nil)
+        .nativeSettingsAction("role.edit." + role.roleID, label: role.roleName,
+                              selected: editor?.id == role.roleID, enabled: canEditRole, action: edit)
+        .disabled(!canEditRole)
         .id("role." + role.roleID)
         .accessibilityIdentifier("roles.member." + role.roleID)
         .help(role.roleName)
     }
 
     private var generating: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let heading = identities.isBuildingTeam
+            ? locale.text("从历史搭建团队", "Build Team from History")
+            : locale.text("添加角色", "Add Role")
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(locale.text("添加角色", "Add Role")).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Text(heading).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 GlassEffectContainer {
                     RoleGlassButton(title: locale.text("取消", "Cancel"), action: identities.cancelGeneration)
@@ -157,7 +313,9 @@ struct NativeTaskOrchestrationSettings: View {
                 } else {
                     NativeStatusSpinner(size: 24, lineWidth: 2.5).padding(.bottom, 4)
                 }
-                Text(locale.text("正在生成头像和名称", "Generating avatar and name")).font(.system(size: 15, weight: .medium))
+                Text(identities.isBuildingTeam
+                     ? locale.text("正在准备团队建议", "Preparing team suggestions")
+                     : locale.text("正在生成头像和名称", "Generating avatar and name")).font(.system(size: 15, weight: .medium))
                     .accessibilityIdentifier("roles.generating")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -165,7 +323,7 @@ struct NativeTaskOrchestrationSettings: View {
         .padding(rolePanelContentInset)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(locale.text("添加角色", "Add Role")).accessibilityIdentifier("roles.creationPanel")
+        .accessibilityLabel(heading).accessibilityIdentifier("roles.creationPanel")
     }
 
     private func add() {

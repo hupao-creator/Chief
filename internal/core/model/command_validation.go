@@ -101,13 +101,49 @@ func ValidateCommandArguments(channel string, args []json.RawMessage) (failure e
 		return uuid(id)
 	case "thread:set-archived":
 		return text(value, 128)
-	case "role:generate-identity":
-		o, err := objectKeys(value, []string{"whenToUse", "language", "chiefPreference", "chiefProfiles"}, []string{"whenToUse", "language"})
+	case "role:generate-identity", "role:recommend-team":
+		fields := []string{"language", "chiefPreference", "chiefProfiles"}
+		required := []string{"language"}
+		if channel == "role:generate-identity" {
+			fields = append(fields, "whenToUse")
+			required = append(required, "whenToUse")
+		} else {
+			fields = append(fields, "targets", "targetHarnessIds")
+			required = append(required, "targets")
+		}
+		o, err := objectKeys(value, fields, required)
 		if err != nil {
 			return err
 		}
-		if err = checkText(o["whenToUse"], 2000, true); err != nil {
-			return err
+		if channel == "role:generate-identity" {
+			if err = checkText(o["whenToUse"], 2000, true); err != nil {
+				return err
+			}
+		} else {
+			targets, ok := o["targets"].([]any)
+			if !ok || len(targets) > 32 {
+				return errors.New("invalid team targets")
+			}
+			for _, target := range targets {
+				fields, err := objectKeys(target, []string{"harnessId", "options"}, []string{"harnessId", "options"})
+				if err != nil || checkIdentifier(fields["harnessId"]) != nil {
+					return errors.New("invalid team target")
+				}
+				if _, ok := fields["options"].(map[string]any); !ok {
+					return errors.New("invalid team target options")
+				}
+			}
+			if raw, ok := o["targetHarnessIds"]; ok {
+				ids, ok := raw.([]any)
+				if !ok || len(ids) > 64 {
+					return errors.New("invalid enabled team targets")
+				}
+				for _, id := range ids {
+					if checkIdentifier(id) != nil {
+						return errors.New("invalid enabled team target")
+					}
+				}
+			}
 		}
 		if o["language"] != "en" && o["language"] != "zh" {
 			return errors.New("invalid role language")

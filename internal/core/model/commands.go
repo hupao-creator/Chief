@@ -11,7 +11,7 @@ var commandReadOnly = map[string]bool{
 	"thread:interaction-respond": false, "thread:read": true, "thread:fork": false,
 	"thread:update-settings": false, "app:update-settings": false,
 	"harness:detect-installations": false, "harness:detect-installation": true, "workspace:list-known-directories": true,
-	"role:generate-identity": true, "harness:dispatch-options": true, "harness:install": false, "harness:settings-presentation": true, "harness:extension": false,
+	"role:generate-identity": true, "role:recommend-team": true, "harness:dispatch-options": true, "harness:install": false, "harness:settings-presentation": true, "harness:extension": false,
 	"thread:set-archived": false, "application:archive": false, "application:initialize-conversation": false,
 	"application:command": false, "state:load": true, "application:query": true,
 }

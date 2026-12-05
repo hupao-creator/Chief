@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -703,6 +704,11 @@ func (r *Runtime) updateSessionThread(ctx context.Context, id string, update fun
 		thread.Revision++
 		thread.UpdatedAt = max(time.Now().UnixMilli(), thread.UpdatedAt)
 		session.Record = thread.SessionRecord
+		if !bytes.Equal(before.SessionState, session.Record.SessionState) {
+			if err := r.rememberNativeHistoryOwner(tx, session.Record); err != nil {
+				return err
+			}
+		}
 		if err := tx.Put(key, session); err != nil {
 			return err
 		}

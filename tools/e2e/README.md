@@ -124,6 +124,37 @@ uv run --script tools/e2e/global-voice/native.py --exercise
 
 The [local hardware replay](global-voice/native.py) runs the production media code with a loopback WebRTC peer. It observes CoreAudio input and output for the probe PID, sender RTP, decoded remote audio while muted, restoration, disconnect and release. With `--acoustic-loopback`, concurrent room and uplink measurements check local speaker leakage. Adding `--require-input-signal` uses an independent 2100 Hz source to check that near-end audio survives the same playback windows. With `--silent`, the peer sends silence throughout. The probe measures main-actor scheduling gaps during mute, unmute and hangup. The [silent restart replay](global-voice/restart.py) exercises the production workspace session with a local signaling peer. It checks repeated clicks, stop during a device transition, a fresh call after teardown and cancellation of a queued restart. The default hardware probe checks existing permissions without starting audio. `--exercise` needs a previously authorized launch host and live audio devices. These hardware and window checks share the desktop lock. The [fixture interaction replay](../../demos/global-voice-mode/README.md) separately covers drag cancellation, navigation, resizing, text ownership and glass geometry. [Native audio contract](../../app/macos/Sources/Voice/README.md)
 
+## Team from native history
+
+Build the current Runtime and desktop with source receipts. Run on macOS in a
+graphical session with installed Codex, Python 3.11 or later, and the shared
+desktop and host leases.
+
+```sh
+python3 tools/e2e/build.py --go ./scripts/go.sh --with-app
+python3 tools/e2e/native_history_team.py --runtime .build/e2e/chief-runtime \
+  --app app/macos/.build/debug/Chief --output /tmp/chief-native-history-team \
+  --desktop-lease /tmp/chief-desktop.lock --desktop-owner local-native-history-team
+```
+
+The replay starts with an empty disposable Chief profile. It seeds direct
+sessions through the installed Codex CLI and supplies Claude Code and Pi JSONL
+files, both OpenCode SQLite schemas, and a deterministic Antigravity ACP peer.
+The loopback model sees only the approved user excerpts and published target
+selectors; canaries identify Chief-origin, nested, abandoned-branch, metadata,
+assistant and tool rows. The mounted Settings flow checks pending and cancel,
+rejection of invented evidence or targets, retry with a failed source, selective
+batch add and revisioned save. Both processes cold-start against the saved
+profile. Adding a later suggestion preserves a staged edit and skips matching
+roles. The coordinator requests the saved role by ID and the ordinary Codex
+execution must complete. With external inputs removed, the reverse run requires
+`noHistory` and no team completion. No-target admission is also checked.
+The evidence records source revision and digests, binary identities, requests,
+mounted actions, saved roles, and the dispatch receipt. This replay uses
+semantic controls and a deterministic model. It does not verify physical
+gestures, live model judgment, or real Antigravity account history.
+[Runtime contract](../../internal/core/runtime/README.md#team-recommendations-from-native-history)
+
 ## Background role settings and execution
 
 Build the Runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh` and run:

@@ -43,6 +43,8 @@ func (r *Runtime) Invoke(ctx context.Context, channel string, args []json.RawMes
 		return nil, err
 	}
 	switch channel {
+	case "role:recommend-team":
+		return r.recommendTeam(ctx, args[0])
 	case "role:generate-identity":
 		return r.generateRoleIdentity(ctx, args[0])
 	case "moku:deliveries":

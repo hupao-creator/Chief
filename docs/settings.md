@@ -43,6 +43,17 @@ To change a role, click its portrait and open **Model settings**. Edit its choic
 
 Ask Chief, “Use my code review role to check my latest change and list findings by severity.” Give the agent its instructions in your request. In Overview, a task card with the same agent and model settings shows the role’s portrait and name. [Follow a task in Overview](overview.md#check-progress-or-respond)
 
+## Build a team from past sessions
+
+If you used Codex, Claude Code, Pi, OpenCode, or Antigravity directly, Chief can use a small sample of your past tasks to suggest roles. That includes sessions from before you installed Chief. Chief uses the history it can find in your agents' current setups.
+
+1. On **Chief Agent**, enable an agent in the bottom row that can take tasks.
+2. Open **Settings → Task Orchestration** and click **Build Team from History**. Chief sends short excerpts of your own task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
+3. In **Team Preview**, review each role's responsibilities, assigned agent and model, and the agents whose history it drew from. Clear any role you want to skip, then click **Add Selected Roles**. Any roles you already have stay in the roster.
+4. Close Settings to save. You can reopen **Task Orchestration** to edit the new roles. In Chief Bar, ask Chief to use one of them by name and describe what you want it to do.
+
+If Chief reports that some history couldn't be read, you can still review any suggestions it found. Click **Retry** after making a source available, or **Dismiss** to return to the roster. If you have no eligible external sessions, use **Add Role** to create a role yourself.
+
 ## Set up Tag Agent and Super Thread Agent
 
 Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up Super Thread Agent. Auto-categorization is always on. Each page lists the agents that can run that role. Hover over a choice marked with an info icon to see what it does.

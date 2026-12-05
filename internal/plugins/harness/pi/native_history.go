@@ -1,0 +1,219 @@
+package pi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/hupao-creator/Chief/internal/core/plugin"
+	"github.com/hupao-creator/Chief/internal/platform/nativehistory"
+)
+
+func (*Adapter) NativeHistoryIdentity(state json.RawMessage) string {
+	var binding struct {
+		File string `json:"sessionFile"`
+	}
+	_ = json.Unmarshal(state, &binding)
+	return binding.File
+}
+
+func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {
+	env, err := inheritedEnvironment(ctx, a.host)
+	if err != nil {
+		return nil, err
+	}
+	agent := env["PI_CODING_AGENT_DIR"]
+	if agent == "" {
+		agent = filepath.Join(env["HOME"], ".pi", "agent")
+	}
+	agent = historyPath(agent, req.Cwd, env["HOME"])
+	global := env["PI_CODING_AGENT_SESSION_DIR"]
+	project := global
+	if global == "" {
+		global, err = historySessionDir(filepath.Join(agent, "settings.json"))
+		if err != nil {
+			return nil, err
+		}
+		project, err = historySessionDir(filepath.Join(req.Cwd, ".pi", "settings.json"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	if global == "" {
+		global = filepath.Join(agent, "sessions")
+	}
+	roots := []string{historyPath(global, req.Cwd, env["HOME"])}
+	if project != "" {
+		if path := historyPath(project, req.Cwd, env["HOME"]); path != roots[0] {
+			roots = append([]string{path}, roots...)
+		}
+	}
+	var tasks []string
+	var partial error
+	privateRoot, _ := filepath.EvalSymlinks(a.host.HarnessDataRoot)
+	seen := map[string]bool{}
+	for _, root := range roots {
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			root = resolved
+		}
+		files, err := nativehistory.JSONL(ctx, root, plugin.NativeHistoryCandidates/len(roots))
+		if err != nil {
+			partial = err
+			continue
+		}
+		for _, path := range files {
+			if req.Owned(path) {
+				continue
+			}
+			// Chief puts Pi session files under its own harness data root.
+			rel, err := filepath.Rel(privateRoot, path)
+			if privateRoot != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				continue
+			}
+			id, recent, err := piHistoryBranch(ctx, path)
+			if err != nil {
+				partial = err
+				continue
+			}
+			if id == "" || len(recent) == 0 || seen[id] {
+				continue
+			}
+			seen[id] = true
+			tasks = append(tasks, recent...)
+			if len(seen) == plugin.NativeHistorySessions {
+				return tasks, partial
+			}
+		}
+	}
+	return tasks, partial
+}
+
+func historyPath(path, cwd, home string) string {
+	if path == "~" {
+		return home
+	}
+	if strings.HasPrefix(path, "~/") {
+		return filepath.Join(home, path[2:])
+	}
+	if !filepath.IsAbs(path) {
+		return filepath.Join(cwd, path)
+	}
+	return filepath.Clean(path)
+}
+
+func historySessionDir(path string) (string, error) {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	if err != nil {
+		return "", err
+	}
+	var settings struct{ SessionDir string }
+	err = json.Unmarshal(data, &settings)
+	return settings.SessionDir, err
+}
+
+func piHistoryBranch(ctx context.Context, path string) (string, []string, error) {
+	type entry struct{ parent, text string }
+	entries := map[string]entry{}
+	session, leaf := "", ""
+	version := 0
+	var legacy []string
+	valid := true
+	err := nativehistory.ReadJSONL(ctx, path, func(line []byte) {
+		var row struct {
+			Type, ID, ParentID, ParentSession string
+			Version                           int
+			Message                           struct {
+				Role    string
+				Content json.RawMessage
+			}
+		}
+		if json.Unmarshal(line, &row) != nil {
+			return
+		}
+		if session == "" {
+			if row.Type == "session" {
+				if row.ParentSession != "" {
+					valid = false
+				}
+				session, version = row.ID, row.Version
+			}
+			return
+		}
+		var text string
+		if row.Type == "message" && row.Message.Role == "user" {
+			text = piHistoryText(row.Message.Content)
+		}
+		// Pi's first format is linear. Newer files identify the current
+		// branch by the parent chain of their last persisted entry.
+		if version < 2 {
+			if text != "" {
+				legacy = append(legacy, text)
+				if len(legacy) > plugin.NativeHistoryTasksPerSession {
+					legacy = legacy[1:]
+				}
+			}
+			return
+		}
+		if row.ID == "" {
+			return
+		}
+		if _, duplicate := entries[row.ID]; duplicate {
+			valid = false
+			return
+		}
+		entries[row.ID] = entry{row.ParentID, text}
+		leaf = row.ID
+	})
+	if err != nil || !valid {
+		return "", nil, err
+	}
+	if version < 2 {
+		return session, legacy, nil
+	}
+	var tasks []string
+	// Follow parents from the last native entry. An absent parent or cycle
+	// makes the current branch ambiguous and the file ineligible.
+	for steps := 0; leaf != ""; steps++ {
+		row, ok := entries[leaf]
+		if !ok || steps >= len(entries) {
+			return "", nil, nil
+		}
+		if row.text != "" && len(tasks) < plugin.NativeHistoryTasksPerSession {
+			tasks = append(tasks, row.text)
+		}
+		leaf = row.parent
+	}
+	return session, tasks, nil
+}
+
+func piHistoryText(content json.RawMessage) string {
+	var text string
+	if json.Unmarshal(content, &text) != nil {
+		var blocks []struct{ Type, Text string }
+		if json.Unmarshal(content, &blocks) != nil {
+			return ""
+		}
+		var texts []string
+		for _, part := range blocks {
+			if part.Type == "text" {
+				if excerpt := plugin.NativeTaskExcerpt(part.Text); excerpt != "" {
+					texts = append(texts, excerpt)
+				}
+			}
+		}
+		text = strings.Join(texts, "\n")
+	}
+	return plugin.NativeTaskExcerpt(text)
+}

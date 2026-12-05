@@ -476,7 +476,42 @@ the interface language. The command validates the returned identity before
 replying. Settings persists the completed role with the ordinary revisioned
 save. [Generation service](../../services/roleidentity/identity.go) · [Portrait skill and examples](../../services/roleidentity/skills/chief-kitchen-portrait/SKILL.md)
 
-[Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go)
+### Team recommendations from native history
+
+`role:recommend-team` is a user-triggered read. It accepts the same language
+and staged Chief selection as role identity generation, plus enabled target
+overrides and up to 32 target options from the Settings catalog. The runtime
+checks target enablement, exact published provider/model identity and ordinary
+role dispatch admission before opening native history. An empty target list
+returns `noTargets`. A visit can cancel the request, including model completion,
+without a settings or conversation write.
+
+The [native adapters](../../plugins/harness/README.md#原生历史与团队建议)
+run independently under per-source deadlines of 22 seconds. Each contributes up
+to four main sessions and two eligible human texts per session. Excerpts are
+trimmed to 700 UTF-8 bytes and deduplicated. Retained thread and private-session
+records supply native identities for exclusion. Changes to native session
+bindings store hashed Harness-scoped exclusion keys with the owning record.
+These keys survive ordinary deletion and Clear History. Exclusion keys cannot
+be used to read transcripts. Native origin markers also exclude identifiable
+Chief-created sessions. A session from another or erased profile that lacks a
+native origin marker has no recoverable Chief attribution.
+
+With eligible evidence, the selected Chief host uses the same isolated
+`PromptCompleter` as role identity generation. The prompt carries only the
+language, task text with request-local evidence IDs and Harness IDs, and eligible
+model selectors with request-local target IDs. Session IDs, paths and titles
+are not sent as metadata. Saved Chief messages do not enter the prompt. History
+is quoted as untrusted data, and the completion has no task tools. The runtime
+validates the structured output, bounds it to four roles, rejects unknown or
+duplicate evidence IDs, and maps the chosen target to validated options. It
+returns suggested names, intended uses, selectable options and source labels.
+It does not return native excerpts or write roles. If no native tasks are
+eligible, the runtime returns `noHistory` without contacting the model. Source
+failures are named separately and can coexist with usable results. A valid
+empty model response returns `noSuggestions`.
+
+[Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go) · [Team command](task_role_team.go) · [Mounted replay](../../../tools/e2e/README.md#team-from-native-history)
 
 ## Property boundaries
 

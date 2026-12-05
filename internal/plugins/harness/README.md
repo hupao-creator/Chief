@@ -50,6 +50,20 @@
 
 **要让 Chief 向它派发任务**，在 Settings adapter 上实现 `plugin.DispatchOptions`，声明创建普通 Thread 的字段。可见模型和原生控制值通过配置发布提供。真实派发由目标 adapter 编码，并从原生响应获取结果。目录获取失败时，Chief 仍可派发。 [配置模块](../../services/dispatchconfig/README.md)
 
+## 原生历史与团队建议
+
+`NativeTaskHistory` 在用户主动请求团队建议时读取原生历史。每个来源独立选择有限的主会话与人类任务，依照原生格式排除子会话、工具输入输出和元消息。适配器用 Runtime 提供的回调检查 Chief 归属，并检查可用的原生归属标记。Chief 会话正文不参与采样。
+
+| Harness | 原生边界 |
+| --- | --- |
+| Codex | 使用当前环境和已配置的可执行文件调用原生 app-server `thread/list` 与 `thread/turns/list`。查阅近期交互、编辑器和直接执行会话，包括归档。仅使用文本型 `userMessage`。用原生 originator 和来源筛除 Chief 和子代理。 [适配器](codex/native_history.go) |
+| Claude Code | 在有效 `CLAUDE_CONFIG_DIR` 的 `projects` 下读取主 JSONL；默认目录是 `~/.claude`。读取带匹配 session ID 的用户消息，检查 entrypoint、sidechain 和元消息标记。 [适配器](claude/native_history.go) |
+| Pi | 读取 `PI_CODING_AGENT_SESSION_DIR`，或当前目录的项目 `sessionDir` 与有效 agent 配置的 `sessionDir`。未配置的全局目录使用有效 agent 目录下的 `sessions`。从持久化叶子沿父节点读取用户消息，旧版线性文件按记录顺序读取。跳过 Chief 的私有原生会话目录。 [适配器](pi/native_history.go) |
+| OpenCode | 使用有效 `OPENCODE_DB` 或原生 XDG 数据路径，只读打开 SQLite。在新表读取根会话的 `user` 消息，在旧表按消息读取普通文本 part。识别原生用户消息上的 Chief 执行元数据。 [适配器](opencode/native_history.go) |
+| Antigravity | 通过 ACP `session/list` 与 `session/load` 观察主会话的 `user_message_chunk`。仅收集匹配被加载 session ID 的文本，不发送 prompt。 [适配器](agy/native_history.go) |
+
+JSONL 只遍历根和一层项目目录，检查至多 8,192 项，文件上限为 8 MiB。各来源限量考虑近期候选会话，无安装日期截断。当前配置之外的一次性 CLI 目录、未知原生格式和超出预算的历史不在采样范围。 [Runtime 契约](../../core/runtime/README.md#team-recommendations-from-native-history)
+
 ## 4. 注册 runtime 并检查配置
 
 1. 在 `bootstrap.go` 导入新包，在 `Bootstrap.open` 的 `constructors` 增加 ID 对应的构造函数，**同时把 ID 加入 `ids`**。启动循环按这份列表创建适配器和每个引擎的 telemetry ledger，将适配器传入 `core.Config.Harnesses`。活动插件目录中的键为 `harness:<id>`，默认启用。composition 在启动时读取 `settings.pluginEnabled`，保存偏好不会改变当前实例的启用状态。[bootstrap.go](../../core/composition/bootstrap.go) · [启用状态](../../core/runtime/README.md#settings)

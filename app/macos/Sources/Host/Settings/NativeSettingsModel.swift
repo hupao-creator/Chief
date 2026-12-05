@@ -85,6 +85,7 @@ public final class NativeSettingsModel {
     }
     let roleCreation = TaskRoleCreation()
     let generateRoleIdentity: (JSONValue) async throws -> JSONValue
+    let recommendTeam: (JSONValue) async throws -> JSONValue
     let loadDispatchOptions: () async throws -> JSONValue
     private(set) var dispatchPresentationVersions: JSONValue = .object([:])
     public let draft: NativeSettingsDraft
@@ -116,10 +117,12 @@ public final class NativeSettingsModel {
                 loadInstallations: @escaping () async throws -> JSONValue,
                 loadInstallation: ((String) async throws -> JSONValue)? = nil,
                 generateRoleIdentity: @escaping (JSONValue) async throws -> JSONValue = { _ in throw PluginContractError("Chief role generation unavailable") },
+                recommendTeam: @escaping (JSONValue) async throws -> JSONValue = { _ in throw PluginContractError("Chief team generation unavailable") },
                 loadDispatchOptions: @escaping () async throws -> JSONValue = { .object([:]) }) {
         draft = NativeSettingsDraft(settings: settings, revision: revision, save: save)
         self.loadInstallations = loadInstallations
         self.generateRoleIdentity = generateRoleIdentity
+        self.recommendTeam = recommendTeam
         self.loadDispatchOptions = loadDispatchOptions
         self.loadInstallation = loadInstallation
     }
