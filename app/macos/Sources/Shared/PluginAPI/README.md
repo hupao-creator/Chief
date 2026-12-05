@@ -11,9 +11,7 @@ for that plugin's lifetime.
 Harness plugins can expose an adaptive native `themeColor`. The built-in
 plugins share that accent between their card presentation and the Settings
 dispatch paths drawn for their targets. An omitted color uses the host's
-local Settings accent. The thread reader receives the registered plugin’s adaptive
-`executionSummaryColor`, which defaults to `themeColor`. Claude supplies a deeper
-terracotta on light reading surfaces. Antigravity supplies a teal from its logo.
+local Settings accent.
 
 Overview cards receive only a responder for already-pending permission/question
 interactions and a callback to open the reading page. They do not receive

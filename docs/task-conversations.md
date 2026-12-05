@@ -8,7 +8,7 @@ During a live run, the reader keeps new replies in view while you're at the bott
 
 In a table, the shaded row across the top labels the columns. Scroll down the conversation to read more rows. Scroll sideways over a wide table to see the columns beyond the edge of the page.
 
-Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available. While the agent is thinking or using a tool, a highlight in its color moves across the latest work summary. The highlight stops when the agent starts its next reply or the run ends.
+Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available. While the agent is thinking or using a tool, a highlight moves from left to right across the latest work summary. It appears dark in a light reader and light in a dark reader. The highlight stops when the agent starts its next reply or the run ends.
 
 A Codex task continues normally when a command returns binary data. You can follow the agent’s next step in the same conversation.
 

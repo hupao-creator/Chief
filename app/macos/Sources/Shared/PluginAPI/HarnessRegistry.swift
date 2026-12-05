@@ -100,7 +100,6 @@ public final class AnyHarnessPlugin {
     public private(set) lazy var logoSource = loadLogoSource()
     public let executionCatalogIndependentOfProfile: Bool
     public let themeColor: Color?
-    public let executionSummaryColor: Color?
     public private(set) lazy var translations = loadTranslations()
     private let loadLogoSource: () -> String
     private let loadTranslations: () -> HarnessTranslationCatalog
@@ -120,13 +119,9 @@ public final class AnyHarnessPlugin {
         loadLogoSource = { plugin.logoSource }
         loadTranslations = { plugin.translations }
         themeColor = plugin.themeColor
-        executionSummaryColor = plugin.executionSummaryColor
         logoBody = { size in AnyView(plugin.logo(size: size)) }
         let cache = HarnessProjectionCache(plugin)
-        threadBody = { [executionSummaryColor] input, actions, context in
-            AnyView(plugin.threadView(input: input, actions: actions, context: context)
-                .environment(\.threadExecutionSweepColor, executionSummaryColor))
-        }
+        threadBody = { input, actions, context in AnyView(plugin.threadView(input: input, actions: actions, context: context)) }
         overview = { input, columns in try cache.project(input, columns: columns) }
         moku = { try plugin.projectMokuDock(input: $0) }
         preview = { try plugin.executionPreview(thread: $0, executionID: $1) }
