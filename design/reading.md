@@ -90,10 +90,15 @@ previews the adjacent readable execution in contents order. Older runs enter
 from the top and newer runs from the bottom. A gentle pull can start after
 250 ms at rest. A brisk outward pull can start during rebound, with the preview
 hidden until the new contact establishes its direction and travel. The full-width glass strip covers
-the current page, including Close at the top. It shows the target title, emoji
+the current page, including Close at the top. The strip and the fixed aperture
+both use the Agent panel's 22pt continuous corners, including while a strip is
+partially visible or withdrawing. It shows the target title, emoji
 and a progress ring. A checkmark and haptic cue mark the release threshold.
 Release opens one run through contents navigation and starts
-at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
+at its heading. During the turn, the outgoing and incoming pages carry their
+own rounded paper and border through the fixed main-panel aperture. Their
+document viewports retain their scroll insets, and Close, the history rail and
+the Execution Sidecard stay in place. Scrolling, cancellation, horizontal gestures, unphased wheels
 and momentum alone preserve the selection. Short pages support either available
 direction. Report uses the same gesture within its selected related execution,
 and can continue into the [related list](#report-and-execution-sidecards) at either end of a Thread.

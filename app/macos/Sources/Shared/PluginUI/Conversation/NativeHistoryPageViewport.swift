@@ -3,6 +3,15 @@ import ChiefCore
 import QuartzCore
 import SwiftUI
 
+struct NativeAgentHistoryViewportInsets: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled { content.nativeThreadReadingViewport() }
+        else { content }
+    }
+}
+
 struct HistoryPageTravel: Equatable {
     let generation: Int
     let closing: Bool
@@ -71,16 +80,23 @@ private struct HistoryPageHosts<Current: View, History: View>: NSViewRepresentab
 
     func makeNSView(context: Context) -> HistoryPageHostView { HistoryPageHostView() }
     func updateNSView(_ view: HistoryPageHostView, context: Context) {
-        view.current.show(AnyView(current.environment(\.self, context.environment)))
+        var environment = context.environment
+        let paper = environment.nativeAgentReadingPaper
+        environment.nativeAgentReadingPaper = nil
+        // Keep the full panel on each carrier and the scroll insets inside
+        // it, so the document travels with its border at the settled width.
+        let insets = NativeAgentHistoryViewportInsets(enabled: paper != nil)
+        view.current.show(AnyView(current.modifier(insets).environment(\.self, environment)))
         // SwiftUI may deliver the new identity before its onChange has retired
         // the old navigation command. Keep the old mounted page until admission.
         if acceptsHistory {
-            view.history.show(open ? identity : nil, document: document, content: history, environment: context.environment,
+            view.history.show(open ? identity : nil, document: document, content: history.modifier(insets), environment: environment,
                               replacement: replacement, onCompletion: onReplacement,
                               onMargin: onHistoryMargin, onStatus: onHistoryStatus)
         }
         view.configure(progress: progress, direction: direction, stationaryParent: stationaryParent,
-                       open: open, travel: travel, onCompletion: onCompletion)
+                       open: open, travel: travel, paper: paper,
+                       onCompletion: onCompletion)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: HistoryPageHostView, context: Context) -> CGSize? {
         proposal.replacingUnspecifiedDimensions()
@@ -111,6 +127,12 @@ class HistoryPageSeat: NSView {
     required init?(coder: NSCoder) { nil }
     func show(_ content: AnyView) { page.content = content }
     override func layout() { super.layout(); host.frame = bounds }
+
+    func paint(_ paper: NativeAgentReadingPaper, moving: Bool) {
+        guard let layer else { return }
+        NativeAgentReadingPaper.shape(layer)
+        paper.paint(layer, visible: moving)
+    }
 }
 
 private final class HistoryPageHostView: NSView {
@@ -122,6 +144,7 @@ private final class HistoryPageHostView: NSView {
     private var open = false
     private var travel: HistoryPageTravel?
     private var submitted: HistoryPageTravel?
+    private var paper: NativeAgentReadingPaper?
     private var onCompletion: ((HistoryPageTravel) -> Void)?
     private let animationKey = "history.page.travel"
 
@@ -136,13 +159,18 @@ private final class HistoryPageHostView: NSView {
     required init?(coder: NSCoder) { nil }
 
     func configure(progress: CGFloat, direction: CGFloat, stationaryParent: Bool,
-                   open: Bool, travel: HistoryPageTravel?, onCompletion: @escaping (HistoryPageTravel) -> Void) {
+                   open: Bool, travel: HistoryPageTravel?, paper: NativeAgentReadingPaper?,
+                   onCompletion: @escaping (HistoryPageTravel) -> Void) {
         self.progress = progress
         self.direction = direction
         self.stationaryParent = stationaryParent
         self.open = open
         self.travel = travel
         self.onCompletion = onCompletion
+        if self.paper !== paper {
+            self.paper?.setMoving(false, for: self)
+            self.paper = paper
+        }
         positionPages()
     }
 
@@ -153,6 +181,12 @@ private final class HistoryPageHostView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        if let paper {
+            let moving = window != nil && !bounds.isEmpty && (travel != nil || history.replacing)
+            paper.setMoving(moving, for: self)
+            current.paint(paper, moving: moving)
+            history.paint(paper, moving: moving)
+        }
         for seat in [current, history] where seat.frame.size != bounds.size {
             seat.frame.size = bounds.size
         }
@@ -171,7 +205,7 @@ private final class HistoryPageHostView: NSView {
         }
         guard travel != submitted, window != nil, bounds.width > 0, bounds.height > 0 else { return }
         // Reversal samples a single edge for both pages, even if AppKit has
-        // already adopted their target frames. This keeps their seam closed.
+        // already adopted their target frames. Their bounds remain adjacent.
         let startY = submitted != nil
             ? (historyLayer.presentation() ?? historyLayer).affineTransform().ty
             : distance * (1 - progress)
@@ -211,6 +245,7 @@ private final class HistoryPageHostView: NSView {
         travel = nil
         submitted = nil
         onCompletion = nil
+        paper?.setMoving(false, for: self)
         history.retire()
         current.layer?.removeAnimation(forKey: animationKey)
         history.layer?.removeAnimation(forKey: animationKey)

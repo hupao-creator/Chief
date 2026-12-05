@@ -190,7 +190,8 @@ presentation layers, and generation-fenced completion cannot admit or close a
 replacement route. Resize, cancellation and inactive scenes
 settle through the reading stack's existing ownership. Conversation history opens and returns on native carriers.
 When one historical execution replaces another, the [replacement viewport](Conversation/NativeHistoryReplacementViewport.swift)
-retains both documents and slides them vertically on separate layers. A reversal
+retains both documents and slides them vertically on separate layers. A new
+carrier draws when its native travel is submitted. A reversal
 starts at their displayed positions. Only the destination can report readiness
 or receive input on arrival. Horizontal
 non-panel navigation samples its shared progress on display callbacks. Returning refreshes the retained Overview
@@ -338,6 +339,10 @@ tall at full extension. It shares the Thread heading’s fixed 44-point emoji
 and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
 a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
 paints the strip over the document and Close button.
+In the Agent main panel the strip and its fixed aperture use the same 22-point
+continuous corners as the reader shell. The aperture preserves the panel's
+outline during partial pulls and retraction. The moving strip clips its title ink
+inside its shape and draws the glass rim outside that content clip.
 The strip follows each claimed outward delta directly. On release, Core Animation carries the mounted strip past its edge over 160 ms. A new pull immediately takes over at its own measured distance.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
@@ -672,8 +677,12 @@ unavailable history documents. Thread history
 switches vertically according to TOC order:
 earlier targets enter from above, later targets from below, including history-to-history
 replacement and return to the current document. Both pages travel one viewport
-height with the same curve, meeting edge to edge on one plane; this vertical
-path has no dimming, blur, rounded page corners or shadow. The retained current
+height with the same curve, with adjacent bounds on one plane and no dimming,
+blur or shadow. In the Agent main panel, both carriers draw their own 22-point
+rounded paper and border during travel. The fixed shell supplies the clipping
+aperture, and resumes painting the paper and border at rest. The scroll insets
+travel inside each carrier. Close, the history rail and the neighboring Sidecard
+stay in place. The retained current
 document keeps its enabled layout during travel and return preparation, so its
 native scrollbar gutter cannot disappear and recenter the column. Only after it
 is offscreen does its keyboard input gate disable it; hit testing and accessibility

@@ -1124,7 +1124,7 @@ window, record the page boundary and a running summary's text sweep while
 briefly holding its main thread after the animation starts. Collect the
 window's ScreenCaptureKit frames on a separate queue. Use complete frames
 whose display and delivery timestamps both fall inside the hold. Check that
-the pages meet throughout, that the band moves within the glyphs, and that
+the page bounds stay adjacent throughout, that the band moves within the glyphs, and that
 withdrawing reading admission restores static text.
 
 To check the [Agent reader's history marks](../../app/macos/Sources/Shared/PluginUI/README.md#reading-panel-presentation),
@@ -1156,6 +1156,14 @@ The Agent scenario starts a vertical pull inside a Markdown table at the end of 
 captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.
 The Agent replay also captures both edges at 480 points wide with a long title before and after arming.
+In a two-column Agent window with the Execution sidecard open, sample partial
+pull, armed, reversed and released frames at each edge. The preview keeps the
+same outer corners as the settled main panel, and its exposed glass rim follows
+the strip. Sample the released turn with both pages visible, including a turn
+between historical runs. Check that the destination starts from its edge and
+that both rounded page outlines move through the fixed main viewport.
+Check the sidecard frame and content throughout
+the gesture, then confirm ordinary vertical scrolling in the destination.
 The Super Thread replay opens a related card and pages backward and forward within
 its Thread in single-card and multi-card reports. Consecutive round trips in the
 single-card report check that each outgoing reader keeps its original reading
