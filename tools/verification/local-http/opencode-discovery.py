@@ -80,11 +80,7 @@ def exercise_session(client, profile):
     settings = state["settings"]
     settings["moku"]["hostHarnessPreference"] = "opencode"
     settings["moku"]["executionHarnesses"]["opencode"] = profile
-    settings["moku"]["routingPreset"] = "custom"
     sentence = "The local replay reached the ordinary session."
-    settings["moku"]["routingGuidance"] = (
-        "When asked for the workspace verification sentence, use the talk tool. "
-        f"Use this exact English sentence once: {sentence}")
     for entry in settings["pluginSettings"]:
         if entry["id"] == "report.settings":
             entry["value"]["enabled"] = False
@@ -93,7 +89,7 @@ def exercise_session(client, profile):
     if saved["status"] != "saved":
         raise ValueError("Could not select the replay's ordinary OpenCode session")
     client.invoke("control", "moku:submit", {"input": {"parts": [{"kind": "text", "text":
-                  "Give me the workspace verification sentence."}]}})
+                  f"Use the talk tool to say this exact English sentence once: {sentence}"}]}})
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         value = client.invoke("control", "state:load")

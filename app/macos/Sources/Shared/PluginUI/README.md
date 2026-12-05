@@ -1000,7 +1000,7 @@ requests retain priority, and restoration does not request focus. The Host
 retains a text-associated initial selection for full Dock editor remounts.
 No mounted UI/IME correctness replay is configured in this source tree.
 
-`NativeComposerTextInput` and the Custom task orchestration editor opt into the
+`NativeComposerTextInput` uses the
 shared [NativeCaretTextView](Composer/NativeComposerCaret.swift) insertion effect. It uses a
 rounded caret, sized to 25/24 of the text size plus one point, with its center
 one point below AppKit's actual `drawInsertionPoint` rectangle. The top edge
@@ -1266,11 +1266,7 @@ value changes independently of the presentation state.
 Harness model rows accept an optional `nativeSettingsModelLabel` from the host.
 The Chief Agent settings tab supplies its localized model title.
 
-Hosts can supply `nativeSettingsBeforeAdvanced` for one host-owned region between
-basic fields and the disclosure; Pi snapshots use the same wrapper without an
-empty disclosure. The slot clears itself for descendants to avoid recursive
-insertion. Moku supplies its model routing preferences and keeps their interaction
-scope independent of the Harness. `nativeSettingsRowVerticalPadding` allows its
+`nativeSettingsRowVerticalPadding` allows its
 12pt row rhythm independently of other Settings pages. Package clients can use
 `nativeSettingsLocalAgentDetail` to opt into compact row metrics.
 Provider labels and the disclosure title use the existing Chinese/English
@@ -1738,8 +1734,7 @@ visit. The Report's Back button lives outside this carrier.
 Browser/list admission; accepted continuations are visit-local and independent of
 the authored reference list. The window supplies one presentation per route.
 
-`NativeSettingsChoiceButton` shares the existing interactive capsule appearance
-between role modes and model routing presets: full capsule hit shape, selected
+`NativeSettingsChoiceButton` presents role modes with a full capsule hit shape, selected
 checkmark, native button keyboard behavior and accessibility selection. The
 Settings panel's opaque background is independent of these small glass controls. Harness advanced options retain their native disclosure and expand the label’s
 hit shape over trailing row space with a 32-point minimum height. Expansion stays

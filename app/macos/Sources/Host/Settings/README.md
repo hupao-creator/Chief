@@ -21,7 +21,7 @@ selection, Undo, label activation and the draft close/save gate.
 | Settings surface | Native interactions |
 | --- | --- |
 | General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
-| Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
+| Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields |
 | Task Orchestration | Role gallery, staged agent/model/scenario editor and identity generation |
 | Tag and Super Thread | Inherited and independent choices, Super Thread pause, Harness seats, native execution fields and live capability animations |
 
@@ -104,7 +104,7 @@ Harness catalog, default and dependent-choice mapping remain at their callers.
 Embedded Thread editors retain their capsule/popover presentation.
 
 Mounted semantic controls invoke production callbacks. The [Settings e2e
-contract](#e2e-contract) covers its selected preset/save/reopen journey.
+contract](#e2e-contract) covers its execution profile save/reopen journey.
 
 [NativeSettingsNavigation](NativeSettingsNavigation.swift) shares section selection
 and the close gate between page controls and [semantic workspace actions](../Interaction/README.md).
@@ -210,7 +210,7 @@ existing persistence behavior.
 
 Close, Escape, backdrop and semantic navigation accept the three roles in one
 settings snapshot. Quit also accepts and awaits that snapshot before teardown.
-Invalid guidance, active IME composition or incomplete active model choices block
+Invalid task roles, active IME composition or incomplete active model choices block
 closing and keep the editor available. Plugin-local incomplete profiles and Claude
 custom text live in a visit-owned, scope-keyed editor draft across tab, Harness and
 mode changes; inactive/off configurations do not block closing. Complete dependent
@@ -228,12 +228,7 @@ overwriting them; inherited Tag/Report previews follow the Moku draft while thei
 catalog reads continue to use saved resource identities.
 
 Returning a local draft to its saved value adopts any newer streamed settings
-without issuing a redundant write. Persisted routing guidance is normalized,
-while the nonempty editor retains its exact text and native Undo ranges after
-save. Equivalent saved text still adopts unrelated streamed settings without
-an unnecessary write. Later typing and an enabled empty routing editor remain
-intact when unrelated fields save. Saving a change from nonempty guidance to
-empty text still stores null and closes the editor.
+without issuing a redundant write.
 
 Claude uses the shared Settings group, defaults toggle, model/effort/permission
 selects and CLI status. Its model menu retains a custom-identifier choice for
@@ -306,8 +301,7 @@ The shared Harness editor also shows native progress during initial acquisition.
 execution-snapshot failures do not also claim that the profile is merely unpinned. Harness-owned refresh/status controls remain responsible for their catalog states.
 
 The page's shared text-editing scope aggregates composition by editor owner.
-Both Moku and contributed application textareas report native marked-text
-lifecycle directly, including when their window is not the key window. Ending
+Single-line fields report marked text through the page’s native text-field observer. Ending
 or unmounting one editor releases only that editor's composition; unrelated
 text-field notifications cannot clear another editor's close/save gate.
 
@@ -322,50 +316,14 @@ During [first-run setup](../Onboarding/README.md), a stale draft can reconcile
 automatically when applying the local and remote changes in either order gives
 the same settings. Overlapping edits use the ordinary conflict controls.
 
-Moku displays its concrete saved execution profile. Background editors select inherited Moku configuration or an independent snapshot; switching back to inheritance retains the independent choice for later reuse. Moku, Super Thread Agent and Tag Agent use their built-in system instructions; settings do not expose full system-prompt replacement. Chief's “Task Orchestration Preferences” (任务编排偏好) offers Economy, Balanced,
-Performance and Custom separate capsule buttons after its basic execution fields
-and before Advanced options, including the complete Custom guidance editor.
-The production Settings entry uses `.compact, showsRoutingGuidance: true` for
-its map. Routing insertion and the compact row rhythm follow that explicit
-routing opt-in as well as the full Settings presentation. The visible execution
-field order is model, reasoning effort, Task Orchestration Preferences, then Advanced
-options. The compact onboarding map leaves routing guidance disabled.
-Moku rows use 12pt vertical padding instead of the default 15pt; label hierarchy,
-advanced disclosure padding and description spacing retain their existing metrics.
-The Custom editor places a transparent multiline AppKit viewport over a
-16-point rounded Regular Liquid Glass backdrop. The backdrop uses the panel’s
-appearance and uses an opaque, outlined background with Reduce Transparency. The
-editor shares [Chief's animated insertion point](../../Shared/PluginUI/README.md#cards-composer-and-forms),
-using the adaptive label color for its core. The text viewport uses symmetric
-16-point horizontal and 12-point vertical text insets. The empty editor's hint
-uses the same text origin, paragraph metrics and wrapping as typed text,
-aligning with the first insertion position. The hint stays outside the editable
-value. The insertion point indicates focus without an accent outline. Validation
-uses a danger outline. AppKit owns selection, Undo, IME and accessibility. See the
-[native editor replay](../../../../../tools/e2e/README.md#custom-task-orchestration-editor).
-The preset buttons reuse the role-mode choice style, show a checkmark on the selected item and
-wrap into fewer columns as the window narrows. Each capsule includes an info
-icon and exposes its own localized explanation as a native tooltip and
-accessibility hint. The whole capsule, including the icon, selects the preset.
-The preset explanations use cost-effective and frontier model categories. Runtime
-owns concrete model names and routing guidance. The saved
-`moku.routingPreset` activates general routing guidance on the next Moku
-execution. Custom restores the separately retained `moku.routingGuidance`
-text editor and is saved explicitly, including when empty. With no saved preset,
-nonblank manual guidance opens as Custom; otherwise Balanced is selected.
-Opening Settings does not write or replace an existing preference. Selecting a preset and
-switching interface language never replaces that text. Tabs use discrete
-draft semantics, retain keyboard/accessibility selection, and localize through
-`DesktopLocale` in Chinese and English. Custom text keeps its existing validation,
-composition and close-flush behavior. Runtime injects routing priorities without fixed model mappings or candidate
-groups; native creation admission still owns availability. See
-[model routing policy](../../../../../internal/services/moku/README.md#model-routing-preferences).
+Moku displays its concrete saved execution profile. Background editors select inherited Moku configuration or an independent snapshot; switching back to inheritance retains the independent choice for later reuse. Moku, Super Thread Agent and Tag Agent use their built-in system instructions; settings do not expose full system-prompt replacement.
+The Chief Agent page presents the execution profile and Advanced options. Its rows use 12pt vertical padding. Chief uses the [built-in routing policy](../../../../../internal/services/moku/README.md#model-routing-preferences).
 A running execution/batch retains its admitted profile. Plugin availability still limits application sections and the Moku Harness roster;
 Settings does not expose plugin enablement or service-restart instructions.
 
 The [landing setup demo](../../../../../demos/landing-setup/README.md) mounts the
 same Moku coordination map with an in-memory settings model. Its `.compact`
-presentation omits map labels and Task Orchestration Preferences. Settings also uses this map presentation and shows the four preference choices directly. Both presentations
+presentation omits map labels. Both presentations
 use the circular vector avatar with the same selection, handoff
 and target feedback; the Settings page retains its native execution editors and saved values.
 
@@ -373,7 +331,7 @@ Changing the coordinating Harness is rejected through the existing save-error
 path while Moku or any ordinary Agent Thread is busy, including pending input
 and waiting interactions. Other settings remain editable. Switching saves the previous conversation as read-only history.
 
-The [Settings e2e contract](#e2e-contract) exercises a mounted preset save,
+The [Settings e2e contract](#e2e-contract) exercises a mounted Codex effort selection,
 close and reopen against the real Runtime. It does not certify four-Harness cold
 capacity, arbitrary resource discovery or every Settings/IME combination. The
 [Settings demo](../../../../../demos/settings-navigation/README.md) uses fixtures
@@ -407,7 +365,7 @@ visit plays once and retains its completed composition. Leaving the tab unmounts
 and cancels its animation; inactive/hidden windows settle an interrupted playback
 to the final frame without replaying on activation. Tag pauses SpriteKit after
 rendering its final frame. Settings has no onboarding progress
-or admission steps. Onboarding alone omits Task Orchestration Preferences. `draft.flush()`
+or admission steps. `draft.flush()`
 awaits accepted writes and rejects incomplete/composing/failed edits before a
 step can finish. `flushForQuit()` retains its retired-draft semantics.
 Harness editors report acquisition and incomplete local model choices through
@@ -464,21 +422,8 @@ separate verification boundaries.
 
 ## E2E contract
 
-[`E2E-SETTINGS-001`](../../../../../tools/e2e/README.md) operates the actual
-`moku.routingPreset.economy|balanced|performance|custom` mounted action controls.
-The fresh connected profile uses real Runtime and Codex discovery. From Overview,
-the runner opens Settings, verifies that Chief Agent is selected, opens General after the two role tabs,
-checks the three defaults and the effective AppKit appearance after selecting Dark, Light and Follow System,
-then returns to Chief Agent and activates an unselected Economy or Performance
-capsule using its observed handle, and observes its selected value after refresh.
-It closes through the normal save gate, checks the exact saved preset through
-public `state:load`, then reopens on Chief Agent and observes the same selection. The `settings-general.json` and
-`settings-before/edited/persisted/reopened.json` artifacts and UI/API transcripts
-retain the criterion inputs.
+[`E2E-SETTINGS-001`](../../../../../tools/e2e/README.md) opens Chief Agent and checks the default section order and General preferences. The replay changes the theme, returns to Chief Agent, checks that the retired controls are absent, and selects a different Codex reasoning effort. It closes Settings, checks the saved effort through public Runtime state, and reopens the form on a legacy Custom profile to check the effort and the absence of routing controls. The `settings-general.json` and `settings-before/edited/persisted/reopened.json` artifacts retain the observations.
 
-The scenario covers one preset's binding, draft, save, transport, persistence
-and reopened display. It does not cover IME, custom text, shortcut/pointer input,
-conflict/error recovery, other preferences or model-selection effectiveness.
 Mounted-control automation invokes the production callback, not a JSON mutation.
 Run receipts establish measured status; a source-level scenario definition or
 successful non-GUI preparation does not establish a desktop pass.

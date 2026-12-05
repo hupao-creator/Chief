@@ -109,7 +109,7 @@ make runtime
 uv run --script tools/e2e/global-voice/live.py --runtime .build/go/chief-runtime --harness codex
 ```
 
-The replay uses a disposable Chief profile and a synthetic microphone. Only the target Chief receives a randomly chosen sentence through its private routing preferences. The recording asks Chief for the sentence. The replay checks WebRTC, a handoff admitted by the selected owner and a successful Talk carrying the exact sentence on its execution. During the replay and a short observation window after each reply, the remote data channel must contain neither a speech append nor the private sentence. The report records whether decoded remote audio was audible. The replay checks the executable’s embedded Go revision against the checkout and records the runtime hash and build dirty status. Use `--rounds 2` to play the identical recording twice on one connection and require two independent receipts and replies. Select `pi`, `claude` or `opencode` to exercise another configured target. For Pi, point `PI_CODING_AGENT_DIR` at its configured agent directory so the temporary home can use the native account. Native account access, available models and provider behavior can change between runs.
+The replay uses a disposable Chief profile and a synthetic microphone. Only the target Chief receives a randomly chosen sentence in a typed conversation turn before the voice session. The recording asks Chief for the sentence. The replay checks WebRTC, a handoff admitted by the selected owner and a successful Talk carrying the exact sentence on its execution. During the replay and a short observation window after each reply, the remote data channel must contain neither a speech append nor the private sentence. The report records whether decoded remote audio was audible. The replay checks the executable’s embedded Go revision against the checkout and records the runtime hash and build dirty status. Use `--rounds 2` to play the identical recording twice on one connection and require two independent receipts and replies. Select `pi`, `claude` or `opencode` to exercise another configured target. For Pi, point `PI_CODING_AGENT_DIR` at its configured agent directory so the temporary home can use the native account. Native account access, available models and provider behavior can change between runs.
 
 For a repeatable destination, use `--harness pi --pi-loopback --rounds 2` or `--harness opencode --opencode-loopback`. Both run the installed harness with an isolated model configuration and a deterministic local HTTP model. The real Codex voice service supplies transcription and may send a brief acknowledgement. The JSON result identifies the model boundary.
 
@@ -398,7 +398,7 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-OVERVIEW-005` | Launch, select filters through mounted controls, relaunch the same isolated profile, fork tasks and classify them. | Three tagged project tasks with distinct tags, one tagged Inbox task and forks with inherited or empty tags. | Checks launch and folder defaults, preference restoration, empty-catalog and unavailable-space fallback, first-assignment selection, batch order, Settings focus and reclassification. |
 | `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu activation, eye placement and the click target require native window observation. |
 | `E2E-READ-001` | Open the prepared Agent from Overview; observe its ready, nonempty mounted turn; deliver an external follow-up; observe its mounted successor; activate the first history entry; Back returns to the successor; Overview closes the reader | Fresh profile, real Codex directory, settled source reply; `creation.json`, scoped content, `ui-initial/current/history/return/overview.json`, `ui-events.jsonl` | Navigation callbacks, content acquisition and mounted turn identity; HTTP follow-up input, not composer submission. Semantic readiness is not proof of exact rendered pixels or text layout |
-| `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
+| `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; check the retired controls are absent and select a different Codex reasoning effort; close through the save gate; read the exact saved effort through public Runtime state; apply a legacy Custom profile and reopen on Chief Agent to check the saved effort and absence of preference controls | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one execution profile; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
 | `E2E-SETTINGS-002` | Add a Codex role through its Harness, model and scenario controls. Hold, cancel and retry generation in the add panel. After a valid response, save and observe the role on an existing Agent Thread card. Change the role’s purpose and thinking setting, verify its portrait and name persist while the card returns to the model label, then remove the role. Inspect both Codex background roles’ advanced settings. | Isolated workspace with a connected native Codex catalog and a deterministic model peer. The scenario records `orchestration-{edited,generation,saved,reopened,card,cleared}.json`, `background-role-controls.json`, mounted controls and public settings revisions. [Scenario](orchestration_settings.py) | Exercises the native desktop, local Harness and persistence. The external peer controls its response. Live provider availability and portrait quality require separate observation. |
 | `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The public catalog must show the generated titles of all fourteen tasks before Tag starts. Library has eight tagged reports and Studio has four. Each report cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
 | `E2E-COMPOSER-001` | Type a follow-up and activate the actual Send button; observe accepted draft clearing and completed output; send a held task, observe Stop in the empty action seat, activate it and observe interruption and an editable empty composer without navigating away | Exclusive desktop, accessible isolated bundle, external operator; `operator-send/stop.json` AX observations, exact persisted prompts, `composer-send-content/oracle/ui.json`, `composer-running/stopped/stop-content/stop-ui.json` | Operator-assisted OS input, not unattended CI; current ordinary Thread text input and cancellation only, not pause/resume, historical forks, IME or uncertain receipt recovery |
@@ -865,34 +865,6 @@ fails the replay. Check that the cards retain their positions, canvas scrolling
 is blocked while Settings is open, and the same canvas responds again on return.
 See the [Settings presentation contract](../../app/macos/Sources/Host/Settings/README.md).
 
-### Custom task orchestration editor
-
-Open **Chief → Task Orchestration Preferences → Custom** in Settings. Verify
-the title and hint in English and Simplified Chinese. In light and dark
-appearance, capture the empty editor before and after focus. The rounded
-glass has the same border in both states. Type the first words of the hint,
-return the insertion point to the start of the line, and compare the first text
-origin, baseline and insertion position with the empty frame. At narrow widths,
-compare the hint and the same text typed into the editor across wrapped lines.
-Delete the text and check that the entire hint returns with the same padding.
-Repeat with Reduce Transparency and check for an opaque editor with a neutral
-outline. Check that an invalid draft shows the danger outline on and off focus.
-Compare same-line typing and Return with Chief's composer. The insertion point
-eases along a line and moves directly to a new line. Select text and move focus
-away to check that the glow clears.
-
-Enter multiline text, replace and undo a selection, and scroll within the field.
-Check that the text and selection share the inset as lines scroll in and out.
-Check that macOS exposes a labeled multiline editor with the current value and
-selection. With a system input method, start composing and cancel or commit the
-marked text. Check that composition uses the native caret and that Escape during
-composition leaves Settings open. Switch presets and return to Custom, then
-close and reopen Settings and compare the exact text with the saved
-`moku.routingGuidance`. Record the revision, appearance, input method, editor
-observations and saved value. The [Settings preview](../../demos/settings-navigation/README.md)
-can check the mounted editor with an in-memory save. Runtime persistence requires
-an isolated connected workspace. `E2E-SETTINGS-001` exercises preset persistence.
-
 ### Chief Talk execution links
 
 In an isolated workspace, send a Talk message with links to two different runs. Click one execution capsule in the compact bar. Check that the reader starts at the cited run’s heading, including when the task has since run again. Close the reader and right-click Chief Bar. Click the other link in the saved message and check its run independently. Repeat from another tag and from a Super Thread whose related card cites a different execution. After a fresh notification hides after 30 seconds, follow the link from conversation history again. An invalid URL stays readable. A deleted Thread shows an unavailable notice. A missing run in an existing Thread opens the unavailable historical page.
@@ -1206,7 +1178,7 @@ Expectations follow these current production contracts, not removed replays:
   `ThreadDetailTurn.swift` and `ThreadHistorySidebar.swift` own the observed
   route, execution, row and control identities.
 - [Settings](../../app/macos/Sources/Host/Settings/README.md#e2e-contract):
-  `NativeModelRoutingPreferences.swift` registers four preset actions;
+  `NativeMokuSettings.swift` mounts the coordinating Harness editor;
   `NativeSettingsDraft.swift` and `NativeSettingsNavigation.swift` own save/close.
 
 ## Build and run

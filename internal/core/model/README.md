@@ -82,13 +82,7 @@ the flag supply classification evidence through their current tags.
 task filters and Report projection. Public records keep the original member
 names and their decorations. [Semantic tag names and decoration](../../services/taglabel/README.md)
 
-`MokuSettings.routingPreset` optionally selects `economy`, `balanced`,
-`performance` or `custom`; explicit Custom is retained even with empty guidance.
-Omission preserves existing manual guidance; without manual text the balanced
-base policy applies.
-`routingGuidance` retains the user's manual text independently while a preset is
-active. Runtime validates preset IDs and captures changes at the next Moku
-execution admission, alongside the existing configuration fields.
+`MokuSettings.routingPreset` and `routingGuidance` retain older clients’ settings for compatibility. The coordinator uses the same built-in instructions for every profile.
 
 `MokuSettings.taskRoles` holds ordered, reusable task assignments. A role
 has a stable `id`, a `whenToUse` description for Moku, a `harnessId` and

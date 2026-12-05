@@ -121,7 +121,7 @@ func parseSettingsShell(value any) (model.Settings, error) {
 		return result, err
 	}
 	// Accept modelAllowlists from older full-settings clients and discard it.
-	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset", "modelAllowlists", "taskRoles"}, []string{"hostHarnessPreference", "targetHarnessIds", "routingGuidance"})
+	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset", "modelAllowlists", "taskRoles"}, []string{"hostHarnessPreference", "targetHarnessIds"})
 	if err != nil {
 		return result, err
 	}

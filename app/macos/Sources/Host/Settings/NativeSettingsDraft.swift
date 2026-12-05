@@ -31,7 +31,7 @@ public final class NativeSettingsDraft {
         didSet {
             guard !retired else { timer?.cancel(); timer = nil; return }
             if !runtimeAvailable { timer?.cancel(); timer = nil }
-            else if !failed && Self.comparableValue(value) != saved { submit() }
+            else if !failed && value != saved { submit() }
         }
     }
     public var composing = false {
@@ -62,7 +62,7 @@ public final class NativeSettingsDraft {
         guard revision >= latest.1 else { return }
         latest = (settings, revision)
         guard running == nil, !failed, revision >= self.revision else { return }
-        if Self.comparableValue(value) == saved {
+        if value == saved {
             adopt(settings: settings, revision: revision)
         } else if revision > self.revision, isProfileInitialization(settings) {
             _ = mergeUncontestedChanges((settings, revision))
@@ -85,15 +85,7 @@ public final class NativeSettingsDraft {
         if !retainingEditors { editorDrafts.reset() }
     }
 
-    public func validationError(_ field: String, locale: DesktopLocale) -> String? {
-        let length = settingsTrimCodeUnits(value["moku"]?[field]).count
-        guard length > 12_000 else { return nil }
-        return locale.text("自定义任务编排偏好最多 12000 个字符（UTF-16 计数），当前 \(length) 个。",
-                           "Custom task orchestration preferences can use up to 12,000 UTF-16 code units. Current length is \(length).")
-    }
-
     public var firstInvalidField: String? {
-        if validationError("routingGuidance", locale: .chinese) != nil { return "routingGuidance" }
         let roles = value["moku"]?["taskRoles"]?.arrayValue ?? []
         if let role = roles.first(where: { taskRoleIssue($0, locale: .english) != nil }),
            let id = role["id"]?.stringValue { return "role." + id }
@@ -147,8 +139,7 @@ public final class NativeSettingsDraft {
         if let pending = running, !(await pending.value) {
             throw RuntimeError("SETTINGS_UNSAVED", error ?? "Settings could not be saved.")
         }
-        let intended = settingsReplacing(value, path: ["moku", "routingGuidance"], value: Self.normalizedText(value["moku"]?["routingGuidance"]))
-        guard !failed, ready == saved, intended == saved else {
+        guard !failed, ready == saved, value == saved else {
             throw RuntimeError("SETTINGS_UNSAVED", error ?? "Settings have unsaved changes.")
         }
     }
@@ -217,18 +208,15 @@ public final class NativeSettingsDraft {
     private func submit() {
         timer?.cancel(); timer = nil
         guard !retired, !composing else { return }
-        var next = committableValue
-        next = settingsReplacing(next, path: ["moku", "routingGuidance"], value: deferredBase != nil || firstInvalidField == nil
-            ? Self.normalizedText(next["moku"]?["routingGuidance"]) : ready["moku"]?["routingGuidance"])
-        ready = next
+        ready = committableValue
         guard runtimeAvailable else { if ready != saved { status = .pending }; return }
         guard running == nil, conflict == nil else { return }
         if ready == saved {
             failed = false; error = nil; status = .saved
-            if Self.comparableValue(value) == saved, latest.1 > revision {
+            if value == saved, latest.1 > revision {
                 adopt(settings: latest.0, revision: latest.1)
             }
-            if deferredBase != nil, Self.comparableValue(value) != saved { status = .pending }
+            if deferredBase != nil, value != saved { status = .pending }
             dismissReport(); return
         }
         status = .saving; failed = false; error = nil
@@ -244,7 +232,6 @@ public final class NativeSettingsDraft {
                 guard !self.retired else { return false }
                 guard self.runtimeAvailable else { self.status = .pending; return false }
                 let snapshot = self.ready
-                let submittedRouting = self.value["moku"]?["routingGuidance"]
                 let trace = DevDiagnostics.makeTrace()
                 DevDiagnostics.event("settings.save", "submitting", trace: trace)
                 do {
@@ -263,18 +250,7 @@ public final class NativeSettingsDraft {
                         self.status = .error; return false
                     case let .saved(settings, revision):
                         DevDiagnostics.event("settings.save", "accepted", trace: trace)
-                        // Keep the exact editable text after a normalized save:
-                        // changing its UTF-16 ranges invalidates native Undo.
-                        // Explicitly clearing saved guidance still closes it.
-                        var current = self.value
-                        if self.firstInvalidField == nil,
-                           snapshot["moku"]?["routingGuidance"] != self.saved["moku"]?["routingGuidance"],
-                           current["moku"]?["routingGuidance"] == submittedRouting,
-                           Self.normalizedText(submittedRouting) == .null,
-                           snapshot["moku"]?["routingGuidance"] == .null {
-                            current = settingsReplacing(current, path: ["moku", "routingGuidance"], value: .null)
-                        }
-                        self.value = Self.rebase(base: snapshot, draft: current, latest: settings)
+                        self.value = Self.rebase(base: snapshot, draft: self.value, latest: settings)
                         self.ready = Self.rebase(base: snapshot, draft: self.ready, latest: settings)
                         if let base = self.deferredBase {
                             self.deferredBase = Self.rebase(base: snapshot, draft: base, latest: settings)
@@ -293,7 +269,7 @@ public final class NativeSettingsDraft {
                 }
             }
             self.status = self.timer != nil || self.composing || self.firstInvalidField != nil
-                || (self.deferredBase != nil && Self.comparableValue(self.value) != self.saved) ? .pending : .saved
+                || (self.deferredBase != nil && self.value != self.saved) ? .pending : .saved
             self.dismissReport(); return true
         }
     }
@@ -351,11 +327,7 @@ public final class NativeSettingsDraft {
         return result
     }
     private func adopt(settings: JSONValue, revision: Int) {
-        let routing = value["moku"]?["routingGuidance"]
-        let keepEditableText = Self.normalizedText(routing) == saved["moku"]?["routingGuidance"]
-            && settings["moku"]?["routingGuidance"] == saved["moku"]?["routingGuidance"]
         value = settings
-        if keepEditableText { value = settingsReplacing(value, path: ["moku", "routingGuidance"], value: routing) }
         ready = settings
         setSaved(settings, revision: revision)
         if deferredBase != nil { deferredBase = settings }
@@ -364,16 +336,6 @@ public final class NativeSettingsDraft {
         let changed = self.revision != revision
         saved = settings; self.revision = revision
         if changed { onSavedSettingsChange?(submitted) }
-    }
-
-    private static func comparableValue(_ value: JSONValue) -> JSONValue {
-        let routing = normalizedText(value["moku"]?["routingGuidance"])
-        guard routing != .null else { return value }
-        return settingsReplacing(value, path: ["moku", "routingGuidance"], value: routing)
-    }
-    private static func normalizedText(_ value: JSONValue?) -> JSONValue {
-        let units = settingsTrimCodeUnits(value)
-        return units.isEmpty ? .null : .string(JSONText(codeUnits: units))
     }
 
     /// Core objects merge by field. Every plugin-owned record stays indivisible.
@@ -418,18 +380,6 @@ public final class NativeSettingsDraft {
         }
         return .object(result)
     }
-}
-
-/// ECMAScript String.trim whitespace, including BOM and excluding U+0085.
-private func settingsTrimCodeUnits(_ value: JSONValue?) -> [UInt16] {
-    guard case .string(let text) = value else { return [] }
-    let whitespace: Set<UInt16> = [0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x0020, 0x00A0, 0x1680,
-                                  0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
-                                  0x2008, 0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF]
-    let units = text.codeUnits
-    let start = units.firstIndex { !whitespace.contains($0) } ?? units.endIndex
-    let end = units.lastIndex { !whitespace.contains($0) }.map { $0 + 1 } ?? start
-    return Array(units[start..<end])
 }
 
 func settingsAt(_ value: JSONValue, path: [String]) -> JSONValue? {

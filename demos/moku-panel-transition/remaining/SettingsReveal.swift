@@ -25,7 +25,9 @@ import SwiftUI
         host = NativeWorkspacePresentation(workspace: workspace)
         let ids = roster.harnesses.modules.map { $0.descriptor.id }
         let settings: JSONValue = .object(["moku": .object(["hostHarnessPreference": .text("codex"),
-            "targetHarnessIds": .array([.text("codex"),.text("claude")])])])
+            "targetHarnessIds": .array([.text("codex"),.text("claude")]),
+            "taskRoles": .array([.object(["id": .text("review"), "whenToUse": .text("Review changes"),
+                "harnessId": .text("codex"), "options": .object(["model": .text("fixture")])])])])])
         let plugins: [JSONValue] = ids.map { id in
             .object(["key": .text("harness:" + id.string), "enabled": .bool(true),
                      "harnessRoles": .array(["agent","moku","tag.settings","report.settings"].map(JSONValue.text))])
@@ -50,13 +52,6 @@ import SwiftUI
     var reduced = false
 }
 
-// The deterministic provider supplies the same host-owned preferences slot
-// as a connected Harness editor, without contacting a provider or Runtime.
-private struct SettingsPreferencesSlot: View {
-    @Environment(\.nativeSettingsBeforeAdvanced) private var preferences
-    var body: some View { preferences }
-}
-
 private struct SettingsPanel: View {
     let fixture: SettingsFixture
     var body: some View {
@@ -74,7 +69,7 @@ private struct SettingsPanel: View {
             NativeSettingsPage(model: fixture.model, navigation: fixture.navigation, locale: .english,
                 harnesses: fixture.workspace.plugins.harnesses.modules,
                 applicationSections: fixture.host.applicationHost.settingsSections(model: fixture.model),
-                harnessSettings: { _ in AnyView(SettingsPreferencesSlot()) }, onClose: { _ in fixture.scene.closeSettings() },
+                harnessSettings: { _ in AnyView(EmptyView()) }, onClose: { _ in fixture.scene.closeSettings() },
                 mokuController: fixture.scene.settingsCharacter)
         }
         .coordinateSpace(name: "workspace")
@@ -196,15 +191,15 @@ private struct SettingsHandoffMark: View {
                 && popup.menu?.appearance?.bestMatch(from: schemes) == .darkAqua
         }
     }
-    model.navigation.section = "moku"
+    model.navigation.section = "orchestration"
     let closeRect = model.navigation.returnRect
     try check(closeRect.width > 5 && scene.capsuleFrame.contains(CGPoint(x: closeRect.midX, y: closeRect.midY)),
               "Close button did not report workspace coordinates")
     let ax = try await button("settings-close")
     try check(ax.count == 1 && ax[0]["enabled"] == "true", "Live Settings close button unavailable through AX")
-    let context = model.navigation.interactionContext(section: "moku")
+    let context = model.navigation.interactionContext(section: "orchestration")
     func perform(_ field: String, _ operation: String, _ value: JSONValue = .null) async throws {
-        let id = "moku." + field
+        let id = "orchestration." + field
         func control() -> JSONValue? {
             model.navigation.interactions.snapshot(context: context).first { $0["id"] == .text(id) && $0["pending"] == .bool(false) }
         }
@@ -217,22 +212,31 @@ private struct SettingsHandoffMark: View {
         guard let handle = control()?["handle"]?.stringValue else { throw ReplayFailure("Missing control handle") }
         try model.navigation.interactions.perform(id: id, handle: handle, operation: operation, value: value, context: context)
     }
-    try await perform("routingPreset.custom", "activate")
-    try await perform("routingGuidance", "compose", .text("設定"))
+    try await perform("role.edit.review", "activate")
+    try await until("Mounted role purpose text field") {
+        page?.descendants(NSTextField.self).contains { $0.isEditable && $0.stringValue == "Review changes" } == true
+    }
+    guard let field = page?.descendants(NSTextField.self).first(where: { $0.isEditable && $0.stringValue == "Review changes" }),
+          panel.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
+        throw ReplayFailure("Missing native role purpose editor")
+    }
+    editor.selectAll(nil)
+    try nativeSettingsEdit(editor, operation: "compose", value: .text("設定"))
+    try await until("The role editor reported marked text") { model.model.draft.composing }
     try check((panel.firstResponder as? NSTextView)?.hasMarkedText() == true && model.model.draft.composing,
               "The live native editor did not receive focus and marked text")
     try await click(closeRect)
     try check(scene.settingsOpen && !scene.settingsClosing, "IME composition lost the Settings page")
-    try await perform("routingGuidance", "commit", .text("verification draft"))
+    try nativeSettingsEdit(editor, operation: "commit", value: .text("verification draft"))
     try await until("Settings model adopted the committed text") {
-        model.model.draft.value["moku"]?["routingGuidance"] == .text("verification draft")
+        model.model.draft.value["moku"]?["taskRoles"]?.arrayValue?.first?["whenToUse"] == .text("verification draft")
     }
     try await click(closeRect)
     try await until("Mounted close started returning") { scene.settingsClosing }
     try await hold("close", expanding: false)
     try await until("Modal and form retired") { !scene.settingsOpen && !model.navigation.mounted }
     try await until("Validated settings saved when the live form closed") {
-        model.model.draft.saved["moku"]?["routingGuidance"] == .text("verification draft")
+        model.model.draft.saved["moku"]?["taskRoles"]?.arrayValue?.first?["whenToUse"] == .text("verification draft")
     }
     try await click(model.gear!)
     try await until("Settings began reversal visit") { scene.settingsReveal?.active == true }
@@ -271,6 +275,6 @@ private struct SettingsHandoffMark: View {
     try await until("Reduced Motion released Settings") { !scene.settingsOpen && !model.navigation.mounted }
     try await stream.stopCapture()
     try save(["gear": model.openedFromGear, "closeRect": NSStringFromRect(closeRect), "reversalRetainedPage": true, "reversalRetainedSection": retainedSection,
-              "nativeCompositionAndFocus": true, "savedDraft": model.model.draft.saved["moku"]?["routingGuidance"]?.stringValue ?? "", "closeAX": ax,
+              "nativeCompositionAndFocus": true, "savedDraft": model.model.draft.saved["moku"]?["taskRoles"]?.arrayValue?.first?["whenToUse"]?.stringValue ?? "", "closeAX": ax,
               "resizeReleasedModal": true, "shortViewport": [620,260], "reducedMotion": true], "settings-interaction.json")
 }

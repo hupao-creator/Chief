@@ -31,8 +31,9 @@ type MokuSettings struct {
 	HostHarnessPreference string                     `json:"hostHarnessPreference"`
 	ExecutionHarnesses    map[string]json.RawMessage `json:"executionHarnesses"`
 	TargetHarnessIDs      []string                   `json:"targetHarnessIds"`
-	RoutingPreset         string                     `json:"routingPreset,omitempty"`
-	RoutingGuidance       *string                    `json:"routingGuidance"`
+	// Older clients round-trip these fields. Chief always uses its built-in routing policy.
+	RoutingPreset   string  `json:"routingPreset,omitempty"`
+	RoutingGuidance *string `json:"routingGuidance"`
 }
 
 func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {

@@ -81,7 +81,7 @@ struct FactoryResetReplay {
                 throw Failure("Missing initial profile state")
             }
             moku["hostHarnessPreference"] = .text("claude")
-            moku["routingPreset"] = .text(moku["routingPreset"]?.stringValue == "economy" ? "performance" : "economy")
+            moku["targetHarnessIds"] = .array([.text("claude")])
             settings["moku"] = .object(moku)
             let saved = try await model.invoke("app:update-settings", args: [.object(["settings": .object(settings), "expectedSettingsRevision": revision])])
             guard saved["status"]?.stringValue == "saved" else { throw Failure("Fixture settings were not saved") }
@@ -145,7 +145,7 @@ struct FactoryResetReplay {
                     let state = try await model.invoke("state:load")
                     guard window.attachedSheet == nil else { throw Failure("Continued hold reopened confirmation") }
                     guard state["settings"] == beforeCancel["settings"],
-                          state["settings"]?["moku"]?["routingPreset"] == moku["routingPreset"],
+                          state["settings"]?["moku"]?["targetHarnessIds"] == moku["targetHarnessIds"],
                           model.preferences.onboardingCompleted else { throw Failure("Cancel changed the configured profile") }
                     record("Early release, drag cancellation and confirmation cancellation passed")
                     let part = JSONValue.object(["kind": .text("text"), "text": .text("Keep this task running")])

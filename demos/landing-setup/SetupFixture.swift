@@ -133,8 +133,7 @@ struct SetupRole {
         let targets: [SetupAgent] = installed.contains(.claude) ? [.codex, .claude] : [.codex]
         let model = NativeSettingsModel(settings: .object(["moku": .object([
             "hostHarnessPreference": .text("codex"),
-            "targetHarnessIds": .array(targets.map { .text($0.rawValue) }),
-            "routingGuidance": .null
+            "targetHarnessIds": .array(targets.map { .text($0.rawValue) })
         ])]), revision: 0,
             save: { value, revision in .saved(settings: value, revision: revision + 1) },
             loadInstallations: {

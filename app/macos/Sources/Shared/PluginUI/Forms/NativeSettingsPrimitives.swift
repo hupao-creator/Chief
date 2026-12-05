@@ -25,7 +25,6 @@ private struct NativeSettingsReadOnlyKey: EnvironmentKey { static let defaultVal
 private struct NativeSettingsViewportWidthKey: EnvironmentKey { static let defaultValue = CGFloat.infinity }
 private struct NativeSettingsLocalAgentDetailKey: EnvironmentKey { static let defaultValue = false }
 private struct NativeSettingsCLIKey: EnvironmentKey { static let defaultValue = false }
-private struct NativeSettingsBeforeAdvancedKey: EnvironmentKey { static var defaultValue: AnyView? { nil } }
 private struct NativeSettingsRowVerticalPaddingKey: EnvironmentKey { static let defaultValue = CGFloat(15) }
 private struct NativeSettingsGroupBottomSpacingKey: EnvironmentKey { static let defaultValue = CGFloat(22) }
 public extension EnvironmentValues {
@@ -39,11 +38,6 @@ public extension EnvironmentValues {
     var nativeSettingsReadOnly: Bool {
         get { self[NativeSettingsReadOnlyKey.self] }
         set { self[NativeSettingsReadOnlyKey.self] = newValue }
-    }
-    /// Host-owned fields between the Harness basics and its advanced disclosure.
-    var nativeSettingsBeforeAdvanced: AnyView? {
-        get { self[NativeSettingsBeforeAdvancedKey.self] }
-        set { self[NativeSettingsBeforeAdvancedKey.self] = newValue }
     }
     var nativeSettingsRowVerticalPadding: CGFloat {
         get { self[NativeSettingsRowVerticalPaddingKey.self] }
@@ -407,7 +401,7 @@ private struct NativeSettingsSwitchStyle: ToggleStyle {
     private static var pointerEvent: Bool { NativePlatformInput.isPointerEvent }
 }
 
-/// Shared capsule choice used by role modes and model routing preferences.
+/// Shared capsule choice used by role modes.
 public struct NativeSettingsChoiceButton: View {
     private let title: String
     private let selected: Bool
@@ -455,7 +449,6 @@ public struct NativeHarnessSettingsFields<Basic: View, Advanced: View>: View {
     private let advanced: Advanced
     private let hasAdvanced: Bool
     @State private var expanded = false
-    @Environment(\.nativeSettingsBeforeAdvanced) private var beforeAdvanced
     @Environment(\.nativeSettingsReadOnly) private var readOnly
     @Environment(\.locale) private var locale
     @Environment(\.nativeSettingsFormPage) private var formPage
@@ -466,7 +459,6 @@ public struct NativeHarnessSettingsFields<Basic: View, Advanced: View>: View {
     }
     public var body: some View {
         if defaults?.wrappedValue != true { basic.disabled(readOnly) }
-        beforeAdvanced.environment(\.nativeSettingsBeforeAdvanced, nil).disabled(readOnly)
         if defaults != nil || hasAdvanced {
             DisclosureGroup(isExpanded: $expanded) {
                 if expanded {

@@ -3,6 +3,7 @@ import json
 import math
 import time
 
+from adapter import wait_for
 from client import Client
 from report import save
 
@@ -249,29 +250,43 @@ class Desktop:
         save(self.session.output / "settings-general.json", evidence)
         self.request({"name": "settings.select", "section": "moku"})
 
-        def presets(state):
-            return {c["id"].removeprefix("moku.routingPreset."): c for c in state["settings"]["controls"]
-                    if c["id"].startswith("moku.routingPreset.") and c["enabled"] and not c["pending"]}
+        effort = "moku.effort"
 
-        state = self.stable(lambda s: len(presets(s)) == 4)
-        options = presets(state)
-        expected = "performance" if options["economy"]["value"] else "economy"
-        control = options[expected]
+        def chief_form():
+            state = self.stable(lambda s: any(c["id"] == effort and c["enabled"] and not c["pending"]
+                                              for c in s["settings"]["controls"]))
+            ids = [c["id"] for c in state["settings"]["controls"]]
+            assert not any("routingPreset" in key or "routingGuidance" in key for key in ids), ids
+            return state
+
+        state = chief_form()
+        control = next(c for c in state["settings"]["controls"] if c["id"] == effort)
+        expected = next(o["id"] for o in control["options"] if o["enabled"] and o["id"] and o["id"] != control["value"])
         save(self.session.output / "settings-before.json", state)
-        self.request({"name": "settings.control", "controlId": control["id"], "handle": control["handle"],
-                      "operation": "activate", "value": None})
-        state = self.stable(lambda s: expected in presets(s) and presets(s)[expected]["value"] is True)
-        save(self.session.output / "settings-edited.json", state)
+        edited = self.change_setting(state, effort, "select", expected)
+        save(self.session.output / "settings-edited.json", edited)
         self.request({"name": "settings.close"})
         self.stable(lambda s: s["page"] == "overview")
-        persisted = self.session.runtime.state()
-        actual = persisted["settings"]["moku"]["routingPreset"]
+        def saved_effort(s):
+            profile = s["settings"]["moku"]["executionHarnesses"]["codex"]["threadSettings"]
+            thinking = profile.get("thinking") or {}
+            return "none" if thinking.get("mode") == "off" else thinking.get("effort", profile.get("effort"))
+
+        persisted = wait_for(self.session.runtime.state, lambda s: saved_effort(s) == expected, 30)
+        actual = saved_effort(persisted)
         save(self.session.output / "settings-persisted.json", {"expected": expected, "actual": actual,
              "revision": persisted["settingsRevision"]})
-        assert actual == expected, "mounted preset did not persist through public state:load"
+        assert actual == expected, "mounted effort did not persist through public state:load"
+        # Reopen the panel on a profile last saved by a client with Custom selected.
+        legacy = persisted["settings"]
+        legacy["moku"].update(routingPreset="custom", routingGuidance="Legacy routing text")
+        result = self.session.runtime.invoke("app:update-settings", [{"settings": legacy,
+            "expectedSettingsRevision": persisted["settingsRevision"]}])
+        assert result["status"] == "saved" and result["settings"]["moku"]["routingPreset"] == "custom"
         self.request({"name": "settings.open"})
         wait_for_chief()
-        save(self.session.output / "settings-reopened.json",
-             self.stable(lambda s: expected in presets(s) and presets(s)[expected]["value"] is True))
+        reopened = chief_form()
+        assert any(c["id"] == effort and c["value"] == expected for c in reopened["settings"]["controls"])
+        save(self.session.output / "settings-reopened.json", reopened)
         self.request({"name": "settings.close"})
         self.stable(lambda s: s["page"] == "overview")

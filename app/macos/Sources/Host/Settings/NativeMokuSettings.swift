@@ -7,12 +7,9 @@ import SwiftUI
     let model: NativeSettingsModel
     let harnesses: [AnyHarnessPlugin]
     let locale: DesktopLocale
-    let focusRequest: Int
     let motion: NativeMokuSettingsAnimationState
     let harnessSettings: (NativeHarnessSettingsRequest) -> AnyView
     var controller: MokuCharacterController?
-    var onCloseRequest: () -> Void = {}
-    var showsRoutingGuidance = false
     var illustrationWidth: CGFloat? = nil
     @State private var presentedInstallations: [String: NativeHarnessInstallation] = [:]
     private struct MapSize: Equatable {
@@ -20,7 +17,6 @@ import SwiftUI
         let screenWidth: CGFloat
     }
     @State private var mapSize = MapSize(width: 0, screenWidth: 0)
-    @Environment(\.nativeSettingsInteractionScope) private var interactionScope
     @FocusState private var focusedHost: String?
 
     private var formWidth: CGFloat? { illustrationWidth.map { _ in NativeSettingsContentLayout.formWidth } }
@@ -68,7 +64,7 @@ import SwiftUI
             configuration.frame(maxWidth: formWidth, alignment: .leading)
         }
         .environment(\.nativeSettingsGroupBottomSpacing, 8)
-        .environment(\.nativeSettingsRowVerticalPadding, showsRoutingGuidance ? 12 : 15)
+        .environment(\.nativeSettingsRowVerticalPadding, illustrationWidth == nil ? 15 : 12)
         .background(NativeSettingsWindowVisibility { motion.setVisible($0) })
         .onDisappear { motion.setVisible(false) }
         .onAppear {
@@ -93,7 +89,6 @@ import SwiftUI
                     savedValue: model.savedSettings["moku"]?["executionHarnesses"]?[host.descriptor.id.string] ?? .null,
                     value: model.harnessValueBinding(host.descriptor.id.string, execution: true)))
                     .environment(\.nativeSettingsInteractionScope, "moku." + host.descriptor.id.string)
-                    .environment(\.nativeSettingsBeforeAdvanced, showsRoutingGuidance ? AnyView(routingGuidance.environment(\.nativeSettingsInteractionScope, interactionScope)) : nil)
             } else if rosterReady, !rosterPending, selectedHost.flatMap({ model.installations[$0]?.status }) == .checking {
                 NativeSettingsNotice(message: locale.text("正在读取所选 Agent 配置…", "Loading the selected Agent configuration…"))
             } else if rosterReady, !rosterPending, !pickable.isEmpty,
@@ -101,27 +96,6 @@ import SwiftUI
                 SettingsNotice(selectedHost == nil
                     ? locale.text("当前值不可用，请选择", "The current value is unavailable. Please choose one.")
                     : locale.text("当前 Chief provider 值不可用，请重新选择。", "The selected Chief provider is unavailable. Please choose another."), error: selectedHost != nil)
-            }
-            if showsRoutingGuidance, !(rosterReady && !rosterPending && host != nil) {
-                routingGuidance
-            }
-        }
-    }
-
-    private var routingGuidance: some View {
-        SettingsGroup {
-            NativeModelRoutingPreferences(value: Binding(get: { model.draft.value["moku"] ?? .object([:]) }, set: { next in
-                model.draft.change(settingsReplacing(model.draft.value, path: ["moku"], value: next))
-            }), locale: locale)
-            if NativeModelRoutingPreferences.selectedPreset(in: moku) == "custom" {
-                VStack(alignment: .leading, spacing: 12) {
-                    textArea(field: "routingGuidance", label: locale.text(
-                        "告诉 Chief 如何为委派的任务选择模型。例如，简单任务优先速度，复杂任务优先推理能力。",
-                        "Tell Chief how to choose models when delegating tasks. For example, favor speed for simple tasks and reasoning ability for complex tasks."), height: 112)
-                    if let error = model.draft.validationError("routingGuidance", locale: locale) {
-                        SettingsNotice(error, error: true)
-                    }
-                }.padding(.bottom, 12).id("routingGuidance")
             }
         }
     }
@@ -263,26 +237,8 @@ import SwiftUI
         return 43 + max(0, width - 86) * CGFloat(index) / CGFloat(count - 1)
     }
 
-    private func textArea(field: String, label: String, height: CGFloat) -> some View {
-        let error = model.draft.validationError(field, locale: locale)
-        return SettingsTextArea(text: Binding(get: { moku[field]?.stringValue ?? "" }, set: { text in
-            changeMoku(field, .text(text), textEdit: true)
-        }), accessibilityLabel: label, placeholder: label, invalid: error != nil,
-           focusRequest: model.draft.firstInvalidField == field ? focusRequest : 0,
-           onEscape: onCloseRequest)
-            .nativeSettingsControl(field)
-            .frame(height: height)
-            .background {
-                Color.clear.nativeRegularCardGlass(
-                    in: RoundedRectangle(cornerRadius: SettingsTextArea.cornerRadius),
-                    opaque: NativePalette.settings.hintSurface.swiftUI)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-    }
-
-    private func changeMoku(_ field: String, _ value: JSONValue?, textEdit: Bool = false) {
-        model.draft.change(settingsReplacing(model.draft.value, path: ["moku", field], value: value), textEdit: textEdit)
+    private func changeMoku(_ field: String, _ value: JSONValue?) {
+        model.draft.change(settingsReplacing(model.draft.value, path: ["moku", field], value: value))
     }
     private func hostStatusText(_ id: String) -> String {
         switch model.installationState(id) {

@@ -432,11 +432,7 @@ loading task bodies or applying Report updates. A membership edit loads the
 full record only for tasks whose stored names or decorations change.
 
 
-Moku model routing presets are validated settings fields, participate in
-configuration equality, and are captured at execution
-admission. Missing/custom keeps existing manual routing guidance. Selecting a
-preset preserves that guidance for later restoration; the Moku service owns
-general routing priorities and instruction generation.
+Older full-settings clients may send routing presets and guidance. Runtime validates and retains these optional fields for compatibility. Chief uses its built-in prompt for every admission.
 
 ### Background execution permissions
 
@@ -584,8 +580,8 @@ The [desktop interaction runner](../../../tools/e2e/README.md) uses authenticate
 mounted, then checks the successor and historical mounted execution identities.
 The follow-up receipt and exact scoped reply remain evidence; this input is
 external setup, not a composer UI action. `E2E-SETTINGS-001` changes a mounted
-preset control and closes Settings through its production gate before checking
-`settings.moku.routingPreset` and the reopened selection. The runner neither
+Codex effort control and closes Settings through its production gate before checking
+the saved Codex execution profile and the reopened selection. The runner neither
 reads/writes SQLite directly nor uses private diagnostics. Runtime cancellation,
 restart/reconnect, race and admission invariants are outside these interaction
 scenarios; their ownership is PBT. Actual coverage is the selected scenario's
