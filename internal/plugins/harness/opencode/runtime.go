@@ -45,6 +45,18 @@ type Event struct {
 		Seq         int64  `json:"seq"`
 	} `json:"durable,omitempty"`
 }
+
+func (e Event) textDeltaKind() string {
+	switch e.Type {
+	case "session.text.delta":
+		return "text"
+	case "session.reasoning.delta":
+		return "reasoning"
+	default:
+		return ""
+	}
+}
+
 type RawResponse json.RawMessage
 
 var ErrProcessExited = errors.New("OpenCode process exited unexpectedly")

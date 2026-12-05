@@ -36,7 +36,16 @@ for line in sys.stdin:
             if scenario == "confirmed-exit":
                 emit({"type": "system", "subtype": "init", "session_id": session})
             sys.exit("fixture exited after reading input")
+        notice = os.environ.get("PEER_REFUSAL_NOTICE", "none") if first else "none"
+        refusal = {"type": "system", "subtype": "model_refusal_no_fallback",
+                   "session_id": session, "refused_user_message_uuid": frame["uuid"]}
+        if notice == "before-echo":
+            emit(refusal)
         emit(frame)
+        if notice == "foreign-session":
+            emit(dict(refusal, session_id="other-session"))
+        elif notice == "foreign-input":
+            emit(dict(refusal, refused_user_message_uuid="other-input"))
         result = {"type": "result", "session_id": session, "subtype": "success", "user_message_uuid": frame["uuid"]}
         emit(dict(result, user_message_uuid="foreign", stop_reason="refusal", is_error=True))
         if first and scenario in ("refusal", "fallback", "no-fallback"):

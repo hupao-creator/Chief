@@ -31,6 +31,7 @@
 
 | ID | 所属文档与当前事实边界 | 实现证据 | 验证关系 / 当前缺口 |
 | --- | --- | --- | --- |
+| `harness-protocol-lifecycle` | [五种 Harness 的协议与职责](../../internal/plugins/harness/README.md) | [适配器实现](../../internal/plugins/harness/) | [适配器属性与缩减输入](pbt/README.md#adapter-protocol-regressions) |
 | `headless-runtime-settings-voice` | [Runtime 设置](../../internal/core/runtime/README.md#settings) · [工作区语音](../../app/macos/Sources/Voice/README.md) | [设置提交](../../internal/core/runtime/settings.go) · [语音状态机](../../app/macos/Sources/Voice/GlobalVoiceSession.swift) | [六项属性、设置生效时机、受控屏障与缩减复跑](pbt/headless/README.md)覆盖公开服务、Swift 会话及跨执行归属。真实音频设备、界面和时延另有验证入口。 |
 | `demo-workspace` | [演示入口与数据隔离](../../app/macos/README.md#read-only-demo-workspace) | [启动分支](../../app/macos/Sources/App/Chief.swift) · [样例与渲染器绑定](../../app/macos/Sources/Composition/Demo/) | [包的无头 smoke](../../app/macos/build/README.md#commands) 检查签名、二进制和资源。[关联执行草稿实机步骤](../e2e/README.md#demo-related-execution-draft) 检查输入位置、草稿归属和退出后的状态。桌面合成和运行时隔离需另行验证。 |
 | `startup-overview` | [启动与目录准入](../../app/macos/README.md#system-appearance-and-language) · [状态空态](../../app/macos/Sources/Host/Overview/README.md) | [启动界面](../../app/macos/Sources/Host/Shell/NativeRuntimeSurface.swift) · [空态动效](../../app/macos/Sources/Host/Overview/NativeOverviewStatusPresentation.swift) | [隔离窗口回放](../../demos/chief-logo-loading/README.md#原生加载标记)通过 fixture 目录驱动生产工作区。 |

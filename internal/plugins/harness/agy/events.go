@@ -1,6 +1,7 @@
 package agy
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -70,6 +71,12 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 	if f.Method == "session/request_permission" {
 		if f.ID == nil {
 			return errors.New("Antigravity permission request has no ID")
+		}
+		// Re-delivery of an outstanding RPC still has just one answer slot.
+		for _, pending := range run.requests {
+			if bytes.Equal(pending.rpcID, f.ID) {
+				return nil
+			}
 		}
 		// Native question choices share this method but are not tool approvals.
 		call := envelope.Call

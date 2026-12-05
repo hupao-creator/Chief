@@ -56,6 +56,10 @@ type Part struct {
 	Ordinal    int    `json:"ordinal,omitempty"`
 	Text       string `json:"text,omitempty"`
 	ToolCallID string `json:"toolCallId,omitempty"`
+	// Receipt identities belong to the live stream. A full-value end or
+	// settled export supersedes every delta for this part.
+	ended    bool
+	deltaIDs map[string]struct{}
 }
 
 func messagePresentation(metadata Object) string {
@@ -470,23 +474,21 @@ func (s *State) tool(m *Message, id string, at int64) *Message {
 	m.Parts = append(m.Parts, Part{Type: "tool", ToolCallID: id})
 	return t
 }
-func segment(m *Message, kind string, ordinal int, text string, replace bool) {
-	found := -1
-	for i, v := range m.Parts {
-		if v.Type == kind && v.Ordinal == ordinal {
-			found = i
-			break
+func (m *Message) findPart(kind string, ordinal int) *Part {
+	for i := range m.Parts {
+		if m.Parts[i].Type == kind && m.Parts[i].Ordinal == ordinal {
+			return &m.Parts[i]
 		}
 	}
-	if found < 0 {
-		m.Parts = append(m.Parts, Part{Type: kind, Ordinal: ordinal})
-		found = len(m.Parts) - 1
+	return nil
+}
+
+func (m *Message) ensurePart(kind string, ordinal int) *Part {
+	if p := m.findPart(kind, ordinal); p != nil {
+		return p
 	}
-	if replace {
-		m.Parts[found].Text = text
-	} else {
-		m.Parts[found].Text += text
-	}
+	m.Parts = append(m.Parts, Part{Type: kind, Ordinal: ordinal})
+	return &m.Parts[len(m.Parts)-1]
 }
 func nativeUsage(tokens any, cost any) *Usage {
 	t := object(tokens)
@@ -585,7 +587,9 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 			p := object(part)
 			t := str(p["type"])
 			if t == "text" || t == "reasoning" {
-				segment(m, t, ordinals[t], str(p["text"]), true)
+				part := m.ensurePart(t, ordinals[t])
+				part.Text = str(p["text"])
+				part.ended = true
 				ordinals[t]++
 			} else if t == "tool" {
 				tool := s.tool(m, str(p["id"]), at)
@@ -622,12 +626,37 @@ func (s *State) background(id, status string) {
 	}
 	s.BackgroundSessions = append(s.BackgroundSessions, BackgroundSession{id, status})
 }
-func (s *State) Reduce(event Event, owner string) error {
-	if event.Durable != nil {
-		d := event.Durable
-		if prev, ok := s.Cursors[d.AggregateID]; ok && prev >= d.Seq {
-			return nil
+func (s *State) alreadyApplied(event Event) bool {
+	if d := event.Durable; d != nil {
+		if seq, ok := s.Cursors[d.AggregateID]; ok && seq >= d.Seq {
+			return true
 		}
+	}
+	kind := event.textDeltaKind()
+	if kind == "" {
+		return false
+	}
+	m := s.message("assistant", str(event.Data["assistantMessageID"]), str(event.Data["sessionID"]))
+	if m == nil {
+		return false
+	}
+	part := m.findPart(kind, int(number(event.Data["ordinal"])))
+	if part == nil {
+		return false
+	}
+	_, duplicate := part.deltaIDs[event.ID]
+	return part.ended || duplicate
+}
+
+func (s *State) Reduce(event Event, owner string) error {
+	if s.alreadyApplied(event) {
+		return nil
+	}
+	return s.reduce(event, owner)
+}
+
+func (s *State) reduce(event Event, owner string) error {
+	if d := event.Durable; d != nil {
 		s.Cursors[d.AggregateID] = d.Seq
 	}
 	data := event.Data
@@ -777,26 +806,22 @@ func (s *State) Reduce(event Event, owner string) error {
 		if strings.HasPrefix(t, "session.reasoning.") {
 			kind = "reasoning"
 		}
-		text := ""
-		if strings.HasSuffix(t, ".delta") {
-			text = str(data["delta"])
-		} else if strings.HasSuffix(t, ".ended") {
-			text = str(data["text"])
-		}
-		ordinal := int(number(data["ordinal"]))
-		existing := false
-		if strings.HasSuffix(t, ".started") {
-			for _, part := range m.Parts {
-				if part.Type == kind && part.Ordinal == ordinal {
-					existing = true
-					break
+		part := m.ensurePart(kind, int(number(data["ordinal"])))
+		// A repeated start only identifies the part. The authoritative end
+		// replaces its accumulated bytes, including any missed while offline.
+		switch {
+		case strings.HasSuffix(t, ".delta"):
+			part.Text += str(data["delta"])
+			if event.ID != "" && event.Durable == nil {
+				if part.deltaIDs == nil {
+					part.deltaIDs = map[string]struct{}{}
 				}
+				part.deltaIDs[event.ID] = struct{}{}
 			}
-		}
-		// A buffered start can arrive after a newer full snapshot during reconnect.
-		// It initializes a missing segment but cannot erase recovered text.
-		if !existing {
-			segment(m, kind, ordinal, text, !strings.HasSuffix(t, ".delta"))
+		case strings.HasSuffix(t, ".ended"):
+			part.Text = str(data["text"])
+			part.ended = true
+			part.deltaIDs = nil
 		}
 	}
 	if strings.HasPrefix(t, "session.tool.") {

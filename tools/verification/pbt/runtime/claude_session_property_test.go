@@ -23,20 +23,20 @@ import (
 
 // This store can lose the reply to a successful commit. The production Runtime
 // properties separately exercise the actual SQLite admission and reopen path.
-type claudeSessionSnapshot struct {
+type sessionSnapshot struct {
 	mu        sync.Mutex
 	raw       json.RawMessage
 	loseReply bool
 	changed   chan struct{}
 }
 
-func (s *claudeSessionSnapshot) Read() json.RawMessage {
+func (s *sessionSnapshot) Read() json.RawMessage {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.raw)
 }
 
-func (s *claudeSessionSnapshot) Commit(ctx context.Context, raw json.RawMessage) error {
+func (s *sessionSnapshot) Commit(ctx context.Context, raw json.RawMessage) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -57,6 +57,10 @@ func (s *claudeSessionSnapshot) Commit(ctx context.Context, raw json.RawMessage)
 func TestClaudeSessionRecoveryProperties(t *testing.T) {
 	rapidcheck.Check(t, func(rt *rapid.T) {
 		scenario := rapid.SampledFrom([]string{"startup", "refusal", "fallback", "ordinary-error", "commit-unknown", "wire-lost", "confirmed-exit", "no-fallback"}).Draw(rt, "first-outcome")
+		notice := "none"
+		if scenario == "ordinary-error" {
+			notice = rapid.SampledFrom([]string{"none", "foreign-session", "foreign-input", "before-echo"}).Draw(rt, "refusal-notice")
+		}
 		refused := scenario == "refusal" || scenario == "no-fallback"
 		origin := rapid.SampledFrom([]string{"empty", "legacy", "legacy-startup", "fork"}).Draw(rt, "source")
 		reopen := rapid.Bool().Draw(rt, "reopen")
@@ -69,7 +73,7 @@ func TestClaudeSessionRecoveryProperties(t *testing.T) {
 			ResolveExecutable: func(context.Context, string, string, string) (string, error) { return peer, nil },
 			Environment: func(context.Context) (map[string]string, error) {
 				return map[string]string{
-					"HOME": root, "PATH": os.Getenv("PATH"), "PEER_SESSION_SCENARIO": scenario}, nil
+					"HOME": root, "PATH": os.Getenv("PATH"), "PEER_SESSION_SCENARIO": scenario, "PEER_REFUSAL_NOTICE": notice}, nil
 			},
 		})
 		defer adapter.Close()
@@ -94,7 +98,7 @@ func TestClaudeSessionRecoveryProperties(t *testing.T) {
 		if err != nil {
 			rt.Fatal(err)
 		}
-		store := &claudeSessionSnapshot{raw: raw, changed: make(chan struct{}, 1)}
+		store := &sessionSnapshot{raw: raw, changed: make(chan struct{}, 1)}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 		record := model.SessionRecord{ID: "thread", Cwd: root, HarnessID: "claude", Settings: json.RawMessage(claudeFixtureThreadSettings)}

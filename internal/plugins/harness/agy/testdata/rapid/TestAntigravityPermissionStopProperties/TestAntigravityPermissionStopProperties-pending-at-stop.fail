@@ -1,0 +1,12 @@
+# 2026/12/05 13:31:22.212009 [TestAntigravityPermissionStopProperties] [rapid] draw calls: 1
+# 2026/12/05 13:31:22.212016 [TestAntigravityPermissionStopProperties] [rapid] draw terminal-status: "completed"
+# 2026/12/05 13:31:22.212018 [TestAntigravityPermissionStopProperties] [rapid] draw tool-order: "pending"
+# 2026/12/05 13:31:23.247109 [TestAntigravityPermissionStopProperties] peer received 1 session/cancel and cancelled replies [], want one Stop and exactly [100] (pending at Stop [call-0])
+v0.4.8#20261205
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0

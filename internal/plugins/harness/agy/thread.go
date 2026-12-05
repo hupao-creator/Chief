@@ -24,7 +24,8 @@ type execution struct {
 	done           chan struct{}
 	settleErr      error
 	client         *client
-	prompting      bool
+	promptWritten  chan struct{}
+	stopReplyErr   error
 	stopping       bool
 	requests       map[string]permission
 	sequence       int64
@@ -176,7 +177,7 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		t.finish(status, time.Now().UnixMilli())
 		commitErr := h.commit(context.WithoutCancel(ctx))
 		h.terminalWritePending = commitErr != nil
-		run.settleErr = errors.Join(run.settleErr, commitErr)
+		run.settleErr = errors.Join(run.stopReplyErr, run.settleErr, commitErr)
 		err = errors.Join(err, run.settleErr)
 		h.active = nil
 		cancel(nil)
@@ -261,18 +262,26 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	var result struct {
 		Reason string `json:"stopReason"`
 	}
+	// Publish the prompt and its Stop target together. The reader can receive a
+	// permission as soon as the write reaches the peer.
+	h.mu.Lock()
+	if run.stopping {
+		h.mu.Unlock()
+		return context.Canceled
+	}
+	written := make(chan struct{})
+	run.promptWritten = written
+	run.lastProgress = time.Now()
+	h.mu.Unlock()
 	rpc, err := c.send("session/prompt", object{"sessionId": cat.ID, "prompt": prompt}, func(f frame) error { return h.event(runCtx, run, req.ExecutionID, cat.ID, f) })
+	close(written)
 	if err != nil {
 		return err
 	}
-	h.mu.Lock()
-	run.prompting = true
-	run.lastProgress = time.Now()
-	h.mu.Unlock()
 	h.watchPrompt(run)
 	err = c.response(rpc, &result)
 	h.mu.Lock()
-	run.prompting = false
+	run.promptWritten = nil
 	if run.idle != nil {
 		run.idle.Stop()
 	}
@@ -301,7 +310,7 @@ func (h *handle) watchPrompt(run *execution) {
 	const timeout = 15 * time.Minute
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.active != run || !run.prompting || run.stopping {
+	if h.active != run || run.promptWritten == nil || run.stopping {
 		return
 	}
 	delay := time.Until(run.lastProgress.Add(timeout))
@@ -322,19 +331,33 @@ func (h *handle) requestStop(run *execution) {
 		return
 	}
 	run.stopping = true
-	if !run.prompting {
+	if run.promptWritten == nil {
 		run.cancel(context.Canceled)
 		h.mu.Unlock()
 		return
 	}
 	c, session := run.client, h.state.Session
-	h.mu.Unlock()
 	// Scope both the notification and the fallback to this one stdio process.
 	timer := time.AfterFunc(time.Second, func() { run.cancel(context.Canceled) })
 	defer timer.Stop()
+	// A concurrent Stop must follow the prompt on the wire. Its abort timer
+	// also bounds an unfinished prompt write to an unresponsive peer.
+	<-run.promptWritten
+	// Respond and terminal tool updates consume the same map under h.mu.
+	// Write the outstanding replies first: a peer may exit on session/cancel.
+	for id, p := range run.requests {
+		if err := c.cancelPermission(p.rpcID); err != nil {
+			run.stopReplyErr = fmt.Errorf("cancel Antigravity permission: %w", err)
+			run.cancel(err)
+			h.mu.Unlock()
+			return
+		}
+		delete(run.requests, id)
+	}
 	if err := c.write(object{"method": "session/cancel", "params": object{"sessionId": session}}); err != nil {
 		run.cancel(context.Canceled)
 	}
+	h.mu.Unlock()
 	<-run.done
 }
 

@@ -603,10 +603,8 @@ func (t *Thread) acceptEvent(ctx context.Context, event Event, replay bool, expe
 		t.state.NativeExecutions[session] = t.state.NativeExecutions[parent]
 		t.state.background(session, "idle")
 	}
-	if event.Durable != nil {
-		if prev, ok := t.state.Cursors[event.Durable.AggregateID]; ok && prev >= event.Durable.Seq {
-			return nil
-		}
+	if t.state.alreadyApplied(event) {
+		return nil
 	}
 	owner := t.state.NativeExecutions[session]
 	active := t.state.Active()
@@ -642,7 +640,7 @@ func (t *Thread) acceptEvent(ctx context.Context, event Event, replay bool, expe
 	}
 	foreground := t.state.foregroundForEvent(event, owner)
 	previousInteractions := len(t.state.Interactions)
-	if err := t.state.Reduce(event, owner); err != nil {
+	if err := t.state.reduce(event, owner); err != nil {
 		return err
 	}
 	if event.Durable != nil {
@@ -809,10 +807,11 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 			}
 			t.mu.Unlock()
 			for _, event := range buffered {
-				if !strings.HasSuffix(event.Type, ".delta") && event.Type != "session.tool.progress" {
-					if err := t.acceptEvent(ctx, event, false); err != nil {
-						return err
-					}
+				if event.Type == "session.tool.progress" || (strings.HasSuffix(event.Type, ".delta") && event.textDeltaKind() == "") {
+					continue
+				}
+				if err := t.acceptEvent(ctx, event, false, runtime); err != nil {
+					return err
 				}
 			}
 		}

@@ -900,8 +900,8 @@ becomes fully visible, including the native scenario text. The form should stay
 within the glass, and the Add Role label should return near the end of the fold.
 In Reduce Motion, the panel and its contents should arrive together with no
 intermediate size. Record the source revision, motion setting and intermediate
-frames. The [linked Settings fixture](../../demos/settings-navigation/README.md)
-can supply in-memory roles and exercise the [production panel](../../app/macos/Sources/Host/Settings/README.md#task-orchestration).
+frames. Use an isolated profile with a role saved through the
+[production panel](../../app/macos/Sources/Host/Settings/README.md#task-orchestration).
 This visual replay covers panel presentation. E2E-SETTINGS-002 exercises
 mounted control actions, generation and persistence separately.
 

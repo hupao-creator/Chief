@@ -142,6 +142,11 @@ successor only after the existing durable-settlement gate and successful commit.
 No delivery status is added to the native text/time message UI. See the
 [input identity contract](../../../../design/composer.md).
 
+During an active turn, `serverRequest/resolved` closes the pending interaction
+whose native RPC ID matches in the addressed thread. Numeric and string IDs
+are distinct. Other pending approvals and MCP forms keep their places in the
+execution. A duplicate withdrawal has no further effect.
+
 Text and reasoning deltas commit in 50 ms batches, flushing earlier at 1,024
 events or 256 KiB. The first native reasoning status publishes immediately; repeated
 identical analysis statuses do not flush each chunk. Other native boundaries,
