@@ -17,7 +17,7 @@ The executable [chief-runtime](../cmd/chief-runtime/main.go) acquires a profile 
 | [plugins/harness](plugins/harness/README.md) | Integration guide and adapters for [Codex](plugins/harness/codex/README.md), [Claude](plugins/harness/claude/README.md), [Pi](plugins/harness/pi/README.md), [OpenCode](plugins/harness/opencode/README.md), and [Antigravity](plugins/harness/agy/README.md) |
 | plugins/applications | [Report](plugins/applications/report/README.md), [Tag](plugins/applications/tag/README.md), built-in [Git](plugins/applications/git/README.md) |
 | plugins/contexts | [Artificial Analysis](plugins/contexts/artificialanalysis/README.md) |
-| services | [Moku](services/moku/README.md), [workspaces](services/workspaces/README.md), [search](services/threadsearch/README.md), [attachments](services/attachments/README.md) and tag normalization |
+| services | [Moku](services/moku/README.md), [workspaces](services/workspaces/README.md), [search](services/threadsearch/README.md), [attachments](services/attachments/README.md), [task role identities](services/roleidentity/skills/chief-kitchen-portrait/SKILL.md) and tag normalization |
 | platform | [Daemon/profile ownership](platform/daemon/README.md), [transport](platform/transport/README.md), process groups, environment and SQLite binding |
 | tooling | Development/packaging, architecture checks and allowance-data maintenance |
 

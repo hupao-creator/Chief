@@ -196,6 +196,7 @@ private struct NativeApplicationConversationCard: View {
         if let host, !lifetime.isCancelled {
             snapshot.card(respond: host.workspace.harnessHost.actions(for: snapshot.input.thread, source: source).respond,
                 openThread: openThread)
+                .environment(\.threadCardRole, snapshot.matchedTaskRole(in: host.workspace.catalog.taskRoles))
         }
     }
 }

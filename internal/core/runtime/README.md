@@ -459,7 +459,8 @@ The Chief and ordinary Thread profiles have separate ownership.
 
 Task roles share the settings revision and Moku configuration admission.
 Omitting `taskRoles` retains the saved roles. Sending `taskRoles: []` clears
-them. Profile reads and full-settings requests ignore the legacy
+them. A full role list that omits an avatar retains the stored portrait for
+the same role ID. Profile reads and full-settings requests ignore the legacy
 `modelAllowlists` field. A settings write persists only the current fields.
 
 A role requires a registered ordinary Harness, a unique ID, an intended use
@@ -470,6 +471,15 @@ is discarded during settings admission. New or changed options must pass
 the target's static dispatch schema and native dispatch conversion. Model
 discovery and live native execution remain separate. Disabling a dispatch target keeps its
 saved roles available for editing.
+
+`role:generate-identity` asks the selected Chief host for one display name
+and one transparent kitchen portrait in a structured response. It reads the
+current execution settings and overlays the Chief preference and profiles
+staged in the open Settings visit. The request carries the intended use and
+the interface language. The command validates the returned identity before
+replying. Settings persists the completed role with the ordinary revisioned
+save. [Generation service](../../services/roleidentity/identity.go) · [Portrait skill and examples](../../services/roleidentity/skills/chief-kitchen-portrait/SKILL.md)
+
 [Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go)
 
 ## Property boundaries

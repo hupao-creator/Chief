@@ -19,7 +19,7 @@ extension RuntimeClient {
         let encodedArgs = try JSONValue.array(args).encodedData()
         var fingerprintInput = Data(channel.utf8); fingerprintInput.append(0); fingerprintInput.append(encodedArgs)
         let fingerprint = SHA256.hash(data: fingerprintInput).map { String(format: "%02x", $0) }.joined()
-        let readOnly = Set(["attachment:preview", "attachment:image-path", "thread:read", "workspace:list-known-directories", "harness:settings-presentation", "harness:dispatch-options", "harness:detect-installation", "state:load", "application:query"]).contains(channel)
+        let readOnly = Set(["role:generate-identity", "attachment:preview", "attachment:image-path", "thread:read", "workspace:list-known-directories", "harness:settings-presentation", "harness:dispatch-options", "harness:detect-installation", "state:load", "application:query"]).contains(channel)
         if !readOnly {
             guard status == .connected, hydration == nil else {
                 throw RuntimeError("OFFLINE_COMMAND_DISABLED", "Connect and synchronize with the host before submitting this action; the draft is saved on this device")
@@ -257,6 +257,7 @@ extension RuntimeClient {
                 return try runtimeResult(value)
             } catch {
                 try Task.checkCancellation()
+                if channel == "role:generate-identity" { throw error }
                 if let error = error as? RuntimeError, error.kind == .commandRejected {
                     if ["COMMAND_OUTCOME_INDETERMINATE", "COMMAND_OUTCOME_UNCERTAIN"].contains(error.code) {
                         throw RuntimeError(error.code, error.message, kind: .uncertain, receiptID: receiptID)

@@ -92,6 +92,9 @@ execution admission, alongside the existing configuration fields.
 
 `MokuSettings.taskRoles` holds ordered, reusable task assignments. A role
 has a stable `id`, a `whenToUse` description for Moku, a `harnessId` and
-explicit native dispatch `options`. A stored `name` acts as a display alias
-when present. The usual display label is the `whenToUse` description. [Settings validation](../runtime/README.md#task-orchestration-settings)
-defines how these fields are saved.
+explicit native dispatch `options`. The optional `name` and `avatar` carry its
+display identity. The label falls back to `whenToUse` when the name is absent.
+An avatar contains 1–16 six-digit RGB hex colors (each prefixed with `#`)
+and 32 rows of 32 ASCII pixels. A period indicates transparency. The
+remaining pixels are lowercase hex indices into the palette, starting at
+zero. Both ink and transparency must be present. [Settings validation](../runtime/README.md#task-orchestration-settings)

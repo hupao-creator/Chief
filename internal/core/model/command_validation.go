@@ -101,6 +101,34 @@ func ValidateCommandArguments(channel string, args []json.RawMessage) (failure e
 		return uuid(id)
 	case "thread:set-archived":
 		return text(value, 128)
+	case "role:generate-identity":
+		o, err := objectKeys(value, []string{"whenToUse", "language", "chiefPreference", "chiefProfiles"}, []string{"whenToUse", "language"})
+		if err != nil {
+			return err
+		}
+		if err = checkText(o["whenToUse"], 2000, true); err != nil {
+			return err
+		}
+		if o["language"] != "en" && o["language"] != "zh" {
+			return errors.New("invalid role language")
+		}
+		if pref, ok := o["chiefPreference"]; ok {
+			if err = text(pref, 128); err != nil {
+				return err
+			}
+		}
+		if profiles, ok := o["chiefProfiles"]; ok {
+			entries, ok := profiles.(map[string]any)
+			if !ok || len(entries) > 64 {
+				return errors.New("invalid Chief profiles")
+			}
+			for id, p := range entries {
+				if _, ok := p.(map[string]any); !ok || checkIdentifier(id) != nil {
+					return errors.New("invalid Chief profile")
+				}
+			}
+		}
+		return CommandJSONSize(o, 1<<20)
 	case "harness:detect-installation":
 		return text(value, 128)
 	case "harness:install":

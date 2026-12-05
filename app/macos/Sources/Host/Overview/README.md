@@ -82,6 +82,13 @@ Tool dispatch errors remain failures. [Operation projection](NativeOverviewMokuO
 
 ## Card update isolation
 
+The Agent Thread card’s identity row matches the Thread’s configuration against
+saved task roles in roster order. A match shows that role’s portrait and
+display name. With no match the row shows the owning Harness and model
+details. The card reads the current roles, so a saved role edit or removal
+can update a previously created Thread’s card. The Thread retains its own
+execution settings, task title and conversation. [Task role settings](../Settings/README.md#task-orchestration)
+
 In a standard Agent card, preview capacity follows the composed identity
 section. A one-row identity shows a single excerpt and no tool rows. A two-row
 identity shows up to two eligible messages in timeline order and up to five

@@ -50,6 +50,7 @@ public final class NativeSettingsNavigation {
         }
         model.operationError = nil
         guard model.draft.prepareClose() else { return false }
+        model.roleCreation.reset()
         onClose(returnRect)
         return true
     }

@@ -118,6 +118,9 @@ public final class NativeWorkspaceModel {
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installations")
             }, loadInstallation: { [weak self] id in
                 guard let self else { throw CancellationError() }; return try await self.invoke("harness:detect-installation", args: [.text(id)])
+            }, generateRoleIdentity: { [weak self] request in
+                guard let self else { throw CancellationError() }
+                return try await self.invoke("role:generate-identity", args: [request])
             }, loadDispatchOptions: { [weak self] in
                 guard let self else { throw CancellationError() }
                 return try await self.invoke("harness:dispatch-options")

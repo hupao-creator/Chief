@@ -21,7 +21,7 @@ public func projectCodexOverview(input: HarnessThreadInput, availableColumns: In
         initialResponseContent: content.initialResponseScope && content.hasAgentContent && input.thread.moku != true), presentation: presentation,
         pendingInteractionID: content.pendingInteractionID)
     return HarnessOverviewProjection(footprint: HarnessOverviewFootprint(columns: presentation.size.cols, rows: presentation.size.rows),
-                                     structureKey: JSONText(presentation.key), excerpt: content.identity.codexIdentity("excerpt"), view: view)
+                                     structureKey: JSONText(presentation.key), excerpt: content.identity.codexIdentity("excerpt"), view: view, cardSettings: content.cardSettings)
 }
 
 
@@ -181,6 +181,7 @@ struct CodexOverviewContent {
     let initialResponseScope: Bool
     let hasAgentContent: Bool
     let identity: JSONValue
+    let cardSettings: JSONValue
     let card: JSONValue
     let pendingInteractionID: JSONText?
 }
@@ -233,6 +234,13 @@ enum CodexOverviewProjector {
         if messages.count == 2 { identity["previousMessage"] = messages[1] }
         // A reported null means standard service; only omission falls back.
         let serviceTier = turn?.raw["runtimeServiceTier"] ?? settings["serviceTier"]
+        var cardSettings = settings.objectValue ?? [:]
+        if !runtimeModel.codeUnits.isEmpty { cardSettings["model"] = .string(runtimeModel) }
+        if let serviceTier { cardSettings["serviceTier"] = serviceTier == .null ? .text("default") : serviceTier }
+        if cardSettings["thinking"] == nil, let legacy = settings["effort"]?.stringValue {
+            cardSettings["thinking"] = legacy == "none" ? .object(["mode": .text("off")])
+                : .object(["mode": .text("effort"), "effort": .text(legacy)])
+        }
         if serviceTier?.stringValue == "priority" { identity["fastMode"] = .bool(true) }
         if let execution = thread["observation"]?["latestExecution"], execution != .null {
             var runtime: [String: JSONValue] = ["startedAt": execution["startedAt"] ?? .number(0)]
@@ -248,7 +256,7 @@ enum CodexOverviewProjector {
             let steer = codexTrim(followUp.raw["content"])
             if !steer.codeUnits.isEmpty { identity["steer"] = .string(steer) }
         }
-        return CodexOverviewContent(initialResponseScope: state.initialResponseScope, hasAgentContent: agent != nil, identity: codexObject(identity),
+        return CodexOverviewContent(initialResponseScope: state.initialResponseScope, hasAgentContent: agent != nil, identity: codexObject(identity), cardSettings: .object(cardSettings),
             card: cardProjection(state: state, turn: turn, publicInteractions: publicInteractions),
             pendingInteractionID: publicPending.map { $0.codexIdentity("id") })
     }

@@ -47,7 +47,7 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 	result := make([]model.TaskRole, 0, len(rows))
 	for _, value := range rows {
 		row, err := closedSettingsObject(value,
-			[]string{"id", "name", "whenToUse", "harnessId", "options", "instructions"},
+			[]string{"id", "name", "avatar", "whenToUse", "harnessId", "options", "instructions"},
 			[]string{"id", "whenToUse", "harnessId", "options"})
 		if err != nil {
 			return nil, err
@@ -60,6 +60,24 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 			if role.Name, err = orchestrationText(name, "task role name", 128, true); err != nil {
 				return nil, err
 			}
+		}
+		if item, present := row["avatar"]; present {
+			fields, err := closedSettingsObject(item, []string{"palette", "rows"}, []string{"palette", "rows"})
+			if err != nil {
+				return nil, err
+			}
+			raw, err := json.Marshal(fields)
+			if err != nil {
+				return nil, err
+			}
+			var avatar model.TaskRoleAvatar
+			if err = model.Unmarshal(raw, &avatar); err != nil {
+				return nil, schemaError("invalid task role avatar")
+			}
+			if err = avatar.Validate(); err != nil {
+				return nil, schemaError(err.Error())
+			}
+			role.Avatar = &avatar
 		}
 		if slices.ContainsFunc(result, func(other model.TaskRole) bool {
 			return other.ID == role.ID
@@ -98,6 +116,16 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 func retainTaskRoles(settings *model.MokuSettings, previous model.MokuSettings) {
 	if settings.TaskRoles == nil {
 		settings.TaskRoles = previous.TaskRoles
+	}
+	// Older clients can send a full list of roles without their portraits.
+	// Role identity is stable across edits to routing or display settings.
+	for i := range settings.TaskRoles {
+		role := &settings.TaskRoles[i]
+		if role.Avatar == nil {
+			if old, ok := previous.TaskRoleByID(role.ID); ok {
+				role.Avatar = old.Avatar
+			}
+		}
 	}
 	if len(settings.TaskRoles) == 0 {
 		settings.TaskRoles = nil

@@ -126,6 +126,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                 model.operationError = nil
             }
             .onDisappear {
+                model.roleCreation.reset()
                 navigation.mounted = false
                 mokuMotion.stop()
                 animationVisits.reset()

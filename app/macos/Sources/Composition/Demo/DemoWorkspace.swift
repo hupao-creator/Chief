@@ -335,6 +335,7 @@ public struct DemoWorkspace: View {
         case .agent(let sample, let snapshot):
             Button { open(card) } label: {
                 snapshot.card(respond: { _ in throw DemoThread.readOnly }, openThread: { open(card) })
+                    .environment(\.threadCardRole, snapshot.matchedTaskRole(in: shell.settings.savedSettings["moku"]?["taskRoles"]?.arrayValue ?? []))
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).help(sample.thread.title.string)
         case .report(let report):

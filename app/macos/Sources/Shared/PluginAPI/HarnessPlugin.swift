@@ -57,9 +57,15 @@ public struct HarnessOverviewEnvelope: Hashable, Sendable {
 public struct HarnessOverviewProjection<Overview> {
     public let envelope: HarnessOverviewEnvelope
     public let view: Overview
-    public init(envelope: HarnessOverviewEnvelope, view: Overview) { self.envelope = envelope; self.view = view }
-    public init(footprint: HarnessOverviewFootprint, structureKey: JSONText, excerpt: JSONText, view: Overview) {
-        self.init(envelope: HarnessOverviewEnvelope(footprint: footprint, structureKey: structureKey, excerpt: excerpt), view: view)
+    /// Supply the effective configuration when the card shows native runtime overrides.
+    public let cardSettings: JSONValue?
+    public init(envelope: HarnessOverviewEnvelope, view: Overview, cardSettings: JSONValue? = nil) {
+        self.envelope = envelope; self.view = view; self.cardSettings = cardSettings
+    }
+    public init(footprint: HarnessOverviewFootprint, structureKey: JSONText, excerpt: JSONText,
+                view: Overview, cardSettings: JSONValue? = nil) {
+        self.init(envelope: HarnessOverviewEnvelope(footprint: footprint, structureKey: structureKey, excerpt: excerpt),
+                  view: view, cardSettings: cardSettings)
     }
 }
 /// A bounded Overview-eligible agent message and timing for one exact execution.

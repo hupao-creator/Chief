@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
@@ -29,6 +31,10 @@ func TestTaskOrchestrationProperties(t *testing.T) {
 		}
 		role := model.TaskRole{ID: "review", HarnessID: "opencode", WhenToUse: "ROUTE-ONLY",
 			Options: raw(options(provider, modelID))}
+		if rapid.Bool().Draw(t, "has portrait") {
+			avatar := generatedAvatar(t)
+			role.Avatar = &avatar
+		}
 		legacyInstructions := fmt.Sprintf("ROLE-INSTRUCTION-%d", rapid.Uint32().Draw(t, "instruction"))
 		legacyShape := rapid.Bool().Draw(t, "legacy-role-shape")
 		save := func(edit func(*model.MokuSettings), legacyClient bool) {
@@ -60,6 +66,20 @@ func TestTaskOrchestrationProperties(t *testing.T) {
 			s.TargetHarnessIDs = []string{"opencode"}
 			s.TaskRoles = []model.TaskRole{role}
 		}, false)
+		// Full clients that omit the display-only field still retain the sprite.
+		save(func(s *model.MokuSettings) { s.TaskRoles[0].Avatar = nil }, false)
+		s, rev, err := f.runtime.Settings()
+		if err != nil || !reflect.DeepEqual(s.Moku.TaskRoles[0].Avatar, role.Avatar) {
+			t.Fatal("a full settings draft lost the portrait")
+		}
+		invalid := generatedAvatar(t)
+		invalid.Rows[0] = strings.Repeat("f", 32)
+		s.Moku.TaskRoles[0].Avatar = &invalid
+		_, err = f.runtime.Invoke(ctx, "app:update-settings", []json.RawMessage{raw(map[string]any{"settings": s, "expectedSettingsRevision": rev})})
+		if err == nil {
+			t.Fatal("accepted invalid portrait")
+		}
+
 		// A full draft from an older client can omit roles and include its retired policy.
 		save(func(s *model.MokuSettings) { s.TaskRoles = nil }, true)
 		before, revision, err := f.runtime.Settings()

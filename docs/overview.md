@@ -66,6 +66,8 @@ When you’re browsing outside **Unread**, Overview can group Super Threads into
 
 Click a task card to open its conversation. Cards show statuses such as **Running**, **Completed**, and **Interrupted**. If a card shows a question or permission request, respond on the card or open the conversation for context. **Background work is still running** means work continues after the agent has replied.
 
+Look below the task title to see who’s handling it. When the agent, model and its options match a saved task role, you’ll see that role’s kitchen portrait and name. If several roles have the same settings, the first one in **Task Roles** appears. Other cards show the agent logo and model details. [Set up a task role](settings.md#set-up-a-task-role)
+
 A completed task card shows how long ago its latest run finished. It shows **now** for the first minute, then whole minutes, hours, or days. The time updates while you’re viewing the card.
 
 When the main part of a task card spans two rows, you can see up to two recent message previews and, for agents that show tool activity on cards, up to five recent tool calls. A single-row main area shows one message preview when available. Open the conversation for the full context.

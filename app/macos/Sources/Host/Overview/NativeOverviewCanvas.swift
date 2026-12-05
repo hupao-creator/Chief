@@ -60,6 +60,7 @@ public final class NativeOverviewCanvasState {
     @ObservationIgnored public fileprivate(set) var geometryReuseCount = 0
     /// Diagnostic lifecycle count, separate from logical layout membership.
     @ObservationIgnored public fileprivate(set) var mountedCardIDs = Set<String>()
+    @ObservationIgnored var mountedAgentBadges: [JSONText: JSONValue] = [:]
     @ObservationIgnored private var mountedCardCounts: [String: Int] = [:]
     public fileprivate(set) var layoutError: String?
     public fileprivate(set) var overflowAttentionCount = 0
@@ -140,7 +141,11 @@ public final class NativeOverviewCanvasState {
     }
     fileprivate func cardDisappeared(_ id: String) {
         let remaining = max(0, (mountedCardCounts[id] ?? 1) - 1)
-        if remaining == 0 { mountedCardCounts.removeValue(forKey: id); mountedCardIDs.remove(id) }
+        if remaining == 0 {
+            mountedCardCounts.removeValue(forKey: id)
+            mountedCardIDs.remove(id)
+            mountedAgentBadges.removeValue(forKey: JSONText(id))
+        }
         else { mountedCardCounts[id] = remaining }
     }
 }

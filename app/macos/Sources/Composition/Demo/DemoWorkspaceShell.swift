@@ -14,7 +14,7 @@ final class DemoWorkspaceShell {
     private var threadDrafts: [JSONText: NativeComposerDraft] = [:]
     private(set) var draft: NativeComposerDraft
     private let settingsNavigation = NativeSettingsNavigation()
-    private let settings: NativeSettingsModel
+    let settings: NativeSettingsModel
 
     init() {
         let motion = NativeReadingPageMotion()
@@ -27,7 +27,10 @@ final class DemoWorkspaceShell {
             "hostHarnessPreference": .text("codex"), "targetHarnessIds": .array([.text("codex")])])]),
             revision: 1, save: { .saved(settings: $0, revision: $1 + 1) },
             loadInstallations: { .object(["codex": .object(["status": .text("installed")])]) },
-            loadDispatchOptions: {
+            generateRoleIdentity: { request in
+                try await Task.sleep(for: .seconds(1))
+                return Self.sampleCook(chinese: request["language"] == .text("zh"))
+            }, loadDispatchOptions: {
                 let choices = (Self.codexPresentation["models"]?.arrayValue ?? []).map { row -> JSONValue in
                     .object(["model": row["value"] ?? .null, "name": row["displayName"] ?? .null,
                              "thinking": row["thinking"] ?? .null, "serviceTiers": row["serviceTiers"] ?? .null])
@@ -37,6 +40,24 @@ final class DemoWorkspaceShell {
         let codex: JSONValue = .object(["key": .text("harness:codex"), "enabled": .bool(true),
             "harnessRoles": .array(["agent", "moku", "tag.settings", "report.settings"].map(JSONValue.text))])
         settings.receive(snapshot: .object(["plugins": .array([codex])]), runtimeAvailable: true)
+    }
+
+    // Offline demo fixture. The connected workspace requests its portrait from the Runtime.
+    private static func sampleCook(chinese: Bool) -> JSONValue {
+        let sprite = [
+            "................", ".....00000......", "...00011000.....", "...01111110.....",
+            "....000000......", "....022220......", "....023230......", ".....22220......",
+            ".....0220.......", "...00144100.....", "..0111441110....", "..0211111120....",
+            "...201101120....", "....0111110.....", "....0000000.....", "................"
+        ]
+        let rows = sprite.flatMap { row in
+            let doubled = JSONValue.text(row.map { String(repeating: String($0), count: 2) }.joined())
+            return [doubled, doubled]
+        }
+        return .object(["name": .text(chinese ? "试味员" : "Taste Tester"), "avatar": .object([
+            "palette": .array(["#30282D", "#FFF3D6", "#D89A6C", "#452F39", "#D95E42"].map(JSONValue.text)),
+            "rows": .array(rows)
+        ])])
     }
 
     private static func makeDraft() -> NativeComposerDraft {

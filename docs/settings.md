@@ -32,11 +32,16 @@ Chief can use Artificial Analysis measurements for the specific model and reason
 
 ## Set up a task role
 
-Open **Settings → Task Orchestration** to save an agent and model for recurring work.
+Open **Settings → Task Orchestration** to give recurring work its own agent and model. The portraits under **Task Roles** show the roles you can edit.
 
-Under **Task Roles**, click **Add Role**. Enter a description such as “Review a completed change for regressions” under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. If two providers offer the same model, choose the entry for the provider you want. Chief uses the description as the title of a new role and to help match it to your request. Roles with a saved name still display that name.
+1. Click **Add Role** below the portraits. Under **Choose Harness**, select the agent that will do the work.
+2. Choose its model and the options available for that model, then click **Next**. If two providers offer the same model, choose the provider you want.
+3. Under **When to use**, describe when Chief should use the role. For example, enter “Review a completed change for regressions before it merges.” Click **Finish**.
+4. Wait for the new portrait and name to appear under **Task Roles**, then close Settings to save. The agent and model selected on **Chief Agent** generate the name and kitchen portrait. You can cancel generation in the lower panel to return to your choices. If generation fails, click **Retry** there.
 
-Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use my code review role to check my latest change and list findings by severity.” A role uses its saved agent and model. Include any instructions for the agent in your request. If the saved model becomes unavailable, reopen the role and choose another model from the agent’s list. The agent must also be enabled as a task target on **Chief Agent**.
+To change a role, click its portrait, edit its choices and click **Save changes**. The role keeps its name and portrait. To use it for tasks, enable its agent in the bottom row on **Chief Agent**. If the saved model becomes unavailable, open the role and choose another model.
+
+Ask Chief, “Use my code review role to check my latest change and list findings by severity.” Give the agent its instructions in your request. In Overview, a task card with the same agent and model settings shows the role’s portrait and name. [Follow a task in Overview](overview.md#check-progress-or-respond)
 
 ## Set up Tag Agent and Super Thread Agent
 

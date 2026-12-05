@@ -11,6 +11,7 @@ type DispatchModel struct {
 }
 
 type TaskRole struct {
+	Avatar    *TaskRoleAvatar `json:"avatar,omitempty"`
 	ID        string          `json:"id"`
 	Name      string          `json:"name,omitempty"`
 	WhenToUse string          `json:"whenToUse"`
@@ -43,7 +44,8 @@ func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {
 	return TaskRole{}, false
 }
 
-// Role options are canonical JSON after settings admission.
+// Dispatch admission compares routing facts. A portrait change leaves the
+// requested execution intact. Options are canonical after settings admission.
 func (r TaskRole) Equal(other TaskRole) bool {
 	return r.ID == other.ID && r.Name == other.Name && r.WhenToUse == other.WhenToUse &&
 		r.HarnessID == other.HarnessID && bytes.Equal(r.Options, other.Options)

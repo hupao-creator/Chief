@@ -1,3 +1,4 @@
+import ChiefCore
 import QuartzCore
 import SwiftUI
 
@@ -120,6 +121,8 @@ private struct ThreadCardIdentity: View {
     let state: AnyView?
     let harnessLogo: AnyView?
     let hovered: Bool
+    @Environment(\.threadCardRole) private var role
+    @Environment(\.nativeThreadIdentityKey) private var threadID
     @Environment(\.locale) private var locale
     @Environment(\.threadCardProviderColor) private var providerColor
     @Environment(\.agentThreadEmojiUsesLiquidGlass) private var emojiUsesLiquidGlass
@@ -137,12 +140,27 @@ private struct ThreadCardIdentity: View {
                 .threadIdentityElement("title", detail: false, text: identity.title)
                 .padding(.trailing, cornerClearance).help(identity.title)
                 .accessibilityLabel(identity.title)
-            if identity.harness != nil || identity.model != nil || effort != nil || identity.fastMode {
+            if let role, let name = role["name"]?.stringValue.flatMap({ $0.isEmpty ? nil : $0 }) ?? role["whenToUse"]?.stringValue {
+                HStack(spacing: 5) {
+                    NativeRolePortrait(role: role).frame(width: 16, height: 16)
+                    Text(verbatim: name).cardFont(size: 11, weight: 580)
+                        .lineLimit(1).truncationMode(.tail)
+                        .accessibilityIdentifier("agent-card.role." + (threadID ?? ""))
+                }
+                .foregroundStyle(NativePalette.overview.ink.swiftUI)
+                .padding(.top, 5).padding(.trailing, cornerClearance)
+                .preference(key: ThreadCardBadgePreference.self, value: .object(["kind": .text("role"), "text": .text(name)]))
+            } else if identity.harness != nil || identity.model != nil || effort != nil || identity.fastMode {
                 HStack(spacing: 5) {
                     if let harnessLogo { harnessLogo.frame(width: 12, height: 12) }
                     else if let harness = identity.harness { ThreadCardBrandLogo(logoSource: harness.logoSource, label: harness.label) }
                     HStack(spacing: 0) {
-                        if let model = identity.model { Text(model).cardFont(size: 11, weight: 580).foregroundStyle(NativePalette.pair(0x10110f, 0xe0e5da, alpha: 0.58).swiftUI) }
+                        if let model = identity.model {
+                            Text(model).cardFont(size: 11, weight: 580)
+                                .foregroundStyle(NativePalette.pair(0x10110f, 0xe0e5da, alpha: 0.58).swiftUI)
+                                .accessibilityIdentifier("agent-card.model." + (threadID ?? ""))
+                                .preference(key: ThreadCardBadgePreference.self, value: .object(["kind": .text("model"), "text": .text(model)]))
+                        }
                         if effort != nil || identity.fastMode {
                             if identity.model != nil { Text(" · ").cardFont(size: 11) }
                             HStack(spacing: 1) {

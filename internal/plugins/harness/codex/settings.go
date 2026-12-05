@@ -398,15 +398,22 @@ func PromptSettings(settings, source Map) (Map, error) {
 		profile = source
 	}
 	out := Map{}
-	for _, key := range []string{"model", "effort", "serviceTier"} {
+	for _, key := range []string{"model", "effort", "serviceTier", "executablePath"} {
 		if value, exists := profile[key]; exists {
 			out[key] = csCopy(value)
 		}
 	}
 	if source != nil {
 		out["effort"] = "low"
-		if value, exists := source["executablePath"]; exists {
-			out["executablePath"] = value
+	} else if thinking, ok := profile["thinking"]; ok {
+		// An unsaved Chief selection carries the native thinking choice. Saved
+		// execution snapshots already carry the resolved effort.
+		effort, err := ThinkingEffort(thinking)
+		if err != nil {
+			return nil, err
+		}
+		if effort != "" {
+			out["effort"] = effort
 		}
 	}
 	return out, nil

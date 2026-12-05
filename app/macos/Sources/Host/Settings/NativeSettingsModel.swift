@@ -83,6 +83,8 @@ public final class NativeSettingsModel {
     public enum InstallationLoadState: Equatable, Sendable {
         case notLoaded, loading, loaded, failed(String)
     }
+    let roleCreation = TaskRoleCreation()
+    let generateRoleIdentity: (JSONValue) async throws -> JSONValue
     let loadDispatchOptions: () async throws -> JSONValue
     private(set) var dispatchPresentationVersions: JSONValue = .object([:])
     public let draft: NativeSettingsDraft
@@ -113,9 +115,11 @@ public final class NativeSettingsModel {
                 save: @escaping (JSONValue, Int) async throws -> NativeSettingsSaveResult,
                 loadInstallations: @escaping () async throws -> JSONValue,
                 loadInstallation: ((String) async throws -> JSONValue)? = nil,
+                generateRoleIdentity: @escaping (JSONValue) async throws -> JSONValue = { _ in throw PluginContractError("Chief role generation unavailable") },
                 loadDispatchOptions: @escaping () async throws -> JSONValue = { .object([:]) }) {
         draft = NativeSettingsDraft(settings: settings, revision: revision, save: save)
         self.loadInstallations = loadInstallations
+        self.generateRoleIdentity = generateRoleIdentity
         self.loadDispatchOptions = loadDispatchOptions
         self.loadInstallation = loadInstallation
     }
@@ -171,6 +175,7 @@ public final class NativeSettingsModel {
     public func discardForReload() {
         guard !retired else { return }
         retired = true
+        roleCreation.reset()
         stopDiscovery()
         draft.discardForReload()
     }

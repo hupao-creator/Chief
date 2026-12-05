@@ -237,6 +237,10 @@ private struct NativeOverviewWorkspaceCard: View {
             case .harness(let snapshot):
                 let thread = snapshot.input.thread
                 snapshot.card(respond: { try await respond($0, thread: thread) }, openThread: { open(thread.id) })
+                    .environment(\.threadCardRole, snapshot.matchedTaskRole(in: model.workspace.catalog.taskRoles))
+                    .onPreferenceChange(ThreadCardBadgePreference.self) { badge in
+                        model.canvasState.mountedAgentBadges[thread.id] = badge
+                    }
                     .environment(\.threadCardUnread, thread.bookmarkVersion.map {
                         model.workspace.preferences.threadReadHistory.isUnread(.init(threadID: thread.id, typeID: "agent"), version: $0)
                     } ?? false)

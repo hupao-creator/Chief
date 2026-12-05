@@ -13,6 +13,12 @@ plugins share that accent between their card presentation and the Settings
 dispatch paths drawn for their targets. An omitted color uses the host's
 local Settings accent.
 
+A Harness can supply `cardSettings` in its Overview projection when the card
+reflects a reported model or service tier. Otherwise the projection uses the
+Thread settings. The shared snapshot compares each explicitly saved role
+option against that configuration in addition to checking the Harness ID.
+Chief conversations and retained Chief history are excluded. [Card presentation](../../Host/Overview/README.md#card-update-isolation)
+
 Overview cards receive only a responder for already-pending permission/question
 interactions and a callback to open the reading page. They do not receive
 `HarnessThreadActions` or a follow-up draft route, so Overview cannot originate

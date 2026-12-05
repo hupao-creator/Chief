@@ -55,6 +55,10 @@ prefetch therefore leaves room in the host's unchanged 16-request pool for ordin
 Reads of an already-published ordinary presentation use the store directly and bypass native discovery admission. Cancelled queued reads never reach HTTP; active reads cancel their HTTP request.
 Single-Harness detection is read-only and retains no uncertain write receipt.
 
+Role identity generation uses a cancellable read. Each attempt can consume
+model service resources, so a failed `role:generate-identity` call surfaces
+in the editor and another attempt requires an explicit retry. [Command delivery](RuntimeCommands.swift)
+
 A failed content release retires its owning stream so server demand cannot leak;
 the reported failure retains the underlying transport code and message.
 

@@ -35,9 +35,14 @@ public func projectClaudeOverview(input: HarnessThreadInput, availableColumns: I
     let initial = state.initialResponseScope && agent == nil && input.thread.moku != true
         ? threadCardInitialResponse(pendingInput: input.thread.pendingInput, observation: input.thread.observation,
                                     hasVisibleInteraction: hasInteraction) : nil
+    var cardSettings = input.thread.settings.objectValue ?? [:]
+    if let reported = state.raw["runtime"]?["model"]?.stringValue { cardSettings["model"] = .text(reported) }
+    if cardSettings["thinking"] == nil, let legacy = cardSettings["effort"]?.stringValue {
+        cardSettings["thinking"] = .object(["mode": .text("effort"), "effort": .text(legacy)])
+    }
     let identity = ThreadCardIdentityView(title: input.thread.title.string,
         harness: ThreadCardHarnessBrand(label: "Claude", logoSource: ""),
-        model: state.raw["runtime"]?["model"]?.stringValue ?? input.thread.settings["model"]?.stringValue ?? "Claude",
+        model: cardSettings["model"]?.stringValue ?? "Claude",
         effort: input.thread.settings["thinking"].map(claudeThinkingLabel) ?? "未选择",
         runtime: input.thread.observation.latestExecution.map { ThreadCardRuntimeValue(startedAt: $0.startedAt, endedAt: $0.finishedAt) },
         cwd: visibleCwd, usesWorktree: input.thread.worktree != nil && input.thread.worktree != .null,
@@ -47,7 +52,7 @@ public func projectClaudeOverview(input: HarnessThreadInput, availableColumns: I
         initialResponse: initial, initialResponseContent: state.initialResponseScope && agent != nil && input.thread.moku != true)
     let view = ClaudeOverviewView(identity: identity, presentation: presentation,
         pendingPublicInteraction: publicInteraction, workflow: card.1)
-    return HarnessOverviewProjection(footprint: HarnessOverviewFootprint(columns: presentation.size.cols, rows: presentation.size.rows), structureKey: JSONText(presentation.key), excerpt: summary, view: view)
+    return HarnessOverviewProjection(footprint: HarnessOverviewFootprint(columns: presentation.size.cols, rows: presentation.size.rows), structureKey: JSONText(presentation.key), excerpt: summary, view: view, cardSettings: .object(cardSettings))
 }
 func claudeUsageTotal(_ usage: JSONValue?) -> Double? {
     if let total = usage?["totalTokens"]?.numberValue { return total }

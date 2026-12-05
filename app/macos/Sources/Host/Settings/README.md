@@ -22,7 +22,7 @@ selection, Undo, label activation and the draft close/save gate.
 | --- | --- |
 | General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
 | Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
-| Task Orchestration | Task roles with per-agent model and thinking options |
+| Task Orchestration | Role gallery, staged agent/model/scenario editor and identity generation |
 | Tag and Super Thread | Inherited and independent choices, Super Thread pause, Harness seats, native execution fields and live capability animations |
 
 Tag and Super Thread offer Use Chief and Configure separately in Settings and
@@ -37,10 +37,6 @@ continue through onboarding without an available execution profile.
 Both role editors omit permission choices. The
 [Runtime permission policy](../../../../../internal/core/runtime/README.md#background-execution-permissions)
 applies to inherited and independent work.
-
-Task Roles use the When to use text as the title for new cards. Saved names
-remain display aliases. The editor saves the purpose, Agent and native model
-options under the stable role ID.
 
 Report and Tag show the current Moku draft beside the inherited Agent in Settings,
 and the saved profile in onboarding. The Agent icon/title is centered in the same
@@ -498,10 +494,25 @@ on entry and when presentation versions change. Each role's model picker shows
 the selected agent's published models, including native provider IDs where
 offered. A saved model missing from the catalog stays visible as unavailable.
 
-**Add Role** opens an inline draft. Selecting a model initializes its supported
-thinking and service settings from the published choices. A role can carry a
-Pi thinking level, an OpenCode variant or a Codex service tier. Antigravity
-encodes effort in its model ID. Changing agent clears the model and its options.
-The **When to use** field describes the situations where Chief should select the role.
-Settings close commits the draft and
-returns to an incomplete role when its required fields need attention. [Moku dispatch](../../../../../internal/services/moku/README.md)
+**Add Role** expands a separate glass panel below the roster. Choose a Harness,
+configure its model, then describe the intended use. Selecting a model seeds
+its supported options from the publication. A role can carry a Pi thinking
+level, an OpenCode variant or a Codex service tier. Antigravity encodes
+effort in its model ID. Changing Harness clears the model and options.
+
+The roster draws one transparent kitchen portrait above each name. Role
+generation runs in the lower panel. The Settings visit owns the request and
+the editable choices across tab switches. Cancelling generation returns to
+the editor. A failed request keeps its choices for retry. Closing the visit
+discards an unfinished addition and fences off any late result. A successful
+result appends the role to the settings draft, and the usual settings close
+saves the revision. Editing a member retains its identity. A role without a
+portrait uses a stable bundled kitchen character, and one without a name
+displays its intended use.
+
+Core Animation drives the panel expansion, content reveal and member arrival.
+Glass backs the controls and text field. The AppKit editor draws its own text
+and placeholder above the material. The animation respects Reduce Motion,
+and Reduce Transparency supplies an opaque panel and field.
+
+[Native role gallery](NativeTaskOrchestrationSettings.swift) · [Visit and generation](TaskRoleCreation.swift) · [Runtime settings and identity generation](../../../../../internal/core/runtime/README.md#task-orchestration-settings)
