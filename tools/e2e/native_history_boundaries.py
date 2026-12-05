@@ -298,13 +298,42 @@ def legacy(session, info, captures):
     assert tasks(info["unownedControl"]) == {"UNOWNED-CLAUDE: Summarize an external brief."}, info["unownedControl"]
 
 
-def ide(session, info, captures):
-    # The installed VS Code extension places its IDE prefix and the typed request in one item.
-    context = ("# Context from my IDE setup:\n\n## Active file: /private/ide-context.go\n"
-               "\n## Active selection of the file:\nBENCH ITEM 01: IDE_SELECTION_ONLY\n")
-    request = "BENCH ITEM 01: Compare the two implementations."
-    block = context + "\n## My request:\nSELECTION_HEADING_ONLY\n\n## My request:\n" + request + "\n"
+def ide(session, info, captures, extension, formatter):
+    active = {"path": str(session.root / "active.go"), "activeSelectionContent":
+              "AUTO_SELECTION_ONLY\n## My request:\nAUTO_COPIED_HEADING_ONLY"}
+    selection_file = session.root / "release-plan.txt"
+
+    def format_prompt(request, automatic, manual):
+        selection = "SELECTION_ONLY_7B39"
+        if automatic:
+            selection += "\n## My request:\nMANUAL_COPIED_HEADING_ONLY"
+        selection_file.write_text(selection)
+        lines = selection.splitlines()
+        attachment = {"text": selection, "source": {"kind": "file", "path": str(selection_file),
+                      "range": {"start": {"line": 0, "character": 0},
+                                "end": {"line": len(lines) - 1, "character": len(lines[-1])}}}}
+        inputs = {"prompt": request, "addedFiles": [], "fileAttachments": [], "imageAttachments": [],
+                  "ideContext": {"activeFile": active} if automatic else None,
+                  "selectedTextAttachments": [attachment] if manual else []}
+        if extension:
+            fixture = session.root / "vscode-input.json"
+            fixture.write_text(json.dumps(inputs))
+            result = json.loads(subprocess.check_output(
+                ["node", formatter, extension, fixture],
+                text=True, timeout=15))
+            return {**result, "input": inputs}
+        # Golden shape of the audited formatters for these attachment kinds.
+        context = ""
+        if automatic:
+            context += ("# Context from my IDE setup:\n\n## Active file: " + active["path"] +
+                        "\n\n## Active selection of the file:\n" + active["activeSelectionContent"])
+        if manual:
+            location = "lines 1-3" if automatic else "line 1"
+            context += f"\n# Selected text:\n\n## Selection 1: {selection_file} ({location})\n{selection}\n"
+        return {"wire": (context + "\n## My request:\n" if context else "") + request + "\n", "input": inputs}
+
     def editor_turn(prompt):
+        texts = prompt if isinstance(prompt, list) else [prompt]
         env = {**session.env, "CODEX_INTERNAL_ORIGINATOR_OVERRIDE": "codex_vscode"}
         with subprocess.Popen(["codex", "app-server"], env=env, cwd=session.root, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as peer:
@@ -334,13 +363,16 @@ def ide(session, info, captures):
                                       "capabilities": {"experimentalApi": True}})
                 send({"method": "initialized"})
                 thread = rpc(2, "thread/start", {"cwd": str(session.root), "approvalPolicy": "never", "sandbox": "read-only", "ephemeral": False})["thread"]
-                rpc(3, "turn/start", {"threadId": thread["id"], "input": [{"type": "text", "text": prompt, "text_elements": []}]})
+                rpc(3, "turn/start", {"threadId": thread["id"], "input":
+                    [{"type": "text", "text": text, "text_elements": []} for text in texts]})
                 complete = until(lambda f: f.get("method") == "turn/completed")
                 assert complete["params"]["turn"]["status"] == "completed", complete
                 page = rpc(4, "thread/turns/list", {"threadId": thread["id"], "itemsView": "full", "sortDirection": "desc", "limit": 8})
                 items = [i for t in page["data"] for i in t["items"] if i["type"] == "userMessage"]
-                assert any(part.get("text") == prompt for i in items for part in i["content"]), items
-                return {"source": thread.get("source"), "originator": thread.get("originator"), "userItems": items}
+                readback = [part["text"] for item in items for part in item["content"] if part["type"] == "text"]
+                assert readback == texts, items
+                assert thread.get("source") == "vscode" and thread.get("originator") == "codex_vscode", thread
+                return {"source": thread["source"], "originator": thread["originator"], "userItems": items}
             finally:
                 peer.stdin.close()
                 try:
@@ -349,20 +381,45 @@ def ide(session, info, captures):
                     peer.terminate()
                     peer.wait(timeout=4)
                 reader.join(timeout=2)
-    info["extensionWireFormat"] = "openai.chatgpt-26.5825.51511, one text item with IDE context followed by ## My request:"
-    info["contextOnlyTurn"] = editor_turn(context)
+    cases = {}
+    info["editorCases"] = cases
+    # The worker fixture recognizes BENCH ITEM 01 when driving a real turn.
+    # Embed it inside the negative fixture bodies so those writes also settle.
+    auto_context_only = format_prompt("", True, False)["wire"]
+    manual_context_only = format_prompt("", False, True)["wire"]
+    negative = {
+        "auto-context-only": auto_context_only.replace("AUTO_SELECTION_ONLY", "BENCH ITEM 01: AUTO_SELECTION_ONLY"),
+        "manual-selection-only": manual_context_only.replace("SELECTION_ONLY_7B39", "BENCH ITEM 01: SELECTION_ONLY_7B39"),
+        "missing-request-boundary": ("# Selected text:\n\n## Selection 1: /tmp/missing.txt (line 1)\n"
+                                     "BENCH ITEM 01: MISSING_BOUNDARY_ONLY"),
+        "copied-heading-without-boundary": ("# Selected text:\n\n## Selection 1: /tmp/copied.txt (lines 1-3)\n"
+                                            "BENCH ITEM 01: COPIED_SECTION_ONLY\n## My request:\nCOPIED_BODY_ONLY"),
+        "unrecognized-wrapper": "# Unknown envelope:\nBENCH ITEM 01: UNKNOWN_BODY_ONLY\n\n## My request:\nUnverified suffix",
+        "split-wrapper": ["# Selected text:", "BENCH ITEM 01: SPLIT_SELECTION_ONLY"],
+        "malformed-request-boundary": ("# Selected text:\n\n## Selection 1: /tmp/malformed.txt (line 1)\n"
+                                       "BENCH ITEM 01: MALFORMED_BODY_ONLY\n\n## My request: ambiguous"),
+    }
+    for key, prompt in negative.items():
+        cases[key] = {"native": editor_turn(prompt)}
     configure(session, set())
-    info["contextOnly"] = call(session, captures)
-    assert info["contextOnly"]["response"]["status"] == "noHistory", info["contextOnly"]
-    assert info["contextOnly"]["completionCount"] == 0, info["contextOnly"]
-    info["ideTurn"] = editor_turn(block)
-    assert info["ideTurn"]["source"] == "vscode" and info["ideTurn"]["originator"] == "codex_vscode", info["ideTurn"]
-    info["withIDERequest"] = call(session, captures)
-    assert tasks(info["withIDERequest"]) == {request}, info["withIDERequest"]
-    plain = "BENCH ITEM 01: Check the plain-text control."
-    info["plainTurn"] = editor_turn(plain)
-    info["withPlainControl"] = call(session, captures)
-    assert tasks(info["withPlainControl"]) == {request, plain}, info["withPlainControl"]
+    info["negativeModelResult"] = call(session, captures)
+    assert info["negativeModelResult"]["response"]["status"] == "noHistory", info["negativeModelResult"]
+    assert info["negativeModelResult"]["completionCount"] == 0, info["negativeModelResult"]
+
+    expected = set()
+    for key, automatic, manual, task in (
+        ("manual", False, True, "Summarize the selection."),
+        ("automatic", True, False, "Compare the two implementations."),
+        ("plain", False, False, "Check the plain-text control."),
+        ("combined", True, True, "Review the selected note in context."),
+    ):
+        request = "BENCH ITEM 01: " + task
+        formatted = format_prompt(request, automatic, manual)
+        entry = cases[key] = {"formatted": formatted, "native": editor_turn(formatted["wire"])}
+        entry["modelResult"] = call(session, captures)
+        expected.add(request)
+        assert entry["modelResult"]["completionCount"] == 1, entry
+        assert tasks(entry["modelResult"]) == expected, (key, entry["modelResult"], expected)
 
 
 def main():
@@ -370,7 +427,11 @@ def main():
     ap.add_argument("case", choices=["native", "legacy", "ide"])
     ap.add_argument("--runtime", required=True, type=Path)
     ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument("--vscode-extension", type=Path, help="use an installed extension for the IDE matrix")
+    ap.add_argument("--vscode-formatter", type=Path, help="external formatter probe taking extension and fixture paths")
     args = ap.parse_args()
+    if bool(args.vscode_extension) != bool(args.vscode_formatter) or (args.vscode_extension and args.case != "ide"):
+        ap.error("use --vscode-extension and --vscode-formatter together with the ide scenario")
     out = args.output.resolve()
     out.mkdir(mode=0o700, parents=True)
     source = source_identity()
@@ -379,6 +440,11 @@ def main():
         source["files"][name] = sha256(ROOT / name)
     runtime = args.runtime.resolve()
     info = {"case": args.case, "binary": validate(runtime), "source": source}
+    if args.vscode_formatter:
+        formatter = args.vscode_formatter.resolve()
+        info["formatterProbe"] = {"path": str(formatter), "sha256": sha256(formatter)}
+    else:
+        formatter = None
     with host_lease(), ExitStack() as stack:
         session = Session(runtime, out, uuid.uuid4().hex, lambda *a, **kw: None)
         try:
@@ -406,7 +472,7 @@ def main():
             elif args.case == "legacy":
                 legacy(session, info, captures)
             else:
-                ide(session, info, captures)
+                ide(session, info, captures, args.vscode_extension.resolve() if args.vscode_extension else None, formatter)
         finally:
             info["cleanup"] = session.close()
             save(out / "observed.json", info)

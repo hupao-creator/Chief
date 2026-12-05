@@ -77,15 +77,7 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 					if item["type"] != "userMessage" {
 						continue
 					}
-					var content []string
-					for _, part := range arr(item["content"]) {
-						if block := obj(part); block["type"] == "text" {
-							if excerpt := plugin.NativeTaskExcerpt(codexHumanRequest(source, str(block["text"]))); excerpt != "" {
-								content = append(content, excerpt)
-							}
-						}
-					}
-					if text := plugin.NativeTaskExcerpt(strings.Join(content, "\n")); text != "" {
+					if text := codexNativeUserTask(source, arr(item["content"])); text != "" {
 						tasks = append(tasks, text)
 						count++
 					}
@@ -108,24 +100,97 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 	return tasks, partial
 }
 
-// The VS Code client places editor context and the typed request in one native
-// user item. It appends the request heading after the context, which can itself
-// contain headings copied from the editor.
-func codexHumanRequest(source, text string) string {
-	if source != "vscode" {
-		return text
+func codexNativeUserTask(source string, blocks []any) string {
+	var texts []string
+	for _, value := range blocks {
+		block := obj(value)
+		if block["type"] != "text" {
+			continue
+		}
+		text := str(block["text"])
+		if source != "vscode" {
+			text = plugin.NativeTaskExcerpt(text)
+		}
+		if strings.TrimSpace(text) != "" {
+			texts = append(texts, text)
+		}
 	}
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	const context = "# Context from my IDE setup:"
-	_, editor, wrapped := strings.Cut("\n"+text, "\n"+context+"\n")
+	if source == "vscode" {
+		// The formatter assembles the text in one block. Additional text
+		// blocks have no reliable request boundary.
+		if len(texts) != 1 {
+			return ""
+		}
+		return plugin.NativeTaskExcerpt(codexEditorRequest(texts[0]))
+	}
+	return plugin.NativeTaskExcerpt(strings.Join(texts, "\n"))
+}
+
+const (
+	codexIDEHeading           = "# Context from my IDE setup:"
+	codexSelectionHeading     = "# Selected text:"
+	codexRequestHeading       = "## My request:"
+	codexLegacyRequestHeading = "## My request for Codex:"
+)
+
+// VS Code's formatter emits the automatic IDE context and any manual
+// selections before one final request heading. Copied text can itself
+// contain the heading, so use the last occurrence as the editor does.
+func codexEditorRequest(text string) string {
+	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")), "\n")
+	wrapped := lines[0] == codexIDEHeading || lines[0] == codexSelectionHeading
+	requestAt, selectionAt := -1, -1
+	for i, line := range lines {
+		if !wrapped && codexEditorMetadata(line) {
+			return ""
+		}
+		if line == codexSelectionHeading {
+			selectionAt = i
+		}
+		if codexEditorRequestLine(line) {
+			requestAt = i
+		}
+	}
 	if !wrapped {
 		return text
 	}
-	editor = "\n" + editor
-	const request = "\n## My request:\n"
-	index := strings.LastIndex(editor, request)
-	if index < 0 {
+	if requestAt < 1 || (lines[requestAt] != codexRequestHeading && lines[requestAt] != codexLegacyRequestHeading) {
 		return ""
 	}
-	return editor[index+len(request):]
+	if selectionAt >= 0 {
+		if selectionAt >= requestAt {
+			return ""
+		}
+		// Manual selections contain a numbered block and end with a blank
+		// line before the formatter adds the request heading.
+		prefix := strings.TrimSpace(strings.Join(lines[selectionAt+1:requestAt], "\n"))
+		first, _, _ := strings.Cut(prefix, "\n")
+		if (first != "## Selection 1" && !strings.HasPrefix(first, "## Selection 1: ")) ||
+			lines[requestAt-1] != "" {
+			return ""
+		}
+	}
+	for _, line := range lines[requestAt+1:] {
+		if codexEditorMetadata(line) {
+			return ""
+		}
+	}
+	return strings.Join(lines[requestAt+1:], "\n")
+}
+
+func codexEditorRequestLine(line string) bool {
+	line = strings.TrimSpace(line)
+	return strings.HasPrefix(line, codexRequestHeading) || strings.HasPrefix(line, codexLegacyRequestHeading)
+}
+
+func codexEditorMetadata(line string) bool {
+	line = strings.TrimSpace(line)
+	for _, heading := range []string{codexIDEHeading, codexSelectionHeading, "## Selection ",
+		"## Active file:", "## Active selection of the file:", "## Open tabs:",
+		"# Files mentioned by the user:", "# Files pasted by the user:"} {
+		if strings.HasPrefix(line, heading) {
+			return true
+		}
+	}
+	return codexEditorRequestLine(line)
 }

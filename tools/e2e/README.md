@@ -180,9 +180,17 @@ Native logs omit entrypoint markers. It requires zero completion calls before
 clear, after clear and after restart, then checks that an unowned Claude task
 is still accepted. The IDE case drives the VS Code wrapper through the actual
 Codex app-server, checks the raw saved user item and verifies receipt of the
-request alone. A context-only turn yields no recommendation, and a plain VS
-Code prompt remains eligible. The receipts include CLI and source identities,
-fixture inputs, actual model payloads and command outcomes.
+request alone. The matrix covers plain text, automatic IDE context, manual
+file selection with automatic context off, and both context sources together.
+Copied request headings, missing or malformed boundaries, context-only input,
+unknown wrappers and split text blocks are checked at the model boundary.
+The default replay uses golden formatter shapes. The `ide` scenario also
+accepts `--vscode-extension` and `--vscode-formatter` for an independent
+installed-extension probe. The replay runs the supplied probe with Node.js,
+passing the extension and synthetic input JSON paths. It expects a JSON
+object with `wire` and retains the probe digest and returned bundle identity.
+The receipts include native user items, fixture inputs, actual model payloads
+and command outcomes.
 [Adapter contract](../../internal/plugins/harness/README.md#原生历史与团队建议)
 
 ## Background role settings and execution
