@@ -59,7 +59,7 @@ type Part struct {
 	// Receipt identities belong to the live stream. A full-value end or
 	// settled export supersedes every delta for this part.
 	ended    bool
-	deltaIDs map[string]struct{}
+	deltaIDs map[string]int // event ID to end byte offset in Text
 }
 
 func messagePresentation(metadata Object) string {
@@ -491,9 +491,13 @@ func (m *Message) ensurePart(kind string, ordinal int) *Part {
 	return &m.Parts[len(m.Parts)-1]
 }
 
-// Automatic admission reads back a newly committed snapshot. Keep receipts
-// from the current stream on parts whose identity and committed text agree.
+// A readback replaces the durable state. Carry live receipts only for bytes
+// that remain in the same part, so a rollback can accept missing deltas again.
 func (s *State) preservePartReceipts(previous *State) {
+	type partKey struct {
+		kind    string
+		ordinal int
+	}
 	byID := make(map[string]*Message, len(previous.Messages))
 	for _, message := range previous.Messages {
 		if message.Role == "assistant" {
@@ -506,13 +510,32 @@ func (s *State) preservePartReceipts(previous *State) {
 			old.NativeSessionID != message.NativeSessionID || old.ExecutionID != message.ExecutionID {
 			continue
 		}
-		// The admission only adds an execution, leaving part order intact.
-		for i := range min(len(old.Parts), len(message.Parts)) {
-			prior := &old.Parts[i]
+		receipts := make(map[partKey]Part)
+		for _, prior := range old.Parts {
+			if prior.ended || len(prior.deltaIDs) != 0 {
+				receipts[partKey{prior.Type, prior.Ordinal}] = prior
+			}
+		}
+		for i := range message.Parts {
 			part := &message.Parts[i]
-			if prior.Type == part.Type && prior.Ordinal == part.Ordinal && prior.Text == part.Text {
+			prior, ok := receipts[partKey{part.Type, part.Ordinal}]
+			if !ok || !strings.HasPrefix(prior.Text, part.Text) {
+				continue
+			}
+			if prior.Text == part.Text {
 				part.ended = prior.ended
 				part.deltaIDs = prior.deltaIDs
+				continue
+			}
+			// Commits store whole deltas. A shorter prefix carries only the
+			// identities whose full contribution survived the rollback.
+			for id, end := range prior.deltaIDs {
+				if end <= len(part.Text) {
+					if part.deltaIDs == nil {
+						part.deltaIDs = make(map[string]int)
+					}
+					part.deltaIDs[id] = end
+				}
 			}
 		}
 	}
@@ -842,9 +865,9 @@ func (s *State) reduce(event Event, owner string) error {
 			part.Text += str(data["delta"])
 			if event.ID != "" && event.Durable == nil {
 				if part.deltaIDs == nil {
-					part.deltaIDs = map[string]struct{}{}
+					part.deltaIDs = make(map[string]int)
 				}
-				part.deltaIDs[event.ID] = struct{}{}
+				part.deltaIDs[event.ID] = len(part.Text)
 			}
 		case strings.HasSuffix(t, ".ended"):
 			part.Text = str(data["text"])

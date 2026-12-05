@@ -1,6 +1,7 @@
 package opencode
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -138,6 +139,16 @@ func (t *Thread) toolMode() string {
 	}
 	return "extend"
 }
+func (t *Thread) reloadStateLocked(raw json.RawMessage) error {
+	state, err := DecodeState(raw)
+	if err != nil {
+		return err
+	}
+	state.preservePartReceipts(t.state)
+	t.state = state
+	return nil
+}
+
 func (t *Thread) commitLocked(ctx context.Context) error {
 	t.dirty = false
 	if t.timer != nil {
@@ -146,9 +157,7 @@ func (t *Thread) commitLocked(ctx context.Context) error {
 	}
 	err := t.open.SessionState.Commit(ctx, t.state.Encode())
 	if err != nil {
-		if current, readErr := DecodeState(t.open.SessionState.Read()); readErr == nil {
-			t.state = current
-		}
+		_ = t.reloadStateLocked(t.open.SessionState.Read())
 	}
 	return err
 }
@@ -471,6 +480,7 @@ func (t *Thread) admitAutomaticLocked(ctx context.Context, session string) (stri
 	if t.open.ExecutionAdmission == nil {
 		return "", errors.New("OpenCode automatic continuation has no execution admission authority")
 	}
+	before := t.open.SessionState.Read()
 	id, err := t.open.ExecutionAdmission.Accept(ctx, func(id string) (json.RawMessage, error) {
 		copy := clone(*t.state)
 		// JSON cloning omits empty maps; preserve their initialized identity before writes.
@@ -483,18 +493,18 @@ func (t *Thread) admitAutomaticLocked(ctx context.Context, session string) (stri
 		copy.NativeExecutions[session] = id
 		return copy.Encode(), nil
 	})
+	raw := t.open.SessionState.Read()
 	if err != nil {
-		if current, readErr := DecodeState(t.open.SessionState.Read()); readErr == nil {
-			t.state = current
+		// A rejection with no durable change leaves the in-flight export and
+		// stream receipts valid. A changed snapshot still owns the readback.
+		if !bytes.Equal(before, raw) {
+			_ = t.reloadStateLocked(raw)
 		}
 		return "", err
 	}
-	state, err := DecodeState(t.open.SessionState.Read())
-	if err != nil {
+	if err := t.reloadStateLocked(raw); err != nil {
 		return "", err
 	}
-	state.preservePartReceipts(t.state)
-	t.state = state
 	return id, nil
 }
 func (t *Thread) beforeModel(ctx context.Context, request ModelRequest) error {

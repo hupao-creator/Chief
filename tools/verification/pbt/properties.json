@@ -64,6 +64,7 @@
   {"id":"PBT-CODEX-REQUEST-WITHDRAWAL","suite":"go","engine":"rapid","package":"internal/plugins/harness/codex","test":"TestCodexRequestWithdrawalProperties","doc":"internal/plugins/harness/codex/README.md","cases":100},
   {"id":"PBT-OPENCODE-EVENT-RECONNECT","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeEventReconnectProperties","doc":"internal/plugins/harness/opencode/README.md","cases":100},
   {"id":"PBT-OPENCODE-RECONNECT-TEXT","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeReconnectTextProperties","doc":"internal/plugins/harness/opencode/README.md","cases":100},
+  {"id":"PBT-OPENCODE-RECONNECT-ADMISSION","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeReconnectAdmissionProperties","doc":"internal/plugins/harness/opencode/README.md","cases":100},
   {"id":"PBT-OPENCODE-FORM-WITHDRAWAL","suite":"go","engine":"rapid","package":"internal/plugins/harness/opencode","test":"TestOpenCodeFormWithdrawalProperties","doc":"internal/plugins/harness/opencode/README.md","cases":100},
   {"id":"PBT-PI-SHUTDOWN-CHECKPOINT","suite":"go","engine":"rapid","package":"tools/verification/pbt/runtime","test":"TestPiShutdownCheckpointProperties","doc":"internal/plugins/harness/pi/README.md","cases":24},
   {"id":"PBT-PI-STEER-SETTLEMENT","suite":"go","engine":"rapid","package":"internal/plugins/harness/pi","test":"TestPiSteerSettlementProperties","doc":"internal/plugins/harness/pi/README.md","cases":100},

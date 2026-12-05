@@ -17,7 +17,7 @@ timing to benchmarks. Process deadlines are hang guards, not experience targets.
 Owning module docs define current semantics and detailed bounds. The executable
 [inventory](properties.json) ties contracts to exact entry points; the runner
 selects only these entries and requires evidence that they actually ran.
-The [adapter protocol regressions](#adapter-protocol-regressions) include two reduced inputs for direct replay.
+The [adapter protocol regressions](#adapter-protocol-regressions) include reduced inputs for direct replay.
 
 | Property ID | Contract and generated domain | Oracle / boundary |
 | --- | --- | --- |
@@ -86,7 +86,8 @@ The [adapter protocol regressions](#adapter-protocol-regressions) include two re
 | PBT-CODEX-REQUEST-WITHDRAWAL | [Codex requests](../../../internal/plugins/harness/codex/README.md#settings-tools-and-execution). Open 2–6 command approvals, file approvals or MCP forms with paired numeric and string RPC IDs. Vary withdrawal order, duplicate notices and foreign thread IDs. | Project the active execution after each operation. Exactly the remaining titles stay visible in order. Waiting ends with the last request. |
 | PBT-OPENCODE-FORM-WITHDRAWAL | [OpenCode form replies](../../../internal/plugins/harness/opencode/README.md). Cancel one of two forms before, during or after a reply attempt, or accept the reply. Vary 404 and 409 responses. | Count native POSTs, compare the caller's receipt with HTTP acceptance and check the committed sibling form. A second stale answer cannot reach the peer. |
 | PBT-OPENCODE-EVENT-RECONNECT | [SSE handshakes](../../../internal/plugins/harness/opencode/README.md). Drop a connected stream and fail 1–4 later handshakes at the headers, first event or HTTP status. | Use virtual time to check gap notifications, readiness and the heartbeat after 4–30 seconds of silence on the recovered stream. |
-| PBT-OPENCODE-RECONNECT-TEXT | [OpenCode message parts](../../../internal/plugins/harness/opencode/README.md). Deliver text or reasoning before recovery, 0–4 chunks during session export, then one more chunk after recovery. | The running message must contain every received chunk in order at the ordinary coalesced commit, before the full-value end frame. Longer bursts also deliver duplicate IDs, equal chunks with distinct IDs, a repeated start, and stale deltas for a replayed end or an exported message. A recovered form additionally admits a successor execution and reloads the snapshot before the buffer drains. The old message ownership and exact bytes survive, including both a settled export and a repeated ID on a part omitted from the export. |
+| PBT-OPENCODE-RECONNECT-TEXT | [OpenCode message parts](../../../internal/plugins/harness/opencode/README.md). Deliver text or reasoning before recovery, 0–4 chunks during session export, then one more chunk after recovery. | The running message must contain every received chunk in order at the ordinary coalesced commit, before the full-value end frame. Longer bursts also deliver duplicate IDs, equal chunks with distinct IDs, a repeated start, and stale deltas for a replayed end or an exported message. |
+| PBT-OPENCODE-RECONNECT-ADMISSION | [OpenCode readback](../../../internal/plugins/harness/opencode/README.md). During recovery, vary model approval or rejection, form recovery and a failed snapshot commit. Vary whether a rejected admission reads back reordered parts with one reverted body. Generate text and reasoning chunks. | The old execution keeps the exact settled export and open-part bytes. A rolled-back prefix retains the receipt for its committed chunk and accepts the missing chunk. A different ordinal or successor message can use the same ID independently. The production bridge and recovery worker run against a controlled admission and session store. |
 | PBT-PI-STEER-SETTLEMENT | [Pi execution](../../../internal/plugins/harness/pi/README.md). Reserve a steer after 1–4 assistant outcomes, vary RPC disposition and order settlement around reservation release. | The mailbox stays empty until settlement and release. A handled steer preserves the prior result. Accepted work publishes the last physical outcome exactly once. |
 | PBT-PI-SHUTDOWN-CHECKPOINT | [Pi shutdown](../../../internal/plugins/harness/pi/README.md). A subprocess may switch paths after admission, report an absolute or relative path and write JSONL on EOF. Generate Stop, Close or lifetime cancellation followed by Close. | Compare the active path, actual file or absence, exact saved bytes and interrupted execution after cleanup. Process ancestry inspection must be available on the host. |
 | PBT-AGY-PERMISSION-STOP | [Antigravity ACP](../../../internal/plugins/harness/agy/README.md#execution-and-permissions). Generate 1–5 permission requests with terminal tool updates before, after or absent at Stop. | A committed barrier establishes which requests remain visible. Check the interrupted execution and the peer's log for one session cancel and one cancelled reply per outstanding request. Multi-call traces also race an independent answer with caller cancellation and repeated Stop, repeat its pending RPC, and request another permission during cancellation. |
@@ -241,16 +242,17 @@ add a Runtime property or ordinary example tests, nor certify every counterexamp
 ## Adapter protocol regressions
 
 The routine adapter properties use controlled peers and public execution or
-protocol observations. The OpenCode case checks a received delta buffered during
-the settled-message export and drains it after a recovered form admits a new
-execution. It checks exact bytes for both the open and settled parts. The
-Antigravity case checks the peer's cancelled
-reply to an outstanding request and its session cancellation notification.
+protocol observations. OpenCode covers a received delta buffered during export
+and a model admission rejected before a recovered form admits its successor.
+The oracle checks exact committed bytes and execution ownership. Antigravity
+checks the peer's cancelled reply and its session cancellation notification.
 
 Replay the minimized inputs independently:
 
 ```sh
 make pbt-go PBT_ARGS="--property PBT-OPENCODE-RECONNECT-TEXT --seed 20261205 --failfile internal/plugins/harness/opencode/testdata/rapid/TestOpenCodeReconnectTextProperties/TestOpenCodeReconnectTextProperties-delta-during-export.fail"
+make pbt-go PBT_ARGS="--property PBT-OPENCODE-RECONNECT-ADMISSION --seed 12051949 --failfile internal/plugins/harness/opencode/testdata/rapid/TestOpenCodeReconnectAdmissionProperties/TestOpenCodeReconnectAdmissionProperties-rejected-model-then-form.fail"
+make pbt-go PBT_ARGS="--property PBT-OPENCODE-RECONNECT-ADMISSION --seed 12051949 --failfile internal/plugins/harness/opencode/testdata/rapid/TestOpenCodeReconnectAdmissionProperties/TestOpenCodeReconnectAdmissionProperties-rolled-back-prefix.fail"
 make pbt-go PBT_ARGS="--property PBT-AGY-PERMISSION-STOP --seed 20261205 --failfile internal/plugins/harness/agy/testdata/rapid/TestAntigravityPermissionStopProperties/TestAntigravityPermissionStopProperties-pending-at-stop.fail"
 ```
 
