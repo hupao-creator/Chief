@@ -40,6 +40,8 @@ In an Antigravity conversation, check the command or file named in a permission 
 
 To stop the current run, click **Stop this thread**. The button shares the **Send** position and appears when the run is active and the input box is empty. Keep any unsent draft you want before clearing the box. When the run stops, Chief receives a notification that you stopped it. You can send a new message to continue later. Closing the conversation or its **Execution** sidecard leaves the task running. [Watch a live run](sidecards.md#watch-a-run-in-progress)
 
+If Chief reports that it could not confirm a Pi tool stopped, the tool may still be working. Sending again in the same Pi session returns an error. Check what the tool did before retrying. A new task or a restart of Chief’s background service can start a new Pi session.
+
 ## Send a follow-up or attachment
 
 If Claude Code ends a run with a refusal, you can send a different request in the same task. Chief keeps the refusal and earlier messages visible. Claude starts the new request with a fresh conversation, so include any details it needs from earlier work.
