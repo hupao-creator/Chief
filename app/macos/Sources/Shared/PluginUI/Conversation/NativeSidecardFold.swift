@@ -14,15 +14,17 @@ public enum NativeSidecardTiming {
     }
 }
 
-/// Captured drag and release events can reach a responder without another
-/// hit test. Resample its native event coordinates for the lifetime of travel.
+/// Responders convert the original window event into their own coordinates.
+/// Align their frames on input, including captured drags and releases.
 @MainActor final class NativeSidecardPointerTracking {
     private var monitor: Any?
 
     func start(in view: NSView, align: @escaping @MainActor () -> Void) {
         stop()
         monitor = NSEvent.addLocalMonitorForEvents(matching: [
-            .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseUp, .rightMouseUp, .otherMouseUp
+            .leftMouseDown, .rightMouseDown, .otherMouseDown, .mouseMoved, .scrollWheel,
+            .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseUp, .rightMouseUp, .otherMouseUp,
+            .magnify, .smartMagnify, .rotate, .swipe, .pressure
         ]) { [weak view] event in
             MainActor.assumeIsolated {
                 if let window = view?.window, event.window === window { align() }
@@ -34,6 +36,15 @@ public enum NativeSidecardTiming {
     func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+    }
+}
+
+extension NSView {
+    /// AppKit also hit-tests during window layout. Moving a view here would
+    /// invalidate the same layout pass, so translate the query into its frame.
+    func hitTest(_ point: CGPoint, displayedOrigin: CGPoint) -> NSView? {
+        hitTest(CGPoint(x: point.x + (frame.origin.x - displayedOrigin.x),
+                        y: point.y + (frame.origin.y - displayedOrigin.y)))
     }
 }
 
@@ -394,13 +405,12 @@ private final class SidecardFoldView: NSView {
         let local = convert(point, from: superview)
         let shape = CGPath(roundedRect: pose.visibleRect, cornerWidth: pose.radius, cornerHeight: pose.radius, transform: nil)
         guard shape.contains(local) else { return nil }
-        alignInput(to: pose)
         // A narrowing paper can briefly extend past the destination document.
-        return seat.hitTest(local) ?? self
+        return seat.hitTest(local, displayedOrigin: pose.offset) ?? self
     }
 
-    private func alignInput(to pose: SidecardPose? = nil) {
-        guard leg != nil, let pose = pose ?? displayedPose, let target,
+    private func alignInput() {
+        guard leg != nil, let pose = displayedPose, let target,
               seat.frame.origin != pose.offset else { return }
         // The responder receives the original window event. Align its actual
         // frame and keep the visible layer on its independent position track.

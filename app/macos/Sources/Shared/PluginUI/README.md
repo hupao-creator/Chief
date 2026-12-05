@@ -1587,6 +1587,11 @@ from the measured launcher. Hit testing and native frame probes read that
 presentation aperture on demand. Input, reversals and Report return preparation
 evaluate the submitted tracks at the current monotonic media time. This includes
 the opacity ramp and rounded mask when a fold resumes after a busy main thread.
+The fold and the Agent main column translate each hit-test point into the
+document's current AppKit frame. AppKit can repeat this query during window
+layout. The frame stays fixed across those queries. Incoming pointer events
+align the responder's coordinates before it handles the event, including a
+drag or release already captured by a control.
 Window resize and divider drag fit the panes directly.
 
 The fold and the main column share a 380ms cubic Bézier `(0.22, 1, 0.36, 1)`.
@@ -1594,8 +1599,9 @@ The [Agent main shell](Conversation/NativeSidecardMainSurface.swift) animates
 its bounds and the retained document’s horizontal center. The Report shell
 animates its bounds. A display link fits the retained WebKit viewport to the
 shell track for the upcoming frame during column travel, so responsive CSS
-reevaluates at intermediate widths. A pointer hit, captured drag or mouse-up
-synchronizes the live layout to the event-time shell before dispatch. The Agent native-content gate uses the same
+reevaluates at intermediate widths. Pointer events synchronize the live viewport
+to the event-time shell before dispatch. Window hit tests only read that viewport.
+The Agent native-content gate uses the same
 duration. See the [reading layout contract](../../../../../design/reading.md).
 
 Report’s linked Browser opens from its launcher and fades in place on dismissal.

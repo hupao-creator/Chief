@@ -260,8 +260,8 @@ private final class MainColumnView: NSView {
         let aperture = CGRect(origin: .zero, size: shell.presentedSize(at: now))
         let path = CGPath(roundedRect: aperture, cornerWidth: 22, cornerHeight: 22, transform: nil)
         guard path.contains(local) else { return nil }
-        alignInput(to: centerCorrection(at: now))
-        return host.hitTest(local) ?? self
+        let origin = CGPoint(x: centerCorrection(at: now), y: 0)
+        return host.hitTest(local, displayedOrigin: origin) ?? self
     }
 }
 
