@@ -803,7 +803,8 @@ public final class NativeWorkspacePresentation {
         }
         sidecardComposerThread = request == nil ? nil : thread
         sidecardComposer = request
-        configureDockInput(in: scene)
+        // Annotation replaces the draft within this reader's already open bar.
+        configureDockInput(in: scene, retainingOpenInput: true)
     }
 
     private func executionDraft(for reference: ApplicationExecutionRef) -> NativeComposerDraft {

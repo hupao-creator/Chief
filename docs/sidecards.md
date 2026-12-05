@@ -18,7 +18,7 @@ Super Threads also open web links in a sidecard. To talk to an agent from a Supe
 
 ## Mark up a web page and send feedback
 
-1. In an agent conversation, open the web page and click **Annotate page**. Annotations are available for web addresses. Click an element or drag to select an area. Press **Esc** to cancel the selection.
+1. In an agent conversation, open a web address and click **Annotate page**. When the panels are side by side, the message box stays open as it slides beneath the page. Click an element or drag to select an area. Press **Esc** to cancel and return to your conversation draft.
 2. When **Describe the changes…** appears, write your feedback and click **Send**. You can also press **Return**, or **⌘Return** if Vim navigation is enabled. Chief sends a screenshot of the selection with your comment to that agent conversation. If the agent is waiting on a question or permission request, answer it before sending.
 3. If sending fails, or the run receiving your annotations fails or stops, open **Web page** in the same conversation. This also works if you returned to Overview and another run has since started. Click the annotation count to see your original screenshots and edit the comments. You can remove annotations and edit **Additional notes…**. Click **Send annotations** to retry, or **Send text only** to send the comments without screenshots.
 
