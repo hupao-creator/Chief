@@ -100,7 +100,7 @@ struct RoleEditor: View {
     var body: some View {
         controls
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(22)
+            .padding(rolePanelContentInset)
             .tint(nil)
     }
 

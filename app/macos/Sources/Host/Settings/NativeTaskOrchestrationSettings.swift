@@ -14,16 +14,13 @@ struct NativeTaskOrchestrationSettings: View {
     @State private var retry = 0
     private var editor: RoleDraft? { identities.editor }
     @State private var editorHeight: CGFloat = 232
+    @State private var panelSize: CGSize = .zero
     private var identities: TaskRoleCreation { model.roleCreation }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var roles: [JSONValue] { model.draft.value["moku"]?["taskRoles"]?.arrayValue ?? [] }
     private var available: [AnyHarnessPlugin] { harnesses.filter { model.supports($0, role: .agentThread) } }
-    private var phase: CreationPhase {
-        if let request = identities.pending { return .generating(request.uuidString) }
-        if let editor { return .editing(editor.id, editor.step) }
-        return .compact
-    }
+    private var compact: Bool { editor == nil && identities.pending == nil }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -33,11 +30,13 @@ struct NativeTaskOrchestrationSettings: View {
                 }
             }
             roster
-            // Keep both native animation layers mounted when the form changes branches.
-            ZStack { creation }
-                .frame(maxWidth: .infinity)
-                .mask { RoleInkReveal(phase: phase) }
-                .background { RolePanelBackdrop(compact: phase == .compact).allowsHitTesting(false).accessibilityHidden(true) }
+            creation
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                    let animation: Animation? = reduceMotion || panelSize == .zero
+                        ? nil : .easeOut(duration: 0.36)
+                    withAnimation(animation) { panelSize = size }
+                }
+                .modifier(RolePanelPresentation(size: panelSize, compact: compact))
         }
         .frame(maxWidth: NativeSettingsContentLayout.illustrationWidth)
         .environment(\.nativeSettingsInteractionScope, "orchestration")
@@ -163,7 +162,7 @@ struct NativeTaskOrchestrationSettings: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(22)
+        .padding(rolePanelContentInset)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(locale.text("添加角色", "Add Role")).accessibilityIdentifier("roles.creationPanel")

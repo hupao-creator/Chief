@@ -865,6 +865,21 @@ fails the replay. Check that the cards retain their positions, canvas scrolling
 is blocked while Settings is open, and the same canvas responds again on return.
 See the [Settings presentation contract](../../app/macos/Sources/Host/Settings/README.md).
 
+### Task role panel transitions
+
+In Settings → Task Orchestration with at least one saved role, capture the native
+window while opening **Add Role**, cancelling it, and opening and closing a saved
+role. Click the same role twice during travel to reverse it, then let it settle.
+During expansion, the frame sequence should show the panel grow before the form
+becomes fully visible, including the native scenario text. The form should stay
+within the glass, and the Add Role label should return near the end of the fold.
+In Reduce Motion, the panel and its contents should arrive together with no
+intermediate size. Record the source revision, motion setting and intermediate
+frames. The [linked Settings fixture](../../demos/settings-navigation/README.md)
+can supply in-memory roles and exercise the [production panel](../../app/macos/Sources/Host/Settings/README.md#task-orchestration).
+This visual replay covers panel presentation. E2E-SETTINGS-002 exercises
+mounted control actions, generation and persistence separately.
+
 ### Chief Talk execution links
 
 In an isolated workspace, send a Talk message with links to two different runs. Click one execution capsule in the compact bar. Check that the reader starts at the cited run’s heading, including when the task has since run again. Close the reader and right-click Chief Bar. Click the other link in the saved message and check its run independently. Repeat from another tag and from a Super Thread whose related card cites a different execution. After a fresh notification hides after 30 seconds, follow the link from conversation history again. An invalid URL stays readable. A deleted Thread shows an unavailable notice. A missing run in an existing Thread opens the unavailable historical page.

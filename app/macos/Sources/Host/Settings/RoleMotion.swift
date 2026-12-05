@@ -1,108 +1,76 @@
 import AppKit
+import ChiefPluginUI
 import QuartzCore
 import SwiftUI
 
-enum CreationPhase: Equatable {
-    case compact
-    case editing(String, RoleStep)
-    case generating(String)
-}
+let rolePanelContentInset: CGFloat = 22
 
-/// Only the backplate changes scale. The controls keep their native layout and hit targets.
-struct RolePanelBackdrop: NSViewRepresentable {
+/// The backplate and the ink aperture use the same presented dimensions.
+struct RolePanelPresentation: ViewModifier, @preconcurrency Animatable {
+    var size: CGSize
     let compact: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
 
-    func makeNSView(context: Context) -> Surface { Surface() }
-    func updateNSView(_ view: Surface, context: Context) {
-        view.compact = compact
-        view.reduced = reduceMotion
-        view.glass.isHidden = opaque
-        view.flat.isHidden = !opaque
-        view.needsLayout = true
+    var animatableData: CGSize.AnimatableData {
+        get { size.animatableData }
+        set { size.animatableData = newValue }
     }
 
-    final class Surface: NSView {
-        let glass = NSGlassEffectView()
-        let flat = NSView()
-        var compact = true
-        var reduced = false
-        private let plate = NSView()
-        private var previousSize = CGSize.zero
-        private var previousWidth: CGFloat = 0
-
-        override init(frame: NSRect) {
-            super.init(frame: frame)
-            wantsLayer = true
-            clipsToBounds = false
-            plate.wantsLayer = true
-            plate.clipsToBounds = false
-            flat.wantsLayer = true
-            glass.style = .regular
-            addSubview(plate)
-            plate.addSubview(glass)
-            plate.addSubview(flat)
-            setAccessibilityElement(false)
-        }
-        required init?(coder: NSCoder) { nil }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func accessibilityChildren() -> [Any]? { [] }
-
-        override func layout() {
-            super.layout()
-            guard bounds.width > 0, bounds.height > 0, let layer = plate.layer else { return }
-            let width = compact ? min(112, bounds.width) : bounds.width
-            let height = compact ? min(39, bounds.height) : bounds.height
-            let target = CGSize(width: width, height: height)
-            let current = layer.presentation()?.sublayerTransform ?? CATransform3DIdentity
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            defer { CATransaction.commit() }
-            plate.frame = CGRect(x: bounds.midX - width / 2, y: bounds.maxY - height, width: width, height: height)
-            glass.frame = plate.bounds
-            flat.frame = plate.bounds
-            glass.cornerRadius = compact ? height / 2 : 26
-            flat.layer?.cornerRadius = glass.cornerRadius
-            flat.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-            if reduced { layer.removeAnimation(forKey: "role.panel.size") }
-            guard target != previousSize else { return }
-            defer { previousSize = target; previousWidth = bounds.width }
-            guard !reduced, previousSize != .zero, previousWidth == bounds.width, window != nil else {
-                layer.removeAnimation(forKey: "role.panel.size")
-                return
+    func body(content: Content) -> some View {
+        let size = size
+        let compact = compact
+        let reduceMotion = reduceMotion
+        let width = reduceMotion ? nil : size.width
+        let height = reduceMotion ? nil : size.height
+        let shape = RoundedRectangle(cornerRadius: reduceMotion ? 26 : min(26, size.height / 2),
+                                     style: .continuous)
+        return content
+            .visualEffect { ink, layout in
+                if reduceMotion { return ink.opacity(1) }
+                guard size.width > 0, size.height > 0 else { return ink.opacity(0) }
+                let target = layout.size
+                let progress: CGFloat
+                if compact {
+                    // Bring the Add Role label back near the end of the fold.
+                    let fit = min(target.width / size.width, target.height / size.height)
+                    progress = (fit - 0.75) / 0.25
+                } else {
+                    // Wait until the aperture reaches the controls' inset on both axes.
+                    let uncoveredInset = max((target.width - size.width) / 2, target.height - size.height)
+                    progress = 1 - uncoveredInset / rolePanelContentInset
+                }
+                return ink.opacity(min(1, max(0, progress)))
             }
-            let sx = previousSize.width * current.m11 / width
-            let sy = previousSize.height * current.m22 / height
-            let pivot = CGPoint(x: width * (0.5 - layer.anchorPoint.x), y: height * (1 - layer.anchorPoint.y))
-            let from = CGAffineTransform(translationX: pivot.x, y: pivot.y)
-                .scaledBy(x: sx, y: sy).translatedBy(x: -pivot.x, y: -pivot.y)
-            let spring = CASpringAnimation(keyPath: "sublayerTransform")
-            spring.mass = 1
-            spring.stiffness = 390
-            spring.damping = 38
-            spring.fromValue = NSValue(caTransform3D: CATransform3DMakeAffineTransform(from))
-            spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
-            spring.duration = spring.settlingDuration
-            layer.add(spring, forKey: "role.panel.size")
-        }
+            .mask(alignment: .top) {
+                shape.frame(width: width, height: height)
+            }
+            .background(alignment: .top) {
+                Color.clear
+                    .frame(width: width, height: height)
+                    .nativeRegularCardGlass(in: shape, opaque: Color(nsColor: .windowBackgroundColor))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+            // The size is already interpolated by this modifier. Its children
+            // must use that sample directly instead of starting their own tracks.
+            .transaction { $0.animation = nil }
     }
 }
 
-/// A compositor-owned opacity mask leaves keyboard focus and editable text in the original view tree.
+/// Fade in a newly generated roster member without replacing its control.
 struct RoleInkReveal: NSViewRepresentable {
-    var phase: CreationPhase = .compact
-    var arrival: CFTimeInterval? = nil
+    let arrival: CFTimeInterval
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     func makeNSView(context: Context) -> Surface { Surface() }
     func updateNSView(_ view: Surface, context: Context) {
-        view.update(phase: phase, arrival: arrival, reduced: reduced)
+        view.update(arrival: arrival, reduced: reduced)
     }
 
     final class Surface: NSView {
         private let ink = CALayer()
-        private var previous: CreationPhase?
+        private var previousArrival: CFTimeInterval?
         override init(frame: NSRect) {
             super.init(frame: frame)
             wantsLayer = true
@@ -119,21 +87,17 @@ struct RoleInkReveal: NSViewRepresentable {
             ink.frame = bounds
             CATransaction.commit()
         }
-        func update(phase: CreationPhase, arrival: CFTimeInterval?, reduced: Bool) {
-            let first = previous == nil
-            let changed = previous != phase
-            previous = phase
+        func update(arrival: CFTimeInterval, reduced: Bool) {
+            let changed = previousArrival != arrival
+            previousArrival = arrival
             if reduced { ink.removeAnimation(forKey: "role.ink"); return }
-            guard changed else { return }
-            let now = CACurrentMediaTime()
-            let duration = first ? 0.32 : 0.20
-            let start = first ? (arrival ?? now - 1) : now
-            guard now - start < duration else { return }
+            let duration = 0.32
+            guard changed, CACurrentMediaTime() - arrival < duration else { return }
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 0
             fade.toValue = 1
             fade.duration = duration
-            fade.beginTime = ink.convertTime(start, from: nil)
+            fade.beginTime = ink.convertTime(arrival, from: nil)
             fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
             ink.add(fade, forKey: "role.ink")
         }

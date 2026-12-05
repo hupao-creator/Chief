@@ -455,9 +455,14 @@ saves the revision. Editing a member retains its identity. A role without a
 portrait uses a stable bundled kitchen character, and one without a name
 displays its intended use.
 
-Core Animation drives the panel expansion, content reveal and member arrival.
-Glass backs the controls and text field. The AppKit editor draws its own text
-and placeholder above the material. The animation respects Reduce Motion,
-and Reduce Transparency supplies an opaque panel and field.
+The lower panel animates its width and height around its top center. Its glass
+and content clip use the same displayed bounds. Form controls keep their
+full-size layout and fade in once the aperture reaches the form's content
+insets. The Add Role label returns near the end of contraction. Reversing direction
+retargets from the displayed size. Reduce Motion places the panel and contents
+at their destination together. Core Animation fades in newly generated roster
+members. Glass backs the controls and text field, with an opaque fallback under
+Reduce Transparency. The AppKit editor draws its text and placeholder above
+the material. [Native frame replay](../../../../../tools/e2e/README.md#task-role-panel-transitions)
 
 [Native role gallery](NativeTaskOrchestrationSettings.swift) · [Visit and generation](TaskRoleCreation.swift) · [Runtime settings and identity generation](../../../../../internal/core/runtime/README.md#task-orchestration-settings)
