@@ -444,6 +444,8 @@ func (s *SettingsAPI) observeOnce(ctx context.Context, settings Settings, cwd st
 						_, err = describeCatalog(settings, flight.value)
 					}
 				}
+			}
+			if runtime != nil {
 				cleanupErr = runtime.Close()
 				err = errors.Join(err, cleanupErr)
 			}

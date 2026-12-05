@@ -15,12 +15,14 @@ import (
 )
 
 type permission struct {
+	callID  string
 	rpcID   json.RawMessage
 	options map[string]string
 }
 type execution struct {
 	cancel         context.CancelCauseFunc
 	done           chan struct{}
+	settleErr      error
 	client         *client
 	prompting      bool
 	stopping       bool
@@ -31,14 +33,17 @@ type execution struct {
 	idle           *time.Timer
 }
 type handle struct {
-	host   plugin.HostContext
-	open   plugin.OpenContext
-	mu     sync.Mutex
-	state  state
-	active *execution
-	peer   *client
-	native catalog
-	closed bool
+	host                 plugin.HostContext
+	open                 plugin.OpenContext
+	mu                   sync.Mutex
+	state                state
+	active               *execution
+	peer                 *client
+	native               catalog
+	closed               bool
+	terminalWritePending bool
+	peerCloseErr         error
+	closeMu              sync.Mutex
 }
 
 func (a *Adapter) Open(ctx context.Context, in plugin.OpenContext) (plugin.Handle, error) {
@@ -124,6 +129,10 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		h.mu.Unlock()
 		return errors.New("wait for the active Antigravity turn to finish before sending")
 	}
+	if err = errors.Join(h.peerCloseErr, h.retryTerminalLocked(ctx)); err != nil {
+		h.mu.Unlock()
+		return err
+	}
 	if t := h.state.find(req.ExecutionID); t != nil {
 		ended := t.Terminal()
 		h.mu.Unlock()
@@ -165,7 +174,10 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 			t.Error = &msg
 		}
 		t.finish(status, time.Now().UnixMilli())
-		err = errors.Join(err, h.commit(context.WithoutCancel(ctx)))
+		commitErr := h.commit(context.WithoutCancel(ctx))
+		h.terminalWritePending = commitErr != nil
+		run.settleErr = errors.Join(run.settleErr, commitErr)
+		err = errors.Join(err, run.settleErr)
 		h.active = nil
 		cancel(nil)
 		close(run.done)
@@ -181,9 +193,8 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	if c != nil {
 		select {
 		case <-c.done:
-			h.peer = nil
-			if err = c.close(); err != nil {
-				return err
+			if run.settleErr = h.closePeer(c); run.settleErr != nil {
+				return run.settleErr
 			}
 			c = nil
 		default:
@@ -205,8 +216,7 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		h.mu.Unlock()
 		// A delayed cancellation write must never reach a successor prompt.
 		if retire || err != nil || !stopped || runCtx.Err() != nil {
-			h.peer = nil
-			err = errors.Join(err, c.close())
+			run.settleErr = h.closePeer(c)
 		}
 	}()
 	timer := time.AfterFunc(30*time.Second, func() { cancel(context.DeadlineExceeded) })
@@ -327,44 +337,72 @@ func (h *handle) requestStop(run *execution) {
 	}
 	<-run.done
 }
+
+// A failed terminal write leaves the finished turn in memory. Retry that
+// exact state before acknowledging an idle Stop or admitting another input.
+func (h *handle) retryTerminalLocked(ctx context.Context) error {
+	if !h.terminalWritePending {
+		return nil
+	}
+	err := h.commit(ctx)
+	h.terminalWritePending = err != nil
+	return err
+}
+
 func (h *handle) stop(ctx context.Context, closing bool) error {
 	h.mu.Lock()
 	if closing {
 		h.closed = true
 	}
 	run := h.active
-	h.mu.Unlock()
 	if run == nil {
-		return nil
+		err := errors.Join(h.peerCloseErr, h.retryTerminalLocked(ctx))
+		h.mu.Unlock()
+		return err
 	}
+	h.mu.Unlock()
 	go h.requestStop(run)
 	select {
 	case <-run.done:
-		return nil
+		return run.settleErr
 	case <-ctx.Done():
 		run.cancel(ctx.Err())
 		return ctx.Err()
 	}
 }
 func (h *handle) Interrupt(ctx context.Context) error { return h.stop(ctx, false) }
-func (h *handle) Close() error {
-	if err := h.stop(context.Background(), true); err != nil {
-		return err
+
+// Send owns the peer while active. Close takes it only after Send settles.
+// An uncertain group drain fences the peer and its process group ID.
+func (h *handle) closePeer(c *client) error {
+	err := c.close()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.peerCloseErr = err
+	if err == nil {
+		h.peer = nil
 	}
+	return err
+}
+
+func (h *handle) Close() error {
+	h.closeMu.Lock()
+	defer h.closeMu.Unlock()
+	stopErr := h.stop(context.Background(), true)
 	h.mu.Lock()
 	c := h.peer
-	h.peer = nil
+	closeErr := h.peerCloseErr
 	id := h.native.ID
 	h.mu.Unlock()
-	if c == nil {
-		return nil
+	if c == nil || closeErr != nil {
+		return stopErr
 	}
 	if c.canClose && id != "" {
 		timeout := time.AfterFunc(2*time.Second, c.abort)
 		_ = c.call("session/close", object{"sessionId": id}, nil)
 		timeout.Stop()
 	}
-	return c.close()
+	return errors.Join(stopErr, h.closePeer(c))
 }
 func (h *handle) Read(context.Context, string) (string, error) {
 	return "", errors.New("Antigravity does not provide independent history questions; open the saved thread to read its transcript")

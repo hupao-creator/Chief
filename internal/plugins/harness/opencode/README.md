@@ -102,6 +102,16 @@ into command success merely because a message was recovered. A rejected steer le
 running execution available. Permission and form replies release the state lock
 while waiting for native HTTP, and interruption cancels and drains those replies.
 
+Each SSE connection has three seconds to receive `server.connected`, including
+response headers. A missed handshake enters the stream's reconnect backoff.
+The deadline ends on that frame. During reconciliation, each idle owner's
+`time.idle` must cover the active execution and have a known terminal outcome.
+A missing session outcome can be recovered from the latest exported idle
+record at the same timestamp. With insufficient evidence, a live execution
+remains pending. Startup marks abandoned idle work interrupted.
+A Thread retains a native owner whose Close returned an error and surfaces
+that error on later cleanup and replacement attempts.
+
 Idle native forms and terminal-state reconciliation use the same automatic
 execution admission; detached state clones preserve initialized ownership maps.
 Form replies consume Core-validated native values, including hidden defaults and

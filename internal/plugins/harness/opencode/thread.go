@@ -39,6 +39,7 @@ type Thread struct {
 	mu                           sync.Mutex
 	state                        *State
 	native                       *Runtime
+	failedClose                  *Runtime
 	configuration                string
 	observed                     map[string]bool
 	busy                         map[string]bool
@@ -110,7 +111,9 @@ func OpenThread(ctx context.Context, open plugin.OpenContext, launch func(contex
 			}
 		}
 		if err != nil {
-			_ = t.Close()
+			if closeErr := t.Close(); closeErr != nil {
+				return t, errors.Join(err, closeErr)
+			}
 			return nil, err
 		}
 	}
@@ -194,7 +197,25 @@ func (t *Thread) bridge(entries []plugin.ContextEntry) BridgeConfiguration {
 		},
 	}
 }
-func (t *Thread) connect(ctx context.Context, allowReplace ...bool) (*Runtime, error) {
+
+// Runtime.Close joins all callers and retains its cleanup result. Keep a
+// failed owner fenced off from native I/O and from replacement launches.
+func (t *Thread) closeNative(r *Runtime) error {
+	err := r.Close()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.native == r {
+		t.native = nil
+		t.configuration = ""
+		t.unsubscribe = nil
+	}
+	if err != nil {
+		t.failedClose = r
+	}
+	return err
+}
+
+func (t *Thread) connect(ctx context.Context, allowReplace ...bool) (_ *Runtime, err error) {
 	t.connectMu.Lock()
 	defer t.connectMu.Unlock()
 	settings, cwd, err := t.settings()
@@ -207,6 +228,10 @@ func (t *Thread) connect(ctx context.Context, allowReplace ...bool) (*Runtime, e
 	if t.closed || t.stopping {
 		t.mu.Unlock()
 		return nil, errors.New("OpenCode thread is closing")
+	}
+	if r := t.failedClose; r != nil {
+		t.mu.Unlock()
+		return nil, r.Close()
 	}
 	if t.native != nil && t.configuration == configuration {
 		r := t.native
@@ -234,7 +259,7 @@ func (t *Thread) connect(ctx context.Context, allowReplace ...bool) (*Runtime, e
 		unsubscribe()
 	}
 	if old != nil {
-		if err := old.Close(); err != nil {
+		if err := t.closeNative(old); err != nil {
 			return nil, err
 		}
 	}
@@ -251,13 +276,16 @@ func (t *Thread) connect(ctx context.Context, allowReplace ...bool) (*Runtime, e
 	runtime, err := t.launch(starting, settings, cwd, t.toolMode() == "exclusive")
 	if err != nil {
 		cancelStarting()
+		if runtime != nil {
+			err = errors.Join(err, t.closeNative(runtime))
+		}
 		return nil, err
 	}
 	succeeded := false
 	defer func() {
 		if !succeeded {
 			cancelStarting()
-			_ = runtime.Close()
+			err = errors.Join(err, t.closeNative(runtime))
 		}
 	}()
 	if id == "" {
@@ -893,6 +921,7 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 		}
 	}
 	t.mu.Unlock()
+	idleRecords := map[string]Object{id: lastIdleRecord(snapshot)}
 	pendingNative := map[string]bool{}
 	for _, session := range descendants {
 		if session != id {
@@ -900,6 +929,7 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 			if err != nil {
 				return err
 			}
+			idleRecords[session] = lastIdleRecord(child)
 			t.mu.Lock()
 			t.state.MergeMessages(array(child["messages"]), session, t.state.NativeExecutions[session])
 			t.mu.Unlock()
@@ -956,16 +986,30 @@ func (t *Thread) reconcile(ctx context.Context, startup bool) error {
 			}
 			idle := int64(number(object(info["time"])["idle"]))
 			boundary = boundary && idle >= started
-			if info["outcome"] == "failed" {
+			nativeOutcome := str(info["outcome"])
+			record := idleRecords[session]
+			if number(object(record["time"])["created"]) != float64(idle) {
+				record = nil
+			}
+			if nativeOutcome == "" {
+				nativeOutcome = str(record["outcome"])
+			}
+			switch nativeOutcome {
+			case "succeeded":
+			case "failed":
 				outcome = "failed"
-				if len(owners) == 1 && session == id && idle >= started {
-					retryAt = snapshotQuotaRetryAt(snapshot, idle)
+				if len(owners) == 1 && session == id && idle >= started && str(record["outcome"]) == "failed" {
+					retryAt = quotaRetryAt(record["error"], idle)
 					if retryAt != 0 {
 						finished = idle
 					}
 				}
-			} else if info["outcome"] == "interrupted" && outcome != "failed" {
-				outcome = "interrupted"
+			case "interrupted":
+				if outcome != "failed" {
+					outcome = "interrupted"
+				}
+			default:
+				boundary = false
 			}
 			finished = max(finished, idle)
 		}
@@ -1024,6 +1068,10 @@ func (t *Thread) Send(ctx context.Context, request plugin.SendRequest) error {
 	if t.closed || t.stopping {
 		t.mu.Unlock()
 		return errors.New("OpenCode thread is unavailable")
+	}
+	if r := t.failedClose; r != nil {
+		t.mu.Unlock()
+		return r.Close()
 	}
 	active := t.state.Active()
 	if active != nil && active.ExecutionID != request.ExecutionID {
@@ -1239,23 +1287,22 @@ func (t *Thread) stopOwned(ctx context.Context, outcome, reason string, expected
 	return err
 }
 func (t *Thread) stopResources(ctx context.Context, outcome, reason string) error {
+	// stopOwned fences new connects and cancels an in-flight startup. Wait
+	// for it to publish or retire its owner before selecting one for cleanup.
+	t.connectMu.Lock()
 	t.mu.Lock()
 	runtime := t.native
+	failedClose := t.failedClose
 	id := t.state.NativeSessionID
 	unsubscribe := t.unsubscribe
 	t.mu.Unlock()
-	t.connectMu.Lock()
 	t.connectMu.Unlock()
-	t.mu.Lock()
-	if runtime == nil {
-		runtime = t.native
-		id = t.state.NativeSessionID
-		unsubscribe = t.unsubscribe
-	}
-	t.mu.Unlock()
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	var closeErr error
+	if failedClose != nil {
+		closeErr = failedClose.Close()
+	}
 	if runtime != nil {
 		sessions, err := runtime.Descendants(cleanupCtx, id)
 		if err != nil {
@@ -1301,7 +1348,7 @@ func (t *Thread) stopResources(ctx context.Context, outcome, reason string) erro
 		if unsubscribe != nil {
 			unsubscribe()
 		}
-		closeErr = errors.Join(closeErr, runtime.Close())
+		closeErr = errors.Join(closeErr, t.closeNative(runtime))
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
