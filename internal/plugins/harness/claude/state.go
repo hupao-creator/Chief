@@ -14,16 +14,18 @@ import (
 )
 
 type State struct {
-	Version             int              `json:"version"`
-	PrimarySessionID    string           `json:"primarySessionId,omitempty"`
-	PendingFork         map[string]any   `json:"pendingFork,omitempty"`
-	ForkHistory         map[string]any   `json:"forkHistory,omitempty"`
-	GoalPromptPending   bool             `json:"goalPromptPending,omitempty"`
-	Runtime             map[string]any   `json:"runtime,omitempty"`
-	Turns               []*Turn          `json:"turns"`
-	NativeNotifications []map[string]any `json:"nativeNotifications"`
+	Version               int              `json:"version"`
+	PrimarySessionID      string           `json:"primarySessionId,omitempty"`
+	PrimarySessionRefused bool             `json:"primarySessionRefused,omitempty"`
+	PendingFork           map[string]any   `json:"pendingFork,omitempty"`
+	ForkHistory           map[string]any   `json:"forkHistory,omitempty"`
+	GoalPromptPending     bool             `json:"goalPromptPending,omitempty"`
+	Runtime               map[string]any   `json:"runtime,omitempty"`
+	Turns                 []*Turn          `json:"turns"`
+	NativeNotifications   []map[string]any `json:"nativeNotifications"`
 }
 type Turn struct {
+	NativeSessionID       string             `json:"nativeSessionId,omitempty"`
 	Author                map[string]any     `json:"author,omitempty"`
 	ExecutionID           string             `json:"executionId"`
 	CreatedAt             int64              `json:"createdAt"`
@@ -63,6 +65,9 @@ func ParseState(raw json.RawMessage) (*State, error) {
 	if s.PrimarySessionID != "" && s.PendingFork != nil {
 		return nil, errors.New("Claude session cannot have primary and pending fork")
 	}
+	if s.PrimarySessionRefused && s.PrimarySessionID == "" {
+		return nil, errors.New("refused Claude session has no native ID")
+	}
 	ids := map[string]bool{}
 	for _, t := range s.Turns {
 		if t == nil || t.Prompts == nil || t.PromptAttachments == nil || t.Plan == nil || t.Activities == nil || t.Interactions == nil || t.Notices == nil || t.Timeline == nil || t.ExecutionID == "" || ids[t.ExecutionID] || !contains([]string{"running", "completed", "failed", "interrupted"}, t.Status) || t.Status != "running" && t.FinishedAt == nil || len(t.Prompts) != len(t.PromptAttachments) || len(t.Prompts) > 200 || len(t.Timeline) > 50000 || !validTimelineReferences(t) {
@@ -72,6 +77,45 @@ func ParseState(raw json.RawMessage) (*State, error) {
 	}
 	return &s, nil
 }
+
+// An older adapter published the launch ID with its first running turn. Only
+// discard that ID when every attempt demonstrably failed before admission.
+func (s *State) discardUnstartedLegacySession() {
+	if s.PrimarySessionID == "" || s.PrimarySessionRefused || len(s.Turns) == 0 || len(s.Runtime) != 0 || len(s.NativeNotifications) != 0 || s.ForkHistory != nil {
+		return
+	}
+	for _, turn := range s.Turns {
+		if turn.NativeSessionID != "" || turn.Status != "failed" || len(turn.Prompts) != 1 || len(turn.Timeline) != 2 {
+			return
+		}
+		first, last := turn.Timeline[0], turn.Timeline[1]
+		if first["kind"] != "user-message" || str(first["checkpointId"]) != "" || last["kind"] != "error" {
+			return
+		}
+	}
+	s.PrimarySessionID = ""
+}
+
+func (s *State) confirmSession(id string) {
+	if id == "" {
+		return
+	}
+	if s.PrimarySessionID != id {
+		// Old records have one implicit native owner. Make it explicit before
+		// replacing it so historical forks still resolve their own transcript.
+		if s.PrimarySessionID != "" {
+			for _, turn := range s.Turns {
+				if turn.NativeSessionID == "" {
+					turn.NativeSessionID = s.PrimarySessionID
+				}
+			}
+		}
+		s.PrimarySessionID = id
+		s.PrimarySessionRefused = false
+	}
+	s.PendingFork = nil
+}
+
 func (s *State) Encode() (json.RawMessage, error) { return json.Marshal(s) }
 func (s *State) Find(id string) *Turn {
 	for i := len(s.Turns) - 1; i >= 0; i-- {

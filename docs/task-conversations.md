@@ -38,6 +38,8 @@ To stop the current run, click **Stop this thread**. The button shares the **Sen
 
 ## Send a follow-up or attachment
 
+If Claude Code ends a run with a refusal, you can send a different request in the same task. Chief keeps the refusal and earlier messages visible. Claude starts the new request with a fresh conversation, so include any details it needs from earlier work.
+
 When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. You can type or paste `@` as part of your message. Click **Send** or press **Return** to send your follow-up. Use **Shift-Return** for a new line. If Vim navigation is enabled, **⌘Return** sends and **Return** starts a new line. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
 
 When the agent has switched branches in its task folder, send your next instruction here as usual. The same agent continues in that folder with your selected permissions. Chief keeps your edits and any Git operation in progress.
