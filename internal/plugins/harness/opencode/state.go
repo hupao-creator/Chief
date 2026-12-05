@@ -491,52 +491,75 @@ func (m *Message) ensurePart(kind string, ordinal int) *Part {
 	return &m.Parts[len(m.Parts)-1]
 }
 
-// A readback replaces the durable state. Carry live receipts only for bytes
-// that remain in the same part, so a rollback can accept missing deltas again.
-func (s *State) preservePartReceipts(previous *State) {
-	type partKey struct {
-		kind    string
-		ordinal int
-	}
-	byID := make(map[string]*Message, len(previous.Messages))
-	for _, message := range previous.Messages {
-		if message.Role == "assistant" {
-			byID[message.ID] = message
-		}
-	}
+func (part *Part) setFullValue(text string) {
+	part.Text = text
+	part.ended = true
+	// A complete value supersedes live deltas. The thread separately retains
+	// the receipts of its last durable body until the next successful write.
+	part.deltaIDs = nil
+}
+
+type partIdentity struct {
+	message, nativeMessage, session, execution, kind string
+	ordinal                                          int
+}
+
+func (m *Message) partIdentity(part Part) partIdentity {
+	return partIdentity{m.ID, m.NativeMessageID, m.NativeSessionID, m.ExecutionID, part.Type, part.Ordinal}
+}
+
+func (s *State) partReceipts(receipts map[partIdentity]Part) map[partIdentity]Part {
+	clear(receipts)
 	for _, message := range s.Messages {
-		old := byID[message.ID]
-		if old == nil || message.Role != "assistant" || old.NativeMessageID != message.NativeMessageID ||
-			old.NativeSessionID != message.NativeSessionID || old.ExecutionID != message.ExecutionID {
+		if message.Role != "assistant" {
 			continue
 		}
-		receipts := make(map[partKey]Part)
-		for _, prior := range old.Parts {
-			if prior.ended || len(prior.deltaIDs) != 0 {
-				receipts[partKey{prior.Type, prior.Ordinal}] = prior
+		for _, part := range message.Parts {
+			if part.ended || len(part.deltaIDs) != 0 {
+				if receipts == nil {
+					receipts = make(map[partIdentity]Part)
+				}
+				receipts[message.partIdentity(part)] = part
 			}
+		}
+	}
+	return receipts
+}
+
+func (s *State) preservePartReceipts(live, committed map[partIdentity]Part) {
+	for _, message := range s.Messages {
+		if message.Role != "assistant" {
+			continue
 		}
 		for i := range message.Parts {
 			part := &message.Parts[i]
-			prior, ok := receipts[partKey{part.Type, part.Ordinal}]
-			if !ok || !strings.HasPrefix(prior.Text, part.Text) {
-				continue
+			key := message.partIdentity(*part)
+			part.restoreReceipts(live[key])
+			part.restoreReceipts(committed[key])
+		}
+	}
+}
+
+func (part *Part) restoreReceipts(previous Part) {
+	if previous.ended && previous.Text == part.Text {
+		part.ended = true
+		part.deltaIDs = nil
+	}
+	if len(previous.deltaIDs) == 0 || part.ended {
+		return
+	}
+	// The snapshot's body bounds the receipt offsets even if the live part
+	// has since appended IDs to the map captured at commit time.
+	common := 0
+	for common < min(len(part.Text), len(previous.Text)) && part.Text[common] == previous.Text[common] {
+		common++
+	}
+	for id, end := range previous.deltaIDs {
+		if end <= common {
+			if part.deltaIDs == nil {
+				part.deltaIDs = make(map[string]int)
 			}
-			if prior.Text == part.Text {
-				part.ended = prior.ended
-				part.deltaIDs = prior.deltaIDs
-				continue
-			}
-			// Commits store whole deltas. A shorter prefix carries only the
-			// identities whose full contribution survived the rollback.
-			for id, end := range prior.deltaIDs {
-				if end <= len(part.Text) {
-					if part.deltaIDs == nil {
-						part.deltaIDs = make(map[string]int)
-					}
-					part.deltaIDs[id] = end
-				}
-			}
+			part.deltaIDs[id] = end
 		}
 	}
 }
@@ -639,8 +662,7 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 			t := str(p["type"])
 			if t == "text" || t == "reasoning" {
 				part := m.ensurePart(t, ordinals[t])
-				part.Text = str(p["text"])
-				part.ended = true
+				part.setFullValue(str(p["text"]))
 				ordinals[t]++
 			} else if t == "tool" {
 				tool := s.tool(m, str(p["id"]), at)
@@ -870,9 +892,7 @@ func (s *State) reduce(event Event, owner string) error {
 				part.deltaIDs[event.ID] = len(part.Text)
 			}
 		case strings.HasSuffix(t, ".ended"):
-			part.Text = str(data["text"])
-			part.ended = true
-			part.deltaIDs = nil
+			part.setFullValue(str(data["text"]))
 		}
 	}
 	if strings.HasPrefix(t, "session.tool.") {

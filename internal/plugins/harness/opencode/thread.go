@@ -39,6 +39,7 @@ type Thread struct {
 	reviewer                     permissionReviewer
 	mu                           sync.Mutex
 	state                        *State
+	committedPartReceipts        map[partIdentity]Part
 	native                       *Runtime
 	failedClose                  *Runtime
 	configuration                string
@@ -144,8 +145,9 @@ func (t *Thread) reloadStateLocked(raw json.RawMessage) error {
 	if err != nil {
 		return err
 	}
-	state.preservePartReceipts(t.state)
+	state.preservePartReceipts(t.state.partReceipts(nil), t.committedPartReceipts)
 	t.state = state
+	t.committedPartReceipts = state.partReceipts(t.committedPartReceipts)
 	return nil
 }
 
@@ -158,6 +160,8 @@ func (t *Thread) commitLocked(ctx context.Context) error {
 	err := t.open.SessionState.Commit(ctx, t.state.Encode())
 	if err != nil {
 		_ = t.reloadStateLocked(t.open.SessionState.Read())
+	} else {
+		t.committedPartReceipts = t.state.partReceipts(t.committedPartReceipts)
 	}
 	return err
 }
