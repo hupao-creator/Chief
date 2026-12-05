@@ -21,7 +21,12 @@ func TestOpenCodeReconnectTextProperties(test *testing.T) {
 		kind := rapid.SampledFrom([]string{"text", "reasoning"}).Draw(t, "part")
 		middle := rapid.SliceOfN(rapid.SampledFrom([]string{"B", "界", "🙂"}), 0, 4).Draw(t, "chunks during export")
 		var err error
-		synctest.Test(test, func(*testing.T) { err = observeReconnectText(kind, middle) })
+		synctest.Test(test, func(*testing.T) {
+			err = observeReconnectText(kind, middle)
+			if err == nil && len(middle) > 0 {
+				err = observeReconnectTextAfterAdmission(kind, middle[0])
+			}
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,6 +157,101 @@ func observeReconnectText(kind string, middle []string) error {
 		}
 		if exported == nil || len(exported.Parts) != 1 || exported.Parts[0].Text != "full export" {
 			return fmt.Errorf("buffered chunk changed settled export: %+v", exported)
+		}
+	}
+	return nil
+}
+
+type reconnectAdmission struct{ state *reviewSessionStore }
+
+func (a reconnectAdmission) Accept(ctx context.Context, project func(string) (json.RawMessage, error)) (string, error) {
+	data, err := project("automatic")
+	if err != nil {
+		return "", err
+	}
+	return "automatic", a.state.Commit(ctx, data)
+}
+
+func observeReconnectTextAfterAdmission(kind, chunk string) error {
+	const root, settled, open, owner = "root", "settled-message", "open-message", "original"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	state, err := DecodeState(nil)
+	if err != nil {
+		return err
+	}
+	if err = state.Begin(owner, 1); err != nil {
+		return err
+	}
+	state.NativeSessionID = root
+	state.NativeExecutions[root] = owner
+	store := &reviewSessionStore{}
+	native := &Runtime{ctx: ctx, URL: "http://peer", bridge: &Bridge{current: map[string]*registration{root: {}}}}
+	thread := &Thread{state: state, native: native, life: ctx, observed: map[string]bool{root: true}, busy: map[string]bool{root: true}, eventQueue: make(chan queuedEvent, 8), workerDone: make(chan struct{}), open: plugin.OpenContext{SessionState: store, ExecutionAdmission: reconnectAdmission{store}}}
+	go thread.events()
+	defer func() { cancel(); <-thread.workerDone }()
+	send := func(message, id, text string) error {
+		err := thread.queueEvent(native, Event{ID: id, Type: "session." + kind + ".delta", Data: Object{"sessionID": root, "assistantMessageID": message, "ordinal": 0, "delta": text}})
+		synctest.Wait()
+		return err
+	}
+	for _, message := range []string{settled, open} {
+		if err = send(message, "first", "A"); err != nil {
+			return err
+		}
+	}
+
+	native.client = &http.Client{Transport: quotaTransport(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Path {
+		case "/api/session":
+			return quotaReply(200, Object{"data": []Object{}})
+		case "/api/experimental/session/" + root + "/log":
+			// This live chunk is buffered while reconciliation reads the log.
+			for _, delta := range []struct{ message, id, text string }{
+				{settled, "last", chunk}, {open, "first", "A"}, {open, "last", chunk},
+			} {
+				if err := send(delta.message, delta.id, delta.text); err != nil {
+					return nil, err
+				}
+			}
+			ended := Object{"type": "session.execution.succeeded", "data": Object{"sessionID": root}, "id": "end", "created": 3, "durable": Object{"aggregateID": root, "seq": 1}}
+			raw, err := json.Marshal(ended)
+			if err != nil {
+				return nil, err
+			}
+			body := "data: " + string(raw) + "\n\ndata: {\"type\":\"log.synced\"}\n\n"
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		case "/api/experimental/session/" + root + "/export":
+			row := Object{"type": "assistant", "id": settled, "time": Object{"created": 1, "completed": 2}, "content": []Object{{"type": kind, "text": "A" + chunk}}}
+			return quotaReply(200, Object{"info": Object{"id": root}, "messages": []Object{row}})
+		case "/api/session/active":
+			return quotaReply(200, Object{})
+		case "/api/shell", sessionPath(root, "/permission"):
+			return quotaReply(200, []Object{})
+		case sessionPath(root, "/form"):
+			form := Object{"id": "new-form", "sessionID": root, "title": "Input", "fields": []any{Object{"key": "note", "type": "string"}}}
+			return quotaReply(200, []Object{form})
+		default:
+			return nil, fmt.Errorf("unexpected URL %s", r.URL.Path)
+		}
+	})}
+	if err = thread.reconcile(ctx, false); err != nil {
+		return err
+	}
+	durable, err := DecodeState(store.Read())
+	if err != nil {
+		return err
+	}
+	if active := durable.Active(); active == nil || active.ExecutionID != "automatic" || len(active.Interactions) != 1 {
+		return fmt.Errorf("automatic form was not admitted")
+	}
+	for _, message := range []string{settled, open} {
+		m := durable.message("assistant", message, root)
+		if m == nil || m.ExecutionID != owner || len(m.Parts) != 1 || m.Parts[0].Type != kind {
+			return fmt.Errorf("prior %s lost its ownership or part: %+v", message, m)
+		}
+		if got, want := m.Parts[0].Text, "A"+chunk; got != want {
+			return fmt.Errorf("%s %s after automatic admission: persisted %q, want %q", message, kind, got, want)
 		}
 	}
 	return nil

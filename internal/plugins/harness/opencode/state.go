@@ -490,6 +490,34 @@ func (m *Message) ensurePart(kind string, ordinal int) *Part {
 	m.Parts = append(m.Parts, Part{Type: kind, Ordinal: ordinal})
 	return &m.Parts[len(m.Parts)-1]
 }
+
+// Automatic admission reads back a newly committed snapshot. Keep receipts
+// from the current stream on parts whose identity and committed text agree.
+func (s *State) preservePartReceipts(previous *State) {
+	byID := make(map[string]*Message, len(previous.Messages))
+	for _, message := range previous.Messages {
+		if message.Role == "assistant" {
+			byID[message.ID] = message
+		}
+	}
+	for _, message := range s.Messages {
+		old := byID[message.ID]
+		if old == nil || message.Role != "assistant" || old.NativeMessageID != message.NativeMessageID ||
+			old.NativeSessionID != message.NativeSessionID || old.ExecutionID != message.ExecutionID {
+			continue
+		}
+		// The admission only adds an execution, leaving part order intact.
+		for i := range min(len(old.Parts), len(message.Parts)) {
+			prior := &old.Parts[i]
+			part := &message.Parts[i]
+			if prior.Type == part.Type && prior.Ordinal == part.Ordinal && prior.Text == part.Text {
+				part.ended = prior.ended
+				part.deltaIDs = prior.deltaIDs
+			}
+		}
+	}
+}
+
 func nativeUsage(tokens any, cost any) *Usage {
 	t := object(tokens)
 	cache := object(t["cache"])

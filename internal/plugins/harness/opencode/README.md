@@ -110,8 +110,10 @@ The deadline ends on that frame. During reconnect, the event worker buffers live
 text and reasoning while Chief reads the durable log and the settled-message
 export. It drains received chunks in wire order for each open part. Identified
 duplicate chunks have one effect. Distinct chunks may contain identical bytes.
-A full-value end or exported part supersedes older buffered deltas. If the
-connection missed bytes entirely, its next authoritative full value can
+A full-value end or exported part supersedes older buffered deltas. If a
+recovered form admits an automatic execution, the snapshot readback retains
+these stream receipts for unchanged parts. If the connection missed bytes
+entirely, its next authoritative full value can
 restore them. [Wire replay](../../../../tools/verification/pbt/README.md#adapter-protocol-regressions)
 
 During reconciliation, each idle owner's

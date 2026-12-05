@@ -213,21 +213,19 @@ private struct SettingsHandoffMark: View {
         try model.navigation.interactions.perform(id: id, handle: handle, operation: operation, value: value, context: context)
     }
     try await perform("role.edit.review", "activate")
-    try await until("Mounted role purpose text field") {
-        page?.descendants(NSTextField.self).contains { $0.isEditable && $0.stringValue == "Review changes" } == true
-    }
-    guard let field = page?.descendants(NSTextField.self).first(where: { $0.isEditable && $0.stringValue == "Review changes" }),
-          panel.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else {
-        throw ReplayFailure("Missing native role purpose editor")
-    }
-    editor.selectAll(nil)
-    try nativeSettingsEdit(editor, operation: "compose", value: .text("設定"))
+    try await perform("role.whenToUse", "compose", .text("設定"))
     try await until("The role editor reported marked text") { model.model.draft.composing }
     try check((panel.firstResponder as? NSTextView)?.hasMarkedText() == true && model.model.draft.composing,
               "The live native editor did not receive focus and marked text")
     try await click(closeRect)
     try check(scene.settingsOpen && !scene.settingsClosing, "IME composition lost the Settings page")
-    try nativeSettingsEdit(editor, operation: "commit", value: .text("verification draft"))
+    try await perform("role.whenToUse", "commit", .text("verification draft"))
+    try await until("Committed text is in the role editor") {
+        model.model.roleCreation.editor?.purpose == "verification draft" && !model.model.draft.composing
+    }
+    try check(model.model.draft.value["moku"]?["taskRoles"]?.arrayValue?.first?["whenToUse"] == .text("Review changes"),
+              "Unfinished role edit changed the Settings draft")
+    try await perform("role.finish", "activate")
     try await until("Settings model adopted the committed text") {
         model.model.draft.value["moku"]?["taskRoles"]?.arrayValue?.first?["whenToUse"] == .text("verification draft")
     }

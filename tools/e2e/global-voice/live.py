@@ -118,8 +118,10 @@ async def exercise(binary, root, harness, rounds, report, model_environment, exe
                 execution = owner.get("observation", {}).get("latestExecution") or {}
                 if execution.get("status") == "completed":
                     break
-                if execution.get("status") in ("failed", "cancelled"):
-                    raise RuntimeError("could not seed the Chief conversation")
+                if execution.get("status") in ("failed", "interrupted"):
+                    raise RuntimeError(
+                        f"Chief conversation seed {execution.get('executionId')} {execution['status']}: "
+                        f"{execution.get('error') or 'no execution error reported'}")
                 await asyncio.sleep(0.2)
         connection = json.loads(discovery.read_text())
         headers = {"Authorization": "Bearer " + connection["token"], "X-Mokusei-Epoch": connection["epoch"],

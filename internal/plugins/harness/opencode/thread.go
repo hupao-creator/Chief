@@ -493,6 +493,7 @@ func (t *Thread) admitAutomaticLocked(ctx context.Context, session string) (stri
 	if err != nil {
 		return "", err
 	}
+	state.preservePartReceipts(t.state)
 	t.state = state
 	return id, nil
 }
