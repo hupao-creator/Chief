@@ -58,13 +58,48 @@ func (n *NativeSession) clearRetryLocked() {
 	n.retryGeneration++
 }
 
+// The first confirmation can race with actual progress or settlement. Only
+// this reservation may expire, and progress permanently disarms its deadline.
+func (n *NativeSession) armFirstProgressLocked() {
+	if n.firstProgressLimit == 0 {
+		return
+	}
+	owner := n.completed
+	window := n.firstProgressLimit
+	n.firstProgressTimer = time.AfterFunc(window, func() {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if n.completed == owner && n.firstProgressLimit != 0 && !n.closed {
+			n.failure = fmt.Sprintf("Codex reported no execution progress within %s of starting the turn", window)
+			n.server.fail(errors.New(n.failure))
+		}
+	})
+}
+
+func (n *NativeSession) progressLocked() {
+	n.firstProgressLimit = 0
+	if n.firstProgressTimer != nil {
+		n.firstProgressTimer.Stop()
+		n.firstProgressTimer = nil
+	}
+	n.clearRetryLocked()
+}
+
 func nativeProgress(method string, p Map) bool {
 	switch method {
 	case "item/agentMessage/delta", "item/reasoning/summaryTextDelta", "item/reasoning/textDelta", "item/commandExecution/outputDelta":
 		return str(p["delta"]) != ""
 	case "item/started", "item/completed":
 		i := obj(p["item"])
-		return str(i["id"]) != "" && (i["type"] == "agentMessage" || i["type"] == "reasoning" || ParseActivity(i) != nil)
+		return str(i["id"]) != "" && ((i["type"] == "agentMessage" && str(i["text"]) != "") || i["type"] == "reasoning" || ParseActivity(i) != nil)
+	case "hook/started", "hook/completed":
+		return str(obj(p["run"])["id"]) != ""
+	case "item/reasoning/summaryPartAdded":
+		return str(p["itemId"]) != ""
+	case "item/plan/delta":
+		return str(p["delta"]) != ""
+	case "turn/plan/updated":
+		return len(arr(p["plan"])) > 0
 	case "item/mcpToolCall/progress":
 		return str(p["message"]) != ""
 	}

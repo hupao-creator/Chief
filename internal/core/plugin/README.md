@@ -33,6 +33,8 @@ native typed values, including defaults and conditional omission.
 
 The call-scoped [global voice port](voice.go) connects one authenticated media relay to the selected Chief through destination admission and terminal failure reporting. Each Harness uses its ordinary input and tool contracts. [Relay ownership](../../plugins/harness/codex/voice/README.md)
 
+The Runtime supplies `OpenContext.PublicThread` from thread record ownership. Harnesses can use it to declare a public native session when creating a user-facing thread.
+
 ## Generated metadata
 
 [metadata.go](metadata.go) and [metadata_completion.go](metadata_completion.go) own the optional generated title/emoji policy. Successful input admission updates bounded initial/recent intent even if later native dispatch fails or the caller releases its request context. Rejected admission does not update metadata, and metadata persistence failures do not reject accepted input. Existing metadata stays visible until a replacement succeeds. Completion can steer to newer accepted input; results are fenced by metadata revision.

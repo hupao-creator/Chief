@@ -132,6 +132,7 @@ type ManagedWorkspaceWrite interface {
 	Grant(context.Context) (ManagedWorkspaceGrant, error)
 }
 type OpenContext struct {
+	PublicThread            bool
 	ThreadID                string
 	ReadThread              func() model.SessionRecord
 	RequireExplicitSettings bool

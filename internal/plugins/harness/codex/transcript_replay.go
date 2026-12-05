@@ -11,7 +11,7 @@ func NewTranscriptReplay() func(Map) (json.RawMessage, error) {
 	input := func(text string) Map { return Map{"parts": []any{Map{"kind": "text", "text": text}}} }
 	state := StageExecution(EmptyState(1), execution, input("Initial instruction"), 2, nil)
 	session := &NativeSession{id: "primary", executionID: execution, seenUsage: map[string]bool{},
-		pending: map[string]*nativePending{}, finals: map[string]string{}, reasoning: map[nativeReasoningPart]string{}, outputs: map[string]string{},
+		pending: map[string]*nativePending{}, completedMessages: map[string]bool{}, reasoning: map[nativeReasoningPart]string{}, outputs: map[string]string{},
 		emit: func(e Map) { state = ReduceEvent(state, execution, e) }}
 	session.confirmTurnStart(execution)
 	return func(frame Map) (json.RawMessage, error) {

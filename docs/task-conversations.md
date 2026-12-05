@@ -26,6 +26,10 @@ If Chief says it can’t find the file, check whether it moved or get an updated
 
 If the agent asks a question or requests permission, respond to the prompt. The choices depend on the agent and its request.
 
+In a new Codex task or a fork, a tool can ask you to fill out a form. If the request shows a JSON schema, enter an object with the requested fields and choose **Submit**. You can also decline the request.
+
+If Codex reports that it started a run and then shows no progress for a minute, Chief ends the run with an error. High and extra-high reasoning have up to five minutes to begin. Check the conversation before sending again. Once Codex starts reasoning, runs a tool or asks for approval, the startup time limit ends.
+
 When you ask Chief for a new Claude Code task, it normally uses your Claude thread permission setting. The initial setting is `auto`, which lets Claude Code review tool requests. You can ask for a specific mode, such as `acceptEdits`, when you create the task. If Claude Code reports that it started in a different mode after Chief requested `auto`, open the task conversation to see which mode it used.
 
 In an OpenCode task, the **auto** permission mode uses the task’s model to review approval requests. A routine project action can proceed once. If an action looks risky or the review cannot finish, open the task conversation, check the command or files, and choose whether to allow it. Choose **default** to answer every approval request yourself. OpenCode’s deny rules still block actions in either mode.

@@ -225,7 +225,10 @@ func ReduceEvent(state Map, executionID string, event Map) Map {
 			timeline = append(timeline, item)
 		}
 		if kind == "text-final" {
-			item["content"], item["status"] = stTail(text, stMaxAnswer), "complete"
+			item["content"] = stTail(text, stMaxAnswer)
+			if event["partial"] != true {
+				item["status"] = "complete"
+			}
 		} else {
 			item["content"] = stTail(stString(item["content"])+text, stMaxAnswer)
 		}

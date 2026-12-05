@@ -12,6 +12,8 @@ import (
 )
 
 type NativeOptions struct {
+	PublicThread                                          bool
+	answer                                                *completionText
 	Delivery                                              *plugin.InputDelivery
 	Cwd, SessionID, ForkSessionID, Instructions, ToolMode string
 	ForkLastTurnID                                        string
@@ -36,13 +38,14 @@ type NativeSession struct {
 	id, turnID, executionID string
 	settings                Map
 	reasoning               map[nativeReasoningPart]string
-	finals, outputs         map[string]string
-	finalOrder              []string
+	completedMessages       map[string]bool
+	outputs                 map[string]string
 	seenUsage               map[string]bool
 	pending                 map[string]*nativePending
 	emit                    func(Map)
 	activity                func(Map)
 	terminal                bool
+	dispatchPending         bool
 	bridge                  *ToolBridge
 	completed               chan struct{}
 	failure                 string
@@ -58,6 +61,10 @@ type NativeSession struct {
 	toolCalls               map[string]bool
 	toolWorkers             *sync.WaitGroup
 	retiredTurns            map[string]bool
+	resuming                string
+	answer                  *completionText
+	firstProgressLimit      time.Duration
+	firstProgressTimer      *time.Timer
 	retryTimer              *time.Timer
 	retryCount              int
 	retryGeneration         uint64
@@ -71,6 +78,15 @@ func newNativeSession(s *AppServer, activity func(*NativeSession, Map)) *NativeS
 	if activity != nil {
 		n.activity = func(e Map) { activity(n, e) }
 	}
+	// Classify starts on the wire reader. A queued notification can otherwise
+	// overtake the resume reply and borrow the following Send's reservation.
+	s.mu.Lock()
+	s.unownedStart = func(thread, turn string) bool {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		return thread != "" && turn != "" && (n.terminal || n.dispatchPending) && !n.retiredTurns[turn] && (thread == n.resuming || thread == n.id)
+	}
+	s.mu.Unlock()
 	s.SetHandler(func(method string, params Map, id any) {
 		n.notificationMu.Lock()
 		defer n.notificationMu.Unlock()
@@ -207,9 +223,27 @@ func (n *NativeSession) prepare(ctx context.Context, o NativeOptions) (string, e
 		base["ephemeral"] = o.Settings["ephemeral"] == true
 		base["serviceName"] = "chief_desktop"
 	}
-	r, err := n.server.Call(ctx, method, base)
+	if method == "thread/resume" {
+		base["excludeTurns"] = true
+		n.mu.Lock()
+		n.resuming = o.SessionID
+		n.mu.Unlock()
+		defer func() {
+			n.mu.Lock()
+			n.resuming = ""
+			n.mu.Unlock()
+		}()
+	} else if o.PublicThread {
+		base["threadSource"] = "user"
+	}
+	setupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	r, err := n.server.Call(setupCtx, method, base)
 	if err != nil {
 		cleanup()
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			return "", errors.Join(err, n.Close())
+		}
 		return "", err
 	}
 	id := str(obj(r["thread"])["id"])
@@ -251,8 +285,16 @@ func (n *NativeSession) prepare(ctx context.Context, o NativeOptions) (string, e
 		}
 	}
 	n.mu.Lock()
+	if n.closed {
+		n.mu.Unlock()
+		cleanup()
+		return "", errors.New("Codex session closed")
+	}
 	n.id = id
-	n.settings = clone(o.Settings)
+	n.settings = obj(clone(o.Settings))
+	if effort := str(r["reasoningEffort"]); effort != "" {
+		n.settings["effort"] = effort
+	}
 	if r["model"] != nil {
 		n.settings["model"] = r["model"]
 	}
@@ -279,17 +321,28 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 		return err
 	}
 	n.mu.Lock()
+	if n.closed {
+		n.mu.Unlock()
+		return errors.New("Codex session closed")
+	}
 	if !n.terminal {
 		n.mu.Unlock()
 		return errors.New("Codex Primary Session 仍在运行")
 	}
+	n.answer = o.answer
+	n.firstProgressLimit = time.Minute
+	// A per-turn effort overrides the session default, including on reuse.
+	switch first(str(o.Settings["effort"]), str(n.settings["effort"])) {
+	case "high", "xhigh":
+		n.firstProgressLimit = 5 * time.Minute
+	}
 	n.executionID = executionID
 	n.turnID = ""
 	n.terminal = false
+	n.dispatchPending = true
 	n.failure, n.publishedFailure = "", ""
 	n.reasoning = map[nativeReasoningPart]string{}
-	n.finals = map[string]string{}
-	n.finalOrder = nil
+	n.completedMessages = map[string]bool{}
 	n.outputs = map[string]string{}
 	n.seenUsage = map[string]bool{}
 	n.completed = make(chan struct{})
@@ -315,6 +368,9 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 		n.finish(Map{"status": "failed", "error": Map{"message": err.Error()}})
 		return err
 	}
+	n.mu.Lock()
+	n.dispatchPending = false
+	n.mu.Unlock()
 	r, err := n.server.Call(ctx, "turn/start", params)
 	if err != nil {
 		n.finish(Map{"status": "failed", "error": Map{"message": err.Error()}})
@@ -362,6 +418,7 @@ func (n *NativeSession) confirmTurnStart(turnID string) bool {
 		n.mu.Unlock()
 		return true
 	}
+	n.armFirstProgressLocked()
 	emit, executionID := n.emit, n.executionID
 	n.mu.Unlock()
 	if emit != nil {
@@ -547,7 +604,7 @@ func (n *NativeSession) notification(method string, p Map, wireID any) {
 		return
 	}
 	n.mu.Lock()
-	id, turn, terminal := n.id, n.turnID, n.terminal
+	id, turn, terminal := n.id, n.turnID, n.terminal || n.dispatchPending
 	n.mu.Unlock()
 
 	if str(p["threadId"]) != id {
@@ -590,11 +647,14 @@ func (n *NativeSession) notification(method string, p Map, wireID any) {
 	if turn != "" && nativeTurn != "" && turn != nativeTurn {
 		return
 	}
+	n.mu.Lock()
 	if nativeProgress(method, p) {
-		n.mu.Lock()
-		n.clearRetryLocked()
-		n.mu.Unlock()
+		n.progressLocked()
 	}
+	if n.answer != nil {
+		n.answer.observe(method, p)
+	}
+	n.mu.Unlock()
 	if item := obj(p["item"]); item["type"] == "mcpToolCall" && item["server"] == "chief_injected" {
 		item = clone(item)
 		item["type"] = "dynamicToolCall"
@@ -708,10 +768,11 @@ func (n *NativeSession) completedItem(i Map) {
 		}
 		text := str(i["text"])
 		n.mu.Lock()
-		if _, ok := n.finals[id]; !ok {
-			n.finalOrder = append(n.finalOrder, id)
+		if n.terminal {
+			n.mu.Unlock()
+			return
 		}
-		n.finals[id] = text
+		n.completedMessages[id] = true
 		n.mu.Unlock()
 		n.publish(Map{"type": "text-final", "itemId": id, "text": text})
 	case "reasoning":
@@ -761,7 +822,7 @@ func (n *NativeSession) finish(turn Map) {
 		return
 	}
 	n.terminal = true
-	n.clearRetryLocked()
+	n.progressLocked()
 	if n.retiredTurns == nil {
 		n.retiredTurns = map[string]bool{}
 	}
@@ -778,8 +839,10 @@ func (n *NativeSession) finish(turn Map) {
 	pending := n.pending
 	n.pending = map[string]*nativePending{}
 	done := n.completed
-	finals := cloneStrings(n.finals)
-	order := append([]string{}, n.finalOrder...)
+	// Detach the set before releasing the lock. A concurrent close can finish
+	// while the dispatcher is still processing its last completed item.
+	completed := n.completedMessages
+	n.completedMessages = nil
 	n.mu.Unlock()
 	// Terminal publication is the successor's admission boundary. Cancelled
 	// tools must release their scoped capabilities before that boundary opens.
@@ -794,32 +857,15 @@ func (n *NativeSession) finish(turn Map) {
 				status = "failed"
 				failure = "Codex app-server agentMessage ID 无效"
 				nativeFinals = nil
-				finals = map[string]string{}
-				order = nil
 				break
 			}
 			nativeFinals = append(nativeFinals, i)
 		}
 	}
-	if len(nativeFinals) > 0 {
-		order = nil
-		for _, i := range nativeFinals {
-			id := str(i["id"])
-			order = append(order, id)
-			finals[id] = str(i["text"])
-		}
-	}
-	display := []string{}
-	for _, id := range order {
-		display = append(display, finals[id])
-	}
-	all := strings.Join(display, "\n\n")
-	for j, id := range order {
-		e := Map{"type": "text-final", "itemId": id, "text": finals[id]}
-		if j == len(order)-1 {
-			e["displayText"] = all
-		}
-		n.publish(e)
+	for _, i := range nativeFinals {
+		id := str(i["id"])
+		partial := !completed[id] && (status == "interrupted" || status == "failed" || failure != "")
+		n.publish(Map{"type": "text-final", "itemId": id, "text": str(i["text"]), "partial": partial})
 	}
 	for id, p := range pending {
 		if p.timer != nil {
@@ -857,13 +903,6 @@ func (n *NativeSession) finish(turn Map) {
 	}
 
 }
-func cloneStrings(m map[string]string) map[string]string {
-	r := map[string]string{}
-	for k, v := range m {
-		r[k] = v
-	}
-	return r
-}
 func (n *NativeSession) failed(e error) {
 	n.finish(Map{"status": "failed", "error": Map{"message": e.Error()}})
 	// A closed protocol channel can precede actual process exit. Retire durable
@@ -895,7 +934,7 @@ func (n *NativeSession) request(method string, p Map, id any) {
 		return
 	}
 	n.mu.Lock()
-	valid := !n.terminal && !n.retiredTurns[str(p["turnId"])] && str(p["threadId"]) == n.id && (str(p["turnId"]) == "" || n.turnID == "" || str(p["turnId"]) == n.turnID)
+	valid := !n.terminal && !n.dispatchPending && !n.retiredTurns[str(p["turnId"])] && str(p["threadId"]) == n.id && (str(p["turnId"]) == "" || n.turnID == "" || str(p["turnId"]) == n.turnID)
 	reviewer := n.settings["approvalsReviewer"]
 	n.mu.Unlock()
 	if !valid {
@@ -912,7 +951,7 @@ func (n *NativeSession) request(method string, p Map, id any) {
 		return
 	}
 	n.mu.Lock()
-	n.clearRetryLocked()
+	n.progressLocked()
 	n.mu.Unlock()
 	if reviewer == "auto_review" {
 		if grant := computerApproval(p); grant != nil {
@@ -951,7 +990,7 @@ func (n *NativeSession) Close() error {
 		n.mu.Lock()
 		n.closed = true
 		bridge := n.bridge
-		id, turn, terminal := n.id, n.turnID, n.terminal
+		id, turn, terminal := n.id, n.turnID, n.terminal || n.dispatchPending
 		n.mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		if !terminal && turn != "" {
