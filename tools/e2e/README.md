@@ -148,6 +148,31 @@ are covered at the persisted-profile boundary. Mounted controls are exercised
 by E2E-SETTINGS-002.
 [Runtime contract](../../internal/core/runtime/README.md#background-execution-permissions)
 
+## OpenCode task role provider selection
+
+On a Mac with installed Codex and OpenCode CLIs, build the Runtime and app
+with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`. In an
+exclusive graphical session, run the replay with a fresh evidence directory.
+
+```sh
+python3 tools/e2e/opencode_task_role.py \
+  --runtime .build/e2e/chief-runtime --app app/macos/.build/debug/Chief \
+  --output output/e2e/opencode-role \
+  --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner opencode-role
+```
+
+The replay opens **Settings → Task Orchestration** and uses the mounted role
+editor to add an OpenCode role and edit one already saved in the profile. It
+checks that the model choices belong to the selected provider, that changing
+providers clears the model and thinking choice, and that reopening the role
+restores the saved selection. The fixture offers the same model ID at two local
+provider endpoints. Chief's deterministic Coordinator selects the role ID and
+the installed OpenCode CLI must send the task to the saved provider endpoint
+with the saved model ID. The replay records the revision, artifact identities,
+mounted controls, settings calls and observed route. It exercises semantic
+controls and local model endpoints. Physical pointer hits and live accounts
+need separate evidence. [Native Settings contract](../../app/macos/Sources/Host/Settings/README.md#task-orchestration)
+
 ## Role handoff on the native model wire
 
 Build the Runtime from the checkout under test. On macOS with Codex, Pi,

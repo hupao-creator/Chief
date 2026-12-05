@@ -35,11 +35,11 @@ Chief can use Artificial Analysis measurements for the specific model and reason
 Open **Settings → Task Orchestration** to give recurring work its own agent and model. The portraits under **Task Roles** show the roles you can edit.
 
 1. Click **Add Role** below the portraits. Under **Choose Harness**, select the agent that will do the work.
-2. Choose its model and the options available for that model, then click **Next**. If two providers offer the same model, choose the provider you want.
+2. For **OpenCode**, choose **Provider** first. Then choose **Model** from that provider’s list. If you change providers, choose a model again. For other agents, start with **Model**. Review the options for your model, then click **Next**.
 3. Under **When to use**, describe when Chief should use the role. For example, enter “Review a completed change for regressions before it merges.” Click **Finish**.
 4. Wait for the new portrait and name to appear under **Task Roles**, then close Settings to save. The agent and model selected on **Chief Agent** generate the name and kitchen portrait. You can cancel generation in the lower panel to return to your choices. If generation fails, click **Retry** there.
 
-To change a role, click its portrait, edit its choices and click **Save changes**. The role keeps its name and portrait. To use it for tasks, enable its agent in the bottom row on **Chief Agent**. If the saved model becomes unavailable, open the role and choose another model.
+To change a role, click its portrait and open **Model settings**. Edit its choices, click **Next**, then click **Save changes**. Close Settings to save. Reopen the role’s **Model settings** to check your selections. The role keeps its name and portrait. To use it for tasks, enable its agent in the bottom row on **Chief Agent**. If the saved model becomes unavailable, open the role and choose another model.
 
 Ask Chief, “Use my code review role to check my latest change and list findings by severity.” Give the agent its instructions in your request. In Overview, a task card with the same agent and model settings shows the role’s portrait and name. [Follow a task in Overview](overview.md#check-progress-or-respond)
 

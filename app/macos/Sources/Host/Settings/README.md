@@ -435,9 +435,13 @@ General applies each edit immediately in the native workspace profile, independe
 ## Task Orchestration
 
 The tab reads all published ordinary-task models through `harness:dispatch-options`
-on entry and when presentation versions change. Each role's model picker shows
-the selected agent's published models, including native provider IDs where
-offered. A saved model missing from the catalog stays visible as unavailable.
+on entry and when presentation versions change. An OpenCode role selects a
+provider before choosing a model. The model picker shows only models published
+by that provider. Changing the provider clears the model and its dependent
+options and requires a new model before proceeding. The saved provider and
+model identify the original selection when reopening a role. Other Harness
+editors list the selected Harness's published models. Saved choices missing
+from the catalog stay visible as unavailable.
 
 **Add Role** expands a separate glass panel below the roster. Choose a Harness,
 configure its model, then describe the intended use. Selecting a model seeds

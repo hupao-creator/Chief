@@ -60,7 +60,14 @@ struct RoleEditor: View {
     var save: (RoleDraft) -> Void
 
     private var models: [TaskCatalogModel] { catalog[JSONText(draft.harnessID)] ?? [] }
-    private var selected: TaskCatalogModel? { models.first { $0.id == TaskDispatchModel(draft.options) } }
+    private var usesProviderPicker: Bool { draft.harnessID == "opencode" }
+    private var provider: String? { draft.options["provider"]?.stringValue }
+    private var providerModels: [TaskCatalogModel] {
+        guard usesProviderPicker else { return models }
+        guard let provider else { return [] }
+        return models.filter { $0.id.provider == provider }
+    }
+    private var selected: TaskCatalogModel? { providerModels.first { $0.id == current } }
     private var agent: AnyHarnessPlugin? { harnesses.first { $0.descriptor.id.string == draft.harnessID } }
     private var current: TaskDispatchModel? { TaskDispatchModel(draft.options) }
     private var hasSavedSelection: Bool {
@@ -75,8 +82,19 @@ struct RoleEditor: View {
     }
     private var selectionReady: Bool { hasSavedSelection || publishedSelection }
     private var canSave: Bool { !draft.composing && selectionReady && taskRoleIssue(draft.value, locale: locale) == nil }
+    private var providerChoices: [NativeSettingsOption] {
+        var seen = Set<String>()
+        let providers = models.compactMap(\.id.provider).filter { seen.insert($0).inserted }
+        var options = providers.map { NativeSettingsOption(id: JSONText($0), label: $0) }
+        if let provider, !seen.contains(provider) {
+            options.insert(.init(id: JSONText(provider), label: provider + " · " + locale.text("目录中不可用", "Unavailable in catalog"), disabled: true), at: 0)
+        } else if provider == nil {
+            options.insert(.init(id: "", label: locale.text("选择提供商…", "Choose a provider…"), disabled: true), at: 0)
+        }
+        return options
+    }
     private var modelChoices: [NativeSettingsOption] {
-        var options = models.map { NativeSettingsOption(id: JSONText($0.id.selectionID), label: $0.label, disabled: $0.startingOptions == nil) }
+        var options = providerModels.map { NativeSettingsOption(id: JSONText($0.id.selectionID), label: $0.label, disabled: $0.startingOptions == nil) }
         if let current, selected == nil {
             options.insert(.init(id: JSONText(current.selectionID), label: current.label, disabled: true), at: 0)
         } else if current == nil {
@@ -171,13 +189,21 @@ struct RoleEditor: View {
 
     private var modelConfiguration: some View {
         VStack(alignment: .leading, spacing: 15) {
+            if usesProviderPicker {
+                RoleChoiceField(title: locale.text("提供商", "Provider"), id: "role.provider",
+                                selection: Binding(get: { provider ?? "" }, set: { next in
+                    guard !next.isEmpty, next != provider else { return }
+                    draft.options = .object(["provider": .text(next)])
+                }), options: providerChoices)
+            }
             HStack(alignment: .top, spacing: 16) {
                 RoleChoiceField(title: locale.text("模型", "Model"),
                                 id: "role.model", selection: Binding(get: { current?.selectionID ?? "" }, set: { id in
-                    guard let entry = models.first(where: { $0.id.selectionID == id }),
+                    guard let entry = providerModels.first(where: { $0.id.selectionID == id }),
                           entry.id != selected?.id, let initial = entry.startingOptions else { return }
                     draft.options = initial
                 }), options: modelChoices)
+                .disabled(usesProviderPicker && provider == nil)
                 if let selected, !selected.thinking.isEmpty {
                     RoleChoiceField(title: locale.text("思考强度", "Thinking"), id: "role.thinking", selection: Binding(get: {
                         selected.thinking.first { $0.matches(draft.options) }?.id ?? ""
