@@ -29,7 +29,7 @@ struct NativeTaskOrchestrationSettings: View {
         VStack(spacing: 18) {
             if let catalogError {
                 SettingsNotice(catalogError, error: true) {
-                    Button(locale.text("重试", "Retry")) { retry += 1 }.buttonStyle(.glass)
+                    RoleGlassButton(title: locale.text("重试", "Retry")) { retry += 1 }
                 }
             }
             roster
@@ -146,9 +146,9 @@ struct NativeTaskOrchestrationSettings: View {
                 Text(locale.text("添加角色", "Add Role")).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 GlassEffectContainer {
-                    Button(locale.text("取消", "Cancel"), action: identities.cancelGeneration)
+                    RoleGlassButton(title: locale.text("取消", "Cancel"), action: identities.cancelGeneration)
                         .nativeSettingsAction("role.cancelGeneration", label: locale.text("取消", "Cancel"), action: identities.cancelGeneration)
-                        .buttonStyle(.glass).buttonBorderShape(.capsule).tint(nil)
+                        .buttonBorderShape(.capsule)
                         .accessibilityIdentifier("roles.cancelGeneration")
                 }
             }

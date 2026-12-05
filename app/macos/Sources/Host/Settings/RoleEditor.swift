@@ -110,11 +110,8 @@ struct RoleEditor: View {
                 Text(draft.original == nil ? locale.text("添加角色", "Add Role") : locale.text("编辑角色", "Edit Role"))
                     .font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(action: cancel) {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
-                        .frame(width: 14, height: 14)
-                }
-                .buttonStyle(.glass).buttonBorderShape(.circle)
+                RoleGlassButton(title: locale.text("取消编辑", "Cancel editing"), symbol: "xmark", action: cancel)
+                    .font(.system(size: 11, weight: .semibold)).buttonBorderShape(.circle)
                 .accessibilityLabel(locale.text("取消编辑", "Cancel editing")).help(locale.text("取消编辑", "Cancel editing"))
                 .nativeSettingsAction("role.cancel", label: locale.text("取消编辑", "Cancel editing"), action: cancel)
                 .accessibilityIdentifier("roles.cancel")
@@ -126,8 +123,8 @@ struct RoleEditor: View {
                             .foregroundStyle(RoleInk.secondary).accessibilityHidden(true)
                     }
                     if step != draft.step && canVisit(step) {
-                        Button(step.title(in: locale)) { move(to: step) }
-                            .font(.system(size: 12)).buttonStyle(.glass)
+                        RoleGlassButton(title: step.title(in: locale)) { move(to: step) }
+                            .font(.system(size: 12))
                             .buttonBorderShape(.capsule).controlSize(.small)
                             .accessibilityIdentifier("roles.step." + String(step.rawValue))
                             .nativeSettingsAction("role.step." + String(step.rawValue), label: step.title(in: locale)) { move(to: step) }
@@ -241,8 +238,7 @@ struct RoleEditor: View {
             HStack {
                 backButton(to: .model)
                 if draft.original != nil {
-                    Button(locale.text("移除角色", "Remove Role"), role: .destructive, action: remove)
-                        .buttonStyle(.glass)
+                    RoleGlassButton(title: locale.text("移除角色", "Remove Role"), role: .destructive, action: remove)
                         .nativeSettingsAction("role.remove", label: locale.text("移除角色", "Remove Role"), action: remove)
                 }
                 Spacer()
@@ -253,7 +249,7 @@ struct RoleEditor: View {
     }
 
     private func backButton(to step: RoleStep) -> some View {
-        Button(locale.text("上一步", "Back")) { move(to: step) }.buttonStyle(.glass)
+        RoleGlassButton(title: locale.text("上一步", "Back")) { move(to: step) }
             .nativeSettingsAction("role.back", label: locale.text("上一步", "Back")) { move(to: step) }
             .accessibilityIdentifier("roles.back")
     }
@@ -272,6 +268,30 @@ struct RoleEditor: View {
     }
 }
 
+/// Glass can lose its accent when a window resigns key. Draw the label above
+/// the native bezel so it uses the same appearance-aware ink as the form text.
+struct RoleGlassButton: View {
+    let title: String
+    var symbol: String?
+    var role: ButtonRole?
+    var tint: Color?
+    let action: () -> Void
+
+    @ViewBuilder private var label: some View {
+        if let symbol { Image(systemName: symbol).frame(width: 14, height: 14) }
+        else { Text(title) }
+    }
+
+    var body: some View {
+        Button(role: role, action: action) { label.hidden() }
+            .buttonStyle(.glass).tint(tint)
+            .overlay {
+                label.foregroundStyle(Color.primary).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .accessibilityLabel(title)
+    }
+}
+
 private struct RoleStepAction: View {
     let title: String
     let id: String
@@ -280,17 +300,15 @@ private struct RoleStepAction: View {
     var body: some View {
         Group {
             if enabled {
-                Button(action: action) { Text(title).hidden() }
-                    .buttonStyle(.glassProminent).tint(NativePalette.settings.accent.swiftUI)
-                    .accessibilityLabel(title).accessibilityIdentifier(id)
+                RoleGlassButton(title: title, tint: NativePalette.settings.accent.swiftUI.opacity(0.22), action: action)
+                    .font(.system(size: 13, weight: .semibold)).accessibilityIdentifier(id)
             } else {
                 DisabledRoleAction(title: title, id: id).fixedSize()
+                    .overlay {
+                        Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(RoleInk.secondary)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
             }
-        }
-        .overlay {
-            Text(title).font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(enabled ? Color(red: 0.06, green: 0.14, blue: 0.22) : RoleInk.secondary)
-                .allowsHitTesting(false).accessibilityHidden(true)
         }
         .nativeSettingsAction(id, label: title, action: action)
         .disabled(!enabled)
