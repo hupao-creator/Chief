@@ -1166,6 +1166,18 @@ should move directly to the right card and the glass should narrow to fit it.
 Once the glass arrives, its center and width should hold through the change of input target. Repeat with Voice
 Mode connected to include the adjacent orb.
 
+### Browser annotation composer
+
+In a wide Agent reader, open an HTTP page beside the conversation and leave a
+one-line draft below the conversation. Record the window while you click
+**Annotate page**, select an element and type a different description. Click
+**Annotate page** again to cancel. Repeat, reversing the toggle during travel.
+On each recorded leg the Harness mark and expanded glass should move together
+between the two columns. At an equal split the glass should keep its settled
+width throughout. The page owns selection before typing, and canceling should
+restore the original conversation text. Record the build, window size and
+intermediate frames. [Reading-panel Dock](../../app/macos/Sources/Host/MokuScene/README.md#reading-panel-dock)
+
 ## Fact sources
 
 Expectations follow these current production contracts, not removed replays:

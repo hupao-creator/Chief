@@ -560,9 +560,11 @@ Only loaded Overview admits Settings, including menu and semantic entry points.
 ## Reading-panel Dock
 
 Browser annotation mode temporarily lends the resident composer to the selected
-Browser card. The same native destination marker and travel host center it below that
-card, fitting its column. Page focus remains with selection until an element or
-region is chosen, then the text editor receives focus. A separate ephemeral text
+Browser card. An admitted Agent input stays expanded when annotation starts
+or ends. Its shell and Harness mark travel together as the editor binds to the
+new draft. The destination marker fits the shell to the selected column.
+Page focus remains with selection until an element or region is chosen,
+then the text editor receives focus. A separate ephemeral text
 draft describes that selection; normal Thread and Moku drafts remain retained.
 Return/Send captures and submits the annotation through Browser's existing
 attachment/send route. Escape, the accessible Cancel annotation control and the
