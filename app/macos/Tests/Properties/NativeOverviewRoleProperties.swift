@@ -73,9 +73,11 @@ struct NativeOverviewRoleProperties {
                     if failure(reduced) { failed = reduced }
                 }
                 let shrunk = RoleCase(seed: seed, offset: offset, roles: failed.compactMap { $0["id"]?.stringValue })
-                try propertyEvidence(shrunk, name: "counterexample.json")
+                try propertyEvidence(trace, name: "original.json")
+                try propertyEvidence(shrunk, name: "reduced.json")
                 throw PropertyFailure("seed=\(seed) harness=\(harness.string) conflicting roles=\(shrunk.roles ?? [])")
             }
         }
+        print("PBT PASS PBT-OVERVIEW-ROLE seed=\(budget.seed) cases=\(cases.count) replay=\(replay != nil)")
     }
 }
