@@ -29,7 +29,7 @@ def journey(desktop):
         desktop.stable(lambda s: s["page"] == "settings" and
                        "orchestration" in s["settingsSections"])
         desktop.request({"name": "settings.select", "section": "orchestration"})
-        ready("allow.harness")
+        ready("role.add")
 
     def close_and_wait(matches):
         revision = desktop.session.runtime.state()["settingsRevision"]
@@ -41,41 +41,27 @@ def journey(desktop):
                         lambda state: state["settingsRevision"] > revision and matches(state["settings"]["moku"]), 30)
 
     open_tab()
-    set_value("allow.harness", "codex", "select")
     operate(ready("role.add")[1], "activate")
     purpose = "When a change is ready for review"
     edited = set_value("role.whenToUse", purpose)
     ids = {c["id"] for c in edited["settings"]["controls"]}
+    assert not any(ident.startswith("orchestration.allow.") for ident in ids), ids
     assert not {"orchestration.role.name", "orchestration.role.instructions"} & ids, ids
     set_value("role.harness", "codex", "select")
     _, model_picker = ready("role.model", lambda c: any(o["enabled"] for o in c["options"]))
-    usable = {o["id"] for o in model_picker["options"] if o["enabled"]}
-
-    set_value("allow.restrict", True)
-    prefix = "orchestration.allow.model."
-    def visible_models(state):
-        return {ident.removeprefix(prefix): control for ident, control in controls(state).items()
-                if ident.startswith(prefix) and ident.removeprefix(prefix) in usable}
-
-    rows = visible_models(desktop.stable(visible_models))
-    model_id, row = next(iter(rows.items()))
-    assert row["value"] is False, "newly restricted models must start unselected"
-    operate(row, "activate")
-    ready("allow.model." + model_id, lambda c: c["value"] is True)
-    _, picker = ready("role.model", lambda c: any(o["id"] == model_id and o["enabled"] for o in c["options"]))
-    assert [o["id"] for o in picker["options"] if o["enabled"]] == [model_id], picker
+    published = desktop.session.runtime.invoke("harness:dispatch-options", [])["codex"]
+    assert {o["id"] for o in model_picker["options"] if o["id"]} == {m["model"] for m in published}, model_picker
+    model_id = next(o["id"] for o in model_picker["options"] if o["enabled"])
     set_value("role.model", model_id, "select")
     _, thinking = ready("role.thinking", lambda c: bool(c["value"]))
     thinking_id = next((o["id"] for o in thinking["options"] if o["enabled"] and o["id"] != thinking["value"]),
                        thinking["value"])
     edited = set_value("role.thinking", thinking_id, "select")
     save(desktop.session.output / "orchestration-edited.json", edited)
-    state = close_and_wait(lambda moku: moku.get("modelAllowlists", {}).get("codex") == [{"model": model_id}]
-                           and any(role.get("whenToUse") == purpose for role in moku.get("taskRoles", [])))
+    state = close_and_wait(lambda moku: any(role.get("whenToUse") == purpose for role in moku.get("taskRoles", [])))
     policy = state["settings"]["moku"]
     save(desktop.session.output / "orchestration-saved.json",
          {"revision": state["settingsRevision"], "policy": policy})
-    assert policy["modelAllowlists"]["codex"] == [{"model": model_id}], policy
     roles = policy["taskRoles"]
     assert len(roles) == 1, roles
     role = roles[0]
@@ -83,9 +69,6 @@ def journey(desktop):
     assert (role["whenToUse"], role["harnessId"], role["options"]["model"]) == (purpose, "codex", model_id), role
 
     open_tab()
-    set_value("allow.harness", "codex", "select")
-    ready("allow.restrict", lambda c: c["value"] is True)
-    ready("allow.model." + model_id, lambda c: c["value"] is True)
     operate(ready("role.edit." + role["id"], lambda c: c["label"] == purpose)[1], "activate")
     ready("role.whenToUse", lambda c: c["value"] == purpose)
     ready("role.model", lambda c: c["value"] == model_id)
@@ -97,12 +80,11 @@ def journey(desktop):
     open_tab()
     operate(ready("role.edit." + role["id"], lambda c: c["label"] == updated)[1], "activate")
     operate(ready("role.remove")[1], "activate")
-    set_value("allow.restrict", False)
-    cleared = close_and_wait(lambda moku: "codex" not in moku.get("modelAllowlists", {}) and not moku.get("taskRoles"))
+    cleared = close_and_wait(lambda moku: not moku.get("taskRoles"))
     policy = cleared["settings"]["moku"]
     save(desktop.session.output / "orchestration-cleared.json",
          {"revision": cleared["settingsRevision"], "policy": policy})
-    assert "codex" not in policy.get("modelAllowlists", {}) and not policy.get("taskRoles"), policy
+    assert not policy.get("taskRoles"), policy
     background_controls(desktop)
 
 

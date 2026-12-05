@@ -824,9 +824,6 @@ func (s *settingsAPI) Presentation(ctx context.Context, input plugin.SettingsPre
 	}
 	models := []model.Object{}
 	for _, m := range observed.Models {
-		if input.ModelVisible != nil && !input.ModelVisible(m.Provider, m.ID) {
-			continue
-		}
 		levels := NativeThinkingLevels(m)
 		isSelected := observed.State.Model != nil && m.Provider == observed.State.Model.Provider && m.ID == observed.State.Model.ID
 		if isSelected {

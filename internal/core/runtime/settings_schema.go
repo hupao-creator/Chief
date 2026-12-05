@@ -120,6 +120,7 @@ func parseSettingsShell(value any) (model.Settings, error) {
 	if err != nil {
 		return result, err
 	}
+	// Accept modelAllowlists from older full-settings clients and discard it.
 	moku, err := closedSettingsObject(object["moku"], []string{"hostHarnessPreference", "executionHarnesses", "targetHarnessIds", "routingGuidance", "routingPreset", "modelAllowlists", "taskRoles"}, []string{"hostHarnessPreference", "targetHarnessIds", "routingGuidance"})
 	if err != nil {
 		return result, err
@@ -156,12 +157,6 @@ func parseSettingsShell(value any) (model.Settings, error) {
 			return result, schemaError("invalid model routing preset")
 		}
 		result.Moku.RoutingPreset = preset
-	}
-	if raw, exists := moku["modelAllowlists"]; exists {
-		result.Moku.ModelAllowlists, err = parseModelAllowlists(raw)
-		if err != nil {
-			return result, err
-		}
 	}
 	if raw, exists := moku["taskRoles"]; exists {
 		result.Moku.TaskRoles, err = parseTaskRoles(raw)

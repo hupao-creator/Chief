@@ -74,11 +74,6 @@ func (r *Runtime) ForkThread(ctx context.Context, id string, request json.RawMes
 	if !ok {
 		return "", errors.New("harness does not support forks")
 	}
-	// Forking can allocate a native session. Reject a disallowed source before
-	// that work, then check the derived model again when publishing the fork.
-	if err := r.checkTaskConfiguration(r.config.Store.Snapshot(), source.HarnessID, source.Settings, nil, nil); err != nil {
-		return "", err
-	}
 	derived, err := forker.Fork(ctx, plugin.ForkRequest{Source: source, Request: request})
 	if err != nil {
 		return "", err
@@ -148,9 +143,6 @@ func (r *Runtime) ForkThread(ctx context.Context, id string, request json.RawMes
 		}
 		if !ok || current.Revision != source.Revision {
 			return errors.New("source thread changed during fork")
-		}
-		if err := r.checkTaskConfiguration(tx, next.HarnessID, next.Settings, nil, nil); err != nil {
-			return err
 		}
 		if err = tx.Put("thread:"+id, next); err != nil {
 			return err

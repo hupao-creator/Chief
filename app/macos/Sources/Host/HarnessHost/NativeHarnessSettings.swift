@@ -214,14 +214,6 @@ public final class NativeHarnessSettingsSurface {
         session.invalidate(); host.unregisterSettingsSurface(id)
     }
 
-    func taskModelsChanged() {
-        guard !isReleased else { return }
-        sequence += 1
-        lastLoad = nil
-        session.invalidate()
-        Task { try? await reload() }
-    }
-
     func reconcileAuthority() {
         guard case .thread(let threadID) = configuration.scope else { return }
         do {

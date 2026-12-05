@@ -57,7 +57,7 @@ func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 			}
 			return b.attachments.Stage(ctx, imports)
 		},
-		CollectContext: func(ctx context.Context, phase string, settings model.Settings) ([]plugin.ContextEntry, error) {
+		CollectContext: func(ctx context.Context, phase string) ([]plugin.ContextEntry, error) {
 			catalogs := []plugin.BoundModelCatalog{}
 			for _, id := range []string{"codex", "claude", "pi", "opencode"} {
 				h := b.harnesses[id]
@@ -65,7 +65,7 @@ func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 					continue
 				}
 				catalogs = append(catalogs, plugin.BoundModelCatalog{ID: id, DisplayName: h.Descriptor().DisplayName, Load: func(ctx context.Context) (json.RawMessage, error) {
-					return r.DispatchBenchmarks(id, settings.Moku), ctx.Err()
+					return r.DispatchBenchmarks(id), ctx.Err()
 				}})
 			}
 			return b.contexts.CollectMokuContexts(ctx, phase, catalogs)

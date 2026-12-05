@@ -107,11 +107,9 @@ arguments. `ResolveSettingsRequest.Dispatch` identifies conversion of an explici
 request for native execution. [Published configurations](../../services/dispatchconfig/README.md)
 supply available values to the settings panel and coordinator. Settings adapters
 implement `ThreadModelSource` so Core can compare resolved native settings
-against the profile's exact provider/model choices before committing an ordinary
-thread. `ExplicitThreadModel` reads this selector for adapters that already
-store `model` and optional `provider` at the top level. An ordinary thread
-settings presentation uses its optional `ModelVisible` callback when
-enumerating models, retaining the thread's existing choice for other edits.
+against a task role's exact provider/model choice before committing its Thread.
+`ExplicitThreadModel` reads the selector for adapters that store `model` and
+optional `provider` at the top level.
 
 `SettingsPresentationRequest.ExecutionProfile` identifies Chief and background execution editors, including independent previews. These editors can depend on model availability filtering to finish before the returned choices become actionable.
 

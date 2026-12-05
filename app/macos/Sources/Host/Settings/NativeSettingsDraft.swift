@@ -386,17 +386,6 @@ public final class NativeSettingsDraft {
             for key in Set(before.keys).union(local.keys) where before[key] != local[key] { merged[key] = local[key] }
             result = settingsReplacing(result, path: path, value: .object(merged))
         }
-        // Independent roles and Harness allowlists can arrive from another client
-        // while a Settings visit still owns a draft. A clear has an explicit empty
-        // collection on the wire, which older clients are allowed to omit.
-        let allowPath = ["moku", "modelAllowlists"]
-        if let changed = settingsAt(draft, path: allowPath), changed != settingsAt(base, path: allowPath) {
-            let before = settingsAt(base, path: allowPath)?.objectValue ?? [:]
-            let local = changed.objectValue ?? [:]
-            var merged = settingsAt(latest, path: allowPath)?.objectValue ?? [:]
-            for key in Set(before.keys).union(local.keys) where before[key] != local[key] { merged[key] = local[key] }
-            result = settingsReplacing(result, path: allowPath, value: .object(merged))
-        }
         let rolePath = ["moku", "taskRoles"]
         if let local = settingsAt(draft, path: rolePath), local != settingsAt(base, path: rolePath) {
             result = settingsReplacing(result, path: rolePath, value: mergeRecords(base: settingsAt(base, path: rolePath),

@@ -12,7 +12,7 @@ The button at the right of the input box shows **Send** when your message is rea
 
 You can send your request while a task agent’s model list is unavailable. Chief can use the choices that agent last reported. If the agent rejects a model when the task starts, Chief receives the error and can choose how to continue.
 
-If you have a saved task role, ask for it by its purpose. For example, say “Use my code review role to check the settings changes in my Calendar project.” Chief can also choose a role based on its **When to use** description. [Set up task roles and allowed models](settings.md#choose-models-and-roles-for-tasks)
+If you have a saved task role, ask for it by its purpose. For example, say “Use my code review role to check the settings changes in my Calendar project.” Chief can also choose a role based on its **When to use** description. [Set up a task role](settings.md#set-up-a-task-role)
 
 When you ask what happened in an earlier task, Chief can consult that conversation. If a Codex lookup stops producing answer text for 30 seconds, Chief can try once more using the saved conversation. In a long conversation, this retry can miss earlier details. The two attempts share a 90-second limit. If it times out, Chief can continue with the information it already has. You can also open the task’s card to read its replies yourself.
 

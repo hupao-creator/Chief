@@ -220,9 +220,7 @@ func (a *Adapter) Presentation(ctx context.Context, req plugin.SettingsPresentat
 	}
 	models := make([]object, 0, len(cat.Models.Available))
 	for _, m := range cat.Models.Available {
-		if req.ModelVisible == nil || req.ModelVisible("", m.ID) {
-			models = append(models, object{"id": m.ID, "name": m.Name})
-		}
+		models = append(models, object{"id": m.ID, "name": m.Name})
 	}
 	return json.Marshal(object{"cli": cli, "models": models, "effectiveModel": object{"model": cat.Models.Current}})
 }

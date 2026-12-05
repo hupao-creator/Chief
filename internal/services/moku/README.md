@@ -485,18 +485,14 @@ for routine tasks. These are general priorities, with
 no fixed model mapping, candidate groups or preset-specific admission restrictions.
 Published configurations describe model choices. Native execution reports the dispatch outcome.
 
-The user can restrict ordinary task dispatch to exact native model IDs per
-Harness. Multi-provider Harnesses also match the native provider ID. A missing
-Harness key preserves unrestricted dispatch, including unpublished IDs. An
-explicit empty list permits no model for that Harness. Chief's dispatch context
-only includes published rows that satisfy the current configuration's list and
-identifies allowed choices even when discovery is offline. The creation tool
-checks its requested model against the latest saved policy during resolution;
-Runtime separately checks the resolved model before it publishes the new Thread.
+Chief receives the published model options for each enabled task target,
+including provider IDs on multi-provider Harnesses. Missing publications
+carry no availability guarantee. The target adapter validates explicit
+dispatch options in the destination workspace.
 
 Saved task roles have a stable ID, a purpose, a fixed Harness and native
 creation options. The dispatch context gives Chief the purpose and display
-label for each role and marks roles with a disabled target or excluded model
+label for each role and marks roles with a disabled or unselected target
 as ineligible. Chief selects a role using `create_thread.roleId`, resolves
 the current settings and supplies the role's options to the adapter. The
 receiving Thread starts with the original task prompt. The routing purpose

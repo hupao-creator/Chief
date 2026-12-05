@@ -3,7 +3,6 @@ package runtime
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -38,46 +37,6 @@ func dispatchModelSelector(row model.Object) (model.DispatchModel, error) {
 		}
 	}
 	return choice, nil
-}
-
-func parseModelAllowlists(raw any) (map[string][]model.DispatchModel, error) {
-	object, ok := raw.(map[string]any)
-	if !ok {
-		return nil, schemaError("modelAllowlists must be an object")
-	}
-	result := make(map[string][]model.DispatchModel, len(object))
-	for harnessID, value := range object {
-		rows, ok := value.([]any)
-		if !ok || len(rows) > 4096 {
-			return nil, schemaError("invalid model allowlist for " + harnessID)
-		}
-		list := make([]model.DispatchModel, 0, len(rows))
-		seen := make(map[model.DispatchModel]bool, len(rows))
-		for _, rawRow := range rows {
-			row, err := closedSettingsObject(rawRow, []string{"model", "provider"}, []string{"model"})
-			if err != nil {
-				return nil, err
-			}
-			choice, err := dispatchModelSelector(row)
-			if err != nil {
-				return nil, err
-			}
-			if seen[choice] {
-				return nil, schemaError("duplicate model in allowlist for " + harnessID)
-			}
-			list = append(list, choice)
-			seen[choice] = true
-		}
-		// A list is a set. Keep its persisted order stable across otherwise equal saves.
-		slices.SortFunc(list, func(a, b model.DispatchModel) int {
-			if cmp := strings.Compare(a.Provider, b.Provider); cmp != 0 {
-				return cmp
-			}
-			return strings.Compare(a.Model, b.Model)
-		})
-		result[harnessID] = list
-	}
-	return result, nil
 }
 
 func parseTaskRoles(raw any) ([]model.TaskRole, error) {
@@ -135,15 +94,8 @@ func parseTaskRoles(raw any) ([]model.TaskRole, error) {
 	return result, nil
 }
 
-// Older clients may save a complete settings draft without the orchestration
-// fields. An explicit empty collection clears one, while omission preserves it.
-func retainTaskOrchestration(settings *model.MokuSettings, previous model.MokuSettings) {
-	if settings.ModelAllowlists == nil {
-		settings.ModelAllowlists = previous.ModelAllowlists
-	}
-	if len(settings.ModelAllowlists) == 0 {
-		settings.ModelAllowlists = nil
-	}
+// Omitting taskRoles retains saved roles. An explicit empty array clears them.
+func retainTaskRoles(settings *model.MokuSettings, previous model.MokuSettings) {
 	if settings.TaskRoles == nil {
 		settings.TaskRoles = previous.TaskRoles
 	}
@@ -152,19 +104,7 @@ func retainTaskOrchestration(settings *model.MokuSettings, previous model.MokuSe
 	}
 }
 
-func (r *Runtime) validateTaskOrchestration(ctx context.Context, settings, previous model.Settings) error {
-	for id, allowed := range settings.Moku.ModelAllowlists {
-		h := r.config.Harnesses[id]
-		if h == nil || !h.Descriptor().SupportsRole(plugin.AgentThreadRole) {
-			return fmt.Errorf("invalid model allowlist Harness: %s", id)
-		}
-		if len(allowed) > 0 {
-			if err := validateAllowlistSelectors(h, allowed); err != nil {
-				return fmt.Errorf("invalid model allowlist for %s: %w", id, err)
-			}
-		}
-	}
-
+func (r *Runtime) validateTaskRoles(ctx context.Context, settings, previous model.Settings) error {
 	validators := make(map[string]func(json.RawMessage) error)
 	for _, role := range settings.Moku.TaskRoles {
 		h := r.config.Harnesses[role.HarnessID]
@@ -195,36 +135,6 @@ func (r *Runtime) validateTaskOrchestration(ctx context.Context, settings, previ
 		}
 		if _, err := h.Settings().ResolveThread(ctx, plugin.ResolveSettingsRequest{Merged: defaults, Requested: role.Options, Dispatch: true, Cwd: r.config.DefaultCwd}); err != nil {
 			return fmt.Errorf("invalid options for task role %s: %w", role.DisplayName(), err)
-		}
-	}
-	return nil
-}
-
-// A policy can name unpublished IDs. Only the target's native selector shape
-// comes from its static creation contract, independently of live discovery.
-func validateAllowlistSelectors(h plugin.Harness, allowed []model.DispatchModel) error {
-	options, ok := h.Settings().(plugin.DispatchOptions)
-	if !ok {
-		return errors.New("Harness does not declare model selection")
-	}
-	var shape struct {
-		Properties map[string]json.RawMessage `json:"properties"`
-		Required   []string                   `json:"required"`
-	}
-	if err := json.Unmarshal(options.DispatchSchema(), &shape); err != nil {
-		return err
-	}
-	if _, ok := shape.Properties["model"]; !ok {
-		return errors.New("Harness does not declare model selection")
-	}
-	_, acceptsProvider := shape.Properties["provider"]
-	requiresProvider := slices.Contains(shape.Required, "provider")
-	for _, choice := range allowed {
-		if choice.Provider == "" && requiresProvider {
-			return fmt.Errorf("model %q requires a provider", choice.Model)
-		}
-		if choice.Provider != "" && !acceptsProvider {
-			return fmt.Errorf("model %q does not take a provider", choice.Model)
 		}
 	}
 	return nil

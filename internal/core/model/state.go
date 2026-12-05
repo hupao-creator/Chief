@@ -3,7 +3,6 @@ package model
 import (
 	"bytes"
 	"encoding/json"
-	"slices"
 )
 
 type DispatchModel struct {
@@ -27,20 +26,12 @@ func (r TaskRole) DisplayName() string {
 }
 
 type MokuSettings struct {
-	ModelAllowlists       map[string][]DispatchModel `json:"modelAllowlists,omitzero"`
 	TaskRoles             []TaskRole                 `json:"taskRoles,omitzero"`
 	HostHarnessPreference string                     `json:"hostHarnessPreference"`
 	ExecutionHarnesses    map[string]json.RawMessage `json:"executionHarnesses"`
 	TargetHarnessIDs      []string                   `json:"targetHarnessIds"`
 	RoutingPreset         string                     `json:"routingPreset,omitempty"`
 	RoutingGuidance       *string                    `json:"routingGuidance"`
-}
-
-// A missing policy leaves native model selection unrestricted. An explicitly
-// empty list excludes every model for this Harness.
-func (s MokuSettings) AllowsDispatchModel(harnessID string, candidate DispatchModel) bool {
-	allowed, restricted := s.ModelAllowlists[harnessID]
-	return !restricted || slices.Contains(allowed, candidate)
 }
 
 func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {

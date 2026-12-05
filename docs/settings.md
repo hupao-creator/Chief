@@ -30,15 +30,13 @@ Use **Task Orchestration Preferences** to guide which models Chief chooses when 
 
 Chief can use Artificial Analysis measurements for the specific model and reasoning effort it matched. If you ask Chief to compare models, it can compare Intelligence Index scores and cost per task when their published index versions match. A model with an unknown version stays available for assignment.
 
-## Choose models and roles for tasks
+## Set up a task role
 
-Open **Settings → Task Orchestration** to set which models an agent can use for ordinary tasks and to save roles for recurring work.
+Open **Settings → Task Orchestration** to save an agent and model for recurring work.
 
-Under **Allowed Models**, choose an **Agent** and turn on **Only allow selected models**. Check each model you want Chief to use. When two providers offer the same model, choose the entry for the provider you want. Leaving the list empty stops that agent from taking new tasks. Turn the switch off to allow all models again. An existing conversation can continue on its saved model.
+Under **Task Roles**, click **Add Role**. Enter a description such as “Review a completed change for regressions” under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. If two providers offer the same model, choose the entry for the provider you want. Chief uses the description as the title of a new role and to help match it to your request. Roles with a saved name still display that name.
 
-Under **Task Roles**, click **Add Role**. Enter a description such as “Review a completed change for regressions” under **When to use**. Choose its **Agent** and **Model**, then check the options shown for that model. Chief uses the description as the title of a new role and to help match it to your request. Roles with a saved name still display that name.
-
-Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use my code review role to check my latest change and list findings by severity.” A role uses its saved agent and model. Include any instructions for the agent in your request. If you later exclude that model, open the role and choose another model or add it back to **Allowed Models**. The agent must also be enabled as a task target on **Chief Agent**.
+Close Settings to save. Reopen **Task Orchestration** to see your selections, or ask Chief, “Use my code review role to check my latest change and list findings by severity.” A role uses its saved agent and model. Include any instructions for the agent in your request. If the saved model becomes unavailable, reopen the role and choose another model from the agent’s list. The agent must also be enabled as a task target on **Chief Agent**.
 
 ## Set up Tag Agent and Super Thread Agent
 

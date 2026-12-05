@@ -39,8 +39,7 @@ public struct ClaudeHarnessSettings: Hashable, Sendable {
 public struct ClaudeSettingsPresentationData: Hashable, Sendable {
     public let json: JSONValue
     public init(json: JSONValue) throws {
-        try claudeKeys(json, ["cli","models","modelsRestricted"])
-        if let restricted = json["modelsRestricted"], restricted.boolValue == nil { throw claudeInvalid("modelsRestricted") }
+        try claudeKeys(json, ["cli","models"])
         guard let cli = json["cli"] else { throw claudeInvalid("CLI") }
         let available = cli["status"]?.stringValue == "available"
         guard available || cli["status"]?.stringValue == "unavailable" else { throw claudeInvalid("CLI") }
@@ -127,8 +126,8 @@ struct ClaudeThreadSettingsView: View {
     }
     private var models: [JSONValue] { if case .ready(let data) = resource.state { data.models } else { [] } }
     private var allowsCustom: Bool {
-        guard case .ready(let data) = resource.state else { return false }
-        return data.json["modelsRestricted"] != .bool(true)
+        if case .ready = resource.state { return true }
+        return false
     }
     private var selected: JSONValue? { models.first { $0["value"] == .string(exactModel) } }
     private var choices: [JSONValue] { claudeThinkingChoices(selected?["thinking"]) }

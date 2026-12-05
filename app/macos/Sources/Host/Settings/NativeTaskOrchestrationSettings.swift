@@ -12,8 +12,6 @@ struct NativeTaskOrchestrationSettings: View {
     @State private var catalogError: String?
     @State private var loading = true
     @State private var retry = 0
-    @State private var activeHarness = ""
-    @State private var search = ""
     @State private var editingRoleID: String?
 
     private var moku: JSONValue { model.draft.value["moku"] ?? .object([:]) }
@@ -21,9 +19,6 @@ struct NativeTaskOrchestrationSettings: View {
     private var targets: [String] { moku["targetHarnessIds"]?.arrayValue?.compactMap(\.stringValue) ?? [] }
     private var availableHarnesses: [AnyHarnessPlugin] {
         harnesses.filter { model.supports($0, role: .agentThread) }
-    }
-    private var harnessID: String {
-        availableHarnesses.contains(where: { $0.descriptor.id.string == activeHarness }) ? activeHarness : preferredHarnessID
     }
     private var preferredHarnessID: String {
         availableHarnesses.first { targets.contains($0.descriptor.id.string) }?.descriptor.id.string
@@ -40,7 +35,6 @@ struct NativeTaskOrchestrationSettings: View {
                     Button(locale.text("重试", "Retry")) { retry += 1 }
                 }
             }
-            allowedModels
             taskRoles
         }
         .environment(\.nativeSettingsInteractionScope, "orchestration")
@@ -67,79 +61,6 @@ struct NativeTaskOrchestrationSettings: View {
                 editingRoleID = String(field.dropFirst("role.".count))
             }
         }
-    }
-
-    private func models(_ id: String) -> [TaskCatalogModel] {
-        catalog[JSONText(id)] ?? []
-    }
-    private func allowed(_ id: String) -> [TaskDispatchModel]? {
-        moku["modelAllowlists"]?[id]?.arrayValue?.compactMap(TaskDispatchModel.init)
-    }
-    private func writeList(_ list: [TaskDispatchModel]?) {
-        let next = settingsReplacing(model.draft.value, path: ["moku", "modelAllowlists", harnessID],
-                                     value: list.map { .array($0.map(\.json)) })
-        model.draft.change(next)
-    }
-    private func toggleModel(_ id: TaskDispatchModel) {
-        guard var list = allowed(harnessID) else { return }
-        if list.contains(id) { list.removeAll { $0 == id } } else if list.count < 4096 { list.append(id) }
-        writeList(list)
-    }
-
-    private var allowedModels: some View {
-        SettingsGroup(title: locale.text("允许的模型", "Allowed Models")) {
-            SettingsRow(label: locale.text("Agent", "Agent")) {
-                NativeSettingsSelect(value: .init(get: { JSONText(harnessID) }, set: { activeHarness = $0.string; search = "" }),
-                                     options: harnessOptions).nativeSettingsControl("allow.harness")
-            }
-            if !harnessID.isEmpty {
-                SettingsRow(label: locale.text("仅允许选中的模型", "Only allow selected models")) {
-                    NativeSettingsToggle(value: .init(get: { allowed(harnessID) != nil },
-                        set: { writeList($0 ? [] : nil) })).nativeSettingsControl("allow.restrict")
-                }
-                if let list = allowed(harnessID) { modelList(list) }
-            }
-        }
-    }
-
-    @ViewBuilder private func modelList(_ list: [TaskDispatchModel]) -> some View {
-        let published = models(harnessID)
-        let names = Dictionary(published.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
-        let selectedIDs = Set(list)
-        let savedOnly = list.filter { names[$0] == nil }
-        let choices = (savedOnly + published.map(\.id)).filter { id in
-            search.isEmpty || (names[id] ?? id.label).localizedCaseInsensitiveContains(search)
-        }
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(locale.text("查找模型", "Find a model"), text: $search)
-                .textFieldStyle(.roundedBorder)
-            if choices.isEmpty {
-                Text(loading ? locale.text("正在加载模型…", "Loading models…")
-                     : search.isEmpty ? locale.text("尚无已发布的模型。", "No models have been reported yet.")
-                     : locale.text("没有匹配的模型。", "No matching models.")).foregroundStyle(.secondary)
-            } else {
-                NativeScrollView {
-                    LazyVStack(alignment: .leading, spacing: 4) {
-                        ForEach(choices, id: \.self) { id in
-                            let selected = selectedIDs.contains(id)
-                            let label = names[id] ?? (id.label + locale.text("（目录中不可用）", " (Unavailable in catalog)"))
-                            Button { toggleModel(id) } label: {
-                                Label(label, systemImage: selected ? "checkmark.square.fill" : "square")
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .nativeSettingsAction("allow.model." + id.selectionID, label: label, selected: selected) { toggleModel(id) }
-                        }
-                    }.padding(.vertical, 3)
-                }.frame(height: min(200, CGFloat(choices.count) * 24 + 8))
-            }
-            if list.isEmpty {
-                Text(locale.text("选中模型后，此 Agent 才能接收新任务。", "Select a model to let this agent take new tasks."))
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-        }.padding(.vertical, 8)
     }
 
     private var taskRoles: some View {
@@ -222,10 +143,8 @@ struct NativeTaskOrchestrationSettings: View {
     @ViewBuilder private func roleModelFields(_ role: JSONValue, harness: String, id: String) -> some View {
         let options = role["options"]
         let current = TaskDispatchModel(options)
-        let list = allowed(harness).map(Set.init)
-        let choices = models(harness).filter { entry in list?.contains(entry.id) ?? true }
+        let choices = catalog[JSONText(harness)] ?? []
         let published = choices.first { $0.id == current }
-        let blocked = current.map { list?.contains($0) == false } ?? false
         let placeholder = NativeSettingsOption(id: "", label: locale.text("选择模型", "Choose a model"), disabled: true)
         let unavailable = current.map { NativeSettingsOption(id: JSONText($0.selectionID), label: $0.label, disabled: true) }
         let selectable = choices.map { entry in
@@ -242,14 +161,10 @@ struct NativeTaskOrchestrationSettings: View {
         }
         if let published, let options {
             nativeOptions(published, options: options, harness: harness, id: id)
-        } else if blocked {
-            Text(locale.text("此角色的模型未列入允许的模型。请选择其他模型，或将其加入清单。",
-                             "This role’s model is excluded. Choose another model or add it to Allowed Models."))
-                .font(.callout).foregroundStyle(.secondary)
         } else if current != nil || choices.isEmpty {
             Text(loading ? locale.text("正在加载模型…", "Loading models…") :
                     current != nil ? locale.text("已保存的模型不在当前目录中。", "The saved model is unavailable in the current catalog.")
-                    : locale.text("没有可选模型。请检查此 Agent 的模型和允许清单。", "No models to choose from. Check this agent’s models and Allowed Models."))
+                    : locale.text("此 Agent 尚无可选模型。", "No models are available for this agent."))
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

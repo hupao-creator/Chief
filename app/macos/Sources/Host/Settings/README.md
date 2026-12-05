@@ -22,7 +22,7 @@ selection, Undo, label activation and the draft close/save gate.
 | --- | --- |
 | General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
 | Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
-| Task Orchestration | Per-agent allowed-model controls and task roles with native model options |
+| Task Orchestration | Task roles with per-agent model and thinking options |
 | Tag and Super Thread | Inherited and independent choices, Super Thread pause, Harness seats, native execution fields and live capability animations |
 
 Tag and Super Thread offer Use Chief and Configure separately in Settings and
@@ -494,12 +494,9 @@ General applies each edit immediately in the native workspace profile, independe
 ## Task Orchestration
 
 The tab reads all published ordinary-task models through `harness:dispatch-options`
-on entry and when presentation versions change. It uses the full catalog to edit
-each agent’s allowed models and that agent’s allowed subset to configure a role.
-Published names are display labels. The saved model identity includes the native
-provider where offered. A retained entry outside the catalog remains visible and
-removable. Selecting **Only allow selected models** starts an empty selection;
-clearing the switch removes that agent’s restriction.
+on entry and when presentation versions change. Each role's model picker shows
+the selected agent's published models, including native provider IDs where
+offered. A saved model missing from the catalog stays visible as unavailable.
 
 **Add Role** opens an inline draft. Selecting a model initializes its supported
 thinking and service settings from the published choices. A role can carry a
@@ -507,6 +504,4 @@ Pi thinking level, an OpenCode variant or a Codex service tier. Antigravity
 encodes effort in its model ID. Changing agent clears the model and its options.
 The **When to use** field describes the situations where Chief should select the role.
 Settings close commits the draft and
-returns to an incomplete role when its required fields need attention. Changes
-to allowed models keep the saved roles, including any excluded model, visible
-for repair. [Moku dispatch](../../../../../internal/services/moku/README.md)
+returns to an incomplete role when its required fields need attention. [Moku dispatch](../../../../../internal/services/moku/README.md)

@@ -194,21 +194,15 @@ func TestSettingsPresentationProperties(t *testing.T) {
 		candidate.Moku.TaskRoles = []model.TaskRole{role}
 		// Reuse the generated trace length so existing minimized traces can replay
 		// through profile reopen without needing any further random input.
-		switch rounds {
+		switch rounds % 3 {
 		case 1:
 			other := role
 			other.Name = strings.ToUpper(name)
 			candidate.Moku.TaskRoles = append(candidate.Moku.TaskRoles, other)
 		case 2:
 			candidate.Moku.TaskRoles[0].Options = raw(map[string]any{"model": "review-model", "thinking": map[string]string{"mode": "fixed"}, "executablePath": "/unexpected"})
-		case 3:
+		default:
 			candidate.Moku.TaskRoles[0].Options = raw(map[string]any{"model": "review-model", "thinking": map[string]string{"mode": "effort"}})
-		case 4:
-			candidate.Moku.ModelAllowlists = map[string][]model.DispatchModel{"claude": {{Model: " "}}}
-		case 5:
-			candidate.Moku.ModelAllowlists = map[string][]model.DispatchModel{"claude": {{Model: "review-model"}, {Model: "review-model"}}}
-		case 6:
-			candidate.Moku.ModelAllowlists = map[string][]model.DispatchModel{"claude": {{Provider: "unlisted", Model: "review-model"}}}
 		}
 		if _, err := r.Invoke(ctx, "app:update-settings", []json.RawMessage{raw(map[string]any{"settings": candidate, "expectedSettingsRevision": revision})}); err == nil {
 			t.Fatal("invalid task orchestration settings accepted")
