@@ -296,6 +296,7 @@ type rpcTransport struct {
 	mu          sync.Mutex
 	failure     error
 	sequence    int64
+	toolWork    bool
 
 	pending   map[string]chan rpcResult
 	responses map[string]func(rpcResult)
@@ -391,11 +392,8 @@ func startRPC(ctx context.Context, options ProcessOptions) (*rpcTransport, error
 	go func() {
 		err := cmd.Wait()
 		close(rpc.done)
-		// Once the direct child exits, close its remaining descendants' writers,
-		// then let stdout and stderr drain before publishing the terminal process
-		// error, which carries the child's own diagnostic (for example an unknown
-		// --provider) instead of only its exit status.
-		_ = killProcessGroup(cmd, syscall.SIGTERM)
+		// Let final frames drain before publishing the child diagnostic. After
+		// Wait the numeric process group is no longer a safe signal target.
 		select {
 		case <-rpc.readDone:
 		case <-time.After(time.Second):
@@ -609,6 +607,9 @@ func (r *rpcTransport) write(ctx context.Context, message map[string]any) error 
 	}
 	r.mu.Lock()
 	err = r.failure
+	if err == nil && (message["type"] == "prompt" || message["type"] == "bash") {
+		r.toolWork = true
+	}
 	r.mu.Unlock()
 	if err != nil {
 		return err
@@ -747,26 +748,14 @@ func (r *rpcTransport) Close() error {
 			}
 		}
 		bridge := r.bridge
+		toolWork := r.toolWork
 		r.mu.Unlock()
 		if bridge != nil {
 			r.closeErr = errors.Join(r.closeErr, bridge.Close())
 		} else if r.bridgeConn != nil {
 			r.closeErr = errors.Join(r.closeErr, rpcCloseError(r.bridgeConn.Close()))
 		}
-		// EOF is Pi's normal shutdown request and lets asynchronous native
-		// session_shutdown hooks release their resources. Sending SIGTERM and
-		// EOF together can enter shutdown twice; Pi then exits immediately and
-		// skips the first disposal. Escalate only when EOF does not finish.
-		r.closeErr = errors.Join(r.closeErr, rpcCloseError(r.stdin.Close()))
-		if !waitRPCShutdown(r.done) {
-			r.closeErr = errors.Join(r.closeErr, killProcessGroup(r.cmd, syscall.SIGTERM))
-			if !waitRPCShutdown(r.done) {
-				r.closeErr = errors.Join(r.closeErr, killProcessGroup(r.cmd, syscall.SIGKILL))
-				_ = waitRPCShutdown(r.done)
-			}
-		}
-		// The direct child may have exited while grandchildren remain alive.
-		r.closeErr = errors.Join(r.closeErr, killProcessGroup(r.cmd, syscall.SIGKILL))
+		r.closeErr = errors.Join(r.closeErr, r.stopProcess(toolWork))
 		// Give readers EOF before closing their descriptors. Closing a pipe can
 		// interrupt I/O, but cannot prove a protocol callback has returned.
 		drained := waitRPCShutdown(r.readDone, r.stderrDone)
@@ -774,13 +763,58 @@ func (r *rpcTransport) Close() error {
 		if !drained && !waitRPCShutdown(r.readDone, r.stderrDone) {
 			r.closeErr = errors.Join(r.closeErr, fmt.Errorf("%w: stdout/stderr readers did not finish", errRPCCleanupIncomplete))
 		}
-		select {
-		case <-r.done:
-		default:
-			r.closeErr = errors.Join(r.closeErr, fmt.Errorf("%w: process wait did not finish after SIGKILL", errRPCCleanupIncomplete))
-		}
 	})
 	return r.closeErr
+}
+
+func (r *rpcTransport) stopProcess(toolWork bool) error {
+	pid := r.cmd.Process.Pid
+	owned := toolProcesses{pids: map[int]bool{pid: true}, groups: map[int]bool{pid: true}}
+	var toolErr error
+	if toolWork {
+		toolErr = owned.observeOwner(pid)
+	}
+	// EOF is Pi's normal shutdown request and lets asynchronous native
+	// session_shutdown hooks release their resources. Sending SIGTERM and
+	// EOF together can enter shutdown twice; Pi then exits immediately and
+	// skips the first disposal. Escalate only when EOF does not finish.
+	closeErr := rpcCloseError(r.stdin.Close())
+	escalated := !waitRPCShutdown(r.done)
+	if escalated {
+		// A shutdown hook can start another worker during the EOF grace period.
+		toolErr = errors.Join(toolErr, owned.observeOwner(pid))
+		if toolWork && len(owned.pids) == 1 {
+			toolErr = errors.Join(toolErr, errors.New("no tool ancestry to confirm after escalation"))
+		}
+		signal := func(sig syscall.Signal) {
+			if err := r.cmd.Process.Signal(sig); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				closeErr = errors.Join(closeErr, err)
+			}
+		}
+		signal(syscall.SIGTERM)
+		// A suspended Pi must run its native handler to stop detached tools.
+		signal(syscall.SIGCONT)
+		if !waitRPCShutdown(r.done) {
+			signal(syscall.SIGKILL)
+			_ = waitRPCShutdown(r.done)
+		}
+	}
+	select {
+	case <-r.done:
+		if (toolWork || escalated) && (r.cmd.ProcessState == nil || !r.cmd.ProcessState.Exited()) {
+			toolErr = errors.Join(toolErr, errors.New("forced Pi exit bypassed native tool shutdown"))
+		}
+		// Even an observation-only RPC may leave a worker in its group.
+		if toolWork || escalated || !errors.Is(syscall.Kill(-pid, 0), syscall.ESRCH) {
+			toolErr = errors.Join(toolErr, owned.wait())
+		}
+	default:
+		toolErr = errors.Join(toolErr, errors.New("process wait did not finish after SIGKILL"))
+	}
+	if toolErr != nil {
+		closeErr = errors.Join(closeErr, fmt.Errorf("%w: %w", errRPCCleanupIncomplete, toolErr))
+	}
+	return closeErr
 }
 
 func waitRPCShutdown(done ...<-chan struct{}) bool {

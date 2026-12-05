@@ -65,12 +65,20 @@ reported by the destination RPC session.
   complete frames even when cancellation races with the write returning.
 - Disposal first closes stdin so Pi can finish asynchronous native shutdown
   hooks. Only a child that fails to exit is escalated to SIGTERM, then SIGKILL,
-  with one-second bounds at each stage. Sending EOF and SIGTERM together can
-  make Pi force an early exit before its cleanup releases native resources.
+  with one-second bounds at each stage. On escalation SIGCONT lets a suspended
+  Pi run its SIGTERM handler and stop its detached shell tools. Sending EOF
+  and SIGTERM together can cut short native cleanup.
   Stopping admission and completing cleanup are separate boundaries: Close
-  returns success only after the child has been reaped and both stdout/stderr
-  readers have finished. Readers receive a bounded drain interval before their
-  descriptors close and a bounded join afterward. Missing completion evidence
+  joins the direct child and both stdout/stderr readers. For prompt and bash
+  connections, Chief observes process ancestry before EOF and again before
+  escalation. After exit it checks the observed tree and groups for live members. This includes
+  tools that create their own group and subsequently lose their parent.
+  Chief signals its Pi child. Numeric IDs from the process table are
+  used solely to check for exit. A failed inspection, surviving member,
+  escalation without observed tool ancestry, or signal-killed Pi leaves cleanup
+  unconfirmed. A process already reparented outside the tree and its groups
+  before observation is outside the process-table check. Readers receive a
+  bounded drain interval before their descriptors close and a bounded join afterward. Missing completion evidence
   returns a cleanup error; concurrent and repeated Close calls share that result.
   Application callbacks are not part of this join, so a subscriber can safely
   call Session.Close from its own callback.
@@ -103,7 +111,11 @@ reported by the destination RPC session.
 - Streaming state commits are coalesced at 50 ms. Native boundaries commit
   immediately. Reopening a persisted live execution interrupts it without
   starting the CLI; the next send can resume its native session.
-  Thread shutdown reads the final native JSONL only after successful cleanup.
+  Settlement asks the live owner for its current session file and stores that
+  path with its JSONL. Stop asks before sending EOF, then reads that file after
+  successful cleanup so shutdown writes are included. A file Pi has yet to
+  create has an empty snapshot. If Pi cannot identify its current file, the
+  handle retains the last checkpoint and rejects a replacement send.
   An incomplete cleanup preserves the retained snapshot and blocks this handle
   from admitting a replacement input or native connection. Ordinary cleanup
   diagnostics after a completed drain do not establish that permanent fence.
