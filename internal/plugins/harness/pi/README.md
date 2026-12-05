@@ -112,7 +112,9 @@ reported by the destination RPC session.
   immediately. Reopening a persisted live execution interrupts it without
   starting the CLI; the next send can resume its native session.
   Settlement asks the live owner for its current session file and stores that
-  path with its JSONL. Stop asks before sending EOF, then reads that file after
+  path with its JSONL. Cancelling the Thread lifetime interrupts a pending
+  startup. For an installed connection, Runtime shutdown and Stop both ask
+  for the path before sending EOF, then read that file after
   successful cleanup so shutdown writes are included. A file Pi has yet to
   create has an empty snapshot. If Pi cannot identify its current file, the
   handle retains the last checkpoint and rejects a replacement send.

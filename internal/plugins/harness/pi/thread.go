@@ -259,7 +259,7 @@ func (h *threadHandle) fail(err error) {
 func (h *threadHandle) canExecute() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return !h.closed && !h.closing && activeExecution(&h.state) != nil
+	return h.ctx.Err() == nil && !h.closed && !h.closing && activeExecution(&h.state) != nil
 }
 func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Session, err error) {
 	h.connMu.Lock()
@@ -313,12 +313,16 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 	h.closing = false
 	sourceFile := h.state.SessionFile
 	sourceFork := h.state.ForkSource
-	life, cancel := context.WithCancel(h.ctx)
+	// Cancellation interrupts startup. Once installed, stopSession needs the
+	// live RPC to capture Pi's final session file before closing the process.
+	life, cancel := context.WithCancel(context.WithoutCancel(h.ctx))
+	stopStartup := context.AfterFunc(h.ctx, cancel)
 	h.connectionCancel = cancel
 	h.mu.Unlock()
 	accepted := false
 	defer func() {
 		if !accepted {
+			stopStartup()
 			cancel()
 		}
 	}()
@@ -453,6 +457,10 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 		}
 	}
 	if err = ctx.Err(); err != nil {
+		return nil, err
+	}
+	stopStartup()
+	if err = h.ctx.Err(); err != nil {
 		return nil, err
 	}
 	h.mu.Lock()
