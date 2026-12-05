@@ -6,15 +6,15 @@ import ChiefPluginUI
 import ChiefUI
 import SwiftUI
 
-private struct Failure: Error, CustomStringConvertible { let description: String }
+struct Failure: Error, CustomStringConvertible { let description: String }
 
 @MainActor
-private final class Replay {
+final class Replay {
     private let samples: URL
-    private let workspace: NativeWorkspaceModel
-    private let thread: HarnessThread
-    private let host: NativeHarnessHost
-    private let window = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 680, height: 720),
+    let workspace: NativeWorkspaceModel
+    let thread: HarnessThread
+    let host: NativeHarnessHost
+    let window = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 680, height: 720),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
     private let requests: Requests
     private var results: [String] = []
@@ -42,6 +42,10 @@ private final class Replay {
         let row = JSONText(sample["rowKey"]!.stringValue!)
         try store.saveContent(sample["turn"]!, thread: thread.id, scope: .turn(key: row))
         try store.saveContent(sample["execution"]!, thread: thread.id, scope: .execution(key: row))
+        if let previous = sample["previous"] {
+            try store.saveContent(previous["turn"]!, thread: thread.id, scope: .turn(key: "turn:previous"))
+            try store.saveContent(previous["execution"]!, thread: thread.id, scope: .execution(key: "turn:previous"))
+        }
         let requests = Requests()
         self.requests = requests
         let refused = NativeWorkspaceServices(workspace: workspace, openLocalInSystem: { url, configuration in
@@ -63,10 +67,21 @@ private final class Replay {
         window.title = "File links fixture"
     }
 
-    func run(nativeWorkbook: Bool) async throws {
+    func run() async throws {
         let events = await workspace.client.events()
         let feed = Task { for await event in events { host.receive(event) } }
         defer { feed.cancel(); window.close() }
+        if CommandLine.arguments.contains("--execution-browser") {
+            results = try await checkExecutionBrowser()
+        } else {
+            try await checkLocalFiles(nativeWorkbook: CommandLine.arguments.contains("--native-workbook"))
+        }
+        try JSONSerialization.data(withJSONObject: results, options: [.prettyPrinted])
+            .write(to: URL(fileURLWithPath: "evidence/results.json"), options: .atomic)
+        await workspace.client.close()
+    }
+
+    private func checkLocalFiles(nativeWorkbook: Bool) async throws {
         mount(.execution("run"))
         try await checkReveal("Workbook", file: "工作簿 sample.xlsx")
         try await checkReveal("Unknown", file: "unsupported.chief-no-handler")
@@ -96,9 +111,6 @@ private final class Replay {
             }
             results.append("Native workbook handoff accepted by \(expectedBundle)")
         }
-        try JSONSerialization.data(withJSONObject: results, options: [.prettyPrinted])
-            .write(to: URL(fileURLWithPath: "evidence/results.json"), options: .atomic)
-        await workspace.client.close()
     }
 
     private func mount(_ presentation: HarnessConversationPresentation) {
@@ -109,7 +121,7 @@ private final class Replay {
         NSApp.activate()
     }
 
-    private func link(_ label: String, from view: NSView) -> (NSTextView, NSRange, URL)? {
+    func link(_ label: String, from view: NSView) -> (NSTextView, NSRange, URL)? {
         if let text = view as? NSTextView, let storage = text.textStorage, text.string == label,
            let url = storage.attribute(.link, at: 0, effectiveRange: nil) as? URL {
             return (text, NSRange(location: 0, length: storage.length), url)
@@ -120,8 +132,7 @@ private final class Replay {
         return nil
     }
 
-    private func click(_ label: String) async throws {
-        window.makeKeyAndOrderFront(nil)
+    func focusWindow() async throws {
         let pid = NSRunningApplication.current.processIdentifier
         if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
             // Finder's reveal can keep the replay in the background after a
@@ -135,9 +146,14 @@ private final class Replay {
                 throw Failure(description: "Replay activation returned another process")
             }
         }
-        try await wait("replay app active before \(label)") {
-            NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        window.makeKeyAndOrderFront(nil)
+        try await wait("The replay window did not become key") {
+            self.window.isKeyWindow && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         }
+    }
+
+    private func click(_ label: String) async throws {
+        try await focusWindow()
         try await wait("mounted Markdown link: \(label)") { self.link(label, from: self.window.contentView!) != nil }
         guard let (text, range, url) = link(label, from: window.contentView!) else {
             throw Failure(description: "Missing Markdown link: \(label)")
@@ -174,11 +190,11 @@ private final class Replay {
         results.append("\(label): Finder activated without an operation error")
     }
 
-    private func wait(_ reason: String, until predicate: () -> Bool) async throws {
+    func wait(_ reason: String, until predicate: () throws -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(8)
         repeat {
             window.contentView?.layoutSubtreeIfNeeded()
-            if predicate() { return }
+            if try predicate() { return }
             try await Task.sleep(for: .milliseconds(30))
         } while ContinuousClock.now < deadline
         throw Failure(description: reason + (workspace.operationError.map { ": " + $0 } ?? ""))
@@ -200,7 +216,7 @@ struct LocalFileLinkReplay {
         do {
             try FileManager.default.createDirectory(atPath: "evidence", withIntermediateDirectories: false)
             let replay = try await Replay(samples: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
-            try await replay.run(nativeWorkbook: CommandLine.arguments.contains("--native-workbook"))
+            try await replay.run()
         } catch {
             FileHandle.standardError.write(Data("\(error)\n".utf8))
             exit(1)

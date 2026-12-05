@@ -334,6 +334,18 @@ records the checkout revision, launch information, results and generated
 workbook preview. Finder's selected row and full workspace navigation require
 separate observation. [Local file handoff contract](../../app/macos/README.md#local-file-links)
 
+### Execution web links
+
+Build the Debug app, then run
+`python3 tools/e2e/local-file-links/run.py --execution-browser --output /tmp/chief-execution-browser`
+on a graphical Mac. The replay clicks a Markdown link in a running Codex
+execution beside a completed turn. A window-local mouse press and release
+open the Browser. Repeated hit tests inside the expanding Browser and the
+main reader must reach each document and leave its native frame in place.
+The replay checks the loopback page's title and URL, including the query and
+fragment. A second click must activate the button inside the loaded page.
+[Sidecard input and geometry](../../design/reading.md#report-and-execution-sidecards)
+
 ### Follow-up image attachments
 
 Use an isolated app and Runtime profile on a graphical Mac. Keep an ordinary

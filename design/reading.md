@@ -167,8 +167,8 @@ suppression during selected-execution handoff.
 List state uses a 3:7 Sidecard-to-Report ratio; exact execution detail uses 5:5,
 subject to shared width/stacking constraints. HTML stays mounted, anchored left,
 and its viewport follows the Core Animation shell bounds through a display link
-while the column is moving. The retained document reflows at intermediate sizes;
-pointer hits and an active text-selection drag use the shell at event time.
+while the column is moving. The retained document reflows at intermediate sizes.
+Pointer events and an active text-selection drag use the shell at event time.
 Closing the Report freezes the current viewport
 and the Sidecard aperture together. A selected execution waits for
 scoped content and Markdown readiness, then fades one retained host over 200ms.
@@ -243,6 +243,8 @@ The main shell and document center use the same Core Animation curve. In wide
 Agent and Report Browser layouts, the divider handle follows the displayed
 main edge. A drag starts at the displayed Sidecard width once it reaches the
 320pt minimum. Dragging or resizing the workspace fits both panes immediately.
+AppKit can query the view under a stationary pointer during window layout.
+These queries read the visible aperture and leave the document frames in place.
 
 When sending from the latest finished Agent execution, the displayed run owns
 its title, answer, work visibility and scroll anchor until its successor takes
