@@ -10,12 +10,12 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
 
-func (*Adapter) NativeHistoryIdentity(state json.RawMessage) string {
+func (*Adapter) NativeHistoryIdentities(state json.RawMessage) []string {
 	var binding struct {
 		ID string `json:"sessionId"`
 	}
 	_ = json.Unmarshal(state, &binding)
-	return binding.ID
+	return []string{binding.ID}
 }
 
 func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {

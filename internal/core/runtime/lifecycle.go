@@ -47,6 +47,11 @@ func (r *Runtime) threadEvents(tx *store.Tx, old *model.ThreadRecord, next *mode
 		return nil
 	}
 	if old == nil || next == nil || !bytes.Equal(old.SessionState, next.SessionState) {
+		if old != nil && next != nil {
+			if err := r.rememberNativeHistoryOwner(tx, old.SessionRecord); err != nil {
+				return err
+			}
+		}
 		if err := r.rememberNativeHistoryOwner(tx, record.SessionRecord); err != nil {
 			return err
 		}

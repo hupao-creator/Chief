@@ -10,12 +10,12 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
 
-func (a *Adapter) NativeHistoryIdentity(state json.RawMessage) string {
+func (a *Adapter) NativeHistoryIdentities(state json.RawMessage) []string {
 	var binding struct {
 		ID string `json:"primarySessionId"`
 	}
 	_ = json.Unmarshal(state, &binding)
-	return binding.ID
+	return []string{binding.ID}
 }
 
 func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {
@@ -80,7 +80,7 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 					var content []string
 					for _, part := range arr(item["content"]) {
 						if block := obj(part); block["type"] == "text" {
-							if excerpt := plugin.NativeTaskExcerpt(str(block["text"])); excerpt != "" {
+							if excerpt := plugin.NativeTaskExcerpt(codexHumanRequest(source, str(block["text"]))); excerpt != "" {
 								content = append(content, excerpt)
 							}
 						}
@@ -106,4 +106,26 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 		}
 	}
 	return tasks, partial
+}
+
+// The VS Code client places editor context and the typed request in one native
+// user item. It appends the request heading after the context, which can itself
+// contain headings copied from the editor.
+func codexHumanRequest(source, text string) string {
+	if source != "vscode" {
+		return text
+	}
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	const context = "# Context from my IDE setup:"
+	_, editor, wrapped := strings.Cut("\n"+text, "\n"+context+"\n")
+	if !wrapped {
+		return text
+	}
+	editor = "\n" + editor
+	const request = "\n## My request:\n"
+	index := strings.LastIndex(editor, request)
+	if index < 0 {
+		return ""
+	}
+	return editor[index+len(request):]
 }

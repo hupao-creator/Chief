@@ -10,12 +10,38 @@ import (
 	"github.com/hupao-creator/Chief/internal/platform/nativehistory"
 )
 
-func (*Harness) NativeHistoryIdentity(state json.RawMessage) string {
-	var binding struct {
-		ID string `json:"primarySessionId"`
+func (*Harness) NativeHistoryIdentities(state json.RawMessage) []string {
+	type forkSource struct {
+		ID string `json:"sourceSessionId"`
 	}
-	_ = json.Unmarshal(state, &binding)
-	return binding.ID
+	var binding struct {
+		Primary string `json:"primarySessionId"`
+		Turns   []struct {
+			ID string `json:"nativeSessionId"`
+		}
+		PendingFork forkSource `json:"pendingFork"`
+		ForkHistory forkSource `json:"forkHistory"`
+	}
+	if json.Unmarshal(state, &binding) != nil {
+		return nil
+	}
+	// Older Chief records can retain only a per-turn binding or a fork's
+	// source. Only these native IDs cross the exclusion boundary.
+	ids := make([]string, 0, 3)
+	seen := map[string]bool{"": true}
+	add := func(id string) {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	add(binding.Primary)
+	for _, turn := range binding.Turns {
+		add(turn.ID)
+	}
+	add(binding.PendingFork.ID)
+	add(binding.ForkHistory.ID)
+	return ids
 }
 
 func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {

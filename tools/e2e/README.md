@@ -155,6 +155,36 @@ semantic controls and a deterministic model. It does not verify physical
 gestures, live model judgment, or real Antigravity account history.
 [Runtime contract](../../internal/core/runtime/README.md#team-recommendations-from-native-history)
 
+### Native history excerpt boundaries
+
+With the five installed CLIs, run the companion capability replay using a
+source-receipted Runtime. Use a fresh output directory.
+
+```sh
+python3 tools/e2e/build.py --go ./scripts/go.sh
+evidence_dir=$(mktemp -d)
+for scenario in native legacy ide
+do
+  python3 tools/e2e/native_history_boundaries.py "$scenario" \
+    --runtime .build/e2e/chief-runtime --output "$evidence_dir/$scenario" || exit 1
+done
+```
+
+The native case writes direct history with the five external engines in isolated
+homes and checks the structured request received by the loopback model. Pi's
+multi-file and skill expansion bodies and paths must stay out of the request.
+The accepted user task is clipped after extraction, and an attachment with an
+ambiguous closing marker must contribute no evidence. The legacy case seeds a
+stopped Chief profile with a Claude v2 primary and older per-turn binding.
+Native logs omit entrypoint markers. It requires zero completion calls before
+clear, after clear and after restart, then checks that an unowned Claude task
+is still accepted. The IDE case drives the VS Code wrapper through the actual
+Codex app-server, checks the raw saved user item and verifies receipt of the
+request alone. A context-only turn yields no recommendation, and a plain VS
+Code prompt remains eligible. The receipts include CLI and source identities,
+fixture inputs, actual model payloads and command outcomes.
+[Adapter contract](../../internal/plugins/harness/README.md#原生历史与团队建议)
+
 ## Background role settings and execution
 
 Build the Runtime with `python3 tools/e2e/build.py --go ./scripts/go.sh` and run:

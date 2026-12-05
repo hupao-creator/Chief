@@ -1,0 +1,418 @@
+"""Verify native task excerpts at the Chief model boundary in disposable profiles."""
+import argparse
+from contextlib import ExitStack, contextmanager
+import importlib.util
+import json
+import os
+from pathlib import Path
+import queue
+import shlex
+import shutil
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/e2e"))
+from run import Session, performance_lease, save, sha256, source_identity, validate
+from provider import declared_tools
+from native_history_team import seed_codex
+
+
+def load_module(name, rel):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@contextmanager
+def host_lease():
+    deadline = time.monotonic() + 240
+    with ExitStack() as stack:
+        while True:
+            try:
+                stack.enter_context(performance_lease())
+                break
+            except RuntimeError as exc:
+                if "owns this host" not in str(exc) or time.monotonic() > deadline:
+                    raise
+                time.sleep(3)
+        yield
+
+
+def make_capture(session):
+    requests = []
+    other = session.peer.respond
+
+    def respond(req):
+        if session.peer.model is None:
+            session.peer.model = req["model"]
+        if "roles" not in req.get("text", {}).get("format", {}).get("schema", {}).get("properties", {}):
+            return other(req)
+        tasks = [part.get("text", "") for msg in req["input"] if msg.get("role") == "user" for part in msg["content"]]
+        payload, = [json.loads(t.split("<user>\n", 1)[1].split("\n</user>", 1)[0]) for t in tasks if "<user>\n" in t]
+        assert not declared_tools(req)
+        requests.append(payload)
+        session.peer.request_count += 1
+        return session.peer.response_events(json.dumps({"roles": [{"name": "Reviewer",
+            "whenToUse": "Review proposed changes", "target": payload["targets"][0]["id"],
+            "evidence": [payload["evidence"][0]["id"]]}]}), None)
+
+    session.peer.respond = respond
+    return requests
+
+
+def call(session, captures):
+    state = session.runtime.state()["settings"]
+    opts = state["moku"]["executionHarnesses"]["codex"]["threadSettings"]
+    session.runtime.invoke("harness:settings-presentation", [{"scope": "global", "harnessId": "codex"}])
+    routes = session.runtime.invoke("harness:dispatch-options", [])["codex"]
+    assert any(row["model"] == opts["model"] for row in routes), (opts, routes)
+    args = {"language": "en", "targets": [{"harnessId": "codex",
+            "options": {k: opts[k] for k in ("model", "thinking", "serviceTier")}}]}
+    start = len(captures)
+    reply = session.runtime.invoke("role:recommend-team", [args])
+    assert reply["status"] != "noTargets", (reply, args, routes)
+    return {"response": reply, "completionCount": len(captures) - start, "requests": captures[start:]}
+
+
+def configure(session, enabled):
+    session.start()
+    session.configure()
+    state = session.runtime.state()
+    for h in ("claude", "pi", "opencode", "agy"):
+        state["settings"]["pluginEnabled"]["harness:" + h] = h in enabled
+    saved = session.runtime.invoke("app:update-settings", [{"settings": state["settings"],
+                               "expectedSettingsRevision": state["settingsRevision"]}])
+    assert saved["status"] == "saved"
+    session.stop(session.process, "runtime")
+    session.start()
+
+
+def run_cli(session, info, args, *, extra=None, key=None):
+    env = {**session.env, **(extra or {})}
+    result = subprocess.run(args, cwd=session.root, env=env, capture_output=True, text=True, timeout=50)
+    info.setdefault("cliRuns", {})[key or args[0]] = {"argv": args, "exit": result.returncode,
+        "version": subprocess.check_output([args[0], "--version"], cwd=session.root, env=env, text=True, timeout=10).strip(),
+        "diagnostics": result.stderr[-1200:] if result.returncode else ""}
+    print(args[0], result.returncode, flush=True)
+    assert result.returncode == 0, info["cliRuns"][key or args[0]]
+    return result
+
+
+def direct_acp(session, info):
+    # An ordinary ACP editor, with a fresh session started before Chief exists.
+    log = {}
+    info["agyACP"] = log
+    env = session.env
+    log["version"] = subprocess.check_output(["agy", "--version"], env=env, cwd=session.root, text=True, timeout=8).strip()
+    with subprocess.Popen(["agy", "acp", "--stdio"], cwd=session.root, env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as peer:
+        responses = queue.Queue()
+        def read():
+            for line in peer.stdout:
+                try:
+                    responses.put(json.loads(line))
+                except ValueError:
+                    pass
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        def invoke(i, method, params):
+            peer.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n")
+            peer.stdin.flush()
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                frame = responses.get(timeout=max(.05, deadline - time.monotonic()))
+                if frame.get("id") == i and not frame.get("method"):
+                    if "error" in frame:
+                        raise ValueError((method, frame["error"].get("code")))
+                    return frame["result"]
+            raise TimeoutError(method)
+        try:
+            log["capabilities"] = invoke(1, "initialize", {"protocolVersion": 1, "clientCapabilities": {},
+                "clientInfo": {"name": "native-history-replay", "version": "1"}})["agentCapabilities"]
+            new = invoke(2, "session/new", {"cwd": str(session.root), "mcpServers": []})
+            sid = new["sessionId"]
+            log["sessionID"] = sid
+            log["prompt"] = invoke(3, "session/prompt", {"sessionId": sid, "prompt": [
+                {"type": "text", "text": "DIRECT-AGY: Review the project plan."}]})
+            page = invoke(4, "session/list", {})
+            log["listed"] = [r for r in page.get("sessions", []) if r.get("sessionId") == sid]
+            if log["capabilities"].get("sessionCapabilities", {}).get("close") is not None:
+                invoke(5, "session/close", {"sessionId": sid})
+        finally:
+            peer.stdin.close()
+            try:
+                peer.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                peer.terminate()
+                peer.wait(timeout=4)
+            reader.join(timeout=2)
+    assert log["listed"], log
+    print("agy", log["prompt"], flush=True)
+
+
+def tasks(result):
+    return {row["task"] for payload in result["requests"] for row in payload["evidence"]}
+
+
+def native(session, info, captures, stack):
+    anthropic = load_module("handoff", "tools/e2e/role-handoff/run.py")
+    model = load_module("models", "tools/e2e/global-voice/model_peer.py")
+    agy = load_module("gemini", "tools/e2e/agy/gemini.py")
+    url = stack.enter_context(anthropic.messages_peer([]))
+    gateway = stack.enter_context(agy.Gemini())
+    server = threading.Thread(target=gateway.serve_forever, daemon=True)
+    server.start()
+    stack.callback(server.join)
+    stack.callback(gateway.shutdown)
+    cfg = Path(session.env["HOME"]) / ".gemini/antigravity-cli"
+    cfg.mkdir(parents=True)
+    (cfg / "settings.json").write_text(json.dumps({"auth": {"type": "gemini-api-key"}}))
+    session.env.update(ANTHROPIC_API_KEY="fixture-only", ANTHROPIC_BASE_URL=url, ANTHROPIC_MODEL="claude-sonnet-4-6",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1", GEMINI_API_KEY=gateway.token,
+        GOOGLE_GEMINI_BASE_URL=gateway.url, OPENCODE_DISABLE_AUTOUPDATE="true", OPENCODE_DISABLE_MODELS_FETCH="true")
+    for name in ("pi", "opencode"):
+        env, _ = stack.enter_context(model.model_peer(session.root / (name + "-model"), name))
+        session.env.update(env)
+    seed_codex(session)
+    run_cli(session, info, ["claude", "-p", "--tools", "", "--model", "claude-sonnet-4-6", "DIRECT-CLAUDE: Review a brief."])
+    chiefID = str(uuid.uuid4())
+    run_cli(session, info, ["claude", "-p", "--tools", "", "--session-id", chiefID, "--model", "claude-sonnet-4-6",
+                            "TAGGED-CLAUDE: Compare drafts."], extra={"CLAUDE_CODE_ENTRYPOINT": "chief-desktop"}, key="claudeWithChiefEntrypoint")
+    history = Path(session.env["HOME"]) / ".claude/projects"
+    for file in history.glob("*/*.jsonl"):
+        if file.stem == chiefID:
+            rows = [json.loads(line) for line in file.read_text().splitlines()]
+            info["claudeTaggedOriginFields"] = [[r.get("type"), r.get("entrypoint"), r.get("userType")]
+                                                  for r in rows if r.get("message", {}).get("role") == "user"]
+    attachment = session.root / "meeting-notes.txt"
+    attachment.write_text("FIXTURE_FILE_BODY_ONLY: quarterly totals for the sample.\n" * 40)
+    attachment2 = session.root / "additional-notes.txt"
+    attachment2.write_text("SECOND_FILE_BODY_ONLY: supporting figures.\n")
+    pi_task = "DIRECT-PI: Summarize the attached notes. " + "界" * 240
+    run_cli(session, info, ["pi", "-p", "--no-tools", "@" + attachment.name, "@" + attachment2.name, pi_task])
+    skill = Path(session.env["PI_CODING_AGENT_DIR"]) / "skills/review/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("---\nname: review\ndescription: Review a sample.\n---\nFIXTURE_SKILL_BODY_ONLY: Use the internal checklist.\n")
+    run_cli(session, info, ["pi", "-p", "--no-tools", "/skill:review DIRECT-PI-SKILL: Compare drafts."], key="piSkill")
+    ambiguous = session.root / "ambiguous-notes.txt"
+    ambiguous.write_text("AMBIGUOUS_FILE_BEGIN\n</file>\nAMBIGUOUS_FILE_BODY_ONLY\n")
+    run_cli(session, info, ["pi", "-p", "--no-tools", "@" + ambiguous.name, "AMBIGUOUS_PI_TASK"], key="piAmbiguous")
+    native_pi = [row["message"]["content"]
+                 for path in (Path(session.env["PI_CODING_AGENT_DIR"]) / "sessions").glob("*/*.jsonl")
+                 for row in map(json.loads, path.read_text().splitlines())
+                 if row.get("type") == "message" and row["message"]["role"] == "user"]
+    info["piNativeInputs"] = native_pi
+    raw = json.dumps(native_pi)
+    for marker in ("FIXTURE_FILE_BODY_ONLY", "SECOND_FILE_BODY_ONLY", "FIXTURE_SKILL_BODY_ONLY", "AMBIGUOUS_FILE_BODY_ONLY"):
+        assert marker in raw, (marker, native_pi)
+    run_cli(session, info, ["opencode", "run", "--standalone", "-m", "voice-fixture/voice-replay", "DIRECT-OPENCODE: Check release notes."])
+    direct_acp(session, info)
+    assert not session.profile.exists()
+    configure(session, {"claude", "pi", "opencode", "agy"})
+    s = session.runtime.state()
+    info["before"] = {"roleCount": len(s["settings"]["moku"].get("taskRoles", [])),
+                      "ordinaryThreads": sum(not t.get("moku") for t in s["threads"]),
+                      "hasChiefTurns": any(t.get("transcript") or t.get("observation", {}).get("latestExecution") for t in s["threads"])}
+    info["freshChief"] = call(session, captures)
+    result = info["freshChief"]
+    assert info["before"] == {"roleCount": 0, "ordinaryThreads": 0, "hasChiefTurns": False}, info["before"]
+    assert result["response"]["status"] == "ready" and result["completionCount"] == 1, result
+    evidence = result["requests"][0]["evidence"]
+    assert {row["harness"] for row in evidence} == {"codex", "claude", "pi", "opencode", "agy"}, evidence
+    prefix = pi_task.split("界", 1)[0]
+    bounded = prefix + "界" * ((700 - len(prefix.encode())) // len("界".encode()))
+    assert {row["task"] for row in evidence if row["harness"] == "pi"} == {
+        bounded, "DIRECT-PI-SKILL: Compare drafts."}, evidence
+    assert {row["task"] for row in evidence if row["harness"] == "claude"} == {"DIRECT-CLAUDE: Review a brief."}, evidence
+
+
+def legacy(session, info, captures):
+    # Emulate a retained pre-candidate state following refusal and recovery.
+    # The adapter preserves each turn's actual native ID for historical forks.
+    root = session.root
+    native = root / "old-claude/projects/local"
+    native.mkdir(parents=True)
+    session.env.update(CLAUDE_CONFIG_DIR=str(native.parents[1]))
+    ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+    prompts = ["OLD-CHIEF-ONLY: Compare the sample handbooks.", "CURRENT-CHIEF-ONLY: Check the sample metrics."]
+    configure(session, {"claude"})
+    session.stop(session.process, "runtime")
+    base = int(time.time() * 1000) - 5000
+    turns = []
+    for index, (sid, prompt) in enumerate(zip(ids, prompts)):
+        ex = str(uuid.uuid4())
+        ts = base + index * 100
+        turns.append({"executionId": ex, "nativeSessionId": sid, "createdAt": ts, "updatedAt": ts + 10,
+                      "finishedAt": ts + 10, "prompts": [prompt], "promptAttachments": [[]],
+                      "status": "failed" if not index else "completed", "plan": [], "activities": [], "interactions": [], "notices": [],
+                      "timeline": [{"kind": "user-message", "id": "u-" + ex, "promptIndex": 0, "createdAt": ts}]})
+        path = native / (sid + ".jsonl")
+        path.write_text(json.dumps({"type": "user", "sessionId": sid, "userType": "external",
+                         "message": {"role": "user", "content": prompt}}) + "\n")
+    fork_id = str(uuid.uuid4())
+    fork_file = native / (fork_id + ".jsonl")
+    fork_file.write_text(json.dumps({"type": "user", "sessionId": fork_id, "userType": "external",
+                         "message": {"role": "user", "content": "FORK-CHIEF-ONLY: Legacy fork source."}}) + "\n")
+    tid = str(uuid.uuid4())
+    record = {"id": tid, "harnessId": "claude", "revision": 2, "settingsRevision": 1, "createdAt": base,
+              "updatedAt": base + 110, "cwd": str(root), "settings": {"executablePath": "claude", "permissionMode": "manual"},
+              "title": "Retained review", "tags": [], "tagEmojis": {}, "observation": {"latestExecution":
+              {"executionId": turns[-1]["executionId"], "status": "completed", "startedAt": base+100, "finishedAt": base+110}},
+              "sessionState": {"version": 2, "primarySessionId": ids[-1], "turns": turns, "nativeNotifications": [],
+                               "forkHistory": {"sourceSessionId": fork_id, "items": []}}}
+    db_path = session.profile / "chief-go-state-v1/state.sqlite"
+    with sqlite3.connect(db_path) as db:
+        db.execute("INSERT INTO records VALUES(?, ?)", ("thread:" + tid, json.dumps(record).encode()))
+        db.execute("INSERT INTO entity_order VALUES('threads',(SELECT count(*) FROM entity_order WHERE kind='threads'),?)", (tid,))
+        db.execute("UPDATE store_meta SET revision=revision+1")
+    info["retained"] = record
+    old_file = native / (ids[0] + ".jsonl")
+    parked = old_file.with_suffix(".excluded")
+    old_file.rename(parked)
+    parked_fork = fork_file.with_suffix(".excluded")
+    fork_file.rename(parked_fork)
+    session.start()
+    info["primaryOnly"] = call(session, captures)
+    parked.rename(old_file)
+    parked_fork.rename(fork_file)
+    info["bothRetained"] = call(session, captures)
+    session.runtime.invoke("history:clear", [])
+    info["afterClear"] = call(session, captures)
+    session.stop(session.process, "runtime")
+    session.start()
+    info["afterRestart"] = call(session, captures)
+    for key in ("primaryOnly", "bothRetained", "afterClear", "afterRestart"):
+        result = info[key]
+        assert result["response"]["status"] == "noHistory" and result["completionCount"] == 0, (key, result)
+    external = str(uuid.uuid4())
+    (native / (external + ".jsonl")).write_text(json.dumps(
+        {"type": "user", "sessionId": external, "userType": "external",
+         "message": {"role": "user", "content": "UNOWNED-CLAUDE: Summarize an external brief."}}) + "\n")
+    info["unownedControl"] = call(session, captures)
+    assert tasks(info["unownedControl"]) == {"UNOWNED-CLAUDE: Summarize an external brief."}, info["unownedControl"]
+
+
+def ide(session, info, captures):
+    # The installed VS Code extension places its IDE prefix and the typed request in one item.
+    context = ("# Context from my IDE setup:\n\n## Active file: /private/ide-context.go\n"
+               "\n## Active selection of the file:\nBENCH ITEM 01: IDE_SELECTION_ONLY\n")
+    request = "BENCH ITEM 01: Compare the two implementations."
+    block = context + "\n## My request:\nSELECTION_HEADING_ONLY\n\n## My request:\n" + request + "\n"
+    def editor_turn(prompt):
+        env = {**session.env, "CODEX_INTERNAL_ORIGINATOR_OVERRIDE": "codex_vscode"}
+        with subprocess.Popen(["codex", "app-server"], env=env, cwd=session.root, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as peer:
+            frames = queue.Queue()
+            def read():
+                for line in peer.stdout:
+                    frames.put(json.loads(line))
+            reader = threading.Thread(target=read, daemon=True)
+            reader.start()
+            def send(frame):
+                peer.stdin.write(json.dumps(frame) + "\n")
+                peer.stdin.flush()
+            def until(matches):
+                deadline = time.monotonic() + 18
+                while time.monotonic() < deadline:
+                    frame = frames.get(timeout=max(.05, deadline - time.monotonic()))
+                    if matches(frame):
+                        return frame
+                raise TimeoutError("Codex frame")
+            def rpc(i, method, params):
+                send({"id": i, "method": method, "params": params})
+                frame = until(lambda f: f.get("id") == i and "method" not in f)
+                assert "result" in frame, frame
+                return frame["result"]
+            try:
+                rpc(1, "initialize", {"clientInfo": {"name": "codex_vscode", "title": "Codex for VS Code", "version": "26.5825.51511"},
+                                      "capabilities": {"experimentalApi": True}})
+                send({"method": "initialized"})
+                thread = rpc(2, "thread/start", {"cwd": str(session.root), "approvalPolicy": "never", "sandbox": "read-only", "ephemeral": False})["thread"]
+                rpc(3, "turn/start", {"threadId": thread["id"], "input": [{"type": "text", "text": prompt, "text_elements": []}]})
+                complete = until(lambda f: f.get("method") == "turn/completed")
+                assert complete["params"]["turn"]["status"] == "completed", complete
+                page = rpc(4, "thread/turns/list", {"threadId": thread["id"], "itemsView": "full", "sortDirection": "desc", "limit": 8})
+                items = [i for t in page["data"] for i in t["items"] if i["type"] == "userMessage"]
+                assert any(part.get("text") == prompt for i in items for part in i["content"]), items
+                return {"source": thread.get("source"), "originator": thread.get("originator"), "userItems": items}
+            finally:
+                peer.stdin.close()
+                try:
+                    peer.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    peer.terminate()
+                    peer.wait(timeout=4)
+                reader.join(timeout=2)
+    info["extensionWireFormat"] = "openai.chatgpt-26.5825.51511, one text item with IDE context followed by ## My request:"
+    info["contextOnlyTurn"] = editor_turn(context)
+    configure(session, set())
+    info["contextOnly"] = call(session, captures)
+    assert info["contextOnly"]["response"]["status"] == "noHistory", info["contextOnly"]
+    assert info["contextOnly"]["completionCount"] == 0, info["contextOnly"]
+    info["ideTurn"] = editor_turn(block)
+    assert info["ideTurn"]["source"] == "vscode" and info["ideTurn"]["originator"] == "codex_vscode", info["ideTurn"]
+    info["withIDERequest"] = call(session, captures)
+    assert tasks(info["withIDERequest"]) == {request}, info["withIDERequest"]
+    plain = "BENCH ITEM 01: Check the plain-text control."
+    info["plainTurn"] = editor_turn(plain)
+    info["withPlainControl"] = call(session, captures)
+    assert tasks(info["withPlainControl"]) == {request, plain}, info["withPlainControl"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("case", choices=["native", "legacy", "ide"])
+    ap.add_argument("--runtime", required=True, type=Path)
+    ap.add_argument("--output", required=True, type=Path)
+    args = ap.parse_args()
+    out = args.output.resolve()
+    out.mkdir(mode=0o700, parents=True)
+    source = source_identity()
+    for name in ("tools/e2e/native_history_boundaries.py", "tools/e2e/role-handoff/run.py",
+                 "tools/e2e/global-voice/model_peer.py", "tools/e2e/agy/gemini.py"):
+        source["files"][name] = sha256(ROOT / name)
+    runtime = args.runtime.resolve()
+    info = {"case": args.case, "binary": validate(runtime), "source": source}
+    with host_lease(), ExitStack() as stack:
+        session = Session(runtime, out, uuid.uuid4().hex, lambda *a, **kw: None)
+        try:
+            session.prepare()
+            session.env.update(SHELL="/bin/sh", CFFIXED_USER_HOME=session.env["HOME"], XDG_DATA_HOME=str(session.root / "xdg-data"),
+                               XDG_CACHE_HOME=str(session.root / "xdg-cache"), XDG_STATE_HOME=str(session.root / "xdg-state"))
+            # These are disposable CLI homes. Enforce loopback at the OS boundary.
+            wrapper = session.root / "fixture-cli"
+            wrapper.mkdir()
+            policy = session.root / "cli.sb"
+            policy.write_text('(version 1)\n(allow default)\n(deny network*)\n(allow network-bind (local ip "localhost:*"))\n(allow network-inbound (local ip "localhost:*"))\n(allow network-outbound (remote ip "localhost:*"))\n(allow network* (local unix-socket) (remote unix-socket))\n')
+            for name in ("claude", "pi", "opencode", "agy"):
+                path = wrapper / name
+                binary = shutil.which(name)
+                if binary:
+                    path.write_text("#!/bin/sh\nexec /usr/bin/sandbox-exec -f " + shlex.quote(str(policy))
+                                    + " " + shlex.quote(binary) + ' "$@"\n')
+                    path.chmod(0o700)
+                elif args.case == "native":
+                    raise RuntimeError(f"native replay requires {name}")
+            session.env["PATH"] = str(wrapper) + ":" + session.env["PATH"]
+            captures = make_capture(session)
+            if args.case == "native":
+                native(session, info, captures, stack)
+            elif args.case == "legacy":
+                legacy(session, info, captures)
+            else:
+                ide(session, info, captures)
+        finally:
+            info["cleanup"] = session.close()
+            save(out / "observed.json", info)
+        assert info["cleanup"]["ok"], info["cleanup"]
+    print(out / "observed.json", flush=True)
+
+
+if __name__ == "__main__":
+    main()

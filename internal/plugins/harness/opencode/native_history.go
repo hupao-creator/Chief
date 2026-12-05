@@ -10,12 +10,12 @@ import (
 	"github.com/hupao-creator/Chief/internal/platform/sqlite"
 )
 
-func (*Harness) NativeHistoryIdentity(state json.RawMessage) string {
+func (*Harness) NativeHistoryIdentities(state json.RawMessage) []string {
 	var binding struct {
 		ID string `json:"nativeSessionId"`
 	}
 	_ = json.Unmarshal(state, &binding)
-	return binding.ID
+	return []string{binding.ID}
 }
 
 func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {

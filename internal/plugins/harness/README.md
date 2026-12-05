@@ -56,9 +56,9 @@
 
 | Harness | 原生边界 |
 | --- | --- |
-| Codex | 使用当前环境和已配置的可执行文件调用原生 app-server `thread/list` 与 `thread/turns/list`。查阅近期交互、编辑器和直接执行会话，包括归档。仅使用文本型 `userMessage`。用原生 originator 和来源筛除 Chief 和子代理。 [适配器](codex/native_history.go) |
-| Claude Code | 在有效 `CLAUDE_CONFIG_DIR` 的 `projects` 下读取主 JSONL；默认目录是 `~/.claude`。读取带匹配 session ID 的用户消息，检查 entrypoint、sidechain 和元消息标记。 [适配器](claude/native_history.go) |
-| Pi | 读取 `PI_CODING_AGENT_SESSION_DIR`，或当前目录的项目 `sessionDir` 与有效 agent 配置的 `sessionDir`。未配置的全局目录使用有效 agent 目录下的 `sessions`。从持久化叶子沿父节点读取用户消息，旧版线性文件按记录顺序读取。跳过 Chief 的私有原生会话目录。 [适配器](pi/native_history.go) |
+| Codex | 使用当前环境和已配置的可执行文件调用原生 app-server `thread/list` 与 `thread/turns/list`。查阅近期交互、编辑器和直接执行会话，包括归档。仅使用文本型 `userMessage`。识别 VS Code 的 IDE 上下文包装，截取 `## My request:` 后的正文。用原生 originator 和来源筛除 Chief 和子代理。 [适配器](codex/native_history.go) |
+| Claude Code | 在有效 `CLAUDE_CONFIG_DIR` 的 `projects` 下读取主 JSONL；默认目录是 `~/.claude`。读取带匹配 session ID 的用户消息，检查 entrypoint、sidechain 和元消息标记。使用 Chief 保留的主会话 ID、逐轮原生 ID 和 fork 来源 ID 作排除。 [适配器](claude/native_history.go) |
+| Pi | 读取 `PI_CODING_AGENT_SESSION_DIR`，或当前目录的项目 `sessionDir` 与有效 agent 配置的 `sessionDir`。未配置的全局目录使用有效 agent 目录下的 `sessions`。从持久化叶子沿父节点读取用户消息，旧版线性文件按记录顺序读取。跳过 Chief 的私有原生会话目录。原生 `@file` 与 `/skill:` 展开中的正文和路径在截取前移除。存在残留或无法分隔的展开标记时省略该消息。 [适配器](pi/native_history.go) |
 | OpenCode | 使用有效 `OPENCODE_DB` 或原生 XDG 数据路径，只读打开 SQLite。在新表读取根会话的 `user` 消息，在旧表按消息读取普通文本 part。识别原生用户消息上的 Chief 执行元数据。 [适配器](opencode/native_history.go) |
 | Antigravity | 通过 ACP `session/list` 与 `session/load` 观察主会话的 `user_message_chunk`。仅收集匹配被加载 session ID 的文本，不发送 prompt。 [适配器](agy/native_history.go) |
 

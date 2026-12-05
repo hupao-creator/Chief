@@ -18,7 +18,7 @@ const (
 // to the completion provider.
 type NativeTaskHistory interface {
 	SampleNativeTasks(context.Context, NativeHistoryRequest) ([]string, error)
-	NativeHistoryIdentity(json.RawMessage) string
+	NativeHistoryIdentities(json.RawMessage) []string
 }
 
 type NativeHistoryRequest struct {

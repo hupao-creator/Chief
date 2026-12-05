@@ -191,6 +191,11 @@ launch ID can be dropped when all turns failed before a checkpoint and there
 is no fork or native runtime evidence. A historical error message alone cannot
 establish a terminal refusal.
 
+Native-history recommendations exclude the primary session, every retained
+turn session ID, and source IDs in persisted forks. The runtime stores hashed
+exclusion keys before replacing or clearing their Chief records. [History
+sampling contract](../README.md#原生历史与团队建议)
+
 Cancelling the first commit releases its tool context. If the commit reply is
 lost, the adapter reads the durable state and settles any published attempt
 before returning the error. The first accepted goal input carries `/goal`.

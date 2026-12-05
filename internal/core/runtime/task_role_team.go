@@ -135,8 +135,10 @@ func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Setting
 	owned := map[string]bool{}
 	remember := func(record model.SessionRecord) {
 		if source, ok := r.config.Harnesses[record.HarnessID].(plugin.NativeTaskHistory); ok {
-			if nativeID := source.NativeHistoryIdentity(record.SessionState); nativeID != "" {
-				owned[nativeHistoryKey(record.HarnessID, nativeID)] = true
+			for _, nativeID := range source.NativeHistoryIdentities(record.SessionState) {
+				if nativeID != "" {
+					owned[nativeHistoryKey(record.HarnessID, nativeID)] = true
+				}
 			}
 		}
 	}
@@ -220,14 +222,21 @@ func (r *Runtime) rememberNativeHistoryOwner(tx *store.Tx, record model.SessionR
 	if !ok {
 		return nil
 	}
-	id := source.NativeHistoryIdentity(record.SessionState)
-	if id == "" {
-		return nil
+	for _, id := range source.NativeHistoryIdentities(record.SessionState) {
+		if id == "" {
+			continue
+		}
+		key := nativeHistoryKey(record.HarnessID, id)
+		var registered bool
+		ok, err := tx.Get(key, &registered)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			if err := tx.Put(key, true); err != nil {
+				return err
+			}
+		}
 	}
-	key := nativeHistoryKey(record.HarnessID, id)
-	var registered bool
-	if ok, err := tx.Get(key, &registered); err != nil || ok {
-		return err
-	}
-	return tx.Put(key, true)
+	return nil
 }

@@ -7,18 +7,19 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/nativehistory"
 )
 
-func (*Adapter) NativeHistoryIdentity(state json.RawMessage) string {
+func (*Adapter) NativeHistoryIdentities(state json.RawMessage) []string {
 	var binding struct {
 		File string `json:"sessionFile"`
 	}
 	_ = json.Unmarshal(state, &binding)
-	return binding.File
+	return []string{binding.File}
 }
 
 func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {
@@ -208,12 +209,67 @@ func piHistoryText(content json.RawMessage) string {
 		var texts []string
 		for _, part := range blocks {
 			if part.Type == "text" {
-				if excerpt := plugin.NativeTaskExcerpt(part.Text); excerpt != "" {
-					texts = append(texts, excerpt)
-				}
+				texts = append(texts, part.Text)
 			}
 		}
 		text = strings.Join(texts, "\n")
 	}
-	return plugin.NativeTaskExcerpt(text)
+	return plugin.NativeTaskExcerpt(piHumanRequest(text))
+}
+
+var (
+	piFileHeader  = regexp.MustCompile(`^<file name="/[^"\r\n]+">`)
+	piSkillHeader = regexp.MustCompile(`^<skill name="[^"\r\n]+" location="/[^"\r\n]+">\nReferences are relative to /[^\r\n]+\.\n\n`)
+)
+
+// Pi concatenates CLI file expansions before the request and puts an expanded
+// skill before its arguments. Their bodies are not escaped. Accept only a
+// complete leading envelope and omit ambiguous or leftover delimiters.
+func piHumanRequest(text string) string {
+	text = strings.TrimSpace(text)
+	for strings.HasPrefix(text, "<file ") {
+		header := piFileHeader.FindStringIndex(text)
+		if header == nil {
+			return ""
+		}
+		body, rest, ok := strings.Cut(text[header[1]:], "</file>")
+		if !ok || containsPiExpansion(body) {
+			return ""
+		}
+		if rest == "" {
+			return ""
+		}
+		rest, ok = strings.CutPrefix(rest, "\n")
+		if !ok {
+			return ""
+		}
+		text = rest
+	}
+	if strings.HasPrefix(text, "<skill ") {
+		header := piSkillHeader.FindStringIndex(text)
+		if header == nil {
+			return ""
+		}
+		body, rest, ok := strings.Cut(text[header[1]:], "</skill>")
+		if !ok || !strings.HasSuffix(body, "\n") || containsPiExpansion(body) {
+			return ""
+		}
+		text, ok = strings.CutPrefix(rest, "\n\n")
+		if !ok {
+			return ""
+		}
+	}
+	if containsPiExpansion(text) || strings.HasPrefix(strings.TrimSpace(text), "/skill:") {
+		return ""
+	}
+	return text
+}
+
+func containsPiExpansion(text string) bool {
+	for _, marker := range []string{"<file ", "</file", "<skill ", "</skill"} {
+		if strings.Contains(text, marker) {
+			return true
+		}
+	}
+	return false
 }

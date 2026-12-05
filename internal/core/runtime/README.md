@@ -489,9 +489,11 @@ without a settings or conversation write.
 The [native adapters](../../plugins/harness/README.md#原生历史与团队建议)
 run independently under per-source deadlines of 22 seconds. Each contributes up
 to four main sessions and two eligible human texts per session. Excerpts are
-trimmed to 700 UTF-8 bytes and deduplicated. Retained thread and private-session
-records supply native identities for exclusion. Changes to native session
-bindings store hashed Harness-scoped exclusion keys with the owning record.
+trimmed to 700 UTF-8 bytes after adapter-specific separation of the human task
+from native context, then deduplicated. Retained thread and private-session
+records supply all recognizable native identities for exclusion. Changes to
+native session bindings retain the prior and current hashed Harness-scoped
+exclusion keys in the same transaction.
 These keys survive ordinary deletion and Clear History. Exclusion keys cannot
 be used to read transcripts. Native origin markers also exclude identifiable
 Chief-created sessions. A session from another or erased profile that lacks a
