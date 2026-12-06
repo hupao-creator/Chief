@@ -444,9 +444,10 @@ editors list the selected Harness's published models. Saved choices missing
 from the catalog stay visible as unavailable.
 
 Below the roster, **Add Role** and **Build Team from History** sit side by side
-as independent glass buttons. Each button's full surface activates its action
-and has its own accessible name. The history button shows the excerpt-sharing
-note before activation and exposes it as an accessibility hint.
+as independent 112 × 39 pt glass buttons with a 12 pt gap. Each button's full
+surface activates its action and has its own accessible name. A short caption
+below the buttons identifies where history excerpts go. The history button
+also exposes the caption as an accessibility hint.
 [Native layout and input replay](../../../../../tools/e2e/README.md#task-role-entry-buttons)
 
 **Add Role** expands the editor below the roster. Choose a Harness,

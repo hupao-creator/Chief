@@ -109,39 +109,41 @@ struct NativeTaskOrchestrationSettings: View {
     }
 
     private var creationActions: some View {
-        RoleCreationActionRow {
-            creationButton(locale.text("添加角色", "Add Role"), symbol: "plus", id: "add",
-                           enabled: roles.count < 64 && !available.isEmpty, action: add)
-            creationButton(locale.text("从历史搭建团队", "Build Team from History"), symbol: "clock.arrow.circlepath",
-                           id: "team.build", detail: locale.text(
-                            "使用你在其他 Harness 中直接完成的会话。少量任务原文节选会发给当前的 Chief 模型。",
-                            "Use sessions you started directly in other harnesses. Short excerpts of your tasks are sent to the current Chief model."),
-                           enabled: canBuildTeam, action: buildTeam)
+        let historyHint = locale.text("历史任务节选会发给当前 Chief 模型。", "Past task excerpts go to your Chief model.")
+        return VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                creationButton(locale.text("添加角色", "Add Role"), symbol: "plus", id: "add",
+                               enabled: roles.count < 64 && !available.isEmpty, action: add)
+                creationButton(locale.text("从历史搭建团队", "Build Team from History"), id: "team.build",
+                               enabled: canBuildTeam, action: buildTeam)
+                    .accessibilityHint(historyHint)
+            }
+            Text(historyHint)
+                .font(.system(size: 11))
+                .foregroundStyle(RoleInk.secondary)
+                .multilineTextAlignment(.center)
+                .accessibilityHidden(true)
         }
+        .padding(.horizontal, 8)
     }
 
-    private func creationButton(_ title: String, symbol: String, id: String, detail: String? = nil,
+    private func creationButton(_ title: String, symbol: String? = nil, id: String,
                                 enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Label(title, systemImage: symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                if let detail {
-                    Text(detail)
-                        .font(.system(size: 12))
-                        .foregroundStyle(RoleInk.secondary)
-                }
+            HStack(spacing: 4) {
+                if let symbol { Image(systemName: symbol) }
+                Text(title)
             }
+            .font(.system(size: 13, weight: .semibold))
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .modifier(RoleGlass(cornerRadius: 26, interactive: true))
+            .lineLimit(2)
+            .padding(.horizontal, 8)
+            .frame(width: 112, height: 39)
+            .contentShape(RoundedRectangle(cornerRadius: 19.5, style: .continuous))
+            .modifier(RoleGlass(cornerRadius: 19.5, interactive: true))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityHint(detail ?? "")
         .accessibilityIdentifier("roles." + id)
         .nativeSettingsAction("role." + id, label: title, enabled: enabled, action: action)
         .disabled(!enabled)
@@ -369,28 +371,6 @@ struct NativeTaskOrchestrationSettings: View {
             identities.edit(nil)
         } else if roles.count < 64 {
             identities.generate(draft, model: model, locale: locale)
-        }
-    }
-}
-
-/// Let the disclosure wrap at its final column width and give both controls that height.
-private struct RoleCreationActionRow: Layout {
-    private let spacing: CGFloat = 12
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let idealWidth = proposal.width ?? ((subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0) * 2 + spacing)
-        let width = max(idealWidth, spacing)
-        let column = ProposedViewSize(width: (width - spacing) / 2, height: nil)
-        let height = subviews.map { $0.sizeThatFits(column).height }.max() ?? 0
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let width = (bounds.width - spacing) / 2
-        let column = ProposedViewSize(width: width, height: bounds.height)
-        for (index, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (width + spacing), y: bounds.minY),
-                       anchor: .topLeading, proposal: column)
         }
     }
 }

@@ -964,14 +964,14 @@ See the [Settings presentation contract](../../app/macos/Sources/Host/Settings/R
 In an isolated native workspace with a connected dispatch catalog, open
 **Settings → Task Orchestration** in Simplified Chinese. Capture the settled
 roster and both buttons. Check that **添加角色** on the left and **从历史搭建团队**
-on the right have separate glass outlines with a visible gap. The history
-sharing note belongs to the right button and is readable before interaction.
-Check that accessibility exposes two named buttons and associates the note with
-the history action.
+on the right each measure 112 × 39 pt with a 12 pt gap. The short history
+sharing note sits below the buttons. Check that accessibility exposes two
+named buttons and associates the note with the history action.
 
-Click inside the left outline away from its label. The Harness chooser opens.
-Cancel, then click the note inside the right outline. Team preparation or its
-result opens. Capture both destinations and record the revision, build,
+Click the gap and the note. The roster stays visible with both entries.
+Click near each edge inside the left outline. The Harness chooser opens.
+Cancel, then click near each edge inside the right outline. Team preparation
+or its result opens. Capture both destinations and record the revision, build,
 environment, input method and history fixture. Use disposable history and a
 deterministic model peer for a preview with suggestions.
 [Native Settings contract](../../app/macos/Sources/Host/Settings/README.md#task-orchestration)

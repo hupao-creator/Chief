@@ -48,7 +48,7 @@ Ask Chief, “Use my code review role to check my latest change and list finding
 If you used Codex, Claude Code, Pi, OpenCode, or Antigravity directly, Chief can use a small sample of your past tasks to suggest roles. That includes sessions from before you installed Chief. Chief uses the history it can find in your agents' current setups.
 
 1. On **Chief Agent**, enable an agent in the bottom row that can take tasks.
-2. Open **Settings → Task Orchestration** and find **Build Team from History** on the right below the roster. Read the note inside the button before clicking. Chief sends short excerpts of your own task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
+2. Open **Settings → Task Orchestration**. Below the roster, click **Build Team from History** to the right of **Add Role**. Chief sends short excerpts of your task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
 3. In **Team Preview**, review each role's responsibilities, assigned agent and model, and the agents whose history it drew from. Clear any role you want to skip, then click **Add Selected Roles**. Any roles you already have stay in the roster.
 4. Close Settings to save. You can reopen **Task Orchestration** to edit the new roles. In Chief Bar, ask Chief to use one of them by name and describe what you want it to do.
 
