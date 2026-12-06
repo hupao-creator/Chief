@@ -443,7 +443,13 @@ model identify the original selection when reopening a role. Other Harness
 editors list the selected Harness's published models. Saved choices missing
 from the catalog stay visible as unavailable.
 
-**Add Role** expands a separate glass panel below the roster. Choose a Harness,
+Below the roster, **Add Role** and **Build Team from History** sit side by side
+as independent glass buttons. Each button's full surface activates its action
+and has its own accessible name. The history button shows the excerpt-sharing
+note before activation and exposes it as an accessibility hint.
+[Native layout and input replay](../../../../../tools/e2e/README.md#task-role-entry-buttons)
+
+**Add Role** expands the editor below the roster. Choose a Harness,
 configure its model, then describe the intended use. Selecting a model seeds
 its supported options from the publication. A role can carry a Pi thinking
 level, an OpenCode variant or a Codex service tier. Antigravity encodes
@@ -474,7 +480,7 @@ The normal settings save persists added roles. [Mounted replay](../../../../../t
 The lower panel animates its width and height around its top center. Its glass
 and content clip use the same displayed bounds. Form controls keep their
 full-size layout and fade in once the aperture reaches the form's content
-insets. The Add Role label returns near the end of contraction. Reversing direction
+insets. Both entry buttons return near the end of contraction. Reversing direction
 retargets from the displayed size. Reduce Motion places the panel and contents
 at their destination together. Core Animation fades in newly generated roster
 members. Glass backs the controls and text field, with an opaque fallback under

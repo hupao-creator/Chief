@@ -9,11 +9,15 @@ let rolePanelContentInset: CGFloat = 22
 struct RolePanelPresentation: ViewModifier, @preconcurrency Animatable {
     var size: CGSize
     let compact: Bool
+    var glassOpacity: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var animatableData: CGSize.AnimatableData {
-        get { size.animatableData }
-        set { size.animatableData = newValue }
+    var animatableData: AnimatablePair<CGSize.AnimatableData, CGFloat> {
+        get { AnimatablePair(size.animatableData, glassOpacity) }
+        set {
+            size.animatableData = newValue.first
+            glassOpacity = newValue.second
+        }
     }
 
     func body(content: Content) -> some View {
@@ -22,6 +26,7 @@ struct RolePanelPresentation: ViewModifier, @preconcurrency Animatable {
         let reduceMotion = reduceMotion
         let width = reduceMotion ? nil : size.width
         let height = reduceMotion ? nil : size.height
+        let opacity = reduceMotion ? (compact ? 0 : 1) : glassOpacity
         let shape = RoundedRectangle(cornerRadius: reduceMotion ? 26 : min(26, size.height / 2),
                                      style: .continuous)
         return content
@@ -31,7 +36,7 @@ struct RolePanelPresentation: ViewModifier, @preconcurrency Animatable {
                 let target = layout.size
                 let progress: CGFloat
                 if compact {
-                    // Bring the Add Role label back near the end of the fold.
+                    // Reveal the separate buttons as the editor glass finishes folding.
                     let fit = min(target.width / size.width, target.height / size.height)
                     progress = (fit - 0.75) / 0.25
                 } else {
@@ -45,11 +50,14 @@ struct RolePanelPresentation: ViewModifier, @preconcurrency Animatable {
                 shape.frame(width: width, height: height)
             }
             .background(alignment: .top) {
-                Color.clear
-                    .frame(width: width, height: height)
-                    .nativeRegularCardGlass(in: shape, opaque: Color(nsColor: .windowBackgroundColor))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                if opacity > 0 {
+                    Color.clear
+                        .frame(width: width, height: height)
+                        .nativeRegularCardGlass(in: shape, opaque: Color(nsColor: .windowBackgroundColor))
+                        .opacity(opacity)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(maxWidth: .infinity)
             // The size is already interpolated by this modifier. Its children

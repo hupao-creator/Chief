@@ -959,6 +959,23 @@ fails the replay. Check that the cards retain their positions, canvas scrolling
 is blocked while Settings is open, and the same canvas responds again on return.
 See the [Settings presentation contract](../../app/macos/Sources/Host/Settings/README.md).
 
+### Task role entry buttons
+
+In an isolated native workspace with a connected dispatch catalog, open
+**Settings → Task Orchestration** in Simplified Chinese. Capture the settled
+roster and both buttons. Check that **添加角色** on the left and **从历史搭建团队**
+on the right have separate glass outlines with a visible gap. The history
+sharing note belongs to the right button and is readable before interaction.
+Check that accessibility exposes two named buttons and associates the note with
+the history action.
+
+Click inside the left outline away from its label. The Harness chooser opens.
+Cancel, then click the note inside the right outline. Team preparation or its
+result opens. Capture both destinations and record the revision, build,
+environment, input method and history fixture. Use disposable history and a
+deterministic model peer for a preview with suggestions.
+[Native Settings contract](../../app/macos/Sources/Host/Settings/README.md#task-orchestration)
+
 ### Task role panel transitions
 
 In Settings → Task Orchestration with at least one saved role, capture the native
@@ -966,7 +983,7 @@ window while opening **Add Role**, cancelling it, and opening and closing a save
 role. Click the same role twice during travel to reverse it, then let it settle.
 During expansion, the frame sequence should show the panel grow before the form
 becomes fully visible, including the native scenario text. The form should stay
-within the glass, and the Add Role label should return near the end of the fold.
+within the glass, and both entry buttons should return near the end of the fold.
 In Reduce Motion, the panel and its contents should arrive together with no
 intermediate size. Record the source revision, motion setting and intermediate
 frames. Use an isolated profile with a role saved through the

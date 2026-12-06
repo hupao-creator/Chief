@@ -34,7 +34,7 @@ Chief can use Artificial Analysis measurements for the specific model and reason
 
 Open **Settings → Task Orchestration** to give recurring work its own agent and model. The portraits under **Task Roles** show the roles you can edit.
 
-1. Click **Add Role** below the portraits. Under **Choose Harness**, select the agent that will do the work.
+1. Click **Add Role** on the left below the roster. Under **Choose Harness**, select the agent that will do the work.
 2. For **OpenCode**, choose **Provider** first. Then choose **Model** from that provider’s list. If you change providers, choose a model again. For other agents, start with **Model**. Review the options for your model, then click **Next**.
 3. Under **When to use**, describe when Chief should use the role. For example, enter “Review a completed change for regressions before it merges.” Click **Finish**.
 4. Wait for the new portrait and name to appear under **Task Roles**, then close Settings to save. The agent and model selected on **Chief Agent** generate the name and kitchen portrait. You can cancel generation in the lower panel to return to your choices. If generation fails, click **Retry** there.
@@ -48,7 +48,7 @@ Ask Chief, “Use my code review role to check my latest change and list finding
 If you used Codex, Claude Code, Pi, OpenCode, or Antigravity directly, Chief can use a small sample of your past tasks to suggest roles. That includes sessions from before you installed Chief. Chief uses the history it can find in your agents' current setups.
 
 1. On **Chief Agent**, enable an agent in the bottom row that can take tasks.
-2. Open **Settings → Task Orchestration** and click **Build Team from History**. Chief sends short excerpts of your own task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
+2. Open **Settings → Task Orchestration** and find **Build Team from History** on the right below the roster. Read the note inside the button before clicking. Chief sends short excerpts of your own task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
 3. In **Team Preview**, review each role's responsibilities, assigned agent and model, and the agents whose history it drew from. Clear any role you want to skip, then click **Add Selected Roles**. Any roles you already have stay in the roster.
 4. Close Settings to save. You can reopen **Task Orchestration** to edit the new roles. In Chief Bar, ask Chief to use one of them by name and describe what you want it to do.
 
