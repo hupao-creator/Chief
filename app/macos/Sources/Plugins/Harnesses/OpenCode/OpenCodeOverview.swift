@@ -27,10 +27,10 @@ func projectOpenCodeOverview(input: HarnessThreadInput, availableColumns: Int) t
     let previews = ocOverviewMessages(messages, sessionID: state.nativeSessionID, status: latest?.status, limit: 2)
     let agent = previews.first
     let sourceMessage = agent ?? prompts.last.map {
-        (id: ocJSONStringID([.string($0.executionID), .text($0.role), .string($0.id)]), text: ocTrimText($0.raw.ocID("text")))
+        (id: ocJSONStringID([.string($0.executionID), .text($0.role), .string($0.id)]), text: $0.raw.ocID("text").trimmed())
     }
     let text = sourceMessage?.text ?? ""
-    let head = ocHeadText(text, points: 600)
+    let head = text.prefix(codePoints: 600)
     let excerptRaw = head.codeUnits.count < text.codeUnits.count ? ocJoinedID([head, "…"]) : head
     let excerpt = excerptRaw.string
     let message = sourceMessage.map { ThreadCardMessage(id: $0.id, text: $0.text.string) }
@@ -85,15 +85,15 @@ private func ocOverviewMessages(_ messages: [OpenCodeMessage], sessionID: JSONTe
         let complete = message.status == "complete"
         guard complete || live else { continue }
         let eligible: (JSONValue) -> Bool = { part in
-            ((part["type"]?.stringValue == "text" && complete) || (part["type"]?.stringValue == "reasoning" && reasoningEligible)) && !ocTrimText(part.ocID("text")).codeUnits.isEmpty
+            ((part["type"]?.stringValue == "text" && complete) || (part["type"]?.stringValue == "reasoning" && reasoningEligible)) && !part.ocID("text").trimmed().codeUnits.isEmpty
         }
         let part = live ? message.parts.last(where: { $0["type"]?.stringValue == "text" && eligible($0) }) ?? message.parts.last(where: eligible) : message.parts.last(where: eligible)
-        let answer = complete ? ocTrimText(JSONText(message.text)) : JSONText("")
-        let reasoning = reasoningEligible ? ocTrimText(JSONText(message.thinking)) : JSONText("")
+        let answer = complete ? JSONText(message.text).trimmed() : JSONText("")
+        let reasoning = reasoningEligible ? JSONText(message.thinking).trimmed() : JSONText("")
         // A settled preview is the answer even when a later reasoning part is
         // the card's detail part; compact [text, reasoning] must not hide text.
         let kind = !answer.codeUnits.isEmpty ? "text" : part?["type"]?.stringValue ?? "reasoning"
-        let text = !answer.codeUnits.isEmpty ? answer : kind == "reasoning" && part != nil ? ocTrimText(part?.ocID("text") ?? "") : part?["type"]?.stringValue == "text" ? ocTrimText(part?.ocID("text") ?? "") : reasoning
+        let text = !answer.codeUnits.isEmpty ? answer : kind == "reasoning" && part != nil ? (part?.ocID("text") ?? "").trimmed() : part?["type"]?.stringValue == "text" ? (part?.ocID("text") ?? "").trimmed() : reasoning
         // The aggregate answer has no part ordinal. Attach an ordinal only when
         // the selected part has the returned kind; otherwise the anchor would
         // claim text while pointing at a reasoning row.
@@ -183,7 +183,7 @@ func projectOpenCodeMoku(_ state: OpenCodeState) -> HarnessMokuPresentation {
     for candidate in state.executions.reversed() where candidate.status == .completed {
         if let message = state.messages.last(where: { $0.executionID == candidate.executionID && $0.role == "assistant" && $0.status == "complete" && !$0.inherited && !ocTrim($0.text).isEmpty && ($0.nativeSessionID == nil || $0.nativeSessionID == state.nativeSessionID) }) {
             reply = .init(id: ocJSONStringID([.string(candidate.executionID), .string(message.id)]), executionID: candidate.executionID,
-                excerpt: ocHeadText(ocTrimText(JSONText(message.text)), points: HarnessMokuPresentation.maximumReplyExcerptPoints),
+                excerpt: JSONText(message.text).trimmed().prefix(codePoints: HarnessMokuPresentation.maximumReplyExcerptPoints),
                 target: .object(["executionId": .string(candidate.executionID), "messageId": .string(message.id)])); break
         }
     }

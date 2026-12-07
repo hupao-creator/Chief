@@ -2,6 +2,8 @@
 
 [RuntimeClient.swift](RuntimeClient.swift) owns connection authority and public state. [RuntimeProtocol.swift](RuntimeProtocol.swift), [RuntimeCommands.swift](RuntimeCommands.swift), [RuntimeState.swift](RuntimeState.swift) and [JSONDelta.swift](JSONDelta.swift) mirror the [Go protocol](../../../../internal/platform/transport/README.md). [JSONValue.swift](JSONValue.swift) preserves integer tokens separately from floating-point values, including cursors and revisions sent to Go integer DTOs.
 
+Native consumers share `JSONText` operations for ECMAScript boundary trimming and code-point prefixes. Both operate on the original UTF-16 units, preserving isolated surrogates in opaque state and identities.
+
 The [global voice module](../Voice/README.md) uses [RuntimeVoice](RuntimeVoice.swift) for a call-scoped authenticated SDP stream. The existing live client lease and service epoch fence the operation.
 
 The packaged development client correlates loopback commands, foreground

@@ -651,7 +651,6 @@ func (h *threadHandle) Send(ctx context.Context, request plugin.SendRequest) err
 	}
 	nativeAccepted := false
 	if err == nil {
-		input.Steer = steering
 		if steering {
 			nativeAccepted, err = reservation.submitInput(ctx, input, request.Delivery)
 			if err == nil && request.Admitted != nil {
@@ -717,7 +716,7 @@ func (h *threadHandle) advanceForegroundLocked(executionID string, next model.Ha
 	}
 	runes := []rune(next.Text)
 	if len(runes) > 32768 {
-		next.TextOffset += utf16Length(string(runes[:len(runes)-32768]))
+		next.TextOffset += int64(model.UTF16Length(string(runes[:len(runes)-32768])))
 		next.Text = string(runes[len(runes)-32768:])
 	}
 	entry := ForegroundState{ExecutionID: executionID, Foreground: next}

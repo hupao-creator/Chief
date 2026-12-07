@@ -186,7 +186,7 @@ private struct PiTurn: View {
     }
     private var author: JSONValue {
         var author = state.authors[execution.executionID]?.objectValue ?? [:]
-        if let native = messages.last(where: { $0.role == "assistant" && !piTrim($0.model ?? "").codeUnits.isEmpty }) {
+        if let native = messages.last(where: { $0.role == "assistant" && !($0.model ?? "").trimmed().codeUnits.isEmpty }) {
             let components = [native.provider, native.model].compactMap { $0 }.filter { !$0.codeUnits.isEmpty }
             var units: [UInt16] = []
             for (index, component) in components.enumerated() {

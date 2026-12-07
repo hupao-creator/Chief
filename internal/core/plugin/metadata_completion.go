@@ -42,8 +42,8 @@ func initialMetadataInput(input model.AgentInput) model.AgentInput {
 	remaining := 6_000
 	for i := range out.Parts {
 		if out.Parts[i].Kind == "text" {
-			out.Parts[i].Text = utf16Prefix(out.Parts[i].Text, remaining)
-			remaining -= utf16Length(out.Parts[i].Text)
+			out.Parts[i].Text = model.UTF16Prefix(out.Parts[i].Text, remaining)
+			remaining -= model.UTF16Length(out.Parts[i].Text)
 		}
 	}
 	return MergeGeneratedMetadataInput(nil, out)
@@ -54,7 +54,7 @@ func recentMetadataInput(input model.AgentInput) model.AgentInput {
 	for i := len(out.Parts) - 1; i >= 0; i-- {
 		if out.Parts[i].Kind == "text" {
 			out.Parts[i].Text = utf16Suffix(out.Parts[i].Text, remaining)
-			remaining -= utf16Length(out.Parts[i].Text)
+			remaining -= model.UTF16Length(out.Parts[i].Text)
 		}
 	}
 	return out

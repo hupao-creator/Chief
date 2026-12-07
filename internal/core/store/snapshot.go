@@ -161,25 +161,12 @@ func (s Snapshot) RecordPrefix(prefix string) RecordSnapshot {
 
 func (s RecordSnapshot) ChangedKeys(previous RecordSnapshot) []string {
 	keys := []string{}
-	s.changedRecords(previous, func(key string, _, _ *storedRecord) bool {
-		keys = append(keys, key)
-		return true
+	indexDiff(previous.records, s.records, func(key string, old, current *storedRecord) {
+		if old == nil || current == nil || old.hash != current.hash {
+			keys = append(keys, key)
+		}
 	})
 	return keys
-}
-
-// PrefixEqual checks a collection without materializing its keys or values.
-func (s Snapshot) PrefixEqual(previous Snapshot, prefix string) bool {
-	return s.RecordPrefix(prefix).changedRecords(previous.RecordPrefix(prefix), func(string, *storedRecord, *storedRecord) bool { return false })
-}
-
-func (s RecordSnapshot) changedRecords(previous RecordSnapshot, visit func(string, *storedRecord, *storedRecord) bool) bool {
-	return indexDiff(previous.records, s.records, func(key string, old, current *storedRecord) bool {
-		if old != nil && current != nil && old.hash == current.hash {
-			return true
-		}
-		return visit(key, old, current)
-	})
 }
 
 func (s Snapshot) OrderChanged(previous Snapshot, kind string) bool {

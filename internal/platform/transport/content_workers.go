@@ -34,12 +34,6 @@ func (c *contentServer) removeQueuedLocked(subscription *contentSubscription) {
 	c.ready = ready
 	subscription.queued = false
 }
-func (c *contentServer) signal() {
-	select {
-	case c.wake <- struct{}{}:
-	default:
-	}
-}
 func (c *contentServer) run() {
 	jobs := make(chan contentJob)
 	var workers sync.WaitGroup
@@ -58,7 +52,7 @@ func (c *contentServer) run() {
 					c.dirtyLocked(job.clientID, sub)
 				}
 				c.mu.Unlock()
-				c.signal()
+				signal(c.wake)
 			}
 		}()
 	}

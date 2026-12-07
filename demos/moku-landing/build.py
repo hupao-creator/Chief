@@ -1,10 +1,8 @@
 """Build the production-component Moku landing demo in isolated temporary storage."""
 from pathlib import Path
 import argparse
-import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -22,10 +20,7 @@ if not options.skip_build:
 replay = NativeReplay(repo, "MokuLandingDemo", "com.chief.moku-landing-demo")
 try:
     replay.compile([source / "LandingFixture.swift", source / "main.swift"])
-    retained = Path(tempfile.mkdtemp(prefix="chief-native-replay-moku-landing-", dir="/private/tmp"))
-    (retained / "workspace").mkdir()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
+    application = replay.retain_application("moku-landing")
     (output / "app-path.txt").write_text(str(application))
     print(application, flush=True)
 except subprocess.CalledProcessError as error:

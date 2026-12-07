@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
@@ -53,7 +52,7 @@ func mutationTools(lifetime context.Context, execute func(context.Context, plugi
 				return nil, plugin.CallerError(err)
 			}
 			validText := func(value string, limit int) bool {
-				return strings.TrimSpace(value) != "" && !strings.ContainsRune(value, 0) && len(utf16.Encode([]rune(value))) <= limit
+				return strings.TrimSpace(value) != "" && !strings.ContainsRune(value, 0) && model.UTF16Length(value) <= limit
 			}
 			valid := validText(input.ExpectedRevision, 64)
 			if input.Name != nil {

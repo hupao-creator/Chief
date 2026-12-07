@@ -33,7 +33,7 @@ func piValidateThinking(_ value: JSONValue) throws {
     if mode == "effort" {
         try r.only(["mode", "effort"])
         let effort = try r.text("effort", maximum: 64, nonempty: true, noNUL: true)
-        guard piTrim(effort) == effort, effort.string.lowercased() != "default" else { throw PluginContractError("Pi thinking requires a concrete canonical effort level") }
+        guard effort.trimmed() == effort, effort.string.lowercased() != "default" else { throw PluginContractError("Pi thinking requires a concrete canonical effort level") }
     } else {
         try r.only(["mode"])
         guard [JSONText("on"), "off", "fixed"].contains(mode) else { throw PluginContractError("Pi thinking must select an effort, on, off, or fixed control") }
@@ -45,7 +45,7 @@ func piValidateSettings(_ value: JSONValue, update: Bool) throws -> JSONValue {
         try r.only(["provider", "model", "thinking"])
         for key in ["provider", "model"] where r.value[key] != nil {
             let text = try r.text(key, maximum: 256, nonempty: true, noNUL: true)
-            guard piTrim(text) == text, text.string.lowercased() != "default" else { throw PluginContractError("Pi ordinary Thread \(key) cannot be cleared") }
+            guard text.trimmed() == text, text.string.lowercased() != "default" else { throw PluginContractError("Pi ordinary Thread \(key) cannot be cleared") }
         }
         if let thinking = value["thinking"] { try piValidateThinking(thinking) }
     } else {
@@ -54,7 +54,7 @@ func piValidateSettings(_ value: JSONValue, update: Bool) throws -> JSONValue {
         let fields = try PiReader(r.value["threadSettings"] ?? .object([:])); try fields.only(["provider", "model", "thinkingLevel"])
         for key in ["provider", "model", "thinkingLevel"] where fields.value[key] != nil {
             let text = try fields.text(key, maximum: key == "thinkingLevel" ? 64 : 256, nonempty: true, noNUL: true)
-            guard piTrim(text) == text else { throw PluginContractError("Pi \(key) must be a canonical string") }
+            guard text.trimmed() == text else { throw PluginContractError("Pi \(key) must be a canonical string") }
         }
     }
     return value

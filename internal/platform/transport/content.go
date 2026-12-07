@@ -94,10 +94,10 @@ func (c *contentServer) publish() {
 		}
 	}
 	c.mu.Unlock()
-	c.signal()
+	signal(c.wake)
 }
 func validContentIdentity(value string) bool {
-	return strings.TrimSpace(value) != "" && utf16Length(value) <= 256
+	return strings.TrimSpace(value) != "" && model.UTF16Length(value) <= 256
 }
 func parseContentSubscription(raw []byte) (string, string, *contentTarget, error) {
 	fail := func() (string, string, *contentTarget, error) {
@@ -178,7 +178,7 @@ func (c *contentServer) update(ctx context.Context, raw []byte) error {
 	subscriptions[id] = &contentSubscription{id: id, target: *target, ctx: subscriptionContext, cancel: cancel}
 	c.dirtyLocked(clientID, subscriptions[id])
 	c.mu.Unlock()
-	c.signal()
+	signal(c.wake)
 	return nil
 }
 func (c *contentServer) publishOne(clientID string, subscription *contentSubscription) {

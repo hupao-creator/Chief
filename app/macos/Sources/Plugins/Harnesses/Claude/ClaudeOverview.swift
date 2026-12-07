@@ -121,7 +121,7 @@ private func claudeOverviewAgentMessages(_ turns: [ClaudeTurn], limit: Int) -> [
             let id = nativeID ?? latest["id"]!
             if latest.claudeKind == "assistant" { seen.insert(id) }
             let content = nativeID.map { id in JSONText(codeUnits: turn.timeline.filter { $0.claudeKind == "assistant" && $0["messageId"] == id }.flatMap { $0.claudeID("content").codeUnits }) } ?? latest.claudeID("content")
-            messages.append(ClaudeOverviewMessage(id: JSONText(claudeJSONString(.array([.string(turn.id), .text(latest.claudeKind), id]))), text: claudeTrimText(content)))
+            messages.append(ClaudeOverviewMessage(id: JSONText(claudeJSONString(.array([.string(turn.id), .text(latest.claudeKind), id]))), text: content.trimmed()))
             if messages.count == limit { return messages }
         }
     }
@@ -135,7 +135,7 @@ private func claudeOverviewFallback(_ state: ClaudeState, fallback: JSONText) ->
     }.first
     let candidates: [(String,JSONValue?)] = [("history",history),("error",turn?.raw["error"]),("prompt:\(turn?.prompts.count ?? 0)",turn?.visiblePrompts.last),("status",turn?.raw["statusLabel"]),("notice",state.raw["nativeNotifications"]?.arrayValue?.last?["summary"]),("title",.string(fallback))]
     let candidate = candidates.first { !claudeTrim($0.1).isEmpty } ?? ("title",.string(fallback))
-    let content: JSONText = if case .string(let text)? = candidate.1 { claudeTrimText(text) } else { "" }
+    let content: JSONText = if case .string(let text)? = candidate.1 { text.trimmed() } else { "" }
     return ClaudeOverviewMessage(id: JSONText(claudeJSONString(.array([turn.map { .string($0.id) } ?? .null,.text(candidate.0)]))), text: content)
 }
 private func claudeCardProjection(turn: ClaudeTurn?, tasks: [JSONValue], pending: JSONValue?, publicInteraction: PublicInteraction?) -> (ThreadCardProjection, ClaudeWorkflow?) {

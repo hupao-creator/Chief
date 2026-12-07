@@ -12,7 +12,28 @@ import (
 
 const MaximumSafeInteger int64 = 9007199254740991
 
-func UTF16Length(value string) int { return len(utf16.Encode([]rune(value))) }
+// UTF16Length counts wire text units without allocating a UTF-16 buffer.
+func UTF16Length(value string) int {
+	length := 0
+	for _, r := range value {
+		length += utf16.RuneLen(r)
+	}
+	return length
+}
+
+// UTF16Prefix returns the longest prefix within the unit limit without
+// splitting the encoding of a supplementary character.
+func UTF16Prefix(value string, limit int) string {
+	length := 0
+	for offset, r := range value {
+		length += utf16.RuneLen(r)
+		if length > limit {
+			return value[:offset]
+		}
+	}
+	return value
+}
+
 func checkText(value any, maximum int, nonblank bool) error {
 	text, ok := value.(string)
 	if !ok || UTF16Length(text) > maximum || strings.ContainsRune(text, 0) || (nonblank && strings.TrimSpace(text) == "") {

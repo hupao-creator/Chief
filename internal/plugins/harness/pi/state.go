@@ -68,7 +68,7 @@ func decodeState(raw json.RawMessage) (State, error) {
 		if row.ID == "" || row.ExecutionID == "" || seen[row.ID] || !slices.Contains([]string{"user", "assistant", "tool"}, row.Role) {
 			return state, errors.New("invalid or duplicate Pi message")
 		}
-		if strings.ContainsRune(row.ID, 0) || strings.ContainsRune(row.ExecutionID, 0) || utf16Length(row.ID) > 100000 || utf16Length(row.ExecutionID) > 1024 {
+		if strings.ContainsRune(row.ID, 0) || strings.ContainsRune(row.ExecutionID, 0) || model.UTF16Length(row.ID) > 100000 || model.UTF16Length(row.ExecutionID) > 1024 {
 			return state, errors.New("invalid Pi message identity")
 		}
 		if row.Role != "tool" && (row.ToolCallID != "" || row.ToolName != "" || row.ToolInput != nil || row.IsError || row.Todos != nil) {
@@ -130,7 +130,7 @@ func decodeState(raw json.RawMessage) (State, error) {
 				return state, errors.New("invalid Pi reasoning window")
 			}
 		case "tool-call":
-			if f.CallID == "" || utf16Length(f.CallID) > 1024 || strings.TrimSpace(f.ToolName) == "" || len([]rune(f.ToolName)) > 64 {
+			if f.CallID == "" || model.UTF16Length(f.CallID) > 1024 || strings.TrimSpace(f.ToolName) == "" || len([]rune(f.ToolName)) > 64 {
 				return state, errors.New("invalid Pi tool foreground")
 			}
 		case "assistant-text":
@@ -181,18 +181,7 @@ func executionUsage(messages []MessageState) map[string]*Usage {
 
 func clean(value string, maximum int) string {
 	value = strings.ReplaceAll(value, "\x00", "")
-	units := 0
-	for index, r := range value {
-		width := 1
-		if r > 0xffff {
-			width = 2
-		}
-		if units+width > maximum {
-			return value[:index]
-		}
-		units += width
-	}
-	return value
+	return model.UTF16Prefix(value, maximum)
 }
 
 func lastAssistant(state State, executionID string) string {
@@ -517,7 +506,7 @@ func (stateAdapter) ProjectRenderer(raw json.RawMessage, scope model.RendererSco
 			if f.ExecutionID == latest {
 				runes := []rune(f.Foreground.Text)
 				if len(runes) > 1200 {
-					f.Foreground.TextOffset += utf16Length(string(runes[:len(runes)-1200]))
+					f.Foreground.TextOffset += int64(model.UTF16Length(string(runes[:len(runes)-1200])))
 					f.Foreground.Text = string(runes[len(runes)-1200:])
 				}
 				out.Foregrounds = append(out.Foregrounds, f)
@@ -534,7 +523,7 @@ func validContentOrder(row MessageState) bool {
 	seen := map[string]bool{}
 	for _, block := range row.ContentOrder {
 		if block.Kind == "toolCall" {
-			if block.CallID == "" || strings.ContainsRune(block.CallID, 0) || utf16Length(block.CallID) > 1024 || block.Length != 0 {
+			if block.CallID == "" || strings.ContainsRune(block.CallID, 0) || model.UTF16Length(block.CallID) > 1024 || block.Length != 0 {
 				return false
 			}
 			continue
@@ -581,17 +570,6 @@ func readerStatus(status, execution string) string {
 		}
 	}
 	return status
-}
-
-func utf16Length(text string) int64 {
-	var length int64
-	for _, r := range text {
-		length++
-		if r > 0xffff {
-			length++
-		}
-	}
-	return length
 }
 
 // The persisted foreground is the activity body plus sequence. The public

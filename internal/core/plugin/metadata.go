@@ -192,35 +192,10 @@ func normalizedPromptTitle(prompt string) string {
 
 func copiedPromptTitle(prompt string) string {
 	text := normalizedPromptTitle(prompt)
-	if utf16Length(text) <= 34 {
+	if model.UTF16Length(text) <= 34 {
 		return text
 	}
-	return strings.TrimRightFunc(utf16Prefix(text, 33), unicode.IsSpace) + "…"
-}
-
-func utf16Length(value string) int {
-	count := 0
-	for _, r := range value {
-		count++
-		if r > 0xffff {
-			count++
-		}
-	}
-	return count
-}
-
-func utf16Prefix(value string, maximum int) string {
-	units := 0
-	for offset, r := range value {
-		units++
-		if r > 0xffff {
-			units++
-		}
-		if units > maximum {
-			return value[:offset]
-		}
-	}
-	return value
+	return strings.TrimRightFunc(model.UTF16Prefix(text, 33), unicode.IsSpace) + "…"
 }
 
 func utf16Suffix(value string, maximum int) string {
@@ -267,7 +242,7 @@ func ValidateGeneratedThreadTitle(raw string, input model.AgentInput) (string, b
 	if comparableIntent != "" && (comparable == comparableIntent || comparable == strings.ToLower(copiedPromptTitle(intent))) {
 		return "", false
 	}
-	if utf16Length(comparableIntent) > 80 && strings.HasPrefix(comparableIntent, comparable) && utf8.RuneCountInString(title) >= 16 {
+	if model.UTF16Length(comparableIntent) > 80 && strings.HasPrefix(comparableIntent, comparable) && utf8.RuneCountInString(title) >= 16 {
 		return "", false
 	}
 	return title, true
@@ -291,7 +266,7 @@ func MergeGeneratedMetadataInput(pending *model.AgentInput, next model.AgentInpu
 				continue
 			}
 			text := utf16Suffix(part.Text, remaining)
-			remaining -= utf16Length(text)
+			remaining -= model.UTF16Length(text)
 			if text == "" {
 				continue
 			}

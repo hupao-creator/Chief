@@ -4,7 +4,6 @@ import argparse
 import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -37,12 +36,10 @@ replay = NativeReplay(repo, "ReportThreadDemo", "com.chief.report-thread-demo")
 try:
     replay.compile([source / "Production.swift", source / "Fixtures.swift", source / "ReportDocument.swift", source / "main.swift"],
                    extra_args=["-disable-sandbox"] if options.disable_sandbox else [])
-    retained = Path(tempfile.mkdtemp(prefix="chief-native-replay-report-", dir="/private/tmp"))
-    (retained / "workspace").mkdir()
+    application = replay.retain_application("report")
+    retained = application.parent
     if options.cover:
         (retained / "cover-preview").touch()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
     (output / "app-path.txt").write_text(str(application) + "\n")
     print(application, flush=True)
 except subprocess.CalledProcessError as error:

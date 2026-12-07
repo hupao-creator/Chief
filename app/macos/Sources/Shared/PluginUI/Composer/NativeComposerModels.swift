@@ -158,18 +158,7 @@ public enum NativeComposerSubmissionPolicy {
     }
     /// Boundary trimming never decodes the interior, including lone surrogates.
     public static func trimmedText(_ text: JSONText) -> JSONText {
-        let units = text.codeUnits
-        var start = 0, end = units.count
-        while start < end, isWhitespace(units[start]) { start += 1 }
-        while end > start, isWhitespace(units[end - 1]) { end -= 1 }
-        return JSONText(codeUnits: Array(units[start..<end]))
-    }
-    private static func isWhitespace(_ unit: UInt16) -> Bool {
-        switch unit {
-        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
-             0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-        default: false
-        }
+        text.trimmed()
     }
     public static func canSubmit(text: String, attachments: [NativeComposerAttachment], directories: [NativeComposerDirectory] = [],
                                  destination: Destination = .agent) -> Bool {

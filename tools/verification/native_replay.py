@@ -1,6 +1,7 @@
 """Stage native replay inputs and linked resources outside protected user folders."""
 from pathlib import Path
 import fcntl
+import hashlib
 import json
 import os
 import platform
@@ -10,6 +11,10 @@ import signal
 import subprocess
 import tempfile
 import time
+
+
+def file_sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def native_module_cache(repo):
@@ -130,6 +135,14 @@ class NativeReplay:
             path = line.strip().split(" (", 1)[0]
             if path.startswith("/") and not path.startswith(("/System/", "/usr/lib/", "/Applications/Xcode.app/")):
                 raise RuntimeError("Replay links a non-system absolute library: " + path)
+
+    def retain_application(self, demo):
+        """Keep a launchable copy and its isolated workspace after replay cleanup."""
+        root = Path(tempfile.mkdtemp(prefix=f"chief-native-replay-{demo}-", dir="/private/tmp"))
+        (root / "workspace").mkdir()
+        application = root / self.application.name
+        shutil.copytree(self.application, application, symlinks=True)
+        return application
 
     def acquire(self):
         path = Path(tempfile.gettempdir()) / f"mokusei-note-replay-{os.getuid()}.lock"

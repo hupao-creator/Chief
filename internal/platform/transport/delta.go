@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"reflect"
 	"sort"
+	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
 // maxDeltaOperations is a CPU safety valve, not the snapshot-size decision.
@@ -98,7 +101,7 @@ func (b *deltaBuilder) diff(before, after any, path []any) {
 					break
 				}
 				start += ls
-				startUnits += runeUnits(lr)
+				startUnits += utf16.RuneLen(lr)
 			}
 			leftEnd := len(left)
 			rightEnd := len(right)
@@ -111,10 +114,10 @@ func (b *deltaBuilder) diff(before, after any, path []any) {
 				}
 				leftEnd -= ls
 				rightEnd -= rs
-				endUnits += runeUnits(lr)
+				endUnits += utf16.RuneLen(lr)
 			}
 			if start > 0 || endUnits > 0 {
-				b.add(map[string]any{"op": "text", "path": path, "index": startUnits, "deleteCount": utf16Length(left) - startUnits - endUnits, "text": right[start:rightEnd]})
+				b.add(map[string]any{"op": "text", "path": path, "index": startUnits, "deleteCount": model.UTF16Length(left) - startUnits - endUnits, "text": right[start:rightEnd]})
 			} else {
 				b.add(map[string]any{"op": "replace", "path": path, "value": after})
 			}
@@ -189,17 +192,4 @@ func appendPath(path []any, value any) []any {
 	copy(next, path)
 	next[len(path)] = value
 	return next
-}
-func runeUnits(value rune) int {
-	if value > 0xffff {
-		return 2
-	}
-	return 1
-}
-func utf16Length(value string) int {
-	length := 0
-	for _, r := range value {
-		length += runeUnits(r)
-	}
-	return length
 }

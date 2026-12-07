@@ -16,15 +16,7 @@ type Object = map[string]any
 // A boundary accepts one complete JSON value, never trailing JSON documents.
 func Decode(data []byte) (any, error) {
 	var value any
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode(&value); err != nil {
-		return nil, err
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		if err == nil {
-			return nil, errors.New("multiple JSON values")
-		}
+	if err := Unmarshal(data, &value); err != nil {
 		return nil, err
 	}
 	return value, nil

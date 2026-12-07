@@ -3,16 +3,6 @@ import SwiftUI
 import ChiefCore
 @testable import ChiefUI
 
-private struct ReplayFailure: Error, CustomStringConvertible { let description: String }
-
-@MainActor private func wait(_ message: String, until condition: () -> Bool) async throws {
-    for _ in 0..<300 {
-        if condition() { return }
-        try await Task.sleep(for: .milliseconds(10))
-    }
-    throw ReplayFailure(description: message)
-}
-
 private struct DemoControls: View {
     @Bindable var fixture: SettingsTabsFixture
     var resize: (CGSize) -> Void
@@ -42,7 +32,7 @@ private struct DemoControls: View {
     func mount() async {
         guard window == nil else { return }
         do {
-            try await wait("Settings window did not mount") { NSApp.windows.contains { $0.identifier?.rawValue == "settings-tabs-demo" } }
+            try await waitForDemoCondition("Settings window did not mount") { NSApp.windows.contains { $0.identifier?.rawValue == "settings-tabs-demo" } }
             window = NSApp.windows.first { $0.identifier?.rawValue == "settings-tabs-demo" }!
             window.setContentSize(.init(width: 1080, height: 840))
             window.minSize = .init(width: 620, height: 650)

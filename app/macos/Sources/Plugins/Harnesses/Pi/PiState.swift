@@ -48,7 +48,7 @@ struct PiState: Sendable {
                 try PiReader.validate(key, maximum: 1_024, nonempty: true, noNUL: true)
                 let author = try PiReader(value); try author.only(["model", "effort"])
                 for field in author.values.values {
-                    guard case let .string(text) = field, !piTrim(text).codeUnits.isEmpty else { throw PiReader.failure }
+                    guard case let .string(text) = field, !text.trimmed().codeUnits.isEmpty else { throw PiReader.failure }
                     try PiReader.validate(text, maximum: 4_096, noNUL: true)
                 }
             }
@@ -202,7 +202,7 @@ struct PiTodo: Sendable {
     init(_ value: JSONValue) throws {
         let r = try PiReader(value); try r.only(["id", "text", "done"])
         id = try r.integer("id", minimum: 1); text = try r.text("text", noNUL: true)
-        guard !piTrim(text).codeUnits.isEmpty else { throw PiReader.failure }
+        guard !text.trimmed().codeUnits.isEmpty else { throw PiReader.failure }
         done = try r.bool("done")
     }
 }
@@ -241,12 +241,6 @@ struct PiReader {
 }
 
 func piText(_ value: JSONValue?) -> JSONText? { if case let .string(text) = value { return text }; return nil }
-func piTrim(_ value: JSONText) -> JSONText {
-    func whitespace(_ unit: UInt16) -> Bool {
-        switch unit { case 9...13, 32, 160, 5760, 8192...8202, 8232, 8233, 8239, 8287, 12288, 65279: true; default: false }
-    }
-    return JSONText(codeUnits: Array(value.codeUnits.drop(while: whitespace).reversed().drop(while: whitespace).reversed()))
-}
 func piPointCount(_ text: JSONText) -> Int {
     var count = 0; var index = 0
     while index < text.codeUnits.count {
@@ -257,15 +251,6 @@ func piPointCount(_ text: JSONText) -> Int {
         count += 1
     }
     return count
-}
-func piHead(_ text: JSONText, _ points: Int) -> JSONText {
-    var index = 0; var count = 0
-    while index < text.codeUnits.count && count < points {
-        let unit = text.codeUnits[index]
-        index += (0xD800...0xDBFF).contains(unit) && index + 1 < text.codeUnits.count && (0xDC00...0xDFFF).contains(text.codeUnits[index + 1]) ? 2 : 1
-        count += 1
-    }
-    return JSONText(codeUnits: Array(text.codeUnits.prefix(index)))
 }
 func piKey(_ parts: [JSONText]) -> JSONText {
     // JSON.stringify arrays are the shipped public identity convention.
@@ -302,8 +287,8 @@ private func piValidateAnnotation(_ value: JSONValue) throws {
     func uuid(_ text: JSONText) -> Bool {
         text.string.range(of: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$", options: .regularExpression) != nil || text == "00000000-0000-0000-0000-000000000000" || text == "ffffffff-ffff-ffff-ffff-ffffffffffff"
     }
-    guard uuid(try r.text("id")), !(piTrim(try r.text("comment"))).codeUnits.isEmpty,
-          piTrim(try r.text("comment")).codeUnits.count <= 10_000,
+    guard uuid(try r.text("id")), !(try r.text("comment").trimmed()).codeUnits.isEmpty,
+          try r.text("comment").trimmed().codeUnits.count <= 10_000,
           [JSONText("element"), "region"].contains(try r.text("kind")),
           piValidAnnotationURL(try r.text("url")) else { throw PiReader.failure }
     _ = try r.text("title", maximum: 2_048)

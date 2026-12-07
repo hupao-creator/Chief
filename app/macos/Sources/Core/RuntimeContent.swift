@@ -258,13 +258,7 @@ extension RuntimeClient {
     private func validateIdentity(_ value: JSONText) throws {
         // The wire contract uses ECMAScript trim and UTF-16 length. Converting
         // an opaque row key to String would replace isolated surrogate units.
-        let nonblank = value.codeUnits.contains { unit in
-            switch unit {
-            case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
-                 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: false
-            default: true
-            }
-        }
+        let nonblank = value.codeUnits.contains { !JSONText.isECMAScriptWhitespace(UInt32($0)) }
         guard nonblank, value.codeUnits.count <= 256 else {
             throw RuntimeError("INVALID_REQUEST", "Content identities must be nonempty and at most 256 UTF-16 units")
         }
