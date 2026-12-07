@@ -216,7 +216,7 @@ enum CodexOverviewProjector {
             ])
         }
         let full = codexTrim(message["text"])
-        let head = codexHeadPoints(full, limit: 600)
+        let head = full.prefix(codePoints: 600)
         let excerpt = head.codeUnits.count < full.codeUnits.count
             ? JSONText(codeUnits: head.codeUnits + Array("…".utf16)) : head
         let settings = thread["settings"] ?? .null

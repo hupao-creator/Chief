@@ -149,3 +149,13 @@ struct SetupRole {
         return model
     }
 }
+
+private struct ReplayFailure: Error, CustomStringConvertible { let description: String }
+
+@MainActor func waitForDemoCondition(_ message: String, until condition: () -> Bool) async throws {
+    for _ in 0..<300 {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    throw ReplayFailure(description: message)
+}

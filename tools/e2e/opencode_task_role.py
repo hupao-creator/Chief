@@ -13,6 +13,8 @@ from run import (
     sha256, source_identity, validate, wait_for,
 )
 
+from orchestration_settings import open_roles, role_controls as controls
+
 sys.path.insert(0, str(ROOT / "tools/e2e/global-voice"))
 from model_peer import model_peer
 
@@ -32,10 +34,6 @@ def journey(desktop, captures):
     runtime = session.runtime
     evidence = {}
 
-    def controls(state):
-        return {c["id"].removeprefix("orchestration."): c for c in state.get("settings", {}).get("controls", [])
-                if c["id"].startswith("orchestration.")}
-
     def ready(key):
         state = desktop.stable(lambda s: key in controls(s) and not controls(s)[key]["pending"])
         return controls(state)[key]
@@ -47,9 +45,7 @@ def journey(desktop, captures):
                          "operation": operation, "value": value})
 
     def open_tab():
-        desktop.request({"name": "settings.open"})
-        desktop.stable(lambda s: s["page"] == "settings" and "orchestration" in s["settingsSections"])
-        desktop.request({"name": "settings.select", "section": "orchestration"})
+        open_roles(desktop)
         ready("role.add")
 
     def save_and_close(matches):

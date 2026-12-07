@@ -18,6 +18,40 @@ public struct JSONText: Sendable, Hashable, ExpressibleByStringLiteral {
         self.init(value)
     }
 
+    /// ECMAScript WhiteSpace and LineTerminator. This includes BOM and excludes NEL.
+    package static func isECMAScriptWhitespace(_ value: UInt32) -> Bool {
+        switch value {
+        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
+             0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
+        default: false
+        }
+    }
+
+    /// Trim boundaries directly on the wire units to preserve isolated surrogates.
+    package func trimmed() -> JSONText {
+        var start = 0
+        var end = codeUnits.count
+        while start < end, Self.isECMAScriptWhitespace(UInt32(codeUnits[start])) { start += 1 }
+        while end > start, Self.isECMAScriptWhitespace(UInt32(codeUnits[end - 1])) { end -= 1 }
+        if start == 0, end == codeUnits.count { return self }
+        return JSONText(codeUnits: Array(codeUnits[start..<end]))
+    }
+
+    /// A valid surrogate pair counts once. An isolated unit counts once and stays intact.
+    package func prefix(codePoints limit: Int) -> JSONText {
+        var end = 0
+        var points = 0
+        while end < codeUnits.count, points < limit {
+            let unit = codeUnits[end]
+            end += 1
+            if (0xD800...0xDBFF).contains(unit), end < codeUnits.count,
+               (0xDC00...0xDFFF).contains(codeUnits[end]) { end += 1 }
+            points += 1
+        }
+        if end == codeUnits.count { return self }
+        return JSONText(codeUnits: Array(codeUnits.prefix(end)))
+    }
+
     /// Invalid surrogate sequences are repaired for display, never for storage.
     public var string: String { String(decoding: codeUnits, as: UTF16.self) }
 }

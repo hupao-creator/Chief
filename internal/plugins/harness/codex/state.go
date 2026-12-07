@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
 const StateSchema = "mokusei.harness.codex.thread.v1"
@@ -735,7 +737,7 @@ func stReasoning(previous Map, delta string, continues, newSegment bool) Map {
 	if len(points) > 32768 {
 		text = string(points[len(points)-32768:])
 	}
-	offset += int64(stLen(source) - stLen(text))
+	offset += int64(model.UTF16Length(source) - model.UTF16Length(text))
 	next := Map{"kind": "reasoning", "text": text}
 	if offset > 0 {
 		next["textOffset"] = offset
@@ -844,18 +846,6 @@ func stCloneValue(value any) any {
 	}
 }
 
-// Count UTF-16 code units directly, without allocating complete rune and
-// surrogate buffers for each validation or bounded preview.
-func stLen(value string) int {
-	length := 0
-	for _, point := range value {
-		length++
-		if point > 0xffff {
-			length++
-		}
-	}
-	return length
-}
 func stPrefix(value string) string {
 	if utf8.ValidString(value) {
 		return value
@@ -887,7 +877,7 @@ func stHeadPoints(value string, maximum int) string {
 	return stPrefix(value)
 }
 func stTail(value string, maximum int) string {
-	if stLen(value) <= maximum {
+	if model.UTF16Length(value) <= maximum {
 		return value
 	}
 	budget := maximum - 2 // Reserve the ellipsis and newline.

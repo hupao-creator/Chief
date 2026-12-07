@@ -5,7 +5,6 @@ import (
 	"errors"
 	"math"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 )
@@ -75,10 +74,10 @@ func validateAnnotations(input model.AgentInput) error {
 		if err != nil || (scheme != "http" && scheme != "https") {
 			return errors.New("批注 URL 必须是 HTTP(S) 链接")
 		}
-		if strings.TrimSpace(a.Comment) == "" || textLength(strings.TrimSpace(a.Comment)) > 10000 || textLength(a.Title) > 2048 || (a.Kind != "element" && a.Kind != "region") {
+		if strings.TrimSpace(a.Comment) == "" || model.UTF16Length(strings.TrimSpace(a.Comment)) > 10000 || model.UTF16Length(a.Title) > 2048 || (a.Kind != "element" && a.Kind != "region") {
 			return errors.New("批注内容无效")
 		}
-		if a.Selector != nil && textLength(*a.Selector) > 4096 || a.Text != nil && textLength(*a.Text) > 4000 {
+		if a.Selector != nil && model.UTF16Length(*a.Selector) > 4096 || a.Text != nil && model.UTF16Length(*a.Text) > 4000 {
 			return errors.New("批注上下文过长")
 		}
 		if a.Rect == nil || a.Viewport == nil {
@@ -110,5 +109,4 @@ func validateAnnotations(input model.AgentInput) error {
 func coordinate(v float64, positive bool) bool {
 	return finite(v) && v >= 0 && v <= 100000 && (!positive || v > 0)
 }
-func finite(v float64) bool   { return !math.IsNaN(v) && !math.IsInf(v, 0) }
-func textLength(v string) int { return len(utf16.Encode([]rune(v))) }
+func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }

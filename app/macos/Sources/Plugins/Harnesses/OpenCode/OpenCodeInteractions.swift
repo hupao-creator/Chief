@@ -295,5 +295,5 @@ private func ocValidEmail(_ value: JSONText) -> Bool {
     // Core's email format permits Unicode and requires an interior dot in the domain.
     let parts = value.codeUnits.split(separator: 0x40, omittingEmptySubsequences: false)
     guard parts.count == 2, !parts[0].isEmpty, parts[1].dropFirst().dropLast().contains(0x2E) else { return false }
-    return !value.codeUnits.contains(where: ocIsECMAScriptWhitespace)
+    return !value.codeUnits.contains(where: { JSONText.isECMAScriptWhitespace(UInt32($0)) })
 }

@@ -159,71 +159,76 @@ func indexWalk[V comparable](root *indexNode[V], visit func(string, V) bool) boo
 }
 
 // indexDiff visits changes in key order. A zero value denotes an absent key.
-func indexDiff[V comparable](before, after *indexNode[V], visit func(string, V, V) bool) bool {
+func indexDiff[V comparable](before, after *indexNode[V], visit func(string, V, V)) {
 	var zero V
 	if before == after {
-		return true
+		return
 	}
 	if before == nil {
-		return indexWalk(after, func(key string, value V) bool { return visit(key, zero, value) })
+		indexWalk(after, func(key string, value V) bool {
+			visit(key, zero, value)
+			return true
+		})
+		return
 	}
 	if after == nil {
-		return indexWalk(before, func(key string, value V) bool { return visit(key, value, zero) })
+		indexWalk(before, func(key string, value V) bool {
+			visit(key, value, zero)
+			return true
+		})
+		return
 	}
 	if before.prefix == after.prefix {
-		if before.value != after.value && !visit(before.prefix, before.value, after.value) {
-			return false
+		if before.value != after.value {
+			visit(before.prefix, before.value, after.value)
 		}
 		i, j := 0, 0
 		for i < len(before.children) || j < len(after.children) {
 			if j == len(after.children) || (i < len(before.children) && before.children[i].prefix[len(before.prefix)] < after.children[j].prefix[len(after.prefix)]) {
-				if !indexDiff(before.children[i], nil, visit) {
-					return false
-				}
+				indexDiff(before.children[i], nil, visit)
 				i++
 			} else if i == len(before.children) || before.children[i].prefix[len(before.prefix)] > after.children[j].prefix[len(after.prefix)] {
-				if !indexDiff(nil, after.children[j], visit) {
-					return false
-				}
+				indexDiff(nil, after.children[j], visit)
 				j++
 			} else {
-				if !indexDiff(before.children[i], after.children[j], visit) {
-					return false
-				}
+				indexDiff(before.children[i], after.children[j], visit)
 				i++
 				j++
 			}
 		}
-		return true
+		return
 	}
 	if strings.HasPrefix(after.prefix, before.prefix) {
-		if before.value != zero && !visit(before.prefix, before.value, zero) {
-			return false
+		if before.value != zero {
+			visit(before.prefix, before.value, zero)
 		}
 		next := after.prefix[len(before.prefix)]
 		matched := false
 		for _, child := range before.children {
 			if !matched && child.prefix[len(before.prefix)] > next {
-				if !indexDiff(nil, after, visit) {
-					return false
-				}
+				indexDiff(nil, after, visit)
 				matched = true
 			}
 			var current *indexNode[V]
 			if child.prefix[len(before.prefix)] == next {
 				current, matched = after, true
 			}
-			if !indexDiff(child, current, visit) {
-				return false
-			}
+			indexDiff(child, current, visit)
 		}
-		return matched || indexDiff(nil, after, visit)
+		if !matched {
+			indexDiff(nil, after, visit)
+		}
+		return
 	}
 	if strings.HasPrefix(before.prefix, after.prefix) {
-		return indexDiff(after, before, func(key string, previous, current V) bool { return visit(key, current, previous) })
+		indexDiff(after, before, func(key string, previous, current V) { visit(key, current, previous) })
+		return
 	}
 	if before.prefix < after.prefix {
-		return indexDiff(before, nil, visit) && indexDiff(nil, after, visit)
+		indexDiff(before, nil, visit)
+		indexDiff(nil, after, visit)
+	} else {
+		indexDiff(nil, after, visit)
+		indexDiff(before, nil, visit)
 	}
-	return indexDiff(nil, after, visit) && indexDiff(before, nil, visit)
 }

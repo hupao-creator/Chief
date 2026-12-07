@@ -1,10 +1,8 @@
 """Build an isolated native proposal, linking current production components."""
 from pathlib import Path
 import argparse
-import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -23,10 +21,7 @@ if not options.skip_build:
 replay = NativeReplay(repo, 'ThreadPanelDemo', 'com.chief.thread-panel-demo')
 try:
     replay.compile([source / 'Sidecards.swift', source / 'main.swift'])
-    retained = Path(tempfile.mkdtemp(prefix='chief-native-replay-thread-panel-', dir='/private/tmp'))
-    (retained / 'workspace').mkdir()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
+    application = replay.retain_application('thread-panel')
     (output / 'app-path.txt').write_text(str(application))
     print(application, flush=True)
 except subprocess.CalledProcessError as error:

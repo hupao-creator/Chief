@@ -1,6 +1,5 @@
 import ChiefCore
 import ChiefPluginAPI
-import ImageIO
 import SwiftUI
 
 public extension EnvironmentValues {
@@ -172,20 +171,16 @@ public struct ThreadCardBrandLogo: View {
         .frame(width: 12, height: 12).accessibilityLabel(label).help(label)
         .task(id: logoSource) { if nativeLogo == nil { loadedImage = Self.image(logoSource) } }
     }
-    private static func decode(_ data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }
     private static func image(_ source: String) -> CGImage? {
         if source.hasPrefix("data:"), let comma = source.firstIndex(of: ",") {
             let metadata = source[..<comma]
             let payload = String(source[source.index(after: comma)...])
             let data = metadata.contains(";base64") ? Data(base64Encoded: payload)
                 : payload.removingPercentEncoding?.data(using: .utf8)
-            return data.flatMap(decode)
+            return data.flatMap(NativeRasterPreparation.decode)
         }
-        if source.hasPrefix("/") { return (try? Data(contentsOf: URL(fileURLWithPath: source))).flatMap(decode) }
-        if let url = URL(string: source), url.isFileURL { return (try? Data(contentsOf: url)).flatMap(decode) }
+        if source.hasPrefix("/") { return (try? Data(contentsOf: URL(fileURLWithPath: source))).flatMap(NativeRasterPreparation.decode) }
+        if let url = URL(string: source), url.isFileURL { return (try? Data(contentsOf: url)).flatMap(NativeRasterPreparation.decode) }
         // Plugins provide packaged assets, never fetch a URL while rendering a card.
         return nil
     }

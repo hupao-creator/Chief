@@ -1,5 +1,4 @@
 """Owned production artifact, isolated public profile and deterministic provider."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,19 +12,12 @@ import subprocess
 import time
 
 from adapter import Runtime, UI, wait_for
+from gate.engine import digest as sha256
 from provider import Provider
 
 
 def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def native(helper, *arguments):

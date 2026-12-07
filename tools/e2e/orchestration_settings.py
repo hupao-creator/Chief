@@ -5,6 +5,17 @@ from adapter import wait_for
 from report import save
 
 
+def open_roles(desktop):
+    desktop.request({"name": "settings.open"})
+    desktop.stable(lambda s: s["page"] == "settings" and "orchestration" in s["settingsSections"])
+    desktop.request({"name": "settings.select", "section": "orchestration"})
+
+
+def role_controls(state):
+    return {c["id"].removeprefix("orchestration."): c for c in state.get("settings", {}).get("controls", [])
+            if c["id"].startswith("orchestration.")}
+
+
 def journey(desktop):
     def controls(state):
         return {control["id"]: control for control in state.get("settings", {}).get("controls", [])
@@ -27,10 +38,7 @@ def journey(desktop):
 
     def open_tab():
         desktop.stable(lambda s: s["page"] == "overview")
-        desktop.request({"name": "settings.open"})
-        desktop.stable(lambda s: s["page"] == "settings" and
-                       "orchestration" in s["settingsSections"])
-        desktop.request({"name": "settings.select", "section": "orchestration"})
+        open_roles(desktop)
         ready("role.add")
 
     def close_and_wait(matches):

@@ -2,18 +2,6 @@ import AppKit
 import ChiefPluginUI
 import SwiftUI
 
-typealias SettingsGroup = NativeSettingsGroup
-
-struct SettingsRow<Content: View>: View {
-    var label: String
-    var stacked = false
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        NativeSettingsRow(label: label, layout: stacked ? .stacked : .inline, content: content)
-    }
-}
-
 struct SettingsNotice<Content: View>: View {
     var error = false
     var text: String

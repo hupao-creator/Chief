@@ -622,14 +622,7 @@ private struct ThreadContractReader {
         return try text(key, maximum: maximum, nonblank: nonblank)
     }
     static func nonblank(_ value: JSONText, path: String) throws {
-        guard value.codeUnits.contains(where: { !isWhitespace($0) }) else { throw PluginContractError("\(path) must not be blank") }
-    }
-    // ECMAScript WhiteSpace and LineTerminator code units, matching String.trim().
-    static func isWhitespace(_ unit: UInt16) -> Bool {
-        switch unit {
-        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-        default: false
-        }
+        guard value.codeUnits.contains(where: { !JSONText.isECMAScriptWhitespace(UInt32($0)) }) else { throw PluginContractError("\(path) must not be blank") }
     }
     func identifier(_ key: JSONText) throws -> JSONText {
         let value = try rawText(key)

@@ -1,7 +1,6 @@
 import AppKit
 import ImageIO
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Square thumbnail for an image attachment in the composer strip. A pending
 /// attachment already carries a downsampled preview decoded at import time, so
@@ -145,7 +144,7 @@ struct NativeComposerImageChip: View {
             return
         }
         let image = await Task.detached(priority: .userInitiated) {
-            NativeComposerPreviewCache.decode(preview.data)
+            NativeRasterPreparation.decode(preview.data)
         }.value
         guard !Task.isCancelled, self.preview?.identity == preview.identity else { return }
         if let image { NativeComposerPreviewCache.store(image, for: preview.identity) }
@@ -188,12 +187,6 @@ enum NativeComposerPreviewCache {
     static func store(_ image: CGImage, for identity: Int) {
         images.setObject(image, forKey: NSNumber(value: identity))
     }
-
-    /// ImageIO decode. Callers run this off the main actor.
-    static func decode(_ data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }
 }
 
 /// ImageIO runs off the main actor and bounds decode memory to the displayed
@@ -204,12 +197,7 @@ enum NativeComposerThumbnailLoader {
         let url = URL(fileURLWithPath: path)
         return await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixelSize)
-            ]
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            return NativeRasterPreparation.thumbnail(from: source, maxPixelSize: maxPixelSize)
         }.value
     }
 }
@@ -223,7 +211,7 @@ enum NativeComposerPreviewGenerator {
     static func make(_ file: NativeComposerFile) async -> NativeComposerPreview? {
         await Task.detached(priority: .userInitiated) {
             guard let image = downsample(file, maxPixelSize: maxPixelSize) else { return nil }
-            return encodePNG(image)
+            return NativeRasterPreparation.pngData(image).map(NativeComposerPreview.init(data:))
         }.value
     }
 
@@ -235,19 +223,6 @@ enum NativeComposerPreviewGenerator {
         case .hostPath: return nil
         }
         guard let source else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixelSize)
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    }
-
-    static func encodePNG(_ image: CGImage) -> NativeComposerPreview? {
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination), data.length > 0 else { return nil }
-        return NativeComposerPreview(data: data as Data)
+        return NativeRasterPreparation.thumbnail(from: source, maxPixelSize: maxPixelSize)
     }
 }

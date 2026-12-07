@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -920,7 +919,7 @@ func normalizeTag(value string, limit int, empty bool) (string, error) {
 			return "", errors.New("tag name must not have an emoji prefix; supply emoji separately")
 		}
 	}
-	if (!empty && value == "") || len(utf16.Encode([]rune(value))) > limit {
+	if (!empty && value == "") || model.UTF16Length(value) > limit {
 		return "", errors.New("tag text outside permitted length")
 	}
 	return value, nil

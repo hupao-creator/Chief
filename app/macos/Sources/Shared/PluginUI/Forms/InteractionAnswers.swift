@@ -236,16 +236,6 @@ public struct InteractionAnswers: Hashable, Sendable {
     private func normalize(_ custom: JSONText, for question: InteractionQuestionSpec) -> JSONText {
         // Never normalize secret whitespace or repair unedited UTF-16 payloads.
         guard !question.secret, question.trimsCustomAnswer else { return custom }
-        return JSONText(codeUnits: Array(custom.codeUnits.drop(while: Self.isTrimWhitespace)
-            .reversed().drop(while: Self.isTrimWhitespace).reversed()))
-    }
-
-    private static func isTrimWhitespace(_ unit: UInt16) -> Bool {
-        // ECMAScript String.trim's WhiteSpace and LineTerminator code points.
-        switch unit {
-        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
-             0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-        default: false
-        }
+        return custom.trimmed()
     }
 }

@@ -60,7 +60,7 @@ public struct ClaudeSettingsPresentationData: Hashable, Sendable {
 }
 private func claudeIdentifier(_ value: JSONValue?) throws {
     try claudeText(value, max:512, nonempty:true)
-    guard case .string(let text)? = value, text == claudeTrimText(text), !text.codeUnits.contains(0) else { throw claudeInvalid("identifier") }
+    guard case .string(let text)? = value, text == text.trimmed(), !text.codeUnits.contains(0) else { throw claudeInvalid("identifier") }
 }
 private func claudeToolNames(_ value: JSONValue) throws {
     let tools = try claudeArray(value,max:128); guard Set(tools).count == tools.count else { throw claudeInvalid("tools") }; for tool in tools { try claudeIdentifier(tool) }
@@ -405,5 +405,5 @@ struct ClaudeSettingsResourceStatus: View {
     }
 }
 private func claudeValidModel(_ value:String,required:Bool) -> Bool {
-    (!required || !value.isEmpty && value.lowercased() != "default") && value.utf16.count <= 512 && JSONText(value) == claudeTrimText(JSONText(value)) && !value.contains("\0")
+    (!required || !value.isEmpty && value.lowercased() != "default") && value.utf16.count <= 512 && JSONText(value) == JSONText(value).trimmed() && !value.contains("\0")
 }

@@ -16,6 +16,7 @@ from run import (
     Desktop, DesktopLease, ROOT, Session, completed, performance_lease, save,
     sha256, source_identity, validate, wait_for,
 )
+from orchestration_settings import open_roles, role_controls as controls
 from peer import Peer
 from provider import declared_tools
 
@@ -192,23 +193,12 @@ def fixture_sources(session):
     return claude, pi_sessions, database
 
 
-def controls(state):
-    return {c["id"].removeprefix("orchestration."): c for c in state.get("settings", {}).get("controls", [])
-            if c["id"].startswith("orchestration.")}
-
-
 def operate(desktop, key, expected=True):
     state = desktop.stable(lambda s: key in controls(s) and not controls(s)[key]["pending"])
     control = controls(state)[key]
     assert control["enabled"] and (expected is True or control["value"] == expected), control
     return desktop.request({"name": "settings.control", "controlId": control["id"], "handle": control["handle"],
                             "operation": "activate", "value": None})
-
-
-def open_roles(desktop):
-    desktop.request({"name": "settings.open"})
-    desktop.stable(lambda s: s["page"] == "settings" and "orchestration" in s["settingsSections"])
-    desktop.request({"name": "settings.select", "section": "orchestration"})
 
 
 def launch_desktop(session, app):

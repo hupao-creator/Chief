@@ -8,16 +8,35 @@ import UniformTypeIdentifiers
 public actor NativeRasterPreparation {
     public static let shared = NativeRasterPreparation()
 
-    public func png(_ image: CGImage) throws -> Data {
-        try Task.checkCancellation()
+    static func decode(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    static func thumbnail(from source: CGImageSource, maxPixelSize: Int) -> CGImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixelSize)
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    static func pngData(_ image: CGImage) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
-            throw PluginContractError("截图失败")
+            return nil
         }
         CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination), data.length > 0 else { throw PluginContractError("截图失败") }
-        try Task.checkCancellation()
+        guard CGImageDestinationFinalize(destination), data.length > 0 else { return nil }
         return data as Data
+    }
+
+    public func png(_ image: CGImage) throws -> Data {
+        try Task.checkCancellation()
+        guard let data = Self.pngData(image) else { throw PluginContractError("截图失败") }
+        try Task.checkCancellation()
+        return data
     }
 
     func prepare(_ files: [NativeComposerFile]) throws -> [NativeComposerFile?] {
@@ -34,12 +53,9 @@ public actor NativeRasterPreparation {
                 // NSBitmapImageRep applies TIFF orientation before its PNG
                 // conversion. Apply that same transform at full pixel size;
                 // this is not a display thumbnail or a resolution reduction.
-                let options: [CFString: Any] = [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: max(image.width, image.height)
-                ]
-                guard let oriented = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+                guard let oriented = Self.thumbnail(from: source, maxPixelSize: max(image.width, image.height)) else {
+                    return nil
+                }
                 image = oriented
             }
             do { return NativeComposerFile(data: try png(image), name: "pasted-image.png", mimeType: "image/png") }
