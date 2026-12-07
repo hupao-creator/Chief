@@ -56,11 +56,11 @@
 
 | Harness | 原生边界 |
 | --- | --- |
-| Codex | 使用当前环境和已配置的可执行文件调用原生 app-server `thread/list` 与 `thread/turns/list`。查阅近期交互、编辑器和直接执行会话，包括归档。仅使用文本型 `userMessage`。识别 VS Code 的自动 IDE 上下文及手动选区包装，从最后一个请求标题后提取任务。纯文本保留。识别到元数据但无法确认请求边界，或原生用户消息有多个非空文本块时，省略该消息。用原生 originator 和来源筛除 Chief 和子代理。 [适配器](codex/native_history.go) |
-| Claude Code | 在有效 `CLAUDE_CONFIG_DIR` 的 `projects` 下读取主 JSONL；默认目录是 `~/.claude`。读取带匹配 session ID 的用户消息，检查 entrypoint、sidechain 和元消息标记。使用 Chief 保留的主会话 ID、逐轮原生 ID 和 fork 来源 ID 作排除。 [适配器](claude/native_history.go) |
-| Pi | 读取 `PI_CODING_AGENT_SESSION_DIR`，或当前目录的项目 `sessionDir` 与有效 agent 配置的 `sessionDir`。未配置的全局目录使用有效 agent 目录下的 `sessions`。从持久化叶子沿父节点读取用户消息，旧版线性文件按记录顺序读取。跳过 Chief 的私有原生会话目录。原生 `@file` 与 `/skill:` 展开中的正文和路径在截取前移除。存在残留或无法分隔的展开标记时省略该消息。 [适配器](pi/native_history.go) |
-| OpenCode | 使用有效 `OPENCODE_DB` 或原生 XDG 数据路径，只读打开 SQLite。在新表读取根会话的 `user` 消息，在旧表按消息读取普通文本 part。识别原生用户消息上的 Chief 执行元数据。 [适配器](opencode/native_history.go) |
-| Antigravity | 通过 ACP `session/list` 与 `session/load` 观察主会话的 `user_message_chunk`。仅收集匹配被加载 session ID 的文本，不发送 prompt。 [适配器](agy/native_history.go) |
+| Codex | 使用当前环境和已配置的可执行文件调用原生 app-server `thread/list` 与 `thread/turns/list`。查阅近期交互、编辑器和直接执行会话，包括归档。仅使用文本型 `userMessage`。识别 VS Code 的自动 IDE 上下文及手动选区包装，从最后一个请求标题后提取任务。纯文本保留。识别到元数据但无法确认请求边界，或原生用户消息有多个非空文本块时，省略该消息。用原生 originator 和来源筛除 Chief 和子代理。有代理回复的轮次按 turn ID 匹配原生 rollout 末尾 8 MiB 中的 `turn_context` 模型与时间。 [适配器](codex/native_history.go) |
+| Claude Code | 在有效 `CLAUDE_CONFIG_DIR` 的 `projects` 下读取主 JSONL；默认目录是 `~/.claude`。读取带匹配 session ID 的用户消息，检查 entrypoint、sidechain 和元消息标记。使用 Chief 保留的主会话 ID、逐轮原生 ID 和 fork 来源 ID 作排除。使用经 UUID 关联的主线助手回复中的模型与时间，允许中间经过原生 attachment 记录。 [适配器](claude/native_history.go) |
+| Pi | 读取 `PI_CODING_AGENT_SESSION_DIR`，或当前目录的项目 `sessionDir` 与有效 agent 配置的 `sessionDir`。未配置的全局目录使用有效 agent 目录下的 `sessions`。从持久化叶子沿父节点读取用户消息，旧版线性文件按记录顺序读取。跳过 Chief 的私有原生会话目录。原生 `@file` 与 `/skill:` 展开中的正文和路径在截取前移除。存在残留或无法分隔的展开标记时省略该消息。模型与提供方取自同一分支该请求后的助手回复，按原生消息时间确认使用。 [适配器](pi/native_history.go) |
+| OpenCode | 使用有效 `OPENCODE_DB` 或原生 XDG 数据路径，只读打开 SQLite。在新表读取根会话的 `user` 消息，在旧表按消息读取普通文本 part。识别原生用户消息上的 Chief 执行元数据。新表按消息序列、旧表按用户消息的父子关系关联助手回复中的提供方、模型和时间。 [适配器](opencode/native_history.go) |
+| Antigravity | 通过 ACP `session/list` 与 `session/load` 观察主会话的 `user_message_chunk`。仅收集匹配被加载 session ID 的文本，不发送 prompt。ACP 历史节选用于识别职责，不参与模型分配。 [适配器](agy/native_history.go) |
 
 JSONL 只遍历根和一层项目目录，检查至多 8,192 项，文件上限为 8 MiB。各来源限量考虑近期候选会话，无安装日期截断。当前配置之外的一次性 CLI 目录、未知原生格式和超出预算的历史不在采样范围。 [Runtime 契约](../../core/runtime/README.md#team-recommendations-from-native-history)
 

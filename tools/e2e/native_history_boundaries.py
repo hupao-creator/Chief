@@ -58,15 +58,15 @@ def make_capture(session):
         assert not declared_tools(req)
         requests.append(payload)
         session.peer.request_count += 1
+        cited = next((row for row in payload["evidence"] if row["harness"] == "codex"), payload["evidence"][0])
         return session.peer.response_events(json.dumps({"roles": [{"name": "Reviewer",
-            "whenToUse": "Review proposed changes", "target": payload["targets"][0]["id"],
-            "evidence": [payload["evidence"][0]["id"]]}]}), None)
+            "whenToUse": "Review proposed changes", "target": payload["targets"][0]["id"], "evidence": [cited["id"]]}]}), None)
 
     session.peer.respond = respond
     return requests
 
 
-def call(session, captures):
+def call(session, captures, extra_targets=()):
     state = session.runtime.state()["settings"]
     opts = state["moku"]["executionHarnesses"]["codex"]["threadSettings"]
     session.runtime.invoke("harness:settings-presentation", [{"scope": "global", "harnessId": "codex"}])
@@ -74,6 +74,9 @@ def call(session, captures):
     assert any(row["model"] == opts["model"] for row in routes), (opts, routes)
     args = {"language": "en", "targets": [{"harnessId": "codex",
             "options": {k: opts[k] for k in ("model", "thinking", "serviceTier")}}]}
+    if extra_targets:
+        args["targets"].extend(extra_targets)
+        args["targetHarnessIds"] = sorted({row["harnessId"] for row in args["targets"]})
     start = len(captures)
     reply = session.runtime.invoke("role:recommend-team", [args])
     assert reply["status"] != "noTargets", (reply, args, routes)
@@ -178,6 +181,15 @@ def native(session, info, captures, stack):
         GOOGLE_GEMINI_BASE_URL=gateway.url, OPENCODE_DISABLE_AUTOUPDATE="true", OPENCODE_DISABLE_MODELS_FETCH="true")
     for name in ("pi", "opencode"):
         env, _ = stack.enter_context(model.model_peer(session.root / (name + "-model"), name))
+        if name == "pi":
+            config_path = Path(env["PI_CODING_AGENT_DIR"]) / "models.json"
+            config = json.loads(config_path.read_text())
+            config["providers"]["unused-fixture"] = config["providers"]["voice-fixture"]
+            config_path.write_text(json.dumps(config))
+        else:
+            config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+            config["provider"]["unused-fixture"] = config["provider"]["voice-fixture"]
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
         session.env.update(env)
     seed_codex(session)
     run_cli(session, info, ["claude", "-p", "--tools", "", "--model", "claude-sonnet-4-6", "DIRECT-CLAUDE: Review a brief."])
@@ -219,17 +231,76 @@ def native(session, info, captures, stack):
     info["before"] = {"roleCount": len(s["settings"]["moku"].get("taskRoles", [])),
                       "ordinaryThreads": sum(not t.get("moku") for t in s["threads"]),
                       "hasChiefTurns": any(t.get("transcript") or t.get("observation", {}).get("latestExecution") for t in s["threads"])}
-    info["freshChief"] = call(session, captures)
+    extra = [{"harnessId": "claude", "options": {"model": "claude-sonnet-4-6", "thinking": {"mode": "effort", "effort": "medium"}}}]
+    for harness in ("pi", "opencode"):
+        for provider in ("voice-fixture", "unused-fixture"):
+            options = {"provider": provider, "model": "voice-replay", "thinking": {"mode": "fixed"}}
+            if harness == "pi":
+                options["thinkingLevel"] = "off"
+            extra.append({"harnessId": harness, "options": options})
+    for harness in ("claude", "pi", "opencode"):
+        session.runtime.invoke("harness:settings-presentation", [{"scope": "global", "harnessId": harness}])
+    catalog = session.runtime.invoke("harness:dispatch-options", [])
+    info["publishedSelectors"] = {h: [(m.get("provider"), m["model"]) for m in catalog.get(h, [])] for h in ("claude", "pi", "opencode")}
+    info["freshChief"] = call(session, captures, extra)
     result = info["freshChief"]
     assert info["before"] == {"roleCount": 0, "ordinaryThreads": 0, "hasChiefTurns": False}, info["before"]
     assert result["response"]["status"] == "ready" and result["completionCount"] == 1, result
     evidence = result["requests"][0]["evidence"]
     assert {row["harness"] for row in evidence} == {"codex", "claude", "pi", "opencode", "agy"}, evidence
+    targets = {t["id"]: (t["harness"], t["model"].get("provider"), t["model"]["model"]) for t in result["requests"][0]["targets"]}
+    expected = {("codex", None, session.peer.model), ("pi", "voice-fixture", "voice-replay"),
+                ("opencode", "voice-fixture", "voice-replay"), ("claude", None, "claude-sonnet-4-6")}
+    assert set(targets.values()) == expected, targets
+    assert result["response"]["roles"][0]["harnessId"] == "codex", result["response"]
+    assert all(("unused-fixture", "voice-replay") in info["publishedSelectors"][h] for h in ("pi", "opencode"))
+    assert all(targets[row["target"]][0] == row["harness"] for row in evidence if "target" in row)
+    assert {row["harness"] for row in evidence if "target" in row} == {t[0] for t in expected}, evidence
     prefix = pi_task.split("界", 1)[0]
     bounded = prefix + "界" * ((700 - len(prefix.encode())) // len("界".encode()))
     assert {row["task"] for row in evidence if row["harness"] == "pi"} == {
         bounded, "DIRECT-PI-SKILL: Compare drafts."}, evidence
     assert {row["task"] for row in evidence if row["harness"] == "claude"} == {"DIRECT-CLAUDE: Review a brief."}, evidence
+
+    legacy_model_formats(session, info, captures, extra)
+
+
+def legacy_model_formats(session, info, captures, extra):
+    # Older native stores are still read on existing installations. Give
+    # the previously unused provider one real parent/reply pair in each.
+    session.stop(session.process, "runtime")
+    database = session.root / "legacy-opencode.db"
+    session.env["OPENCODE_DB"] = str(database)
+    now = int(time.time() * 1000)
+    old = now - 90 * 86400 * 1000
+    with sqlite3.connect(database) as db:
+        db.executescript("""
+            CREATE TABLE session(id TEXT, parent_id TEXT, time_updated INTEGER);
+            CREATE TABLE message(id TEXT, session_id TEXT, time_created INTEGER, data TEXT);
+            CREATE TABLE part(id TEXT, session_id TEXT, message_id TEXT, data TEXT);
+        """)
+        db.execute("INSERT INTO session VALUES('root',NULL,?)", (now,))
+        for uid, provider, stamp in [("recent", "unused-fixture", now), ("old", "voice-fixture", old)]:
+            db.execute("INSERT INTO message VALUES(?,'root',?,?)", (uid, stamp, json.dumps({"role": "user"})))
+            db.execute("INSERT INTO part VALUES(?,'root',?,?)", (uid, uid, json.dumps({"type": "text", "text": "LEGACY-OC-" + uid})))
+            reply = {"role": "assistant", "parentID": uid, "providerID": provider, "modelID": "voice-replay", "time": {"created": stamp}}
+            db.execute("INSERT INTO message VALUES(?,'root',?,?)", (uid+"-reply", now, json.dumps(reply)))
+        reply.update(parentID="unrelated", providerID="voice-fixture", time={"created": now})
+        db.execute("INSERT INTO message VALUES('unlinked','root',?,?)", (now, json.dumps(reply)))
+    pi_file = Path(session.env["PI_CODING_AGENT_DIR"]) / "sessions/older-linear.jsonl"
+    pi_file.write_text("\n".join(map(json.dumps, [
+        {"type": "session", "id": str(uuid.uuid4())},
+        {"type": "message", "message": {"role": "user", "content": "LEGACY-PI: Review this summary."}},
+        {"type": "message", "message": {"role": "assistant", "model": "voice-replay", "provider": "unused-fixture", "timestamp": now}},
+    ])) + "\n")
+    session.start()
+    observed = info["legacyModels"] = call(session, captures, extra)
+    payload, = observed["requests"]
+    choices = {row["id"]: (row["harness"], row["model"].get("provider")) for row in payload["targets"]}
+    evidence = {row["task"]: choices.get(row.get("target")) for row in payload["evidence"]}
+    assert evidence["LEGACY-OC-recent"] == ("opencode", "unused-fixture") and evidence["LEGACY-OC-old"] is None, evidence
+    assert ("opencode", "voice-fixture") not in choices.values(), choices
+    assert evidence["LEGACY-PI: Review this summary."] == ("pi", "unused-fixture"), evidence
 
 
 def legacy(session, info, captures):
@@ -294,8 +365,12 @@ def legacy(session, info, captures):
     (native / (external + ".jsonl")).write_text(json.dumps(
         {"type": "user", "sessionId": external, "userType": "external",
          "message": {"role": "user", "content": "UNOWNED-CLAUDE: Summarize an external brief."}}) + "\n")
+    info["unattributed"] = call(session, captures)
+    assert info["unattributed"]["response"]["status"] == "noRecentModels" and info["unattributed"]["completionCount"] == 0
+    seed_codex(session)
     info["unownedControl"] = call(session, captures)
-    assert tasks(info["unownedControl"]) == {"UNOWNED-CLAUDE: Summarize an external brief."}, info["unownedControl"]
+    assert tasks(info["unownedControl"]) == {"UNOWNED-CLAUDE: Summarize an external brief.",
+        "CODEX-EXTERNAL: BENCH ITEM 01: Compare migration plans."}, info["unownedControl"]
 
 
 def ide(session, info, captures, extension, formatter):
@@ -466,6 +541,12 @@ def main():
                 elif args.case == "native":
                     raise RuntimeError(f"native replay requires {name}")
             session.env["PATH"] = str(wrapper) + ":" + session.env["PATH"]
+            # The Runtime's login-shell probe must see the same CLI wrappers
+            # and Node interpreter as the direct native writes.
+            shell = session.root / "fixture-shell"
+            shell.write_text('#!/bin/sh\nif [ "$1" = "-ilc" ]; then exec /usr/bin/env -0; fi\nexec /bin/sh "$@"\n')
+            shell.chmod(0o700)
+            session.env["SHELL"] = str(shell)
             captures = make_capture(session)
             if args.case == "native":
                 native(session, info, captures, stack)

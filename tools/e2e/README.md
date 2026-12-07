@@ -141,7 +141,10 @@ The replay starts with an empty disposable Chief profile. It seeds direct
 sessions through the installed Codex CLI and supplies Claude Code and Pi JSONL
 files, both OpenCode SQLite schemas, and a deterministic Antigravity ACP peer.
 The loopback model sees only the approved user excerpts and published target
-selectors; canaries identify Chief-origin, nested, abandoned-branch, metadata,
+selectors. The chosen Codex model is 41st in the published catalog. Forty
+unused entries include the configured ordinary model. With the native file
+still current, old, future, unknown and unpublished model observations must
+produce `noRecentModels` without a completion. Canaries identify Chief-origin, nested, abandoned-branch, metadata,
 assistant and tool rows. The mounted Settings flow checks pending and cancel,
 rejection of invented evidence or targets, retry with a failed source, selective
 batch add and revisioned save. Both processes cold-start against the saved
@@ -173,12 +176,16 @@ done
 The native case writes direct history with the five external engines in isolated
 homes and checks the structured request received by the loopback model. Pi's
 multi-file and skill expansion bodies and paths must stay out of the request.
-The accepted user task is clipped after extraction, and an attachment with an
+The native replay checks model attribution for Codex, Claude, Pi and OpenCode,
+including an unused provider that publishes the same model ID. Legacy Pi and
+OpenCode fixtures check dated replies and exact provider identity. Antigravity
+contributes the task text. The accepted user task is clipped after extraction, and an attachment with an
 ambiguous closing marker must contribute no evidence. The legacy case seeds a
 stopped Chief profile with a Claude v2 primary and older per-turn binding.
 Native logs omit entrypoint markers. It requires zero completion calls before
-clear, after clear and after restart, then checks that an unowned Claude task
-is still accepted. The IDE case drives the VS Code wrapper through the actual
+clear, after clear and after restart. An unowned Claude task without model
+metadata yields `noRecentModels` on its own and reaches the model when another
+eligible source provides a recent target. The IDE case drives the VS Code wrapper through the actual
 Codex app-server, checks the raw saved user item and verifies receipt of the
 request alone. The matrix covers plain text, automatic IDE context, manual
 file selection with automatic context off, and both context sources together.

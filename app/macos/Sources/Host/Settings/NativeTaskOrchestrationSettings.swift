@@ -32,13 +32,8 @@ struct NativeTaskOrchestrationSettings: View {
         available.flatMap { harness in
             let id = harness.descriptor.id.string
             guard targetIDs.contains(id) else { return [JSONValue]() }
-            var models = catalog[JSONText(id)] ?? []
-            let configured = TaskDispatchModel(model.draft.value["harnesses"]?[id]?["threadSettings"])
-            if let index = models.firstIndex(where: { $0.id == configured && $0.startingOptions != nil }) {
-                let preferred = models.remove(at: index)
-                models.insert(preferred, at: 0)
-            }
-            return models.compactMap(\.startingOptions).prefix(4).map {
+            let models = catalog[JSONText(id)] ?? []
+            return models.compactMap(\.startingOptions).map {
                 .object(["harnessId": .text(id), "options": $0])
             }
         }
@@ -257,6 +252,7 @@ struct NativeTaskOrchestrationSettings: View {
     private func teamStatus(_ status: String?) -> String {
         switch status {
         case "noTargets": locale.text("请在首席智能体页底栏启用至少一个有可用模型的 Harness。", "Enable at least one harness with an available model in the bottom row on Chief Agent.")
+        case "noRecentModels": locale.text("最近 30 天的历史中没有找到能用于派发的模型。你可以启用最近用过的智能体后重试，或关闭预览并手动添加角色。", "No available model matched your last 30 days of agent history. Enable an agent you used recently and retry, or dismiss this preview and use Add Role.")
         case "noSuggestions": locale.text("示例不足以建议可复用的任务角色。", "These examples did not support reusable task roles.")
         default: locale.text("没有找到符合条件的外部会话任务。", "No eligible tasks were found in external sessions.")
         }

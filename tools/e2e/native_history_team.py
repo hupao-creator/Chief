@@ -2,6 +2,7 @@
 """Replay the mounted history-to-team flow with isolated native sources."""
 import argparse
 from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 import json
 import re
 from pathlib import Path
@@ -17,6 +18,23 @@ from run import (
 )
 from peer import Peer
 from provider import declared_tools
+
+
+RECENT_MODEL = "zz-team-recent"
+UNUSED_MODEL = "catalog-01"
+
+
+def model_catalog(session):
+    # Model discovery, history reads and dispatch still run through the native
+    # CLI. Keep the used model after 40 selectable but unused catalog entries.
+    raw = subprocess.check_output(["codex", "debug", "models", "--bundled"], cwd=session.root, env=session.env)
+    template = next(m for m in json.loads(raw)["models"] if m["visibility"] == "list" and m["supported_in_api"])
+    ids = [RECENT_MODEL] + [f"catalog-{i:02}" for i in range(1, 41)]
+    catalog = session.root / "history-catalog.json"
+    catalog.write_text(json.dumps({"models": [{**template, "slug": name, "display_name": name,
+                                "priority": index + 1} for index, name in enumerate(ids)]}))
+    config = session.root / "native/config.toml"
+    config.write_text(f'model = "{RECENT_MODEL}"\nmodel_catalog_json = {json.dumps(str(catalog))}\n' + config.read_text())
 
 
 class TeamPeer(Peer):
@@ -43,14 +61,18 @@ class TeamPeer(Peer):
         assert len(inputs) == 1, f"could not identify team evidence in {len(texts)} user text blocks"
         payload = json.loads(inputs[0])
         assert set(payload) == {"language", "evidence", "targets"}, payload
-        assert all(set(row) == {"id", "harness", "task"} for row in payload["evidence"]), payload
+        assert all(set(row) in ({"id", "harness", "task"}, {"id", "harness", "task", "target"})
+                   for row in payload["evidence"]), payload
         assert all(set(row) == {"id", "harness", "model"} for row in payload["targets"]), payload
         assert request["model"] == self.model, request["model"]
         self.teams.append(payload)
         self.request_count += 1
         self.request_context.hold = not self.release.is_set()
         first = payload["targets"][0]
+        assert [(t["harness"], t["model"]) for t in payload["targets"]] == [("codex", {"model": RECENT_MODEL})], payload
         assert first["model"]["model"] == self.model, first
+        assert all((row.get("target") == first["id"]) if row["harness"] == "codex" else "target" not in row
+                   for row in payload["evidence"]), payload
         target = first["id"]
         ids = {row["harness"]: row["id"] for row in payload["evidence"]}
         roles = [{"name": "Release Reviewer", "whenToUse": "Review a release for regressions",
@@ -285,6 +307,7 @@ def main():
             for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
                 session.env[key] = session.peer.url
             external = fixture_sources(session)
+            model_catalog(session)
             seed_codex(session)
             session.start()
             session.configure()
@@ -292,6 +315,7 @@ def main():
             state = runtime.state()
             for harness in ("claude", "pi", "opencode"):
                 state["settings"]["pluginEnabled"]["harness:" + harness] = True
+            state["settings"]["harnesses"]["codex"]["threadSettings"]["model"] = UNUSED_MODEL
             saved = runtime.invoke("app:update-settings", [
                 {"settings": state["settings"], "expectedSettingsRevision": state["settingsRevision"]}])
             assert saved["status"] == "saved", saved
@@ -302,6 +326,11 @@ def main():
                        if key in ("model", "thinking", "serviceTier")}
             request = {"language": "en", "targets": [{"harnessId": "codex", "options": options}]}
             assert runtime.invoke("role:recommend-team", [{**request, "targetHarnessIds": []}]) == {"status": "noTargets"}
+            runtime.invoke("harness:settings-presentation", [{"scope": "global", "harnessId": "codex"}])
+            invalid = {**request, "targets": [{"harnessId": "codex", "options": {"model": RECENT_MODEL}}]}
+            assert runtime.invoke("role:recommend-team", [invalid]) == {"status": "noTargets"}
+            choices = [row["model"] for row in runtime.invoke("harness:dispatch-options", [])["codex"]]
+            assert UNUSED_MODEL in choices and choices.index(RECENT_MODEL) >= 32, choices
             desktop = launch_desktop(session, app)
             roles = review(desktop, session)
             tasks = {row["task"].split(":")[0] for row in session.peer.teams[0]["evidence"]}
@@ -351,6 +380,39 @@ def main():
             for key in ("model", "thinking", "serviceTier"):
                 assert dispatched["settings"][key] == role["options"][key], (key, dispatched["settings"])
 
+            # The newest native session and its file stay current while the
+            # model observation on its actual turn changes. No usable route
+            # means no completion, including when the user retries.
+            rollout, = [p for p in (session.root / "native/sessions").rglob("*.jsonl")
+                        if json.loads(p.open().readline())["payload"].get("originator") == "codex_cli_rs"]
+            original = rollout.read_bytes()
+            rows = [json.loads(line) for line in original.splitlines()]
+            contexts = [r for r in rows if r["type"] == "turn_context"]
+            assert contexts and all(r["payload"]["model"] == RECENT_MODEL for r in contexts)
+            no_match = {}
+            before = len(session.peer.teams)
+            now = datetime.now(timezone.utc)
+            try:
+                for case, at, model in [("old", now-timedelta(days=90), RECENT_MODEL),
+                                        ("future", now+timedelta(days=1), RECENT_MODEL),
+                                        ("unpublished", now, "retired-model"), ("unknown", now, "")]:
+                    for row in contexts:
+                        row["timestamp"] = at.isoformat()
+                        row["payload"]["model"] = model
+                    jsonl(rollout, rows)
+                    no_match[case] = runtime.invoke("role:recommend-team", [request])
+                    assert no_match[case]["status"] == "noRecentModels" and len(session.peer.teams) == before, no_match
+                    if case == "old":
+                        open_roles(desktop)
+                        operate(desktop, "role.team.build")
+                        preview = desktop.stable(lambda s: "role.team.retry" in controls(s))
+                        assert "role.team.add" not in controls(preview) and len(session.peer.teams) == before
+                        operate(desktop, "role.team.dismiss")
+                        desktop.request({"name": "settings.close"})
+                        desktop.stable(lambda s: s["page"] == "overview")
+            finally:
+                rollout.write_bytes(original)
+
             # Switch only fixture inputs. Chief's persisted tasks remain in the
             # same profile and the seeded Chief-origin native rollout stays.
             (session.root / "agy-unavailable").unlink()
@@ -364,7 +426,7 @@ def main():
             before = len(session.peer.teams)
             reverse = runtime.invoke("role:recommend-team", [request])
             assert reverse["status"] == "noHistory" and len(session.peer.teams) == before, reverse
-            save(output / "team-evidence.json", {"requests": session.peer.teams, "rolesAfterColdStart": roles, "rolesAfterAppend": final_roles,
+            save(output / "team-evidence.json", {"catalog": choices, "noRecentModels": no_match, "requests": session.peer.teams, "rolesAfterColdStart": roles, "rolesAfterAppend": final_roles,
                  "dispatch": {"receipt": receipt, "settings": dispatched["settings"]}, "chiefOnly": reverse})
         finally:
             if desktop:

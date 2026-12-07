@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
 const (
@@ -17,8 +20,20 @@ const (
 // Session identities are local exclusion keys and never accompany task text
 // to the completion provider.
 type NativeTaskHistory interface {
-	SampleNativeTasks(context.Context, NativeHistoryRequest) ([]string, error)
+	SampleNativeTasks(context.Context, NativeHistoryRequest) ([]NativeTask, error)
 	NativeHistoryIdentities(json.RawMessage) []string
+}
+
+// A task can inform a responsibility even if its native history does not
+// identify the model that handled it. Model use is local routing evidence.
+type NativeTask struct {
+	Text string
+	NativeModelUse
+}
+
+type NativeModelUse struct {
+	Model  model.DispatchModel
+	UsedAt time.Time
 }
 
 type NativeHistoryRequest struct {

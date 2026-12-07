@@ -121,7 +121,7 @@ func ValidateCommandArguments(channel string, args []json.RawMessage) (failure e
 			}
 		} else {
 			targets, ok := o["targets"].([]any)
-			if !ok || len(targets) > 32 {
+			if !ok {
 				return errors.New("invalid team targets")
 			}
 			for _, target := range targets {

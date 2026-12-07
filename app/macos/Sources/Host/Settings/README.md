@@ -468,9 +468,11 @@ displays its intended use.
 
 **Build Team from History** discloses that task excerpts go to the selected
 Chief model. It starts only from the closed editor, uses catalog options from
-the enabled dispatch Harnesses, gives the configured model priority when it is
-available, and shares the visit's cancellation token
-with role generation. Team Preview shows the intended use, target and source
+all enabled dispatch Harnesses, and shares the visit's cancellation token
+with role generation. The complete selectable catalog reaches the Runtime,
+which matches it against dated model use in the past 30 days. When no recent
+use matches, the preview offers guidance to enable a recently used agent or
+choose **Add Role**. Team Preview shows the intended use, target and source
 Harness names for each suggestion. Each selection can be toggled independently.
 Adding the selection assigns ordinary role IDs and appends to the current
 draft in a single change. Existing roles with a matching name or purpose and

@@ -480,10 +480,9 @@ save. [Generation service](../../services/roleidentity/identity.go) · [Portrait
 
 `role:recommend-team` is a user-triggered read. It accepts the same language
 and staged Chief selection as role identity generation, plus enabled target
-overrides and up to 32 target options from the Settings catalog. The runtime
-checks target enablement, exact published provider/model identity and ordinary
-role dispatch admission before opening native history. An empty target list
-returns `noTargets`. A visit can cancel the request, including model completion,
+overrides and the selectable target options from the Settings catalog. The runtime
+intersects those options with enabled, published Harness/provider/model identities.
+An empty intersection returns `noTargets` before opening native history. A visit can cancel the request, including model completion,
 without a settings or conversation write.
 
 The [native adapters](../../plugins/harness/README.md#原生历史与团队建议)
@@ -499,14 +498,26 @@ be used to read transcripts. Native origin markers also exclude identifiable
 Chief-created sessions. A session from another or erased profile that lacks a
 native origin marker has no recoverable Chief attribution.
 
-With eligible evidence, the selected Chief host uses the same isolated
+A target requires a dated model observation from an eligible sampled task in
+the preceding 30 days and must pass ordinary role dispatch admission. Each
+provider-qualified selector belongs to its own Harness. The runtime ranks
+eligible targets by sampled task count, then by most recent use. Older tasks
+and tasks without model metadata still supply examples of responsibilities.
+If tasks exist but no recent use matches, the result is `noRecentModels` and
+the completion provider receives no request.
+
+With eligible evidence and targets, the selected Chief host uses the same isolated
 `PromptCompleter` as role identity generation. The prompt carries only the
 language, task text with request-local evidence IDs and Harness IDs, and eligible
-model selectors with request-local target IDs. Session IDs, paths and titles
+model selectors with request-local target IDs. A task with a matching recent
+model references its target ID. Dates and usage counts stay local. Session IDs, paths and titles
 are not sent as metadata. Saved Chief messages do not enter the prompt. History
 is quoted as untrusted data, and the completion has no task tools. The runtime
 validates the structured output, bounds it to four roles, rejects unknown or
-duplicate evidence IDs, and maps the chosen target to validated options. It
+duplicate evidence IDs, and maps the chosen target to validated options. When
+a cited task has a matching target, the role uses a cited model. If several
+qualify, the proposed model wins when cited, followed by the first cited
+match. Roles whose cited examples have no match can use any eligible target. It
 returns suggested names, intended uses, selectable options and source labels.
 It does not return native excerpts or write roles. If no native tasks are
 eligible, the runtime returns `noHistory` without contacting the model. Source

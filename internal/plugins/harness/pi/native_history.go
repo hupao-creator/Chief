@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
+	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/nativehistory"
 )
@@ -22,7 +24,7 @@ func (*Adapter) NativeHistoryIdentities(state json.RawMessage) []string {
 	return []string{binding.File}
 }
 
-func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {
+func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]plugin.NativeTask, error) {
 	env, err := inheritedEnvironment(ctx, a.host)
 	if err != nil {
 		return nil, err
@@ -53,7 +55,7 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 			roots = append([]string{path}, roots...)
 		}
 	}
-	var tasks []string
+	var tasks []plugin.NativeTask
 	var partial error
 	privateRoot, _ := filepath.EvalSymlinks(a.host.HarnessDataRoot)
 	seen := map[string]bool{}
@@ -124,20 +126,27 @@ func historySessionDir(path string) (string, error) {
 	return settings.SessionDir, err
 }
 
-func piHistoryBranch(ctx context.Context, path string) (string, []string, error) {
-	type entry struct{ parent, text string }
+func piHistoryBranch(ctx context.Context, path string) (string, []plugin.NativeTask, error) {
+	type entry struct {
+		parent, text string
+		user         bool
+		reply        plugin.NativeModelUse
+	}
 	entries := map[string]entry{}
 	session, leaf := "", ""
 	version := 0
-	var legacy []string
+	var legacy []plugin.NativeTask
+	legacyRequest := false
 	valid := true
 	err := nativehistory.ReadJSONL(ctx, path, func(line []byte) {
 		var row struct {
 			Type, ID, ParentID, ParentSession string
 			Version                           int
+			Timestamp                         json.RawMessage
 			Message                           struct {
-				Role    string
-				Content json.RawMessage
+				Role, Model, Provider, StopReason string
+				Timestamp                         json.RawMessage
+				Content                           json.RawMessage
 			}
 		}
 		if json.Unmarshal(line, &row) != nil {
@@ -152,18 +161,37 @@ func piHistoryBranch(ctx context.Context, path string) (string, []string, error)
 			}
 			return
 		}
-		var text string
-		if row.Type == "message" && row.Message.Role == "user" {
-			text = piHistoryText(row.Message.Content)
-		}
-		// Pi's first format is linear. Newer files identify the current
-		// branch by the parent chain of their last persisted entry.
-		if version < 2 {
-			if text != "" {
-				legacy = append(legacy, text)
-				if len(legacy) > plugin.NativeHistoryTasksPerSession {
-					legacy = legacy[1:]
+		item := entry{parent: row.ParentID}
+		if row.Type == "message" {
+			item.user = row.Message.Role == "user"
+			if item.user {
+				item.text = piHistoryText(row.Message.Content)
+			} else if row.Message.Role == "assistant" && row.Message.Provider != "" && row.Message.Model != "" &&
+				row.Message.StopReason != "error" && row.Message.StopReason != "aborted" {
+				var at time.Time
+				var ms int64
+				if json.Unmarshal(row.Message.Timestamp, &ms) == nil && ms > 0 {
+					at = time.UnixMilli(ms)
+				} else {
+					_ = json.Unmarshal(row.Timestamp, &at)
 				}
+				item.reply = plugin.NativeModelUse{Model: model.DispatchModel{Provider: row.Message.Provider, Model: row.Message.Model}, UsedAt: at}
+			}
+		}
+		// Linear files have no parent IDs. Each user entry, including a
+		// filtered expansion, starts a new attribution boundary.
+		if version < 2 {
+			if item.user {
+				legacyRequest = item.text != ""
+				if legacyRequest {
+					legacy = append(legacy, plugin.NativeTask{Text: item.text})
+					if len(legacy) > plugin.NativeHistoryTasksPerSession {
+						legacy = legacy[1:]
+					}
+				}
+			} else if legacyRequest && !item.reply.UsedAt.IsZero() {
+				legacy[len(legacy)-1].NativeModelUse = item.reply
+				legacyRequest = false
 			}
 			return
 		}
@@ -174,7 +202,7 @@ func piHistoryBranch(ctx context.Context, path string) (string, []string, error)
 			valid = false
 			return
 		}
-		entries[row.ID] = entry{row.ParentID, text}
+		entries[row.ID] = item
 		leaf = row.ID
 	})
 	if err != nil || !valid {
@@ -183,7 +211,8 @@ func piHistoryBranch(ctx context.Context, path string) (string, []string, error)
 	if version < 2 {
 		return session, legacy, nil
 	}
-	var tasks []string
+	var tasks []plugin.NativeTask
+	var reply plugin.NativeModelUse
 	// Follow parents from the last native entry. An absent parent or cycle
 	// makes the current branch ambiguous and the file ineligible.
 	for steps := 0; leaf != ""; steps++ {
@@ -191,8 +220,13 @@ func piHistoryBranch(ctx context.Context, path string) (string, []string, error)
 		if !ok || steps >= len(entries) {
 			return "", nil, nil
 		}
-		if row.text != "" && len(tasks) < plugin.NativeHistoryTasksPerSession {
-			tasks = append(tasks, row.text)
+		if row.user {
+			if row.text != "" && len(tasks) < plugin.NativeHistoryTasksPerSession {
+				tasks = append(tasks, plugin.NativeTask{Text: row.text, NativeModelUse: reply})
+			}
+			reply = plugin.NativeModelUse{}
+		} else if !row.reply.UsedAt.IsZero() {
+			reply = row.reply
 		}
 		leaf = row.parent
 	}

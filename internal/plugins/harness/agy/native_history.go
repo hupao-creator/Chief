@@ -18,8 +18,8 @@ func (*Adapter) NativeHistoryIdentities(state json.RawMessage) []string {
 	return []string{binding.ID}
 }
 
-func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {
-	var tasks []string
+func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]plugin.NativeTask, error) {
+	var tasks []plugin.NativeTask
 	var partial error
 	err := a.probe(ctx, req.Cwd, func(c *client, info initialization) error {
 		if !info.Caps.Load {
@@ -63,14 +63,14 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 	return tasks, err
 }
 
-func (c *client) historyTasks(id, cwd string) ([]string, error) {
-	var recent []string
+func (c *client) historyTasks(id, cwd string) ([]plugin.NativeTask, error) {
+	var recent []plugin.NativeTask
 	var message strings.Builder
 	inMessage := false
 	messageID := ""
 	flush := func() {
 		if text := plugin.NativeTaskExcerpt(message.String()); text != "" {
-			recent = append(recent, text)
+			recent = append(recent, plugin.NativeTask{Text: text})
 			if len(recent) > plugin.NativeHistoryTasksPerSession {
 				recent = recent[1:]
 			}

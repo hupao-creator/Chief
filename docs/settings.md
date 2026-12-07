@@ -45,14 +45,14 @@ Ask Chief, “Use my code review role to check my latest change and list finding
 
 ## Build a team from past sessions
 
-If you used Codex, Claude Code, Pi, OpenCode, or Antigravity directly, Chief can use a small sample of your past tasks to suggest roles. That includes sessions from before you installed Chief. Chief uses the history it can find in your agents' current setups.
+If you used Codex, Claude Code, Pi, OpenCode, or Antigravity directly, Chief can use a small sample of your past tasks to suggest roles. That includes sessions from before you installed Chief. Chief looks for models you used on those tasks in the last 30 days. It can assign a model if the same agent and provider still offer it for tasks. Older tasks and tasks with no recorded model can still help Chief identify responsibilities. Antigravity contributes task examples only.
 
-1. On **Chief Agent**, enable an agent in the bottom row that can take tasks.
+1. In the bottom row on **Chief Agent**, enable an agent you've used recently.
 2. Open **Settings → Task Orchestration**. Below the roster, click **Build Team from History** to the right of **Add Role**. Chief sends short excerpts of your task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
 3. In **Team Preview**, review each role's responsibilities, assigned agent and model, and the agents whose history it drew from. Clear any role you want to skip, then click **Add Selected Roles**. Any roles you already have stay in the roster.
 4. Close Settings to save. You can reopen **Task Orchestration** to edit the new roles. In Chief Bar, ask Chief to use one of them by name and describe what you want it to do.
 
-If Chief reports that some history couldn't be read, you can still review any suggestions it found. Click **Retry** after making a source available, or **Dismiss** to return to the roster. If you have no eligible external sessions, use **Add Role** to create a role yourself.
+If Chief reports that some history couldn't be read, you can still review any suggestions it found. Click **Retry** after making a source available, or **Dismiss** to return to the roster. If the preview reports no matching model, enable an agent you used recently and click **Retry**. You can also dismiss the preview and choose **Add Role** to pick a model yourself.
 
 ## Set up Tag Agent and Super Thread Agent
 

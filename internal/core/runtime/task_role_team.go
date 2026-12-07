@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -52,17 +53,22 @@ func (r *Runtime) recommendTeam(ctx context.Context, raw json.RawMessage) (teamR
 	if input.TargetHarnessIDs != nil {
 		settings.Moku.TargetHarnessIDs = *input.TargetHarnessIDs
 	}
-	options, targets := r.recommendationTargets(ctx, settings, input.Targets)
-	if len(targets) == 0 {
+	catalog := r.teamCatalog(ctx, settings, input.Targets)
+	if len(catalog) == 0 {
 		return teamRecommendation{Status: "noTargets"}, ctx.Err()
 	}
-	evidence, failed, err := r.nativeTaskEvidence(ctx, settings)
+	tasks, failed, err := r.nativeTaskEvidence(ctx, settings)
 	if err != nil {
 		return teamRecommendation{}, err
 	}
 	response := teamRecommendation{Status: "noHistory", FailedSources: failed}
-	if len(evidence) == 0 {
+	if len(tasks) == 0 {
 		return response, nil
+	}
+	evidence, targets, options := r.teamChoices(ctx, settings, tasks, catalog, time.Now())
+	if len(targets) == 0 {
+		response.Status = "noRecentModels"
+		return response, ctx.Err()
 	}
 	completion, promptSettings, err := r.roleCompletion(ctx, settings, input.roleCompletionSelection)
 	if err != nil {
@@ -93,44 +99,131 @@ func (r *Runtime) recommendTeam(ctx context.Context, raw json.RawMessage) (teamR
 	return response, nil
 }
 
-func (r *Runtime) recommendationTargets(ctx context.Context, settings model.Settings, requested []teamTargetOption) (map[string]teamTargetOption, []roleidentity.TeamTarget) {
-	var publication map[string][]model.DispatchModel
-	if err := json.Unmarshal(r.DispatchOptions(settings.Moku.TargetHarnessIDs), &publication); err != nil {
-		return nil, nil
-	}
-	byID := make(map[string]teamTargetOption)
-	var targets []roleidentity.TeamTarget
-	for _, option := range requested {
-		id := option.HarnessID
-		if r.config.DisabledHarnesses[id] != "" || !slices.Contains(settings.Moku.TargetHarnessIDs, id) {
-			continue
-		}
-		object, err := model.DecodeObject(option.Options)
-		if err != nil {
-			continue
-		}
-		choice, err := dispatchModelSelector(object)
-		if err != nil || !slices.ContainsFunc(publication[id], func(entry model.DispatchModel) bool {
-			return entry == choice
-		}) || slices.ContainsFunc(targets, func(target roleidentity.TeamTarget) bool {
-			return target.Harness == id && target.Model == choice
-		}) {
-			continue
-		}
-		role := model.TaskRole{HarnessID: id, Options: option.Options, WhenToUse: "Team recommendation"}
-		candidate := settings
-		candidate.Moku.TaskRoles = []model.TaskRole{role}
-		if err := r.validateTaskRoles(ctx, candidate, model.Settings{}); err != nil {
-			continue
-		}
-		key := fmt.Sprintf("target-%d", len(targets)+1)
-		targets = append(targets, roleidentity.TeamTarget{ID: key, Harness: id, Model: choice})
-		byID[key] = option
-	}
-	return byID, targets
+type teamRoute struct {
+	harness string
+	model.DispatchModel
 }
 
-func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Settings) ([]roleidentity.TaskEvidence, []string, error) {
+type sampledTeamTask struct {
+	harness string
+	plugin.NativeTask
+}
+
+func (task sampledTeamTask) route() teamRoute {
+	return teamRoute{task.harness, task.Model}
+}
+
+func (r *Runtime) teamCatalog(ctx context.Context, settings model.Settings, requested []teamTargetOption) map[teamRoute][]teamTargetOption {
+	var publication map[string][]model.DispatchModel
+	if err := json.Unmarshal(r.DispatchOptions(settings.Moku.TargetHarnessIDs), &publication); err != nil {
+		return nil
+	}
+	published := map[teamRoute]bool{}
+	for id, choices := range publication {
+		if r.config.DisabledHarnesses[id] == "" {
+			for _, choice := range choices {
+				published[teamRoute{id, choice}] = true
+			}
+		}
+	}
+	catalog := map[teamRoute][]teamTargetOption{}
+	for _, option := range requested {
+		var choice model.DispatchModel
+		if json.Unmarshal(option.Options, &choice) == nil {
+			key := teamRoute{option.HarnessID, choice}
+			// Establish at least one admissible option before reading history.
+			// Once it exists, defer further native validation to observed models.
+			if published[key] && (len(catalog) > 0 || r.validTeamOption(ctx, settings, option)) {
+				catalog[key] = append(catalog[key], option)
+			}
+		}
+	}
+	return catalog
+}
+
+func (r *Runtime) validTeamOption(ctx context.Context, settings model.Settings, option teamTargetOption) bool {
+	settings.Moku.TaskRoles = []model.TaskRole{{HarnessID: option.HarnessID, Options: option.Options, WhenToUse: "Team recommendation"}}
+	return r.validateTaskRoles(ctx, settings, model.Settings{}) == nil
+}
+
+const teamModelWindow = 30 * 24 * time.Hour
+
+func (r *Runtime) teamChoices(ctx context.Context, settings model.Settings, tasks []sampledTeamTask, catalog map[teamRoute][]teamTargetOption, now time.Time) ([]roleidentity.TaskEvidence, []roleidentity.TeamTarget, map[string]teamTargetOption) {
+	type usage struct {
+		route  teamRoute
+		count  int
+		latest time.Time
+	}
+	since := now.Add(-teamModelWindow)
+	recent := func(task sampledTeamTask) bool {
+		return !task.UsedAt.Before(since) && !task.UsedAt.After(now)
+	}
+	byRoute := map[teamRoute]*usage{}
+	var ranked []*usage
+	for _, task := range tasks {
+		route := task.route()
+		if !recent(task) || len(catalog[route]) == 0 {
+			continue
+		}
+		use := byRoute[route]
+		if use == nil {
+			use = &usage{route: route}
+			byRoute[route] = use
+			ranked = append(ranked, use)
+		}
+		use.count++
+		if use.latest.Before(task.UsedAt) {
+			use.latest = task.UsedAt
+		}
+	}
+	slices.SortStableFunc(ranked, func(a, b *usage) int {
+		return cmp.Or(cmp.Compare(b.count, a.count), b.latest.Compare(a.latest))
+	})
+	var targets []roleidentity.TeamTarget
+	ids := map[teamRoute]string{}
+	options := map[string]teamTargetOption{}
+	for _, use := range ranked {
+		route := use.route
+		for _, option := range catalog[route] {
+			if !r.validTeamOption(ctx, settings, option) {
+				continue
+			}
+			id := fmt.Sprintf("target-%d", len(targets)+1)
+			targets = append(targets, roleidentity.TeamTarget{ID: id, Harness: route.harness, Model: route.DispatchModel})
+			ids[route], options[id] = id, option
+			break
+		}
+	}
+
+	// Repeated wording is one excerpt. Keep the most recent confirmed
+	// attribution even if another source supplied the same text first.
+	var evidence []roleidentity.TaskEvidence
+	seen := map[string]int{}
+	latest := map[string]time.Time{}
+	for _, task := range tasks {
+		target := ""
+		if recent(task) {
+			target = ids[task.route()]
+		}
+		index, exists := seen[task.Text]
+		if exists {
+			if target == "" || !task.UsedAt.After(latest[task.Text]) {
+				continue
+			}
+		} else {
+			index = len(evidence)
+			seen[task.Text] = index
+			evidence = append(evidence, roleidentity.TaskEvidence{})
+		}
+		evidence[index] = roleidentity.TaskEvidence{ID: fmt.Sprintf("task-%d", index+1), Harness: task.harness, Text: task.Text, Target: target}
+		if target != "" {
+			latest[task.Text] = task.UsedAt
+		}
+	}
+	return evidence, targets, options
+}
+
+func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Settings) ([]sampledTeamTask, []string, error) {
 	snapshot := r.config.Store.Snapshot()
 	owned := map[string]bool{}
 	remember := func(record model.SessionRecord) {
@@ -161,7 +254,7 @@ func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Setting
 
 	type sourceResult struct {
 		id    string
-		tasks []string
+		tasks []plugin.NativeTask
 		err   error
 	}
 	ids := r.harnessIDs()
@@ -193,21 +286,17 @@ func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Setting
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	var evidence []roleidentity.TaskEvidence
+	var evidence []sampledTeamTask
 	var failed []string
-	seen := map[string]bool{}
 	for _, id := range ids {
 		result := bySource[id]
 		if result.err != nil {
 			failed = append(failed, id)
 		}
-		for _, text := range result.tasks[:min(len(result.tasks), plugin.NativeHistorySessions*plugin.NativeHistoryTasksPerSession)] {
-			text = plugin.NativeTaskExcerpt(text)
-			if text == "" || seen[text] {
-				continue
+		for _, task := range result.tasks[:min(len(result.tasks), plugin.NativeHistorySessions*plugin.NativeHistoryTasksPerSession)] {
+			if task.Text = plugin.NativeTaskExcerpt(task.Text); task.Text != "" {
+				evidence = append(evidence, sampledTeamTask{harness: id, NativeTask: task})
 			}
-			seen[text] = true
-			evidence = append(evidence, roleidentity.TaskEvidence{ID: fmt.Sprintf("task-%d", len(evidence)+1), Harness: id, Text: text})
 		}
 	}
 	return evidence, failed, nil

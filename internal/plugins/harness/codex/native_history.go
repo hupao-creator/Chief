@@ -18,7 +18,7 @@ func (a *Adapter) NativeHistoryIdentities(state json.RawMessage) []string {
 	return []string{binding.ID}
 }
 
-func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]string, error) {
+func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistoryRequest) ([]plugin.NativeTask, error) {
 	settings := rawMap(req.Settings)
 	configured := str(obj(settings["threadSettings"])["executablePath"])
 	if configured == "" {
@@ -39,7 +39,8 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 	}
 	defer server.Close()
 	sources := []string{"cli", "vscode", "exec", "appServer"}
-	var tasks []string
+	home := ceCodexHome(ceEnvironment(env))
+	var tasks []plugin.NativeTask
 	var partial error
 	sessions := 0
 	for _, archived := range []bool{false, true} {
@@ -70,15 +71,32 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 				partial = err
 				continue
 			}
-			var count int
+			var uses map[string]plugin.NativeModelUse
+			count := 0
 			for _, row := range arr(page["data"]) {
+				turn := obj(row)
+				// The thread list describes the current configuration. Only a
+				// recorded turn with an agent reply can attest a model choice.
+				replied := slices.ContainsFunc(arr(turn["items"]), func(item any) bool {
+					return obj(item)["type"] == "agentMessage"
+				})
 				for _, value := range arr(obj(row)["items"]) {
 					item := obj(value)
 					if item["type"] != "userMessage" {
 						continue
 					}
 					if text := codexNativeUserTask(source, arr(item["content"])); text != "" {
-						tasks = append(tasks, text)
+						task := plugin.NativeTask{Text: text}
+						if replied {
+							if uses == nil {
+								uses, err = codexTurnModels(ctx, home, str(thread["path"]), id, archived)
+								if err != nil {
+									partial = err
+								}
+							}
+							task.NativeModelUse = uses[str(turn["id"])]
+						}
+						tasks = append(tasks, task)
 						count++
 					}
 					if count == plugin.NativeHistoryTasksPerSession {

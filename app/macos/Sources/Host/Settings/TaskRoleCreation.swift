@@ -109,7 +109,7 @@ import QuartzCore
                 try Task.checkCancellation()
                 guard let self, pending == token else { return }
                 guard let status = result["status"]?.stringValue,
-                      ["ready", "noHistory", "noTargets", "noSuggestions"].contains(status) else {
+                      ["ready", "noHistory", "noRecentModels", "noTargets", "noSuggestions"].contains(status) else {
                     throw PluginContractError(locale.text("Chief 返回了不完整的团队建议。", "Chief returned an incomplete team recommendation."))
                 }
                 teamResult = result
