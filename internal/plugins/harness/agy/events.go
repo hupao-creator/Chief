@@ -20,13 +20,66 @@ type content struct {
 type toolCall struct {
 	ID      string `json:"toolCallId"`
 	Title   string `json:"title"`
+	Kind    string `json:"kind"`
 	Status  string `json:"status"`
 	Content []struct {
 		Type    string  `json:"type"`
 		Content content `json:"content"`
 		Path    string  `json:"path"`
 	} `json:"content"`
-	RawInput json.RawMessage `json:"rawInput"`
+	RawInput  json.RawMessage `json:"rawInput"`
+	RawOutput json.RawMessage `json:"rawOutput"`
+}
+
+type toolContext struct {
+	kind     string
+	status   string
+	detail   string
+	exitCode *int
+}
+
+func permissionDetail(input json.RawMessage) string {
+	var args struct {
+		Command     string `json:"CommandLine"`
+		CommandLine string `json:"command_line"`
+		Path        string `json:"TargetFile"`
+	}
+	if json.Unmarshal(input, &args) != nil {
+		return ""
+	}
+	if args.Command != "" {
+		return args.Command
+	}
+	if args.CommandLine != "" {
+		return args.CommandLine
+	}
+	return args.Path
+}
+
+func (c *toolContext) merge(call toolCall) {
+	if call.Kind != "" {
+		c.kind = call.Kind
+	}
+	if call.Status != "" {
+		c.status = call.Status
+	}
+	if call.RawInput != nil {
+		c.detail = permissionDetail(call.RawInput)
+	}
+	// Other tools can return arbitrary JSON, including scalars and arrays.
+	if call.RawOutput != nil {
+		var result struct {
+			ExitCode      *int `json:"exit_code"`
+			ExitCodeCamel *int `json:"exitCode"`
+		}
+		if json.Unmarshal(call.RawOutput, &result) == nil {
+			if result.ExitCode != nil {
+				c.exitCode = result.ExitCode
+			} else if result.ExitCodeCamel != nil {
+				c.exitCode = result.ExitCodeCamel
+			}
+		}
+	}
 }
 
 // Text chunks carry a content object. Tool calls use an array under the same
@@ -82,14 +135,9 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 			title = "Antigravity tool request"
 		}
 		p := model.PublicInteraction{ID: id, Kind: "permission", Title: title, Questions: []model.PublicInteractionQuestion{}}
-		var args struct {
-			Command string `json:"CommandLine"`
-			Path    string `json:"TargetFile"`
-		}
-		_ = json.Unmarshal(envelope.Call.RawInput, &args)
-		detail := args.Command
-		if detail == "" {
-			detail = args.Path
+		detail := run.tools[envelope.Call.ID].detail
+		if envelope.Call.RawInput != nil {
+			detail = permissionDetail(envelope.Call.RawInput)
 		}
 		options := map[string]string{}
 		for i, o := range envelope.Options {
@@ -205,8 +253,17 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 			}
 			b.Detail = strings.Join(details, "\n")
 		}
-		if call.Status != "" {
-			b.Status = call.Status
+		// ACP can omit fields from a later update or send only a call ID
+		// with a permission request. Keep native input local to this execution.
+		if run.tools == nil {
+			run.tools = make(map[string]toolContext)
+		}
+		native := run.tools[call.ID]
+		native.merge(call)
+		run.tools[call.ID] = native
+		b.Status = native.status
+		if b.Status == "completed" && native.kind == "execute" && native.exitCode != nil && *native.exitCode != 0 {
+			b.Status = "failed"
 		}
 		if b.Text != "" && len(call.ID) <= 1024 && !strings.ContainsRune(call.ID, 0) {
 			activity.Kind = "tool-call"

@@ -791,8 +791,12 @@ func (h *threadHandle) reduceLocked(event Event) error {
 		} else {
 			h.state.Messages[index] = row
 		}
-		if delta := strings.ReplaceAll(suffix(row.Thinking, previous.Thinking), "\x00", ""); delta != "" {
-			h.advanceForegroundLocked(id, model.HarnessActivity{Kind: "reasoning", Text: delta}, index >= 0)
+		if row.Thinking != previous.Thinking {
+			delta, appended := strings.CutPrefix(row.Thinking, previous.Thinking)
+			delta = strings.ReplaceAll(delta, "\x00", "")
+			if delta != "" || !appended {
+				h.advanceForegroundLocked(id, model.HarnessActivity{Kind: "reasoning", Text: delta}, index >= 0 && appended)
+			}
 		}
 		if suffix(row.Text, previous.Text) != "" && event.Phase != "end" {
 			h.advanceForegroundLocked(id, model.HarnessActivity{Kind: "assistant-text"})
@@ -800,6 +804,16 @@ func (h *threadHandle) reduceLocked(event Event) error {
 		if strings.TrimSpace(row.Text) != "" {
 			summary := clean(row.Text, 100000)
 			execution.Summary = &summary
+		} else if strings.TrimSpace(previous.Text) != "" {
+			execution.Summary = nil
+			for i := index - 1; i >= 0; i-- {
+				row := h.state.Messages[i]
+				if row.ExecutionID == id && row.Role == "assistant" && strings.TrimSpace(row.Text) != "" {
+					summary := clean(row.Text, 100000)
+					execution.Summary = &summary
+					break
+				}
+			}
 		}
 		if event.Phase == "end" {
 			h.assistantNative, h.lastAssistantRow = event.ID, h.assistantID
@@ -916,7 +930,7 @@ func (h *threadHandle) interactionLocked(event Event, current *model.PublicExecu
 	}
 	id := newID("pi-ui-")
 	interaction := model.PublicInteraction{ID: id, Kind: "question", Title: clean(event.Title, 2000), Actions: []model.PublicInteractionAction{}, Questions: []model.PublicInteractionQuestion{}}
-	if interaction.Title == "" {
+	if strings.TrimSpace(interaction.Title) == "" {
 		interaction.Title = "Pi request"
 	}
 	if event.Message != "" {

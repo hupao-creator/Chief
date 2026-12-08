@@ -50,7 +50,7 @@ The operational prompt describes the delivered evidence and report content
 requirements without prescribing tool invocation. The verbatim ELI5 snapshot
 and existing writing/host-integration requirements remain unchanged.
 
-The agent uses the shared [background runner](../background/runner.go), initializing native work lazily and disposing idle sessions. It follows Moku's saved execution profile or an independent configuration via [background settings](../background/settings.go). Admitted batches retain their configuration and request/receipt identity across retries. When OpenCode reports a timed free-usage limit, the batch stays pending until the provider deadline under the [host retry policy](../../../hosts/applicationhost/README.md#lifecycle-batch-delivery). Settings-retention data survives history clearing.
+The agent uses the shared [background runner](../background/runner.go), initializing native work lazily and disposing idle sessions. It follows Moku's saved execution profile or an independent configuration via [background settings](../background/settings.go). Admitted batches retain their configuration and request/receipt identity across retries. When OpenCode reports a timed free-usage or ChatGPT subscription limit, the batch stays pending until the provider deadline under the [host retry policy](../../../hosts/applicationhost/README.md#lifecycle-batch-delivery). Settings-retention data survives history clearing.
 
 Report supports pausing automatic work through `report.settings.enabled`.
 Pausing retains reports, pending work and the execution profile. Its next

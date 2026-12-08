@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/processgroup"
 )
 
@@ -49,15 +48,30 @@ type client struct {
 	path      string
 	geminiDir string
 	canClose  bool
+	closeOnce sync.Once
+	closeErr  error
 }
 
-func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, error) {
-	path, err := host.ResolveExecutable(ctx, "agy", cwd, "")
+// On success the caller holds exclusive access through native initialization.
+func (a *Adapter) startPeer(ctx context.Context, cwd string) (c *client, err error) {
+	if err = a.reserveStartup(ctx); err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			a.peers.Release(coldStartWeight)
+		}
+	}()
+
+	path, err := a.host.ResolveExecutable(ctx, "agy", cwd, "")
 	if err != nil {
 		return nil, err
 	}
-	env, err := host.Environment(ctx)
+	env, err := a.host.Environment(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	cmd := exec.Command(path, "acp", "--stdio")
@@ -89,28 +103,38 @@ func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, e
 	dir := filepath.Join(env["HOME"], ".gemini")
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
+	} else if home, err := filepath.EvalSymlinks(env["HOME"]); err == nil {
+		// On first use the CLI can create .gemini after its process starts.
+		dir = filepath.Join(home, ".gemini")
 	}
-	c := &client{geminiDir: dir, cmd: cmd, in: in, out: out, scanner: scanner, path: path, done: make(chan struct{})}
+	c = &client{geminiDir: dir, cmd: cmd, in: in, out: out, scanner: scanner, path: path, done: make(chan struct{})}
 	go c.read()
 	return c, nil
 }
 func (c *client) abort() { _ = c.cmd.Process.Kill(); c.out.Close(); c.in.Close() }
-func (c *client) close(cause error) error {
-	c.in.Close()
-	c.out.Close()
-	// EOF lets agy flush its native history before the next process resumes it.
-	timer := time.AfterFunc(2*time.Second, func() { _ = c.cmd.Process.Kill() })
-	waitErr := c.cmd.Wait()
-	timer.Stop()
-	<-c.done
-	// Do not attach exit codes from intentional shutdown to successful calls
-	// or the next turn. A lost ACP response may have only process-level evidence.
-	var exit *exec.ExitError
-	if (errors.Is(cause, errACPClosed) || errors.Is(cause, syscall.EPIPE)) && errors.As(waitErr, &exit) && exit.ExitCode() > 0 {
-		cause = fmt.Errorf("%w (agy exit status %d)", cause, exit.ExitCode())
-	}
-	return errors.Join(cause, processgroup.DrainAfterExit(c.cmd.Process.Pid))
+func (c *client) close() error {
+	c.closeOnce.Do(func() {
+		c.in.Close()
+		c.out.Close()
+		// EOF lets agy flush its native history before the next process resumes it.
+		timer := time.AfterFunc(2*time.Second, func() { _ = c.cmd.Process.Kill() })
+		_ = c.cmd.Wait()
+		timer.Stop()
+		<-c.done
+		c.closeErr = processgroup.DrainAfterExit(c.cmd.Process.Pid)
+	})
+	return c.closeErr
 }
+
+// The caller has joined close before classifying a lost ACP response.
+// Intentional shutdown and a later input keep their own result.
+func (c *client) exitCause(cause error) error {
+	if (errors.Is(cause, errACPClosed) || errors.Is(cause, syscall.EPIPE)) && c.cmd.ProcessState.ExitCode() > 0 {
+		return fmt.Errorf("%w (agy exit status %d)", cause, c.cmd.ProcessState.ExitCode())
+	}
+	return cause
+}
+
 func (c *client) write(msg object) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()

@@ -254,10 +254,12 @@ history reconciliation and reopening. Failed tool results can carry both output
 and a native diagnostic. A permission with an empty resource list keeps its native actions in the reading view. [Thread Markdown](../README.md#thread-markdown)
 
 A root `session.execution.failed` for the active execution supplies a private
-quota deadline when the native error has type `provider.free-limit`, HTTP
-status 429 and a positive integer `retryAfterMs`. The adapter adds the delay
-to the event's creation time when the resulting Unix milliseconds fit the
-safe-integer range. The next execution clears the deadline. Public execution
+quota deadline for two HTTP 429 responses. For `provider.free-limit`, a positive
+integer `retryAfterMs` gives the delay from the native event’s creation time.
+For `provider.quota`, a ChatGPT response body with `error.type` equal to
+`usage_limit_reached` and a positive integer `error.resets_at` supplies the
+absolute Unix reset time in seconds. Both deadlines must fit in safe-integer
+Unix milliseconds. The next execution clears the deadline. Public execution
 and renderer data retain their existing fields.
 
 When recovering a root session from an export, only the latest failed idle

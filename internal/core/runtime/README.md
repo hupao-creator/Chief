@@ -358,7 +358,10 @@ separates implemented contracts, generated domains and actual run evidence.
 Automatic installation discovery uses `harness:detect-installation` with one
 Harness ID. Each response is independent and does not refresh the login shell.
 Explicit `harness:detect-installations` recovery still refreshes the environment
-once before the parallel batch. Neither endpoint interprets installed as
+once before the parallel batch. The shared login shell has up to 20 seconds to
+return its environment. A caller can stop waiting earlier. If the capture
+times out and its process group is cleaned up, discovery uses the inherited
+environment. Neither endpoint interprets installed as
 account authentication. The [isolated HTTP benchmark](../../../tools/verification/local-http/README.md)
 times these public reads. Its diagnostic build measures configuration gate wait
 and native presentation time inside the handler. Production requests do not

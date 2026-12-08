@@ -33,14 +33,17 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 		invalid := rapid.SampledFrom([]any{nil, -1.0, 0.0, 1.5, "90000", float64(1 << 54)}).Draw(t, "invalid-delay")
 		other := rapid.SampledFrom([]string{"provider.rate-limit", "provider.transport", "unknown"}).Draw(t, "other-cause")
 
-		send := func(session, cause string, status int, hint any, seq int) {
+		httpStatus := rapid.SampledFrom([]int{400, 401, 403, 408, 500, 503}).Draw(t, "non-429-status")
+		resetSeconds := created/1000 + rapid.Int64Range(1, 604_800).Draw(t, "window-seconds")
+		control := rapid.SampledFrom([]string{"http status", "native type", "body type", "invalid JSON", "unsafe timestamp"}).Draw(t, "subscription-control")
+		branch := rapid.SampledFrom([]string{"stale", "different outcome", "superseded", "expired", "foreign export"}).Draw(t, "snapshot-control")
+
+		sendError := func(session string, failure Object, seq int) {
 			t.Helper()
 			raw, err := json.Marshal(Object{
 				"type": "session.execution.failed", "created": created,
 				"durable": Object{"aggregateID": session, "seq": seq},
-				"data": Object{"sessionID": session, "error": Object{
-					"type": cause, "message": "free usage limit reached", "status": status, "retryAfterMs": hint,
-				}},
+				"data":    Object{"sessionID": session, "error": failure},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -52,6 +55,10 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 			if err := thread.acceptEvent(test.Context(), event, true); err != nil {
 				t.Fatal(err)
 			}
+		}
+		send := func(session, cause string, status int, hint any, seq int) {
+			t.Helper()
+			sendError(session, Object{"type": cause, "message": "free usage limit reached", "status": status, "retryAfterMs": hint}, seq)
 		}
 		project := func(committed *reviewSessionStore, id, status string, want int64) *model.PublicExecution {
 			t.Helper()
@@ -112,9 +119,36 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 		if err := state.Begin("other-status", created-1); err != nil {
 			t.Fatal(err)
 		}
-		httpStatus := rapid.SampledFrom([]int{400, 401, 403, 408, 500, 503}).Draw(t, "non-429-status")
 		send(root, "provider.free-limit", httpStatus, delay, 4)
 		project(storage, "other-status", "failed", 0)
+
+		subscriptionFailure := func(reset int64) Object {
+			body := fmt.Sprintf(`{"error":{"type":"usage_limit_reached","resets_at":%d}}`, reset)
+			return Object{"type": "provider.quota", "status": 429, "response": Object{"body": body}}
+		}
+		if err := state.Begin("subscription", created-1); err != nil {
+			t.Fatal(err)
+		}
+		sendError(root, subscriptionFailure(resetSeconds), 5)
+		project(storage, "subscription", "failed", resetSeconds*1000)
+		if err := state.Begin("unrelated-response", created-1); err != nil {
+			t.Fatal(err)
+		}
+		conflict := subscriptionFailure(resetSeconds)
+		switch control {
+		case "http status":
+			conflict["status"] = httpStatus
+		case "native type":
+			conflict["type"] = other
+		case "body type":
+			conflict["response"] = Object{"body": fmt.Sprintf(`{"error":{"type":"insufficient_quota","resets_at":%d}}`, resetSeconds)}
+		case "invalid JSON":
+			conflict["response"] = Object{"body": "usage limit reached"}
+		case "unsafe timestamp":
+			conflict = subscriptionFailure(model.MaximumSafeInteger/1000 + 1)
+		}
+		sendError(root, conflict, 6)
+		project(storage, "unrelated-response", "failed", 0)
 
 		// A registered child can settle its automatic execution; its provider
 		// deadline belongs to that child, not to the root configuration.
@@ -128,10 +162,9 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 
 		// A restart can export a newer idle record than the durable SSE cursor.
 		// The absolute deadline comes from the original native completion time.
-		branch := rapid.SampledFrom([]string{"stale", "different outcome", "superseded", "expired", "foreign export"}).Draw(t, "snapshot-control")
 		idle := time.Now().UnixMilli() - 2_000
 		hint := 60_000 + delay
-		for _, mode := range []string{"matched", branch} {
+		for _, mode := range []string{"matched", "subscription", branch} {
 			const session = "ses_snapshot"
 			scenario, err := DecodeState(nil)
 			if err != nil {
@@ -147,6 +180,8 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 			messages := []Object{record}
 			owner := session
 			switch mode {
+			case "subscription":
+				record["error"] = subscriptionFailure(resetSeconds)
 			case "stale":
 				record["time"] = Object{"created": idle - 1}
 			case "different outcome":
@@ -190,6 +225,8 @@ func TestOpenCodeQuotaCooldownProperties(test *testing.T) {
 			switch mode {
 			case "matched":
 				expected = idle + hint
+			case "subscription":
+				expected = resetSeconds * 1000
 			case "expired":
 				expected = idle + 1 // A later reopen must not move a past provider deadline forward.
 			}

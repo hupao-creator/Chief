@@ -17,11 +17,25 @@ func ParseInteraction(method string, p Map) (Map, error) {
 	case "item/commandExecution/requestApproval":
 		r["kind"] = "command-approval"
 		r["title"] = first(str(p["reason"]), "Codex 请求运行命令")
-		r["detail"] = first(str(p["command"]), compact(p["commandActions"]))
+		var detail []string
+		if cwd := str(p["cwd"]); cwd != "" {
+			detail = append(detail, "Working directory: "+cwd)
+		}
+		if network := obj(p["networkApprovalContext"]); str(network["host"]) != "" {
+			detail = append(detail, "Network destination: "+strings.TrimSpace(str(network["protocol"])+" "+str(network["host"])))
+		}
+		if command := str(p["command"]); command != "" {
+			detail = append(detail, command)
+		} else if actions := arr(p["commandActions"]); len(actions) > 0 {
+			detail = append(detail, compact(actions))
+		}
+		r["detail"] = boundedApprovalDetail(strings.Join(detail, "\n"), stMaxPersisted)
 	case "item/fileChange/requestApproval":
 		r["kind"] = "file-approval"
 		r["title"] = first(str(p["reason"]), "Codex 请求修改文件")
-		r["detail"] = str(p["grantRoot"])
+		if root := str(p["grantRoot"]); root != "" {
+			r["detail"] = boundedApprovalDetail("Write access requested for: "+root, stMaxPersisted)
+		}
 	case "item/permissions/requestApproval":
 		r["kind"] = "permissions"
 		r["title"] = first(str(p["reason"]), "Codex 请求额外权限")
@@ -101,6 +115,15 @@ func ParseInteraction(method string, p Map) (Map, error) {
 	}
 	return r, nil
 }
+
+// Keep the context at the front and make omitted command text or paths visible.
+func boundedApprovalDetail(detail string, limit int) string {
+	if prefix := stHead(detail, limit); len(prefix) < len(detail) {
+		return stHead(prefix, limit-1) + "…"
+	}
+	return detail
+}
+
 func compact(v any) string {
 	if v == nil {
 		return ""

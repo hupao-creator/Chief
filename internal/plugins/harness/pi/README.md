@@ -46,7 +46,13 @@ history and full/execution projections retain their existing data.
 Thinking content blocks join with newlines in the shared native message decoder.
 Delta-only updates accumulate by content index before using that same decoder,
 so chunk boundaries add no separators and completed/history snapshots retain
-the same text. Independent assistant messages remain separate rows.
+the same text. When a provider restarts an unfinished text or thinking block at the same index
+after reconnecting, its replacement clears the abandoned content in the reader,
+the execution summary and the foreground reasoning window. Other blocks keep
+their content. A late start for a completed block preserves its end text.
+Independent assistant messages remain separate rows. The
+[transcript replay](../../../../tools/e2e/thread-transcript/pi.jsonl) samples
+the stream before the final message arrives.
 
 Pi publishes provider, model and thinking-level choices. Ordinary dispatch
 encodes the requested native level and checks the model and level actually
@@ -202,7 +208,7 @@ environment, executable and config/auth/model file metadata. Successful full
 observations retain five-minute freshness; incomplete observations keep the
 existing short retry interval. Native execution confirmation remains unchanged.
 
-Editor RPC requests retain optional `prefill` text verbatim through normalized events and the committed public string-form default. The response consumes Core-validated values so an unchanged initial value can be omitted from the wire answer map without losing it. Non-string prefill is rejected at RPC decoding.
+Extension dialogs with an empty or whitespace-only title use “Pi request” for the public title and question. Editor RPC requests retain optional `prefill` text verbatim through normalized events and the committed public string-form default. The response consumes Core-validated values so an unchanged initial value can be omitted from the wire answer map without losing it. Non-string prefill is rejected at RPC decoding.
 
 Interaction answers and expiry callbacks serialize through the production
 event gate. No interaction lifecycle fixture runner is configured here.

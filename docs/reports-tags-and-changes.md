@@ -8,7 +8,7 @@
 
 A **Super Thread** is a report that **Super Thread Agent** puts together from completed work in the same project folder. Its card shows up to three lines of the introduction, including when you browse a collection. Click the card to read the report, then open **Related executions** if the list is closed. If Super Thread Agent updates the report while you’re reading, the new content appears in the open report and the related list stays where you left it.
 
-If Super Thread Agent uses OpenCode and reaches a free usage limit with a reset time, Chief keeps the work for that folder and tries again after the limit resets. You can quit and reopen Chief during the wait. A change to the agent or model in Settings applies to the next batch of work. When you switch agents, recent results already delivered to Super Thread Agent in this folder can still contribute to a report. You can open existing Super Threads and their related executions as usual.
+If Super Thread Agent uses OpenCode and reaches a free usage limit or a ChatGPT subscription limit with a reset time, Chief keeps the work for that folder and tries again after the limit resets. You can quit and reopen Chief during the wait. A change to the agent or model in Settings applies to the next batch of work. When you switch agents, recent results already delivered to Super Thread Agent in this folder can still contribute to a report. You can open existing Super Threads and their related executions as usual.
 
 A Super Thread can cite one run per source conversation. Each related card shows that run's title, a reply excerpt, and its duration when available. The status tells you how the source conversation is doing now.
 

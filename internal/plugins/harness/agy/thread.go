@@ -19,6 +19,7 @@ type permission struct {
 	options map[string]string
 }
 type execution struct {
+	tools          map[string]toolContext
 	cancel         context.CancelCauseFunc
 	done           chan struct{}
 	client         *client
@@ -31,14 +32,14 @@ type execution struct {
 	idle           *time.Timer
 }
 type handle struct {
-	host   plugin.HostContext
-	open   plugin.OpenContext
-	mu     sync.Mutex
-	state  state
-	active *execution
-	peer   *client
-	native catalog
-	closed bool
+	adapter *Adapter
+	open    plugin.OpenContext
+	mu      sync.Mutex
+	state   state
+	active  *execution
+	peer    *client
+	native  catalog
+	closed  bool
 }
 
 func (a *Adapter) Open(ctx context.Context, in plugin.OpenContext) (plugin.Handle, error) {
@@ -52,7 +53,7 @@ func (a *Adapter) Open(ctx context.Context, in plugin.OpenContext) (plugin.Handl
 	if err != nil {
 		return nil, err
 	}
-	h := &handle{state: s, host: a.host, open: in}
+	h := &handle{state: s, adapter: a, open: in}
 	// A fresh handle cannot answer requests belonging to a dead stdio peer.
 	if n := len(s.Turns); n > 0 && !s.Turns[n-1].Terminal() {
 		s.Turns[n-1].finish("interrupted", time.Now().UnixMilli())
@@ -177,26 +178,12 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	}
 	// Send owns the native connection until its terminal commit. Close waits on
 	// that commit before taking an idle peer.
-	c := h.peer
-	if c != nil {
-		select {
-		case <-c.done:
-			h.peer = nil
-			if err = c.close(nil); err != nil {
-				return err
-			}
-			c = nil
-		default:
-		}
+	c, weight, err := h.acquirePeer(runCtx, cwd)
+	if err != nil {
+		return err
 	}
-	if c == nil {
-		c, err = start(runCtx, h.host, cwd)
-		if err != nil {
-			return err
-		}
-		h.peer = c
-		h.native = catalog{}
-	}
+	// A cancelled or failed peer drains before another startup can enter.
+	defer func() { h.adapter.peers.Release(weight) }()
 	abort := context.AfterFunc(runCtx, c.abort)
 	defer func() {
 		stopped := abort()
@@ -206,7 +193,8 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		// A delayed cancellation write must never reach a successor prompt.
 		if retire || err != nil || !stopped || runCtx.Err() != nil {
 			h.peer = nil
-			err = c.close(err)
+			cleanupErr := h.adapter.retirePeer(c)
+			err = errors.Join(c.exitCause(err), cleanupErr)
 		}
 	}()
 	timer := time.AfterFunc(30*time.Second, func() { cancel(context.DeadlineExceeded) })
@@ -220,6 +208,11 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		if err != nil {
 			return err
 		}
+	}
+	if weight == coldStartWeight {
+		// Keep one permit for this prompt as the initialized peer becomes shareable.
+		h.adapter.peers.Release(coldStartWeight - 1)
+		weight = 1
 	}
 	cat := &h.native
 	if cat.Modes.Current != "default" {
@@ -251,6 +244,8 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	var result struct {
 		Reason string `json:"stopReason"`
 	}
+	// A terminal ACP result can precede the native recovery index's idle write.
+	h.adapter.promptOwners.LoadOrStore(c, &nativePrompt{session: cat.ID})
 	rpc, err := c.send("session/prompt", object{"sessionId": cat.ID, "prompt": prompt}, func(f frame) error { return h.event(runCtx, run, req.ExecutionID, cat.ID, f) })
 	if err != nil {
 		return err
@@ -286,6 +281,33 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		return fmt.Errorf("Antigravity stopped (%s)", excerpt(result.Reason))
 	}
 	return nil
+}
+
+func (h *handle) acquirePeer(ctx context.Context, cwd string) (*client, int64, error) {
+	if c := h.peer; c != nil {
+		if err := h.adapter.peers.Acquire(ctx, 1); err != nil {
+			return nil, 0, err
+		}
+		select {
+		case <-c.done:
+			// A retained peer may exit while this prompt waits behind a cold start.
+			h.peer = nil
+			err := h.adapter.retirePeer(c)
+			h.adapter.peers.Release(1)
+			if err != nil {
+				return nil, 0, err
+			}
+		default:
+			return c, 1, nil
+		}
+	}
+	c, err := h.adapter.startPeer(ctx, cwd)
+	if err != nil {
+		return nil, 0, err
+	}
+	h.peer = c
+	h.native = catalog{}
+	return c, coldStartWeight, nil
 }
 
 // A silent native peer can keep its pipes open forever. An outstanding
@@ -367,7 +389,7 @@ func (h *handle) Close() error {
 		_ = c.call("session/close", object{"sessionId": id}, nil)
 		timeout.Stop()
 	}
-	return c.close(nil)
+	return h.adapter.retirePeer(c)
 }
 func (h *handle) Read(context.Context, string) (string, error) {
 	return "", errors.New("Antigravity does not provide independent history questions; open the saved thread to read its transcript")

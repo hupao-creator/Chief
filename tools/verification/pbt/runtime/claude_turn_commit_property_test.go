@@ -191,6 +191,16 @@ func checkClaudeTurnCommit(t *testing.T, rt *rapid.T, order, marker string, exis
 		rt.Fatalf("reopened %d turns, expected %d", len(state.Turns), len(wantIDs))
 	}
 	for i, turn := range state.Turns {
+		if slices.ContainsFunc(turn.Timeline, func(item map[string]any) bool {
+			return item["content"] == "Before acknowledgement"
+		}) {
+			rt.Fatalf("reopened turn %d accepted output before its command started", i)
+		}
+		if !slices.ContainsFunc(turn.Timeline, func(item map[string]any) bool {
+			return item["kind"] == "assistant" && item["content"] == "Lifecycle reply"
+		}) {
+			rt.Fatalf("reopened turn %d lost the assistant reply after command start", i)
+		}
 		if turn.ExecutionID != wantIDs[i] || turn.Status != "completed" || !slices.Equal(turn.Prompts, wantInputs[i:i+1]) {
 			rt.Fatalf("reopened turn %d: id=%s status=%s prompts=%q", i, turn.ExecutionID, turn.Status, turn.Prompts)
 		}

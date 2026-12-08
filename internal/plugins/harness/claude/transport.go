@@ -873,8 +873,14 @@ func (t *Transport) handleFrame(frame map[string]any) {
 	if typ == "transcript_mirror" {
 		return
 	}
-	if typ == "user" && frame["parent_tool_use_id"] == nil && !hasToolResult(frame) {
+	userEcho := typ == "user" && frame["parent_tool_use_id"] == nil && !hasToolResult(frame)
+	commandStarted := typ == "command_lifecycle" && frame["state"] == "started" && frame["parent_tool_use_id"] == nil
+	if userEcho || commandStarted {
 		id := str(frame["uuid"])
+		if commandStarted {
+			// The CLI can start the submitted command without replaying its user frame.
+			id = str(frame["command_uuid"])
+		}
 		t.mu.Lock()
 		active = t.active
 		if active != nil {
@@ -891,7 +897,7 @@ func (t *Transport) handleFrame(frame map[string]any) {
 				}
 			}
 		}
-		if str(obj(frame["origin"])["kind"]) == "task-notification" && active == nil && id != "" {
+		if userEcho && str(obj(frame["origin"])["kind"]) == "task-notification" && active == nil && id != "" {
 			t.active = &nativeExecution{id: id, boundaries: []*nativeBoundary{{id: id, admitted: true}}}
 			t.lastExecution = id
 			t.mu.Unlock()
