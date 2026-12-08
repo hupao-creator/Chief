@@ -6,12 +6,12 @@ import SwiftUI
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 830, height: 440),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 535),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         self.window = window
         window.title = "Overview · Agent Thread 玻璃材质"
         window.isReleasedWhenClosed = false
-        window.contentMinSize = NSSize(width: 660, height: 440)
+        window.contentMinSize = NSSize(width: 770, height: 535)
         window.contentView = NSHostingView(rootView: GlassInspector { [weak window] name in
             window?.appearance = name.flatMap(NSAppearance.init(named:))
         })

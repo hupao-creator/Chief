@@ -12,10 +12,28 @@ private struct Settings: Equatable {
     var radius = Double(NativeGeometry.overviewCardRadius)
     var backdrop = Backdrop.slate
     var appearance = Appearance.dark
+
+    mutating func apply(_ preset: TintPreset) {
+        kind = .clear
+        color = preset.color
+        intensity = preset.strength
+        appearance = preset.scheme == .dark ? .dark : .light
+    }
+
+    static var initialPreview: Self {
+        var settings = Self()
+        settings.apply(.pacificBlue)
+        return settings
+    }
+
+    func matches(_ preset: TintPreset) -> Bool {
+        kind == .clear && color == preset.color && abs(intensity - preset.strength) < 0.0001 &&
+            appearance == (preset.scheme == .dark ? .dark : .light)
+    }
 }
 
 struct GlassInspector: View {
-    @State private var settings = Settings()
+    @State private var settings = Settings.initialPreview
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let setAppearance: (NSAppearance.Name?) -> Void
 
@@ -41,15 +59,35 @@ struct GlassInspector: View {
             }
             .frame(minWidth: 390, maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            VStack(alignment: .leading, spacing: 19) {
+            VStack(alignment: .leading, spacing: 15) {
                 Text("卡片材质").font(.title2.weight(.semibold))
                 Picker("玻璃", selection: $settings.kind) {
                     ForEach(GlassKind.allCases, id: \.self) { Text($0.rawValue) }
                 }.pickerStyle(.segmented)
-                ColorPicker("染色", selection: Binding(get: { settings.color }, set: {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("iPhone 配色")
+                        Spacer()
+                        if let preset = TintPreset.all.first(where: settings.matches) {
+                            Text(preset.model)
+                        }
+                    }.font(.caption).foregroundStyle(.secondary)
+                    presetRow(.dark)
+                    presetRow(.light)
+                }
+                Divider()
+                ColorPicker(selection: Binding(get: { settings.color }, set: {
                     settings.color = $0
                     if settings.intensity == 0 { settings.intensity = 0.35 }
-                }), supportsOpacity: false)
+                }), supportsOpacity: false) {
+                    HStack {
+                        Text("染色")
+                        if let active = TintPreset.all.first(where: { settings.color == $0.color }) {
+                            Text(active.hex).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .accessibilityLabel("染色")
                 slider("染色强度", value: $settings.intensity, range: 0...1, step: 0.01,
                        display: settings.intensity.formatted(.percent.precision(.fractionLength(0))))
                 slider("圆角", value: $settings.radius, range: 0...48, step: 1,
@@ -70,7 +108,7 @@ struct GlassInspector: View {
                     .disabled(settings == Settings())
             }
             .padding(24)
-            .frame(width: 255)
+            .frame(width: 370)
         }
         .environment(\.scenePhase, .active)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
@@ -79,6 +117,34 @@ struct GlassInspector: View {
             case .system: setAppearance(nil)
             case .light: setAppearance(.aqua)
             case .dark: setAppearance(.darkAqua)
+            }
+        }
+    }
+
+    private func presetRow(_ scheme: ColorScheme) -> some View {
+        HStack(spacing: 5) {
+            Text(scheme == .dark ? "深色" : "浅色").font(.caption).foregroundStyle(.secondary)
+            ForEach(TintPreset.all.filter { $0.scheme == scheme }) { preset in
+                let selected = settings.matches(preset)
+                Button {
+                    settings.apply(preset)
+                } label: {
+                    HStack(spacing: 4) {
+                        Circle().fill(preset.color)
+                            .overlay { Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5) }
+                            .frame(width: 10, height: 10)
+                        Text(preset.name)
+                        if preset.preferred {
+                            Image(systemName: "star.fill").font(.system(size: 8))
+                        }
+                    }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(selected ? .accentColor : nil)
+                .accessibilityLabel("\(scheme == .dark ? "深色" : "浅色") · \(preset.name)")
+                .accessibilityValue("\(preset.hex)，\(preset.percent)%\(preset.preferred ? "，首选" : "")")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .help("\(preset.model) · \(preset.name) · \(preset.hex) · \(preset.percent)%\(preset.preferred ? " · 首选" : "")")
             }
         }
     }

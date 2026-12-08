@@ -7,7 +7,7 @@
 
 | 目录 | 当前边界 |
 | --- | --- |
-| [agent-card-glass](agent-card-glass/README.md) | 在原尺寸运行卡片上调试整卡玻璃、染色和圆角，保留产品 🎛️ 徽章，可一键还原 |
+| [agent-card-glass](agent-card-glass/README.md) | 在原尺寸运行卡片上点选六组 iPhone 配色的深浅 Clear 染色，调整整卡玻璃与圆角，可还原产品默认值 |
 | [chief-logo-loading](chief-logo-loading/README.md) | Chief 图标加载动效与四种颠勺候选，含整页加载与 Overview 空态的同窗原生回放 |
 | [empty-state-native-candidates](empty-state-native-candidates/README.md) | 复用睡锅，比较 Running 无结果时的最近完成会话与 Unread 无结果时的最近已读会话 |
 | [execution-handoff](execution-handoff/README.md) | 独立交互/材质方案 fixture；生产行为见所属模块 |
