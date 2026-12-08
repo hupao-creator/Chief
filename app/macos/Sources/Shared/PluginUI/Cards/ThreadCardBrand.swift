@@ -110,9 +110,6 @@ private struct ThreadCardBadgeMaterial: ViewModifier {
                             ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24)
                             : emoji.map { NativeEmojiTint.glassTint(for: $0, contrast: contrast,
                                 reduceTransparency: reduceTransparency) }), in: Circle())
-                            // The native clear material still draws a bright outer rim.
-                            // Soften that rim on the backdrop without masking the glyph or status layers.
-                            .mask { Circle().inset(by: 2).fill(.white).blur(radius: 1) }
                     }
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
