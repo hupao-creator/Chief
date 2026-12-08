@@ -127,7 +127,7 @@ import SwiftUI
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .threadCardBadge {
                 ThreadCardProviderStatus(label: props.entry.title.string, emoji: props.entry.view.emoji.string,
-                                         completedBackground: true)
+                                         emojiUsesLiquidGlass: true)
                     .environment(\.threadCardUnread, isUnread?(props.entry.ref, props.entry.view.contentRevision) == true)
             }.contentShape(Rectangle())
     }

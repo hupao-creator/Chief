@@ -48,16 +48,17 @@ interface theme selects white (sRGB `#FFFFFF`) in Light and black
 The surface has no separate outline.
 The glass travels with the card in the semantic camera plane during scrolling
 and layout changes. A Super Thread collection owns one stationary backdrop
-behind its turning pages. Reduce Transparency uses an opaque card fill. Individual Reports, carousel pages and member cards share a flat 44pt
-emoji badge. Carousel navigation uses native Liquid Glass.
+behind its turning pages. Reduce Transparency uses an opaque card fill. Carousel navigation uses native Liquid Glass.
 
-The Agent's 44pt emoji badge has its own round clear glass backdrop without a
+The 44pt emoji badge on Agent cards and Super Thread metadata has its own
+round clear glass backdrop without a
 separate stroke or edge mask, retaining the native glass highlight. Its
 ordinary state uses the displayed emoji's sampled color at the left tag's 0.56
 glass tint opacity, or 0.82 with Increase Contrast.
 Reduce Transparency replaces glass with the left tag's opaque light/dark face
 and blends 12% of the sampled color into it. Missing emoji and the archive
-glyph remain neutral. A completed task uses pale green
+glyph remain neutral. Individual reports (with or without covers), carousel pages
+and grid members all use the report emoji for this tint. A completed Agent task uses pale green
 instead and displays a green check. A running task shows a diagonal sweep of
 harness-colored perforations behind its stationary
 emoji. Perforations outside the moving crest, including the pause between

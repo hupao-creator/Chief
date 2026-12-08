@@ -15,18 +15,16 @@ public struct ThreadCardProviderStatus: View {
     public let emoji: String?
     public let terminal: ThreadCardTerminalStatus?
     public let running: Bool
-    public let completedBackground: Bool
     public let emojiUsesLiquidGlass: Bool
     private let showsArchive: Bool
     @Environment(\.locale) private var locale
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
     public init(label: String, emoji: String? = nil,
-                terminal: ThreadCardTerminalStatus? = nil, completedBackground: Bool = false,
+                terminal: ThreadCardTerminalStatus? = nil,
                 emojiUsesLiquidGlass: Bool = false, running: Bool = false, showsArchive: Bool = false) {
         self.label = label; self.emoji = emoji; self.terminal = terminal
         self.running = running
-        self.completedBackground = completedBackground
         self.emojiUsesLiquidGlass = emojiUsesLiquidGlass
         self.showsArchive = showsArchive
     }
@@ -54,7 +52,7 @@ public struct ThreadCardProviderStatus: View {
             }
         }
         .modifier(ThreadCardBadgeMaterial(hasEmoji: emoji?.isEmpty == false, emoji: showsArchive ? nil : emoji,
-            completed: terminal == .completed || completedBackground,
+            completed: terminal == .completed,
             emojiUsesLiquidGlass: emojiUsesLiquidGlass))
         .overlay(alignment: .topLeading) {
             if unread && !showsArchive {

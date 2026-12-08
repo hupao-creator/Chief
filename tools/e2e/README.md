@@ -1503,7 +1503,8 @@ and a solid fill with Reduce Transparency enabled. Close retains its glass style
 
 On Overview, compare the carousel with a standalone Super Thread card. The
 Clear glass tint should match the Agent card in Light and Dark appearance.
-Check the native edge, cover gap, metadata and flat emoji badge on both Super Thread cards. Hover to reveal the Liquid Glass navigation capsule, use an
+Check the native edge, cover gap, metadata and emoji-tinted Clear glass badge on both Super Thread cards and in the member grid.
+For a covered report, compare the badge beside the title in both appearances. The authored cover retains its own artwork. Hover to reveal the Liquid Glass navigation capsule, use an
 arrow to switch pages, then move the pointer off the card. Check that the
 navigation capsule disappears and the upper-right glass count remains.
 

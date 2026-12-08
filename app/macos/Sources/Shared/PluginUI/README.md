@@ -28,7 +28,7 @@ execution's author. See the [reading contract](../../../../../design/reading.md)
 `nativeRegularCardGlass` supplies native regular glass with an opaque palette fill under Reduce Transparency.
 The [Agent card material demo](../../../../../demos/agent-card-glass/README.md) varies the
 whole-card glass, tint and corner radius on the production Harness renderer. Super Thread
-cards share the flat badge policy, including carousel pages and grid members.
+cards use the shared emoji-tinted Clear glass badge, including carousel pages and grid members.
 The badge uses the shared 44pt diameter and top 12pt / trailing 17pt seat.
 
 `nativeCollectionPanelHost` gives a canvas collection a workspace-sized reading
@@ -869,7 +869,7 @@ completion fill. A missing emoji and the archive glyph keep a neutral badge.
 The isolated Overview benchmark can
 select the flat emoji backdrop at launch.
 Agent and Report cards share its upper-right placement and title clearance.
-Report uses a flat green circle. Agent terminal marks reflect their execution status.
+Report metadata selects the displayed emoji’s glass tint. Agent terminal marks reflect their execution status.
 The badge is status content with an accessible label and tooltip. When the Host
 supplies `threadCardArchiveAction`, it becomes a 44pt independent archive button:
 card hover or keyboard focus replaces the badge ink with a close icon on the same circle, with a localized
