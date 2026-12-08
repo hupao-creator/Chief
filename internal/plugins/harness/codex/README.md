@@ -112,7 +112,9 @@ Isolated configuration preserves native `features.respect_system_proxy` and
 Missing settings retain Codex defaults. Other native feature flags are not
 copied into the isolated home; exclusive tool restrictions remain authoritative.
 
-[interactions.go](interactions.go) owns approvals and forms. Automatic Computer Use grants require recognized server/app metadata, an empty confirmation schema and offered session scope. Grants are limited to the live native session and app, clear on policy/process retirement, and do not create an always-allow rule. Unrelated input and native script review retain their own rules.
+[interactions.go](interactions.go) owns approvals and forms. Command approval details include the supplied command or parsed actions, working directory, and managed-network protocol and host. The reason is shown as the title. File-change approvals display any requested write root and the retained paths from the matching file-change item in the same turn. When Codex supplies no matching path data, only the available request details appear. The [offline approval replay](../../../../tools/e2e/thread-transcript/codex-approvals.jsonl) checks the public interaction after the native frames reach the reducer.
+
+Automatic Computer Use grants require recognized server/app metadata, an empty confirmation schema and offered session scope. Grants are limited to the live native session and app, clear on policy/process retirement, and do not create an always-allow rule. Unrelated input and native script review retain their own rules.
 
 Native nonblocking questions remain visible without pausing the execution.
 Assistant and reasoning text remove NUL before entering durable projections,

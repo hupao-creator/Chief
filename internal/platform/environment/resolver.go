@@ -256,7 +256,9 @@ func executable(path string) bool {
 var environmentName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func loadShell(parent context.Context, base map[string]string) (map[string]string, error) {
-	ctx, cancel := context.WithTimeout(parent, 4*time.Second)
+	// Interactive profiles can take several seconds to initialize version managers.
+	// Let one shared shell finish. Each caller still observes its own deadline.
+	ctx, cancel := context.WithTimeout(parent, 20*time.Second)
 	defer cancel()
 	shell := base["SHELL"]
 	if shell == "" {

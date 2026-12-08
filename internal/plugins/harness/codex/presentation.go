@@ -604,7 +604,11 @@ func PublicInteraction(interaction Map) Map {
 	if elicitation["mode"] == "form" && !confirmation {
 		schema = stPrettyJSON(elicitation["requestedSchema"])
 	}
+	const descriptionLimit = 20000
 	description := stString(interaction["detail"])
+	if interaction["kind"] == "file-approval" || interaction["kind"] == "command-approval" {
+		description = boundedApprovalDetail(description, descriptionLimit)
+	}
 	if schema != "" {
 		description = schema
 	}
@@ -617,7 +621,7 @@ func PublicInteraction(interaction Map) Map {
 	}
 	result := Map{"id": PublicInteractionID(stString(interaction["id"])), "kind": kind, "title": stDisplay(stString(interaction["title"]), 2000, fallback), "actions": []any{}, "questions": []any{}}
 	if description != "" {
-		if text := stDisplay(description, 20000, ""); text != "" {
+		if text := stDisplay(description, descriptionLimit, ""); text != "" {
 			result["description"] = text
 		}
 	}

@@ -68,7 +68,7 @@ struct PiState: Sendable {
                     try foreground.only(["sequence", "kind"]); body = .assistantText
                 case "reasoning":
                     try foreground.only(["sequence", "kind", "text", "textOffset"])
-                    let text = try foreground.text("text", maximum: 65_536, nonempty: true, noNUL: true)
+                    let text = try foreground.text("text", maximum: 65_536, noNUL: true)
                     guard piPointCount(text) <= 32_768 else { throw PiReader.failure }
                     let offset = foreground.value["textOffset"] == nil ? nil : try foreground.integer("textOffset")
                     body = .reasoning(text: text, textOffset: offset)

@@ -1,0 +1,30 @@
+# 2026/12/08 11:05:42.218717 [TestOpenCodeQuotaCooldownProperties] [rapid] draw finished-at: 1700000000000
+# 2026/12/08 11:05:42.218721 [TestOpenCodeQuotaCooldownProperties] [rapid] draw provider-delay-ms: 1
+# 2026/12/08 11:05:42.218722 [TestOpenCodeQuotaCooldownProperties] [rapid] draw invalid-delay: <nil>
+# 2026/12/08 11:05:42.218723 [TestOpenCodeQuotaCooldownProperties] [rapid] draw other-cause: "provider.rate-limit"
+# 2026/12/08 11:05:42.218724 [TestOpenCodeQuotaCooldownProperties] [rapid] draw non-429-status: 400
+# 2026/12/08 11:05:42.218724 [TestOpenCodeQuotaCooldownProperties] [rapid] draw window-seconds: 1
+# 2026/12/08 11:05:42.218725 [TestOpenCodeQuotaCooldownProperties] [rapid] draw subscription-control: "http status"
+# 2026/12/08 11:05:42.218725 [TestOpenCodeQuotaCooldownProperties] [rapid] draw snapshot-control: "stale"
+# 2026/12/08 11:05:42.218979 [TestOpenCodeQuotaCooldownProperties] subscription private retry deadline = 0, want 1700000001000
+#
+v0.4.8#26265
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0

@@ -490,9 +490,10 @@ func decodeEvent(frame map[string]any) (*Event, error) {
 type eventDecoder struct {
 	assistant map[string]any
 	blocks    map[int64]map[string]any
+	ended     map[int64]bool
 }
 
-func (d *eventDecoder) reset() { d.assistant = nil; d.blocks = nil }
+func (d *eventDecoder) reset() { *d = eventDecoder{} }
 
 // Pi 1.0 emits delta-only message updates. Accumulation belongs to one native
 // session, and partial tool argument JSON must never become executable input.
@@ -521,7 +522,9 @@ func (d *eventDecoder) decode(frame map[string]any) (*Event, error) {
 		if previous != nil && previous["type"] != kind {
 			return nil, fmt.Errorf("Pi assistant content type changed while streaming")
 		}
-		if phase == "start" && previous != nil {
+		// Only an unfinished block restarts after a reconnect. Late starts for
+		// a completed block leave its authoritative end text in place.
+		if phase == "start" && d.ended[index] {
 			return nil, nil
 		}
 		value := ""
@@ -540,6 +543,9 @@ func (d *eventDecoder) decode(frame map[string]any) (*Event, error) {
 		}
 		if err != nil {
 			return nil, err
+		}
+		if phase == "end" {
+			d.ended[index] = true
 		}
 		d.blocks[index] = map[string]any{"type": kind, kind: value}
 		indexes := make([]int64, 0, len(d.blocks))
@@ -569,6 +575,7 @@ func (d *eventDecoder) decode(frame map[string]any) (*Event, error) {
 		if event.Phase != "end" {
 			d.assistant, _ = piRecord(frame["message"], "message")
 			d.blocks = map[int64]map[string]any{}
+			d.ended = map[int64]bool{}
 			if content, ok := d.assistant["content"].([]any); ok {
 				for index, block := range content {
 					item, _ := piRecord(block, "content block")
