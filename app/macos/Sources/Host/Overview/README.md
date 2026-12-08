@@ -40,15 +40,15 @@ normalizes its distinct labels once. The
 [CPU benchmark and scenario matrix](../../../../../tools/verification/overview-performance/README.md)
 distinguishes model work from GUI and GPU work.
 
-Agent Threads in the workspace and Demo draw one Clear Liquid Glass surface
-with 22pt corners behind the full card, including its extension cells. The
+Agent and Super Threads in the workspace and Demo share one Clear Liquid Glass
+backdrop per card with 22pt corners. It spans Agent extension cells and both
+the cover and metadata of a Super Thread. The
 interface theme selects starlight (sRGB `#F6EEE1`) in Light and deep purple
 (sRGB `#4C4058`) in Dark. Both use 35% tint opacity.
 The surface has no separate outline.
-The Agent item supplies its own surface in the semantic camera plane, so the
-glass travels with the content during horizontal scrolling and layout changes.
-Reports and Super Thread collections use the Canvas's opaque surface and soft
-border. Individual Reports, carousel pages and member cards share a flat 44pt
+The glass travels with the card in the semantic camera plane during scrolling
+and layout changes. A Super Thread collection owns one stationary backdrop
+behind its turning pages. Reduce Transparency uses an opaque card fill. Individual Reports, carousel pages and member cards share a flat 44pt
 emoji badge. Carousel navigation uses native Liquid Glass.
 
 The Agent's 44pt emoji badge has its own round clear glass backdrop without a
@@ -806,8 +806,8 @@ paging mirrors only the mask so the reveal follows cover travel. Outgoing ink
 stays above incoming ink. At the current 320×408pt grid footprint, the cover is
 273.8pt high and metadata is 130.2pt high. WebKit and its poster share a centered, uniformly scaled
 360×308 CSS-pixel viewport, including for existing fixed-width HTML.
-The 4pt layout spacing and metadata sit over the fixed, opaque Canvas card
-shell. The carousel reuses `NativeReportCover` and `NativeReportCard` with
+The 4pt layout spacing and metadata sit over the fixed glass card
+backdrop. The carousel reuses `NativeReportCover` and `NativeReportCard` with
 `showsCover: false` for the metadata. Coverless reports use their emoji on the
 ordinary surface. Arrow/dot/menu controls use native Liquid Glass. During page travel,
 metadata gates pointer/accessibility/actions without disabling its visual label.
@@ -844,7 +844,7 @@ trailing edges of the cover. A vertical offset centers the visible digits and
 slash within the capsule.
 The panel preserves the filtered collection order (creation time, stable ties),
 including members outside the carousel's four-cover preload window. Its cards keep
-the ordinary opaque surfaces, archive actions and native trackless scrolling.
+the shared Overview glass, archive actions and native trackless scrolling.
 The count expands from the collection card into the workspace's centered reading
 panel, using `NativeCollectionPanelPresentation`, the same `NativeReadingPageStack`
 compositor, window-relative margins and emphasized 420ms opening as Agent/Report

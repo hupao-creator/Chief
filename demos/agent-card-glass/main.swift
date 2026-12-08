@@ -11,7 +11,7 @@ import SwiftUI
         self.window = window
         window.title = "Overview · Agent Thread 玻璃材质"
         window.isReleasedWhenClosed = false
-        window.contentMinSize = NSSize(width: 770, height: 535)
+        window.contentMinSize = NSSize(width: 850, height: 535)
         window.contentView = NSHostingView(rootView: GlassInspector { [weak window] name in
             window?.appearance = name.flatMap(NSAppearance.init(named:))
         })

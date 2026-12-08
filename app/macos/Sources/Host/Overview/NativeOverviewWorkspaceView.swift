@@ -274,6 +274,7 @@ private struct NativeOverviewWorkspaceCard: View {
                     .accessibilityAction(named: Text(model.workspace.locale.text("打开会话", "Open conversation"))) { open(thread.id) }
             case .application(let plugin, let snapshot):
                 applicationCard(plugin: plugin, snapshot: snapshot)
+                    .overviewCardSurface()
             case .collection(let plugin, let members):
                 collectionCard(plugin: plugin, members: members)
             case nil:

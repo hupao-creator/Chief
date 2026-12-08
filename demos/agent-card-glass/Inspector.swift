@@ -20,7 +20,7 @@ private struct Settings: Equatable {
         appearance = preset.scheme == .dark ? .dark : .light
     }
 
-    var glassColor: Color { customColor ?? NativePalette.overviewAgentGlassColor.swiftUI }
+    var glassColor: Color { customColor ?? NativePalette.overviewCardGlassColor.swiftUI }
 }
 
 struct GlassInspector: View {
@@ -58,10 +58,10 @@ struct GlassInspector: View {
                 }.pickerStyle(.segmented)
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
-                        Text("iPhone 配色")
+                        Text("Clear 配色")
                         Spacer()
                         if let preset = TintPreset.all.first(where: matches) {
-                            Text(preset.model)
+                            Text(preset.source)
                         }
                     }.font(.caption).foregroundStyle(.secondary)
                     presetRow(.dark)
@@ -100,7 +100,7 @@ struct GlassInspector: View {
                     .disabled(settings == Settings(appearance: settings.appearance))
             }
             .padding(24)
-            .frame(width: 370)
+            .frame(width: 456)
         }
         .environment(\.scenePhase, .active)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
@@ -145,7 +145,7 @@ struct GlassInspector: View {
                 .accessibilityLabel("\(scheme == .dark ? "深色" : "浅色") · \(preset.name)")
                 .accessibilityValue("\(preset.hex)，\(preset.percent)%\(preset.preferred ? "，首选" : "")")
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .help("\(preset.model) · \(preset.name) · \(preset.hex) · \(preset.percent)%\(preset.preferred ? " · 首选" : "")")
+                .help("\(preset.source) · \(preset.name) · \(preset.hex) · \(preset.percent)%\(preset.preferred ? " · 首选" : "")")
             }
         }
     }

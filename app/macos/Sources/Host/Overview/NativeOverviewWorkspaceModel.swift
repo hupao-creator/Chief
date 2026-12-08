@@ -1289,7 +1289,7 @@ public final class NativeOverviewWorkspaceModel {
             snapshots[token] = .application(plugin, projection)
             entries.append((entry.createdAt, entries.count, .init(id: entry.ref.threadID.string,
                 columns: projection.envelope.footprint.columns, rows: projection.envelope.footprint.rows,
-                structureKey: projection.envelope.structureKey.string, presentationID: token)))
+                structureKey: projection.envelope.structureKey.string, presentationID: token, providesCardSurface: true)))
         }
         entries.sort { a, b in
             return a.created == b.created ? a.index < b.index : a.created < b.created

@@ -9,7 +9,7 @@ struct DemoAgentCard: View {
     let status: ThreadCardStatusProjection
     let emoji: String
     var glass: Glass = .clear
-    var tint: Color? = NativePalette.overviewAgentGlassTint
+    var tint: Color? = NativePalette.overviewCardGlassTint
     var cornerRadius = NativeGeometry.overviewCardRadius
     private let plugin = CodexHarnessPlugin()
 

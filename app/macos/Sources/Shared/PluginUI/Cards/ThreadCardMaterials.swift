@@ -27,9 +27,22 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-    func overviewAgentCardSurface(glass: Glass = .clear, tint: Color? = NativePalette.overviewAgentGlassTint,
+    func overviewCardSurface(glass: Glass = .clear, tint: Color? = NativePalette.overviewCardGlassTint,
+                             cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                Color.clear
+                    .modifier(NativeCardGlass(glass: glass, shape: RoundedRectangle(cornerRadius: cornerRadius),
+                                              opaque: NativePalette.overview.surface.swiftUI, tint: tint, interactive: false))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    func overviewAgentCardSurface(glass: Glass = .clear, tint: Color? = NativePalette.overviewCardGlassTint,
                                  cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
-        modifier(OverviewAgentCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius))
+        modifier(OverviewAgentBadgeMaterial())
+            .overviewCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius)
     }
 
     /// A system glass surface with an opaque accessibility fallback. Apply to
@@ -40,24 +53,11 @@ public extension View {
     }
 }
 
-private struct OverviewAgentCardSurface: ViewModifier {
-    let glass: Glass
-    let tint: Color?
-    let cornerRadius: CGFloat
+private struct OverviewAgentBadgeMaterial: ViewModifier {
     @Environment(\.overviewBenchmarkUsesFlatEmojiBadge) private var flatEmojiBadge
 
     func body(content: Content) -> some View {
-        content
-            .environment(\.agentThreadEmojiUsesLiquidGlass, !flatEmojiBadge)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: cornerRadius)
-                Color.clear
-                    .modifier(NativeCardGlass(glass: glass, shape: shape, opaque: NativePalette.overview.surface.swiftUI,
-                                              tint: tint, interactive: false))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+        content.environment(\.agentThreadEmojiUsesLiquidGlass, !flatEmojiBadge)
     }
 }
 

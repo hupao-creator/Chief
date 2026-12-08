@@ -141,8 +141,7 @@ private struct CollectionMemberCard: View {
             showsArchiveAction: true, allowsActions: allowsActions, memberSource: source)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(NativeCollectionPanelAnchor(source))
-            .background(NativePalette.overview.surface.swiftUI, in: RoundedRectangle(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).stroke(NativePalette.overview.lineSoft.swiftUI) }
+            .overviewCardSurface()
             .onAppear { visible = true }
             .onDisappear { visible = false }
             .onHover { inside in if inside && visible && !exiting && collectionPanel?.readingMember == nil { replay() } }

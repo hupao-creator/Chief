@@ -80,8 +80,8 @@ Open/archive recheck the actual selection and motion owner,
 including actions from an already-open native menu. Hover mounts the bottom
 capsule over the fixed cover viewport without shifting the cover, metadata or
 upper-right count. Both capsules use Liquid Glass. The cover, spacing and
-metadata sit over the same opaque Overview surface used by standalone Report
-cards. Carousel metadata uses the shared Report layout and flat emoji badge.
+metadata sit over one stationary, theme-tinted Clear glass backdrop shared in style with
+standalone cards and members in the collection panel. Carousel metadata uses the shared Report layout and flat emoji badge.
 Retained focus and menu tracking do not extend hover
 visibility. The hovered controls retain native keyboard/accessibility operation; on exit
 the entire bottom control surface unmounts, including hit/AX children. Menu

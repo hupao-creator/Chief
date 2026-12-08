@@ -263,9 +263,8 @@ public struct DemoWorkspace: View {
             }
         }
         let items = cards.map { card in
-            let providesSurface = if case .agent = card { true } else { false }
-            return NativeOverviewItem(id: card.id, columns: card.footprint.columns, rows: card.footprint.rows,
-                                      providesCardSurface: providesSurface)
+            NativeOverviewItem(id: card.id, columns: card.footprint.columns, rows: card.footprint.rows,
+                               providesCardSurface: true)
         }
         let choices = folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)]
         let openSettings: (() -> Void)? = overviewOnly ? nil : { shell.openSettings() }
@@ -347,7 +346,7 @@ public struct DemoWorkspace: View {
             render {
                 try report.snapshot.card(context: report.context(theme: theme, locale: JSONText(locale.rawValue)),
                                          openThread: { open(card) })
-            }
+            }.overviewCardSurface()
         }
     }
 

@@ -344,12 +344,9 @@ struct NativeReportCollection: View {
                     // SwiftUI update merely queues IPC to its content process.
                     if playing && outgoingID == nil && identity(props[page]) == key { playbackStarted = key }
                 })
-        }
-        else {
-            ZStack {
-                NativePalette.overview.surface.swiftUI
-                Text(member.entry.view.emoji.string).font(.system(size: 72))
-            }
+        } else {
+            Text(member.entry.view.emoji.string).font(.system(size: 72))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
