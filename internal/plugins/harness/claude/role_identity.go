@@ -39,7 +39,7 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 	}
 	inputs = append(inputs, paths...)
 	source := func(ctx context.Context) (string, error) {
-		env, err := accountEnvironment(ctx, launch, paths)
+		env, err := accountEnvironment(ctx, launch, paths, 0)
 		if err != nil {
 			return "", err
 		}
@@ -50,7 +50,7 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 		slices.Sort(files)
 		return cwd + "\x00" + discovery.RolePath(root) + "\x00" + discovery.Identity(env, append(inputs, slices.Compact(files)...)...), ctx.Err()
 	}
-	return discovery.ReadRole(ctx, &h.roleOwners, source, func(ctx context.Context) (string, error) {
+	return discovery.ReadRole(ctx, "claude.role", &h.roleOwners, source, func(ctx context.Context) (string, error) {
 		args := []string{"auth", "status", "--json"}
 		if bare {
 			args = append([]string{"--bare"}, args...)
@@ -68,7 +68,7 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 		if result.ExitCode != 0 || json.Unmarshal([]byte(result.Stdout), &status) != nil || !status.LoggedIn || status.APIProvider == "" {
 			return "", errors.New("Claude could not identify its active native login")
 		}
-		env, err := accountEnvironment(ctx, launch, paths)
+		env, err := accountEnvironment(ctx, launch, paths, 0)
 		if err != nil {
 			return "", err
 		}
@@ -94,7 +94,7 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 		if status.APIProvider == "firstParty" {
 			user := status.Email
 			if status.AuthMethod == "claude.ai" {
-				login, err := readAccountSettings(global)
+				login, err := readAccountSettings(global, 0)
 				if err != nil {
 					return "", err
 				}

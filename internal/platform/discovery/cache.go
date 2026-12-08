@@ -39,6 +39,43 @@ type Cache[T any] struct {
 	retryAfter map[string]time.Time
 }
 
+// Probe names a code-owned Harness discovery operation in the development log.
+type Probe string
+
+// SourceChanged marks an observation that spans two native configurations.
+type SourceChanged string
+
+func (e SourceChanged) Error() string { return string(e) }
+
+type backgroundProbeTrace struct{}
+
+var ErrIncompleteCatalog = errors.New("native catalog is incomplete")
+
+func reportProbe(ctx context.Context, probe Probe, err error) {
+	var cleanup cleanupError
+	cleanupFailed := errors.As(err, &cleanup)
+	if !diagnostics.Traced(ctx) {
+		if err == nil || (errors.Is(ctx.Err(), context.Canceled) && !cleanupFailed) {
+			return
+		}
+		ctx = ctx.Value(backgroundProbeTrace{}).(context.Context)
+	}
+	operation := "discovery.probe." + string(probe)
+	var changed SourceChanged
+	switch {
+	case cleanupFailed:
+		diagnostics.Event(ctx, operation, "cleanup_failed")
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		diagnostics.End(ctx, operation, err)
+	case errors.As(err, &changed):
+		diagnostics.Event(ctx, operation, "source_changed")
+	case errors.Is(err, ErrIncompleteCatalog):
+		diagnostics.Event(ctx, operation, "incomplete_catalog")
+	default:
+		diagnostics.End(ctx, operation, err)
+	}
+}
+
 type cleanupError struct{ error }
 
 func (e cleanupError) Unwrap() error { return e.error }
@@ -62,24 +99,24 @@ func (c *Cache[T]) RefreshFailed(key string) bool {
 	return failed
 }
 
-func (c *Cache[T]) Get(ctx context.Context, key string, refresh bool, ttl, timeout time.Duration, probe func(context.Context) (T, error)) (T, error) {
-	return c.GetFreshAfter(ctx, key, refresh, ttl, timeout, time.Time{}, probe)
+func (c *Cache[T]) Get(ctx context.Context, operation Probe, key string, refresh bool, ttl, timeout time.Duration, probe func(context.Context) (T, error)) (T, error) {
+	return c.GetFreshAfter(ctx, operation, key, refresh, ttl, timeout, time.Time{}, probe)
 }
 
 // GetFreshAfter bypasses a cached result if an external freshness hint is newer
 // than the start of its acquisition. The hint does not change the source key.
-func (c *Cache[T]) GetFreshAfter(ctx context.Context, key string, refresh bool, ttl, timeout time.Duration, updatedAt time.Time, probe func(context.Context) (T, error)) (T, error) {
-	return c.get(ctx, key, refresh, false, ttl, timeout, updatedAt, probe)
+func (c *Cache[T]) GetFreshAfter(ctx context.Context, operation Probe, key string, refresh bool, ttl, timeout time.Duration, updatedAt time.Time, probe func(context.Context) (T, error)) (T, error) {
+	return c.get(ctx, operation, key, refresh, false, ttl, timeout, updatedAt, probe)
 }
 
 // GetStale returns a successful same-key snapshot immediately, even during an
 // explicit refresh. Expired snapshots start one cache-owned refresh; failures
 // retain the last success. Cold readers still wait and can cancel independently.
-func (c *Cache[T]) GetStale(ctx context.Context, key string, ttl, timeout time.Duration, probe func(context.Context) (T, error)) (T, error) {
-	return c.get(ctx, key, false, true, ttl, timeout, time.Time{}, probe)
+func (c *Cache[T]) GetStale(ctx context.Context, operation Probe, key string, ttl, timeout time.Duration, probe func(context.Context) (T, error)) (T, error) {
+	return c.get(ctx, operation, key, false, true, ttl, timeout, time.Time{}, probe)
 }
 
-func (c *Cache[T]) get(ctx context.Context, key string, refresh, allowStale bool, ttl, timeout time.Duration, updatedAt time.Time, probe func(context.Context) (T, error)) (T, error) {
+func (c *Cache[T]) get(ctx context.Context, operation Probe, key string, refresh, allowStale bool, ttl, timeout time.Duration, updatedAt time.Time, probe func(context.Context) (T, error)) (T, error) {
 	var zero T
 	if err := ctx.Err(); err != nil {
 		return zero, err
@@ -122,6 +159,10 @@ func (c *Cache[T]) get(ctx context.Context, key string, refresh, allowStale bool
 			}
 		}
 		shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		if !diagnostics.Traced(shared) && shared.Value(backgroundProbeTrace{}) == nil {
+			// Nested probes share failure attribution without tracing successful polling.
+			shared = context.WithValue(shared, backgroundProbeTrace{}, diagnostics.EnsureTrace(context.Background()))
+		}
 		f = &flight[T]{done: make(chan struct{}), cancel: cancel, refresh: refresh, background: background}
 		started := time.Now()
 		c.pending[key] = f
@@ -129,9 +170,7 @@ func (c *Cache[T]) get(ctx context.Context, key string, refresh, allowStale bool
 		go func(f *flight[T]) {
 			value, err := probe(shared)
 			err = errors.Join(err, shared.Err())
-			if diagnostics.Traced(shared) || (err != nil && shared.Err() == nil) {
-				diagnostics.End(shared, "discovery.probe", err)
-			}
+			reportProbe(shared, operation, err)
 			c.mu.Lock()
 			var cleanup cleanupError
 			if errors.As(err, &cleanup) {

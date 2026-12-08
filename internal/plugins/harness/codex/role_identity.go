@@ -33,7 +33,7 @@ func (a *Adapter) RoleSessionIdentity(ctx context.Context, cwd string, settings 
 	source := func(ctx context.Context) (string, error) {
 		return cwd + "\x00" + discovery.RolePath(home) + "\x00" + discovery.RolePath(sqliteHome) + "\x00" + discovery.Identity(env, paths...), ctx.Err()
 	}
-	return discovery.ReadRole(ctx, &a.roleOwners, source, func(ctx context.Context) (_ string, err error) {
+	return discovery.ReadRole(ctx, "codex.role", &a.roleOwners, source, func(ctx context.Context) (_ string, err error) {
 		server, err := StartAppServer(ctx, LaunchOptions{Executable: target.Executable, Cwd: cwd, Environment: values})
 		if err != nil {
 			return "", err

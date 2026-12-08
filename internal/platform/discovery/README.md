@@ -6,6 +6,12 @@ probe. `Close` seals admission and joins every active probe, including replaced
 ones. Adapters must drain their native process in the probe before it returns.
 Published values are immutable; public projections clone mutable data.
 
+Each cache caller supplies its fixed Harness and operation label. Development
+diagnostics record the outcome of the shared probe once, using its originating
+trace. Nested probes without a caller trace share a fresh failure trace. A
+successful anonymous poll or abandoned reader stays quiet. A native cleanup
+failure is always observable because it fences subsequent probes.
+
 Explicit refresh supersedes an ordinary flight for that key. Concurrent explicit
 refreshes join. Superseded readers may finish, but only the current flight can
 publish. Failed, cancelled and timed-out probes cannot overwrite the last success;

@@ -325,7 +325,7 @@ func (s *SettingsAPI) observe(ctx context.Context, settings Settings, cwd string
 	return value, err
 }
 
-var errCatalogSourceChanged = errors.New("OpenCode native configuration changed during discovery")
+var errCatalogSourceChanged = discovery.SourceChanged("OpenCode native configuration changed during discovery")
 
 func (s *SettingsAPI) observeOnce(ctx context.Context, settings Settings, cwd string, refresh bool, mode catalogReadMode) (*CatalogSnapshot, error) {
 	source, err := s.resolveCatalogSource(ctx, settings, cwd, discovery.ObservedIdentity, true)
@@ -334,7 +334,7 @@ func (s *SettingsAPI) observeOnce(ctx context.Context, settings Settings, cwd st
 	}
 	key := source.key
 	if mode == routingCatalogRead {
-		snapshot, readErr := s.routingCatalogs.GetStale(ctx, key, 5*time.Minute, 55*time.Second, func(probeCtx context.Context) (*CatalogSnapshot, error) {
+		snapshot, readErr := s.routingCatalogs.GetStale(ctx, "opencode.routing", key, 5*time.Minute, 55*time.Second, func(probeCtx context.Context) (*CatalogSnapshot, error) {
 			value, err := s.observeOnce(probeCtx, settings, cwd, false, completeCatalogRead)
 			if err != nil {
 				return value, err

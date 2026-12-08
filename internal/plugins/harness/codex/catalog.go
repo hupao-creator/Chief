@@ -80,8 +80,8 @@ func (c *Catalog) LoadPresentation(ctx context.Context, cwd, configured string, 
 
 // The probe is shared, but cancellation belongs to each reader. A cancelled
 // settings panel cannot abort another reader's model admission check.
-var errIncompleteCatalog = errors.New("native catalog is incomplete")
-var errCatalogSourceChanged = errors.New("Codex native catalog source changed during discovery")
+var errIncompleteCatalog = discovery.ErrIncompleteCatalog
+var errCatalogSourceChanged = discovery.SourceChanged("Codex native catalog source changed during discovery")
 var errCatalogModelsChanged = fmt.Errorf("%w: cached model inventory changed", errCatalogSourceChanged)
 
 func (s catalogSource) verify(ctx context.Context, entry catalogEntry) error {
@@ -171,9 +171,9 @@ func (c *Catalog) observeOnce(ctx context.Context, cwd, configured string, refre
 	if routing {
 		// Accept native enumeration, not a remote-source attestation. Failed
 		// probes retain the last same-configuration inventory in this cache.
-		entry, err = c.routingReads.GetStale(ctx, key, 5*time.Minute, 60*time.Second, probe)
+		entry, err = c.routingReads.GetStale(ctx, "codex.routing", key, 5*time.Minute, 60*time.Second, probe)
 	} else {
-		entry, err = c.reads.GetFreshAfter(ctx, key, refresh, 5*time.Minute, 60*time.Second, source.cacheStamp.modifiedAt, probe)
+		entry, err = c.reads.GetFreshAfter(ctx, "codex.settings", key, refresh, 5*time.Minute, 60*time.Second, source.cacheStamp.modifiedAt, probe)
 	}
 	if routing && err == nil && c.routingReads.RefreshFailed(key) {
 		entry.sourceProof.Basis += "; last refresh failed, retaining an earlier native snapshot"

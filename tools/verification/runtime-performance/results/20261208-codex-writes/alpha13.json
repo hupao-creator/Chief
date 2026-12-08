@@ -1,0 +1,32 @@
+{
+  "binarySHA256": "2d376485f18533287b09df1fd5aec2e6d9ddd42e3983560a1ce22a50d8174426",
+  "seedSHA256": "32f5c936746d6ae43d7f97a1e2daa10b25da8dd5e219f92df384e2cb6e4e16f4",
+  "collectorSHA256": "804b84aa111dc8c1c405c82690eff7846bd87795458b763be0f22a92afb5140b",
+  "peerSHA256": "5b709f45a8551931a6a1aa77c3054bfbbd4f099a72b838f0968ca56630f42598",
+  "serviceSHA256": "7f338cdda667bc7f4f578bbaecbd1e6ba16ad6599e0e4117545dd07b73cf4ff1",
+  "httpHelpersSHA256": "b3c10b576f843d082e346795bcd9fdff2a8bc3499830890b5a7307d7afa6f2ff",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "sqlite": "3.49.1",
+  "progressPairs": 32,
+  "changedBoundaries": 1,
+  "answerSHA256": "b6ad8d551855df49aa46d374a5b3034da00985bfb4d8291d00eff30ddceebbf6",
+  "samples": [
+    {
+      "before": {
+        "threadRevision": 27,
+        "walFrame": 96,
+        "walSalt": "864cf97dade21828",
+        "pageBytes": 8192
+      },
+      "after": {
+        "threadRevision": 92,
+        "walFrame": 364,
+        "walSalt": "864cf97dade21828",
+        "pageBytes": 8192
+      },
+      "threadCommits": 65,
+      "walFrames": 268,
+      "walBytes": 2201888
+    }
+  ]
+}

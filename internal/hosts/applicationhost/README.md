@@ -33,7 +33,7 @@ CommandDefinition 分成 Plan 和 Reduce：
 4. Reduce 在同一 SQLite 写入事务内运行，使用限定到这些 scope 的 RecordsWriter。任何未规划的读取或写入被拒绝。Reduce 不执行 I/O、不读取当前时钟、不生成随机数，通过 `AllocateID(localKey)` 获取稳定 ID。宿主为记录变更与命令回执写入同一提交时间。
 5. 输出验证、record writes、顺序、collection revision、entity lifecycle facts 和 receipt 一次提交；错误整体回滚。
 
-`Put` 的 ExpectedRevision 为 nil 表示必须不存在，非 nil 表示精确 CAS；TouchUpdatedAt=false 保留业务时间。宿主独立增加 record revision。业务命令不得直接改写 conversation session；只能由 Core 使用 Conversation 扩展嵌入已授权会话。
+`Put` 的 ExpectedRevision 为 nil 表示必须不存在，非 nil 表示精确 CAS；TouchUpdatedAt=false 保留业务时间。宿主独立增加 record revision。已存在记录的 `ObservationRefresh` 写入只刷新观察元数据，提交时推进记录与集合版本。创建、删除和普通更新仍产生对应的生命周期事件。业务命令不得直接改写 conversation session；只能由 Core 使用 Conversation 扩展嵌入已授权会话。
 
 `Records.List` 保留 collection 的持久顺序；未列入顺序的记录按 key 排序追加，已不存在的记录跳过。枚举以一次 membership set 合并顺序与现存记录，避免 collection 增长时反复线性查找；返回值仍由同一 snapshot 解码。
 

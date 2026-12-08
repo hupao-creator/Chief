@@ -21,8 +21,6 @@ func DecodeNotification(method string, p Map) []Map {
 			}
 			return []Map{}
 		}
-	case "item/mcpToolCall/progress":
-		return []Map{{"type": "activity-update", "activityId": str(p["itemId"]), "detail": first(str(p["message"]), compact(p), "运行中")}}
 	case "hook/started", "hook/completed":
 		r := obj(p["run"])
 		if str(r["id"]) == "" {

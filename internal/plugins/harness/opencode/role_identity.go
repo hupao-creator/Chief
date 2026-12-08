@@ -23,7 +23,7 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 		captured = value
 		return value.key + "\x00" + discovery.RolePath(nativeDatabasePath(value.environment)) + "\x00" + discovery.RolePath(nativeDataDirectory(value.environment)) + "\x00" + thread.Provider + "\x00" + thread.Model + "\x00" + thread.Variant, nil
 	}
-	return discovery.ReadRole(ctx, &h.roleOwners, source, func(ctx context.Context) (_ string, err error) {
+	return discovery.ReadRole(ctx, "opencode.role", &h.roleOwners, source, func(ctx context.Context) (_ string, err error) {
 		options := Options{CWD: cwd, ConfigurationCWD: thread.ConfigurationCWD, Environment: captured.environment,
 			ExecutablePath: captured.settings.ExecutablePath, IsolateConfig: true, observationOnly: true}
 		native, err := NewRuntime(ctx, options)

@@ -226,7 +226,8 @@ func reduceSync(raw json.RawMessage, ctx plugin.TransactionContext) (json.RawMes
 		oldMeaning.Sync = SyncStatus{}
 		nextMeaning.Sync = SyncStatus{}
 		meaningful := !exists || !reflect.DeepEqual(oldMeaning, nextMeaning)
-		if !meaningful && reflect.DeepEqual(previous.Sync.Error, next.Sync.Error) && o.AttemptedAt-previous.Sync.AttemptedAt < 60000 {
+		refreshOnly := !meaningful && reflect.DeepEqual(previous.Sync.Error, next.Sync.Error)
+		if refreshOnly && o.AttemptedAt-previous.Sync.AttemptedAt < 60000 {
 			continue
 		}
 		id := record.ID
@@ -236,7 +237,9 @@ func reduceSync(raw json.RawMessage, ctx plugin.TransactionContext) (json.RawMes
 		} else {
 			id = ctx.AllocateID("worktree:" + o.Root)
 		}
-		saved, e := ctx.Records.Put(Worktrees, id, marshal(next), plugin.RecordWriteOptions{ExpectedRevision: revision, TouchUpdatedAt: meaningful})
+		saved, e := ctx.Records.Put(Worktrees, id, marshal(next), plugin.RecordWriteOptions{
+			ExpectedRevision: revision, TouchUpdatedAt: meaningful, ObservationRefresh: refreshOnly,
+		})
 		if e != nil {
 			return nil, e
 		}

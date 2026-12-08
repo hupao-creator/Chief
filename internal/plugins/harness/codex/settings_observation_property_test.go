@@ -55,7 +55,7 @@ func TestSettingsObservationProperties(t *testing.T) {
 			gate := make(chan struct{})
 			// Supply a live acquisition to this reader via the normal strict cache.
 			// An incomplete result is delivered to readers and earns no cache TTL.
-			go api.catalog.reads.Get(ctx, codexClientName+"\x00\x00"+cwd+"\x00fixture", false, time.Minute, time.Minute,
+			go api.catalog.reads.Get(ctx, "codex.settings", codexClientName+"\x00\x00"+cwd+"\x00fixture", false, time.Minute, time.Minute,
 				func(context.Context) (catalogEntry, error) { <-gate; return entry, partial })
 			synctest.Wait()
 			go func() {

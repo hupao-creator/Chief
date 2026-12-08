@@ -335,7 +335,7 @@ func (a *settingsAdapter) load(ctx context.Context, configured, cwd string, refr
 	return a.loadCatalog(ctx, configured, cwd, refresh, len(routing) > 0 && routing[0], true)
 }
 
-var errCatalogSourceChanged = errors.New("Claude native configuration changed during discovery")
+var errCatalogSourceChanged = discovery.SourceChanged("Claude native configuration changed during discovery")
 
 func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd string, refresh, isRouting, retrySourceChange bool) (catalog, error) {
 	path, env, err := a.harness.resolve(ctx, cwd, configured)
@@ -345,19 +345,9 @@ func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd strin
 		}
 		return catalog{CLI: map[string]any{"status": "unavailable", "executablePath": nonempty(configured, "claude"), "message": err.Error()}, Models: []modelPresentation{}}, nil
 	}
-	home := env["CLAUDE_CONFIG_DIR"]
-	if home == "" {
-		home = filepath.Join(env["HOME"], ".claude")
-	}
-	identityPaths := []string{path, filepath.Join(home, "settings.json"), filepath.Join(home, ".credentials.json"), filepath.Join(env["HOME"], ".claude.json"),
-		filepath.Join(env["HOME"], "Library", "Keychains", "login.keychain-db"),
-		filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
-	identity := discovery.Identity(env, identityPaths...)
-	if isRouting {
-		identity, err = discovery.ObservedIdentity(ctx, env, path, cwd, ".claude", identityPaths...)
-		if err != nil {
-			return catalog{}, err
-		}
+	identity, err := catalogIdentity(ctx, env, path, cwd, isRouting)
+	if err != nil {
+		return catalog{}, err
 	}
 	key := path + "\x00" + cwd + "\x00" + identity
 	probe := func(shared context.Context) (catalog, error) {
@@ -371,10 +361,7 @@ func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd strin
 			if currentPath != path {
 				return catalog{}, errCatalogSourceChanged
 			}
-			current := discovery.Identity(currentEnv, identityPaths...)
-			if isRouting {
-				current, sourceErr = discovery.ObservedIdentity(shared, currentEnv, currentPath, cwd, ".claude", identityPaths...)
-			}
+			current, sourceErr := catalogIdentity(shared, currentEnv, currentPath, cwd, isRouting)
 			if sourceErr != nil {
 				return catalog{}, sourceErr
 			}
@@ -387,8 +374,8 @@ func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd strin
 	}
 	var result catalog
 	if isRouting {
-		result, err = a.routingCatalogs.GetStale(ctx, key, 5*time.Minute, 45*time.Second, func(probeCtx context.Context) (catalog, error) {
-			value, err := a.catalogs.Get(probeCtx, key, false, 5*time.Minute, 45*time.Second, probe)
+		result, err = a.routingCatalogs.GetStale(ctx, "claude.routing", key, 5*time.Minute, 45*time.Second, func(probeCtx context.Context) (catalog, error) {
+			value, err := a.catalogs.Get(probeCtx, "claude.settings", key, false, 5*time.Minute, 45*time.Second, probe)
 			if err != nil {
 				return value, err
 			}
@@ -398,7 +385,7 @@ func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd strin
 			return value, nil
 		})
 	} else {
-		result, err = a.catalogs.Get(ctx, key, refresh, 5*time.Minute, 45*time.Second, probe)
+		result, err = a.catalogs.Get(ctx, "claude.settings", key, refresh, 5*time.Minute, 45*time.Second, probe)
 	}
 	if isRouting && err == nil && a.routingCatalogs.RefreshFailed(key) {
 		result.sourceProof.Basis += "; last refresh failed, retaining an earlier native snapshot"
@@ -410,6 +397,35 @@ func (a *settingsAdapter) loadCatalog(ctx context.Context, configured, cwd strin
 		return catalog{CLI: map[string]any{"status": "unavailable", "executablePath": path, "message": err.Error()}, Models: []modelPresentation{}}, nil
 	}
 	return result, err
+}
+
+func catalogIdentity(ctx context.Context, env map[string]string, path, cwd string, isRouting bool) (string, error) {
+	home := env["CLAUDE_CONFIG_DIR"]
+	if home == "" {
+		home = filepath.Join(env["HOME"], ".claude")
+	}
+	identityPaths := []string{path, filepath.Join(home, "settings.json"), filepath.Join(home, ".credentials.json"), filepath.Join(env["HOME"], ".claude.json"),
+		filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
+	// A shared login Keychain changes for unrelated applications. Claude's
+	// explicit API credentials do not depend on its file generation.
+	accountEnv, accountErr := accountEnvironment(ctx, env, nativeSettingsPaths(home, cwd), 4<<20)
+	if accountErr != nil || !explicitAnthropicCredential(accountEnv) {
+		identityPaths = append(identityPaths, filepath.Join(env["HOME"], "Library", "Keychains", "login.keychain-db"))
+	}
+	if isRouting {
+		return discovery.ObservedIdentity(ctx, env, path, cwd, ".claude", identityPaths...)
+	}
+	return discovery.Identity(env, identityPaths...), ctx.Err()
+}
+
+func explicitAnthropicCredential(env map[string]string) bool {
+	// A cloud backend can ignore a leftover Anthropic key in the login environment.
+	for key, value := range env {
+		if strings.HasPrefix(key, "CLAUDE_CODE_USE_") && disabled(strings.TrimSpace(value)) {
+			return false
+		}
+	}
+	return strings.TrimSpace(env["ANTHROPIC_API_KEY"]) != "" || strings.TrimSpace(env["ANTHROPIC_AUTH_TOKEN"]) != ""
 }
 
 func (a *settingsAdapter) readCatalog(ctx context.Context, path, cwd string, env map[string]string) (result catalog, err error) {

@@ -67,10 +67,10 @@ def isolated_environment(directory):
 
 
 @contextmanager
-def running_runtime(binary, directory):
-    directory.mkdir()
+def running_runtime(binary, directory, *, environment=None):
+    directory.mkdir(exist_ok=True)
     profile = directory / "profile"
-    process = subprocess.Popen([binary, "serve", "--data-dir", profile], cwd=directory, env=isolated_environment(directory),
+    process = subprocess.Popen([binary, "serve", "--data-dir", profile], cwd=directory, env=environment or isolated_environment(directory),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     try:
         discovery = profile / "runtime/connection.json"
