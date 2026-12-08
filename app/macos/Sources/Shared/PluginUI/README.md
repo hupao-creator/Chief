@@ -225,7 +225,11 @@ for lifecycle and readiness details.
 `ThreadDeferredExecutionContent` keeps the same mounted row when an active
 response becomes a completed `deferred-execution` envelope. Only its content,
 presence facts and execution-detail loader change; the reader's decode state,
-Markdown tree and native text selection survive settlement. Deferred groups
+Markdown tree and native text selection survive settlement. A mounted Claude,
+Pi or OpenCode row starts a new read when its key, scoped payload, thread
+metadata, reading target, Git status, execution presence or detail-loader
+availability changes. Arrival of the parent manifest alone preserves an
+in-flight or completed row read. Deferred groups
 still own separate detail leases, and malformed envelopes remain rejected.
 The [Markdown ownership contract](../../../../../design/markdown.md) describes
 the stable render site. No settlement correctness replay is configured here.

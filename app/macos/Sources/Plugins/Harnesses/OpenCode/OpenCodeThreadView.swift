@@ -141,7 +141,9 @@ private struct OpenCodeLoadedRow: View {
                             }
                 }
             } else { NativeThreadLoadingIndicator() }
-        }.task(id: HarnessReadingRequest(input: input, raw: raw, presence: presence, hasLoader: loader != nil)) { await stateCache.load(input: input, raw: raw, environment: readingEnvironment) }
+        }.taskForHarnessRow(key: key, input: input, raw: raw, presence: presence, hasLoader: loader != nil) {
+            await stateCache.load(input: input, raw: raw, environment: readingEnvironment)
+        }
     }
     private struct AnchorRequest: Hashable { let request: JSONText?; let anchor: JSONText? }
 }
