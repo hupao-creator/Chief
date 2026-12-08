@@ -140,13 +140,13 @@ python3 tools/e2e/native_history_team.py --runtime .build/e2e/chief-runtime \
 The replay starts with an empty disposable Chief profile. It seeds direct
 sessions through the installed Codex CLI and supplies Claude Code and Pi JSONL
 files, both OpenCode SQLite schemas, and a deterministic Antigravity ACP peer.
-The loopback model sees only the approved user excerpts and published target
-selectors. The chosen Codex model is 41st in the published catalog. Forty
+The loopback model receives the user excerpts paired with their recorded
+execution settings and the localized role schema. The chosen Codex model is 41st in the published catalog. Forty
 unused entries include the configured ordinary model. With the native file
 still current, old, future, unknown and unpublished model observations must
 produce `noRecentModels` without a completion. Canaries identify Chief-origin, nested, abandoned-branch, metadata,
 assistant and tool rows. The mounted Settings flow checks pending and cancel,
-rejection of invented evidence or targets, retry with a failed source, selective
+rejection of invalid citations or an unsolicited target field, retry with a failed source, selective
 batch add and revisioned save. Both processes cold-start against the saved
 profile. Adding a later suggestion preserves a staged edit and skips matching
 roles. The coordinator requests the saved role by ID and the ordinary Codex
@@ -166,7 +166,7 @@ source-receipted Runtime. Use a fresh output directory.
 ```sh
 python3 tools/e2e/build.py --go ./scripts/go.sh
 evidence_dir=$(mktemp -d)
-for scenario in native legacy ide
+for scenario in native legacy ide weekly
 do
   python3 tools/e2e/native_history_boundaries.py "$scenario" \
     --runtime .build/e2e/chief-runtime --output "$evidence_dir/$scenario" || exit 1
@@ -178,14 +178,19 @@ homes and checks the structured request received by the loopback model. Pi's
 multi-file and skill expansion bodies and paths must stay out of the request.
 The native replay checks model attribution for Codex, Claude, Pi and OpenCode,
 including an unused provider that publishes the same model ID. Legacy Pi and
-OpenCode fixtures check dated replies and exact provider identity. Antigravity
-contributes the task text. The accepted user task is clipped after extraction, and an attachment with an
+OpenCode fixtures check dated replies, reasoning controls and exact provider identity.
+Antigravity input is eligible only when its replay supplies a user-message
+timestamp. The weekly case checks a full newest week, a supplement across
+several weeks, and a smaller exhausted sample. A time-separated unreadable file
+observes whether sampling stopped before opening an older week. Identical
+requests made with different execution settings retain both associations. The
+accepted user task is clipped after extraction, and an attachment with an
 ambiguous closing marker must contribute no evidence. The legacy case seeds a
 stopped Chief profile with a Claude v2 primary and older per-turn binding.
 Native logs omit entrypoint markers. It requires zero completion calls before
 clear, after clear and after restart. An unowned Claude task without model
 metadata yields `noRecentModels` on its own and reaches the model when another
-eligible source provides a recent target. The IDE case drives the VS Code wrapper through the actual
+eligible source provides a recent target. The IDE case checks desktop attachment and question-reply envelopes and drives the VS Code wrapper through the actual
 Codex app-server, checks the raw saved user item and verifies receipt of the
 request alone. The matrix covers plain text, automatic IDE context, manual
 file selection with automatic context off, and both context sources together.

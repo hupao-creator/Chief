@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/nativehistory"
 )
@@ -55,14 +54,17 @@ func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 	if !filepath.IsAbs(root) {
 		root = filepath.Join(req.Cwd, root)
 	}
-	files, err := nativehistory.JSONL(ctx, filepath.Join(root, "projects"), plugin.NativeHistoryCandidates)
+	files, err := nativehistory.JSONL(ctx, filepath.Join(root, "projects"))
 	if err != nil {
 		return nil, err
 	}
 	var tasks []plugin.NativeTask
 	var partial error
-	sessions := 0
-	for _, path := range files {
+	for _, file := range files {
+		if req.Window.Earlier(file.Updated) {
+			break
+		}
+		path := file.Path
 		id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
 		if strings.HasPrefix(id, "agent-") || req.Owned(id) {
 			continue
@@ -77,7 +79,7 @@ func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 		err := nativehistory.ReadJSONL(ctx, path, func(line []byte) {
 			var row struct {
 				Type, Entrypoint, SessionID, AgentID, UserType, UUID, ParentUUID              string
-				Timestamp                                                                     json.RawMessage
+				Timestamp, Effort, PerTurnEffort                                              json.RawMessage
 				IsAPIErrorMessage                                                             bool
 				IsSidechain, IsMeta, IsVisibleInTranscriptOnly, IsCompactSummary, IsSynthetic bool
 				Message                                                                       struct {
@@ -111,11 +113,16 @@ func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 			}
 			if row.Type == "assistant" && row.Message.Role == "assistant" && !row.IsAPIErrorMessage && row.ParentUUID != "" && row.Message.Model != "" {
 				var at time.Time
-				if json.Unmarshal(row.Timestamp, &at) == nil {
-					for i := range recent {
-						if recent[i].uuid == parent {
-							recent[i].task.NativeModelUse = plugin.NativeModelUse{Model: model.DispatchModel{Model: row.Message.Model}, UsedAt: at}
-						}
+				_ = json.Unmarshal(row.Timestamp, &at)
+				var effort string
+				_ = json.Unmarshal(row.PerTurnEffort, &effort)
+				if effort == "" {
+					_ = json.Unmarshal(row.Effort, &effort)
+				}
+				for i := range recent {
+					if recent[i].uuid == parent {
+						recent[i].task.NativeModelUse = plugin.NativeModelUse{
+							Configuration: plugin.NativeTaskConfiguration{Model: row.Message.Model, Effort: effort}, UsedAt: at}
 					}
 				}
 				return
@@ -125,9 +132,11 @@ func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 				return
 			}
 			text := claudeHistoryText(row.Message.Content)
-			if text = plugin.NativeTaskExcerpt(text); text != "" {
-				recent = append(recent, request{uuid: row.UUID, task: plugin.NativeTask{Text: text}})
-				if len(recent) > plugin.NativeHistoryTasksPerSession {
+			var sent time.Time
+			_ = json.Unmarshal(row.Timestamp, &sent)
+			if text = plugin.NativeTaskExcerpt(text); text != "" && req.Window.Includes(sent) {
+				recent = append(recent, request{uuid: row.UUID, task: plugin.NativeTask{Text: text, SentAt: sent}})
+				if len(recent) > plugin.NativeHistorySampleSize {
 					recent = recent[1:]
 				}
 			}
@@ -140,8 +149,7 @@ func (h *Harness) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 			for _, entry := range recent {
 				tasks = append(tasks, entry.task)
 			}
-			sessions++
-			if sessions == plugin.NativeHistorySessions {
+			if len(tasks) >= plugin.NativeHistorySampleSize {
 				break
 			}
 		}

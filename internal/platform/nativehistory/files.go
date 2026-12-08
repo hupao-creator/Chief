@@ -13,17 +13,17 @@ import (
 	"time"
 )
 
-type candidate struct {
-	path    string
-	updated time.Time
+type File struct {
+	Path    string
+	Updated time.Time
 }
 
 // JSONL scans the root and its immediate project directories. Symlinks within
 // the root, deeper session trees and non-regular files are outside this scope.
-func JSONL(ctx context.Context, root string, limit int) ([]string, error) {
+func JSONL(ctx context.Context, root string) ([]File, error) {
 	const entryLimit = 8192
 	remaining := entryLimit
-	var files []candidate
+	var files []File
 	var visit func(string, bool) error
 	visit = func(dir string, projects bool) error {
 		f, err := os.Open(dir)
@@ -48,7 +48,7 @@ func JSONL(ctx context.Context, root string, limit int) ([]string, error) {
 					continue
 				}
 				if info, err := entry.Info(); err == nil {
-					files = append(files, candidate{path, info.ModTime()})
+					files = append(files, File{path, info.ModTime()})
 				}
 			}
 			if errors.Is(err, io.EOF) {
@@ -64,16 +64,12 @@ func JSONL(ctx context.Context, root string, limit int) ([]string, error) {
 		return nil, err
 	}
 	sort.Slice(files, func(i, j int) bool {
-		if files[i].updated.Equal(files[j].updated) {
-			return files[i].path < files[j].path
+		if files[i].Updated.Equal(files[j].Updated) {
+			return files[i].Path < files[j].Path
 		}
-		return files[i].updated.After(files[j].updated)
+		return files[i].Updated.After(files[j].Updated)
 	})
-	paths := make([]string, 0, min(len(files), limit))
-	for _, file := range files[:min(len(files), limit)] {
-		paths = append(paths, file.path)
-	}
-	return paths, nil
+	return files, nil
 }
 
 func ReadJSONL(ctx context.Context, path string, visit func([]byte)) error {

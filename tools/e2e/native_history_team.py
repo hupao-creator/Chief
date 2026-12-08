@@ -38,6 +38,24 @@ def model_catalog(session):
     config.write_text(f'model = "{RECENT_MODEL}"\nmodel_catalog_json = {json.dumps(str(catalog))}\n' + config.read_text())
 
 
+def team_messages(request):
+    schema = request["text"]["format"]["schema"]
+    role = schema["properties"]["roles"]["items"]
+    assert set(role["required"]) == set(role["properties"]) == {"name", "whenToUse", "evidence"}, schema
+    assert not declared_tools(request)
+    texts = [part.get("text", "") for row in request["input"] if row.get("role") == "user" for part in row["content"]]
+    wire, = [text for text in texts if "<user>\n" in text]
+    assert wire.startswith("<user>\n") and wire.endswith("\n</user>") and "<system>" not in wire, wire
+    messages = json.loads(wire.removeprefix("<user>\n").removesuffix("\n</user>"))
+    assert isinstance(messages, list) and 0 < len(messages) <= 12
+    for row in messages:
+        assert set(row) == {"content", "configuration"} and isinstance(row["content"], str), row
+        config = row["configuration"]
+        assert config["harness"] and set(config) <= {"harness", "model", "provider", "effort",
+                                                     "serviceTier", "thinkingLevel", "variant", "agent"}, config
+    return messages
+
+
 class TeamPeer(Peer):
     def __init__(self, directory, nonce):
         self.teams = []
@@ -53,39 +71,23 @@ class TeamPeer(Peer):
         schema = request.get("text", {}).get("format", {}).get("schema", {})
         if "roles" not in schema.get("properties", {}):
             return super().respond(request)
-        tools = declared_tools(request)
-        assert not tools, f"team completion exposed tools: {tools}"
-        texts = [part.get("text", "") for row in request["input"] if row.get("role") == "user"
-                 for part in row["content"]]
-        inputs = [text.split("<user>\n", 1)[1].split("\n</user>", 1)[0]
-                  for text in texts if "<user>\n" in text]
-        assert len(inputs) == 1, f"could not identify team evidence in {len(texts)} user text blocks"
-        payload = json.loads(inputs[0])
-        assert set(payload) == {"language", "evidence", "targets"}, payload
-        assert all(set(row) in ({"id", "harness", "task"}, {"id", "harness", "task", "target"})
-                   for row in payload["evidence"]), payload
-        assert all(set(row) == {"id", "harness", "model"} for row in payload["targets"]), payload
+        payload = team_messages(request)
         assert request["model"] == self.model, request["model"]
         self.teams.append(payload)
         self.request_count += 1
         self.request_context.hold = not self.release.is_set()
-        first = payload["targets"][0]
-        assert [(t["harness"], t["model"]) for t in payload["targets"]] == [("codex", {"model": RECENT_MODEL})], payload
-        assert first["model"]["model"] == self.model, first
-        assert all((row.get("target") == first["id"]) if row["harness"] == "codex" else "target" not in row
-                   for row in payload["evidence"]), payload
-        target = first["id"]
-        ids = {row["harness"]: row["id"] for row in payload["evidence"]}
+        ids = {row["configuration"]["harness"]: i for i, row in enumerate(payload, 1)}
+        assert all(row["configuration"].get("model") == RECENT_MODEL for row in payload
+                   if row["configuration"]["harness"] == "codex"), payload
         roles = [{"name": "Release Reviewer", "whenToUse": "Review a release for regressions",
-                  "target": target, "evidence": [ids["codex"], ids["claude"]]},
+                  "evidence": [ids["codex"], ids["claude"]]},
                  {"name": "Trace Investigator", "whenToUse": "Investigate failures using diagnostic traces",
-                  "target": target, "evidence": [ids["pi"], ids["opencode"]]},
-                 {"name": "Guide Editor", "whenToUse": "Edit product guides for clarity",
-                  "target": target, "evidence": [ids["pi"]]}]
+                  "evidence": [ids["pi"], ids["opencode"]]},
+                 {"name": "Guide Editor", "whenToUse": "Edit product guides for clarity", "evidence": [ids["pi"]]}]
         if self.outcome == "badEvidence":
-            roles[0]["evidence"] = ["missing"]
+            roles[0]["evidence"] = [len(payload) + 1]
         elif self.outcome == "badTarget":
-            roles[0]["target"] = "missing"
+            roles[0]["target"] = "invented"
 
         def stream():
             while not self.release.wait(.1):
@@ -115,9 +117,12 @@ def fixture_sources(session):
                        PATH=str(helper) + ":" + session.env["PATH"],
                        HISTORY_FIXTURE=str(root))
 
+    now = datetime.now(timezone.utc) - timedelta(seconds=2)
+    ms = int(now.timestamp() * 1000)
+
     def claude_row(ident, text, **fields):
         return {"type": "user", "sessionId": ident, "userType": "external", "entrypoint": "cli",
-                "message": {"role": "user", "content": text}, **fields}
+                "timestamp": now.isoformat(), "message": {"role": "user", "content": text}, **fields}
 
     ident = str(uuid.uuid4())
     folder = claude / "projects" / "external-project"
@@ -140,7 +145,7 @@ def fixture_sources(session):
 
     def pi_message(ident, parent, role, text):
         return {"type": "message", "id": ident, "parentId": parent,
-                "message": {"role": role, "content": [{"type": "text", "text": text}]}}
+                "message": {"role": role, "timestamp": ms, "content": [{"type": "text", "text": text}]}}
 
     jsonl(pi_sessions / "sample.jsonl", [
         {"type": "session", "version": 3, "id": str(uuid.uuid4()), "cwd": str(root)},
@@ -151,7 +156,7 @@ def fixture_sources(session):
     ])
     jsonl(pi_sessions / "older-linear.jsonl", [
         {"type": "session", "id": str(uuid.uuid4())},
-        {"type": "message", "message": {"role": "user", "content": "PI-LEGACY: Explain the build failure."}},
+        {"type": "message", "message": {"role": "user", "timestamp": ms, "content": "PI-LEGACY: Explain the build failure."}},
         {"type": "message", "message": {"role": "hookMessage", "content": "FORBIDDEN PI OLD HOOK"}},
     ])
     jsonl(pi_sessions / "child.jsonl", [
@@ -166,7 +171,7 @@ def fixture_sources(session):
     with sqlite3.connect(database) as db:
         db.executescript("""
             CREATE TABLE session_v2(id TEXT, parent_id TEXT, fork_session_id TEXT, time_updated INTEGER);
-            CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INTEGER, data TEXT);
+            CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT);
             CREATE TABLE session(id TEXT, parent_id TEXT, time_updated INTEGER);
             CREATE TABLE message(id TEXT, session_id TEXT, time_created INTEGER, data TEXT);
             CREATE TABLE part(id TEXT, session_id TEXT, message_id TEXT, data TEXT);
@@ -174,6 +179,8 @@ def fixture_sources(session):
                 ('owned',NULL,NULL,30);
             INSERT INTO session VALUES ('external-old',NULL,10);
         """)
+        for table in ("session", "session_v2"):
+            db.execute(f"UPDATE {table} SET time_updated=?", (ms,))
         for sid, kind, seq, data in [
             ("external-new", "user", 1, {"text": "OPENCODE-V2: Investigate a regression."}),
             ("external-new", "assistant", 2, {"text": "FORBIDDEN OPENCODE ASSISTANT"}),
@@ -182,8 +189,8 @@ def fixture_sources(session):
             ("owned", "user", 1, {"text": "FORBIDDEN OPENCODE CHIEF", "metadata": {"chiefExecutionId": "fixture"}}),
             ("owned", "user", 2, {"text": "FORBIDDEN OPENCODE MIXED"}),
         ]:
-            db.execute("INSERT INTO session_message VALUES (?,?,?,?,?)", (f"{sid}-{seq}", sid, kind, seq, json.dumps(data)))
-        db.execute("INSERT INTO message VALUES ('legacy','external-old',1,?)", (json.dumps({"role": "user"}),))
+            db.execute("INSERT INTO session_message VALUES (?,?,?,?,?,?)", (f"{sid}-{seq}", sid, kind, seq, ms, json.dumps(data)))
+        db.execute("INSERT INTO message VALUES ('legacy','external-old',?,?)", (ms, json.dumps({"role": "user"}),))
         for ident, data in [
             ("p1", {"type": "text", "text": "OPENCODE-V1: Verify the release changes."}),
             ("p2", {"type": "text", "text": "FORBIDDEN OPENCODE INJECTED", "synthetic": True}),
@@ -323,11 +330,11 @@ def main():
             assert UNUSED_MODEL in choices and choices.index(RECENT_MODEL) >= 32, choices
             desktop = launch_desktop(session, app)
             roles = review(desktop, session)
-            tasks = {row["task"].split(":")[0] for row in session.peer.teams[0]["evidence"]}
+            tasks = {row["content"].split(":")[0] for row in session.peer.teams[0]}
             assert tasks == {"CODEX-EXTERNAL", "CLAUDE-EXTERNAL", "PI-ROOT", "PI-CURRENT",
                              "OPENCODE-V1", "OPENCODE-V2", "AGY-EXTERNAL", "PI-LEGACY"}, session.peer.teams[0]
             assert all("FORBIDDEN" not in json.dumps(payload) for payload in session.peer.teams)
-            assert "agy" not in {row["harness"] for row in session.peer.teams[-1]["evidence"]}
+            assert "agy" not in {row["configuration"]["harness"] for row in session.peer.teams[-1]}
             assert all(role["harnessId"] == "codex" and role["id"] == str(uuid.UUID(role["id"])) for role in roles)
             desktop.close()
             desktop = None

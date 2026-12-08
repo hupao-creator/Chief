@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Deterministic ACP observation peer with an auditable method boundary."""
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -18,7 +19,7 @@ def send(**fields):
 
 def chunk(kind, text, session="external"):
     send(method="session/update", params={"sessionId": session, "update": {
-        "sessionUpdate": kind, "content": {"type": "text", "text": text}}})
+        "sessionUpdate": kind, "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(), "content": {"type": "text", "text": text}}})
 
 
 for line in sys.stdin:

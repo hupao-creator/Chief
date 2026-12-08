@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
@@ -25,57 +26,64 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 		if !info.Caps.Load {
 			return errors.New("Antigravity does not expose ACP session history")
 		}
-		var page struct {
-			Sessions []struct {
-				SessionID, Cwd, ParentSessionID, AgentID string
-			}
-		}
-		if err := c.call("session/list", object{}, &page); err != nil {
-			return err
-		}
-		if page.Sessions == nil {
-			return errors.New("Antigravity did not return an ACP session list")
-		}
-		sessions := 0
-		for _, session := range page.Sessions[:min(len(page.Sessions), plugin.NativeHistoryCandidates)] {
-			id := session.SessionID
-			if id == "" || req.Owned(id) || session.ParentSessionID != "" || session.AgentID != "" || !filepath.IsAbs(session.Cwd) {
-				continue
-			}
-			recent, err := c.historyTasks(id, session.Cwd)
-			if c.canClose && err == nil {
-				err = c.call("session/close", object{"sessionId": id}, nil)
-			}
-			if err != nil {
-				partial = err
-				continue
-			}
-			if len(recent) != 0 {
-				tasks = append(tasks, recent...)
-				sessions++
-				if sessions == plugin.NativeHistorySessions {
-					break
+		params := object{}
+		for {
+			var page struct {
+				NextCursor string
+				Sessions   []struct {
+					SessionID, Cwd, ParentSessionID, AgentID string
+					UpdatedAt                                time.Time
 				}
 			}
+			if err := c.call("session/list", params, &page); err != nil {
+				return err
+			}
+			if page.Sessions == nil {
+				return errors.New("Antigravity did not return an ACP session list")
+			}
+			for _, session := range page.Sessions {
+				id := session.SessionID
+				if id == "" || req.Owned(id) || session.ParentSessionID != "" || session.AgentID != "" || !filepath.IsAbs(session.Cwd) || req.Window.Earlier(session.UpdatedAt) {
+					continue
+				}
+				recent, err := c.historyTasks(id, session.Cwd, req.Window)
+				if c.canClose && err == nil {
+					err = c.call("session/close", object{"sessionId": id}, nil)
+				}
+				if err != nil {
+					partial = err
+					continue
+				}
+				tasks = append(tasks, recent...)
+				if len(tasks) >= plugin.NativeHistorySampleSize {
+					return partial
+				}
+			}
+			if page.NextCursor == "" || page.NextCursor == params["cursor"] {
+				break
+			}
+			params["cursor"] = page.NextCursor
 		}
 		return partial
 	})
 	return tasks, err
 }
 
-func (c *client) historyTasks(id, cwd string) ([]plugin.NativeTask, error) {
+func (c *client) historyTasks(id, cwd string, window *plugin.NativeHistoryWindow) ([]plugin.NativeTask, error) {
 	var recent []plugin.NativeTask
 	var message strings.Builder
+	var sent time.Time
 	inMessage := false
 	messageID := ""
 	flush := func() {
-		if text := plugin.NativeTaskExcerpt(message.String()); text != "" {
-			recent = append(recent, plugin.NativeTask{Text: text})
-			if len(recent) > plugin.NativeHistoryTasksPerSession {
+		if text := plugin.NativeTaskExcerpt(message.String()); text != "" && window.Includes(sent) {
+			recent = append(recent, plugin.NativeTask{Text: text, SentAt: sent})
+			if len(recent) > plugin.NativeHistorySampleSize {
 				recent = recent[1:]
 			}
 		}
 		message.Reset()
+		sent = time.Time{}
 		inMessage = false
 		messageID = ""
 	}
@@ -90,6 +98,7 @@ func (c *client) historyTasks(id, cwd string) ([]plugin.NativeTask, error) {
 			SessionID string
 			Update    struct {
 				SessionUpdate, ParentSessionID, AgentID, MessageID string
+				Timestamp                                          time.Time
 				Content                                            struct{ Type, Text string }
 				Meta                                               struct{ Synthetic, IsMeta bool } `json:"_meta"`
 			}
@@ -111,6 +120,9 @@ func (c *client) historyTasks(id, cwd string) ([]plugin.NativeTask, error) {
 			flush()
 		}
 		if update.Content.Type == "text" && message.Len() < 1400 {
+			if !inMessage {
+				sent = update.Timestamp
+			}
 			inMessage = true
 			messageID = update.MessageID
 			// Quote boundaries are reconstructed before dropping meta text.

@@ -1,8 +1,10 @@
 """Verify native task excerpts at the Chief model boundary in disposable profiles."""
 import argparse
+from datetime import datetime, timedelta, timezone
 from contextlib import ExitStack, contextmanager
 import importlib.util
 import json
+import os
 from pathlib import Path
 import queue
 import shlex
@@ -17,8 +19,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/e2e"))
 from run import Session, performance_lease, save, sha256, source_identity, validate
-from provider import declared_tools
-from native_history_team import seed_codex
+from native_history_team import jsonl, seed_codex, team_messages
 
 
 def load_module(name, rel):
@@ -52,14 +53,12 @@ def make_capture(session):
             session.peer.model = req["model"]
         if "roles" not in req.get("text", {}).get("format", {}).get("schema", {}).get("properties", {}):
             return other(req)
-        tasks = [part.get("text", "") for msg in req["input"] if msg.get("role") == "user" for part in msg["content"]]
-        payload, = [json.loads(t.split("<user>\n", 1)[1].split("\n</user>", 1)[0]) for t in tasks if "<user>\n" in t]
-        assert not declared_tools(req)
+        payload = team_messages(req)
         requests.append(payload)
         session.peer.request_count += 1
-        cited = next((row for row in payload["evidence"] if row["harness"] == "codex"), payload["evidence"][0])
+        cited = next((i for i, row in enumerate(payload, 1) if row["configuration"]["harness"] == "codex"), 1)
         return session.peer.response_events(json.dumps({"roles": [{"name": "Reviewer",
-            "whenToUse": "Review proposed changes", "target": payload["targets"][0]["id"], "evidence": [cited["id"]]}]}), None)
+            "whenToUse": "Review proposed changes", "evidence": [cited]}]}), None)
 
     session.peer.respond = respond
     return requests
@@ -129,6 +128,9 @@ def direct_acp(session, info):
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 frame = responses.get(timeout=max(.05, deadline - time.monotonic()))
+                update = frame.get("params", {}).get("update", {})
+                if method == "session/load" and update.get("sessionUpdate") == "user_message_chunk" and update.get("timestamp"):
+                    log["datedUserChunk"] = True
                 if frame.get("id") == i and not frame.get("method"):
                     if "error" in frame:
                         raise ValueError((method, frame["error"].get("code")))
@@ -144,6 +146,8 @@ def direct_acp(session, info):
                 {"type": "text", "text": "DIRECT-AGY: Review the project plan."}]})
             page = invoke(4, "session/list", {})
             log["listed"] = [r for r in page.get("sessions", []) if r.get("sessionId") == sid]
+            log["datedUserChunk"] = False
+            invoke(6, "session/load", {"sessionId": sid, "cwd": str(session.root), "mcpServers": []})
             if log["capabilities"].get("sessionCapabilities", {}).get("close") is not None:
                 invoke(5, "session/close", {"sessionId": sid})
         finally:
@@ -159,7 +163,7 @@ def direct_acp(session, info):
 
 
 def tasks(result):
-    return {row["task"] for payload in result["requests"] for row in payload["evidence"]}
+    return {row["content"] for payload in result["requests"] for row in payload}
 
 
 def native(session, info, captures, stack):
@@ -245,21 +249,20 @@ def native(session, info, captures, stack):
     result = info["freshChief"]
     assert info["before"] == {"roleCount": 0, "ordinaryThreads": 0, "hasChiefTurns": False}, info["before"]
     assert result["response"]["status"] == "ready" and result["completionCount"] == 1, result
-    evidence = result["requests"][0]["evidence"]
-    assert {row["harness"] for row in evidence} == {"codex", "claude", "pi", "opencode", "agy"}, evidence
-    targets = {t["id"]: (t["harness"], t["model"].get("provider"), t["model"]["model"]) for t in result["requests"][0]["targets"]}
+    evidence, = result["requests"]
+    configs = [row["configuration"] for row in evidence]
     expected = {("codex", None, session.peer.model), ("pi", "voice-fixture", "voice-replay"),
                 ("opencode", "voice-fixture", "voice-replay"), ("claude", None, "claude-sonnet-4-6")}
-    assert set(targets.values()) == expected, targets
+    assert {(c["harness"], c.get("provider"), c["model"]) for c in configs if "model" in c} == expected, configs
     assert result["response"]["roles"][0]["harnessId"] == "codex", result["response"]
     assert all(("unused-fixture", "voice-replay") in info["publishedSelectors"][h] for h in ("pi", "opencode"))
-    assert all(targets[row["target"]][0] == row["harness"] for row in evidence if "target" in row)
-    assert {row["harness"] for row in evidence if "target" in row} == {t[0] for t in expected}, evidence
     prefix = pi_task.split("界", 1)[0]
     bounded = prefix + "界" * ((700 - len(prefix.encode())) // len("界".encode()))
-    assert {row["task"] for row in evidence if row["harness"] == "pi"} == {
+    assert {row["content"] for row in evidence if row["configuration"]["harness"] == "pi"} == {
         bounded, "DIRECT-PI-SKILL: Compare drafts."}, evidence
-    assert {row["task"] for row in evidence if row["harness"] == "claude"} == {"DIRECT-CLAUDE: Review a brief."}, evidence
+    assert {row["content"] for row in evidence if row["configuration"]["harness"] == "claude"} == {"DIRECT-CLAUDE: Review a brief."}
+    assert {row["content"] for row in evidence if row["configuration"]["harness"] == "agy"} == (
+        {"DIRECT-AGY: Review the project plan."} if info["agyACP"]["datedUserChunk"] else set())
 
     legacy_model_formats(session, info, captures, extra)
 
@@ -282,24 +285,26 @@ def legacy_model_formats(session, info, captures, extra):
         for uid, provider, stamp in [("recent", "unused-fixture", now), ("old", "voice-fixture", old)]:
             db.execute("INSERT INTO message VALUES(?,'root',?,?)", (uid, stamp, json.dumps({"role": "user"})))
             db.execute("INSERT INTO part VALUES(?,'root',?,?)", (uid, uid, json.dumps({"type": "text", "text": "LEGACY-OC-" + uid})))
-            reply = {"role": "assistant", "parentID": uid, "providerID": provider, "modelID": "voice-replay", "time": {"created": stamp}}
+            reply = {"role": "assistant", "parentID": uid, "providerID": provider, "variant": "fixture-high", "modelID": "voice-replay", "time": {"created": stamp}}
             db.execute("INSERT INTO message VALUES(?,'root',?,?)", (uid+"-reply", now, json.dumps(reply)))
         reply.update(parentID="unrelated", providerID="voice-fixture", time={"created": now})
         db.execute("INSERT INTO message VALUES('unlinked','root',?,?)", (now, json.dumps(reply)))
     pi_file = Path(session.env["PI_CODING_AGENT_DIR"]) / "sessions/older-linear.jsonl"
     pi_file.write_text("\n".join(map(json.dumps, [
         {"type": "session", "id": str(uuid.uuid4())},
-        {"type": "message", "message": {"role": "user", "content": "LEGACY-PI: Review this summary."}},
-        {"type": "message", "message": {"role": "assistant", "model": "voice-replay", "provider": "unused-fixture", "timestamp": now}},
+        {"type": "message", "message": {"role": "user", "timestamp": now, "content": "LEGACY-PI: Review this summary."}},
+        {"type": "message", "message": {"role": "assistant", "model": "voice-replay", "provider": "unused-fixture", "thinkingLevel": "high", "timestamp": now}},
     ])) + "\n")
     session.start()
     observed = info["legacyModels"] = call(session, captures, extra)
     payload, = observed["requests"]
-    choices = {row["id"]: (row["harness"], row["model"].get("provider")) for row in payload["targets"]}
-    evidence = {row["task"]: choices.get(row.get("target")) for row in payload["evidence"]}
-    assert evidence["LEGACY-OC-recent"] == ("opencode", "unused-fixture") and evidence["LEGACY-OC-old"] is None, evidence
-    assert ("opencode", "voice-fixture") not in choices.values(), choices
-    assert evidence["LEGACY-PI: Review this summary."] == ("pi", "unused-fixture"), evidence
+    by_text = {row["content"]: row["configuration"] for row in payload}
+    assert by_text["LEGACY-OC-recent"] == {"harness": "opencode", "provider": "unused-fixture",
+                                          "model": "voice-replay", "variant": "fixture-high"}
+    assert by_text["LEGACY-OC-old"]["provider"] == "voice-fixture"
+    assert by_text["LEGACY-PI: Review this summary."] == {
+        "harness": "pi", "provider": "unused-fixture", "model": "voice-replay", "thinkingLevel": "high"}
+
 
 
 def legacy(session, info, captures):
@@ -323,11 +328,11 @@ def legacy(session, info, captures):
                       "status": "failed" if not index else "completed", "plan": [], "activities": [], "interactions": [], "notices": [],
                       "timeline": [{"kind": "user-message", "id": "u-" + ex, "promptIndex": 0, "createdAt": ts}]})
         path = native / (sid + ".jsonl")
-        path.write_text(json.dumps({"type": "user", "sessionId": sid, "userType": "external",
+        path.write_text(json.dumps({"type": "user", "sessionId": sid, "timestamp": datetime.now(timezone.utc).isoformat(), "userType": "external",
                          "message": {"role": "user", "content": prompt}}) + "\n")
     fork_id = str(uuid.uuid4())
     fork_file = native / (fork_id + ".jsonl")
-    fork_file.write_text(json.dumps({"type": "user", "sessionId": fork_id, "userType": "external",
+    fork_file.write_text(json.dumps({"type": "user", "sessionId": fork_id, "timestamp": datetime.now(timezone.utc).isoformat(), "userType": "external",
                          "message": {"role": "user", "content": "FORK-CHIEF-ONLY: Legacy fork source."}}) + "\n")
     tid = str(uuid.uuid4())
     record = {"id": tid, "harnessId": "claude", "revision": 2, "settingsRevision": 1, "createdAt": base,
@@ -362,7 +367,7 @@ def legacy(session, info, captures):
         assert result["response"]["status"] == "noHistory" and result["completionCount"] == 0, (key, result)
     external = str(uuid.uuid4())
     (native / (external + ".jsonl")).write_text(json.dumps(
-        {"type": "user", "sessionId": external, "userType": "external",
+        {"type": "user", "sessionId": external, "userType": "external", "timestamp": datetime.now(timezone.utc).isoformat(),
          "message": {"role": "user", "content": "UNOWNED-CLAUDE: Summarize an external brief."}}) + "\n")
     info["unattributed"] = call(session, captures)
     assert info["unattributed"]["response"]["status"] == "noRecentModels" and info["unattributed"]["completionCount"] == 0
@@ -370,6 +375,69 @@ def legacy(session, info, captures):
     info["unownedControl"] = call(session, captures)
     assert tasks(info["unownedControl"]) == {"UNOWNED-CLAUDE: Summarize an external brief.",
         "CODEX-EXTERNAL: BENCH ITEM 01: Compare migration plans."}, info["unownedControl"]
+
+
+
+def weekly(session, info, captures):
+    root = session.root / "weekly-claude"
+    folder = root / "projects" / "external"
+    folder.mkdir(parents=True)
+    session.env["CLAUDE_CONFIG_DIR"] = str(root)
+    seed_codex(session)
+    configure(session, {"claude"})
+    now = datetime.now(timezone.utc)
+    duplicate = "Compare the draft."
+
+    def history(days, texts, model):
+        at = now - timedelta(days=days)
+        sid = str(uuid.uuid4())
+        path = folder / (sid + ".jsonl")
+        rows = []
+        for i, text in enumerate(texts):
+            sent = at + timedelta(seconds=i)
+            base = {"sessionId": sid, "userType": "external"}
+            rows.extend([
+                {**base, "type": "user", "uuid": f"u{i}", "timestamp": sent.isoformat(),
+                 "message": {"role": "user", "content": text}},
+                {**base, "type": "assistant", "parentUuid": f"u{i}", "timestamp": (sent+timedelta(seconds=1)).isoformat(),
+                 "effort": "low", "perTurnEffort": "high",
+                 "message": {"role": "assistant", "model": model, "content": "FORBIDDEN ASSISTANT"}},
+            ])
+        jsonl(path, rows)
+        os.utime(path, (sent.timestamp()+1, sent.timestamp()+1))
+        return path
+
+    this_week = history(2, ["current " + str(i) for i in range(10)] + [duplicate], "current-model")
+    history(10, ["previous " + str(i) for i in range(3)] + [duplicate], "previous-model")
+    history(36, ["earlier " + str(i) for i in range(5)], "archived-model")
+    history(-1, ["FORBIDDEN FUTURE"], "future-model")
+    parked = folder / (str(uuid.uuid4()) + ".jsonl")
+    with parked.open("wb") as f:
+        f.truncate((8 << 20) + 1)
+    too_old = (now - timedelta(days=64)).timestamp()
+    os.utime(parked, (too_old, too_old))
+
+    def preview(key):
+        result = info[key] = call(session, captures)
+        assert result["response"]["status"] == "ready" and result["completionCount"] == 1, result
+        rows, = result["requests"]
+        assert "FORBIDDEN" not in json.dumps(rows)
+        return result["response"], rows
+
+    reply, rows = preview("currentWeekFull")
+    assert not reply.get("failedSources") and len(rows) == 12
+    assert all(r["configuration"].get("model") in ("current-model", session.peer.model) for r in rows)
+    this_week.unlink()
+    shorter = history(2, ["current summary", duplicate], "current-model")
+    reply, rows = preview("weeklyBackfill")
+    assert not reply.get("failedSources") and len(rows) == 12
+    assert [r["configuration"] for r in rows if r["content"] == duplicate] == [
+        {"harness": "claude", "model": name, "effort": "high"} for name in ("current-model", "previous-model")]
+    assert sum(r["content"].startswith("earlier ") for r in rows) == 5
+    # The older sentinel is read only after exhausting the remaining ten messages.
+    shorter.unlink()
+    reply, rows = preview("historyExhausted")
+    assert len(rows) == 10 and "claude" in reply.get("failedSources", []), reply
 
 
 def ide(session, info, captures, extension, formatter):
@@ -495,10 +563,21 @@ def ide(session, info, captures, extension, formatter):
         assert entry["modelResult"]["completionCount"] == 1, entry
         assert tasks(entry["modelResult"]) == expected, (key, entry["modelResult"], expected)
 
+    for key, prompt, answer in [
+        ("desktop-answer", "<send_user_message_question_reply>\n" + json.dumps([
+            {"questionItemId": "PRIVATE-CONTROL", "question": "PRIVATE-QUESTION", "answer": "BENCH ITEM 01: Use weekly history."}
+        ]) + "\n</send_user_message_question_reply>", "BENCH ITEM 01: Use weekly history."),
+        ("desktop-attachment", ["# Files mentioned by the user:\n\nPRIVATE-ATTACHMENT\n\n## My request:\nBENCH ITEM 01: Review the screenshot.",
+                               '<image name="PRIVATE-IMAGE" path="PRIVATE-PATH">', '</image>'], "BENCH ITEM 01: Review the screenshot."),
+    ]:
+        cases[key] = {"native": editor_turn(prompt), "modelResult": call(session, captures)}
+        expected.add(answer)
+        assert tasks(cases[key]["modelResult"]) == expected, cases[key]
+
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("case", choices=["native", "legacy", "ide"])
+    ap.add_argument("case", choices=["native", "legacy", "ide", "weekly"])
     ap.add_argument("--runtime", required=True, type=Path)
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--vscode-extension", type=Path, help="use an installed extension for the IDE matrix")
@@ -549,6 +628,8 @@ def main():
             captures = make_capture(session)
             if args.case == "native":
                 native(session, info, captures, stack)
+            elif args.case == "weekly":
+                weekly(session, info, captures)
             elif args.case == "legacy":
                 legacy(session, info, captures)
             else:

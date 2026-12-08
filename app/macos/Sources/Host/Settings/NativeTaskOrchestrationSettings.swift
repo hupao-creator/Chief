@@ -104,7 +104,7 @@ struct NativeTaskOrchestrationSettings: View {
     }
 
     private var creationActions: some View {
-        let historyHint = locale.text("历史任务节选会发给当前 Chief 模型。", "Past task excerpts go to your Chief model.")
+        let historyHint = locale.text("你的消息节选和当时的执行配置会发给当前 Chief 模型。", "Your Chief model receives excerpts of your messages and their recorded settings.")
         return VStack(spacing: 6) {
             HStack(spacing: 12) {
                 creationButton(locale.text("添加角色", "Add Role"), symbol: "plus", id: "add",
@@ -252,7 +252,7 @@ struct NativeTaskOrchestrationSettings: View {
     private func teamStatus(_ status: String?) -> String {
         switch status {
         case "noTargets": locale.text("请在首席智能体页底栏启用至少一个有可用模型的 Harness。", "Enable at least one harness with an available model in the bottom row on Chief Agent.")
-        case "noRecentModels": locale.text("最近 30 天的历史中没有找到能用于派发的模型。你可以启用最近用过的智能体后重试，或关闭预览并手动添加角色。", "No available model matched your last 30 days of agent history. Enable an agent you used recently and retry, or dismiss this preview and use Add Role.")
+        case "noRecentModels": locale.text("采样的历史消息中没有找到当前能用于派发的模型。你可以启用最近用过的智能体后重试，或关闭预览并手动添加角色。", "No available model matched the sampled messages. Enable an agent you used recently and retry, or dismiss this preview and use Add Role.")
         case "noSuggestions": locale.text("示例不足以建议可复用的任务角色。", "These examples did not support reusable task roles.")
         default: locale.text("没有找到符合条件的外部会话任务。", "No eligible tasks were found in external sessions.")
         }

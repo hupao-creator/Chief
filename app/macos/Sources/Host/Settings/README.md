@@ -466,12 +466,13 @@ saves the revision. Editing a member retains its identity. A role without a
 portrait uses a stable bundled kitchen character, and one without a name
 displays its intended use.
 
-**Build Team from History** discloses that task excerpts go to the selected
-Chief model. It starts only from the closed editor, uses catalog options from
+**Build Team from History** discloses that excerpts of user messages and their
+recorded settings go to the selected Chief model. It starts only from the closed editor, uses catalog options from
 all enabled dispatch Harnesses, and shares the visit's cancellation token
 with role generation. The complete selectable catalog reaches the Runtime,
-which matches it against dated model use in the past 30 days. When no recent
-use matches, the preview offers guidance to enable a recently used agent or
+which keeps it local for dispatch matching. The runtime samples up to 12 dated
+user messages, looking back another seven days when the current sample is short.
+When the sample has no assignable model, the preview offers guidance to enable a recently used agent or
 choose **Add Role**. Team Preview shows the intended use, target and source
 Harness names for each suggestion. Each selection can be toggled independently.
 Adding the selection assigns ordinary role IDs and appends to the current

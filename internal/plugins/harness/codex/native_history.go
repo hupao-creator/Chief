@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
@@ -42,80 +43,128 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 	home := ceCodexHome(ceEnvironment(env))
 	var tasks []plugin.NativeTask
 	var partial error
-	sessions := 0
 	for _, archived := range []bool{false, true} {
-		if sessions == plugin.NativeHistorySessions {
-			break
-		}
-		list, err := server.Call(ctx, "thread/list", Map{"limit": plugin.NativeHistoryCandidates, "sortKey": "updated_at", "archived": archived, "sourceKinds": sources})
-		if err != nil {
-			partial = err
-			continue
-		}
-		rows, ok := list["data"].([]any)
-		if !ok {
-			partial = errors.New("Codex did not return a native thread list")
-			continue
-		}
-		for _, row := range rows[:min(len(rows), plugin.NativeHistoryCandidates)] {
-			thread := obj(row)
-			id, source := str(thread["id"]), str(thread["source"])
-			parent := str(thread["forkedFromId"])
-			origin := strings.ToLower(str(thread["originator"]))
-			if id == "" || req.Owned(id) || (parent != "" && req.Owned(parent)) || !slices.Contains(sources, source) || strings.Contains(origin, "chief") ||
-				strings.Contains(origin, "mokusei") || strings.Contains(origin, "openagent") || (source == "appServer" && origin == "") {
-				continue
-			}
-			page, err := server.Call(ctx, "thread/turns/list", Map{"threadId": id, "itemsView": "full", "sortDirection": "desc", "limit": 8})
+		params := Map{"limit": 24, "sortKey": "updated_at", "archived": archived, "sourceKinds": sources}
+		for {
+			list, err := server.Call(ctx, "thread/list", params)
 			if err != nil {
 				partial = err
-				continue
+				break
 			}
-			var uses map[string]plugin.NativeModelUse
-			count := 0
-			for _, row := range arr(page["data"]) {
-				turn := obj(row)
-				// The thread list describes the current configuration. Only a
-				// recorded turn with an agent reply can attest a model choice.
-				replied := slices.ContainsFunc(arr(turn["items"]), func(item any) bool {
-					return obj(item)["type"] == "agentMessage"
-				})
-				for _, value := range arr(obj(row)["items"]) {
-					item := obj(value)
-					if item["type"] != "userMessage" {
-						continue
-					}
-					if text := codexNativeUserTask(source, arr(item["content"])); text != "" {
-						task := plugin.NativeTask{Text: text}
-						if replied {
-							if uses == nil {
-								uses, err = codexTurnModels(ctx, home, str(thread["path"]), id, archived)
-								if err != nil {
-									partial = err
-								}
-							}
-							task.NativeModelUse = uses[str(turn["id"])]
-						}
-						tasks = append(tasks, task)
-						count++
-					}
-					if count == plugin.NativeHistoryTasksPerSession {
-						break
-					}
-				}
-				if count == plugin.NativeHistoryTasksPerSession {
+			rows, ok := list["data"].([]any)
+			if !ok {
+				partial = errors.New("Codex did not return a native thread list")
+				break
+			}
+			end := false
+			for _, value := range rows {
+				thread := obj(value)
+				if sec := int64(num(thread["updatedAt"])); sec > 0 && req.Window.Earlier(time.Unix(sec+1, 0)) {
+					end = true
 					break
 				}
-			}
-			if count != 0 {
-				sessions++
-				if sessions == plugin.NativeHistorySessions {
-					break
+				id, source := str(thread["id"]), str(thread["source"])
+				parent := str(thread["forkedFromId"])
+				origin := strings.ToLower(str(thread["originator"]))
+				if id == "" || req.Owned(id) || (parent != "" && req.Owned(parent)) || !slices.Contains(sources, source) ||
+					strings.Contains(origin, "chief") || strings.Contains(origin, "mokusei") || strings.Contains(origin, "openagent") || (source == "appServer" && origin == "") {
+					continue
+				}
+				recent, err := codexThreadTasks(ctx, server, home, thread, archived, req.Window)
+				if err != nil {
+					partial = err
+				}
+				tasks = append(tasks, recent...)
+				if len(tasks) >= plugin.NativeHistorySampleSize {
+					return tasks, partial
 				}
 			}
+			cursor := str(list["nextCursor"])
+			if end || cursor == "" || cursor == params["cursor"] {
+				break
+			}
+			params["cursor"] = cursor
 		}
 	}
 	return tasks, partial
+}
+
+func codexThreadTasks(ctx context.Context, server *AppServer, home string, thread Map, archived bool, window *plugin.NativeHistoryWindow) ([]plugin.NativeTask, error) {
+	id, source := str(thread["id"]), str(thread["source"])
+	params := Map{"threadId": id, "itemsView": "full", "sortDirection": "desc", "limit": plugin.NativeHistorySampleSize}
+	var tasks []plugin.NativeTask
+	var history map[string]*historyTurn
+	var partial error
+	for {
+		page, err := server.Call(ctx, "thread/turns/list", params)
+		if err != nil {
+			return tasks, err
+		}
+		for _, value := range arr(page["data"]) {
+			turn := obj(value)
+			if end := int64(num(turn["completedAt"])); end > 0 && window.Earlier(time.Unix(end+1, 0)) {
+				return tasks, partial
+			}
+			if history == nil {
+				history, partial = codexTurnHistory(ctx, home, str(thread["path"]), id, archived)
+			}
+			record := history[str(turn["id"])]
+			items := arr(turn["items"])
+			firstUser := slices.IndexFunc(items, func(v any) bool { return obj(v)["type"] == "userMessage" })
+			replied := false
+			for i := len(items) - 1; i >= 0; i-- {
+				item := obj(items[i])
+				if item["type"] == "agentMessage" {
+					replied = true
+					continue
+				}
+				if item["type"] != "userMessage" {
+					continue
+				}
+				blocks := arr(item["content"])
+				text := codexNativeUserTask(source, blocks)
+				if text == "" {
+					continue
+				}
+				var at time.Time
+				if record != nil {
+					var parts []string
+					for _, v := range blocks {
+						if block := obj(v); block["type"] == "text" {
+							parts = append(parts, str(block["text"]))
+						}
+					}
+					key := strings.Join(parts, "\x00")
+					if times := record.userTimes[key]; len(times) > 0 {
+						at = times[len(times)-1]
+						record.userTimes[key] = times[:len(times)-1]
+					}
+				}
+				// The first input opens the native turn. Later steering has its own time.
+				if at.IsZero() && i == firstUser {
+					if sec := int64(num(turn["startedAt"])); sec > 0 {
+						at = time.Unix(sec, 0)
+					}
+				}
+				if !window.Includes(at) {
+					continue
+				}
+				task := plugin.NativeTask{Text: text, SentAt: at}
+				if replied && record != nil {
+					task.NativeModelUse = record.use
+				}
+				tasks = append(tasks, task)
+				if len(tasks) == plugin.NativeHistorySampleSize {
+					return tasks, partial
+				}
+			}
+		}
+		cursor := str(page["nextCursor"])
+		if cursor == "" || cursor == params["cursor"] {
+			return tasks, partial
+		}
+		params["cursor"] = cursor
+	}
 }
 
 func codexNativeUserTask(source string, blocks []any) string {
@@ -126,12 +175,44 @@ func codexNativeUserTask(source string, blocks []any) string {
 			continue
 		}
 		text := str(block["text"])
-		if source != "vscode" {
-			text = plugin.NativeTaskExcerpt(text)
-		}
 		if strings.TrimSpace(text) != "" {
 			texts = append(texts, text)
 		}
+	}
+	if len(texts) == 0 {
+		return ""
+	}
+	first := strings.TrimSpace(texts[0])
+	if strings.HasPrefix(first, "<send_user_message_question_reply>") {
+		// The desktop serializes the question and control IDs beside the
+		// answer. Only the answer was written or selected by the user.
+		body, closed := strings.CutSuffix(strings.TrimPrefix(first, "<send_user_message_question_reply>"), "</send_user_message_question_reply>")
+		var replies []struct{ Answer string }
+		if len(texts) != 1 || !closed || json.Unmarshal([]byte(body), &replies) != nil {
+			return ""
+		}
+		var answers []string
+		for _, reply := range replies {
+			if reply.Answer != "" {
+				answers = append(answers, reply.Answer)
+			}
+		}
+		return plugin.NativeTaskExcerpt(strings.Join(answers, "\n"))
+	}
+	if strings.HasPrefix(first, "# Files mentioned by the user:\n") {
+		// Desktop image attachments also carry text wrappers with local
+		// paths. An extra unrecognized text block has ambiguous authorship.
+		for _, text := range texts[1:] {
+			t := strings.TrimSpace(text)
+			if t != "</image>" && !(strings.HasPrefix(t, `<image name="`) && strings.HasSuffix(t, ">") && !strings.Contains(t, "\n")) {
+				return ""
+			}
+		}
+		_, request, ok := strings.Cut(first, "\n## My request:\n")
+		if !ok {
+			return ""
+		}
+		return plugin.NativeTaskExcerpt(request)
 	}
 	if source == "vscode" {
 		// The formatter assembles the text in one block. Additional text
@@ -141,7 +222,13 @@ func codexNativeUserTask(source string, blocks []any) string {
 		}
 		return plugin.NativeTaskExcerpt(codexEditorRequest(texts[0]))
 	}
-	return plugin.NativeTaskExcerpt(strings.Join(texts, "\n"))
+	var human []string
+	for _, text := range texts {
+		if excerpt := plugin.NativeTaskExcerpt(text); excerpt != "" {
+			human = append(human, excerpt)
+		}
+	}
+	return plugin.NativeTaskExcerpt(strings.Join(human, "\n"))
 }
 
 const (

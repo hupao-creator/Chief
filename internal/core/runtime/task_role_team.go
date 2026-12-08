@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -57,7 +56,8 @@ func (r *Runtime) recommendTeam(ctx context.Context, raw json.RawMessage) (teamR
 	if len(catalog) == 0 {
 		return teamRecommendation{Status: "noTargets"}, ctx.Err()
 	}
-	tasks, failed, err := r.nativeTaskEvidence(ctx, settings)
+	now := time.Now()
+	tasks, since, failed, err := r.nativeTaskEvidence(ctx, settings, now)
 	if err != nil {
 		return teamRecommendation{}, err
 	}
@@ -65,8 +65,8 @@ func (r *Runtime) recommendTeam(ctx context.Context, raw json.RawMessage) (teamR
 	if len(tasks) == 0 {
 		return response, nil
 	}
-	evidence, targets, options := r.teamChoices(ctx, settings, tasks, catalog, time.Now())
-	if len(targets) == 0 {
+	options, fallback := r.teamChoices(ctx, settings, tasks, catalog, since, now)
+	if fallback.HarnessID == "" {
 		response.Status = "noRecentModels"
 		return response, ctx.Err()
 	}
@@ -74,22 +74,29 @@ func (r *Runtime) recommendTeam(ctx context.Context, raw json.RawMessage) (teamR
 	if err != nil {
 		return teamRecommendation{}, err
 	}
-	suggestions, err := roleidentity.RecommendTeam(ctx, completion, promptSettings, input.Language, evidence, targets)
+	messages := make([]roleidentity.HistoryMessage, 0, len(tasks))
+	for _, task := range tasks {
+		messages = append(messages, roleidentity.HistoryMessage{Content: task.Text, Configuration: task.Configuration})
+	}
+	suggestions, err := roleidentity.RecommendTeam(ctx, completion, promptSettings, input.Language, messages)
 	if err != nil {
 		return teamRecommendation{}, err
 	}
 	response.Status = "noSuggestions"
-	sourceByEvidence := make(map[string]string, len(evidence))
-	for _, item := range evidence {
-		sourceByEvidence[item.ID] = item.Harness
-	}
 	for _, suggestion := range suggestions {
-		row := teamSuggestion{teamTargetOption: options[suggestion.Target], Name: suggestion.Name, WhenToUse: suggestion.WhenToUse}
-		for _, id := range suggestion.Evidence {
-			harness := sourceByEvidence[id]
+		row := teamSuggestion{Name: suggestion.Name, WhenToUse: suggestion.WhenToUse}
+		for _, number := range suggestion.Evidence {
+			i := number - 1
+			harness := tasks[i].Configuration.Harness
 			if !slices.Contains(row.Sources, harness) {
 				row.Sources = append(row.Sources, harness)
 			}
+			if row.HarnessID == "" && options[i].HarnessID != "" {
+				row.teamTargetOption = options[i]
+			}
+		}
+		if row.HarnessID == "" {
+			row.teamTargetOption = fallback
 		}
 		response.Roles = append(response.Roles, row)
 	}
@@ -102,15 +109,6 @@ func (r *Runtime) recommendTeam(ctx context.Context, raw json.RawMessage) (teamR
 type teamRoute struct {
 	harness string
 	model.DispatchModel
-}
-
-type sampledTeamTask struct {
-	harness string
-	plugin.NativeTask
-}
-
-func (task sampledTeamTask) route() teamRoute {
-	return teamRoute{task.harness, task.Model}
 }
 
 func (r *Runtime) teamCatalog(ctx context.Context, settings model.Settings, requested []teamTargetOption) map[teamRoute][]teamTargetOption {
@@ -146,84 +144,53 @@ func (r *Runtime) validTeamOption(ctx context.Context, settings model.Settings, 
 	return r.validateTaskRoles(ctx, settings, model.Settings{}) == nil
 }
 
-const teamModelWindow = 30 * 24 * time.Hour
-
-func (r *Runtime) teamChoices(ctx context.Context, settings model.Settings, tasks []sampledTeamTask, catalog map[teamRoute][]teamTargetOption, now time.Time) ([]roleidentity.TaskEvidence, []roleidentity.TeamTarget, map[string]teamTargetOption) {
+// Routing stays local. Validate each observed model once against today's
+// selectable options. The most used valid model covers citations with no match.
+func (r *Runtime) teamChoices(ctx context.Context, settings model.Settings, tasks []plugin.NativeTask, catalog map[teamRoute][]teamTargetOption, since, now time.Time) ([]teamTargetOption, teamTargetOption) {
 	type usage struct {
-		route  teamRoute
+		option teamTargetOption
 		count  int
 		latest time.Time
 	}
-	since := now.Add(-teamModelWindow)
-	recent := func(task sampledTeamTask) bool {
-		return !task.UsedAt.Before(since) && !task.UsedAt.After(now)
-	}
-	byRoute := map[teamRoute]*usage{}
-	var ranked []*usage
-	for _, task := range tasks {
-		route := task.route()
-		if !recent(task) || len(catalog[route]) == 0 {
+	usageByRoute := map[teamRoute]*usage{}
+	var best *usage
+	options := make([]teamTargetOption, len(tasks))
+	for i, task := range tasks {
+		config := task.Configuration
+		if config.Model == "" || !task.UsedAt.After(since) || task.UsedAt.After(now) {
 			continue
 		}
-		use := byRoute[route]
+		route := teamRoute{config.Harness, model.DispatchModel{Provider: config.Provider, Model: config.Model}}
+		use := usageByRoute[route]
 		if use == nil {
-			use = &usage{route: route}
-			byRoute[route] = use
-			ranked = append(ranked, use)
+			use = &usage{}
+			usageByRoute[route] = use
+			for _, option := range catalog[route] {
+				if r.validTeamOption(ctx, settings, option) {
+					use.option = option
+					break
+				}
+			}
 		}
+		if use.option.HarnessID == "" {
+			continue
+		}
+		options[i] = use.option
 		use.count++
-		if use.latest.Before(task.UsedAt) {
+		if task.UsedAt.After(use.latest) {
 			use.latest = task.UsedAt
 		}
-	}
-	slices.SortStableFunc(ranked, func(a, b *usage) int {
-		return cmp.Or(cmp.Compare(b.count, a.count), b.latest.Compare(a.latest))
-	})
-	var targets []roleidentity.TeamTarget
-	ids := map[teamRoute]string{}
-	options := map[string]teamTargetOption{}
-	for _, use := range ranked {
-		route := use.route
-		for _, option := range catalog[route] {
-			if !r.validTeamOption(ctx, settings, option) {
-				continue
-			}
-			id := fmt.Sprintf("target-%d", len(targets)+1)
-			targets = append(targets, roleidentity.TeamTarget{ID: id, Harness: route.harness, Model: route.DispatchModel})
-			ids[route], options[id] = id, option
-			break
+		if best == nil || use.count > best.count || (use.count == best.count && use.latest.After(best.latest)) {
+			best = use
 		}
 	}
-
-	// Repeated wording is one excerpt. Keep the most recent confirmed
-	// attribution even if another source supplied the same text first.
-	var evidence []roleidentity.TaskEvidence
-	seen := map[string]int{}
-	latest := map[string]time.Time{}
-	for _, task := range tasks {
-		target := ""
-		if recent(task) {
-			target = ids[task.route()]
-		}
-		index, exists := seen[task.Text]
-		if exists {
-			if target == "" || !task.UsedAt.After(latest[task.Text]) {
-				continue
-			}
-		} else {
-			index = len(evidence)
-			seen[task.Text] = index
-			evidence = append(evidence, roleidentity.TaskEvidence{})
-		}
-		evidence[index] = roleidentity.TaskEvidence{ID: fmt.Sprintf("task-%d", index+1), Harness: task.harness, Text: task.Text, Target: target}
-		if target != "" {
-			latest[task.Text] = task.UsedAt
-		}
+	if best == nil {
+		return options, teamTargetOption{}
 	}
-	return evidence, targets, options
+	return options, best.option
 }
 
-func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Settings) ([]sampledTeamTask, []string, error) {
+func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Settings, now time.Time) ([]plugin.NativeTask, time.Time, []string, error) {
 	snapshot := r.config.Store.Snapshot()
 	owned := map[string]bool{}
 	remember := func(record model.SessionRecord) {
@@ -240,66 +207,111 @@ func (r *Runtime) nativeTaskEvidence(ctx context.Context, settings model.Setting
 	for _, key := range snapshot.Keys("thread:") {
 		var record model.SessionRecord
 		if _, err := snapshot.Get(key, &record); err != nil {
-			return nil, nil, err
+			return nil, time.Time{}, nil, err
 		}
 		remember(record)
 	}
 	for _, key := range snapshot.Keys("private-session:") {
 		var session struct{ Record model.SessionRecord }
 		if _, err := snapshot.Get(key, &session); err != nil {
-			return nil, nil, err
+			return nil, time.Time{}, nil, err
 		}
 		remember(session.Record)
 	}
 
-	type sourceResult struct {
-		id    string
-		tasks []plugin.NativeTask
-		err   error
-	}
 	ids := r.harnessIDs()
-	results := make(chan sourceResult, len(ids))
-	count := 0
+	pending := map[string]time.Time{}
 	for _, id := range ids {
-		source, ok := r.config.Harnesses[id].(plugin.NativeTaskHistory)
-		if !ok || r.config.DisabledHarnesses[id] != "" {
+		if _, ok := r.config.Harnesses[id].(plugin.NativeTaskHistory); ok && r.config.DisabledHarnesses[id] == "" {
+			pending[id] = now
+		}
+	}
+	const week = 7 * 24 * time.Hour
+	var tasks []plugin.NativeTask
+	var failed []string
+	since := now
+	for through := now; ; {
+		after := through.Add(-week)
+		bySource := r.readTeamHistoryWeek(ctx, settings, pending, owned, after, through)
+		if err := ctx.Err(); err != nil {
+			return nil, time.Time{}, nil, err
+		}
+		var batch []plugin.NativeTask
+		for _, id := range ids {
+			result, read := bySource[id]
+			if !read {
+				continue
+			}
+			if result.err != nil && !slices.Contains(failed, id) {
+				failed = append(failed, id)
+			}
+			if result.earlier.IsZero() {
+				delete(pending, id)
+			} else {
+				pending[id] = result.earlier
+			}
+			for _, task := range result.tasks {
+				if task.SentAt.After(after) && !task.SentAt.After(through) {
+					task.Configuration.Harness = id
+					batch = append(batch, task)
+				}
+			}
+		}
+		slices.SortStableFunc(batch, func(a, b plugin.NativeTask) int { return b.SentAt.Compare(a.SentAt) })
+		if len(batch) != 0 {
+			since = after
+		}
+		tasks = append(tasks, batch[:min(len(batch), plugin.NativeHistorySampleSize-len(tasks))]...)
+		if len(tasks) == plugin.NativeHistorySampleSize || len(pending) == 0 {
+			return tasks, since, failed, nil
+		}
+		// Skip empty weeks only when every remaining source's newest
+		// earlier observation already falls beyond them.
+		var newest time.Time
+		for _, at := range pending {
+			if at.After(newest) {
+				newest = at
+			}
+		}
+		through = through.Add(-week * (through.Sub(newest) / week))
+	}
+}
+
+type teamHistoryPage struct {
+	id      string
+	tasks   []plugin.NativeTask
+	earlier time.Time
+	err     error
+}
+
+func (r *Runtime) readTeamHistoryWeek(ctx context.Context, settings model.Settings, pending map[string]time.Time, owned map[string]bool, after, through time.Time) map[string]teamHistoryPage {
+	results := make(chan teamHistoryPage, len(pending))
+	count := 0
+	for id, latest := range pending {
+		if !latest.After(after) {
 			continue
 		}
 		count++
 		go func() {
 			sampleCtx, cancel := context.WithTimeout(ctx, 22*time.Second)
 			defer cancel()
-			tasks, err := source.SampleNativeTasks(sampleCtx, plugin.NativeHistoryRequest{
-				Cwd: r.config.DefaultCwd, Settings: settings.Harnesses[id], Owned: func(nativeID string) bool {
+			window := plugin.NativeHistoryWindow{After: after, Through: through}
+			source := r.config.Harnesses[id].(plugin.NativeTaskHistory)
+			rows, err := source.SampleNativeTasks(sampleCtx, plugin.NativeHistoryRequest{
+				Cwd: r.config.DefaultCwd, Settings: settings.Harnesses[id], Window: &window, Owned: func(nativeID string) bool {
 					key := nativeHistoryKey(id, nativeID)
 					return owned[key] || r.config.Store.Snapshot().Has(key)
 				},
 			})
-			results <- sourceResult{id: id, tasks: tasks, err: err}
+			results <- teamHistoryPage{id: id, tasks: rows, earlier: window.LatestEarlier, err: err}
 		}()
 	}
-	bySource := map[string]sourceResult{}
+	bySource := map[string]teamHistoryPage{}
 	for range count {
 		result := <-results
 		bySource[result.id] = result
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
-	}
-	var evidence []sampledTeamTask
-	var failed []string
-	for _, id := range ids {
-		result := bySource[id]
-		if result.err != nil {
-			failed = append(failed, id)
-		}
-		for _, task := range result.tasks[:min(len(result.tasks), plugin.NativeHistorySessions*plugin.NativeHistoryTasksPerSession)] {
-			if task.Text = plugin.NativeTaskExcerpt(task.Text); task.Text != "" {
-				evidence = append(evidence, sampledTeamTask{harness: id, NativeTask: task})
-			}
-		}
-	}
-	return evidence, failed, nil
+	return bySource
 }
 
 func nativeHistoryKey(harness, id string) string {

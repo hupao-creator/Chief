@@ -45,11 +45,11 @@ Ask Chief, “Use my code review role to check my latest change and list finding
 
 ## Build a team from past sessions
 
-If you used Codex, Claude Code, Pi, OpenCode, or Antigravity directly, Chief can use a small sample of your past tasks to suggest roles. That includes sessions from before you installed Chief. Chief looks for models you used on those tasks in the last 30 days. It can assign a model if the same agent and provider still offer it for tasks. Older tasks and tasks with no recorded model can still help Chief identify responsibilities. Antigravity contributes task examples only.
+Chief suggests roles from messages you wrote directly in Codex, Claude Code, Pi, OpenCode, or Antigravity. It starts with the last seven days. If it finds fewer than 12 dated messages, it looks back one week at a time until it has 12 or runs out of readable history. A smaller sample can still produce suggestions. Antigravity messages qualify when the replay supplies their original time.
 
 1. In the bottom row on **Chief Agent**, enable an agent you've used recently.
-2. Open **Settings → Task Orchestration**. Below the roster, click **Build Team from History** to the right of **Add Role**. Chief sends short excerpts of your task messages to the model selected on **Chief Agent**. You can click **Cancel** while Chief prepares suggestions.
-3. In **Team Preview**, review each role's responsibilities, assigned agent and model, and the agents whose history it drew from. Clear any role you want to skip, then click **Add Selected Roles**. Any roles you already have stay in the roster.
+2. Open **Settings → Task Orchestration**. Below the roster, click **Build Team from History** to the right of **Add Role**. The model selected on **Chief Agent** receives short excerpts of your messages and the execution settings recorded for each one, such as its agent, model, and reasoning level. You can click **Cancel** while Chief prepares suggestions.
+3. In **Team Preview**, review each role's responsibilities, assigned agent and model, and the agents whose history it drew from. Chief matches each role to a model in your sample that you can still use for tasks. Clear any role you want to skip, then click **Add Selected Roles**. Any roles you already have stay in the roster.
 4. Close Settings to save. You can reopen **Task Orchestration** to edit the new roles. In Chief Bar, ask Chief to use one of them by name and describe what you want it to do.
 
 If Chief reports that some history couldn't be read, you can still review any suggestions it found. Click **Retry** after making a source available, or **Dismiss** to return to the roster. If the preview reports no matching model, enable an agent you used recently and click **Retry**. You can also dismiss the preview and choose **Add Role** to pick a model yourself.

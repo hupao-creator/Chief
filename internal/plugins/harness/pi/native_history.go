@@ -8,10 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/nativehistory"
 )
@@ -63,12 +63,16 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 		if resolved, err := filepath.EvalSymlinks(root); err == nil {
 			root = resolved
 		}
-		files, err := nativehistory.JSONL(ctx, root, plugin.NativeHistoryCandidates/len(roots))
+		files, err := nativehistory.JSONL(ctx, root)
 		if err != nil {
 			partial = err
 			continue
 		}
-		for _, path := range files {
+		for _, file := range files {
+			if req.Window.Earlier(file.Updated) {
+				break
+			}
+			path := file.Path
 			if req.Owned(path) {
 				continue
 			}
@@ -77,7 +81,7 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 			if privateRoot != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 				continue
 			}
-			id, recent, err := piHistoryBranch(ctx, path)
+			id, recent, err := piHistoryBranch(ctx, path, req.Window)
 			if err != nil {
 				partial = err
 				continue
@@ -87,7 +91,7 @@ func (a *Adapter) SampleNativeTasks(ctx context.Context, req plugin.NativeHistor
 			}
 			seen[id] = true
 			tasks = append(tasks, recent...)
-			if len(seen) == plugin.NativeHistorySessions {
+			if len(tasks) >= plugin.NativeHistorySampleSize {
 				return tasks, partial
 			}
 		}
@@ -126,27 +130,27 @@ func historySessionDir(path string) (string, error) {
 	return settings.SessionDir, err
 }
 
-func piHistoryBranch(ctx context.Context, path string) (string, []plugin.NativeTask, error) {
+func piHistoryBranch(ctx context.Context, path string, window *plugin.NativeHistoryWindow) (string, []plugin.NativeTask, error) {
 	type entry struct {
-		parent, text string
-		user         bool
-		reply        plugin.NativeModelUse
+		parent, text, level string
+		sent                time.Time
+		user                bool
+		reply               plugin.NativeModelUse
 	}
 	entries := map[string]entry{}
 	session, leaf := "", ""
 	version := 0
-	var legacy []plugin.NativeTask
-	legacyRequest := false
+	var branch []entry
 	valid := true
 	err := nativehistory.ReadJSONL(ctx, path, func(line []byte) {
 		var row struct {
-			Type, ID, ParentID, ParentSession string
-			Version                           int
-			Timestamp                         json.RawMessage
-			Message                           struct {
-				Role, Model, Provider, StopReason string
-				Timestamp                         json.RawMessage
-				Content                           json.RawMessage
+			Type, ID, ParentID, ParentSession, ThinkingLevel string
+			Version                                          int
+			Timestamp                                        json.RawMessage
+			Message                                          struct {
+				Role, Model, Provider, StopReason, ThinkingLevel string
+				Timestamp                                        json.RawMessage
+				Content                                          json.RawMessage
 			}
 		}
 		if json.Unmarshal(line, &row) != nil {
@@ -162,37 +166,28 @@ func piHistoryBranch(ctx context.Context, path string) (string, []plugin.NativeT
 			return
 		}
 		item := entry{parent: row.ParentID}
+		if row.Type == "thinking_level_change" {
+			item.level = row.ThinkingLevel
+		}
 		if row.Type == "message" {
+			var at time.Time
+			var ms int64
+			if json.Unmarshal(row.Message.Timestamp, &ms) == nil && ms > 0 {
+				at = time.UnixMilli(ms)
+			} else {
+				_ = json.Unmarshal(row.Timestamp, &at)
+			}
 			item.user = row.Message.Role == "user"
 			if item.user {
-				item.text = piHistoryText(row.Message.Content)
-			} else if row.Message.Role == "assistant" && row.Message.Provider != "" && row.Message.Model != "" &&
+				item.text, item.sent = piHistoryText(row.Message.Content), at
+			} else if row.Message.Role == "assistant" && row.Message.Model != "" && row.Message.Provider != "" &&
 				row.Message.StopReason != "error" && row.Message.StopReason != "aborted" {
-				var at time.Time
-				var ms int64
-				if json.Unmarshal(row.Message.Timestamp, &ms) == nil && ms > 0 {
-					at = time.UnixMilli(ms)
-				} else {
-					_ = json.Unmarshal(row.Timestamp, &at)
-				}
-				item.reply = plugin.NativeModelUse{Model: model.DispatchModel{Provider: row.Message.Provider, Model: row.Message.Model}, UsedAt: at}
+				item.reply = plugin.NativeModelUse{Configuration: plugin.NativeTaskConfiguration{
+					Provider: row.Message.Provider, Model: row.Message.Model, ThinkingLevel: row.Message.ThinkingLevel}, UsedAt: at}
 			}
 		}
-		// Linear files have no parent IDs. Each user entry, including a
-		// filtered expansion, starts a new attribution boundary.
 		if version < 2 {
-			if item.user {
-				legacyRequest = item.text != ""
-				if legacyRequest {
-					legacy = append(legacy, plugin.NativeTask{Text: item.text})
-					if len(legacy) > plugin.NativeHistoryTasksPerSession {
-						legacy = legacy[1:]
-					}
-				}
-			} else if legacyRequest && !item.reply.UsedAt.IsZero() {
-				legacy[len(legacy)-1].NativeModelUse = item.reply
-				legacyRequest = false
-			}
+			branch = append(branch, item)
 			return
 		}
 		if row.ID == "" {
@@ -208,27 +203,41 @@ func piHistoryBranch(ctx context.Context, path string) (string, []plugin.NativeT
 	if err != nil || !valid {
 		return "", nil, err
 	}
-	if version < 2 {
-		return session, legacy, nil
+	if version >= 2 {
+		// An absent parent or cycle makes the persisted branch ambiguous.
+		for leaf != "" {
+			row, ok := entries[leaf]
+			if !ok || len(branch) >= len(entries) {
+				return "", nil, nil
+			}
+			branch = append(branch, row)
+			leaf = row.parent
+		}
+		slices.Reverse(branch)
 	}
 	var tasks []plugin.NativeTask
-	var reply plugin.NativeModelUse
-	// Follow parents from the last native entry. An absent parent or cycle
-	// makes the current branch ambiguous and the file ineligible.
-	for steps := 0; leaf != ""; steps++ {
-		row, ok := entries[leaf]
-		if !ok || steps >= len(entries) {
-			return "", nil, nil
+	pending, level := -1, ""
+	for _, row := range branch {
+		if row.level != "" {
+			level = row.level
 		}
 		if row.user {
-			if row.text != "" && len(tasks) < plugin.NativeHistoryTasksPerSession {
-				tasks = append(tasks, plugin.NativeTask{Text: row.text, NativeModelUse: reply})
+			// A filtered or undated user still starts a new reply boundary.
+			pending = -1
+			if row.text != "" && window.Includes(row.sent) {
+				tasks = append(tasks, plugin.NativeTask{Text: row.text, SentAt: row.sent})
+				pending = len(tasks) - 1
 			}
-			reply = plugin.NativeModelUse{}
-		} else if !row.reply.UsedAt.IsZero() {
-			reply = row.reply
+		} else if pending >= 0 && row.reply.Configuration.Model != "" {
+			if row.reply.Configuration.ThinkingLevel == "" {
+				row.reply.Configuration.ThinkingLevel = level
+			}
+			tasks[pending].NativeModelUse = row.reply
+			pending = -1
 		}
-		leaf = row.parent
+	}
+	if len(tasks) > plugin.NativeHistorySampleSize {
+		tasks = tasks[len(tasks)-plugin.NativeHistorySampleSize:]
 	}
 	return session, tasks, nil
 }

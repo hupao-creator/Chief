@@ -2,7 +2,6 @@ package codex
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,14 +11,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
 
+type historyTurn struct {
+	use       plugin.NativeModelUse
+	userTimes map[string][]time.Time
+}
+
 // Only the recent end of the listed rollout is needed. Long conversations
 // can be hundreds of MiB, and the first line in a tail may be incomplete.
-func codexTurnModels(ctx context.Context, home, path, session string, archived bool) (map[string]plugin.NativeModelUse, error) {
-	uses := map[string]plugin.NativeModelUse{}
+func codexTurnHistory(ctx context.Context, home, path, session string, archived bool) (map[string]*historyTurn, error) {
+	uses := map[string]*historyTurn{}
 	if !filepath.IsAbs(path) || !strings.HasSuffix(filepath.Base(path), "-"+session+".jsonl") {
 		return uses, nil
 	}
@@ -54,22 +57,47 @@ func codexTurnModels(ctx context.Context, home, path, session string, archived b
 	if start > 0 {
 		_, _ = reader.ReadBytes('\n')
 	}
+	var current *historyTurn
 	for {
 		if err := ctx.Err(); err != nil {
 			return uses, err
 		}
 		line, err := reader.ReadBytes('\n')
-		if bytes.Contains(line, []byte(`"turn_context"`)) {
-			var row struct {
-				Type, Timestamp string
-				Payload         struct {
-					TurnID string `json:"turn_id"`
-					Model  string
+		var row struct {
+			Type      string
+			Timestamp time.Time
+			Payload   struct {
+				Type, Model, Effort, Role string
+				TurnID                    string `json:"turn_id"`
+				ServiceTier               string `json:"service_tier"`
+				Content                   json.RawMessage
+			}
+		}
+		if json.Unmarshal(line, &row) == nil {
+			p := row.Payload
+			if p.TurnID != "" && (row.Type == "turn_context" || (row.Type == "event_msg" && p.Type == "task_started")) {
+				current = uses[p.TurnID]
+				if current == nil {
+					current = &historyTurn{userTimes: map[string][]time.Time{}}
+					uses[p.TurnID] = current
+				}
+				if row.Type == "turn_context" {
+					current.use = plugin.NativeModelUse{Configuration: plugin.NativeTaskConfiguration{
+						Model: p.Model, Effort: p.Effort, ServiceTier: p.ServiceTier}, UsedAt: row.Timestamp}
 				}
 			}
-			if json.Unmarshal(line, &row) == nil && row.Type == "turn_context" && row.Payload.TurnID != "" {
-				at, _ := time.Parse(time.RFC3339Nano, row.Timestamp)
-				uses[row.Payload.TurnID] = plugin.NativeModelUse{Model: model.DispatchModel{Model: row.Payload.Model}, UsedAt: at}
+			if current != nil && row.Type == "response_item" && p.Type == "message" && p.Role == "user" {
+				var parts []struct{ Type, Text string }
+				if json.Unmarshal(p.Content, &parts) == nil {
+					var texts []string
+					for _, part := range parts {
+						if part.Type == "input_text" {
+							texts = append(texts, part.Text)
+						}
+					}
+					key := strings.Join(texts, "\x00")
+					current.userTimes[key] = append(current.userTimes[key], row.Timestamp)
+				}
 			}
 		}
 		if errors.Is(err, io.EOF) {
