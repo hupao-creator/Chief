@@ -239,7 +239,7 @@ func (h *threadHandle) stopSession(expected *Session, status, reason string) err
 }
 
 func (h *threadHandle) rememberCleanupFailure(err error) {
-	if errors.Is(err, errRPCCleanupIncomplete) {
+	if errors.Is(err, ErrCleanupIncomplete) {
 		h.mu.Lock()
 		// Retiring the pointer cannot grant a replacement permission to reuse a
 		// native session whose former owner has not proved cleanup completion.

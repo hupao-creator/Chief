@@ -83,7 +83,9 @@ reported by the destination RPC session.
   Application callbacks are not part of this join, so a subscriber can safely
   call Session.Close from its own callback.
 - When the RPC child exits before settlement, the error includes the process
-  exit status and available filtered stderr. If the child closes stdout and
+  exit status and available filtered stderr. If that child already exited before
+  Close could inspect its tool ancestry, Close reports `ErrCleanupIncomplete`
+  independently of the prompt error. If the child closes stdout and
   stays alive, the connection fails after a bounded wait.
 - A prompt response accepts input; only `agent_settled` completes its run.
   `agent_end` can precede queued work. A consumed input fails its submission;
@@ -164,7 +166,8 @@ terminating the runtime.
 
 Session Close joins the native process and readers; application callbacks do
 not join their own dispatcher. The [Pi RPC replay](../../../../tools/e2e/pi-rpc/)
-checks a child exit before settlement and a live child closing stdout. The
+checks a child exit before settlement, a live child closing stdout, and
+reaping the owner and a tool in its own process group on graceful shutdown. The
 installed-Pi mode checks the editor catalog, the fork destination and active
 branch, the exclusive tool set on the model request, and a same-file reopen.
 

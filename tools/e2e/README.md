@@ -320,10 +320,13 @@ verification boundaries. [Input contract](../../internal/core/plugin/README.md#r
 
 ## Pi session recovery
 
-Run the first command to exercise the production Pi RPC transport with two
-scripted children. One exits with status 23 before settlement. The other closes
-stdout and remains alive. The caller must receive the matching cause and the
-filtered native diagnostic, and both children must be reaped.
+Run the first command to exercise three Pi RPC subprocess lifecycles. A child
+exits with status 23 before settlement. The caller receives the exit status and
+filtered native diagnostic, and Close reports the missing tool ancestry evidence.
+A second child closes stdout and stays alive until EOF. Its disconnect error and
+successful cleanup are checked separately. A third child acknowledges a prompt
+with a running tool in its own process group. Close must succeed and both PIDs
+must disappear. The replay checks that the direct child was reaped in all three cases.
 
 ```sh
 ./scripts/go.sh run ./tools/e2e/pi-rpc
