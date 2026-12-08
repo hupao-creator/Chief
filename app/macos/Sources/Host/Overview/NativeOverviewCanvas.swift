@@ -734,18 +734,11 @@ private struct OverviewCardShell: View, Equatable {
     }
 
     var body: some View {
-        OverviewCardFrame(pose: pose, motion: motion, visible: visible) {
-            if slot.item.providesCardSurface {
-                // Glass belongs in the semantic camera plane so backdrop geometry
-                // tracks horizontal scrolling; a flat decorative shell would occlude its sample.
-                Color.clear
-            } else {
-                RoundedRectangle(cornerRadius: 22)
-                .fill(NativePalette.overview.surface.swiftUI)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22)
-                        .stroke(NativePalette.overview.lineSoft.swiftUI, lineWidth: 1)
-                }
+        if !slot.item.providesCardSurface {
+            OverviewCardFrame(pose: pose, motion: motion, visible: visible) {
+                let shape = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
+                shape.fill(NativePalette.overview.surface.swiftUI)
+                    .overlay { shape.stroke(NativePalette.overview.lineSoft.swiftUI, lineWidth: 1) }
             }
         }
     }

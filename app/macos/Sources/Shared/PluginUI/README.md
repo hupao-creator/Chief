@@ -852,25 +852,21 @@ limit. The bounded source preview and streaming batch policy remain unchanged.
 emoji use static palette fills, and the in-progress plan row uses a soft green
 fill without a glass container or effect. The in-progress plan marker, completed
 plan check and running tool indicator use the green work status color. The 44pt
-badge shows a stationary 21pt emoji, or the conversation glyph
-while the emoji is unavailable. A running status fills the disc with the
-[perforated running badge](Cards/RunningThreadBadge.swift). Idle uses a neutral
-fill and completed uses a green completion fill with a check mark. Status precedence
-comes from the shared execution and background-work projection. The card shell
-keeps its opaque neutral surface.
-The explicit isolated Overview benchmark can supply
-`agentThreadEmojiUsesLiquidGlass` to `HarnessThreadCard` to compare the emoji
-backdrop with untinted regular Liquid Glass. Only its emoji-bearing default
-provider badge consumes the override; terminal marks, custom provider views,
-plan rows and Report/collection badges retain their own materials.
-The shared glass helper still respects Reduce Transparency. This is a launch-scoped
-experiment, not a persisted preference; ordinary launches stay flat.
+badge shows a stationary 21pt emoji, or the conversation glyph while the emoji
+is unavailable. The Overview Agent card surface supplies
+`agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
+badge draws the emoji over a separate regular glass circle. A running status
+layers the [perforation sweep](Cards/RunningThreadBadge.swift) over this circle.
+Completion adds an adaptive green glass tint and a green check mark. Status
+precedence comes from the execution and background-work projection. Reduce
+Transparency uses opaque fills for both the outer card and the emoji circle,
+including the green completion fill. The isolated Overview benchmark can
+select the flat emoji backdrop at launch.
 Agent and Report cards share its upper-right placement and title clearance.
-Report uses the completed badge's green background without an execution
-terminal mark; Agent execution status and its terminal mark remain independent.
+Report uses a flat green circle. Agent terminal marks reflect their execution status.
 The badge is status content with an accessible label and tooltip. When the Host
 supplies `threadCardArchiveAction`, it becomes a 44pt independent archive button:
-card hover or keyboard focus swaps its contents for a close icon, with a localized
+card hover or keyboard focus replaces the badge ink with a close icon on the same circle, with a localized
 archive label and tooltip. Pending requests disable the button; Return is consumed
 by it rather than opening the surrounding card. No Send or message callback is
 provided. Other card activation stays with the surrounding host. Empty plans

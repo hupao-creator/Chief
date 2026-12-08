@@ -262,7 +262,11 @@ public struct DemoWorkspace: View {
             default: return true
             }
         }
-        let items = cards.map { NativeOverviewItem(id: $0.id, columns: $0.footprint.columns, rows: $0.footprint.rows) }
+        let items = cards.map { card in
+            let providesSurface = if case .agent = card { true } else { false }
+            return NativeOverviewItem(id: card.id, columns: card.footprint.columns, rows: card.footprint.rows,
+                                      providesCardSurface: providesSurface)
+        }
         let choices = folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)]
         let openSettings: (() -> Void)? = overviewOnly ? nil : { shell.openSettings() }
         let board = GeometryReader { geometry in
@@ -335,6 +339,7 @@ public struct DemoWorkspace: View {
         case .agent(let sample, let snapshot):
             Button { open(card) } label: {
                 snapshot.card(respond: { _ in throw DemoThread.readOnly }, openThread: { open(card) })
+                    .overviewAgentCardSurface()
                     .environment(\.threadCardRole, snapshot.matchedTaskRole(in: shell.settings.savedSettings["moku"]?["taskRoles"]?.arrayValue ?? []))
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).help(sample.thread.title.string)
