@@ -29,7 +29,8 @@ const (
 	versionCacheTTL   = 5 * time.Minute
 )
 
-var errRPCCleanupIncomplete = errors.New("Pi RPC cleanup incomplete")
+// ErrCleanupIncomplete means replacement work cannot rely on confirmed process and reader cleanup.
+var ErrCleanupIncomplete = errors.New("Pi RPC cleanup incomplete")
 
 type ProcessOptions struct {
 	ExecutablePath string
@@ -519,6 +520,16 @@ func (r *rpcTransport) read() {
 			}
 			continue
 		}
+		if err == io.EOF {
+			// An exiting child closes stdout just before Wait publishes its status.
+			// Return to let Wait report that status after the final frames drain.
+			// A live child can also close stdout and must still fail promptly.
+			select {
+			case <-r.done:
+				return
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
 		if err != nil {
 			r.terminate(fmt.Errorf("Pi RPC output disconnected"))
 			return
@@ -761,7 +772,7 @@ func (r *rpcTransport) Close() error {
 		drained := waitRPCShutdown(r.readDone, r.stderrDone)
 		r.closeErr = errors.Join(r.closeErr, rpcCloseError(r.stdout.Close()), rpcCloseError(r.stderr.Close()))
 		if !drained && !waitRPCShutdown(r.readDone, r.stderrDone) {
-			r.closeErr = errors.Join(r.closeErr, fmt.Errorf("%w: stdout/stderr readers did not finish", errRPCCleanupIncomplete))
+			r.closeErr = errors.Join(r.closeErr, fmt.Errorf("%w: stdout/stderr readers did not finish", ErrCleanupIncomplete))
 		}
 	})
 	return r.closeErr
@@ -812,7 +823,7 @@ func (r *rpcTransport) stopProcess(toolWork bool) error {
 		toolErr = errors.Join(toolErr, errors.New("process wait did not finish after SIGKILL"))
 	}
 	if toolErr != nil {
-		closeErr = errors.Join(closeErr, fmt.Errorf("%w: %w", errRPCCleanupIncomplete, toolErr))
+		closeErr = errors.Join(closeErr, fmt.Errorf("%w: %w", ErrCleanupIncomplete, toolErr))
 	}
 	return closeErr
 }

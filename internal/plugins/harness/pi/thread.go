@@ -239,7 +239,7 @@ func (h *threadHandle) stopSession(expected *Session, status, reason string) err
 }
 
 func (h *threadHandle) rememberCleanupFailure(err error) {
-	if errors.Is(err, errRPCCleanupIncomplete) {
+	if errors.Is(err, ErrCleanupIncomplete) {
 		h.mu.Lock()
 		// Retiring the pointer cannot grant a replacement permission to reuse a
 		// native session whose former owner has not proved cleanup completion.
@@ -396,18 +396,28 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 		}
 	}
 	args := append([]string{"--session-dir", directory}, modelArgs...)
-	args = append(args, hostArgs...)
+	startupBridge := bridge
 	staging := ""
 	if sourceFork != nil {
-		staging, err = writeTemporary("fork-source-*.jsonl", []byte(sourceFork.JSONL))
+		snapshot, err := forkSnapshotAt(sourceFork.JSONL, cwd)
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, "--session", staging, "--no-extensions")
-	} else if sourceFile != "" {
-		args = append(args, "--session", sourceFile)
+		staging, err = writeTemporary("fork-source-*.jsonl", snapshot)
+		if err != nil {
+			return nil, err
+		}
+		// Native clone shuts down its source session. The tool bridge belongs
+		// to the final execution owner and would disconnect during that switch.
+		startupBridge = nil
+		args = append(args, "--session", staging, "--no-extensions", "--no-tools", "--no-skills", "--no-prompt-templates", "--no-context-files")
+	} else {
+		args = append(args, hostArgs...)
+		if sourceFile != "" {
+			args = append(args, "--session", sourceFile)
+		}
 	}
-	rpc, err := StartSession(life, ProcessOptions{ExecutablePath: executable, Cwd: cwd, Env: env, Args: args, Bridge: bridge})
+	rpc, err := StartSession(life, ProcessOptions{ExecutablePath: executable, Cwd: cwd, Env: env, Args: args, Bridge: startupBridge})
 	if err != nil {
 		return nil, err
 	}

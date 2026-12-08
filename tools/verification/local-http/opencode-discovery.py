@@ -72,7 +72,7 @@ def marker(directory, label):
     (directory / "opencode.json").write_text(json.dumps(
         {"provider": {"catalog-replay": {"npm": "@ai-sdk/openai-compatible", "name": "Catalog fixture",
           "options": {"baseURL": "http://127.0.0.1:9/v1", "apiKey": "test-only"},
-          "models": {"marker": {"name": label, "tool_call": True, "limit": {"context": 128000, "output": 2048}}}}}}))
+          "models": {"marker": {"name": label + " {env:PWD}", "tool_call": True, "limit": {"context": 128000, "output": 2048}}}}}}))
 
 
 def exercise_session(client, profile):
@@ -220,7 +220,8 @@ def run(args, root, summary, model_environment, profile_settings, locks):
                                                     "nativeVersion": value.get("cli", {}).get("version"),
                                                     "fixtureModel": ("voice-fixture", "voice-replay") in models, "modelCount": len(models),
                                                     "executionError": response.get("executionSnapshotError")}
-                        if (name != expected[role] or ("voice-fixture", "voice-replay") not in models
+                        expected_name = f"{expected[role]} {workspace / RELATIVE[role]}"
+                        if (name != expected_name or ("voice-fixture", "voice-replay") not in models
                                 or value.get("cli", {}).get("status") != "ready" or response.get("executionSnapshotError")):
                             raise ValueError(f"{role} catalog mismatch: {result['catalogs'][role]}, {value.get('cli')}")
                 finally:

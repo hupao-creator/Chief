@@ -3,8 +3,37 @@ package pi
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 )
+
+// Pi opens a session in the cwd recorded by its header. Rebind only the
+// temporary input to clone so Pi selects the active branch at the destination.
+func forkSnapshotAt(snapshot, cwd string) ([]byte, error) {
+	first, entries, _ := strings.Cut(strings.TrimLeft(snapshot, " \t\r\n"), "\n")
+	var header map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(first), &header); err != nil {
+		return nil, err
+	}
+	var kind string
+	if err := json.Unmarshal(header["type"], &kind); err != nil || kind != "session" {
+		return nil, errors.New("Pi fork snapshot is missing its session header")
+	}
+	destination, err := filepath.Abs(cwd)
+	if err != nil {
+		return nil, err
+	}
+	header["cwd"], err = json.Marshal(destination)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(header)
+	if err != nil {
+		return nil, err
+	}
+	data = append(data, '\n')
+	return append(data, entries...), nil
+}
 
 // Public message IDs are local to Chief. Match the complete ordered native
 // assistant sequence before using a JSONL prefix, rather than guessing from a

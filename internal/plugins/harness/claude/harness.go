@@ -600,7 +600,7 @@ func (h *Handle) onEvent(e NativeEvent) {
 			canonical = h.bridge.CanonicalToolName
 		}
 		parser.onUsage = h.recordUsage
-		parser.apply(h.state, turn, e.Frame, canonical)
+		parser.apply(h.state, turn, e, canonical)
 	}
 	if e.Outcome != "" && turn != nil && turn.Status == "running" {
 		if e.Error != "" {
@@ -1088,7 +1088,7 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 					}
 				}
 			}
-			parser.apply(state, turn, e.Frame, nil)
+			parser.apply(state, turn, e, nil)
 		}
 		if e.Outcome != "" {
 			steering.End()

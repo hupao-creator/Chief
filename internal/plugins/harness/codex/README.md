@@ -79,7 +79,7 @@ are not projected into the source session; their native processes, temporary
 workspace and one-shot configuration homes are drained on successful cleanup. Ownership release, process exit, temporary-file cleanup and source-state
 preservation are implemented responsibilities of that read owner.
 
-Public thread creation and public forks identify the native thread source as `user`. Private sessions, temporary history reads and prompt completions use native defaults. Resume requests `excludeTurns` and obtains the existing thread ID without loading a transcript into the setup reply. A turn start observed on the resumed thread before Chief reserves an execution retires the owner. A cancelled or timed-out thread setup retires the process before it can accept another request. The setup RPC has a 30-second limit.
+Public thread creation and public forks identify the native thread source as `user`. Private sessions, temporary history reads and prompt completions use native defaults. Resume requests `excludeTurns` and obtains the existing thread ID without loading a transcript into the setup reply. The [large history replay](../../../../tools/e2e/codex-resume/run.py) resumes 18 saved turns with 1 MiB replies through the production adapter. A turn start observed on the resumed thread before Chief reserves an execution retires the owner. A cancelled or timed-out thread setup retires the process before it can accept another request. The setup RPC has a 30-second limit.
 
 Resume supplies tool definitions again while preserving native history in the same home. Tool schema changes do not themselves discard compacted context. Ordinary/extend modes share a home; exclusive mode uses isolated configuration. User-global Codex configuration is not rewritten.
 
