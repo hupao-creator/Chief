@@ -9,9 +9,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/hupao-creator/Chief/internal/platform/diagnostics"
 )
@@ -182,7 +184,20 @@ func (s *Store) Close() error {
 }
 
 func (s *Store) run() {
-	for r := range s.requests {
+	var tick <-chan time.Time
+	if s.db.wal != nil {
+		timer := time.NewTicker(walInterval)
+		defer timer.Stop()
+		tick = timer.C
+	}
+	for {
+		var r request
+		select {
+		case <-tick:
+			s.db.wal.flush(time.Now(), "interval")
+			continue
+		case r = <-s.requests:
+		}
 		if r.close {
 			err := s.db.close()
 			s.closeErr = errors.Join(s.fatal, err)
@@ -235,7 +250,15 @@ func (s *Store) execute(r request) (Snapshot, error) {
 		return Snapshot{}, errors.New("state revision exhausted")
 	}
 	next.data.revision = before.Revision() + 1
-	if err := s.db.commit(tx, next.Revision()); err != nil {
+	err := s.db.commit(tx, next.Revision())
+	if s.db.wal != nil {
+		origin, ok := r.ctx.Value(walOriginKey{}).(walOrigin)
+		if !ok {
+			origin.callback = reflect.ValueOf(r.apply).Pointer()
+		}
+		s.db.recordWAL(origin, err)
+	}
+	if err != nil {
 		diagnostics.Event(r.ctx, "store.commit", "sqlite_commit_failed")
 		var fatal *fatalDatabaseError
 		if errors.As(err, &fatal) {

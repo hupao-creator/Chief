@@ -30,6 +30,57 @@ gutter measurement, with a persistent knob whenever scrolling is possible.
 | Sources/Plugins/Applications | Report and Tag native contributions |
 | [Sources/Plugins/Sidecards](Sources/Plugins/Sidecards/README.md) | Conversation and browser |
 
+## Development hosting-layout diagnostics
+
+At workspace launch, a packaged `com.mokusei.native.dev` app with development
+provenance observes the public AppKit `updateConstraintsForSubtreeIfNeeded`
+entry point on the main thread. The [observer](Sources/LayoutDiagnostics/ChiefLayoutDiagnostics.m)
+calls the existing implementation once inside an OS activity. Other bundle IDs
+and channels keep the original method. The observer does not request layout.
+
+A `layout.constraints scope` notice in the development diagnostics subsystem
+identifies a process-local receiver, window number, receiver class and nearest
+Chief view class. Its candidate paths start at `0` (the receiver) and append
+zero-based child indices. They describe Chief views and hosting views present
+when the scope was recorded. Traversal is limited to six levels, 64 nodes and
+eight labels. `truncated=1` marks an incomplete list. Recent input records only
+the class of the current event if it belongs to this window and is at most two
+seconds old. It does not establish what initiated the fault.
+
+A live receiver reuses its scope for up to 60 seconds. A parent, window or
+input-class change obtains a fresh scope, as does a backward clock step. The
+scope is released with the view. The [incident collector](../../tools/diagnostics/incidents.py)
+joins the actual SwiftUI warning to its scope using OS activity records. It
+also checks that the fault stack contains the mapped image UUID and code
+range of the synchronous AppKit call. A matching receiver identifies the
+public subtree being queried. Candidate paths may have changed since the
+scope was recorded. Missing scope records, activity ancestry or stack frames
+limit attribution. The observer does not cover framework paths that bypass
+this public entry point.
+
+If several hosting views are candidates, an arm64 development session with
+matching debug symbols can capture the live view during a controlled visit.
+Attach Xcode's LLDB to the intended debuggable Chief development process,
+then load the [one-shot capture](../../tools/diagnostics/layout_debugger.py)
+from the repository. Replace the path with the absolute checkout path.
+
+```text
+(lldb) command script import /path/to/Chief/tools/diagnostics/layout_debugger.py
+(lldb) chief-layout-capture
+(lldb) continue
+```
+
+The breakpoint stops at the SwiftUI warning only when its caller is the
+hosting reentry check. During that stop, the command reads the receiver
+argument of the active Chief constraints call, compares the Swift self
+register in both system frames, and checks for that exact live hosting
+view in the receiver's public AppKit subtree. `matchedLiveHost` reports
+the child-index path at the fault. `unavailable` means the symbol, frame,
+register or bounded traversal could not verify an instance. The command
+disables its breakpoint at the first matching warning. Use `continue` to
+resume the app. Other architectures, operating-system symbol changes and
+targets without debugger access limit this optional capture.
+
 ## Local file links
 
 The Agent, Execution and related-execution Markdown readers share the

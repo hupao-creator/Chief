@@ -24,15 +24,17 @@ static int chief_development_bundle(const char *path) {
 }
 
 static os_log_t chief_log;
+static os_log_t chief_wal_log;
 static pthread_once_t chief_log_once = PTHREAD_ONCE_INIT;
 
 static void chief_create_log(void) {
 	chief_log = os_log_create("com.mokusei.native.dev.diagnostics", "runtime");
+	chief_wal_log = os_log_create("com.mokusei.native.dev.diagnostics", "wal");
 }
 
-static void chief_diagnostic(const char *event) {
+static void chief_diagnostic(const char *event, int wal) {
 	pthread_once(&chief_log_once, chief_create_log);
-	os_log_with_type(chief_log, OS_LOG_TYPE_DEFAULT, "%{public}s", event);
+	os_log_with_type(wal ? chief_wal_log : chief_log, OS_LOG_TYPE_DEFAULT, "%{public}s", event);
 }
 */
 import "C"
@@ -48,5 +50,11 @@ func isDevelopmentBundle(path string) bool {
 func emit(event string) {
 	value := C.CString(event)
 	defer C.free(unsafe.Pointer(value))
-	C.chief_diagnostic(value)
+	C.chief_diagnostic(value, 0)
+}
+
+func emitWAL(event string) {
+	value := C.CString(event)
+	defer C.free(unsafe.Pointer(value))
+	C.chief_diagnostic(value, 1)
 }
