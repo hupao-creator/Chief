@@ -799,18 +799,18 @@ occupies the cover until the user selects another page. Diagnostics distinguish
 the profile's default from actual membership in the current space. Persistence
 errors are reported and the session continues with its in-memory reading facts.
 
-The Report plugin owns `NativeReportCollection`: a cover preserving its 360:308
+The Report plugin owns `NativeReportCollection`: a cover preserving its 360:322
 logical viewport ratio slides horizontally while the remaining metadata region
 stays in place and switches through the shared
 `ThreadCardInkMask`. Cover and ink use one 460ms ease-in-out progress; backward
 paging mirrors only the mask so the reveal follows cover travel. Outgoing ink
 stays above incoming ink. At the current 320×408pt grid footprint, the cover is
-308×263.5pt inside a stationary 6pt glass rim along the top and sides. The
+308×275.5pt inside a stationary 6pt glass rim along the top and sides. The
 outer glass continues into the 134.5pt metadata region. The clipped viewport
 stays fixed as the cover planes slide. WebKit and its poster share a centered, uniformly scaled
-360×308 CSS-pixel viewport, including for existing fixed-width HTML.
-The 4pt layout spacing and metadata sit over the fixed glass card
-backdrop. The carousel reuses `NativeReportCover` and `NativeReportCard` with
+360×322 CSS-pixel viewport, including for existing fixed-width HTML.
+The artwork extends into the metadata’s top inset. The title and emoji stay
+in their fixed seats on the glass backdrop. The carousel reuses `NativeReportCover` and `NativeReportCard` with
 `showsCover: false` for the metadata. Coverless reports use their emoji on the
 ordinary surface. Arrow/dot/menu controls use native Liquid Glass. During page travel,
 metadata gates pointer/accessibility/actions without disabling its visual label.
@@ -865,7 +865,7 @@ and the scroll viewport reaches the top edge. The leading margin clears the
 the single-column viewport begins 54pt below the top and uses 14pt side
 margins. Below 320pt, the 320pt layout scales to fit the panel, including its
 scroll viewport and hit targets, so the cover, title and badge fit together. Cover
-height preserves 360:308, with a separate metadata region. No panel dimension can
+height preserves 360:322, with a separate metadata region. No panel dimension can
 extend beyond the host viewport. Reduce Transparency gives the panel an opaque
 reading surface matched to the current appearance.
 The carousel pauses through opening and return; closing starts a fresh dwell.

@@ -117,7 +117,7 @@ struct NativeReportCollection: View {
                         .frame(maxHeight: .infinity).clipped()
                 }
                 NativeReportCarouselInput(step: step, open: { if active && outgoingID == nil { openThread(selected) } }, interacting: { interacting = $0 })
-                    .frame(height: layout.sectionHeight).nativeCanvasNavigationRegion().accessibilityHidden(true).zIndex(3)
+                    .frame(height: layout.artworkSectionHeight).nativeCanvasNavigationRegion().accessibilityHidden(true).zIndex(3)
                 GlassEffectContainer(spacing: 12) {
                     VStack {
                         HStack {
@@ -139,7 +139,7 @@ struct NativeReportCollection: View {
                         Spacer()
                     }
                     .padding(14)
-                    .frame(width: geometry.size.width, height: layout.sectionHeight)
+                    .frame(width: geometry.size.width, height: layout.artworkSectionHeight)
                     .overlay(alignment: .bottom) {
                         // The navigation row's intrinsic width must not size the
                         // cover stack or move the top-trailing count.

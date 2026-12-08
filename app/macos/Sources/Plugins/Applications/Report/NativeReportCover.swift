@@ -8,19 +8,23 @@ import WebKit
 /// The authoring viewport is independent of the Overview grid and panel width.
 /// Keep existing fixed-pixel HTML and responsive HTML in the same coordinate space.
 struct NativeReportCoverLayout: ViewModifier {
-    static let viewport = CGSize(width: 360, height: 308)
+    static let viewport = CGSize(width: 360, height: 322)
     private static let inset: CGFloat = 6
     let cardWidth: CGFloat
 
     private var width: CGFloat { max(0, cardWidth - 2 * Self.inset) }
     private var height: CGFloat { width * Self.viewport.height / Self.viewport.width }
-    var sectionHeight: CGFloat { Self.inset + height }
+    var artworkSectionHeight: CGFloat { Self.inset + height }
+    // The extra 14 CSS pixels of artwork occupy the clear space above the title.
+    // Keep the metadata and its badge anchored to the 308px layout slot.
+    var sectionHeight: CGFloat { Self.inset + width * 308 / Self.viewport.width }
 
     func body(content: Content) -> some View {
         let radius = NativeGeometry.overviewCardRadius - Self.inset
         content.frame(width: width, height: height)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius))
             .padding([.horizontal, .top], Self.inset)
+            .frame(height: sectionHeight, alignment: .top)
     }
 }
 

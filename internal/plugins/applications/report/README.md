@@ -326,7 +326,7 @@ reports remain readable, and create/new binding uses the existing authority.
 
 New Super Thread tool calls supply `coverHTML`; updates may replace it independently
 of the report document. The shared create/update field description specifies a
-standalone 360×308 CSS-pixel logical HTML/CSS viewport: no host layout CSS, padding
+standalone 360×322 CSS-pixel logical HTML/CSS viewport: no host layout CSS, padding
 or safe-area styles are injected. The report body's host-integration rules and `--chief-*` variables do
 not apply to covers; the authored HTML must supply its own CSS and spacing.
 Author JavaScript and external resources are unavailable. The Agent instructions
@@ -354,8 +354,8 @@ or rewrite runs on startup.
 The production card uses one shell, one open action and its existing archive menu.
 A cover makes its Overview footprint 1×2 (320×408pt on the current grid).
 The cover sits 6pt inside the top and sides of the shared card surface.
-Its height scales with the inset artwork width at 308/360. At 320pt card
-width, the 308×263.5pt artwork leaves a 4pt gap and 134.5pt of metadata. WebKit and its cached poster both render at 360×308 and scale
+Its height scales with the inset artwork width at 322/360. At 320pt card
+width, the 308×275.5pt artwork extends 12pt into the space above the title. WebKit and its cached poster both render at 360×322 and scale
 uniformly as one centered surface. Fixed-pixel existing covers and percentage
 layouts therefore use the same viewport without cropping or rewriting HTML.
 Narrower Report cards use the same ratio; coverless cards retain metadata only.
