@@ -132,7 +132,8 @@ Add `--exit-diagnostics` to run the coordinator and Runtime against a scripted
 ACP peer that exits with status 2. Inspect the two failed task results. Both
 must contain the exit status, and only the turn with a new terminal provider
 error in its native trajectory may report that error. Neither result may
-include the peer’s private stderr.
+include the peer’s private stderr. Supply both flags to run the two scenarios
+in command-line order, each with its own temporary profile.
 
 ## Antigravity account usage
 
