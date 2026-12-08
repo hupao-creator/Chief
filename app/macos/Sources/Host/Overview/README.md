@@ -805,7 +805,9 @@ stays in place and switches through the shared
 `ThreadCardInkMask`. Cover and ink use one 460ms ease-in-out progress; backward
 paging mirrors only the mask so the reveal follows cover travel. Outgoing ink
 stays above incoming ink. At the current 320×408pt grid footprint, the cover is
-273.8pt high and metadata is 130.2pt high. WebKit and its poster share a centered, uniformly scaled
+308×263.5pt inside a stationary 6pt glass rim along the top and sides. The
+outer glass continues into the 134.5pt metadata region. The clipped viewport
+stays fixed as the cover planes slide. WebKit and its poster share a centered, uniformly scaled
 360×308 CSS-pixel viewport, including for existing fixed-width HTML.
 The 4pt layout spacing and metadata sit over the fixed glass card
 backdrop. The carousel reuses `NativeReportCover` and `NativeReportCard` with

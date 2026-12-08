@@ -353,9 +353,9 @@ or rewrite runs on startup.
 
 The production card uses one shell, one open action and its existing archive menu.
 A cover makes its Overview footprint 1×2 (320×408pt on the current grid).
-The native cover region preserves the logical viewport ratio: height = width ×
-308/360 (273.8pt at 320pt width), followed by the 4pt gap and remaining metadata
-region (130.2pt). WebKit and its cached poster both render at 360×308 and scale
+The cover sits 6pt inside the top and sides of the shared card surface.
+Its height scales with the inset artwork width at 308/360. At 320pt card
+width, the 308×263.5pt artwork leaves a 4pt gap and 134.5pt of metadata. WebKit and its cached poster both render at 360×308 and scale
 uniformly as one centered surface. Fixed-pixel existing covers and percentage
 layouts therefore use the same viewport without cropping or rewriting HTML.
 Narrower Report cards use the same ratio; coverless cards retain metadata only.

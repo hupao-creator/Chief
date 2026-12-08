@@ -22,7 +22,7 @@ if not options.skip_build:
                    cwd=repo, check=True)
 replay = NativeReplay(repo, "SuperThreadProductionDemo", "com.chief.super-thread-production-demo")
 try:
-    replay.compile([source / name for name in ["Collection.swift", "ReportFixture.swift", "ProductionProjection.swift", "main.swift"]],
+    replay.compile([source / name for name in ["Collection.swift", "ReportSample.swift", "ReportFixture.swift", "ProductionProjection.swift", "main.swift"]],
                    extra_args=["-disable-sandbox"])
     application = replay.retain_application("carousel")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(application)], check=True)

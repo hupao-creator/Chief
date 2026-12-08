@@ -45,9 +45,11 @@ Source: [layout](../app/macos/Sources/Host/Overview/NativeOverviewLayout.swift),
 
 ## Cover dimensions and ownership
 
-The passive cover's logical viewport is 360×308 CSS pixels. Native height is
-width × 308/360: 273.8pt at 320pt width, followed by a 4pt gap and 130.2pt metadata
-region. One outer 1×2 card owns open/archive actions. Individual cards, carousel
+The passive cover's logical viewport is 360×308 CSS pixels. Its artwork sits
+6pt inside the top and sides of the card's single glass surface. A 320×408pt
+card shows the cover at 308×263.5pt with 16pt top corners and square bottom
+corners, followed by a 4pt gap and 134.5pt of metadata. The 11pt update time
+uses opaque sRGB #4B4F51 in Light and #B4B8BA in Dark. One outer 1×2 card owns open/archive actions. Individual cards, carousel
 pages and member grid cards show up to three lines of the authored introduction.
 The metadata keeps 18pt top and side insets and gives the remaining height to
 the excerpt. Longer introductions truncate at the end of the third line.

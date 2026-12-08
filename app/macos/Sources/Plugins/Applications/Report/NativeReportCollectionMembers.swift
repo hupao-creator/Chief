@@ -63,7 +63,7 @@ struct NativeReportCollectionMembers: View {
                                 exiting: exiting, allowsActions: { !exiting && allowsActions(member.entry.ref) },
                                 openThread: { openThread(member.entry.ref) })
                         }
-                        .frame(height: member.entry.view.hasCover ? NativeReportCoverLayout.height(for: width) + 160 : 208)
+                        .frame(height: member.entry.view.hasCover ? NativeReportCoverLayout(cardWidth: width).sectionHeight + 160 : 208)
                         .allowsHitTesting(!exiting)
                         .accessibilityHidden(exiting)
                     }

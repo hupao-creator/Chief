@@ -7,9 +7,21 @@ import WebKit
 
 /// The authoring viewport is independent of the Overview grid and panel width.
 /// Keep existing fixed-pixel HTML and responsive HTML in the same coordinate space.
-enum NativeReportCoverLayout {
+struct NativeReportCoverLayout: ViewModifier {
     static let viewport = CGSize(width: 360, height: 308)
-    static func height(for width: CGFloat) -> CGFloat { width * viewport.height / viewport.width }
+    private static let inset: CGFloat = 6
+    let cardWidth: CGFloat
+
+    private var width: CGFloat { max(0, cardWidth - 2 * Self.inset) }
+    private var height: CGFloat { width * Self.viewport.height / Self.viewport.width }
+    var sectionHeight: CGFloat { Self.inset + height }
+
+    func body(content: Content) -> some View {
+        let radius = NativeGeometry.overviewCardRadius - Self.inset
+        content.frame(width: width, height: height)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius))
+            .padding([.horizontal, .top], Self.inset)
+    }
 }
 
 /// Scoped to one Report plugin registration, never shared across workspaces.

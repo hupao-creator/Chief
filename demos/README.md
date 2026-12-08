@@ -23,6 +23,7 @@
 | [settings-navigation](settings-navigation/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
 | [settings-tabs](settings-tabs/README.md) | 独立交互/材质方案 fixture；生产行为见所属模块 |
 | [super-thread-carousel](super-thread-carousel/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
+| [super-thread-cover-rim](super-thread-cover-rim/README.md) | 在原尺寸带封面卡片上并排比较深浅 Clear 的连续外沿与时间文字对比度 |
 | [tag-filter-morph](tag-filter-morph/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
 | [tag-glass-morph](tag-glass-morph/README.md) | 独立交互/材质方案 fixture；生产行为见所属模块 |
 | [tag-space-haptics](tag-space-haptics/README.md) | 在隔离的 Overview 窗口手动体验触觉反馈；无窗口回放核对生产路由的选中项和请求次数 |
