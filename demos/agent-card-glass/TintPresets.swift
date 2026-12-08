@@ -7,17 +7,16 @@ struct TintPreset: Identifiable {
     let rgb: UInt32
     let percent: Int
     let scheme: ColorScheme
-    var preferred = false
 
     var id: String { name }
     var hex: String { String(format: "#%06X", rgb) }
     var strength: Double { Double(percent) / 100 }
     var color: Color { NativePalette.color(rgb).swiftUI }
 
-    static let pureBlack = Self(name: "纯黑", source: "产品默认", rgb: 0x000000,
-                                 percent: 35, scheme: .dark, preferred: true)
-    static let warmWhite = Self(name: "暖灰白", source: "产品默认", rgb: 0xDEDBD5,
-                                percent: 28, scheme: .light, preferred: true)
+    static let pureBlack = Self(name: "纯黑", source: "Clear 对照", rgb: 0x000000,
+                                 percent: 35, scheme: .dark)
+    static let warmWhite = Self(name: "暖灰白", source: "Clear 对照", rgb: 0xDEDBD5,
+                                percent: 28, scheme: .light)
     static let all: [Self] = [
         pureBlack,
         .init(name: "暗紫色", source: "iPhone 14 Pro", rgb: 0x4C4058, percent: 35, scheme: .dark),

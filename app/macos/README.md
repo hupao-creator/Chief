@@ -137,7 +137,7 @@ The explicit `--benchmark-scenario overview` launch requires an isolated
 `--data-dir` and automation socket, completes onboarding before workspace creation
 and disables scene restoration. `--benchmark-agent-emoji-badge flat|liquid-glass`
 is accepted only in that scenario. It selects the 44pt Agent emoji backdrop.
-Workspace and Demo use theme-tinted Clear Liquid Glass for Agent and
+Workspace and Demo use untinted Regular Liquid Glass for Agent and
 Super Thread cards. The Agent emoji uses a separate Clear glass backdrop. The benchmark uses the same card surface for both badge modes. Its public
 `benchmark-scenario.json` receipt records PID, material and accessibility settings.
 The [external comparison runner](../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)

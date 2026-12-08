@@ -32,7 +32,6 @@ public enum NativePalette {
         danger: pair(0xb44841, 0xe69a92), warning: pair(0x986b32, 0xd4ac76),
         success: pair(0x47785b, 0x8aba9b))
 
-    public static let overviewCardGlassTint = Color("overview-card-glass-tint", bundle: paletteBundle)
     public static let overviewAccentText = pair(0x775a2e, 0xe6ce9d)
     static let overviewWorkStatusMark = pair(0x19725f, 0x78cdb3)
     static let overviewWorkStatusFill = pair(0xe3f0eb, 0x283e35)

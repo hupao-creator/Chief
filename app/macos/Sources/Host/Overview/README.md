@@ -40,11 +40,10 @@ normalizes its distinct labels once. The
 [CPU benchmark and scenario matrix](../../../../../tools/verification/overview-performance/README.md)
 distinguishes model work from GUI and GPU work.
 
-Agent and Super Threads in the workspace and Demo share one Clear Liquid Glass
+Agent and Super Threads in the workspace and Demo share one untinted Regular Liquid Glass
 backdrop per card with 22pt corners. It spans Agent extension cells and both
-the cover and metadata of a Super Thread. The
-interface theme selects warm gray-white (sRGB `#DEDBD5`, 28% tint opacity) in Light
-and black (sRGB `#000000`, 35% tint opacity) in Dark.
+the cover and metadata of a Super Thread. Neither Light nor Dark appearance adds
+a card tint or a color fill over the native glass.
 The surface has no separate outline.
 Already mounted Agent and Super Thread cards, their badges, covers and extension
 content follow an interface-theme change without a layout revision, reopening a

@@ -27,7 +27,7 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-    func overviewCardSurface(glass: Glass = .clear, tint: Color? = NativePalette.overviewCardGlassTint,
+    func overviewCardSurface(glass: Glass = .regular, tint: Color? = nil,
                              cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background {
@@ -39,7 +39,7 @@ public extension View {
             }
     }
 
-    func overviewAgentCardSurface(glass: Glass = .clear, tint: Color? = NativePalette.overviewCardGlassTint,
+    func overviewAgentCardSurface(glass: Glass = .regular, tint: Color? = nil,
                                  cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
         modifier(OverviewAgentBadgeMaterial())
             .overviewCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius)
@@ -73,7 +73,11 @@ private struct NativeCardGlass<S: Shape>: ViewModifier {
         if reduceTransparency {
             content.background(opaque, in: shape)
         } else {
-            content.glassEffect(glass.tint(tint).interactive(interactive), in: shape)
+            if let tint {
+                content.glassEffect(glass.tint(tint).interactive(interactive), in: shape)
+            } else {
+                content.glassEffect(glass.interactive(interactive), in: shape)
+            }
         }
     }
 }

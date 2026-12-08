@@ -11,7 +11,7 @@ private struct RimPreview: View {
     var body: some View {
         let size = NativeGeometry.overviewCard
         VStack(alignment: .leading, spacing: 14) {
-            Text(dark ? "深色 · 纯黑 35% Clear" : "浅色 · 暖灰白 28% Clear")
+            Text(dark ? "深色 · 无染色 Regular" : "浅色 · 无染色 Regular")
                 .font(NativeTypography.inter(size: 12, weight: 560))
                 .foregroundStyle(.secondary)
             NativeReportCard(props: fixture.props, openThread: {})

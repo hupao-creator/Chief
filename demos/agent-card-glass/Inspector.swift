@@ -6,7 +6,7 @@ private enum Backdrop: String, CaseIterable { case slate = "石墨", spectrum = 
 private enum Appearance: String, CaseIterable { case system = "系统", light = "浅色", dark = "深色" }
 
 private struct Settings: Equatable {
-    var kind = GlassKind.clear
+    var kind = GlassKind.regular
     var customColor: Color?
     var customIntensity: Double?
     var radius = Double(NativeGeometry.overviewCardRadius)
@@ -15,8 +15,8 @@ private struct Settings: Equatable {
 
     mutating func apply(_ preset: TintPreset) {
         kind = .clear
-        customColor = preset.preferred ? nil : preset.color
-        customIntensity = preset.preferred ? nil : preset.strength
+        customColor = preset.color
+        customIntensity = preset.strength
         appearance = preset.scheme == .dark ? .dark : .light
     }
 }
@@ -113,7 +113,7 @@ struct GlassInspector: View {
 
     private var defaultPreset: TintPreset { scheme == .dark ? .pureBlack : .warmWhite }
     private var currentSwatch: Color { settings.customColor ?? defaultPreset.color }
-    private var intensity: Double { settings.customIntensity ?? defaultPreset.strength }
+    private var intensity: Double { settings.customIntensity ?? 0 }
 
     private func matches(_ preset: TintPreset) -> Bool {
         settings.kind == .clear && currentSwatch == preset.color && scheme == preset.scheme &&
@@ -133,17 +133,14 @@ struct GlassInspector: View {
                             .overlay { Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5) }
                             .frame(width: 10, height: 10)
                         Text(preset.name)
-                        if preset.preferred {
-                            Image(systemName: "star.fill").font(.system(size: 8))
-                        }
                     }.frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .tint(selected ? .accentColor : nil)
                 .accessibilityLabel("\(scheme == .dark ? "深色" : "浅色") · \(preset.name)")
-                .accessibilityValue("\(preset.hex)，\(preset.percent)%\(preset.preferred ? "，首选" : "")")
+                .accessibilityValue("\(preset.hex)，\(preset.percent)%")
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .help("\(preset.source) · \(preset.name) · \(preset.hex) · \(preset.percent)%\(preset.preferred ? " · 首选" : "")")
+                .help("\(preset.source) · \(preset.name) · \(preset.hex) · \(preset.percent)%")
             }
         }
     }

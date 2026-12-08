@@ -25,6 +25,7 @@ its own exact-execution heading and mounted-turn author preference. Pending
 history content retains its normal loading state without borrowing another
 execution's author. See the [reading contract](../../../../../design/reading.md).
 
+`overviewCardSurface` supplies untinted native Regular glass for Agent and Super Thread bodies in both appearances, with an opaque palette fill under Reduce Transparency.
 `nativeRegularCardGlass` supplies native regular glass with an opaque palette fill under Reduce Transparency.
 The [Agent card material demo](../../../../../demos/agent-card-glass/README.md) varies the
 whole-card glass, tint and corner radius on the production Harness renderer. Super Thread
