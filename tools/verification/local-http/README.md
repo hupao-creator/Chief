@@ -14,7 +14,8 @@ python3 -B tools/verification/local-http/opencode-discovery.py \
   --expect-observation-watchers off --expiry
 ```
 
-Each working directory supplies a distinguishable native catalog. The replay
+Each working directory supplies a distinguishable native catalog whose model
+name includes the directory that OpenCode read from `{env:PWD}`. The replay
 reads them cold and warm, edits one directory, requests an explicit refresh
 and optionally waits for the production five-minute cache to expire. It groups
 native server and watcher events by run ID. An ordinary execution provides the
