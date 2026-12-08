@@ -34,7 +34,8 @@ func BuildRuntime(ctx context.Context, repo string) error {
 	}
 	// Go can reuse unchanged link output only while its stable destination exists.
 	// Keep that compiler-owned file separate from the atomically published runtime.
-	if err = runVisible(ctx, repo, goExecutable(), "build", "-trimpath", "-o", intermediate, "./cmd/chief-runtime"); err != nil {
+	if err = runVisible(ctx, repo, goExecutable(), "build", "-trimpath", "-ldflags",
+		"-X github.com/hupao-creator/Chief/internal/platform/diagnostics.standaloneWALBuild=development", "-o", intermediate, "./cmd/chief-runtime"); err != nil {
 		return err
 	}
 	// Publish only a fully linked binary so parallel development launches never see a partial executable.

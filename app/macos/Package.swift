@@ -22,6 +22,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "ChiefVoice", dependencies: ["ChiefCore", .product(name: "LiveKitWebRTC", package: "webrtc-xcframework")], path: "Sources/Voice", exclude: ["README.md"]),
+        .target(name: "ChiefLayoutDiagnostics", path: "Sources/LayoutDiagnostics"),
         .target(name: "ChiefCore", path: "Sources/Core", exclude: ["README.md"]),
         .target(name: "ChiefPluginAPI", dependencies: ["ChiefCore"], path: "Sources/Shared/PluginAPI", exclude: ["README.md"]),
         .target(name: "ChiefPluginUI", dependencies: [
@@ -44,7 +45,7 @@ let package = Package(
             "WindowNavigation/README.md", "Interaction/README.md", "Git/README.md"
         ]),
         .target(name: "ChiefComposition", dependencies: ["ChiefCore", "ChiefUI", "ChiefPluginAPI", "ChiefPluginUI", "ChiefHarnessCodex", "ChiefHarnessPi", "ChiefHarnessClaude", "ChiefHarnessOpenCode", "ChiefHarnessAgy", "ChiefApplications", "ChiefSidecardConversation", "ChiefSidecardBrowser"], path: "Sources/Composition"),
-        .executableTarget(name: "Chief", dependencies: ["ChiefComposition", "ChiefCore", "ChiefUI", "ChiefPluginUI"], path: "Sources/App",
+        .executableTarget(name: "Chief", dependencies: ["ChiefLayoutDiagnostics", "ChiefComposition", "ChiefCore", "ChiefUI", "ChiefPluginUI"], path: "Sources/App",
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .executableTarget(name: "ChiefProbe", dependencies: ["ChiefCore"], path: "Sources/Tools/Probe"),
         .testTarget(name: "ChiefProperties", dependencies: ["ChiefComposition", "ChiefUI", "ChiefCore", "ChiefPluginAPI", "ChiefPluginUI", "ChiefApplications"], path: "Tests/Properties"),

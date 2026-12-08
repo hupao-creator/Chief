@@ -158,6 +158,9 @@ func (h *Host) execute(ctx context.Context, request plugin.OperationRequest, own
 		receiptKey = "application-command-receipt:" + source + ":" + stableID(commandID, request.RequestID)
 	}
 	var result json.RawMessage
+	if diagnostics.WALEnabled() {
+		ctx = store.WithWALSource(ctx, "application."+definition.ID)
+	}
 	_, err = h.config.Store.Update(ctx, func(tx *store.Tx) error {
 		if settingsID != "" {
 			var settings model.Settings
