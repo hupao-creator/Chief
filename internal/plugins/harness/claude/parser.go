@@ -55,11 +55,13 @@ type frameParser struct {
 	reasoningBlocks map[string]*reasoningSpan
 	textBoundaries  map[string]bool
 
-	usage         map[string]map[string]any
-	costs         map[string]float64
-	taskMutations map[string]*nativeTool
-	tasks         map[string]map[string]any
-	taskOrder     []string
+	usage          map[string]map[string]any
+	cost           float64
+	incompleteCost bool
+	reportedCost   bool
+	taskMutations  map[string]*nativeTool
+	tasks          map[string]map[string]any
+	taskOrder      []string
 }
 
 func newParser(permissionMode string) *frameParser {
@@ -67,11 +69,12 @@ func newParser(permissionMode string) *frameParser {
 		checkAutoMode: permissionMode == "auto",
 		messages:      map[string]streamMessage{}, tools: map[string]*nativeTool{}, known: map[string]bool{},
 		textBlocks: map[string]*timelinePosition{}, reasoningBlocks: map[string]*reasoningSpan{}, textBoundaries: map[string]bool{},
-		usage: map[string]map[string]any{}, costs: map[string]float64{},
+		usage:         map[string]map[string]any{},
 		taskMutations: map[string]*nativeTool{}, tasks: map[string]map[string]any{},
 	}
 }
-func (p *frameParser) apply(s *State, t *Turn, f map[string]any, canonical func(string) string) {
+func (p *frameParser) apply(s *State, t *Turn, event NativeEvent, canonical func(string) string) {
+	f := event.Frame
 	typ := str(f["type"])
 	if s.Runtime == nil {
 		s.Runtime = map[string]any{}
@@ -222,15 +225,20 @@ func (p *frameParser) apply(s *State, t *Turn, f map[string]any, canonical func(
 			}
 		}
 		delete(p.textBoundaries, boundary)
-		for model, v := range obj(f["modelUsage"]) {
-			usage := obj(v)
-			cost := number(usage["costUSD"])
-			if cost >= p.costs[model] {
-				if delta := cost - p.costs[model]; delta > 0 && p.onUsage != nil {
-					p.onUsage(nonempty(str(usage["canonicalModel"]), model), boundary+":model-cost:"+model, "summary", map[string]any{"costUsd": delta})
+		p.reportedCost = true
+		p.incompleteCost = p.incompleteCost || !event.CostComplete
+		for model, delta := range event.CostDeltas {
+			p.cost += delta
+			if delta > 0 && p.onUsage != nil {
+				row := obj(obj(f["modelUsage"])[model])
+				if native := obj(obj(f["model_usage_since_last_result"])[model]); native != nil {
+					row = native
 				}
-				p.costs[model] = cost
+				p.onUsage(nonempty(str(row["canonicalModel"]), model), boundary+":model-cost:"+model, "summary", map[string]any{"costUsd": delta})
 			}
+		}
+		for _, v := range obj(f["modelUsage"]) {
+			usage := obj(v)
 			if window := number(usage["contextWindow"]); window > 0 {
 				if t.Usage == nil {
 					t.Usage = map[string]any{}
@@ -642,8 +650,10 @@ func (p *frameParser) projectUsage(t *Turn) {
 			break
 		}
 	}
-	for _, cost := range p.costs {
-		result["costUsd"] = number(result["costUsd"]) + cost
+	if p.reportedCost && !p.incompleteCost {
+		result["costUsd"] = p.cost
+	} else {
+		delete(t.Usage, "costUsd")
 	}
 	if len(p.usage) > 0 {
 		result["contextTokens"] = p.contextTokens

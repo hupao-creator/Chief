@@ -182,7 +182,7 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		select {
 		case <-c.done:
 			h.peer = nil
-			if err = c.close(); err != nil {
+			if err = c.close(nil); err != nil {
 				return err
 			}
 			c = nil
@@ -206,7 +206,7 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		// A delayed cancellation write must never reach a successor prompt.
 		if retire || err != nil || !stopped || runCtx.Err() != nil {
 			h.peer = nil
-			err = errors.Join(err, c.close())
+			err = c.close(err)
 		}
 	}()
 	timer := time.AfterFunc(30*time.Second, func() { cancel(context.DeadlineExceeded) })
@@ -268,6 +268,9 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	}
 	h.mu.Unlock()
 	if err != nil {
+		if errors.Is(err, errACPClosed) && watch.failed() {
+			return fmt.Errorf("Antigravity recorded a provider error: %w", err)
+		}
 		return err
 	}
 	switch result.Reason {
@@ -364,7 +367,7 @@ func (h *handle) Close() error {
 		_ = c.call("session/close", object{"sessionId": id}, nil)
 		timeout.Stop()
 	}
-	return c.close()
+	return c.close(nil)
 }
 func (h *handle) Read(context.Context, string) (string, error) {
 	return "", errors.New("Antigravity does not provide independent history questions; open the saved thread to read its transcript")

@@ -74,6 +74,9 @@ reported by the destination RPC session.
   returns a cleanup error; concurrent and repeated Close calls share that result.
   Application callbacks are not part of this join, so a subscriber can safely
   call Session.Close from its own callback.
+- When the RPC child exits before settlement, the error includes the process
+  exit status and available filtered stderr. If the child closes stdout and
+  stays alive, the connection fails after a bounded wait.
 - A prompt response accepts input; only `agent_settled` completes its run.
   `agent_end` can precede queued work. A consumed input fails its submission;
   a consumed steering input leaves the admitted native run intact.
@@ -122,7 +125,11 @@ reported by the destination RPC session.
 - Native state, model selection, thinking validation,
   prompt construction, interaction mapping, tool admission, state projection,
   and settings validation execute in Go. Pi owns its account and model configuration.
-- Forks clone a frozen native JSONL snapshot into an independent session. Reads
+- Forks bind the temporary JSONL snapshot’s session header to the destination
+  working directory before Pi clones the active branch. The new session
+  uses that directory even when the source worktree has disappeared. Materialized
+  sessions resume their existing native file. Fork again from a terminal Thread
+  with a retained snapshot to create a session in its destination directory. Reads
   use a temporary native fork and verify a fail-closed tool guard before asking
   a question. Injected Threads cannot be used as read sources.
 
@@ -140,11 +147,13 @@ their cleanup before returning. Tool implementations must observe cancellation. 
 terminating the runtime.
 
 Session Close joins the native process and readers; application callbacks do
-not join their own dispatcher. No child-peer correctness replay is configured.
+not join their own dispatcher. The [Pi RPC replay](../../../../tools/e2e/pi-rpc/)
+checks a child exit before settlement and a live child closing stdout. The
+installed-Pi mode checks the editor catalog, the fork destination and active
+branch, the exclusive tool set on the model request, and a same-file reopen.
 
 `resources/read-guard.mjs` blocks all native tool calls during a history read. Its command registration lets Go verify the exact guard file loaded. Both
-resources are embedded by `go:embed`; neither requires Node or npm to build. The native loader and tool boundary have no installed-Pi replay configured
-in this source tree.
+resources are embedded by `go:embed`; neither requires Node or npm to build. The native read guard and tool invocation have separate verification boundaries.
 
 ## Preserved native limits
 
@@ -180,7 +189,9 @@ cached model catalog without starting a background network catalog refresh. Such
 a refresh can race this short-lived reader's exit and strand an auth-file lock,
 blocking the next reader beyond its startup deadline. Explicit discovery refresh
 rereads local native state; remote catalog updates remain owned by Pi. Execution
-processes keep their normal startup behavior.
+processes keep their normal startup behavior. A saved selection that Pi rejects
+can still be repaired in the editor. The editor reads the catalog without the
+rejected selection. Execution continues to require the exact saved provider and model.
 
 A full reader upgrades an in-flight state request before catalog acquisition; a
 reader arriving after that decision retries after the state-only process drains.

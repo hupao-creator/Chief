@@ -117,6 +117,12 @@ func captureLaunch(ctx context.Context, host plugin.HostContext, s Settings, cwd
 	if err != nil {
 		return Options{}, err
 	}
+	// OpenCode expands {env:PWD} in the workspace configuration. A captured
+	// login-shell environment can still point to the directory that ran Chief.
+	env["PWD"], err = filepath.Abs(cwd)
+	if err != nil {
+		return Options{}, err
+	}
 	executable := s.ExecutablePath
 	if host.ResolveExecutable != nil {
 		path, resolveErr := host.ResolveExecutable(ctx, "opencode", cwd, executable)

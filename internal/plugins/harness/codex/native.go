@@ -202,6 +202,7 @@ func (n *NativeSession) prepare(ctx context.Context, o NativeOptions) (string, e
 	} else if o.SessionID != "" {
 		method = "thread/resume"
 		base["threadId"] = o.SessionID
+		base["excludeTurns"] = true
 	} else {
 		base["experimentalRawEvents"] = true
 		base["ephemeral"] = o.Settings["ephemeral"] == true

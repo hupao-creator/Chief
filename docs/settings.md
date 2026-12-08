@@ -50,7 +50,7 @@ Use **Auto-Categorization** to set up Tag Agent and **Super Thread** to set up S
 
 The next batch of work for each folder uses the agent you saved. Tag Agent sees the folder’s current titles and tags. Super Thread Agent can pick up recent completed work it already received for that folder, even if it has yet to write a report about it. Inbox has its own tags and report sources.
 
-Both roles use automatic approval where their agent supports it. Pi Agent uses its native permission behavior.
+Both roles use automatic approval where their agent supports it. Pi Agent uses its native permission behavior. If Pi no longer offers the provider or model you saved, choose an available provider, model and thinking level, then close Settings to save your replacement.
 
 Choose **OpenCode** to see its providers, models and variants. If **Loading Agent configuration…** appears, wait for the options to open, then make your selections. If your saved model is marked **Unavailable in catalog**, check the provider in OpenCode or choose another listed model.
 

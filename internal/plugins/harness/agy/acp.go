@@ -95,15 +95,21 @@ func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, e
 	return c, nil
 }
 func (c *client) abort() { _ = c.cmd.Process.Kill(); c.out.Close(); c.in.Close() }
-func (c *client) close() error {
+func (c *client) close(cause error) error {
 	c.in.Close()
 	c.out.Close()
 	// EOF lets agy flush its native history before the next process resumes it.
 	timer := time.AfterFunc(2*time.Second, func() { _ = c.cmd.Process.Kill() })
-	_ = c.cmd.Wait()
+	waitErr := c.cmd.Wait()
 	timer.Stop()
 	<-c.done
-	return processgroup.DrainAfterExit(c.cmd.Process.Pid)
+	// Do not attach exit codes from intentional shutdown to successful calls
+	// or the next turn. A lost ACP response may have only process-level evidence.
+	var exit *exec.ExitError
+	if (errors.Is(cause, errACPClosed) || errors.Is(cause, syscall.EPIPE)) && errors.As(waitErr, &exit) && exit.ExitCode() > 0 {
+		cause = fmt.Errorf("%w (agy exit status %d)", cause, exit.ExitCode())
+	}
+	return errors.Join(cause, processgroup.DrainAfterExit(c.cmd.Process.Pid))
 }
 func (c *client) write(msg object) error {
 	c.writeMu.Lock()
@@ -115,6 +121,8 @@ func (c *client) write(msg object) error {
 	msg["jsonrpc"] = "2.0"
 	return json.NewEncoder(c.in).Encode(msg)
 }
+
+var errACPClosed = errors.New("Antigravity closed its ACP connection")
 
 type request struct {
 	id      string
@@ -150,7 +158,7 @@ func (c *client) response(r *request, result any) error {
 		select {
 		case f = <-r.result:
 		default:
-			return c.readErr
+			return fmt.Errorf("%s: %w", r.method, c.readErr)
 		}
 	}
 	if f.Error != nil {
@@ -196,7 +204,7 @@ func (c *client) read() {
 	}
 	c.readErr = c.scanner.Err()
 	if c.readErr == nil {
-		c.readErr = errors.New("Antigravity closed its ACP connection")
+		c.readErr = errACPClosed
 	}
 }
 func (c *client) unsupported(f frame) error {
