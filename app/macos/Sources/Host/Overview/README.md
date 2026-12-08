@@ -105,8 +105,9 @@ structural changes retain the full selected-layout transaction. Array-based
 fixture hosts feed the same store and layout state machine.
 
 Each card retains separate Equatable shell and semantic boundaries outside its
-spatial frame. The shell keeps a neutral palette surface;
-the semantic wrapper observes the current card projection. Geometry, motion,
+spatial frame. The shell mounts a decorative carrier only for cards that need
+the Canvas's neutral palette surface. The semantic wrapper observes the current
+card projection. Geometry, motion,
 visibility, viewport, locale, decorative policy, activation and explicit
 renderer/state identities still invalidate the appropriate wrappers. Completion
 changes reach the badge through the Harness projection.
