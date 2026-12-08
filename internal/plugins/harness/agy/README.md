@@ -22,6 +22,36 @@ After resolving the executable and its environment, the adapter allows five seco
 
 One ordinary input owns one Chief execution. The adapter saves the prompt and execution ID before acknowledging admission, then runs the native process group in the Thread's effective working directory. It requests the native default permission mode, sends an empty MCP server list and advertises no client filesystem or terminal services. Text, file references, mentions and skills are sent as text. The first input creates an ACP session. A later turn uses the live native session or reopens the saved ID with advertised `session/resume` or `session/load`. Load-time history stays outside the new prompt's event window. An unfinished local turn with no surviving peer settles as interrupted when its handle reopens. [Transport](acp.go) · [Thread lifecycle](thread.go)
 
+An ACP process can try to recover another process’s active conversation when
+it starts in the same native profile. Within one adapter, a new task peer,
+installation check or catalog probe therefore waits for active prompts to
+finish before starting a process. A task peer holds exclusive access through
+initialization and session creation or resume, then keeps shared access for
+its prompt. An installation or catalog probe holds exclusive access until its
+process group drains. Prompts on already initialized peers can run together.
+Waiters enter in order, so later warm prompts cannot indefinitely delay a
+waiting startup. Stop cancels a waiting task, and cancelling a discovery
+request removes it from the queue. A failed or interrupted peer drains its
+process group before releasing its reservation.
+
+After an ACP result, the CLI can still mark a conversation as recoverable
+while background work finishes or the native index updates. Before starting
+another process, the adapter reads the status and `not_fully_idle` flag from
+`conversation_summaries.db` for its own live prompt sessions. A running or
+partially idle row delays the startup. Warm prompts can still run while the
+adapter waits for that row to clear. If the index stops reporting a previously
+observed busy session, the adapter retains that observation. After 30 seconds
+without confirmation the waiting request fails and can be retried. Sessions
+without those index fields use the ACP prompt boundary. A drained peer leaves
+recovery to the native CLI. The reservations cover ACP peers launched by this
+adapter instance.
+
+The [startup recovery property](startup_property_test.go) creates a real SQLite
+index beside a scripted ACP peer. It varies foreground and background activity,
+row disappearance and an older schema, then counts process launches before and
+after the native idle write. This exercises cancellation and native index
+transitions that a single installed CLI cannot schedule on demand.
+
 The session direction, request ID, session ID and active execution bind each update or permission reply. Assistant and reasoning chunks retain order. Tool updates merge by native call ID. A supported native permission exposes its own presented actions and warnings. Only a pending option for the matching execution can answer it. Other client requests receive cancellation or a method error. Stop sends `session/cancel` to this process and retires an unresponsive peer after one second. Session preparation is bounded at 30 seconds and prompt inactivity at 15 minutes. A pending user permission suspends the inactivity deadline. A completed or failed tool call cancels outstanding permission requests for that call ID. Other calls keep their requests and the prompt keeps its own outcome. After the ACP leader exits, the reader has 250 ms to drain final frames even if a descendant inherits stdout. A prompt without a final reply fails and clears its permissions. Stop waits for the terminal write and reports a rejected commit. The handle retries that terminal write on the next Stop, Close or Send. An unconfirmed process-group drain retains the peer and blocks replacement. [Events and permissions](events.go)
 
 Stop takes ownership of the outstanding permission replies, writes a `cancelled` outcome for each, then sends `session/cancel`. A user answer or terminal tool update that already consumed a request keeps its wire outcome. Concurrent Stop callers join the same execution. A permission arriving while Stop is in progress receives an immediate cancelled reply. A failed write for an outstanding permission surfaces to Stop after cleanup. [ACP cancellation](https://agentclientprotocol.com/protocol/v1/prompt-turn#cancellation) · [Wire replay](../../../../tools/verification/pbt/README.md#adapter-protocol-regressions)

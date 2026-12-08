@@ -18,7 +18,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hupao-creator/Chief/internal/core/plugin"
 	"github.com/hupao-creator/Chief/internal/platform/processgroup"
 )
 
@@ -51,15 +50,30 @@ type client struct {
 	path      string
 	geminiDir string
 	canClose  bool
+	closeOnce sync.Once
+	closeErr  error
 }
 
-func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, error) {
-	path, err := host.ResolveExecutable(ctx, "agy", cwd, "")
+// On success the caller holds exclusive access through native initialization.
+func (a *Adapter) startPeer(ctx context.Context, cwd string) (c *client, err error) {
+	if err = a.reserveStartup(ctx); err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			a.peers.Release(coldStartWeight)
+		}
+	}()
+
+	path, err := a.host.ResolveExecutable(ctx, "agy", cwd, "")
 	if err != nil {
 		return nil, err
 	}
-	env, err := host.Environment(ctx)
+	env, err := a.host.Environment(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	cmd := exec.Command(path, "acp", "--stdio")
@@ -93,8 +107,11 @@ func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, e
 	dir := filepath.Join(env["HOME"], ".gemini")
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
+	} else if home, err := filepath.EvalSymlinks(env["HOME"]); err == nil {
+		// On first use the CLI can create .gemini after its process starts.
+		dir = filepath.Join(home, ".gemini")
 	}
-	c := &client{geminiDir: dir, cmd: cmd, in: in, out: out, scanner: scanner, path: path, done: make(chan struct{}), exited: make(chan struct{})}
+	c = &client{geminiDir: dir, cmd: cmd, in: in, out: out, scanner: scanner, path: path, done: make(chan struct{}), exited: make(chan struct{})}
 	go c.read()
 	go func() {
 		_ = cmd.Wait()
@@ -109,14 +126,17 @@ func start(ctx context.Context, host plugin.HostContext, cwd string) (*client, e
 }
 func (c *client) abort() { _ = c.cmd.Process.Kill(); c.out.Close(); c.in.Close() }
 func (c *client) close() error {
-	c.in.Close()
-	c.out.Close()
-	// EOF lets agy flush its native history before the next process resumes it.
-	timer := time.AfterFunc(2*time.Second, func() { _ = c.cmd.Process.Kill() })
-	<-c.exited
-	timer.Stop()
-	<-c.done
-	return processgroup.DrainAfterExit(c.cmd.Process.Pid)
+	c.closeOnce.Do(func() {
+		c.in.Close()
+		c.out.Close()
+		// EOF lets agy flush its native history before the next process resumes it.
+		timer := time.AfterFunc(2*time.Second, func() { _ = c.cmd.Process.Kill() })
+		<-c.exited
+		timer.Stop()
+		<-c.done
+		c.closeErr = processgroup.DrainAfterExit(c.cmd.Process.Pid)
+	})
+	return c.closeErr
 }
 
 // Called after close joins the process waiter. A missing ACP response can

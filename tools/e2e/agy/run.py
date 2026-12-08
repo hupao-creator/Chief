@@ -18,6 +18,7 @@ from gate.runner import lease
 from provider import Provider, declared_tools, find_tool
 from reading.public import content
 from gemini import Gemini
+from concurrent_probe import ConcurrentProbe, concurrent_probe
 from roles import check_role_admission, seed_legacy_roles, check_repaired_roles
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lease import DesktopLease
@@ -243,8 +244,8 @@ def check_reader(ui, thread_id, execution_id, capture):
     print("macOS opened the saved Antigravity card from Overview and mounted its completed execution", flush=True)
 
 
-def replay(binary, root, stack, desktop, capture, managed, exit_diagnostics):
-    gateway = stack.enter_context(Gemini())
+def replay(binary, root, stack, desktop, capture, managed, exit_diagnostics, probe):
+    gateway = stack.enter_context(ConcurrentProbe() if probe else Gemini())
     server = threading.Thread(target=gateway.serve_forever, daemon=True)
     server.start()
     stack.callback(server.join)
@@ -283,11 +284,19 @@ supports_websockets = false
         executable.write_text(f"#!{sys.executable}\n" + Path(__file__).with_name("exit_peer.py").read_text())
         executable.chmod(0o700)
         env.update(PATH=str(directory) + os.pathsep + env["PATH"], SHELL="/usr/bin/false")
+    if probe:
+        env["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
+        policy = root / "localhost.sb"
+        policy.write_text('(version 1)\n(allow default)\n(deny network-outbound)\n'
+                          '(allow network-outbound (remote ip "localhost:*") (remote unix-socket))\n')
     check_detection(binary, root, env)
     profile = root / "profile"
 
     def service(action):
-        subprocess.run([binary, action, "--data-dir", profile], cwd=root, env=env,
+        command = [binary, action, "--data-dir", profile]
+        if probe:
+            command = ["/usr/bin/sandbox-exec", "-f", policy, *command]
+        subprocess.run(command, cwd=root, env=env,
                        stdout=subprocess.DEVNULL, check=True, timeout=45)
     service("start")
     stack.callback(service, "stop")
@@ -356,6 +365,9 @@ supports_websockets = false
         subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "checkout", "-B", "pr423-replay-fix",
                         "origin/remove-reduce-motion"], cwd=workspace, check=True)
         (workspace / "pending-edit").write_text("keep this work")
+    if probe:
+        concurrent_probe(runtime, gateway, tid, workspace, home)
+        return
     gateway.stage = "recall"
     send("Return exactly RECALL: followed by one space and the token from my previous message. One line only.")
     _, second = wait_turn(runtime, first["executionId"])
@@ -445,7 +457,10 @@ if __name__ == "__main__":
     parser.add_argument("--capture", type=Path, nargs=2, metavar=("COLLECTOR", "DIRECTORY"),
                         help="save mounted desktop window PNGs with the native benchmark collector")
     parser.add_argument("--managed-worktree", action="store_true", help="replay branch attachment before follow-up and restart")
-    parser.add_argument("--exit-diagnostics", action="store_true", help="replay native process exit diagnostics with a scripted ACP peer")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--exit-diagnostics", action="store_true", help="replay native process exit diagnostics with a scripted ACP peer")
+    mode.add_argument("--concurrent-probe", action="store_true",
+                        help="exercise an overlapping model-catalog refresh during a native command")
     args = parser.parse_args()
     if args.capture and not args.desktop:
         parser.error("--capture requires --desktop")
@@ -460,4 +475,4 @@ if __name__ == "__main__":
     # Chief reserves chief-* under the system temp directory for Inbox work.
     # Model a user-selected project folder so its settled card is in Overview.
     with lease(), tempfile.TemporaryDirectory(prefix="agy-dispatch-") as tmp, contextlib.ExitStack() as stack:
-        replay(args.runtime.resolve(), Path(tmp), stack, args.desktop.resolve() if args.desktop else None, capture, args.managed_worktree, args.exit_diagnostics)
+        replay(args.runtime.resolve(), Path(tmp), stack, args.desktop.resolve() if args.desktop else None, capture, args.managed_worktree, args.exit_diagnostics, args.concurrent_probe)

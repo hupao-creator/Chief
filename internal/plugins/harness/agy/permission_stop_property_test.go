@@ -93,12 +93,12 @@ func TestAntigravityPermissionStopProperties(test *testing.T) {
 		if err = os.WriteFile(filepath.Join(dir, "frames.json"), raw, 0600); err != nil {
 			t.Fatal(err)
 		}
-		adapter := Adapter{host: plugin.HostContext{
+		adapter := New(plugin.HostContext{
 			ResolveExecutable: func(context.Context, string, string, string) (string, error) { return peer, nil },
 			Environment: func(context.Context) (map[string]string, error) {
 				return map[string]string{"HOME": dir, "PATH": os.Getenv("PATH")}, nil
 			},
-		}}
+		})
 		ctx, cancel := context.WithTimeout(test.Context(), 10*time.Second)
 		defer cancel()
 		h, err := adapter.Open(ctx, plugin.OpenContext{SessionState: store, ReadThread: func() model.SessionRecord { return model.SessionRecord{Cwd: dir, Settings: json.RawMessage("{}")} }})

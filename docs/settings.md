@@ -24,7 +24,7 @@ You can change a ready agent’s settings while Chief checks the others. Close S
 
 If Chief says no agents are available, install and sign in to a supported agent on your Mac, then return to the **Chief Agent** tab and click **Retry**. [Supported agents](getting-started.md#connect-an-agent)
 
-Antigravity takes ordinary tasks. To enable it, select its multicolor A in the bottom row and look for a dashed line from Chief. Antigravity uses the account you already use in `agy`. If you need to sign in, open `agy` in Terminal. Close Settings to save, then ask Chief to assign Antigravity a task in your chosen project folder. Open the folder in Overview and click the task card to read the reply.
+Antigravity takes ordinary tasks. To enable it, select its multicolor A in the bottom row and look for a dashed line from Chief. Antigravity uses the account you already use in `agy`. Its installation and model checks can wait for an active Antigravity run to finish. If you need to sign in, open `agy` in Terminal. Close Settings to save, then ask Chief to assign Antigravity a task in your chosen project folder. Open the folder in Overview and click the task card to read the reply.
 
 Chief chooses from the agents you enable and the models available when it assigns work. To give recurring tasks a particular agent and model, add a role under **Task Orchestration**.
 

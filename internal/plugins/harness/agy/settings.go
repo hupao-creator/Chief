@@ -4,22 +4,33 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 	"github.com/hupao-creator/Chief/internal/core/plugin"
+	"golang.org/x/sync/semaphore"
 )
 
 type Adapter struct {
 	plugin.ExplicitThreadModel
-	host plugin.HostContext
+	host         plugin.HostContext
+	peers        *semaphore.Weighted
+	promptOwners sync.Map // *client -> *nativePrompt; cold starts inspect only this adapter's live sessions
 }
 
 var _ plugin.Harness = (*Adapter)(nil)
 
-func New(host plugin.HostContext) *Adapter { return &Adapter{host: host} }
+// A fresh ACP process scans the native profile for interrupted conversations.
+// Its startup must not overlap prompts on other peers using that profile.
+const coldStartWeight = math.MaxInt64
+
+func New(host plugin.HostContext) *Adapter {
+	return &Adapter{host: host, peers: semaphore.NewWeighted(coldStartWeight)}
+}
 func (*Adapter) Descriptor() plugin.HarnessDescriptor {
 	return plugin.HarnessDescriptor{ID: "agy", DisplayName: "Antigravity", Roles: []string{plugin.AgentThreadRole}, ThreadCapabilities: plugin.ThreadCapabilities{SendContext: true, ToolModes: []string{}}}
 }
@@ -139,10 +150,11 @@ func (a *Adapter) PromptSettings(harness, thread json.RawMessage) (json.RawMessa
 // Each discovery owns a short-lived peer. Installation needs only initialize,
 // so a signed-out user can still select the target before signing in through agy.
 func (a *Adapter) probe(ctx context.Context, cwd string, inspect func(*client, initialization) error) (err error) {
-	c, err := start(ctx, a.host, cwd)
+	c, err := a.startPeer(ctx, cwd)
 	if err != nil {
 		return err
 	}
+	defer a.peers.Release(coldStartWeight)
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	stop := context.AfterFunc(ctx, c.abort)
