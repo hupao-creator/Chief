@@ -4,6 +4,8 @@
 
 Click a task card in Overview to read its conversation. If the reader takes a moment to open, Chief’s skillet appears in the reading panel until the conversation is ready. Each reply appears when the agent finishes that message, even if the run continues. When the run ends, the latest finished answer stays on the page. If the run also reports an error, you can read the error alongside the answer. Reopening the conversation brings back the same result. [Overview](overview.md)
 
+If Pi or Antigravity stops before it finishes, open the failed run to read the error. When the agent reports an exit status, you can include that number when reporting the problem.
+
 During a live run, the reader keeps new replies in view while you're at the bottom. Scroll up to read earlier messages at your own pace. Scroll back to the bottom or click **Jump to latest** when it appears to follow new replies again.
 
 In a table, the shaded row across the top labels the columns. Scroll down the conversation to read more rows. Scroll sideways over a wide table to see the columns beyond the edge of the page.
@@ -70,7 +72,7 @@ Pause over a line to preview the run. Once the preview opens, move straight to a
 
 With a trackpad, you can also move one run at a time. Scroll to the top for the previous run or the bottom for the next. Lift your fingers, then make a brisk two-finger pull past the same edge to preview the run’s title. For a gentler pull, let the page rest at the edge for a quarter of a second before you start. The same vertical gesture works with the pointer over a table. The glass strip slides over the page and its progress ring fills as you pull. When the ring becomes a checkmark and **Release to open** appears, lift your fingers to read that run from its heading. To stay here, release early or drag back until the prompt disappears. If the whole run fits on screen, you can pull in either available direction from the reading area.
 
-If you send a message from an earlier run, Chief tries to start a separate conversation from that point. The original stays intact. Branching depends on whether the agent can recover the selected run's history.
+If you send a message from an earlier run, Chief tries to start a separate conversation from that point. The original stays intact. Branching depends on whether the agent can recover the selected run's history. In a new Pi branch, Pi works in the branch’s task folder and keeps the conversation through the run you chose. If an existing Pi branch still uses an old folder, branch again from a finished run whose history is available.
 
 ## Recover an interrupted send
 

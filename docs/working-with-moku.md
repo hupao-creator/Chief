@@ -32,6 +32,8 @@ To check your OpenCode account, ask Chief how much of your Go subscription is le
 
 After you switch accounts in OpenCode, Chief checks the new account on your next message. If the reading is still pending, ask again after the refresh finishes.
 
+When you ask about Claude Code usage, Chief counts the cost it can attribute to each new run, including follow-ups in a saved conversation. A run can have token counts without a dollar amount if Claude provides too little information to calculate its cost.
+
 To compare Codex usage across a reset, ask Chief how many tokens it recorded for each model in the current and previous periods. A late usage report can update the previous period’s total. The account’s remaining quota comes from Codex.
 
 ## Point Chief to the right files

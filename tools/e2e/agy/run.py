@@ -244,7 +244,7 @@ def check_reader(ui, thread_id, execution_id, capture):
     print("macOS opened the saved Antigravity card from Overview and mounted its completed execution", flush=True)
 
 
-def replay(binary, root, stack, desktop, capture, managed, probe=False):
+def replay(binary, root, stack, desktop, capture, managed, *, probe=False, exit_diagnostics=False):
     gateway = stack.enter_context(ConcurrentProbe() if probe else Gemini())
     server = threading.Thread(target=gateway.serve_forever, daemon=True)
     server.start()
@@ -282,6 +282,13 @@ supports_websockets = false
         policy = root / "localhost.sb"
         policy.write_text('(version 1)\n(allow default)\n(deny network-outbound)\n'
                           '(allow network-outbound (remote ip "localhost:*") (remote unix-socket))\n')
+    if exit_diagnostics:
+        directory = root / "exit-peer"
+        directory.mkdir()
+        executable = directory / "agy"
+        executable.write_text(f"#!{sys.executable}\n" + Path(__file__).with_name("exit_peer.py").read_text())
+        executable.chmod(0o700)
+        env.update(PATH=str(directory) + os.pathsep + env["PATH"], SHELL="/usr/bin/false")
     check_detection(binary, root, env)
     profile = root / "profile"
 
@@ -326,6 +333,20 @@ supports_websockets = false
           f"agy={version} model={peer.target_model} provider=loopback", flush=True)
     runtime.invoke("moku:submit", [{"input": message(f"BENCHMARK CREATE one Antigravity test task in {peer.project}.")}])
     thread, first = wait_turn(runtime, coordinator=peer)
+    if exit_diagnostics:
+        def check_exit(turn, provider_error):
+            detail = turn.get("error", "")
+            check(turn["status"] == "failed" and "exit status 2" in detail and
+                  ("provider error" in detail) == provider_error,
+                  f"unexpected exit diagnostic (new native error={provider_error}): {detail}")
+            check("private-fixture" not in detail, "raw Antigravity output appeared in the public error")
+            peer.wait_terminal(thread["id"], turn)
+        check_exit(first, True)
+        runtime.invoke("thread:follow-up", [{"threadId": thread["id"], "input": message("Exit with no new provider error.")}])
+        _, second = wait_turn(runtime, first["executionId"])
+        check_exit(second, False)
+        print("exit status and current-turn native error classification passed", flush=True)
+        return
     check(first["status"] == "completed" and first.get("summary", "").strip() == peer.marker,
           "first execution did not deliver the exact fixture reply")
     tid = thread["id"]
@@ -436,8 +457,10 @@ if __name__ == "__main__":
     parser.add_argument("--capture", type=Path, nargs=2, metavar=("COLLECTOR", "DIRECTORY"),
                         help="save mounted desktop window PNGs with the native benchmark collector")
     parser.add_argument("--managed-worktree", action="store_true", help="replay branch attachment before follow-up and restart")
-    parser.add_argument("--concurrent-probe", action="store_true",
+    parser.add_argument("--concurrent-probe", dest="scenarios", action="append_const", const="concurrent-probe",
                         help="exercise an overlapping model-catalog refresh during a native command")
+    parser.add_argument("--exit-diagnostics", dest="scenarios", action="append_const", const="exit-diagnostics",
+                        help="replay native process exit diagnostics with a scripted ACP peer")
     args = parser.parse_args()
     if args.capture and not args.desktop:
         parser.error("--capture requires --desktop")
@@ -451,5 +474,9 @@ if __name__ == "__main__":
 
     # Chief reserves chief-* under the system temp directory for Inbox work.
     # Model a user-selected project folder so its settled card is in Overview.
-    with lease(), tempfile.TemporaryDirectory(prefix="agy-dispatch-") as tmp, contextlib.ExitStack() as stack:
-        replay(args.runtime.resolve(), Path(tmp), stack, args.desktop.resolve() if args.desktop else None, capture, args.managed_worktree, args.concurrent_probe)
+    with lease():
+        for scenario in args.scenarios or [None]:
+            with tempfile.TemporaryDirectory(prefix="agy-dispatch-") as tmp, contextlib.ExitStack() as stack:
+                replay(args.runtime.resolve(), Path(tmp), stack, args.desktop.resolve() if args.desktop else None,
+                       capture, args.managed_worktree, probe=scenario == "concurrent-probe",
+                       exit_diagnostics=scenario == "exit-diagnostics")
