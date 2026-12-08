@@ -1,6 +1,6 @@
 # Use Chief Bar and switch tags
 
-Press **⌘K** to open **Overview**. Look for the pair of eyes at the bottom of the window. That’s Chief Bar. The clips show the Simplified Chinese interface.
+Press **⌘K** to open **Overview**. Look for the pair of eyes at the bottom center of the window. That’s Chief Bar. It stays centered as you switch tags and filters. The clips show the Simplified Chinese interface.
 
 [简体中文版](../GUIDE.zh-CN.md)
 

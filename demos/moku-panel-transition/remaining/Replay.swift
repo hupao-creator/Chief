@@ -128,6 +128,7 @@ extension NSView {
                 try FileManager.default.createDirectory(at: evidence, withIntermediateDirectories: true)
                 switch CommandLine.arguments.last {
                 case "--eyes": try await eyeVisit()
+                case "--identity-hold": try await identityHoldVisit()
                 case "--settings-reveal": try await settingsRevealVisit()
                 case "--settings-return": try await settingsRevealVisit(recordReturn: true)
                 case "--notice-exit": try await noticeExitVisit()

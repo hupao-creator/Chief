@@ -223,7 +223,10 @@ the right of the Harness logo after the logo clears the final text seat. Below
 and actions. The editor fades in during the last tenth of shell expansion.
 The retiring shell keeps its bottom center in the reading column. With no
 sidecard expanded, it folds and lifts on the workspace midline. The interpolated frame sizes the glass. The Dock retains the occupied column
-through the fold and turn even when a Super Thread withdraws its execution marker. The compact Dock returns horizontally at
+through the fold and turn even when a Super Thread withdraws its execution marker.
+When the eyes finish turning into view, the identity seat releases its column even if the composer changed during the turn.
+Once the reading page and its outgoing mark have both left, Overview positions the Dock in the full window.
+The compact Dock returns horizontally at
 the reading height and lifts at the workspace center. If the same Agent reader
 reopens during its fold, its input expands again under the selected execution.
 An already compact, stationary bar can start its return flip immediately. Resize preserves the native editor and the

@@ -12,6 +12,23 @@ current Debug product and mounts the production eye layers and Dock in isolated,
 non-key panels. Each visit records its PID, the foreground application and the
 collector and executable fingerprints.
 
+## Reading identity during a second hold
+
+```sh
+python3 demos/moku-panel-transition/remaining/run.py .build/identity-hold identity-hold
+```
+
+A nonactivating panel mounts the [production identity flip](../../../app/macos/Sources/Host/MokuScene/NativeMokuDockIdentity.swift).
+Its six-point edge stays on the display so WindowServer presents the turn.
+After the Harness mark starts turning to the eyes, the fixture issues a second
+hold and keeps it active. The incoming eyes must finish the turn and release the
+Harness seat while the hold is still active. A second visit reopens the Harness
+during the same turn and checks that the replacement composer receives admission
+with the seat occupied. `identity-hold.json` records the active animation,
+plane opacities, seat ownership and admission at these transitions.
+The [workspace return replay](../README.md#right-column-identity-return)
+measures the whole Bar’s travel back to the center.
+
 ## Notice exits
 
 Record the production Dock in a 720 × 360-point Overview window and analyze

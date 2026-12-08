@@ -203,7 +203,7 @@ Running), a finger swipe down from Development selects Running, a swipe up
 returns to Development, and another swipe up selects Shipping. The replay
 posts non-inverted events to the window and delivers inverted samples to its
 mounted scroll monitor. Each `rail-swipe` entry records finger direction,
-inversion, signed recognition delta, rail order and observed start and end IDs. It also records the signed vertical travel of
+inversion, signed recognition delta, rail order and observed start and end IDs. The mounted Chief Bar input button must stay within one point of the window midline. The replay also records the signed vertical travel of
 entering and retiring cards from their mounted canvas motion endpoints.
 The replay checks that further contact and momentum events keep the same selection, and
 swipes between a folder’s sole semantic tag and Running, and checks an empty rail. It also checks
