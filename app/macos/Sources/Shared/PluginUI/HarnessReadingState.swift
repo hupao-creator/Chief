@@ -63,6 +63,40 @@ public struct HarnessReadingRequest: Hashable {
     }
 }
 
+/// A scoped row consumes its own native payload and the public thread metadata.
+/// The separately delivered manifest can change while this exact row is decoding.
+private struct HarnessRowReadingRequest: Equatable {
+    private let key: JSONText
+    private let threadMetadata: [JSONText: JSONValue]
+    private let readingTarget: HarnessReadingTarget?
+    private let git: HarnessGitStatus?
+    private let raw: JSONValue
+    private let presence: ThreadExecutionPresence
+    private let hasLoader: Bool
+
+    init(key: JSONText, input: HarnessThreadInput, raw: JSONValue, presence: ThreadExecutionPresence, hasLoader: Bool) {
+        self.key = key
+        var metadata = input.thread.json.objectValue!
+        metadata.removeValue(forKey: "sessionState")
+        threadMetadata = metadata
+        readingTarget = input.readingTarget
+        git = input.git
+        self.raw = raw
+        self.presence = presence
+        self.hasLoader = hasLoader
+    }
+}
+
+public extension View {
+    func taskForHarnessRow(key: JSONText, input: HarnessThreadInput, raw: JSONValue,
+                           presence: ThreadExecutionPresence, hasLoader: Bool,
+                           action: @escaping @MainActor @Sendable () async -> Void) -> some View {
+        task(id: HarnessRowReadingRequest(key: key, input: input, raw: raw, presence: presence, hasLoader: hasLoader)) {
+            await action()
+        }
+    }
+}
+
 /// Deferred row metadata must advance with the state decoded from its envelope.
 @MainActor public struct HarnessReadingEnvironment {
     public let presence: ThreadExecutionPresence
