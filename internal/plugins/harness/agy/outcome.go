@@ -24,7 +24,7 @@ func watchTrajectory(dir, id string) *trajectory {
 		return nil
 	}
 	t := &trajectory{path: filepath.Join(dir, "antigravity-cli", "conversations", id+".db"), after: -1}
-	f, err := t.inspect()
+	f, err := inspectNativeDatabase(t.path)
 	if os.IsNotExist(err) {
 		return t
 	}
@@ -39,12 +39,12 @@ func watchTrajectory(dir, id string) *trajectory {
 	t.after = idx
 	return t
 }
-func (t *trajectory) inspect() (os.FileInfo, error) {
-	real, err := filepath.EvalSymlinks(t.path)
+func inspectNativeDatabase(path string) (os.FileInfo, error) {
+	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return nil, err
 	}
-	if real != t.path {
+	if real != path {
 		return nil, os.ErrPermission
 	}
 	f, err := os.Stat(real)
@@ -57,7 +57,7 @@ func (t *trajectory) inspect() (os.FileInfo, error) {
 	return f, nil
 }
 func (t *trajectory) last() (int64, int64, bool) {
-	f, err := t.inspect()
+	f, err := inspectNativeDatabase(t.path)
 	if err != nil || t.file != nil && !os.SameFile(t.file, f) {
 		return 0, 0, false
 	}

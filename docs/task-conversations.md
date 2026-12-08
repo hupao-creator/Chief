@@ -36,6 +36,8 @@ When an OpenCode form in the task conversation asks for an email address, enter 
 
 In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. A shell command that exits with an error appears as failed in the task’s work details. Antigravity can continue the task after a failed command. You can send another message in the same conversation when the run ends.
 
+If a new Antigravity task is waiting to start, check your other Antigravity conversations for a run in progress or an unanswered permission request. Chief waits for Antigravity to finish its active work before opening a new connection. If Antigravity still reports unfinished work after a command returns, let it finish and try again.
+
 To stop the current run, click **Stop this thread**. The button shares the **Send** position and appears when the run is active and the input box is empty. Keep any unsent draft you want before clearing the box. When the run stops, Chief receives a notification that you stopped it. You can send a new message to continue later. Closing the conversation or its **Execution** sidecard leaves the task running. [Watch a live run](sidecards.md#watch-a-run-in-progress)
 
 ## Send a follow-up or attachment
