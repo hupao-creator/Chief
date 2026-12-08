@@ -223,6 +223,9 @@ private struct ThreadCardArchiveActionKey: EnvironmentKey {
 private struct ThreadCardArchivePendingKey: EnvironmentKey {
     static let defaultValue = false
 }
+public extension FocusedValues {
+    @Entry var threadCardArchiveFocused: Bool?
+}
 public extension EnvironmentValues {
     /// Host-owned archive capability, supplied only for a manually stopped Thread.
     var threadCardArchiveAction: (@MainActor () -> Void)? {
@@ -259,7 +262,9 @@ struct ThreadCardArchiveBadge<Content: View>: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .focusable()
             .focused($focused)
+            .focusedValue(\.threadCardArchiveFocused, true)
             .disabled(pending)
             .onKeyPress(.return) {
                 if !pending { archive() }

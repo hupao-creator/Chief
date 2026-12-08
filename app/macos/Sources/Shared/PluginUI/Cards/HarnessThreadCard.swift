@@ -86,6 +86,7 @@ public struct HarnessThreadCard: View {
                    + CGFloat(max(0, presentation.size.cols - 1)) * NativeGeometry.overviewCardGap,
                idealHeight: CGFloat(presentation.size.rows) * NativeGeometry.overviewCard.height
                    + CGFloat(max(0, presentation.size.rows - 1)) * NativeGeometry.overviewCardGap)
+        .contentShape(RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius))
         .onHover { hovered = $0 }
         .environment(\.threadCardUsesFlatMaterials, true)
         .animation(.easeOut(duration: 0.22), value: presentation.key)

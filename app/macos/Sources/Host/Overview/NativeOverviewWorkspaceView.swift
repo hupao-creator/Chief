@@ -228,6 +228,7 @@ private struct NativeOverviewWorkspaceCard: View {
     @State private var error: String?
     @State private var archivePending = false
     @FocusState private var focused: Bool
+    @FocusedValue(\.threadCardArchiveFocused) private var archiveFocused
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -256,7 +257,12 @@ private struct NativeOverviewWorkspaceCard: View {
                     .focusable()
                     .focused($focused)
                     .focusEffectDisabled()
-                    .onKeyPress(.return) { open(thread.id); return .handled }
+                    .onKeyPress(.return) {
+                        // The card's focus scope includes its independently actionable badge.
+                        guard archiveFocused != true else { return .ignored }
+                        open(thread.id)
+                        return .handled
+                    }
                     .onKeyPress(keys: [.leftArrow, .rightArrow], action: model.canvasState.scrollWithArrow)
                     .nativeNumberTarget(.overview, id: item.id, title: thread.title.string, available: {
                         !archivePending && model.canvasState.allowsActivation(cardID: item.id)
