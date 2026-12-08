@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sync"
 )
 
@@ -35,6 +36,40 @@ var enabled = sync.OnceValue(func() bool {
 	var provenance struct{ Channel string }
 	return err == nil && json.Unmarshal(data, &provenance) == nil && provenance.Channel == "development" && isDevelopmentBundle(bundle)
 })
+
+// Only the developer build tool sets this link-time marker. Bundle identity
+// remains authoritative for every bundled executable, including Alpha.
+var standaloneWALBuild string
+
+var walEnabled = sync.OnceValue(func() bool {
+	if enabled() {
+		return true
+	}
+	if runtime.GOOS != "darwin" || standaloneWALBuild != "development" {
+		return false
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		return false
+	}
+	dir := filepath.Dir(exe)
+	return filepath.Base(exe) == "chief-runtime" && filepath.Base(dir) == "go" &&
+		filepath.Base(filepath.Dir(dir)) == ".build"
+})
+
+// WALEnabled selects packaged development and repository-built standalone writers.
+func WALEnabled() bool { return walEnabled() }
+
+// WAL emits only storage-owned schema fields under the development WAL gate.
+func WAL(message string) {
+	if WALEnabled() {
+		emitWAL(message)
+	}
+}
 
 type traceKey struct{}
 

@@ -10,6 +10,8 @@ import ChiefUI
 import SwiftUI
 
 #if !CHIEF_WORKSPACE_LIFECYCLE_REPLAY
+import ChiefLayoutDiagnostics
+
 @main @MainActor
 struct Chief {
     static func main() {
@@ -29,6 +31,7 @@ struct Chief {
             }
             dispatchMain()
         }
+        ChiefLayoutDiagnosticsInstall()
         WorkspaceApp.main()
     }
 }

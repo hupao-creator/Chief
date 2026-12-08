@@ -1,12 +1,14 @@
 # Development diagnostics
 
 The macOS application and bundled Go Runtime emit local operational events to
-the macOS unified log. Both require the development bundle identifier
+the macOS unified log. Bundled diagnostics require the development bundle identifier
 `com.mokusei.native.dev` and the bundled
 `Contents/Resources/build-provenance.json` channel `development`. The Runtime
 checks the enclosing bundle of its resolved executable. Build configuration
-and environment variables do not select logging. A standalone executable and
-the production, Alpha and demo bundles leave this subsystem quiet. A
+and environment variables do not select bundled logging. The development tool also
+marks its standalone `.build/go/chief-runtime` for the WAL counters below.
+Other standalone executables and the production, Alpha and demo bundles leave
+this subsystem quiet. A
 development client can still connect to an existing Runtime started elsewhere.
 Events then reflect each process's own bundle.
 
@@ -31,7 +33,57 @@ where macOS controls access and retention. Business records, response envelopes
 and startup-error files keep their own semantics. The diagnostic stream is
 best-effort and does not establish audit completeness or performance results.
 Per-frame, per-token, routine content-delta and successful polling events are
-outside the instrumentation. Successful store commits do not emit log entries.
+outside the instrumentation. Successful store commits contribute to bounded WAL summaries.
+
+## Local incident attribution
+
+Build the development bundle with `make dev ARGS='--no-open'`. The next
+launch of that bundle enables the native instrumentation. WAL accounting
+starts when the instrumented Runtime opens its SQLite store. A development
+client can attach to a previously running Runtime, so inspect both processes
+when recording an incident.
+
+Run the [incident reader](../../../tools/diagnostics/incidents.py) from the
+repository root. The first command selects recent activity. The second takes
+the time interval, Runtime PID and executable UUID from a macOS disk writes
+report. Supply the path to one report from `/Library/Logs/DiagnosticReports`.
+
+```sh
+python3 tools/diagnostics/incidents.py --last 1h
+python3 tools/diagnostics/incidents.py --disk-report /path/to/chief-runtime.diag
+```
+
+For a known GUI process use `--pid PID --start 'YYYY-MM-DD HH:MM:SS'
+--end 'YYYY-MM-DD HH:MM:SS'`. Local timestamps use the Mac's time zone.
+Pass `--archive /path/to/capture.logarchive` to query a saved macOS log
+archive, or `--input capture.ndjson` to analyze an existing `log show
+--style ndjson` export. Retain `activityCreateEvent` rows and backtraces
+for the selected GUI PID with `--info --debug` when exporting. The live
+reader fetches the required parent activity records itself.
+
+**SQLite writes.** The `wal` section ranks sources by measured WAL page
+payload and retains the source sites and counters in each window. A site
+identifies compiled code in the observed build. A boundary flag means the
+window also covers time outside the requested interval. Missing windows,
+missing source rows and unknown transaction counters are evidence gaps.
+An empty result means there are no retained measurements for that selection.
+The OS dirty-volume value and the SQLite page counters use different
+accounting. The open marker carries the compiled Runtime VCS revision and dirty
+flag when the toolchain supplies them. A dirty flag requires an independently
+retained binary or patch to reconstruct the exact source. Checkpoints can write the main database, and the process can
+write other files. [Writer counters and accounting boundaries](../../core/store/README.md)
+
+**Layout reentry.** Each row in `layout` corresponds to the exact SwiftUI
+warning that a hosting view skipped a reentrant layout pass. A
+`synchronousReceiver` match requires a receipt in the same process, boot,
+image and thread, a matching OS activity or ancestor, and a backtrace frame
+inside the instrumented method's call site in that binary. The receipt
+identifies the receiving subtree and its window. The nearest known application
+view and the bounded list of descendants describe the hierarchy at receipt time.
+A skipped child can be one of several candidates. `activityOnly` preserves
+a matched activity when the call-site frame is absent. `unattributed`
+means the retained evidence cannot identify the receiver. Recent input
+is context and does not establish causation.
 
 ## Module boundaries
 
