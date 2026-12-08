@@ -1,0 +1,6 @@
+{"method":"item/commandExecution/requestApproval","id":21,"params":{"interactionId":"shell","itemId":"exec","reason":"Inspect the package","command":"pwd","cwd":"/work/pkg"},"detail":"Working directory: /work/pkg\npwd"}
+{"method":"item/commandExecution/requestApproval","id":22,"params":{"interactionId":"network","itemId":"fetch","reason":"Read documentation","commandActions":[],"networkApprovalContext":{"protocol":"https","host":"docs.example.invalid"}},"detail":"Network destination: https docs.example.invalid"}
+{"method":"item/started","params":{"item":{"type":"fileChange","id":"patch","changes":[{"path":"one.txt","kind":{"type":"add"},"diff":"+one"},{"path":"two.txt","kind":{"type":"delete"},"diff":"-two"}]}}}
+{"method":"item/started","params":{"item":{"type":"fileChange","id":"other","changes":[{"path":"unrelated.txt","kind":{"type":"add"},"diff":"+other"}]}}}
+{"method":"item/fileChange/requestApproval","id":23,"params":{"interactionId":"files","itemId":"patch","reason":"Apply the changes","grantRoot":"/work"},"detail":"Write access requested for: /work\none.txt\ntwo.txt"}
+{"method":"item/fileChange/requestApproval","id":24,"params":{"interactionId":"unknown","itemId":"unknown-item","reason":"Request folder access","grantRoot":"/work/other"},"detail":"Write access requested for: /work/other"}

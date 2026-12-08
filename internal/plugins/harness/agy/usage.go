@@ -40,13 +40,11 @@ func (a *Adapter) ReadAccountUsage(ctx context.Context, cwd string) (json.RawMes
 		return json.Marshal(snapshot)
 	}
 
-	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	path, err := a.host.ResolveExecutable(probe, "agy", cwd, "")
+	path, err := a.host.ResolveExecutable(ctx, "agy", cwd, "")
 	if err != nil {
 		return finish(nil, "Chief could not find the Antigravity CLI. Install agy 1.5.22 or later.")
 	}
-	env, err := a.host.Environment(probe)
+	env, err := a.host.Environment(ctx)
 	if err != nil {
 		return finish(nil, "Chief could not load the Antigravity CLI environment. Try again.")
 	}
@@ -56,6 +54,8 @@ func (a *Adapter) ReadAccountUsage(ctx context.Context, cwd string) (json.RawMes
 			values = append(values, key+"="+value)
 		}
 	}
+	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	version, err := processgroup.Run(probe, path, []string{"--version"}, cwd, values, 4096)
 	if err != nil || version.ExitCode != 0 || !versionAtLeast(strings.TrimSpace(version.Stdout), [3]uint64{1, 5, 22}) {
 		return finish(nil, "Chief needs a stable Antigravity CLI version 1.5.22 or later to check quota. Check agy --version and update agy.")

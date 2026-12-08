@@ -2,12 +2,28 @@
 {"type":"message_end","message":{"role":"assistant","timestamp":10,"content":[{"type":"text","text":"First note"}],"stopReason":"stop"}}
 {"steer":"Retry once"}
 {"type":"message_start","message":{"role":"user","content":"Retry once"}}
-{"type":"message_start","message":{"role":"assistant","timestamp":20,"content":[{"type":"thinking","thinking":"check once"}]}}
-{"type":"message_end","message":{"role":"assistant","timestamp":20,"content":[{"type":"thinking","thinking":"check once"}],"stopReason":"toolUse"}}
+{"type":"message_start","message":{"role":"assistant","timestamp":20,"content":[]}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_start","contentIndex":0}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","contentIndex":0,"delta":"abandoned"}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_start","contentIndex":0}}
+{"sample":"cleared"}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","contentIndex":0,"delta":"check"}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_end","contentIndex":0,"content":"check"}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_start","contentIndex":0}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_start","contentIndex":1}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","contentIndex":1,"delta":"abandoned again"}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_start","contentIndex":1}}
+{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","contentIndex":1,"delta":"once"}}
+{"sample":"restarted"}
+{"type":"message_end","message":{"role":"assistant","timestamp":20,"content":[{"type":"thinking","thinking":"check"},{"type":"thinking","thinking":"once"}],"stopReason":"toolUse"}}
 {"type":"tool_execution_start","toolCallId":"call","toolName":"inspect","args":{}}
 {"type":"tool_execution_end","toolCallId":"call","toolName":"inspect","result":{"content":[{"type":"text","text":"tool diagnostic"}]},"isError":true}
 {"sample":"work"}
 {"type":"message_start","message":{"role":"assistant","timestamp":30,"content":[]}}
+{"type":"message_update","assistantMessageEvent":{"type":"text_start","contentIndex":0}}
+{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"abandoned reply"}}
+{"type":"message_update","assistantMessageEvent":{"type":"text_start","contentIndex":0}}
+{"sample":"text-cleared"}
 {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"# Res"}}
 {"sample":"stream"}
 {"type":"message_end","message":{"role":"assistant","timestamp":30,"content":[{"type":"text","text":"# Result\n\nUse **café**."}],"stopReason":"stop"}}

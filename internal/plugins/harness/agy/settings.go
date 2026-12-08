@@ -139,12 +139,12 @@ func (a *Adapter) PromptSettings(harness, thread json.RawMessage) (json.RawMessa
 // Each discovery owns a short-lived peer. Installation needs only initialize,
 // so a signed-out user can still select the target before signing in through agy.
 func (a *Adapter) probe(ctx context.Context, cwd string, inspect func(*client, initialization) error) (err error) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
 	c, err := start(ctx, a.host, cwd)
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
 	stop := context.AfterFunc(ctx, c.abort)
 	defer func() {
 		stop()

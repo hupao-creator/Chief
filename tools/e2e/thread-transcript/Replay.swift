@@ -38,7 +38,7 @@ private func inspect(_ id: String, _ raw: JSONValue, _ presence: ThreadExecution
     }
 }
 
-private func checkRows(_ items: [ThreadTranscriptItem], stage: String, deferred: Bool, hasDispatch: Bool) throws {
+private func checkRows(_ items: [ThreadTranscriptItem], stage: String, deferred: Bool, harness: String) throws {
     let live = ["stream", "reply", "waiting"].contains(stage)
     let layout = ThreadTranscriptLayout(items, agentDetail: true, active: live)
     var sequence: [String] = []
@@ -50,7 +50,7 @@ private func checkRows(_ items: [ThreadTranscriptItem], stage: String, deferred:
         case let .reply(text, _, _):
             sequence.append(row.kind.rawValue + " " + text)
         case let .reasoning(text, _):
-            guard row.summary?.reasoningSegments == 1, row.kind == .work, deferred || text == "check once" else {
+            guard row.summary?.reasoningSegments == 1, row.kind == .work, deferred || text == (harness == "pi" ? "check\nonce" : "check once") else {
                 throw Mismatch("Missing reasoning body or summary: \(text)")
             }
             sequence.append("reasoning")
@@ -71,7 +71,7 @@ private func checkRows(_ items: [ThreadTranscriptItem], stage: String, deferred:
         }
     }
     var expected = [(live ? "content" : "work") + " First note", "Retry once", "reasoning"]
-    if hasDispatch { expected.append("dispatch") }
+    if harness == "codex" { expected.append("dispatch") }
     expected.append("tool")
     if stage != "stream" { expected.append("content " + final) }
     if stage == "failed" { expected.append("error") }
@@ -186,6 +186,27 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
     throw Mismatch("Mounted text \(seen), visible rows \(String(describing: visibleRows))")
 }
 
+private func checkPiSnapshots(_ directory: URL) throws {
+    func state(_ stage: String) throws -> PiState {
+        let data = try Data(contentsOf: directory.appendingPathComponent("pi-\(stage).json"))
+        return try PiState(JSONValue(data: data)["execution"]!)
+    }
+    for (stage, expected) in [("cleared", ""), ("restarted", "check\nonce")] {
+        let sample = try state(stage)
+        guard let row = sample.messages.last, (row.thinking?.string ?? "") == expected,
+              case let .reasoning(text, _) = sample.foregrounds[row.executionID]?.body,
+              text.string == expected else { throw Mismatch("Pi retained abandoned reasoning at \(stage)") }
+    }
+    let question = try state("untitled").executions.first?.interactions.first
+    guard question?.title == "Pi request", question?.questions.first?.prompt == "Pi request" else {
+        throw Mismatch("Pi lost the prompt for an untitled extension dialog")
+    }
+    let cleared = try state("text-cleared")
+    let streamed = try state("stream")
+    guard cleared.messages.last?.text.string == "", cleared.executions.first?.summary?.string == "First note",
+          streamed.messages.last?.text.string == "# Res" else { throw Mismatch("Pi retained abandoned reply text") }
+}
+
 @main struct Replay {
     @MainActor static func main() throws {
         try prepareIsolatedNativeReplay()
@@ -200,6 +221,7 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
         do {
             let directory = URL(fileURLWithPath: CommandLine.arguments[1])
             let plugins = try NativePlugins.make()
+            try checkPiSnapshots(directory)
             var results = [try await replayRowTask()]
             for (id, extraStages) in [("codex", []), ("claude", ["parts"]), ("pi", ["parts"]), ("opencode", ["reconciled"])] {
                 let plugin = try plugins.harnesses.require(JSONText(id))
@@ -226,7 +248,7 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
                                       resource["state"] != nil || (tool.input?.contains("pwd") == true && tool.detail == "workspace")
                                 else { throw Mismatch("Lost interleaved Pi call or output") }
                             } else if stage == "retained" { try checkRetained(id, items, sample: sample) }
-                            else { try checkRows(items, stage: stage, deferred: resource["kind"] == .text("deferred-execution"), hasDispatch: id == "codex") }
+                            else { try checkRows(items, stage: stage, deferred: resource["kind"] == .text("deferred-execution"), harness: id) }
                         }
                         let mounted = try await mount(plugin, sample: sample, id: id, stage: stage)
                         results.append(["harness": id, "stage": stage, "markdown": mounted, "directory": preview])

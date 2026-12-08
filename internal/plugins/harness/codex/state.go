@@ -329,7 +329,26 @@ func ReduceEvent(state Map, executionID string, event Map) Map {
 		if stIndex(interactions, "id", id) < 0 {
 			turn["timeline"] = stReference(timeline, "interaction", id, timestamp, "")
 		}
-		turn["interactions"] = stUpsert(interactions, stClone(interaction))
+		snapshot := stClone(interaction)
+		if snapshot["kind"] == "file-approval" {
+			// The approval RPC references the item from the preceding file-change
+			// notification. Other activities in this turn may describe unrelated files.
+			activities := stArray(turn["activities"])
+			if index := stIndex(activities, "id", stString(event["itemId"])); index >= 0 {
+				activity := stMap(activities[index])
+				if paths := stArray(activity["filePaths"]); activity["kind"] == "file" && len(paths) > 0 {
+					var lines []string
+					if root := stString(snapshot["detail"]); root != "" {
+						lines = append(lines, root)
+					}
+					for _, path := range paths {
+						lines = append(lines, stString(path))
+					}
+					snapshot["detail"] = boundedApprovalDetail(strings.Join(lines, "\n"), stMaxPersisted)
+				}
+			}
+		}
+		turn["interactions"] = stUpsert(interactions, snapshot)
 	case "interaction-closed":
 		waiting := false
 		for _, value := range stArray(turn["interactions"]) {

@@ -164,6 +164,12 @@ system context, even while this Harness is running. An explicit follow-up-only
 Send returns `ErrFollowUpUnavailable` before retaining or dispatching anything;
 ordinary inputs keep their existing behavior.
 
+A replayed root user frame or a root `command_lifecycle` event in the
+`started` state acknowledges the matching submitted prompt UUID. The CLI
+can omit the user replay. Once acknowledged, the prompt can receive assistant
+output and its correlated result settles the turn. A queued command or a
+start for another UUID does not acknowledge it.
+
 A follow-up enters the turn history when Claude has reserved its input
 boundary. If the latest run succeeds before Claude retains or writes the
 follow-up, the adapter confirms the durable success and returns

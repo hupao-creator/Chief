@@ -973,7 +973,7 @@ func (n *NativeSession) request(method string, p Map, id any) {
 		})
 	}
 	n.mu.Unlock()
-	n.publish(Map{"type": "interaction-opened", "interaction": interaction})
+	n.publish(Map{"type": "interaction-opened", "interaction": interaction, "itemId": p["itemId"]})
 }
 
 func (n *NativeSession) Close() error {

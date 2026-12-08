@@ -20,6 +20,7 @@ type permission struct {
 	options map[string]string
 }
 type execution struct {
+	tools          map[string]toolContext
 	cancel         context.CancelCauseFunc
 	done           chan struct{}
 	settleErr      error

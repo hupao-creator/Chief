@@ -919,14 +919,30 @@ func (s *State) reduce(event Event, owner string) error {
 // OpenCode emits the same structured terminal error on its live and durable logs.
 func quotaRetryAt(value any, finishedAt int64) int64 {
 	failure := object(value)
-	if failure["type"] != "provider.free-limit" || number(failure["status"]) != 429 || finishedAt <= 0 || finishedAt >= model.MaximumSafeInteger {
+	if number(failure["status"]) != 429 || finishedAt <= 0 || finishedAt >= model.MaximumSafeInteger {
 		return 0
 	}
-	delay := number(failure["retryAfterMs"])
-	if delay < 1 || math.Trunc(delay) != delay || delay > float64(model.MaximumSafeInteger-finishedAt) {
-		return 0
+	switch failure["type"] {
+	case "provider.free-limit":
+		delay := number(failure["retryAfterMs"])
+		if delay >= 1 && math.Trunc(delay) == delay && delay <= float64(model.MaximumSafeInteger-finishedAt) {
+			return finishedAt + int64(delay)
+		}
+	case "provider.quota":
+		// OpenCode carries the ChatGPT usage window in the original HTTP body.
+		var body struct {
+			Error struct {
+				Type    string `json:"type"`
+				ResetAt int64  `json:"resets_at"`
+			} `json:"error"`
+		}
+		raw := str(object(failure["response"])["body"])
+		if json.Unmarshal([]byte(raw), &body) == nil && body.Error.Type == "usage_limit_reached" &&
+			body.Error.ResetAt > 0 && body.Error.ResetAt <= model.MaximumSafeInteger/1000 {
+			return body.Error.ResetAt * 1000
+		}
 	}
-	return finishedAt + int64(delay)
+	return 0
 }
 
 func nativeFailure(value any) string {

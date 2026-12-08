@@ -16,7 +16,6 @@ for line in sys.stdin:
     frame = json.loads(line)
     if frame["type"] == "user":
         previous = frame["uuid"]
-        emit(frame)
         if log := os.environ.get("PEER_COMPLETED_INPUTS"):
             content = frame["message"]["content"]
             texts = [content] if isinstance(content, str) else [part.get("text", "") for part in content]
@@ -26,8 +25,19 @@ for line in sys.stdin:
             with Path(log).open("a") as writes:
                 # Record every user frame, including one missing its intended prompt.
                 print(session, *prompts, sep="\t", file=writes)
+            # Some CLI runs send lifecycle events without replaying the user frame.
+            emit({"type": "command_lifecycle", "command_uuid": previous, "state": "queued"})
+            emit({"type": "command_lifecycle", "command_uuid": "unrelated", "state": "started"})
+            emit({"type": "assistant", "user_message_uuid": previous,
+                  "message": {"id": "stale", "content": [{"type": "text", "text": "Before acknowledgement"}]}})
+            emit({"type": "command_lifecycle", "command_uuid": previous, "state": "started"})
+            emit({"type": "assistant", "user_message_uuid": previous,
+                  "message": {"id": "response-" + previous, "content": [{"type": "text", "text": "Lifecycle reply"}]}})
             emit({"type": "result", "user_message_uuid": previous, "subtype": "success", "result": "Done"})
+            emit({"type": "command_lifecycle", "command_uuid": previous, "state": "completed"})
             previous = None
+        else:
+            emit(frame)
     elif frame["type"] == "control_request":
         response = {}
         kind = frame["request"]["subtype"]

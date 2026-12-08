@@ -150,7 +150,8 @@ their local user rows. Antigravity supports ordinary tasks.
 `InputDelivery.BeforeWrite` fences the actual native write.
 `InputDelivery.Accepted` identifies the input the target accepted. Codex uses
 the turn RPC reply, Pi the prompt RPC response, OpenCode the prompt request
-response, and Claude the replayed user message UUID. `SendRequest.Admitted`
+response, and Claude the UUID of the replayed user message or matching root
+command start. `SendRequest.Admitted`
 identifies a locally retained input. A process or transport failure can leave a
 durable local admission and an unknown delivery outcome.
 

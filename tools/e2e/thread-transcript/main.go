@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -73,8 +74,48 @@ func check(err error) {
 	}
 }
 
+func checkCodexApprovals() {
+	data, err := frames.ReadFile("codex-approvals.jsonl")
+	check(err)
+	advance := codex.NewTranscriptReplay()
+	adapter := codex.NewSessionStateAdapter()
+	var mismatches error
+	for line := range bytes.Lines(data) {
+		var frame map[string]any
+		check(json.Unmarshal(line, &frame))
+		raw, err := advance(frame)
+		check(err)
+		want, assertion := frame["detail"].(string)
+		if !assertion {
+			continue
+		}
+		observation, err := adapter.Project(raw)
+		check(err)
+		params := frame["params"].(map[string]any)
+		id := codex.PublicInteractionID(params["interactionId"].(string))
+		requests := observation.LatestExecution.Interactions
+		if len(requests) == 0 || requests[len(requests)-1].ID != id {
+			panic(fmt.Errorf("missing pending approval %s", id))
+		}
+		request := requests[len(requests)-1]
+		var detail string
+		if request.Description != nil {
+			detail = *request.Description
+		}
+		if request.Title != params["reason"] || detail != want {
+			mismatches = errors.Join(mismatches, fmt.Errorf("%s: got title %q and detail %q, want %q and %q", params["interactionId"], request.Title, detail, params["reason"], want))
+		}
+	}
+	check(mismatches)
+}
+
 func main() {
+	checkCodexApprovals()
 	directory := os.Args[1]
+	extraStages := map[string][]string{
+		"claude": {"parts"},
+		"pi":     {"parts", "untitled"},
+	}
 	for _, h := range []struct {
 		id, row string
 		adapter plugin.SessionStateAdapter
@@ -117,8 +158,8 @@ func main() {
 			check(scan.Err())
 			check(input.Close())
 		}
-		if h.id == "pi" || h.id == "claude" {
-			data, err := frames.ReadFile(h.id + "-parts.jsonl")
+		for _, stage := range extraStages[h.id] {
+			data, err := frames.ReadFile(h.id + "-" + stage + ".jsonl")
 			check(err)
 			advance := h.start()
 			var raw json.RawMessage
@@ -128,7 +169,7 @@ func main() {
 				raw, err = advance(event)
 				check(err)
 			}
-			writeSample(directory, h.id, h.row, "parts", h.adapter, raw)
+			writeSample(directory, h.id, h.row, stage, h.adapter, raw)
 		}
 		retained, err := frames.ReadFile("retained/" + h.id + ".json")
 		check(err)
