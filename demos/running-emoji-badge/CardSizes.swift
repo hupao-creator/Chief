@@ -89,9 +89,8 @@ struct CardSizePreview: View {
                                               terminal: status == .completed ? .completed : nil)
         return HarnessThreadCard(identity: identity, presentation: sample.presentation, status: state,
                                  emoji: "⌨️", harnessLogo: AnyView(plugin.logo(size: 12)))
+            .overviewAgentCardSurface()
             .clipShape(shell)
-            .background(shell.fill(palette.surface.swiftUI))
-            .overlay(shell.strokeBorder(palette.lineSoft.swiftUI, lineWidth: 1))
             .threadCardRunningEdge()
             .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
     }

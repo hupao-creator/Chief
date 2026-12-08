@@ -21,7 +21,7 @@
 
 ## 正式 B 的卡片尺寸
 
-在仓库根目录运行 `python3 demos/running-emoji-badge/build.py --sizes --open`，窗口从截图中的 2×1 Git 卡打开。尺寸菜单列出生产排版器对 Git、计划、派生任务和审批或提问组合实际返回的布局。Overview 的三列容量产生 **1×1、2×1、2×2、3×2**；两列或单列容量还可产生 **1×2、2×3、1×3、1×4、1×5、1×6**。勾选「原寸」可按逻辑尺寸查看并滚动较大的卡片，状态控件可切换运行、空闲与完成。
+在仓库根目录运行 `python3 demos/running-emoji-badge/build.py --sizes --open`，窗口从截图中的 2×1 Git 卡打开。尺寸菜单列出生产排版器对 Git、计划、派生任务和审批或提问组合实际返回的布局。Overview 的三列容量产生 **1×1、2×1、2×2、3×2**；两列或单列容量还可产生 **1×2、2×3、1×3、1×4、1×5、1×6**。卡片和徽章使用生产玻璃表面，不叠加演示专用描边。勾选「原寸」可按逻辑尺寸查看并滚动较大的卡片，状态控件可切换运行、空闲与完成。
 
 徽章贴近右上角时，光带沿圆角转向右边。右侧出现扩展栏时，光带落在徽章正上方的连续顶边。所有尺寸共用徽章的孔距、动画相位和 88 pt 衰减半径。[全尺寸原生截图总览](sizes.png) · [逐个尺寸的窗口录像](sizes.mp4)
 
@@ -29,7 +29,7 @@
 
 ## 其他徽章对照
 
-在候选组菜单选择「Harness 配色」，可并排查看 Codex、Claude、Pi Agent、OpenCode。四张卡同步播放同一种点阵动效。运行时，亮起的微孔取对应 Harness 的原生主题色，暗孔与圆底使用中性色。微孔按 5.25 pt 间距排在 9 × 9 网格上，上下左右四个轴端的孔与圆边相切，其余外缘微孔由同一个圆形蒙版裁切。点阵从 emoji 背后连续铺到圆边。切到「空闲」可同时看到四枚原始徽章，切到「完成」可查看带勾号的终态。
+在候选组菜单选择「Harness 配色」，可并排查看 Codex、Claude、Pi Agent、OpenCode。四张卡同步播放同一种点阵动效。运行时，扫光经过的微孔取对应 Harness 的原生主题色；光带外和两轮扫光之间没有常驻暗孔。微孔按 5.25 pt 间距排在 9 × 9 网格上，上下左右四个轴端的孔与圆边相切，其余外缘微孔由同一个圆形蒙版裁切。点阵从 emoji 背后连续铺到圆边。切到「空闲」可同时看到四枚原始徽章，切到「完成」可查看带勾号的终态。
 
 | Harness | 浅色外观 | 深色外观 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@
 | [Pi Agent](../../app/macos/Sources/Plugins/Harnesses/Pi/PiLogo.swift) | 紫罗兰 | 淡紫 |
 | [OpenCode](../../app/macos/Sources/Plugins/Harnesses/OpenCode/OpenCodeLogo.swift) | 石墨灰 | 银白 |
 
-点「微孔点阵」菜单可更换同步播放的动效。要在同一 Harness 下比较四种节奏，选择「点阵候选」，再从 Harness 菜单选择品牌。各款均为 44 pt 正圆，使用 21 pt emoji。启用 macOS「减弱动态效果」时，运行中的候选保留静态标记。[观看 Harness 配色录像](harness-colors.mp4) · [查看徽章边缘放大录像](dot-edge-detail.mp4)
+点「微孔点阵」菜单可更换同步播放的动效。「Harness 配色」组统一使用 🔥，便于比较当前 emoji 的染色和四种 Harness 运行提示。要在同一 Harness 下比较四种节奏，选择「点阵候选」，再从 Harness 菜单选择品牌。各款均为 44 pt 正圆，使用 21 pt emoji。启用 macOS「减弱动态效果」时，运行中的候选保留静态标记。[观看 Harness 配色录像](harness-colors.mp4) · [查看徽章边缘放大录像](dot-edge-detail.mp4)
 
 | 点阵候选 | 观察位置与节奏 |
 | --- | --- |
@@ -67,11 +67,13 @@ python3 demos/running-emoji-badge/build.py --open
 
 产物为 `.build/running-emoji-badge/ThreadBadgeDemo.app`，可在 Finder 中双击。构建需要 macOS 26 和项目的 Swift 工具链。使用 `--skip-build` 可复用当前工作树已构建的原生模块。使用 `--capture-range` 可在产物目录生成微孔范围的 `range.png` 与 `range.mp4`。使用 `--capture` 会通过 ScreenCaptureKit 录制 demo 自身窗口，把 `preview.mp4` 写入同一产物目录。
 
+`python3 demos/running-emoji-badge/build.py --skip-build --capture-sweep` 在同一运行态窗口捕获 `sweep-before.png`、`sweep-during.png`、`sweep-after.png` 和各帧的相位回执 `sweep-phases.json`。在 2× 原生窗口截图中，前后两帧的徽章不应出现点阵；中间帧只应在扫光所经过的窄带显示微孔。检查徽章内侧、圆边和相邻卡边，确认没有暗孔底图或蒙版残影。
+
 ## 比较条件
 
 - Harness 配色、点阵和材质三个候选组的[原生卡片](../../app/macos/Sources/Shared/PluginUI/Cards/HarnessThreadCard.swift)负责标题、模型、用量、摘要和徽章定位。四张卡片共用一份内存 fixture，计时固定为 1 分 24 秒。
-- [生产徽章](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardBrand.swift)绘制直径 44 pt 的圆底和 21 pt 的 🧭，距顶边 12 pt、右边 17 pt。「微孔点阵」、空闲与完成态均使用卡片内置徽章。游弧叠加在原生徽章上，其余运行候选通过已有徽章插槽绘制等大 emoji 及圆形底板，动画只绘制在 emoji 背后的材质层。
-- 画布和卡片取 [Overview 调色板及 320 × 196 pt 单格](../../app/macos/Sources/Shared/PluginUI/Design/NativePalette.swift)，每张卡从其 Harness plugin 读取名称、logo 和自适应主题色，通过生产环境值传给徽章。卡面使用中性底色。
+- [生产徽章](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardBrand.swift)绘制直径 44 pt 的圆底和 21 pt 的 emoji，距顶边 12 pt、右边 17 pt。「Harness 配色」使用 🔥，尺寸与边缘范围组保留各自的 fixture emoji。「微孔点阵」、空闲与完成态均使用卡片内置徽章。游弧叠加在原生徽章上，其余运行候选通过已有徽章插槽绘制等大 emoji 及圆形底板，动画只绘制在 emoji 背后的材质层。
+- 画布和卡片取 [Overview 调色板及 320 × 196 pt 单格](../../app/macos/Sources/Shared/PluginUI/Design/NativePalette.swift)，每张卡从其 Harness plugin 读取名称、logo 和自适应主题色，通过生产环境值传给徽章。卡片与徽章共用生产玻璃表面。
 - 构建使用仓库的 [NativeReplay](../../tools/verification/native_replay.py) 打包生产组件与资源。演示仅使用本地 fixture，独立于 Chief 进程和用户数据。
 
 ## 录像核对

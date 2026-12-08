@@ -25,6 +25,15 @@ import SwiftUI
         return color
     }
 
+    public static func glassTint(for emoji: String?, contrast: ColorSchemeContrast,
+                                 reduceTransparency: Bool) -> Color {
+        color(for: emoji).opacity(contrast == .increased || reduceTransparency ? 0.82 : 0.56)
+    }
+
+    public static func opaqueFace(for scheme: ColorScheme) -> Color {
+        Color(white: scheme == .dark ? 0.16 : 0.94)
+    }
+
     private struct HueBand {
         var count = 0
         var red = 0.0, green = 0.0, blue = 0.0

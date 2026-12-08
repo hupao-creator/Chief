@@ -72,7 +72,7 @@ A completed task card shows how long ago its latest run finished. It shows **now
 
 When the main part of a task card spans two rows, you can see up to two recent message previews and, for agents that show tool activity on cards, up to five recent tool calls. A single-row main area shows one message preview when available. Open the conversation for the full context.
 
-Look for the round glass emoji badge in the upper-right corner of a glass task card. Its background picks up a subtle color from the emoji. While the task is running, tiny dots sweep diagonally behind the emoji and a highlight catches the nearest card edge. When the task completes, the badge turns pale green and gains a green check mark. With **Reduce transparency** turned on in macOS, the card and badge have solid backgrounds.
+Look for the round glass emoji badge in the upper-right corner of a glass task card. Its background takes its color from the emoji, like a selected tag on the left. While the task is running, tiny dots sweep diagonally behind the emoji and a highlight catches the nearest card edge. When the task completes, the badge turns pale green and gains a green check mark. With **Reduce transparency** turned on in macOS, the card and badge have solid backgrounds.
 
 A red bookmark on the upper-left edge of the emoji badge means there’s a completed result or Super Thread document you haven’t viewed. Open the card and let the result or document appear in the foreground. When you return to Overview, the bookmark is gone. Chief remembers this after you quit. A newly completed run or a new version of the document brings the bookmark back.
 

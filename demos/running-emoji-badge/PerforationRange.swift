@@ -52,8 +52,8 @@ struct PerforationRangeSample: View {
                 status: .init(kind: .running, label: "运行中"), emoji: emoji,
                 harnessLogo: AnyView(plugin.logo(size: 12)))
                 .frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height)
-                .background(shell.fill(palette.surface.swiftUI))
-                .overlay(shell.strokeBorder(palette.lineSoft.swiftUI, lineWidth: 1))
+                .overviewAgentCardSurface()
+                .clipShape(shell)
                 .threadCardRunningEdge(reach: CGFloat(reach))
                 .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
         }

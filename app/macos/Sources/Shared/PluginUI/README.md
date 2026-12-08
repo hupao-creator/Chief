@@ -855,9 +855,11 @@ plan check and running tool indicator use the green work status color. The 44pt
 badge shows a stationary 21pt emoji, or the conversation glyph while the emoji
 is unavailable. The Overview Agent card surface supplies
 `agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
-badge draws the emoji over a separate regular glass circle with a subtle
-emoji-derived tint. A running status
+badge draws the emoji over a separate clear glass circle with the same
+emoji-derived tint strength as a selected left tag. An inset mask softens its
+native outer rim; there is no separate stroke. A running status
 layers the [perforation sweep](Cards/RunningThreadBadge.swift) over this circle.
+Only dots crossed by the moving crest are visible; the unlit dot layer is absent.
 Completion adds an adaptive green glass tint and a green check mark. Status
 precedence comes from the execution and background-work projection. Reduce
 Transparency uses opaque fills for both the outer card and the emoji circle,

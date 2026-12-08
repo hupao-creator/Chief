@@ -7,7 +7,7 @@ import SwiftUI
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if CommandLine.arguments.contains("--capture") { state.group = .colors }
+        if CommandLine.arguments.contains("--capture") || CommandLine.arguments.contains("--capture-sweep") { state.group = .colors }
         if CommandLine.arguments.contains("--sizes") || CommandLine.arguments.contains("--capture-sizes") { state.group = .sizes }
         let host = NSHostingView(rootView: Comparison(state: state))
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),

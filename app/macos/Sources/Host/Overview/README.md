@@ -49,15 +49,20 @@ Reports and Super Thread collections use the Canvas's opaque surface and soft
 border. Individual Reports, carousel pages and member cards share a flat 44pt
 emoji badge. Carousel navigation uses native Liquid Glass.
 
-The Agent's 44pt emoji badge has its own round regular glass backdrop. Its
-ordinary state takes a subtle tint from the displayed emoji, using the same
-system-glyph sampling as tag buttons, with 0.16 glass tint opacity. Reduce
-Transparency blends 10% of that color into the opaque badge fill. Missing
-emoji and the archive glyph remain neutral. A completed task uses pale green
+The Agent's 44pt emoji badge has its own round clear glass backdrop without a
+separate stroke. A soft inset mask removes the native glass's bright outer rim
+without affecting the glyph or status layers. Its ordinary state uses the
+displayed emoji's sampled color at the left tag's 0.56 glass tint opacity, or
+0.82 with Increase Contrast.
+Reduce Transparency replaces glass with the left tag's opaque light/dark face
+and blends 12% of the sampled color into it. Missing emoji and the archive
+glyph remain neutral. A completed task uses pale green
 instead and displays a green check. A running task shows a diagonal sweep of
 harness-colored perforations behind its stationary
-emoji. The same crest catches the neighboring card rim within 88pt of the
-corner. Accessible labels follow the projected execution status. Reduce
+emoji. Perforations outside the moving crest, including the pause between
+sweeps, are transparent; there is no unlit dot layer. The same crest catches
+the neighboring card rim within 88pt of the corner. Accessible labels follow
+the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
 [badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
 can vary the emoji backdrop on the same glass card.

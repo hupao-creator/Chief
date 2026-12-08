@@ -46,7 +46,7 @@ public struct ThreadCardProviderStatus: View {
         .frame(width: Self.diameter, height: Self.diameter).foregroundStyle(tone)
         .background {
             if running {
-                RunningThreadBadge(transparentFace: emojiUsesLiquidGlass && emoji?.isEmpty == false)
+                RunningThreadBadge(transparentFace: emojiUsesLiquidGlass)
                     .anchorPreference(key: RunningBadgeAnchorKey.self, value: .center) {
                         RunningBadgeAnchor(center: $0, tint: providerColor)
                     }
@@ -87,6 +87,9 @@ private struct ThreadCardBadgeMaterial: ViewModifier {
     let completed: Bool
     let emojiUsesLiquidGlass: Bool
     @Environment(\.threadCardUsesFlatMaterials) private var flatMaterials
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     private var sampledTint: Color? {
         guard let emoji, !emoji.isEmpty else { return nil }
@@ -94,15 +97,25 @@ private struct ThreadCardBadgeMaterial: ViewModifier {
     }
 
     @ViewBuilder func body(content: Content) -> some View {
-        if emojiUsesLiquidGlass && hasEmoji {
+        if emojiUsesLiquidGlass {
             let tint = sampledTint
             content.background {
-                Color.clear.nativeRegularCardGlass(in: Circle(),
-                    opaque: completed ? NativePalette.overviewWorkStatusFill.swiftUI
-                        : tint.map { NativePalette.overview.surfaceStrong.swiftUI.mix(with: $0, by: 0.10) }
-                            ?? NativePalette.overview.surfaceStrong.swiftUI,
-                    tint: completed ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24) : tint?.opacity(0.16))
-                    .allowsHitTesting(false).accessibilityHidden(true)
+                Group {
+                    if reduceTransparency {
+                        Circle().fill(completed ? NativePalette.overviewWorkStatusFill.swiftUI
+                            : tint.map { NativeEmojiTint.opaqueFace(for: scheme).mix(with: $0, by: 0.12) }
+                                ?? NativeEmojiTint.opaqueFace(for: scheme))
+                    } else {
+                        Color.clear.glassEffect(.clear.tint(completed
+                            ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24)
+                            : emoji.map { NativeEmojiTint.glassTint(for: $0, contrast: contrast,
+                                reduceTransparency: reduceTransparency) }), in: Circle())
+                            // The native clear material still draws a bright outer rim.
+                            // Soften that rim on the backdrop without masking the glyph or status layers.
+                            .mask { Circle().inset(by: 2).fill(.white).blur(radius: 1) }
+                    }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
             }
         } else if flatMaterials && hasEmoji {
             content.background(completed ? NativePalette.overviewWorkStatusFill.swiftUI
@@ -110,8 +123,6 @@ private struct ThreadCardBadgeMaterial: ViewModifier {
         } else if flatMaterials {
             content
                 .background(NativePalette.overview.surfaceStrong.swiftUI, in: Circle())
-                .overlay(Circle().stroke(NativePalette.overview.lineSoft.swiftUI, lineWidth: 1)
-                    .allowsHitTesting(false).accessibilityHidden(true))
         } else {
             content.glassEffect(.regular, in: Circle())
         }

@@ -480,13 +480,13 @@ struct OverviewTagGlass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        let opacity = contrast == .increased || reduceTransparency ? 0.82 : 0.56
-        let tint = selected ? NativeEmojiTint.color(for: emoji).opacity(opacity) : nil
+        let tint = selected ? NativeEmojiTint.glassTint(for: emoji, contrast: contrast,
+            reduceTransparency: reduceTransparency) : nil
         return content
             .foregroundStyle(.primary)
             .background {
                 if reduceTransparency {
-                    Capsule().fill(Color(white: scheme == .dark ? 0.16 : 0.94))
+                    Capsule().fill(NativeEmojiTint.opaqueFace(for: scheme))
                 }
             }
             .contentShape(Capsule())

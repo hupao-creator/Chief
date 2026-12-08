@@ -173,13 +173,13 @@ struct Comparison: View {
             }
             .padding(.leading, 4)
             HarnessThreadCard(identity: identity, presentation: presentation,
-                status: status, emoji: "🧭",
+                status: status, emoji: state.group == .colors ? "🔥" : "🧭",
                 providerStatus: style != .matrix && status.kind == .running ? AnyView(CandidateBadge(style: style, brand: brand)) : nil,
                 harnessLogo: AnyView(plugin.logo(size: 12)))
                 .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
                 .frame(width: size.width, height: size.height)
-                .background(shell.fill(palette.surface.swiftUI))
-                .overlay(shell.strokeBorder(palette.lineSoft.swiftUI, lineWidth: 1))
+                .overviewAgentCardSurface()
+                .clipShape(shell)
                 .threadCardRunningEdge()
         }
     }

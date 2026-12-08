@@ -464,7 +464,9 @@ the card disappears while Overview stays open. [Overview materials and archive a
 
 The [native badge replay](../../demos/running-emoji-badge/README.md) mounts the default
 44pt badge in four production card views. Its window recording exercises running,
-idle and completed fixtures and the adaptive harness colors. The [Overview probe](../verification/overview-ci-performance/README.md)
+idle and completed fixtures and the adaptive harness colors. Its sweep capture
+compares original-size frames before, during and after the crest for unlit dots
+and mask residue. The [Overview probe](../verification/overview-ci-performance/README.md)
 checks the active decorations in the mounted workspace against a fixture Runtime.
 
 The [mounted filter replay](../../demos/moku-panel-transition/remaining/README.md)

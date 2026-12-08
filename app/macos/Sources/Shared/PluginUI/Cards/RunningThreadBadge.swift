@@ -33,7 +33,6 @@ struct RunningThreadBadge: NSViewRepresentable {
         let ceramic = NativePalette.overview.surfaceStrong.swiftUI.mix(with: graphite,
             by: env.colorScheme == .dark ? 0.20 : 0.08)
         view.update(face: (transparentFace ? Color.clear : ceramic).resolve(in: env).cgColor,
-            unlit: ceramic.mix(with: NativePalette.overview.ink.swiftUI, by: 0.18).resolve(in: env).cgColor,
             lit: env.threadCardProviderColor.resolve(in: env).cgColor,
             animates: enabled && scenePhase != .background && (visibility?.isVisible ?? true))
     }
@@ -101,16 +100,19 @@ final class RunningThreadBadgeSurface: RunningSweepSurface {
             }
             guard !path.isEmpty else { return nil }
             func intensity(_ seconds: Double) -> Double {
+                guard seconds > 0, seconds < 2.25 else { return 0 }
                 let sweep = RunningSweep.diagonal(seconds)
-                let distance = (Double(diagonal) - sweep) / 1.25
-                return exp(-distance * distance)
+                let distance = abs(Double(diagonal) - sweep) / 2.5
+                guard distance < 1 else { return 0 }
+                let edge = 1 - distance * distance
+                let entryAndExit = min(1, seconds / 0.18, (2.25 - seconds) / 0.18)
+                return edge * edge * entryAndExit
             }
             return (path, RunningSweep.times.map(intensity), Float(intensity(RunningSweep.still)))
         }
     }()
 
     private let disk = CALayer()
-    private let unlit = CAShapeLayer()
     private let highlights = RunningThreadBadgeSurface.bands.map { _ in CAShapeLayer() }
 
     override init(frame: NSRect) {
@@ -121,24 +123,18 @@ final class RunningThreadBadgeSurface: RunningSweepSurface {
         disk.cornerRadius = size / 2
         disk.masksToBounds = true
         layer?.addSublayer(disk)
-        let holes = CGMutablePath()
-        disk.addSublayer(unlit)
-        unlit.frame = disk.bounds
         for (band, highlight) in zip(Self.bands, highlights) {
-            holes.addPath(band.path)
             highlight.frame = disk.bounds
             highlight.path = band.path
             highlight.opacity = band.still
             disk.addSublayer(highlight)
         }
-        unlit.path = holes
     }
     required init?(coder: NSCoder) { nil }
-    func update(face: CGColor, unlit: CGColor, lit: CGColor, animates: Bool) {
+    func update(face: CGColor, lit: CGColor, animates: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         disk.backgroundColor = face
-        self.unlit.fillColor = unlit
         for highlight in highlights { highlight.fillColor = lit }
         CATransaction.commit()
         self.animates = animates
@@ -158,7 +154,6 @@ final class RunningThreadBadgeSurface: RunningSweepSurface {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         let scale = window?.backingScaleFactor ?? 1
-        unlit.contentsScale = scale
         for highlight in highlights { highlight.contentsScale = scale }
     }
     override func setSweeping(_ active: Bool) {
