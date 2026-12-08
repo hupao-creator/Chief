@@ -44,6 +44,14 @@ that identity. Runtime stores the title for that execution in the same commit,
 even if a successor already exists. Intent retention and legacy pending intent
 without an execution ID do not claim historical title ownership.
 
+Generated titles prefer 8–12 Chinese characters or 3–6 English words; mixed
+Chinese/English titles should stay similarly compact. These are style targets,
+not validation limits. Titles lead with a concrete task object and action and
+avoid generic filler. The generated title remains subject to the 60 Unicode
+code point output limit. The shared Overview card gives its one-line 15pt title
+about 232pt after card padding and the upper-right badge clearance, so concise
+titles reduce visible truncation.
+
 Transient failures retry after 2, 5 and 15 seconds; exhausted or invalid results remain pending for another input or reopen. Interrupt and Close cancel and drain completion and backoff. An admission racing with Interrupt remains pending in admission order without resuming naming.
 
 Background execution settings share optional `enabled` control. The owner validates
