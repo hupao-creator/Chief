@@ -32,7 +32,7 @@ public enum NativePalette {
         danger: pair(0xb44841, 0xe69a92), warning: pair(0x986b32, 0xd4ac76),
         success: pair(0x47785b, 0x8aba9b))
 
-    public static let overviewCardGlassColor = pair(0xf6eee1, 0x4c4058)
+    public static let overviewCardGlassColor = pair(0xffffff, 0x000000)
     public static let overviewCardTintPercent = 35
     public static let overviewCardGlassTint = overviewCardGlassColor.swiftUI.opacity(Double(overviewCardTintPercent) / 100)
     public static let overviewAccentText = pair(0x775a2e, 0xe6ce9d)

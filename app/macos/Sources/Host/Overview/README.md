@@ -43,8 +43,8 @@ distinguishes model work from GUI and GPU work.
 Agent and Super Threads in the workspace and Demo share one Clear Liquid Glass
 backdrop per card with 22pt corners. It spans Agent extension cells and both
 the cover and metadata of a Super Thread. The
-interface theme selects starlight (sRGB `#F6EEE1`) in Light and deep purple
-(sRGB `#4C4058`) in Dark. Both use 35% tint opacity.
+interface theme selects white (sRGB `#FFFFFF`) in Light and black
+(sRGB `#000000`) in Dark. Both use 35% tint opacity.
 The surface has no separate outline.
 The glass travels with the card in the semantic camera plane during scrolling
 and layout changes. A Super Thread collection owns one stationary backdrop

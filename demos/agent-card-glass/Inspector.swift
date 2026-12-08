@@ -8,7 +8,7 @@ private enum Appearance: String, CaseIterable { case system = "系统", light = 
 private struct Settings: Equatable {
     var kind = GlassKind.clear
     var customColor: Color?
-    var intensity = TintPreset.deepPurple.strength
+    var intensity = TintPreset.pureBlack.strength
     var radius = Double(NativeGeometry.overviewCardRadius)
     var backdrop = Backdrop.slate
     var appearance = Appearance.dark
@@ -114,7 +114,7 @@ struct GlassInspector: View {
     }
 
     private var currentSwatch: Color {
-        settings.customColor ?? (scheme == .dark ? TintPreset.deepPurple.color : TintPreset.starlight.color)
+        settings.customColor ?? (scheme == .dark ? TintPreset.pureBlack.color : TintPreset.pureWhite.color)
     }
 
     private func matches(_ preset: TintPreset) -> Bool {
