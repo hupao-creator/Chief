@@ -89,6 +89,21 @@ stable initialization confirms discovery after native first-run writes. The repl
 the native protocol with an isolated home and loopback API address.
 [Development diagnostics](../../internal/platform/diagnostics/README.md)
 
+### Native layout reentry
+
+Run `python3 tools/e2e/dev-diagnostics/layout_reentry.py --output /tmp/chief-layout-evidence`
+on a graphical Mac. The [replay](dev-diagnostics/layout_reentry.py) mounts an
+offscreen SwiftUI hosting view and calls the real constraint update during a
+render. It checks the actual system warning and the [incident reader](../diagnostics/incidents.py)
+for a recorded receiver and window. Quiet layout, multiple hosts, other bundle
+identities and missing backtrace evidence exercise the boundaries of attribution.
+The [WAL write replay](../verification/runtime-performance/wal-attribution/README.md)
+exercises the Runtime's SQLite accounting separately. The [incident reader
+CLI replay](dev-diagnostics/incident_reader.py) feeds synthetic Apple disk
+reports and archived log records to the same command. It checks runtime
+identity, delayed windows, missing source/window records and measured zero
+using the selected Python interpreter.
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)
