@@ -521,6 +521,16 @@ func (r *rpcTransport) read() {
 			}
 			continue
 		}
+		if err == io.EOF {
+			// An exiting child closes stdout just before Wait publishes its status.
+			// Return to let Wait report that status after the final frames drain.
+			// A live child can also close stdout and must still fail promptly.
+			select {
+			case <-r.done:
+				return
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
 		if err != nil {
 			r.terminate(fmt.Errorf("Pi RPC output disconnected"))
 			return

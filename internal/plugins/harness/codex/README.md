@@ -79,7 +79,7 @@ are not projected into the source session; their native processes, temporary
 workspace and one-shot configuration homes are drained on successful cleanup. Ownership release, process exit, temporary-file cleanup and source-state
 preservation are implemented responsibilities of that read owner.
 
-Resume supplies tool definitions again while preserving native history in the same home. Tool schema changes do not themselves discard compacted context. Ordinary/extend modes share a home; exclusive mode uses isolated configuration. User-global Codex configuration is not rewritten.
+Resume requests thread metadata with `excludeTurns`, so the native app-server can reopen the same thread without serializing its saved turns into one JSONL reply. The [large history replay](../../../../tools/e2e/codex-resume/run.py) reopens 18 completed turns with 1 MiB replies through the production adapter. Resume supplies tool definitions again while preserving native history in the same home. Tool schema changes do not themselves discard compacted context. Ordinary/extend modes share a home; exclusive mode uses isolated configuration. User-global Codex configuration is not rewritten.
 
 Exclusive app-servers disable the native plugin feature at process launch. Native
 startup can synchronize the curated marketplace before thread configuration is

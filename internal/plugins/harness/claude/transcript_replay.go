@@ -13,6 +13,7 @@ import (
 // used by a Handle, with a synthetic admitted execution.
 func NewTranscriptReplay() func(map[string]any) (json.RawMessage, error) {
 	state, parser := NewState(), newParser("")
+	costs := initialCosts(TransportOptions{})
 	input := func(text string) model.AgentInput {
 		return model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: text}}}
 	}
@@ -21,7 +22,11 @@ func NewTranscriptReplay() func(map[string]any) (json.RawMessage, error) {
 		if text, ok := frame["steer"].(string); ok {
 			turn.addPrompt(input(text), "steer:fixture")
 		} else if frame != nil {
-			parser.apply(state, turn, frame, nil)
+			event := NativeEvent{Frame: frame}
+			if frame["type"] == "result" {
+				event.CostDeltas, event.CostComplete = costs.observe(frame)
+			}
+			parser.apply(state, turn, event, nil)
 			if frame["type"] == "result" {
 				outcome := "completed"
 				if claudeResultFailed(frame) {

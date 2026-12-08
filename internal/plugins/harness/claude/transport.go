@@ -45,6 +45,8 @@ type TransportOptions struct {
 	OnEvent    func(NativeEvent)
 }
 type NativeEvent struct {
+	CostDeltas     map[string]float64
+	CostComplete   bool
 	ExecutionID    string
 	Frame          map[string]any
 	Outcome, Error string
@@ -84,6 +86,11 @@ type Transport struct {
 	stdin              io.WriteCloser
 	done               chan struct{}
 	controls           map[string]chan controlResult
+	initializeID       string
+	awaitingInit       bool
+	modelCosts         costTracker
+	launchError        string
+	processError       string
 	interactions       map[string]map[string]any
 	active             *nativeExecution
 	lastExecution      string
@@ -197,6 +204,11 @@ func (t *Transport) spawn() error {
 	if err != nil {
 		return err
 	}
+	t.modelCosts = initialCosts(t.options)
+	t.awaitingInit = true
+	t.launchError = ""
+	t.processError = ""
+	t.stderr = ""
 	cmd := exec.Command(t.options.Executable, args...)
 	cmd.Dir = t.options.Cwd
 	cmd.Env = environmentList(env)
@@ -297,9 +309,18 @@ func (t *Transport) spawn() error {
 		}
 		stopping := t.stopping || t.disposed
 		message := strings.TrimSpace(t.stderr)
-		if message == "" {
+		switch {
+		case err != nil && message != "":
+			message = fmt.Sprintf("Claude process exited: %v: %s", err, message)
+		case err != nil:
 			message = fmt.Sprintf("Claude process exited: %v", err)
+		case message == "":
+			message = "Claude process exited"
 		}
+		if t.launchError != "" {
+			message = t.launchError
+		}
+		t.processError = message
 		active := t.active
 		if !stopping {
 			t.active = nil
@@ -440,10 +461,41 @@ func (t *Transport) controlTimeout(ctx context.Context, request map[string]any, 
 		t.mu.Unlock()
 		return nil, errors.New("Claude transport closed")
 	}
+	if request["subtype"] == "initialize" {
+		if message := nonempty(t.launchError, t.processError); message != "" {
+			t.mu.Unlock()
+			return nil, errors.New(message)
+		}
+		t.initializeID = id
+	}
 	t.controls[id] = ch
 	t.mu.Unlock()
-	defer func() { t.mu.Lock(); delete(t.controls, id); t.mu.Unlock() }()
+	defer func() {
+		t.mu.Lock()
+		delete(t.controls, id)
+		if t.initializeID == id {
+			t.initializeID = ""
+		}
+		t.mu.Unlock()
+	}()
 	if err := t.writeContext(ctx, map[string]any{"type": "control_request", "request_id": id, "request": request}); err != nil {
+		// A process can exit before registering or reading initialize. Its
+		// pipes may still be draining; preserve the native exit diagnosis.
+		if request["subtype"] == "initialize" && ctx.Err() == nil {
+			t.mu.Lock()
+			done := t.done
+			t.mu.Unlock()
+			select {
+			case <-done:
+				t.mu.Lock()
+				message := t.processError
+				t.mu.Unlock()
+				if message != "" {
+					return nil, errors.New(message)
+				}
+			case <-ctx.Done():
+			}
+		}
 		return nil, err
 	}
 	select {
@@ -769,11 +821,19 @@ func (t *Transport) handleFrame(frame map[string]any) {
 		go t.stopProcess()
 		return
 	}
+	if typ == "system" && frame["subtype"] == "init" {
+		t.mu.Lock()
+		t.modelCosts.nativeVersion(str(frame["claude_code_version"]))
+		t.mu.Unlock()
+	}
 	if typ == "control_response" {
 		response := obj(frame["response"])
 		id := str(response["request_id"])
 		t.mu.Lock()
 		ch := t.controls[id]
+		if id == t.initializeID && ch != nil {
+			t.awaitingInit = false
+		}
 		delete(t.controls, id)
 		t.mu.Unlock()
 		if ch != nil {
@@ -904,10 +964,27 @@ func claudeResultFailed(frame map[string]any) bool {
 	return frame["is_error"] == true || str(frame["subtype"]) != "" && str(frame["subtype"]) != "success"
 }
 
+func claudeResultError(frame map[string]any) string {
+	parts := []string{}
+	for _, value := range arr(frame["errors"]) {
+		if message := str(value); message != "" {
+			parts = append(parts, message)
+		}
+	}
+	return nonempty(strings.Join(parts, "\n"), nonempty(str(frame["result"]), "Claude execution failed"))
+}
+
 func (t *Transport) handleResult(frame map[string]any) {
 	id := str(frame["user_message_uuid"])
 	t.mu.Lock()
 	active := t.active
+	if id == "" && t.awaitingInit && claudeResultFailed(frame) {
+		t.launchError = claudeResultError(frame)
+		if reply := t.controls[t.initializeID]; reply != nil {
+			delete(t.controls, t.initializeID)
+			reply <- controlResult{err: errors.New(t.launchError)}
+		}
+	}
 	if active == nil || id == "" {
 		t.mu.Unlock()
 		return
@@ -923,6 +1000,7 @@ func (t *Transport) handleResult(frame map[string]any) {
 		t.mu.Unlock()
 		return
 	}
+	costs, complete := t.modelCosts.observe(frame)
 	active.boundaries = append(active.boundaries[:index], active.boundaries[index+1:]...)
 	live := active.boundaries[:0]
 	for _, b := range active.boundaries {
@@ -935,16 +1013,7 @@ func (t *Transport) handleResult(frame map[string]any) {
 	message := ""
 	if claudeResultFailed(frame) {
 		outcome = "failed"
-		parts := []string{}
-		for _, v := range arr(frame["errors"]) {
-			if s := str(v); s != "" {
-				parts = append(parts, s)
-			}
-		}
-		message = strings.Join(parts, "\n")
-		if message == "" {
-			message = nonempty(str(frame["result"]), "Claude execution failed")
-		}
+		message = claudeResultError(frame)
 	}
 	pending := len(active.boundaries) > 0
 	if pending {
@@ -955,7 +1024,7 @@ func (t *Transport) handleResult(frame map[string]any) {
 		t.lastExecution = active.id
 	}
 	t.mu.Unlock()
-	t.emit(NativeEvent{ExecutionID: active.id, Frame: frame})
+	t.emit(NativeEvent{ExecutionID: active.id, Frame: frame, CostDeltas: costs, CostComplete: complete})
 	if !pending {
 		if active.cancelled {
 			outcome = "interrupted"
@@ -1088,6 +1157,9 @@ func (t *Transport) Interrupt(ctx context.Context) error {
 		return nil
 	}
 	active.cancelled = true
+	// Cancellation can spend tokens without a terminal result. A later
+	// command on the retained process cannot claim that unobserved cost.
+	t.modelCosts = costTracker{previous: modelCosts{}}
 	t.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
