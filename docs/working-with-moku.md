@@ -56,17 +56,11 @@ In Chief's input box, name the existing tasks and give the instruction each agen
 
 Open each task’s card in Overview to see the follow-up in its conversation. A finished task can start a new run. If a task is waiting for an answer or approval, respond in that conversation, then ask Chief to retry that task. The other tasks can receive the follow-up even if one is blocked.
 
-## Remove a finished task’s worktree
+## Find a task’s worktree
 
-From Overview, tell Chief which task’s worktree to remove. For example, “Remove the worktree for the finished settings review in my Calendar project.” Chief uses the task to identify the checkout it created.
+When Chief starts a task in a separate Git worktree, ask Chief where the task is working to get its folder path. The folder stays on disk when the task finishes. Open the task’s card in Overview to send a follow-up in the same folder. Use Git to clean up the worktree when you’re finished with it. If Chief reports that removal is pending, start a new task in your project folder to continue.
 
 If Chief quits while creating a task and the task never appears, the folder it created can still contain your work. Asking again for the same worktree name creates a separate folder, such as `review-2`. Your edits stay in the original folder.
-
-Finish any foreground and background work first. Create a branch or tag at any task commits you want to keep. Leave the checkout in its original detached HEAD state and move out any files you want to keep, including ignored files. A locked checkout or one shared with another task must stay in place. If Chief reports a reason it kept the worktree, resolve it before asking again.
-
-Chief also keeps the worktree if it cannot verify the files or find a saved branch or tag for a recoverable commit. If Git has already unregistered the worktree and Chief reports files left behind, inspect the folder it names. Move the remaining folder somewhere safe, then ask Chief to finish removing the same task’s worktree. If the checkout folder is gone but Chief says Git still lists it, resolve any reported permission issue and ask Chief to finish removing that same task’s worktree. You can also retry the same task after a recording failure.
-
-After a successful removal, the checkout folder is gone. The task conversation stays in its original project, and its saved commits and branches remain in Git. Start a new task if you want an agent to do more work there.
 
 ## Find Chief's replies
 

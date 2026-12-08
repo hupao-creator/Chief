@@ -71,7 +71,7 @@ contract even when native tool-schema conversion drops composition details.
 Moku retains the same named-target schema and authoritative validation; Pi,
 OpenCode and Claude continue receiving their existing definitions.
 
-[tools.go](tools.go) implements `grep_threads`, `list_threads`, `create_thread`, `remove_worktree`, `get_thread_status`, `send_to_thread`, `interrupt_thread`, `ask_thread` and `talk`. Tool calls and results are audited under the owning Moku execution; cancellation follows the captured owner. Creation success means the target input was admitted, not that its work has completed. Listing and queries retain bounded, explicit public access. `ask_thread` makes a model request against an ordinary Agent Thread history fork or captured snapshot; it does not return raw history, send a message to the source, or change source state. The snapshot can be stale and is not a live status query. Terminal events arrive automatically; do not poll for progress or readiness.
+[tools.go](tools.go) implements `grep_threads`, `list_threads`, `create_thread`, `get_thread_status`, `send_to_thread`, `interrupt_thread`, `ask_thread` and `talk`. Tool calls and results are audited under the owning Moku execution; cancellation follows the captured owner. Creation success means the target input was admitted, not that its work has completed. Listing and queries retain bounded, explicit public access. `ask_thread` makes a model request against an ordinary Agent Thread history fork or captured snapshot; it does not return raw history, send a message to the source, or change source state. The snapshot can be stale and is not a live status query. Terminal events arrive automatically; do not poll for progress or readiness.
 
 When at least one enabled Harness implements `AccountUsageReader`, Chief also receives `read_account_usage`. Its `harnessId` choices come from the enabled readers independently of task dispatch targets. A request such as `{"harnessId":"agy"}` reads the current account through that Harness in the Chief workspace. The owning tool execution retains the response. Each new query starts a fresh read. [Antigravity quota](../../plugins/harness/agy/README.md#account-usage)
 
@@ -113,12 +113,10 @@ The tool passes an explicit absolute `cwd` through unchanged, including whitespa
 
 Every `create_thread` call supplies `worktree` as a boolean. `false` uses an explicit existing directory or allocates a temporary workspace. `true` requires an explicit committed Git workspace. The result distinguishes base `workspace.cwd` from execution `workspace.worktreeCwd`. A nonblank `worktreeName` requires `worktree:true`. This optional directory label stays separate from the task title; [workspace rules](../workspaces/README.md) define validation, normalization, collisions and reported adjustments.
 
-On an explicit cleanup request, `remove_worktree` accepts only the owning ordinary
-`threadId`. Its binding uses the current Chief execution scope and records the
-call and result in the tool transcript. Success returns `ok`, `threadId` and
-the confirmed `absentRoot`. A partial removal reports the retained path or pending write. Retry with the same owning `threadId`. The thread still reports its base `workspace.cwd`
-and directory tag. Its former execution directory is available as
-`workspace.removedWorktreeCwd`. See the [removal checks](../workspaces/README.md#explicit-removal).
+Chief can create managed worktrees and query their paths. Cleanup belongs to the
+[internal Runtime](../../core/runtime/worktree.go). For a task whose worktree has
+been retired, `get_thread_status` reports the base `workspace.cwd` and the
+former execution directory in `workspace.removedWorktreeCwd`.
 
 Ordinary task creation uses the destination adapter's static argument contract.
 The model, provider, thinking controls and service tiers visible to Chief come

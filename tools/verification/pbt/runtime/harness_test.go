@@ -185,7 +185,7 @@ func chiefToolConfiguration(r *core.Runtime, chiefCwd string, harnesses map[stri
 			return r.ConfigureMokuThread(ctx, id, revision, c.HarnessID, c.Settings, c.AppliedSettings, c.SettingsRevision, c.Cwd)
 		},
 		OpenSession: r.OpenMokuThread, CloseSession: r.CloseMokuThread, SendSession: r.SendMokuThread, SubscribeCommitted: r.OnMokuThreadCommitted,
-		RemoveWorktree: r.RemoveWorktree, SendThread: r.SendThread, PendingDeliveries: r.ReadyMokuDeliveries, SendDelivery: r.SendMokuDelivery,
+		SendThread: r.SendThread, PendingDeliveries: r.ReadyMokuDeliveries, SendDelivery: r.SendMokuDelivery,
 		EnsureSession: func(ctx context.Context, c moku.SessionConfiguration) (model.ThreadRecord, error) {
 			return r.EnsureMokuThread(ctx, c.HarnessID, c.Settings, c.Cwd)
 		},

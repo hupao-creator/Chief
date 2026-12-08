@@ -41,7 +41,6 @@ func (b *Bootstrap) mokuConfiguration(cwd string) moku.Configuration {
 		PendingDeliveries: r.ReadyMokuDeliveries, SendDelivery: r.SendMokuDelivery,
 		SubscribeCommitted: r.OnMokuThreadCommitted, SubscribeDiagnostics: b.subscribeDiagnostics,
 		SubscribeUserThreadActions: r.SubscribeUserThreadActions,
-		RemoveWorktree:             r.RemoveWorktree,
 		CreateThread: func(ctx context.Context, request moku.CreateThreadRequest) (moku.CreatedThread, error) {
 			result, err := r.CreateThread(ctx, core.CreateThreadRequest{ResolveSettings: request.ResolveSettings, TaskRole: request.TaskRole, HarnessID: request.HarnessID, Input: request.Input, Cwd: request.Cwd, Worktree: request.Worktree})
 			return moku.CreatedThread{Record: result.Record, Execution: result.Execution, Acknowledgement: result.Acknowledgement, WorktreeName: result.WorktreeName, WorktreeNameAdjusted: result.WorktreeNameAdjusted, WorktreeNameNotice: result.WorktreeNameNotice}, err
