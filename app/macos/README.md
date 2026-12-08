@@ -58,6 +58,29 @@ scope was recorded. Missing scope records, activity ancestry or stack frames
 limit attribution. The observer does not cover framework paths that bypass
 this public entry point.
 
+If several hosting views are candidates, an arm64 development session with
+matching debug symbols can capture the live view during a controlled visit.
+Attach Xcode's LLDB to the intended debuggable Chief development process,
+then load the [one-shot capture](../../tools/diagnostics/layout_debugger.py)
+from the repository. Replace the path with the absolute checkout path.
+
+```text
+(lldb) command script import /path/to/Chief/tools/diagnostics/layout_debugger.py
+(lldb) chief-layout-capture
+(lldb) continue
+```
+
+The breakpoint stops at the SwiftUI warning only when its caller is the
+hosting reentry check. During that stop, the command reads the receiver
+argument of the active Chief constraints call, compares the Swift self
+register in both system frames, and checks for that exact live hosting
+view in the receiver's public AppKit subtree. `matchedLiveHost` reports
+the child-index path at the fault. `unavailable` means the symbol, frame,
+register or bounded traversal could not verify an instance. The command
+disables its breakpoint at the first matching warning. Use `continue` to
+resume the app. Other architectures, operating-system symbol changes and
+targets without debugger access limit this optional capture.
+
 ## Local file links
 
 The Agent, Execution and related-execution Markdown readers share the
