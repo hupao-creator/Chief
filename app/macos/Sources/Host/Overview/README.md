@@ -46,6 +46,11 @@ the cover and metadata of a Super Thread. The
 interface theme selects white (sRGB `#FFFFFF`) in Light and black
 (sRGB `#000000`) in Dark. Both use 35% tint opacity.
 The surface has no separate outline.
+Already mounted Agent and Super Thread cards, their badges, covers and extension
+content follow an interface-theme change without a layout revision, reopening a
+card or dismissing Settings. The Canvas forwards the color scheme through both
+Equatable card boundaries so their separate AppKit hosting views receive the
+updated environment; the material and ink retain their existing styles.
 The glass travels with the card in the semantic camera plane during scrolling
 and layout changes. A Super Thread collection owns one stationary backdrop
 behind its turning pages. Reduce Transparency uses an opaque card fill. Carousel navigation uses native Liquid Glass.

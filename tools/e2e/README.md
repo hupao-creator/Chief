@@ -453,6 +453,10 @@ live agent session.
 In an Overview window with Agent and Super Thread cards, check a single-cell
 Agent and one with an extension. Each Agent has one continuous glass card and
 a separate round glass emoji badge. Inspect both in light and dark appearance.
+With those cards already visible, open Settings → General and select Dark, then
+Light. After each selection, check the card surfaces, badges, text, Super Thread
+cover and Agent extension content behind the still-open panel before clicking,
+closing or scrolling elsewhere; each must match the new appearance immediately.
 Completion adds a pale green tint and a check. Check the unread bookmark and
 the conversation glyph on a task awaiting its emoji. With Reduce Transparency,
 inspect the opaque card and badge fills. Scroll horizontally, open a card and

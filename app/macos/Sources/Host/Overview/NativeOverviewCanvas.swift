@@ -156,6 +156,7 @@ public enum NativeOverviewViewportDefaults {
 }
 
 public struct NativeOverviewCanvas<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
     private let suppliedItems: [NativeOverviewItem]?
     private let suppliedContent: NativeOverviewContentStore?
     @State private var localContent: NativeOverviewContentStore
@@ -316,7 +317,8 @@ public struct NativeOverviewCanvas<Content: View>: View {
     }
 
     private func cardShell(_ placement: NativeOverviewPlacement, slot: OverviewCardContentState) -> some View {
-        return OverviewCardShell(slot: slot, pose: pose(placement), motion: cardMotions[placement.id], visible: visible).equatable()
+        return OverviewCardShell(slot: slot, pose: pose(placement), motion: cardMotions[placement.id],
+                                 visible: visible, colorScheme: colorScheme).equatable()
     }
     private func semanticCard(_ placement: NativeOverviewPlacement, slot: OverviewCardContentState, size: CGSize) -> some View {
         return OverviewCardSemantic(
@@ -324,7 +326,7 @@ public struct NativeOverviewCanvas<Content: View>: View {
             viewport: size, coordinateSpace: ownership,
             cloudAnimationsEnabled: inheritedCloudAnimationsEnabled && cloudAnimationsEnabled,
             isLayingOut: state.isLayingOut, isActive: state.activeIDs.contains(slot.id),
-            localeIdentifier: locale.identifier, contentIdentity: cardContentIdentity,
+            localeIdentifier: locale.identifier, colorScheme: colorScheme, contentIdentity: cardContentIdentity,
             stateIdentity: ObjectIdentifier(state),
             onAppear: { state.cardAppeared($0) }, onDisappear: { state.cardDisappeared($0) },
             content: card).equatable()
@@ -728,9 +730,11 @@ private struct OverviewCardShell: View, Equatable {
     let pose: OverviewCardPose
     let motion: OverviewCardMotion?
     let visible: Bool
+    let colorScheme: ColorScheme
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.slot === rhs.slot && lhs.pose == rhs.pose && lhs.motion == rhs.motion && lhs.visible == rhs.visible
+            && lhs.colorScheme == rhs.colorScheme
     }
 
     var body: some View {
@@ -760,6 +764,7 @@ private struct OverviewCardSemantic<Content: View>: View, Equatable {
     let isLayingOut: Bool
     let isActive: Bool
     let localeIdentifier: String
+    let colorScheme: ColorScheme
     let contentIdentity: ObjectIdentifier?
     let stateIdentity: ObjectIdentifier
     let onAppear: (String) -> Void
@@ -773,6 +778,7 @@ private struct OverviewCardSemantic<Content: View>: View, Equatable {
             && lhs.cloudAnimationsEnabled == rhs.cloudAnimationsEnabled
             && lhs.isLayingOut == rhs.isLayingOut && lhs.isActive == rhs.isActive
             && lhs.localeIdentifier == rhs.localeIdentifier
+            && lhs.colorScheme == rhs.colorScheme
             && lhs.contentIdentity == rhs.contentIdentity
             && lhs.stateIdentity == rhs.stateIdentity
     }
@@ -783,7 +789,8 @@ private struct OverviewCardSemantic<Content: View>: View, Equatable {
             // Visibility also owns semantic clocks; disabling decorative
             // effects must not freeze the duration of a visible card.
             OverviewSwiftUICard(item: item, visible: visible,
-                viewport: viewport, coordinateSpace: coordinateSpace, contentIdentity: contentIdentity, content: content).equatable()
+                viewport: viewport, coordinateSpace: coordinateSpace, colorScheme: colorScheme,
+                contentIdentity: contentIdentity, content: content).equatable()
                 .environment(\.threadCardCloudAnimationsEnabled, cloudAnimationsEnabled)
                 .environment(\.threadCardUsesFlatMaterials, true)
                 .onAppear { onAppear(item.id) }
@@ -801,11 +808,12 @@ private struct OverviewSwiftUICard<Content: View>: View, Equatable {
     nonisolated let visible: Bool
     nonisolated let viewport: CGSize
     nonisolated let coordinateSpace: UUID
+    nonisolated let colorScheme: ColorScheme
     nonisolated let contentIdentity: ObjectIdentifier?
     let content: (NativeOverviewItem) -> Content
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.visible == rhs.visible && lhs.viewport == rhs.viewport && lhs.coordinateSpace == rhs.coordinateSpace
-            && lhs.contentIdentity == rhs.contentIdentity
+            && lhs.colorScheme == rhs.colorScheme && lhs.contentIdentity == rhs.contentIdentity
     }
     @State private var inViewport = false
     @State private var animationVisibility = ThreadCardAnimationVisibility(isVisible: false)
