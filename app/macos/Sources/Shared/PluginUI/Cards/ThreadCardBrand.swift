@@ -18,27 +18,31 @@ public struct ThreadCardProviderStatus: View {
     public let running: Bool
     public let completedBackground: Bool
     public let emojiUsesLiquidGlass: Bool
+    private let showsArchive: Bool
     @Environment(\.locale) private var locale
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
     public init(label: String, emoji: String? = nil,
                 terminal: ThreadCardTerminalStatus? = nil, completedBackground: Bool = false,
-                emojiUsesLiquidGlass: Bool = false, running: Bool = false) {
+                emojiUsesLiquidGlass: Bool = false, running: Bool = false, showsArchive: Bool = false) {
         self.label = label; self.emoji = emoji; self.terminal = terminal
         self.running = running
         self.completedBackground = completedBackground
         self.emojiUsesLiquidGlass = emojiUsesLiquidGlass
+        self.showsArchive = showsArchive
     }
     public var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Group {
-                if let number {
+                if showsArchive {
+                    ThreadCardArchiveGlyph()
+                } else if let number {
                     Text(verbatim: number).font(.system(size: 21).monospacedDigit())
                         .foregroundStyle(NativePalette.overview.inkStrong.swiftUI)
                 } else if let emoji, !emoji.isEmpty { Text(emoji).font(.system(size: 21)).threadIdentityElement("emoji", detail: false, text: emoji) }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)
-            if let terminal { TerminalBadge(terminal: terminal, tone: tone).id(terminal) }
+            if let terminal, !showsArchive { TerminalBadge(terminal: terminal, tone: tone).id(terminal) }
         }
         .frame(width: Self.diameter, height: Self.diameter).foregroundStyle(tone)
         .background {
@@ -54,7 +58,7 @@ public struct ThreadCardProviderStatus: View {
             completed: terminal == .completed || completedBackground,
             emojiUsesLiquidGlass: emojiUsesLiquidGlass))
         .overlay(alignment: .topLeading) {
-            if unread {
+            if unread && !showsArchive {
                 Image(systemName: "bookmark.fill")
                     .resizable().aspectRatio(contentMode: .fit)
                     .frame(width: 12, height: 16)
@@ -86,8 +90,12 @@ private struct ThreadCardBadgeMaterial: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if emojiUsesLiquidGlass && hasEmoji {
-            content.nativeRegularCardGlass(in: Circle(), opaque: completed
-                ? NativePalette.overviewWorkStatusFill.swiftUI : NativePalette.overview.surfaceStrong.swiftUI)
+            content.background {
+                Color.clear.nativeRegularCardGlass(in: Circle(),
+                    opaque: completed ? NativePalette.overviewWorkStatusFill.swiftUI : NativePalette.overview.surfaceStrong.swiftUI,
+                    tint: completed ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24) : nil)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
         } else if flatMaterials && hasEmoji {
             content.background(completed ? NativePalette.overviewWorkStatusFill.swiftUI
                 : NativePalette.overview.surfaceStrong.swiftUI, in: Circle())
@@ -227,9 +235,17 @@ public extension EnvironmentValues {
     }
 }
 
+struct ThreadCardArchiveGlyph: View {
+    var body: some View {
+        NativeIcon(name: "X", size: 20)
+            .foregroundStyle(NativePalette.overview.ink.swiftUI)
+            .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
+    }
+}
+
 struct ThreadCardArchiveBadge<Content: View>: View {
     let hovered: Bool
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (_ showsArchive: Bool) -> Content
     @Environment(\.threadCardArchiveAction) private var archive
     @Environment(\.threadCardArchivePending) private var pending
     @Environment(\.locale) private var locale
@@ -238,15 +254,9 @@ struct ThreadCardArchiveBadge<Content: View>: View {
     var body: some View {
         if let archive {
             Button(action: archive) {
-                ZStack {
-                    content().opacity(hovered || focused ? 0 : 1)
-                    NativeIcon(name: "X", size: 20)
-                        .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
-                        .foregroundStyle(NativePalette.overview.ink.swiftUI)
-                        .background(NativePalette.overview.surfaceStrong.swiftUI, in: Circle())
-                        .opacity(hovered || focused ? 1 : 0)
-                }
-                .contentShape(Circle())
+                content(hovered || focused)
+                    .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .focused($focused)
@@ -258,7 +268,7 @@ struct ThreadCardArchiveBadge<Content: View>: View {
             .accessibilityLabel((locale.language.languageCode?.identifier == "en" ? "Archive conversation" : "归档会话"))
             .help((locale.language.languageCode?.identifier == "en" ? "Archive conversation" : "归档会话"))
         } else {
-            content()
+            content(false)
         }
     }
 }

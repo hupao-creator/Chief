@@ -190,23 +190,26 @@ private struct ThreadCardIdentity: View {
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .threadCardBadge {
-            ThreadCardArchiveBadge(hovered: hovered) {
-                Group {
-                    if let providerStatus { providerStatus }
-                    else if let status {
-                        ThreadCardProviderStatus(label: status.providerLabel(identity.harness?.label, locale: locale), emoji: emoji,
-                                                 terminal: status.terminal, emojiUsesLiquidGlass: emojiUsesLiquidGlass, running: status.kind == .running)
-                    } else if let providerStatus = identity.providerStatus {
-                        ThreadCardProviderStatus(label: providerStatus, emoji: emoji,
-                                                 emojiUsesLiquidGlass: emojiUsesLiquidGlass)
-                    } else if emoji != nil {
-                        ThreadCardProviderStatus(label: identity.title, emoji: emoji,
-                                                 emojiUsesLiquidGlass: emojiUsesLiquidGlass)
+            ThreadCardArchiveBadge(hovered: hovered) { showsArchive in
+                if providerStatus == nil, let label = badgeLabel {
+                    ThreadCardProviderStatus(label: label, emoji: emoji, terminal: status?.terminal,
+                                             emojiUsesLiquidGlass: emojiUsesLiquidGlass, running: status?.kind == .running,
+                                             showsArchive: showsArchive)
+                } else {
+                    ZStack {
+                        providerStatus.opacity(showsArchive ? 0 : 1)
+                        if showsArchive {
+                            ThreadCardArchiveGlyph().background(NativePalette.overview.surfaceStrong.swiftUI, in: Circle())
+                        }
                     }
                 }
             }
         }
         .clipped()
+    }
+    private var badgeLabel: String? {
+        status?.providerLabel(identity.harness?.label, locale: locale) ?? identity.providerStatus
+            ?? (emoji == nil ? nil : identity.title)
     }
     private var effort: String? {
         if let value = identity.effort, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

@@ -1271,7 +1271,8 @@ public final class NativeOverviewWorkspaceModel {
             entries.append((thread.createdAt, entries.count, .init(id: thread.id.string,
                 columns: projection.envelope.footprint.columns, rows: projection.envelope.footprint.rows,
                 structureKey: projection.envelope.structureKey.string,
-                needsAttention: thread.observation.latestExecution?.status == .waitingForUser, presentationID: token)))
+                needsAttention: thread.observation.latestExecution?.status == .waitingForUser, presentationID: token,
+                providesCardSurface: true)))
         }
         for application in collection.applications {
             let entry = application.entry

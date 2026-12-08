@@ -82,7 +82,7 @@ private struct WorkspaceApp: App {
 @MainActor @Observable
 final class WorkspaceSession {
     private(set) var benchmarkOverview = false
-    private(set) var benchmarkEmojiGlass = false
+    private(set) var benchmarkUsesFlatEmojiBadge = false
     private(set) var locale = DesktopLocale.system
     var model: NativeWorkspaceModel?
     var presentation: NativeWorkspacePresentation?
@@ -110,7 +110,7 @@ final class WorkspaceSession {
             let options = try LaunchOptions()
             launchReceipt = options.launchReceipt
             benchmarkOverview = options.benchmarkOverview
-            benchmarkEmojiGlass = options.benchmarkEmojiBadge == "liquid-glass"
+            benchmarkUsesFlatEmojiBadge = options.benchmarkEmojiBadge == "flat"
             failurePhase = "profile_failed"
             let lease = try RuntimeProfileClientLease(dataDirectory: options.dataDirectory)
             if try lease.profile.hasPendingFactoryReset() {
@@ -366,7 +366,7 @@ struct WorkspaceWindow: View {
                 ProgressView(session.locale.text("正在恢复出厂设置…", "Resetting Chief…"))
             } else if let model = session.model, let presentation = session.presentation {
                 NativeWorkspaceView(model: model, presentation: presentation).id(session.generation)
-                    .environment(\.agentThreadEmojiUsesLiquidGlass, session.benchmarkEmojiGlass)
+                    .environment(\.overviewBenchmarkUsesFlatEmojiBadge, session.benchmarkUsesFlatEmojiBadge)
                     .environment(\.requestFactoryReset, session.requestFactoryReset)
             } else {
                 ContentUnavailableView(session.locale.text("无法打开 Chief", "Unable to open Chief"),
@@ -431,7 +431,7 @@ private struct LaunchOptions {
         launchReceipt = options["--launch-receipt"].map { URL(fileURLWithPath: $0) }
         explicitDataDirectory = options["--data-dir"] != nil
         benchmarkOverview = options["--benchmark-scenario"] == "overview"
-        benchmarkEmojiBadge = options["--benchmark-agent-emoji-badge"] ?? "flat"
+        benchmarkEmojiBadge = options["--benchmark-agent-emoji-badge"] ?? "liquid-glass"
         if options["--benchmark-agent-emoji-badge"] != nil, !benchmarkOverview {
             throw NSError(domain: "ChiefLaunch", code: 6,
                           userInfo: [NSLocalizedDescriptionKey: "Badge experiments require --benchmark-scenario overview."])

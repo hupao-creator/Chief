@@ -340,6 +340,16 @@ live agent session.
 
 ## Agent Thread running badge
 
+In an Overview window with Agent and Super Thread cards, check a single-cell
+Agent and one with an extension. Each Agent has one continuous glass card and
+a separate round glass emoji badge. Inspect both in light and dark appearance.
+Completion adds a pale green tint and a check. Check the unread bookmark and
+the conversation glyph on a task awaiting its emoji. With Reduce Transparency,
+inspect the opaque card and badge fills. Scroll horizontally, open a card and
+return to its position. On a manually stopped task, hover and then focus
+Archive conversation with the keyboard. The close glyph occupies the emoji
+circle. Return archives the task. [Overview materials and archive action](../../app/macos/Sources/Host/Overview/README.md)
+
 The [native badge replay](../../demos/running-emoji-badge/README.md) mounts the default
 44pt badge in four production card views. Its window recording exercises running,
 idle and completed fixtures and the adaptive harness colors. The [Overview probe](../verification/overview-ci-performance/README.md)

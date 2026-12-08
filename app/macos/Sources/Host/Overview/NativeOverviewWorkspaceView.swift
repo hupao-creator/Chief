@@ -237,6 +237,7 @@ private struct NativeOverviewWorkspaceCard: View {
             case .harness(let snapshot):
                 let thread = snapshot.input.thread
                 snapshot.card(respond: { try await respond($0, thread: thread) }, openThread: { open(thread.id) })
+                    .overviewAgentCardSurface()
                     .environment(\.threadCardUnread, thread.bookmarkVersion.map {
                         model.workspace.preferences.threadReadHistory.isUnread(.init(threadID: thread.id, typeID: "agent"), version: $0)
                     } ?? false)
