@@ -14,13 +14,15 @@ struct TintPreset: Identifiable {
     var strength: Double { Double(percent) / 100 }
     var color: Color { NativePalette.color(rgb).swiftUI }
 
-    static let pacificBlue = Self(name: "海蓝色", model: "iPhone 12 Pro", rgb: 0x284656, percent: 34,
-                                  scheme: .dark, preferred: true)
+    static let deepPurple = Self(name: "暗紫色", model: "iPhone 14 Pro", rgb: 0x4C4058,
+                                 percent: NativePalette.overviewAgentTintPercent, scheme: .dark, preferred: true)
+    static let starlight = Self(name: "星光色", model: "iPhone 13", rgb: 0xF6EEE1,
+                                percent: NativePalette.overviewAgentTintPercent, scheme: .light, preferred: true)
     static let all: [Self] = [
-        pacificBlue,
+        deepPurple,
+        .init(name: "海蓝色", model: "iPhone 12 Pro", rgb: 0x284656, percent: 34, scheme: .dark),
         .init(name: "苍岭绿色", model: "iPhone 13 Pro", rgb: 0x384C3E, percent: 32, scheme: .dark),
-        .init(name: "暗紫色", model: "iPhone 14 Pro", rgb: 0x4C4058, percent: 28, scheme: .dark),
-        .init(name: "星光色", model: "iPhone 13", rgb: 0xF6EEE1, percent: 32, scheme: .light, preferred: true),
+        starlight,
         .init(name: "远峰蓝色", model: "iPhone 13 Pro", rgb: 0xACBFD4, percent: 24, scheme: .light),
         .init(name: "粉色", model: "iPhone 15", rgb: 0xF2D9DF, percent: 28, scheme: .light)
     ]

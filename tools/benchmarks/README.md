@@ -184,7 +184,7 @@ python3 tools/benchmarks/benchmark.py compare-badge \
 
 The artifact must support `--benchmark-agent-emoji-badge flat|liquid-glass`
 inside the isolated Overview scenario. Ordinary launches and the default
-benchmark use a regular Liquid Glass Agent card and a 44pt glass emoji backdrop.
+benchmark use the [theme-tinted Clear Agent card](../../app/macos/Sources/Host/Overview/README.md) and a 44pt glass emoji backdrop.
 The ordinary clear glass backdrop uses the selected left tag's emoji tint
 strength; the flat comparison keeps a neutral fill. Reduce Transparency blends that tint
 into an opaque fill in the ordinary app.

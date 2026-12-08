@@ -27,7 +27,7 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-    func overviewAgentCardSurface(glass: Glass = .regular, tint: Color? = nil,
+    func overviewAgentCardSurface(glass: Glass = .clear, tint: Color? = NativePalette.overviewAgentGlassTint,
                                  cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
         modifier(OverviewAgentCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius))
     }

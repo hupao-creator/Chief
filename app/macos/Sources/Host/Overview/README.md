@@ -40,8 +40,10 @@ normalizes its distinct labels once. The
 [CPU benchmark and scenario matrix](../../../../../tools/verification/overview-performance/README.md)
 distinguishes model work from GUI and GPU work.
 
-Agent Threads in the workspace and Demo draw one untinted regular Liquid Glass
-surface with 22pt corners behind the full card, including its extension cells.
+Agent Threads in the workspace and Demo draw one Clear Liquid Glass surface
+with 22pt corners behind the full card, including its extension cells. The
+interface theme selects starlight (sRGB `#F6EEE1`) in Light and deep purple
+(sRGB `#4C4058`) in Dark. Both use 35% tint opacity.
 The surface has no separate outline.
 The Agent item supplies its own surface in the semantic camera plane, so the
 glass travels with the content during horizontal scrolling and layout changes.

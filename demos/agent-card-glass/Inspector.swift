@@ -6,34 +6,26 @@ private enum Backdrop: String, CaseIterable { case slate = "石墨", spectrum = 
 private enum Appearance: String, CaseIterable { case system = "系统", light = "浅色", dark = "深色" }
 
 private struct Settings: Equatable {
-    var kind = GlassKind.regular
-    var color = Color.indigo
-    var intensity = 0.0
+    var kind = GlassKind.clear
+    var customColor: Color?
+    var intensity = TintPreset.deepPurple.strength
     var radius = Double(NativeGeometry.overviewCardRadius)
     var backdrop = Backdrop.slate
     var appearance = Appearance.dark
 
     mutating func apply(_ preset: TintPreset) {
         kind = .clear
-        color = preset.color
+        customColor = preset.preferred ? nil : preset.color
         intensity = preset.strength
         appearance = preset.scheme == .dark ? .dark : .light
     }
 
-    static var initialPreview: Self {
-        var settings = Self()
-        settings.apply(.pacificBlue)
-        return settings
-    }
-
-    func matches(_ preset: TintPreset) -> Bool {
-        kind == .clear && color == preset.color && abs(intensity - preset.strength) < 0.0001 &&
-            appearance == (preset.scheme == .dark ? .dark : .light)
-    }
+    var glassColor: Color { customColor ?? NativePalette.overviewAgentGlassColor.swiftUI }
 }
 
 struct GlassInspector: View {
-    @State private var settings = Settings.initialPreview
+    @State private var settings = Settings()
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let setAppearance: (NSAppearance.Name?) -> Void
 
@@ -53,7 +45,7 @@ struct GlassInspector: View {
                 DemoAgentCard(identity: identity, presentation: Self.projection,
                     status: .init(kind: .running, label: "运行中"), emoji: "🎛️",
                     glass: settings.kind == .regular ? .regular : .clear,
-                    tint: settings.intensity == 0 ? nil : settings.color.opacity(settings.intensity),
+                    tint: settings.intensity == 0 ? nil : settings.glassColor.opacity(settings.intensity),
                     cornerRadius: settings.radius)
                     .frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height)
             }
@@ -68,7 +60,7 @@ struct GlassInspector: View {
                     HStack {
                         Text("iPhone 配色")
                         Spacer()
-                        if let preset = TintPreset.all.first(where: settings.matches) {
+                        if let preset = TintPreset.all.first(where: matches) {
                             Text(preset.model)
                         }
                     }.font(.caption).foregroundStyle(.secondary)
@@ -76,13 +68,13 @@ struct GlassInspector: View {
                     presetRow(.light)
                 }
                 Divider()
-                ColorPicker(selection: Binding(get: { settings.color }, set: {
-                    settings.color = $0
+                ColorPicker(selection: Binding(get: { settings.glassColor }, set: {
+                    settings.customColor = $0
                     if settings.intensity == 0 { settings.intensity = 0.35 }
                 }), supportsOpacity: false) {
                     HStack {
                         Text("染色")
-                        if let active = TintPreset.all.first(where: { settings.color == $0.color }) {
+                        if let active = TintPreset.all.first(where: { currentSwatch == $0.color }) {
                             Text(active.hex).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
@@ -104,8 +96,8 @@ struct GlassInspector: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
-                Button("恢复默认值") { settings = Settings() }
-                    .disabled(settings == Settings())
+                Button("恢复默认值") { settings = Settings(appearance: settings.appearance) }
+                    .disabled(settings == Settings(appearance: settings.appearance))
             }
             .padding(24)
             .frame(width: 370)
@@ -121,11 +113,20 @@ struct GlassInspector: View {
         }
     }
 
+    private var currentSwatch: Color {
+        settings.customColor ?? (scheme == .dark ? TintPreset.deepPurple.color : TintPreset.starlight.color)
+    }
+
+    private func matches(_ preset: TintPreset) -> Bool {
+        settings.kind == .clear && currentSwatch == preset.color && scheme == preset.scheme &&
+            abs(settings.intensity - preset.strength) < 0.0001
+    }
+
     private func presetRow(_ scheme: ColorScheme) -> some View {
         HStack(spacing: 5) {
             Text(scheme == .dark ? "深色" : "浅色").font(.caption).foregroundStyle(.secondary)
             ForEach(TintPreset.all.filter { $0.scheme == scheme }) { preset in
-                let selected = settings.matches(preset)
+                let selected = matches(preset)
                 Button {
                     settings.apply(preset)
                 } label: {
