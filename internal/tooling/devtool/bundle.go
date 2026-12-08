@@ -191,7 +191,7 @@ func Bundle(ctx context.Context, repo string, opts BundleOptions) (string, error
 		if opts.BuildNumber != "" {
 			return "", fmt.Errorf("--build-number requires the alpha channel")
 		}
-		identity, err = developmentIdentity(ctx)
+		identity, err = developmentIdentity(ctx, repo, product.Channel)
 		if err != nil {
 			return "", err
 		}
