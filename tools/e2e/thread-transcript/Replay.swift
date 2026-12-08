@@ -141,8 +141,10 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
     let content = try plugin.threadView(input: .init(thread: thread), actions: actions, context: context)
     let registry = NativeReadingInteractions()
     let visit = UUID()
+    let fenceVisit = id == "pi" && stage == "parts"
+    let locale = Locale(identifier: fenceVisit ? "fr_CA" : "en")
     let host = NSHostingView(rootView: content.environment(\.nativeReadingInteractions, registry)
-        .environment(\.nativeReadingInteractionVisit, visit).environment(\.locale, Locale(identifier: "en")).frame(width: 690, height: 700))
+        .environment(\.nativeReadingInteractionVisit, visit).environment(\.locale, locale).frame(width: 690, height: 700))
     let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 690, height: 700),
                           styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
@@ -161,7 +163,17 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
         let body = seen.joined(separator: "\n")
         let finalShown = body.contains("Result") && body.contains("Use café.")
         if stage == "retained", seen == ["Saved answer."] { return seen }
-        if stage == "parts", seen == [id == "pi" ? "Body 🌲" : "Body 🌲 updated", "Tail"] { return seen }
+        if stage == "parts", seen == [id == "pi" ? "Body 🌲" : "Body 🌲 updated", "Tail"] {
+            if fenceVisit {
+                guard let fence = views.last as? MarkdownTextView, fence.enclosingScrollView is MarkdownCodeScrollView else {
+                    throw Mismatch("Pi reply did not mount its code viewport")
+                }
+                guard fence.linkLocale == locale else {
+                    throw Mismatch("Code fence locale \(fence.linkLocale.identifier), expected \(locale.identifier)")
+                }
+            }
+            return seen
+        }
         if stage != "retained", stage != "parts", body.contains("First note") == live, finalShown == (stage != "stream"),
            !body.contains("# Res"), !body.contains("**"), !body.contains("Initial instruction") {
             if stage == "failed" || stage == "waiting" {
@@ -195,7 +207,7 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
                     do {
                         let sample = try JSONValue(data: Data(contentsOf: directory.appendingPathComponent("\(id)-\(stage).json")))
                         let preview = try inspect(id, sample["thread"]!, .init()).1
-                        let expectedPreview = ["retained": "Saved **answer**.", "parts": id == "pi" ? "Body 🌲\nTail" : "Body 🌲 updatedTail", "stream": "First note"][stage] ?? final
+                        let expectedPreview = ["retained": "Saved **answer**.", "parts": id == "pi" ? "Body 🌲\n```\nTail\n```" : "Body 🌲 updatedTail", "stream": "First note"][stage] ?? final
                         guard preview == expectedPreview else { throw Mismatch("Directory reply \(preview)") }
                         for scope in ["execution", "turn"] {
                             let resource = sample[scope]!

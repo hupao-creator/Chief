@@ -245,7 +245,9 @@ func (r *recordReader) Put(collection, id string, value json.RawMessage, options
 	if err = r.bumpCollection(collection); err != nil {
 		return result, err
 	}
-	r.changed(collection, id, previous, &result)
+	if previous == nil || !options.ObservationRefresh {
+		r.changed(collection, id, previous, &result)
+	}
 	return result, nil
 }
 func (r *recordReader) Delete(collection, id string, expectedRevision int64) error {

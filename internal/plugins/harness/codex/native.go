@@ -36,7 +36,7 @@ type NativeSession struct {
 	id, turnID, executionID string
 	settings                Map
 	reasoning               map[nativeReasoningPart]string
-	finals, outputs         map[string]string
+	finals                  map[string]string
 	finalOrder              []string
 	seenUsage               map[string]bool
 	pending                 map[string]*nativePending
@@ -290,7 +290,6 @@ func (n *NativeSession) Start(ctx context.Context, o NativeOptions, executionID 
 	n.reasoning = map[nativeReasoningPart]string{}
 	n.finals = map[string]string{}
 	n.finalOrder = nil
-	n.outputs = map[string]string{}
 	n.seenUsage = map[string]bool{}
 	n.completed = make(chan struct{})
 	n.toolContext, n.toolCancel = context.WithCancel(context.Background())
@@ -648,13 +647,6 @@ func (n *NativeSession) notification(method string, p Map, wireID any) {
 			}
 			n.publish(Map{"type": "text-delta", "itemId": id, "delta": ""})
 		}
-	case "item/commandExecution/outputDelta":
-		id := str(p["itemId"])
-		n.mu.Lock()
-		n.outputs[id] = tail(n.outputs[id]+str(p["delta"]), 32*1024)
-		detail := n.outputs[id]
-		n.mu.Unlock()
-		n.publish(Map{"type": "activity-update", "activityId": id, "detail": detail})
 	case "item/completed":
 		n.completedItem(obj(p["item"]))
 	case "serverRequest/resolved":

@@ -243,7 +243,7 @@ type observationFlight struct {
 	catalog  bool
 }
 
-var errObservationSourceChanged = errors.New("Pi native configuration changed during discovery")
+var errObservationSourceChanged = discovery.SourceChanged("Pi native configuration changed during discovery")
 
 func (s *settingsAPI) observe(ctx context.Context, settings ThreadSettings, cwd string, catalog, refresh bool, routing ...bool) (value observation, err error) {
 	// Pi may create its empty auth store during a cold read. Discard that
@@ -286,7 +286,7 @@ func (s *settingsAPI) observeOnce(ctx context.Context, settings ThreadSettings, 
 	}
 	sourceIdentity := cwd + "\x00" + executable + "\x00" + identity
 	if isRouting {
-		value, readErr := s.routingCatalogs.GetStale(ctx, sourceIdentity, 5*time.Minute, 30*time.Second, func(probeCtx context.Context) (observation, error) {
+		value, readErr := s.routingCatalogs.GetStale(ctx, "pi.routing", sourceIdentity, 5*time.Minute, 30*time.Second, func(probeCtx context.Context) (observation, error) {
 			// This cache owns the full dependency identity. A cold/refresh load
 			// cannot certify an observation cached under only root-file metadata.
 			value, err := s.observeOnce(probeCtx, settings, cwd, true, true)

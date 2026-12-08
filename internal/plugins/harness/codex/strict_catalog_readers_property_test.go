@@ -72,7 +72,7 @@ func TestStrictCatalogReaderProperties(t *testing.T) {
 			key := codexClientName + "\x00\x00" + root + "\x00" + sourceID(0)
 			gate := make(chan struct{})
 			if origin != "cold" {
-				go catalog.reads.Get(ctx, key, false, time.Minute, time.Minute, func(context.Context) (catalogEntry, error) {
+				go catalog.reads.Get(ctx, "codex.settings", key, false, time.Minute, time.Minute, func(context.Context) (catalogEntry, error) {
 					<-gate
 					return catalogEntry{identity: key, started: time.Now(), cacheModels: stamp(0).models, models: []Map{{"value": "model-0"}}}, nil
 				})

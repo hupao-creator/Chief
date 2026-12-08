@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -57,6 +58,8 @@ func (c observedGitCommand) Execute(ctx context.Context, id string, input json.R
 	result, err := c.DomainClient.Execute(ctx, id, input, options)
 	select {
 	case c.done <- err:
+		// Keep the completed monitor out of the next generated observation.
+		<-ctx.Done()
 	case <-ctx.Done():
 	}
 	return result, err
@@ -138,12 +141,58 @@ func TestGitMonitorReceiptProperties(test *testing.T) {
 		if err == nil || db.Snapshot().Revision() != after.Revision() {
 			t.Fatal("identified retry lost its committed result or accepted different input")
 		}
-		list, err := git.domain.Query(ctx, "git.list", raw(gitapp.PageInput{Limit: 1}))
+		read := func() gitapp.Activity {
+			t.Helper()
+			list, err := git.domain.Query(ctx, "git.list", raw(gitapp.PageInput{Limit: 1, IncludeRecentFiles: true}))
+			check(err)
+			var page gitapp.Page[gitapp.Activity]
+			check(json.Unmarshal(list, &page))
+			if len(page.Items) != 1 || page.Items[0].Snapshot.Changed != 1 {
+				t.Fatal("changed worktree was lost on the next observation")
+			}
+			return page.Items[0]
+		}
+		current := read()
+		attempted, observed := current.Sync.AttemptedAt, current.Sync.ObservedAt
+		period := rapid.Int64Range(60000, 180000).Draw(t, "refresh-interval-ms")
+		observe := func(delta int64, failure *string, wantNewEvents int) {
+			t.Helper()
+			attempted += delta
+			o := gitapp.Observation{Root: current.Snapshot.Root, Directories: current.Directories, AttemptedAt: attempted, Error: failure}
+			if failure == nil {
+				o.Snapshot = &current.Snapshot
+				observed = attempted
+			}
+			before := db.Snapshot().Count("event:")
+			_, err := git.domain.Execute(ctx, "git.sync", raw(gitapp.SyncInput{AttemptedAt: attempted, Observations: []gitapp.Observation{o}}), plugin.DomainCommandOptions{})
+			check(err)
+			got := read()
+			if got.Sync.AttemptedAt != attempted || got.Sync.ObservedAt != observed || !reflect.DeepEqual(got.Sync.Error, failure) || !reflect.DeepEqual(got.Snapshot, current.Snapshot) {
+				t.Fatalf("incorrect published observation: %+v", got)
+			}
+			if added := db.Snapshot().Count("event:") - before; added != wantNewEvents {
+				t.Fatalf("observation after %dms appended %d lifecycle events, want %d", delta, added, wantNewEvents)
+			}
+		}
+		observe(period, nil, 0)
+		// A delayed empty batch between the business change and timestamp refresh
+		// must still be fenced by the persisted observation.
+		_, err = git.domain.Execute(ctx, "git.sync", raw(gitapp.SyncInput{AttemptedAt: attempted - 1, Observations: []gitapp.Observation{}}), plugin.DomainCommandOptions{})
 		check(err)
-		var page gitapp.Page[gitapp.Activity]
-		check(json.Unmarshal(list, &page))
-		if len(page.Items) != 1 || page.Items[0].Snapshot.Changed != 1 {
-			t.Fatal("changed worktree was lost on the next observation")
+		read()
+		timeout, unavailable := "timeout", "unavailable"
+		observe(1, &timeout, 1)
+		observe(period, &timeout, 0)
+		observe(1, &unavailable, 1)
+		observe(1, nil, 1)
+		observe(period, nil, 0)
+		updates, _, err := db.Snapshot().History([]store.Filter{{
+			Sources: []string{"git.monitor"}, SubjectIDs: []string{current.ID}, Types: []string{"entity.updated"},
+		}}, 0, 5)
+		check(err)
+		// One file change plus timeout, changed error and recovery.
+		if len(updates) != 4 {
+			t.Fatalf("expected four Git updates in history, got %d", len(updates))
 		}
 	})
 }

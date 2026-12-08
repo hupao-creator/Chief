@@ -3,6 +3,7 @@ import ChiefComposition
 import ChiefCore
 import ChiefPluginAPI
 import ChiefPluginUI
+import OSLog
 import ScreenCaptureKit
 import SwiftUI
 @testable import ChiefUI
@@ -48,6 +49,7 @@ import SwiftUI
     var gear: CGRect?
     var openedFromGear = false
     var reduced = false
+    var fixtureEditorHeight: CGFloat?
 }
 
 // The deterministic provider supplies the same host-owned preferences slot
@@ -74,7 +76,7 @@ private struct SettingsPanel: View {
             NativeSettingsPage(model: fixture.model, navigation: fixture.navigation, locale: .english,
                 harnesses: fixture.workspace.plugins.harnesses.modules,
                 applicationSections: fixture.host.applicationHost.settingsSections(model: fixture.model),
-                harnessSettings: { _ in AnyView(SettingsPreferencesSlot()) }, onClose: { _ in fixture.scene.closeSettings() },
+                harnessSettings: { _ in AnyView(SettingsPreferencesSlot().frame(minHeight: fixture.fixtureEditorHeight)) }, onClose: { _ in fixture.scene.closeSettings() },
                 mokuController: fixture.scene.settingsCharacter)
         }
         .coordinateSpace(name: "workspace")
@@ -91,6 +93,8 @@ private struct SettingsHandoffMark: View {
 }
 
 @MainActor func settingsRevealVisit(recordReturn: Bool = false) async throws {
+    let log = Logger(subsystem: "dev.chief.settings-layout-replay", category: "sizing")
+    if !recordReturn { log.notice("settings-reveal begin") }
     let model = try await SettingsFixture(), scene = model.scene
     scene.setComposerContext(model.draft, opensInput: false, autofocus: false)
     let panel = try Panel(size: CGSize(width: 820, height: 640))
@@ -270,7 +274,19 @@ private struct SettingsHandoffMark: View {
     try await click(model.navigation.returnRect)
     try await until("Reduced Motion released Settings") { !scene.settingsOpen && !model.navigation.mounted }
     try await stream.stopCapture()
+    panel.setContentSize(CGSize(width: 1050, height: 1400))
+    model.fixtureEditorHeight = 1480
+    model.host.openSettings()
+    try await until("Long Harness form filled the tall workspace within its margins") {
+        scene.settingsExpanded && !scene.settingsTransitioning && root.bounds.height == 1400
+            && scene.capsuleFrame.height == root.bounds.height - 48
+    }
+    let tallHeight = scene.capsuleFrame.height
+    model.navigation.section = "general"
+    try await until("Short General form restored the default Settings height") { scene.capsuleFrame.height == 900 }
+    try save(["long": tallHeight, "short": scene.capsuleFrame.height, "viewport": root.bounds.height], "settings-heights.json")
     try save(["gear": model.openedFromGear, "closeRect": NSStringFromRect(closeRect), "reversalRetainedPage": true, "reversalRetainedSection": retainedSection,
               "nativeCompositionAndFocus": true, "savedDraft": model.model.draft.saved["moku"]?["routingGuidance"]?.stringValue ?? "", "closeAX": ax,
               "resizeReleasedModal": true, "shortViewport": [620,260], "reducedMotion": true], "settings-interaction.json")
+    log.notice("settings-reveal end")
 }

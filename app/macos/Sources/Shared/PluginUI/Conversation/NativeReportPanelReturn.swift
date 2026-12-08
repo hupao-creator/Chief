@@ -282,9 +282,8 @@ private struct ReportReturnHost<Content: View>: NSViewRepresentable {
         let path = CGPath(roundedRect: CGRect(origin: .zero, size: size),
                           cornerWidth: 22, cornerHeight: 22, transform: nil)
         guard path.contains(local) else { return nil }
-        // The shell's model bounds already have the target width. Dispatch through
-        // the live viewport directly so that AppKit can hit its still-visible edge.
-        fitViewport(to: size, forInput: true)
+        // The display link and actual input fit the live WebKit viewport.
+        // Window hit queries can inspect it while AppKit is already in layout.
         return host.hitTest(document.convert(local, from: self)) ?? self
     }
     override func accessibilityChildren() -> [Any]? {
