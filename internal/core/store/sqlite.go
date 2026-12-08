@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"time"
 	"unicode/utf8"
 
 	"github.com/hupao-creator/Chief/internal/platform/sqlite"
@@ -17,6 +18,7 @@ const applicationID = 0x4d4f4b53 // MOKS: on-disk transaction store identifier.
 
 type database struct {
 	handle  *sqlite.DB
+	wal     *walWindow
 	version int64
 }
 type fatalDatabaseError struct{ err error }
@@ -89,6 +91,7 @@ func openDatabase(path string) (_ *database, err error) {
 	if sync != 2 {
 		return nil, errors.New("SQLite FULL synchronous mode unavailable")
 	}
+	db.startWALDiagnostics()
 	if version == 0 {
 		err = db.exec(fmt.Sprintf(`BEGIN IMMEDIATE;
 CREATE TABLE records (key TEXT PRIMARY KEY, body BLOB NOT NULL CHECK(length(body)<=52428800)) STRICT;
@@ -98,6 +101,7 @@ INSERT INTO store_meta VALUES (1,0);
 PRAGMA application_id=%d;
 PRAGMA user_version=%d;
 COMMIT;`, applicationID, inlineSchemaVersion))
+		db.recordWAL(walOrigin{source: "store.schema"}, err)
 		if err != nil {
 			_ = db.exec("ROLLBACK")
 			return nil, err
@@ -339,7 +343,21 @@ func (d *database) commit(tx *Tx, revision uint64) (err error) {
 	return err
 }
 
-func (d *database) close() error                                  { return d.handle.Close() }
+func (d *database) close() error {
+	if d.wal != nil {
+		d.wal.flush(time.Now(), "close")
+	}
+	err := d.handle.Close()
+	if d.wal != nil {
+		d.wal.closed(err)
+	}
+	return err
+}
+
+func knownRejection(err error) bool {
+	var rejected *sqlite.Error
+	return errors.As(err, &rejected) && rejected.RejectedWithoutPageIO()
+}
 func (d *database) exec(sql string) error                         { return d.handle.Exec(sql) }
 func (d *database) prepare(sql string) (*sqlite.Statement, error) { return d.handle.Prepare(sql) }
 func (d *database) run(sql string, args ...any) error             { return d.handle.Exec(sql, args...) }

@@ -45,6 +45,12 @@ func (e *Error) Contended() bool {
 	return code == C.SQLITE_BUSY || code == C.SQLITE_LOCKED
 }
 
+// RejectedWithoutPageIO identifies contention and logical constraint failures
+// for which the connection's pager write counter remains usable afterwards.
+func (e *Error) RejectedWithoutPageIO() bool {
+	return e.Contended() || e.Code&0xff == C.SQLITE_CONSTRAINT
+}
+
 // Open uses SQLITE_OPEN_READONLY for readers, which cannot create a missing
 // file. Writers create only the file; the caller prepares its parent directory.
 func Open(path string, readOnly bool) (*DB, error) {
@@ -80,6 +86,14 @@ func (d *DB) Close() error {
 	return nil
 }
 func (d *DB) AutoCommit() bool { return d.handle == nil || C.sqlite3_get_autocommit(d.handle) != 0 }
+
+// TakeCacheWrites returns and resets the writer connection's pager counter.
+// In WAL mode SQLite counts pages written to the WAL, including cache spills.
+func (d *DB) TakeCacheWrites() (int64, bool) {
+	var pages, high C.int
+	rc := C.sqlite3_db_status(d.handle, C.SQLITE_DBSTATUS_CACHE_WRITE, &pages, &high, 1)
+	return int64(pages), rc == C.SQLITE_OK && pages >= 0
+}
 func (d *DB) error(code C.int, operation string) error {
 	message := "connection closed"
 	if d.handle != nil {

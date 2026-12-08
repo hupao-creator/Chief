@@ -156,8 +156,11 @@ closing development apps, remove `app/macos/dist/fast/` to reclaim disk space.
 
 Development bundles emit [local operational diagnostics](../../../internal/platform/diagnostics/README.md)
 to macOS unified logging. The signed development bundle identity and packaging
-provenance select the feature for both Swift and Go. Use the documented
-subsystem predicate to see events and correlate a request.
+provenance select the feature for Swift and the bundled Go Runtime. The
+development tool also enables WAL measurements when running the marked
+standalone `.build/go/chief-runtime` at that path. The
+[incident reader](../../../tools/diagnostics/incidents.py) groups retained
+SQLite measurements and correlates native layout warnings with their receipts.
 
 `dev --fresh` and `fast --fresh` rotate the development profile to
 `<profile>.previous` before opening the application. Native startup and rotation
