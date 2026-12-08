@@ -22,7 +22,7 @@ struct NativeReportCoverLayout: ViewModifier {
     func body(content: Content) -> some View {
         let radius = NativeGeometry.overviewCardRadius - Self.inset
         content.frame(width: width, height: height)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .padding([.horizontal, .top], Self.inset)
             .frame(height: sectionHeight, alignment: .top)
     }

@@ -47,8 +47,8 @@ Source: [layout](../app/macos/Sources/Host/Overview/NativeOverviewLayout.swift),
 
 The passive cover's logical viewport is 360×322 CSS pixels. Its artwork sits
 6pt inside the top and sides of the card's single glass surface. A 320×408pt
-card shows the cover at 308×275.5pt with 16pt top corners and square bottom
-corners. The metadata starts 4pt below the 308:360 layout slot and retains
+card shows the cover at 308×275.5pt with four continuous 16pt corners.
+The metadata starts 4pt below the 308:360 layout slot and retains
 its 134.5pt height. The artwork extends 12pt into the space above the title,
 so the title and badge keep their positions. The 11pt update time
 uses opaque sRGB #4B4F51 in Light and #B4B8BA in Dark. One outer 1×2 card owns open/archive actions. Individual cards, carousel
