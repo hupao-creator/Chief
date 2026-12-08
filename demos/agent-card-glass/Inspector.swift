@@ -8,7 +8,7 @@ private enum Appearance: String, CaseIterable { case system = "系统", light = 
 private struct Settings: Equatable {
     var kind = GlassKind.clear
     var customColor: Color?
-    var intensity = TintPreset.pureBlack.strength
+    var customIntensity: Double?
     var radius = Double(NativeGeometry.overviewCardRadius)
     var backdrop = Backdrop.slate
     var appearance = Appearance.dark
@@ -16,11 +16,9 @@ private struct Settings: Equatable {
     mutating func apply(_ preset: TintPreset) {
         kind = .clear
         customColor = preset.preferred ? nil : preset.color
-        intensity = preset.strength
+        customIntensity = preset.preferred ? nil : preset.strength
         appearance = preset.scheme == .dark ? .dark : .light
     }
-
-    var glassColor: Color { customColor ?? NativePalette.overviewCardGlassColor.swiftUI }
 }
 
 struct GlassInspector: View {
@@ -45,7 +43,7 @@ struct GlassInspector: View {
                 DemoAgentCard(identity: identity, presentation: Self.projection,
                     status: .init(kind: .running, label: "运行中"), emoji: "🎛️",
                     glass: settings.kind == .regular ? .regular : .clear,
-                    tint: settings.intensity == 0 ? nil : settings.glassColor.opacity(settings.intensity),
+                    tint: intensity == 0 ? nil : currentSwatch.opacity(intensity),
                     cornerRadius: settings.radius)
                     .frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height)
             }
@@ -68,9 +66,9 @@ struct GlassInspector: View {
                     presetRow(.light)
                 }
                 Divider()
-                ColorPicker(selection: Binding(get: { settings.glassColor }, set: {
+                ColorPicker(selection: Binding(get: { currentSwatch }, set: {
                     settings.customColor = $0
-                    if settings.intensity == 0 { settings.intensity = 0.35 }
+                    if intensity == 0 { settings.customIntensity = 0.35 }
                 }), supportsOpacity: false) {
                     HStack {
                         Text("染色")
@@ -80,8 +78,8 @@ struct GlassInspector: View {
                     }
                 }
                 .accessibilityLabel("染色")
-                slider("染色强度", value: $settings.intensity, range: 0...1, step: 0.01,
-                       display: settings.intensity.formatted(.percent.precision(.fractionLength(0))))
+                slider("染色强度", value: Binding(get: { intensity }, set: { settings.customIntensity = $0 }), range: 0...1, step: 0.01,
+                       display: intensity.formatted(.percent.precision(.fractionLength(0))))
                 slider("圆角", value: $settings.radius, range: 0...48, step: 1,
                        display: "\(Int(settings.radius)) pt")
                 Divider()
@@ -113,13 +111,13 @@ struct GlassInspector: View {
         }
     }
 
-    private var currentSwatch: Color {
-        settings.customColor ?? (scheme == .dark ? TintPreset.pureBlack.color : TintPreset.pureWhite.color)
-    }
+    private var defaultPreset: TintPreset { scheme == .dark ? .pureBlack : .warmWhite }
+    private var currentSwatch: Color { settings.customColor ?? defaultPreset.color }
+    private var intensity: Double { settings.customIntensity ?? defaultPreset.strength }
 
     private func matches(_ preset: TintPreset) -> Bool {
         settings.kind == .clear && currentSwatch == preset.color && scheme == preset.scheme &&
-            abs(settings.intensity - preset.strength) < 0.0001
+            abs(intensity - preset.strength) < 0.0001
     }
 
     private func presetRow(_ scheme: ColorScheme) -> some View {

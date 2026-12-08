@@ -22,12 +22,12 @@ open .build/agent-card-glass/AgentCardGlass.app
 | 深色 | 海蓝色 | iPhone 12 Pro | `#284656` | 34% |
 | 深色 | 苍岭绿色 | iPhone 13 Pro | `#384C3E` | 32% |
 | 深色 | 暗紫色 | iPhone 14 Pro | `#4C4058` | 35% |
-| 浅色 | 纯白 ★ | 产品默认 | `#FFFFFF` | 35% |
+| 浅色 | 暖灰白 ★ | 产品默认 | `#DEDBD5` | 28% |
 | 浅色 | 星光色 | iPhone 13 | `#F6EEE1` | 35% |
 | 浅色 | 远峰蓝色 | iPhone 13 Pro | `#ACBFD4` | 24% |
 | 浅色 | 粉色 | iPhone 15 | `#F2D9DF` | 28% |
 
-深色下依次点暗紫色和纯黑，浅色下依次点星光色和纯白，可在相同的 35% 强度下比较。
+深色下可在 35% 强度比较暗紫色和纯黑，浅色下可在 28% 强度比较粉色和暖灰白。
 
 iPhone 配色的名称和机型采用 [Apple 的机型与外观列表](https://support.apple.com/zh-cn/108044)。这些机型的 sRGB 是为这张 Clear 卡片选的近似色，百分比是传给系统玻璃的 tint 强度。
 
@@ -35,6 +35,6 @@ iPhone 配色的名称和机型采用 [Apple 的机型与外观列表](https://s
 - **染色**打开系统选色器。首次从零强度选色时，预览以 35% 显示该颜色。强度可调到 100%，拉回 0% 即移除整卡染色。
 - **圆角**在 0–48 pt 之间调整。卡片表面、内容裁剪和右上卡边的运行态反光共用同一个半径。
 - **外观**可选系统、浅色或深色。系统开启「降低透明度」时，预览遵循产品的不透明底色。
-- **恢复默认值**把整卡还原为当前外观对应的 Clear 玻璃、35% 强度和 22 pt 圆角，并回到石墨背景。所有控件只影响当前预览窗口。
+- **恢复默认值**把整卡还原为当前外观对应的 Clear 玻璃、默认强度（浅色 28%、深色 35%）和 22 pt 圆角，并回到石墨背景。所有控件只影响当前预览窗口。
 
 卡片与[徽章尺寸 demo](../running-emoji-badge/README.md)共用同一个[卡片挂载视图](../running-emoji-badge/DemoAgentCard.swift)，由 [HarnessThreadCard](../../app/macos/Sources/Shared/PluginUI/Cards/HarnessThreadCard.swift) 渲染。整卡与徽章的材质约定见 [Overview 手册](../../app/macos/Sources/Host/Overview/README.md)。
