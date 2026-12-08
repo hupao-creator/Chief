@@ -342,6 +342,9 @@ func (h *threadHandle) Read() json.RawMessage {
 var errKeepCommittedState = errors.New("keep the committed session state")
 
 func (h *threadHandle) Commit(ctx context.Context, state json.RawMessage) error {
+	if diagnostics.WALEnabled() {
+		ctx = store.WithWALSource(ctx, "harness."+h.harness.Descriptor().ID+".session")
+	}
 	return h.commit(ctx, state, "")
 }
 func (h *threadHandle) commit(ctx context.Context, state json.RawMessage, cancellationID string) error {

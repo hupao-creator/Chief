@@ -219,6 +219,7 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		// A delayed cancellation write must never reach a successor prompt.
 		if retire || err != nil || !stopped || runCtx.Err() != nil {
 			run.settleErr = h.closePeer(c)
+			err = c.exitCause(err)
 		}
 	}()
 	timer := time.AfterFunc(30*time.Second, func() { cancel(context.DeadlineExceeded) })
@@ -288,6 +289,9 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	}
 	h.mu.Unlock()
 	if err != nil {
+		if errors.Is(err, errACPClosed) && watch.failed() {
+			return fmt.Errorf("Antigravity recorded a provider error: %w", err)
+		}
 		return err
 	}
 	switch result.Reason {

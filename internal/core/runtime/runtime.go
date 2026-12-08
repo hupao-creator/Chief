@@ -361,6 +361,7 @@ func (r *Runtime) Thread(id string) (model.ThreadRecord, error) {
 	return t, nil
 }
 func (r *Runtime) UpdateThread(ctx context.Context, id string, update func(*model.ThreadRecord) error) error {
+	ctx = store.WithWALCallback(ctx, update)
 	var committed model.ThreadRecord
 	_, err := r.config.Store.Update(ctx, func(tx *store.Tx) error {
 		var t model.ThreadRecord

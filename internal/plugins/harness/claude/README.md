@@ -69,6 +69,11 @@ an incomplete frame closes its pipe so later frames cannot reuse partial JSON.
 Cancellation racing with a fully written frame preserves the pipe for later
 commands; native pipes use write deadlines to distinguish those outcomes.
 
+During initialization, an unscoped native error result can reject the handshake.
+The adapter returns its diagnostic without writing a prompt. A nonzero child exit
+reports its exit status and available stderr. Empty successes and results for an
+unadmitted user-message UUID cannot settle a turn.
+
 The shared [generated metadata policy](../../../core/plugin/README.md#generated-metadata) supplies durable title/emoji updates independently of execution state.
 
 Claude publishes the model and effort choices from its settings presentation.
@@ -232,6 +237,29 @@ sample without reasoning usage suppresses the reasoning total; absent/null
 thinking-token metrics do not become zero. The reader uses the persisted turn
 aggregate for live and historical execution summaries. In-flight unreported
 usage is not estimated.
+
+Claude uses the native per-model `model_usage_since_last_result` costs when
+available. For CLI results that provide only the cumulative `modelUsage`
+balance, each accepted result contributes the observed per-model increments
+to its execution and to eligible native-account telemetry. Replayed results
+for settled inputs are ignored.
+When resuming, the adapter reads the latest complete `cost-state` row in the
+last 2 MiB of the working directory's native transcript, matching its session
+ID. Claude versions before 2.1.277 start their resumed
+process counters at zero. Missing transcripts, hashed project directories
+(longer than 200 characters), checkpoint forks and interruptions can leave the
+starting balance unknown. A newly observed balance then establishes the next
+comparison. A missing or decreasing model counter also needs a fresh comparison.
+An execution with an unmeasurable result omits its aggregate cost. Generation
+token counts remain independent of these balances.
+
+From repository root, `./scripts/go.sh run ./tools/e2e/claude-stdio` exercises
+the [external stdio peer](../../../../tools/e2e/claude-stdio/peer.py) with a
+temporary profile. The [replay](../../../../tools/e2e/claude-stdio/main.go)
+checks startup diagnostics and completed execution costs across consecutive
+inputs, missing and decreasing model counters, stale results, and native
+process restarts with matching, foreign, missing or old-version baselines. It
+also checks explicit per-result reports, including an empty report of zero cost.
 
 Compact renderer thread manifests retain one bounded (600-character) assistant
 timeline item per execution for history summaries. Catalog Overview retains the

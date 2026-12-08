@@ -13,6 +13,13 @@ content reads establish prerequisites and independent result evidence. Runtime
 invariants belong to PBT. Benchmarks own general UX timing, resource use and
 visual-performance measurements.
 
+## Codex long conversation resume
+
+Run `python3 tools/e2e/codex-resume/run.py /absolute/path/to/codex` with an
+installed app-server. A temporary native history contains 18 replies of 1 MiB
+each. The production adapter must reopen the original thread by ID and close
+cleanly. The replay sends no prompt. [Codex session contract](../../internal/plugins/harness/codex/README.md#settings-tools-and-execution)
+
 ## Codex isolated plugin cache
 
 On macOS, run the installed native Codex executable against a local Git
@@ -89,6 +96,21 @@ stable initialization confirms discovery after native first-run writes. The repl
 the native protocol with an isolated home and loopback API address.
 [Development diagnostics](../../internal/platform/diagnostics/README.md)
 
+### Native layout reentry
+
+Run `python3 tools/e2e/dev-diagnostics/layout_reentry.py --output /tmp/chief-layout-evidence`
+on a graphical Mac. The [replay](dev-diagnostics/layout_reentry.py) mounts an
+offscreen SwiftUI hosting view and calls the real constraint update during a
+render. It checks the actual system warning and the [incident reader](../diagnostics/incidents.py)
+for a recorded receiver and window. Quiet layout, multiple hosts, other bundle
+identities and missing backtrace evidence exercise the boundaries of attribution.
+The [WAL write replay](../verification/runtime-performance/wal-attribution/README.md)
+exercises the Runtime's SQLite accounting separately. The [incident reader
+CLI replay](dev-diagnostics/incident_reader.py) feeds synthetic Apple disk
+reports and archived log records to the same command. It checks runtime
+identity, delayed windows, missing source/window records and measured zero
+using the selected Python interpreter.
+
 ## Antigravity task dispatch
 
 Add `--managed-worktree` to reproduce a branch switch after the first result. The replay checks recall after `git checkout -B`, restarts the Runtime, approves a real write in the original checkout and checks that the base directory, current branch and pending file are preserved. [Execution contract](../../internal/services/workspaces/README.md#continuing-a-task)
@@ -103,6 +125,12 @@ python3 tools/e2e/agy/run.py --runtime .build/go/chief-runtime
 To also exercise the production macOS Settings and reader, build `xcrun swift build --package-path app/macos --product Chief` and append `--desktop app/macos/.build/debug/Chief` to the Python command in a graphical session. The runner opens that executable with the disposable profile and holds the shared host and desktop verification leases. With Screen Recording access, append `--capture COLLECTOR DIRECTORY` to save the three Settings pages, the Overview card and the Thread reader with the native benchmark collector.
 
 A separate runtime with a controlled PATH first checks a missing executable, another ACP identity and an old Antigravity version. The coordinator then receives the published Antigravity model choices through `moku:submit` and calls the injected `create_thread` tool with a non-default native model. The replay checks its receipt, the exact task reply and a same-session recall. After a Runtime restart it reads both turns by execution ID, resumes the native session, approves one temporary marker file and denies another. Stop interrupts an in-flight prompt. An injected provider error must settle as failed. The coordinator must receive terminal notifications for the completed, stopped and failed executions. The replay rejects explicit AGY role settings and execution catalog requests through the public API. Between restarts it seeds obsolete Chief, Tag and retained Super Thread preferences and a stale Antigravity sign-in method in the stopped disposable store. Reopening must preserve eligible profiles, the Super Thread switch, AGY defaults, the selected target and the existing conversation. Tag Agent must be enabled. With the desktop option, the mounted Chief Host row, dispatch row and both independent role pickers must match the declared roles of installed agents. The replay enables Antigravity in the dispatch row and waits for the saved selection before submitting. After restart the reader must show a mounted, ready turn with visible rows. Output identifies the source revision, dirty state, executables' SHA-256, CLI version and model. Real Google account access, physical Settings/approval gestures and visual layout have separate verification boundaries. [Adapter contract](../../internal/plugins/harness/agy/README.md)
+
+Add `--exit-diagnostics` to run the coordinator and Runtime against a scripted
+ACP peer that exits with status 2. Inspect the two failed task results. Both
+must contain the exit status, and only the turn with a new terminal provider
+error in its native trajectory may report that error. Neither result may
+include the peer’s private stderr.
 
 ## Antigravity account usage
 
@@ -304,6 +332,36 @@ This replay exercises Chief through the public command interface. The scoped
 Runtime properties cover Tag, Report, delivery faults, restart and history
 clearing. Live provider inference and the macOS interface have separate
 verification boundaries. [Input contract](../../internal/core/plugin/README.md#role-history-on-a-native-input) · [Property map](../verification/pbt/README.md#contract-map)
+
+## Pi session recovery
+
+Run the first command to exercise three Pi RPC subprocess lifecycles. A child
+exits with status 23 before settlement. The caller receives the exit status and
+filtered native diagnostic, and Close reports the missing tool ancestry evidence.
+A second child closes stdout and stays alive until EOF. Its disconnect error and
+successful cleanup are checked separately. A third child acknowledges a prompt
+with a running tool in its own process group. Close must succeed and both PIDs
+must disappear. The replay checks that the direct child was reaped in all three cases.
+
+```sh
+./scripts/go.sh run ./tools/e2e/pi-rpc
+./scripts/go.sh run ./tools/e2e/pi-rpc --native /absolute/path/to/pi
+```
+
+The second command uses the installed Pi CLI in disposable directories and a
+loopback model service. It exercises model discovery with a removed provider
+and follows a saved branch across its first input and reopen. Inspect the model
+request for the selected history and the exclusive tool. The new Pi session
+must record the destination as its working directory and reopen
+from that session file even when the source directory is gone. [Pi session contract](../../internal/plugins/harness/pi/README.md#native-ownership)
+
+## Claude startup errors and usage
+
+Run `./scripts/go.sh run ./tools/e2e/claude-stdio` from the repository root.
+A scripted Claude process can refuse initialization or exit before answering.
+Check that the caller receives the native failure. The usage replay feeds
+cumulative model costs across turns and checks the amount attributed to the
+individual execution. [Claude session contract](../../internal/plugins/harness/claude/README.md)
 
 ## Claude thread permission selection
 

@@ -805,6 +805,12 @@ func (s *settingsAPI) Presentation(ctx context.Context, input plugin.SettingsPre
 		return nil, err
 	}
 	observed, err := s.observe(ctx, selected, input.Cwd, true, input.Refresh, input.RoutingCatalog)
+	var rejected *plugin.ToolCallError
+	if !input.RoutingCatalog && errors.As(err, &rejected) && !errors.Is(err, ErrCleanupIncomplete) && ctx.Err() == nil {
+		// Pi can reject a removed provider before serving the inventory RPC.
+		// The editor still needs the available models to repair that selection.
+		observed, err = s.observe(ctx, ThreadSettings{ExecutablePath: selected.ExecutablePath}, input.Cwd, true, input.Refresh)
+	}
 	if err != nil || !observed.Catalog {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

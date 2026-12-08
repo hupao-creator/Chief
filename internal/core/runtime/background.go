@@ -681,6 +681,7 @@ func (r *Runtime) updateSessionThread(ctx context.Context, id string, update fun
 	if r.config.Store.Snapshot().Has("thread:" + id) {
 		return r.UpdateThread(ctx, id, update)
 	}
+	ctx = store.WithWALCallback(ctx, update)
 	_, err := r.config.Store.Update(ctx, func(tx *store.Tx) error {
 		var key string
 		ok, err := tx.Get("private-session-index:"+id, &key)

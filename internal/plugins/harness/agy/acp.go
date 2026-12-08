@@ -118,6 +118,15 @@ func (c *client) close() error {
 	<-c.done
 	return processgroup.DrainAfterExit(c.cmd.Process.Pid)
 }
+
+// Called after close joins the process waiter. A missing ACP response can
+// carry a native exit code even when the process group drained successfully.
+func (c *client) exitCause(cause error) error {
+	if (errors.Is(cause, errACPClosed) || errors.Is(cause, syscall.EPIPE)) && c.cmd.ProcessState.ExitCode() > 0 {
+		return fmt.Errorf("%w (agy exit status %d)", cause, c.cmd.ProcessState.ExitCode())
+	}
+	return cause
+}
 func (c *client) write(msg object) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
@@ -128,6 +137,8 @@ func (c *client) write(msg object) error {
 	msg["jsonrpc"] = "2.0"
 	return json.NewEncoder(c.in).Encode(msg)
 }
+
+var errACPClosed = errors.New("Antigravity closed its ACP connection")
 
 type request struct {
 	id      string
@@ -163,7 +174,7 @@ func (c *client) response(r *request, result any) error {
 		select {
 		case f = <-r.result:
 		default:
-			return c.readErr
+			return fmt.Errorf("%s: %w", r.method, c.readErr)
 		}
 	}
 	if f.Error != nil {
@@ -209,10 +220,10 @@ func (c *client) read() {
 	}
 	c.readErr = c.scanner.Err()
 	if errors.Is(c.readErr, os.ErrDeadlineExceeded) {
-		c.readErr = errors.New("Antigravity exited before sending its ACP response")
+		c.readErr = fmt.Errorf("%w before sending its ACP response", errACPClosed)
 	}
 	if c.readErr == nil {
-		c.readErr = errors.New("Antigravity closed its ACP connection")
+		c.readErr = errACPClosed
 	}
 }
 func (c *client) cancelPermission(id json.RawMessage) error {

@@ -33,6 +33,51 @@ and a 2-second busy timeout. macOS full fsync and checkpoint full fsync are
 enabled. A successful update means that COMMIT has completed, including its
 durability work. WAL checkpoint completion is not required for durability.
 
+## Attributing WAL writes during a development incident
+
+A Development bundle and the developer tool’s marked standalone Runtime at
+`.build/go/chief-runtime` automatically report writer activity to the
+`wal` category of the development diagnostics subsystem. An open marker
+identifies the writer within its process, its actual database page size and
+whether the system SQLite counter is available. A fresh random 63-bit store
+identity distinguishes profile reopens and reused process IDs. Failure to obtain
+that identity emits an unavailable marker and disables measurement for that open.
+The open marker includes the compiled Go VCS revision and modified flag
+when available. A dirty build identifies its base commit only. The operating system
+supplies the executable image UUID and timestamp. The log contains no
+profile paths, record keys, command inputs or SQL.
+
+The Store resets the connection-local `SQLITE_DBSTATUS_CACHE_WRITE` after
+verifying WAL mode and after each attempted SQLite transaction, including
+initial schema creation. SQLite counts dirty pages written to the WAL,
+including pages spilled during a transaction. An existing WAL, its size and
+auto-checkpoint reuse do not affect the starting count. A completed
+transaction contributes to the interval in which it returns. Its nominal
+framed bytes equal `pages * (page_bytes + 24)`. The WAL file header,
+filesystem writes, main-database checkpoint work, recovery, rollback and
+other processes require separate evidence. A transaction failure increases
+`failed` and `unknown`. A failed counter reset or possible SQLite page-I/O
+error leaves later attempts unknown until reopen. A rejected callback or an
+unchanged transaction ends before SQLite writes and contributes no attempt.
+[SQLite counter contract](https://www.sqlite.org/c3ref/c_dbstatus_options.html#sqlitedbstatuscachewrite)
+
+The writer emits one row per source and compiled call site in each nonempty
+window, with a per-store sequence and the expected number of rows.
+Application commands use registered operation names. Native session commits
+identify their Harness and capture two producer program counters before
+admission to the writer. Other writes identify the Go callback responsible
+for the transaction, including runtime startup and background maintenance.
+The close-time checkpoint occurs after the last transaction summary.
+An orderly close reports the last nonempty window number (zero for an idle
+handle) and the result of closing SQLite. A capture restricted to incident
+times can omit this marker even when the process subsequently closed normally.
+The periodic interval is 60 seconds. A window containing at least 8 MiB of
+nominal frame bytes flushes early, at most once per second after the first
+window. A clean close flushes the active window. Process termination can
+lose the final partial window, and OS retention can omit earlier records.
+A paused process or a long-running commit can delay emission.
+[Incident collection](../../platform/diagnostics/README.md)
+
 ## Large records
 
 A logical record has one key and up to 50 MiB of exact UTF-8 JSON. Values up

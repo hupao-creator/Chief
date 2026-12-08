@@ -110,7 +110,7 @@ def finish_runtime(executable, profile, expected_epoch="retired-epoch"):
 
 
 def read_logs(start, pids, *, native_pids, timeout):
-    predicate = f'subsystem == "{SUBSYSTEM}" AND processID IN {{{", ".join(map(str, pids))}}}'
+    predicate = f'subsystem == "{SUBSYSTEM}" AND category IN {{"native", "runtime"}} AND processID IN {{{", ".join(map(str, pids))}}}'
     lines = subprocess.check_output(["/usr/bin/log", "show", "--start", f"@{start}", "--style", "ndjson",
                                      "--predicate", predicate], text=True, timeout=timeout)
     messages = {pid: [] for pid in pids}

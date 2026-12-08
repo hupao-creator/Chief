@@ -148,7 +148,8 @@ func (a *Adapter) probe(ctx context.Context, cwd string, inspect func(*client, i
 	stop := context.AfterFunc(ctx, c.abort)
 	defer func() {
 		stop()
-		err = errors.Join(err, ctx.Err(), c.close())
+		drainErr := c.close()
+		err = errors.Join(c.exitCause(errors.Join(err, ctx.Err())), drainErr)
 	}()
 	info, err := c.initialize()
 	if err != nil {

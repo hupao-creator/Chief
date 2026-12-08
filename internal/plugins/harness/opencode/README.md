@@ -380,7 +380,10 @@ Production discovery captures its absolute executable and environment through th
 same `captureLaunch` helper as ordinary startup. It passes those captured values
 directly to the runtime, rather than invoking a closure that resolves them again.
 Catalog and account telemetry reads start a short-lived native server in the
-requested working directory. Chief disables OpenCode's file watchers for these
+requested working directory. Ordinary execution and these reads set the native
+process's `PWD` to its absolute working directory, so OpenCode expands
+`{env:PWD}` in workspace configuration against the same directory as the session.
+Chief disables OpenCode's file watchers for these
 reads. The bridge registers its credential and Console RPCs and returns an empty
 tool inventory for the observation. Ordinary execution uses its live watchers
 according to the native configuration and loads the session's tool inventory.
