@@ -26,7 +26,7 @@ are removed, and restoring a report does not restore its sources.
 
 An ordinary follow-up goes to the original Harness with its configured tools and permissions. Each managed send uses the verified execution directory and tells the Agent it is already in the prepared worktree. [Workspace admission](../../services/workspaces/README.md#continuing-a-task)
 
-[Explicit worktree removal](worktree.go) requires an idle ordinary Thread.
+The internal [worktree removal operation](worktree.go) requires an idle ordinary Thread.
 The command lease, native admission and cancellation gates fence foreground,
 background and pending input during retirement. The base cwd continues to own
 directory scope. The Thread retains native history with an empty execution
