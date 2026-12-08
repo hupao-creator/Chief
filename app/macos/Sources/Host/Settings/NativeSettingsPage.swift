@@ -59,7 +59,6 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
     @State private var navigation: NativeSettingsNavigation
     @FocusState private var focusedTab: String?
     @FocusState private var focusedBack: Bool
-    @State private var settingsContentHeight: CGFloat = 0
     @State private var headerScroll: CGFloat = 0
     @State private var hoveredTab: String?
     @State private var keyboardNavigation = false
@@ -106,9 +105,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                 panel(width: geometry.size.width)
                     .environment(\.nativeSettingsViewportWidth, geometry.size.width)
             }
-        }.preference(key: NativeSettingsPreferredHeightKey.self,
-                      value: settingsContentHeight
-                        + NativeSettingsHeaderLayout.height + 18 + 36)
+        }
             .font(.system(size: 13)).foregroundStyle(NativeAppKitPalette.settings.text.swiftUI)
             .tint(NativeAppKitPalette.settings.accent.swiftUI)
             .environment(\.locale, Locale(identifier: locale.rawValue))
@@ -168,11 +165,11 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                         sectionBody(illustrationWidth: illustrationWidth)
                             .environment(\.nativeSettingsFormPage, true)
                     }.frame(width: illustrationWidth)
-                    .background(GeometryReader { content in
-                        Color.clear.onAppear { settingsContentHeight = content.size.height }
-                            .onChange(of: content.size.height) { _, height in settingsContentHeight = height }
-                    })
                         .padding(.top, 18).padding(.bottom, 36)
+                        .background(GeometryReader { document in
+                            Color.clear.preference(key: NativeSettingsPreferredHeightKey.self,
+                                value: document.size.height + NativeSettingsHeaderLayout.height)
+                        })
                         // Overflow must not shift the centered form. Horizontal
                         // padding keeps controls clear of the native gutter.
                         .frame(width: width)

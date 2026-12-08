@@ -55,6 +55,7 @@ Build the signed development bundle, then run the headless replay on macOS.
 ```sh
 make dev ARGS='--no-open'
 python3 tools/e2e/dev-diagnostics/run.py --app 'app/macos/dist/Chief Native Dev.app'
+python3 tools/e2e/dev-diagnostics/discovery.py --app 'app/macos/dist/Chief Native Dev.app'
 ```
 
 The [replay](dev-diagnostics/run.py) sends authenticated loopback requests to
@@ -72,6 +73,18 @@ The same replay starts the packaged native exit helper with a stale epoch and
 checks that the live Runtime still serves reads. Separate invocations use an
 unusable profile directory and invalid discovery metadata. Their failure phases
 are checked in the native category by helper PID.
+
+The [Claude discovery replay](dev-diagnostics/discovery.py) requests global
+and Chief-owned settings over authenticated loopback. A deterministic Claude
+peer changes the generation of a synthetic Keychain or settings file during
+initialization. The explicit API-key catalog must survive Keychain churn, a
+one-time settings change must recover under the same trace, and persistent
+settings changes must yield an unavailable catalog. A native account, a cloud account with an unused
+Anthropic key and an unreadable settings source retain the Keychain dependency. Independent failures
+must identify the Harness, operation, cause and a nonempty trace in the unified log.
+Pass `--claude /absolute/path/to/claude` to exercise the explicit-key Keychain
+and changing-settings controls with the installed CLI. The replay initializes
+the native protocol with an isolated home and loopback API address.
 [Development diagnostics](../../internal/platform/diagnostics/README.md)
 
 ## Antigravity task dispatch
@@ -283,7 +296,7 @@ removal when the task completes. The replay captures the production window.
 
 ## Harness Thread Markdown
 
-Run `python3 tools/e2e/thread-transcript/run.py --output /tmp/chief-thread-transcript-evidence` on macOS with a graphical session and the pinned dependencies cached. Specify a fresh output directory. The driver feeds Codex app-server, Claude stream-json, Pi RPC and OpenCode SSE frames to their production parsers and reducers. The replay checks the same manual input identity in all four readers. OpenCode consumes its native inbox event and also replays the authoritative message list twice.
+Run `python3 tools/e2e/thread-transcript/run.py --output /tmp/chief-thread-transcript-evidence` on macOS with a graphical session and the pinned dependencies cached. Specify a fresh output directory. The driver feeds Codex app-server, Claude stream-json, Pi RPC and OpenCode SSE frames to their production parsers and reducers. The replay checks the same manual input identity in all four readers. The Pi parts fixture mounts a fenced reply after a tool call and checks its native text view inherits the reader’s French Canadian locale. OpenCode consumes its native inbox event and also replays the authoritative message list twice.
 
 The replay first checks the manifest preview, the turn projection with deferred presence, full execution rows and the text in the native Markdown views. Retained-state fixtures exercise independent equal-text Codex notices, Claude fork history, a Pi extension notification and terminal partial reply, and a targeted OpenCode child reply. Additional frames exercise interleaved Unicode text, reasoning and a tool in Pi, and corrected Claude blocks around a moving review.
 

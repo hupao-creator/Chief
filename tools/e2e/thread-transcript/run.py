@@ -54,7 +54,8 @@ def main():
                 checkout = package / ".build/checkouts" / pin["identity"]
                 if not checkout.is_dir():
                     raise RuntimeError(f"Offline replay requires the cached {pin['identity']} checkout")
-            subprocess.run(["xcrun", "swift", "build", "--package-path", str(package),
+            # NativeReplay stages objects from SwiftPM's native product link list.
+            subprocess.run(["xcrun", "swift", "build", "--build-system", "native", "--package-path", str(package),
                             "--disable-automatic-resolution", "--skip-update"], cwd=ROOT, check=True)
             replay = NativeReplay(ROOT, "ThreadTranscriptReplay", "dev.chief.replay.thread-transcript")
             data = replay.workspace / "samples"

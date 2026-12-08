@@ -418,7 +418,8 @@ Harness editors report acquisition and incomplete local model choices through
 `NativeSettingsReadiness`; the Host does not inspect provider fields.
 
 Settings starts with a 900-point preferred height and grows to the active tab's
-natural document height (including header and form insets). The shared Dock shell
+natural document height (including header and form insets). The scroll document
+reports its measured height directly to the Dock. The shared Dock shell
 keeps its 780-point preferred width and caps both dimensions to the workspace
 viewport with 24-point margins. Chief Agent, Auto-Categorization and Super Thread use this same sizing,
 including inherited and independent Harness forms. Smaller windows,

@@ -25,7 +25,6 @@ struct MarkdownSelectableText: MarkdownPlatformRepresentable {
     var glassLinkCapsules = false
     var messageInk: NSColor? = nil
     var openLink: (URL) -> Void
-    @Environment(\.locale) private var locale
 
     func makeNSView(context: Context) -> MarkdownTextView {
         let view = makeTextView()
@@ -68,10 +67,10 @@ struct MarkdownSelectableText: MarkdownPlatformRepresentable {
     func updateNSView(_ view: MarkdownTextView, context: Context) {
         context.coordinator.openLink = openLink
         view.readingInteractionEnabled = context.environment.isEnabled
-        updateTextView(view)
+        updateTextView(view, locale: context.environment.locale)
     }
 
-    func updateTextView(_ view: MarkdownTextView) {
+    func updateTextView(_ view: MarkdownTextView, locale: Locale) {
         if showsLinkControls { view.admitLinkControls() }
         view.linkLocale = locale
         // Image failures use the existing native element, without adding a

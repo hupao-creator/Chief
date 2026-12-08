@@ -82,6 +82,28 @@ extension ReferenceCharacterMotion {
     return paths
 
 
+def check_settings_height_log(output, started):
+    pid = json.loads((output / "runtime-isolation.json").read_text())["pid"]
+    marker = "dev.chief.settings-layout-replay"
+    warning = "Bound preference NativeSettingsPreferredHeightKey tried to update multiple times per frame."
+    predicate = (f'processID == {pid} AND (subsystem == "{marker}" OR '
+                 f'(subsystem == "com.apple.SwiftUI" AND eventMessage == "{warning}"))')
+    deadline = time.monotonic() + 10
+    while True:
+        logs = subprocess.check_output(["/usr/bin/log", "show", "--start", f"@{started}", "--style", "ndjson",
+                                        "--predicate", predicate], text=True, timeout=20)
+        events = [json.loads(line) for line in logs.splitlines()]
+        markers = [e["eventMessage"] for e in events if e.get("subsystem") == marker]
+        complete = markers == ["settings-reveal begin", "settings-reveal end"]
+        if complete or time.monotonic() >= deadline:
+            break
+        time.sleep(.5)
+    warnings = [e["timestamp"] for e in events if e.get("eventMessage") == warning]
+    (output / "settings-height-log.json").write_text(json.dumps(
+        {"pid": pid, "predicate": predicate, "markers": markers, "warnings": warnings}, indent=2) + "\n")
+    return complete and not warnings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -104,12 +126,15 @@ def main():
             (args.output / "source.json").write_text(json.dumps(meta, indent=2) + "\n")
             failed = []
             for case in args.cases:
+                started = int(time.time())
                 try:
                     status = replay.run(["--" + case], launch_services=False, timeout=130)
                 finally:
                     replay.export(args.output / case)
                 if (replay.workspace / "evidence").is_dir():
                     (replay.workspace / "evidence").rename(replay.root / (case + "-artifacts"))
+                if not status and case == "settings-reveal" and not check_settings_height_log(args.output / case, started):
+                    failed.append("settings-reveal height log failed; see settings-height-log.json")
                 if status:
                     failed.append(f"{case} exited {status}: " + (replay.root / "stdout.log").read_text()[-1000:])
             if failed:
