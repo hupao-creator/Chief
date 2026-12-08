@@ -41,6 +41,23 @@ func validatePackagedResources(app string) error {
 	if !info.IsDir() {
 		return fmt.Errorf("packaged UI resources must be an embedded directory")
 	}
+	// Foundation resolves resources in Contents/Resources for a macOS
+	// bundle and at the bundle root for a flat SwiftPM resource bundle.
+	contents := filepath.Join(bundle, "Contents")
+	if info, err = os.Lstat(contents); err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("invalid packaged UI bundle contents: %s", contents)
+		}
+		bundle = filepath.Join(contents, "Resources")
+		if info, err = os.Lstat(bundle); err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("invalid packaged UI resource directory: %s", bundle)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	for _, name := range []string{"TossPan.png", "TossCodex.png", "TossClaude.png", "TossPi.png", "TossFlick.png", "Antigravity.png"} {
 		if _, err = requiredResource(bundle, name, ""); err != nil {
 			return err

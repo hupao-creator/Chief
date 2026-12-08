@@ -20,7 +20,7 @@ const voiceFrameworkDependency = "@rpath/LiveKitWebRTC.framework/LiveKitWebRTC"
 type signingIdentity struct{ Hash, Name, Team, Keychain string }
 type Signature struct{ Identifier, Team, Requirement, Mode string }
 
-func developmentIdentity(ctx context.Context) (signingIdentity, error) {
+func developmentIdentity(ctx context.Context, repo, channel string) (signingIdentity, error) {
 	keychain := strings.TrimSpace(os.Getenv("CSC_KEYCHAIN"))
 	args := []string{"find-identity", "-v", "-p", "codesigning"}
 	if keychain != "" {
@@ -31,6 +31,13 @@ func developmentIdentity(ctx context.Context) (signingIdentity, error) {
 		return signingIdentity{}, err
 	}
 	selector := strings.TrimSpace(os.Getenv("CSC_NAME"))
+	if selector == "" && channel == "development" && exists(filepath.Join(repo, ".git")) {
+		configured, err := run(ctx, repo, "/usr/bin/git", "config", "--local", "--default", "", "--get", "chief.developmentSigningIdentity")
+		if err != nil {
+			return signingIdentity{}, err
+		}
+		selector = strings.TrimSpace(configured)
+	}
 	matches := regexp.MustCompile(`(?m)^\s*\d+\) ([A-Fa-f0-9]{40}) "(Apple Development: [^"]+)"\s*$`).FindAllStringSubmatch(out, -1)
 	var selected []signingIdentity
 	for _, m := range matches {
