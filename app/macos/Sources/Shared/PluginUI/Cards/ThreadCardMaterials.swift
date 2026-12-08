@@ -50,7 +50,6 @@ private struct OverviewAgentCardSurface: ViewModifier {
                 let shape = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
                 Color.clear
                     .nativeRegularCardGlass(in: shape, opaque: NativePalette.overview.surface.swiftUI)
-                    .overlay { shape.strokeBorder(NativePalette.overview.lineSoft.swiftUI, lineWidth: 1) }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
