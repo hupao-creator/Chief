@@ -40,20 +40,22 @@ normalizes its distinct labels once. The
 [CPU benchmark and scenario matrix](../../../../../tools/verification/overview-performance/README.md)
 distinguishes model work from GUI and GPU work.
 
-Overview cards, including Agent Threads, individual Reports and Super Thread
-collections, use the Canvas's opaque palette surface and soft border. Reports
-share their metadata and flat 44pt emoji badge across individual cards,
-carousel pages and member cards. Carousel navigation retains native Liquid Glass.
-Running Agent Threads show a diagonal sweep of harness-colored perforations
-behind the stationary emoji. The same crest catches the neighboring card rim
-within 88pt of the corner. Idle badges
-have a neutral fill and completed badges have a green completion fill and
-terminal symbol. Their accessible labels follow the projected execution status.
-The isolated `--benchmark-agent-emoji-badge liquid-glass` scenario can compare only
-Agent emoji backdrops with regular glass; ordinary launch defaults and all other
-card materials remain unchanged. See the [external comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison).
-There is no `glass world` preference. The filter capsules, Moku,
-Settings and shared controls outside a card keep their own materials.
+Agent Threads in the workspace and Demo draw one untinted regular Liquid Glass
+surface with 22pt corners behind the full card, including its extension cells.
+The Agent item supplies its own surface in the semantic camera plane, so the
+glass travels with the content during horizontal scrolling and layout changes.
+Reports and Super Thread collections use the Canvas's opaque surface and soft
+border. Individual Reports, carousel pages and member cards share a flat 44pt
+emoji badge. Carousel navigation uses native Liquid Glass.
+
+The Agent's 44pt emoji badge has its own round regular glass backdrop. A
+completed task tints it pale green and displays a green check. A running task
+shows a diagonal sweep of harness-colored perforations behind its stationary
+emoji. The same crest catches the neighboring card rim within 88pt of the
+corner. Accessible labels follow the projected execution status. Reduce
+Transparency gives the card and badge opaque palette fills. The isolated
+[badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
+can vary the emoji backdrop on the same glass card.
 
 Overview cannot originate steer/send input for a specified Thread. Emoji badges
 retain their status presentation. For an unarchived ordinary Thread whose latest
@@ -103,8 +105,9 @@ structural changes retain the full selected-layout transaction. Array-based
 fixture hosts feed the same store and layout state machine.
 
 Each card retains separate Equatable shell and semantic boundaries outside its
-spatial frame. The shell keeps a neutral palette surface;
-the semantic wrapper observes the current card projection. Geometry, motion,
+spatial frame. The shell mounts a decorative carrier only for cards that need
+the Canvas's neutral palette surface. The semantic wrapper observes the current
+card projection. Geometry, motion,
 visibility, viewport, locale, decorative policy, activation and explicit
 renderer/state identities still invalidate the appropriate wrappers. Completion
 changes reach the badge through the Harness projection.

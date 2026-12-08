@@ -22,6 +22,7 @@ import SwiftUI
             return try HarnessThread(id: JSONText(name), harnessID: "codex", revision: revision, sessionState: .null,
                 observation: .init(latestExecution: execution), cwd: "/fixture", settings: .object([:]),
                 createdAt: 1, updatedAt: 2, title: JSONText(name), tags: [tag],
+                metadataState: name == "active" ? .object(["kind": .text("generated-thread-metadata"), "emoji": .text("🔎")]) : nil,
                 tagEmojis: [tag: "🔎"], directoryTag: "Project", directoryScope: "/fixture").json
         }
         let snapshot: JSONValue = .object(["revision": .integer(revision), "settingsRevision": .integer(0),

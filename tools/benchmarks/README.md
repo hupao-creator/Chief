@@ -183,13 +183,13 @@ python3 tools/benchmarks/benchmark.py compare-badge \
 ```
 
 The artifact must support `--benchmark-agent-emoji-badge flat|liquid-glass`
-inside the isolated Overview scenario. Ordinary launches stay flat. The glass
-variant changes only the 44pt Agent emoji backdrop to untinted regular Liquid
-Glass; emoji size, terminal symbol, running perforations, body, card shell, Report/collection
-badges and other controls retain their current policy. Missing/empty emoji does
-not acquire this experiment. Reduce Transparency is respected by the product;
-the external comparison rejects that fallback instead of measuring two flat
-variants. The App writes its admitted material, PID and accessibility settings
+inside the isolated Overview scenario. Ordinary launches and the default
+benchmark use a regular Liquid Glass Agent card and a 44pt glass emoji backdrop.
+Completed emoji badges use a pale green tint in glass mode and an opaque green
+fill in flat mode. Both variants use the same card shell, 21pt emoji, terminal
+mark and running perforations. Only Agent badges with an emoji participate.
+Reduce Transparency selects opaque palette fills, so the external comparison
+rejects runs with that setting enabled. The App writes its admitted material, PID and accessibility settings
 to the public `benchmark-scenario.json` receipt before constructing the workspace.
 The runner validates the receipt owner/material and seals a copy in each trial.
 This is configuration evidence, not a frame-rate measurement.

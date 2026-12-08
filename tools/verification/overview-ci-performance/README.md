@@ -12,7 +12,11 @@ explicit dispatch workflow; it does not configure remote required checks.
 The suite ID is `overview-release`; scenario IDs are `R0`, `S4`, `A4`.
 All use N=40 tagged fixture tasks with four running 2×1 cards fully visible at the fixed opening scroll position, dark
 appearance, product-owned animation, Reduce Transparency disabled and the
-product's default card materials. The probe checks all four scan animations and
+product's default card materials. The fixture supplies tag emoji and leaves
+the Agent Thread emoji unset. Each running card therefore shows the conversation
+glyph, isolating the cost of the full card surface from the generated emoji's
+glass circle. The [emoji badge comparison](../../benchmarks/README.md#agent-emoji-badge-material-comparison)
+exercises both badge materials with the same card surface. The probe checks all four scan animations and
 the running decoration before warmup and after sampling. Badge-enabled products
 must mount four animated card badge surfaces and zero cloud surfaces. The card count excludes the shared perforation surfaces in filter controls. For baselines
 with the cloud renderer, it requires 40 surfaces and four active Metal layers.
