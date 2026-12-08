@@ -64,7 +64,7 @@ def main():
                             "./tools/e2e/thread-transcript", str(data)], cwd=ROOT, check=True,
                            env=dict(os.environ, GOPROXY="off"))
             shutil.copytree(data, output / "samples")
-            replay.compile([HERE / "Replay.swift", HERE / "ConversationReaders.swift"], extra_args=["-package-name", "macos"])
+            replay.compile([HERE / "Replay.swift", HERE / "ConversationReaders.swift", HERE / "RowTask.swift"], extra_args=["-package-name", "macos"])
         # Leave both shared locks available while an existing graphical or
         # performance campaign finishes. All production objects are staged.
         with replay_lease(replay):

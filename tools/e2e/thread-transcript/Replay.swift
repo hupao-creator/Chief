@@ -200,7 +200,7 @@ private func checkRetained(_ id: String, _ items: [ThreadTranscriptItem], sample
         do {
             let directory = URL(fileURLWithPath: CommandLine.arguments[1])
             let plugins = try NativePlugins.make()
-            var results: [[String: Any]] = []
+            var results = [try await replayRowTask()]
             for (id, extraStages) in [("codex", []), ("claude", ["parts"]), ("pi", ["parts"]), ("opencode", ["reconciled"])] {
                 let plugin = try plugins.harnesses.require(JSONText(id))
                 for stage in stages + extraStages {
