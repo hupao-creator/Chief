@@ -25,8 +25,9 @@ its own exact-execution heading and mounted-turn author preference. Pending
 history content retains its normal loading state without borrowing another
 execution's author. See the [reading contract](../../../../../design/reading.md).
 
-`nativeRegularCardGlass` supplies native regular glass with a system Material
-fallback and an opaque palette fill under Reduce Transparency. Super Thread
+`nativeRegularCardGlass` supplies native regular glass with an opaque palette fill under Reduce Transparency.
+The [Agent card material demo](../../../../../demos/agent-card-glass/README.md) varies the
+whole-card glass, tint and corner radius on the production Harness renderer. Super Thread
 cards share the flat badge policy, including carousel pages and grid members.
 The badge uses the shared 44pt diameter and top 12pt / trailing 17pt seat.
 

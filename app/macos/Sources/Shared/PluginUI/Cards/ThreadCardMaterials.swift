@@ -27,19 +27,23 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-    func overviewAgentCardSurface() -> some View {
-        modifier(OverviewAgentCardSurface())
+    func overviewAgentCardSurface(glass: Glass = .regular, tint: Color? = nil,
+                                 cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
+        modifier(OverviewAgentCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius))
     }
 
     /// A system glass surface with an opaque accessibility fallback. Apply to
     /// the backdrop alone when foreground ink has an independent reveal mask.
     func nativeRegularCardGlass<S: Shape>(in shape: S, opaque: Color,
                                          tint: Color? = nil, interactive: Bool = false) -> some View {
-        modifier(NativeRegularCardGlass(shape: shape, opaque: opaque, tint: tint, interactive: interactive))
+        modifier(NativeCardGlass(glass: .regular, shape: shape, opaque: opaque, tint: tint, interactive: interactive))
     }
 }
 
 private struct OverviewAgentCardSurface: ViewModifier {
+    let glass: Glass
+    let tint: Color?
+    let cornerRadius: CGFloat
     @Environment(\.overviewBenchmarkUsesFlatEmojiBadge) private var flatEmojiBadge
 
     func body(content: Content) -> some View {
@@ -47,16 +51,18 @@ private struct OverviewAgentCardSurface: ViewModifier {
             .environment(\.agentThreadEmojiUsesLiquidGlass, !flatEmojiBadge)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background {
-                let shape = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
+                let shape = RoundedRectangle(cornerRadius: cornerRadius)
                 Color.clear
-                    .nativeRegularCardGlass(in: shape, opaque: NativePalette.overview.surface.swiftUI)
+                    .modifier(NativeCardGlass(glass: glass, shape: shape, opaque: NativePalette.overview.surface.swiftUI,
+                                              tint: tint, interactive: false))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
     }
 }
 
-private struct NativeRegularCardGlass<S: Shape>: ViewModifier {
+private struct NativeCardGlass<S: Shape>: ViewModifier {
+    let glass: Glass
     let shape: S
     let opaque: Color
     let tint: Color?
@@ -67,7 +73,7 @@ private struct NativeRegularCardGlass<S: Shape>: ViewModifier {
         if reduceTransparency {
             content.background(opaque, in: shape)
         } else {
-            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+            content.glassEffect(glass.tint(tint).interactive(interactive), in: shape)
         }
     }
 }
