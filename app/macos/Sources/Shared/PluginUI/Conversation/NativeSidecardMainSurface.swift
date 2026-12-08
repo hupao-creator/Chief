@@ -38,13 +38,15 @@ extension NativeGeometry {
     func paint(_ layer: CALayer, visible: Bool) {
         layer.backgroundColor = visible ? fill : nil
         layer.borderColor = visible ? border : nil
+        // A retained page already has its destination width during the fold.
+        // Only the layer carrying the paper should draw that edge.
+        layer.borderWidth = visible ? 1 : 0
     }
 
     static func shape(_ layer: CALayer) {
         layer.masksToBounds = true
         layer.cornerRadius = NativeGeometry.agentReadingCornerRadius
         layer.cornerCurve = .continuous
-        layer.borderWidth = 1
     }
 }
 

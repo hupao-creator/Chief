@@ -2,7 +2,7 @@
 
 ## Watch a run in progress
 
-When you open a task conversation with earlier runs, an active run or one waiting for you opens in the **Execution** sidecard. Click **Execution** to hide it or bring it back. A first run appears in the main reading area. When a run ends, read its result there.
+When you open a task conversation with earlier runs, an active run or one waiting for you opens in the **Execution** sidecard. The previous answer stays in the main panel as its edge moves to make room. Click **Execution** to hide the sidecard and expand the main panel. Click it again to bring the sidecard back. A first run appears in the main reading area. When a run ends, read its result there.
 
 A follow-up to a running agent appears immediately where you’re watching the run. When you send from the latest finished result, **Execution** opens. If the conversation is still loading, you’ll see the skillet tossing the agent icons above **Opening conversation…**. The run appears in its place when it is ready.
 
