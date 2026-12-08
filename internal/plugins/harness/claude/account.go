@@ -43,6 +43,13 @@ func readAccountSettings(path string, maxBytes int64) (model.Object, error) {
 	return parsed, nil
 }
 
+func globalAccountPath(env map[string]string) string {
+	if root := env["CLAUDE_CONFIG_DIR"]; root != "" {
+		return filepath.Join(root, ".claude.json")
+	}
+	return filepath.Join(env["HOME"], ".claude.json")
+}
+
 func nativeSettingsPaths(root, cwd string) []string {
 	return []string{filepath.Join(root, "settings.json"), filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
 }

@@ -404,7 +404,7 @@ func catalogIdentity(ctx context.Context, env map[string]string, path, cwd strin
 	if home == "" {
 		home = filepath.Join(env["HOME"], ".claude")
 	}
-	identityPaths := []string{path, filepath.Join(home, "settings.json"), filepath.Join(home, ".credentials.json"), filepath.Join(env["HOME"], ".claude.json"),
+	identityPaths := []string{path, filepath.Join(home, "settings.json"), filepath.Join(home, ".credentials.json"), globalAccountPath(env),
 		filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
 	// A shared login Keychain changes for unrelated applications. Claude's
 	// explicit API credentials do not depend on its file generation.

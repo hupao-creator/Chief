@@ -26,10 +26,7 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 	}
 	home := launch["HOME"]
 	root := nonempty(launch["CLAUDE_CONFIG_DIR"], filepath.Join(home, ".claude"))
-	global := filepath.Join(home, ".claude.json")
-	if launch["CLAUDE_CONFIG_DIR"] != "" {
-		global = filepath.Join(root, ".claude.json")
-	}
+	global := globalAccountPath(launch)
 	paths := nativeSettingsPaths(root, cwd)
 	keychain := filepath.Join(home, "Library", "Keychains", "login.keychain-db")
 	inputs := []string{exe, global, filepath.Join(root, ".credentials.json"), keychain, keychain + "-wal"}

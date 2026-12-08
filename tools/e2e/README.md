@@ -83,7 +83,9 @@ settings changes must yield an unavailable catalog. A native account, a cloud ac
 Anthropic key and an unreadable settings source retain the Keychain dependency. Independent failures
 must identify the Harness, operation, cause and a nonempty trace in the unified log.
 Pass `--claude /absolute/path/to/claude` to exercise the explicit-key Keychain
-and changing-settings controls with the installed CLI. The replay initializes
+and changing-settings controls with the installed CLI. Both modes also check the
+active and unrelated global state files for a redirected Claude home. A second
+stable initialization confirms discovery after native first-run writes. The replay initializes
 the native protocol with an isolated home and loopback API address.
 [Development diagnostics](../../internal/platform/diagnostics/README.md)
 

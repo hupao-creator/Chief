@@ -137,7 +137,8 @@ participates when the account may depend on it. A nonempty
 and launch environment excludes the shared Keychain generation when no
 `CLAUDE_CODE_USE_*` mode is active. If any settings
 input cannot be inspected as a regular JSON file within 4 MiB, the lookup
-retains the Keychain dependency. A source change during initialization retries
+retains the Keychain dependency. Global state comes from `$CLAUDE_CONFIG_DIR/.claude.json`
+when redirected and `$HOME/.claude.json` otherwise. A source change during initialization retries
 once; a second source change leaves the catalog unavailable. Execution capture continues to
 confirm effective settings through its own native session.
 
