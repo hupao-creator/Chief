@@ -183,6 +183,8 @@ type RecordsReader interface {
 type RecordWriteOptions struct {
 	ExpectedRevision *int64 // nil means the record must not exist
 	TouchUpdatedAt   bool
+	// ObservationRefresh marks an existing record update that only advances observation metadata.
+	ObservationRefresh bool
 }
 type RecordsWriter interface {
 	RecordsReader

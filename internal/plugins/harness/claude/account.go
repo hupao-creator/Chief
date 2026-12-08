@@ -4,21 +4,36 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
-func readAccountSettings(path string) (model.Object, error) {
-	contents, err := os.ReadFile(path)
+func readAccountSettings(path string, maxBytes int64) (model.Object, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return model.Object{}, nil
 	}
 	if err != nil {
+		return nil, fmt.Errorf("cannot read native Claude account settings: %s", path)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || (maxBytes > 0 && info.Size() > maxBytes) {
+		return nil, fmt.Errorf("cannot inspect native Claude account settings: %s", path)
+	}
+	var reader io.Reader = file
+	if maxBytes > 0 {
+		reader = io.LimitReader(file, maxBytes+1)
+	}
+	contents, err := io.ReadAll(reader)
+	if err != nil || (maxBytes > 0 && int64(len(contents)) > maxBytes) {
 		return nil, fmt.Errorf("cannot read native Claude account settings: %s", path)
 	}
 	parsed, err := model.DecodeObject(contents)
@@ -28,17 +43,24 @@ func readAccountSettings(path string) (model.Object, error) {
 	return parsed, nil
 }
 
+func globalAccountPath(env map[string]string) string {
+	if root := env["CLAUDE_CONFIG_DIR"]; root != "" {
+		return filepath.Join(root, ".claude.json")
+	}
+	return filepath.Join(env["HOME"], ".claude.json")
+}
+
 func nativeSettingsPaths(root, cwd string) []string {
 	return []string{filepath.Join(root, "settings.json"), filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json")}
 }
 
-func accountEnvironment(ctx context.Context, launch map[string]string, paths []string) (map[string]string, error) {
+func accountEnvironment(ctx context.Context, launch map[string]string, paths []string, maxBytes int64) (map[string]string, error) {
 	env := map[string]string{}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		settings, err := readAccountSettings(path)
+		settings, err := readAccountSettings(path, maxBytes)
 		if err != nil {
 			return nil, err
 		}
@@ -55,7 +77,7 @@ func accountEnvironment(ctx context.Context, launch map[string]string, paths []s
 func usesNativeAccount(ctx context.Context, cwd string, environment map[string]string) (bool, error) {
 	home, _ := os.UserHomeDir()
 	root := nonempty(environment["CLAUDE_CONFIG_DIR"], filepath.Join(nonempty(environment["HOME"], home), ".claude"))
-	env, err := accountEnvironment(ctx, environment, nativeSettingsPaths(root, cwd))
+	env, err := accountEnvironment(ctx, environment, nativeSettingsPaths(root, cwd), 0)
 	if err != nil {
 		return false, ctx.Err()
 	}

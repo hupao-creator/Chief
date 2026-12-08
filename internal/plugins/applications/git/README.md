@@ -18,9 +18,12 @@ Each reconciliation uses an attempt timestamp after the latest persisted
 attempt, including after a monitor restart or wall-clock rollback. This keeps
 fresh observations and deletions moving forward while rejecting late batches
 from earlier attempts. Each poll submits a fresh observation without a retry ID.
-The host commits the worktree records and lifecycle events atomically. A poll
-with unchanged facts inside the 60-second refresh window and an unchanged
-error leaves the store revision unchanged. Calls that supply a stable request
+Worktree membership, Git facts and polling error transitions commit with their
+entity lifecycle events. While facts and errors are stable, polls inside the
+60-second refresh window leave the store revision unchanged. At or beyond the
+window the host persists the latest attempt time and, on success, the latest
+observation time. This advances the record and collection revisions without
+appending an entity update to history. Calls that supply a stable request
 ID retain their durable replay result, including receipts already on disk.
 Clearing history retires those receipts.
 

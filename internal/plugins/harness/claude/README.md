@@ -129,7 +129,15 @@ five-minute freshness; cancellation belongs to each reader, and the final reader
 cancels an unfinished process. Closing the Harness joins these probes. A refresh
 supersedes only its own key and failed/empty catalogs cannot replace a success.
 Native config/credential file metadata and the environment partition the cache;
-no credential or account snapshot is persisted. Execution capture continues to
+no credential or account snapshot is persisted. The login Keychain generation
+participates when the account may depend on it. A nonempty
+`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in the merged native settings
+and launch environment excludes the shared Keychain generation when no
+`CLAUDE_CODE_USE_*` mode is active. If any settings
+input cannot be inspected as a regular JSON file within 4 MiB, the lookup
+retains the Keychain dependency. Global state comes from `$CLAUDE_CONFIG_DIR/.claude.json`
+when redirected and `$HOME/.claude.json` otherwise. A source change during initialization retries
+once; a second source change leaves the catalog unavailable. Execution capture continues to
 confirm effective settings through its own native session.
 
 No settings-performance replay for this Harness is configured in this source tree.

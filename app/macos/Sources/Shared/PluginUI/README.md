@@ -547,6 +547,7 @@ in reading timelines admit distant row groups as the reader scrolls. Their
 horizontal scrolling and cell selection use the same native views on a return visit.
 
 Fenced and indented code retain their source lines without soft wrapping.
+The mounted code viewport passes the reader’s SwiftUI locale into its native text view.
 [`NativeMarkdownCodeViewport`](Reading/NativeMarkdownCodeViewport.swift) owns
 the TextKit document's natural width and its AppKit horizontal viewport together,
 so long lines remain reachable without widening the reading column, including

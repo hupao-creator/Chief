@@ -15,7 +15,9 @@ struct MarkdownCodeViewport: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MarkdownCodeScrollView { MarkdownCodeScrollView() }
 
-    func updateNSView(_ view: MarkdownCodeScrollView, context: Context) { view.setSource(source) }
+    func updateNSView(_ view: MarkdownCodeScrollView, context: Context) {
+        view.setSource(source, locale: context.environment.locale)
+    }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: MarkdownCodeScrollView, context: Context) -> CGSize? {
         let gutter = scrollerStyle == .legacy
@@ -58,12 +60,12 @@ final class MarkdownCodeScrollView: NativeStyledScrollView {
         }
     }
 
-    func setSource(_ source: String) {
+    func setSource(_ source: String, locale: Locale) {
         let text = source.hasSuffix("\n") ? String(source.dropLast()) : source
         MarkdownSelectableText(spans: [MarkdownSpan(text: text)],
             fontSize: NativeMarkdownTypography.fenceSize,
             lineHeight: NativeMarkdownTypography.fenceLineHeight, code: true,
-            openLink: { _ in }).updateTextView(codeText)
+            openLink: { _ in }).updateTextView(codeText, locale: locale)
         let width = max(1, NativeMarkdownCodeMetrics.width(of: source))
         let height = codeText.measuredHeight(width: width)
         codeText.frame = CGRect(x: 16, y: 16, width: width, height: height)

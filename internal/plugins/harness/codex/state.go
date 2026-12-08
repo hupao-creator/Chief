@@ -290,7 +290,6 @@ func ReduceEvent(state Map, executionID string, event Map) Map {
 		turn["contextCompacted"], turn["timeline"] = true, stMarker(timeline, "context-compaction", timestamp, true)
 	case "activity-start":
 		stStartActivity(turn, stMap(event["activity"]), timestamp)
-	case "activity-update": // Raw inputs and progress are deliberately not persisted.
 	case "activity-end":
 		// A completion can be the first observed frame after native recovery.
 		// It carries identity/label facts so it is never silently discarded.

@@ -149,7 +149,10 @@ execution. A duplicate withdrawal has no further effect.
 
 Text and reasoning deltas commit in 50 ms batches, flushing earlier at 1,024
 events or 256 KiB. The first native reasoning status publishes immediately; repeated
-identical analysis statuses do not flush each chunk. Other native boundaries,
+identical analysis statuses do not flush each chunk. Nonempty command output
+deltas and MCP tool progress reset native recovery. They neither advance the
+Thread revision nor flush pending deltas. The command completion supplies the
+bounded output from its native `aggregatedOutput` field. Reader boundaries,
 including completion and cancellation, flush pending deltas before settlement.
 The native adapter retains reasoning prefixes for completion reconciliation;
 assistant text comes from streamed deltas and authoritative completed items

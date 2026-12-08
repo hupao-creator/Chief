@@ -32,7 +32,7 @@ func (a *Adapter) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 		return cwd + "\x00" + thread.Provider + "\x00" + thread.Model + "\x00" + discovery.RolePath(home) + "\x00" + discovery.RolePath(a.host.HarnessDataRoot) + "\x00" + discovery.Identity(env, executable,
 			filepath.Join(home, "auth.json"), filepath.Join(home, "models.json"), filepath.Join(home, "settings.json")), ctx.Err()
 	}
-	return discovery.ReadRole(ctx, &a.roleOwners, source, func(ctx context.Context) (_ string, err error) {
+	return discovery.ReadRole(ctx, "pi.role", &a.roleOwners, source, func(ctx context.Context) (_ string, err error) {
 		dir, err := os.MkdirTemp("", "chief-pi-role-")
 		if err != nil {
 			return "", err

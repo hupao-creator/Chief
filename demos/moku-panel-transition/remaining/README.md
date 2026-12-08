@@ -60,6 +60,10 @@ retain the window images, bounds and contrast samples.
   checks that **Save changes** transfers the committed text into the Settings
   draft, redirects a return without replacing the form, resizes during return
   and reopens a short window with Reduce Motion.
+  In a tall window the replay grows the mounted Harness form and then opens General.
+  `settings-heights.json` records the 1,352-point shell and its return to 900 points.
+  The runner requires begin and end markers in the replay PID’s unified log
+  and rejects repeated writes per frame to the Settings height preference.
   `settings-holds.json` records WindowServer display and receipt times and
   leading, center and trailing dark-pixel counts during separate 310 ms
   main-thread holds. The two outer regions must show at least three different
