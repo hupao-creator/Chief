@@ -1,10 +1,9 @@
 import AppKit
-import ChiefPluginUI
 import CoreText
 import SwiftUI
 
-/// Use the same system glyph as the tag, including joined emoji and skin tones.
-@MainActor enum OverviewTagTint {
+/// Sample the displayed system glyph, including joined emoji and skin tones.
+@MainActor public enum NativeEmojiTint {
     private final class Swatch {
         let color: Color
         init(_ color: Color) { self.color = color }
@@ -16,7 +15,7 @@ import SwiftUI
         return cache
     }()
 
-    static func color(for emoji: String?) -> Color {
+    public static func color(for emoji: String?) -> Color {
         let accent = NativePalette.overview.accent.swiftUI
         guard let emoji, !emoji.isEmpty else { return accent }
         let key = emoji as NSString

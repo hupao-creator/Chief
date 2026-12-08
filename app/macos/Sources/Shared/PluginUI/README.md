@@ -855,12 +855,15 @@ plan check and running tool indicator use the green work status color. The 44pt
 badge shows a stationary 21pt emoji, or the conversation glyph while the emoji
 is unavailable. The Overview Agent card surface supplies
 `agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
-badge draws the emoji over a separate regular glass circle. A running status
+badge draws the emoji over a separate regular glass circle with a subtle
+emoji-derived tint. A running status
 layers the [perforation sweep](Cards/RunningThreadBadge.swift) over this circle.
 Completion adds an adaptive green glass tint and a green check mark. Status
 precedence comes from the execution and background-work projection. Reduce
 Transparency uses opaque fills for both the outer card and the emoji circle,
-including the green completion fill. The isolated Overview benchmark can
+blending the emoji tint into the ordinary circle and retaining the green
+completion fill. A missing emoji and the archive glyph keep a neutral badge.
+The isolated Overview benchmark can
 select the flat emoji backdrop at launch.
 Agent and Report cards share its upper-right placement and title clearance.
 Report uses a flat green circle. Agent terminal marks reflect their execution status.

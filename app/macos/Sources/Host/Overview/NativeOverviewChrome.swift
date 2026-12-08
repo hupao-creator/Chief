@@ -481,7 +481,7 @@ struct OverviewTagGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         let opacity = contrast == .increased || reduceTransparency ? 0.82 : 0.56
-        let tint = selected ? OverviewTagTint.color(for: emoji).opacity(opacity) : nil
+        let tint = selected ? NativeEmojiTint.color(for: emoji).opacity(opacity) : nil
         return content
             .foregroundStyle(.primary)
             .background {

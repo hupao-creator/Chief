@@ -185,6 +185,9 @@ python3 tools/benchmarks/benchmark.py compare-badge \
 The artifact must support `--benchmark-agent-emoji-badge flat|liquid-glass`
 inside the isolated Overview scenario. Ordinary launches and the default
 benchmark use a regular Liquid Glass Agent card and a 44pt glass emoji backdrop.
+The ordinary glass backdrop has a subtle tint sampled from its emoji; the
+flat comparison keeps a neutral fill. Reduce Transparency blends that tint
+into an opaque fill in the ordinary app.
 Completed emoji badges use a pale green tint in glass mode and an opaque green
 fill in flat mode. Both variants use the same card shell, 21pt emoji, terminal
 mark and running perforations. Only Agent badges with an emoji participate.

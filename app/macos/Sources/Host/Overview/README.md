@@ -49,9 +49,13 @@ Reports and Super Thread collections use the Canvas's opaque surface and soft
 border. Individual Reports, carousel pages and member cards share a flat 44pt
 emoji badge. Carousel navigation uses native Liquid Glass.
 
-The Agent's 44pt emoji badge has its own round regular glass backdrop. A
-completed task tints it pale green and displays a green check. A running task
-shows a diagonal sweep of harness-colored perforations behind its stationary
+The Agent's 44pt emoji badge has its own round regular glass backdrop. Its
+ordinary state takes a subtle tint from the displayed emoji, using the same
+system-glyph sampling as tag buttons, with 0.16 glass tint opacity. Reduce
+Transparency blends 10% of that color into the opaque badge fill. Missing
+emoji and the archive glyph remain neutral. A completed task uses pale green
+instead and displays a green check. A running task shows a diagonal sweep of
+harness-colored perforations behind its stationary
 emoji. The same crest catches the neighboring card rim within 88pt of the
 corner. Accessible labels follow the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
@@ -516,7 +520,7 @@ This keeps the 🏁 Inbox status tint neutral. Top folder buttons and glyphs tha
 yield no visible sample use the Overview muted gold accent (#BEA679 in light
 appearance and #D8BF8E in dark appearance). Tag emoji supply the other
 tag colors and keep their original colors when displayed.
-[Emoji tint sampling](NativeOverviewTagTint.swift).
+[Emoji tint sampling](../../Shared/PluginUI/Design/NativeEmojiTint.swift).
 The [header glass replay](../../../../../demos/moku-landing/verify_header.py)
 checks the folder accent and emoji-derived tints in both appearances.
 

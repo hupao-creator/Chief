@@ -53,7 +53,7 @@ public struct ThreadCardProviderStatus: View {
                     .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
-        .modifier(ThreadCardBadgeMaterial(hasEmoji: emoji?.isEmpty == false,
+        .modifier(ThreadCardBadgeMaterial(hasEmoji: emoji?.isEmpty == false, emoji: showsArchive ? nil : emoji,
             completed: terminal == .completed || completedBackground,
             emojiUsesLiquidGlass: emojiUsesLiquidGlass))
         .overlay(alignment: .topLeading) {
@@ -83,16 +83,25 @@ public struct ThreadCardProviderStatus: View {
 }
 private struct ThreadCardBadgeMaterial: ViewModifier {
     let hasEmoji: Bool
+    let emoji: String?
     let completed: Bool
     let emojiUsesLiquidGlass: Bool
     @Environment(\.threadCardUsesFlatMaterials) private var flatMaterials
 
+    private var sampledTint: Color? {
+        guard let emoji, !emoji.isEmpty else { return nil }
+        return NativeEmojiTint.color(for: emoji)
+    }
+
     @ViewBuilder func body(content: Content) -> some View {
         if emojiUsesLiquidGlass && hasEmoji {
+            let tint = sampledTint
             content.background {
                 Color.clear.nativeRegularCardGlass(in: Circle(),
-                    opaque: completed ? NativePalette.overviewWorkStatusFill.swiftUI : NativePalette.overview.surfaceStrong.swiftUI,
-                    tint: completed ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24) : nil)
+                    opaque: completed ? NativePalette.overviewWorkStatusFill.swiftUI
+                        : tint.map { NativePalette.overview.surfaceStrong.swiftUI.mix(with: $0, by: 0.10) }
+                            ?? NativePalette.overview.surfaceStrong.swiftUI,
+                    tint: completed ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24) : tint?.opacity(0.16))
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         } else if flatMaterials && hasEmoji {
