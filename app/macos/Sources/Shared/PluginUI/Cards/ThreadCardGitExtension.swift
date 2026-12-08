@@ -8,9 +8,9 @@ struct ThreadCardGitExtension: View {
     private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private var branch: String { status.branch?.string ?? status.head.map { "HEAD · \($0.string.prefix(8))" } ?? "HEAD" }
     private var ink: Color { NativePalette.overview.ink.swiftUI }
-    private var secondary: Color { NativePalette.overview.muted.swiftUI }
-    private var addedColor: Color { NativePalette.pair(0x238341, 0x6ec487).swiftUI }
-    private var deletedColor: Color { NativePalette.pair(0xb44338, 0xe18d82).swiftUI }
+    private var secondary: Color { AgentCardInk.secondary }
+    private var addedColor: Color { NativePalette.pair(0x175b34, 0x97d9ac).swiftUI }
+    private var deletedColor: Color { NativePalette.pair(0x8b302b, 0xf3afa5).swiftUI }
     private var lineStatsNotice: String? {
         switch status.lineStatsError {
         case .tooLarge: return chinese ? "行数超出统计上限" : "Line count limit exceeded"
@@ -51,7 +51,6 @@ struct ThreadCardGitExtension: View {
                 }
             }
         }
-        .opacity(status.error == nil ? 1 : 0.65)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
     }

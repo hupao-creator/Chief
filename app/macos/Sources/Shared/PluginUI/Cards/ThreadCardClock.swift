@@ -71,7 +71,8 @@ private struct ClockInk: NSViewRepresentable {
 
     static func resolve(in environment: EnvironmentValues) -> ClockGlyphs {
         let raster = environment.threadCardTextRasterScale
-        let key = Key(color: NativePalette.overview.muted.swiftUI.resolve(in: environment),
+        let ink = environment.usesAgentCardInk ? AgentCardInk.secondary : NativePalette.overview.muted.swiftUI
+        let key = Key(color: ink.resolve(in: environment),
                       displayScale: environment.displayScale,
                       rasterScale: raster.isFinite ? min(32, max(1, raster)) : 1,
                       legibility: environment.legibilityWeight)
@@ -135,6 +136,7 @@ private struct ClockInk: NSViewRepresentable {
         glyphs = next
         rightToLeft = environment.layoutDirection == .rightToLeft
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        let dimOpacity: Float = environment.usesAgentCardInk ? 0.94 : 0.28
         for (offset, character) in characters.reversed().enumerated() {
             let inserted = cells[offset] == nil
             let cell = cells[offset] ?? CALayer()
@@ -154,7 +156,7 @@ private struct ClockInk: NSViewRepresentable {
                 cell.contentsRect = CGRect(x: 0, y: 0, width: next.size.width * next.scale / CGFloat(image.width),
                                            height: next.size.height * next.scale / CGFloat(image.height))
             }
-            let opacity: Float = character == ":" && dimColon ? 0.28 : 1
+            let opacity: Float = character == ":" && dimColon ? dimOpacity : 1
             if !ticking { cell.removeAnimation(forKey: "colon") }
             if sameStyle && ((ticking && cell.opacity != opacity) || inserted) {
                 let fade = CABasicAnimation(keyPath: "opacity")

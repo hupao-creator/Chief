@@ -6,6 +6,16 @@ public extension EnvironmentValues {
     @Entry var threadCardTextRasterScale: CGFloat = 1
 }
 
+extension EnvironmentValues {
+    // The Report card and execution reader also mount the excerpt and clock leaves.
+    @Entry var usesAgentCardInk = false
+}
+
+enum AgentCardInk {
+    static let body = NativePalette.pair(0x33312f, 0xd9d7d4).swiftUI
+    static let secondary = NativePalette.pair(0x42464b, 0xc9cdd1).swiftUI
+}
+
 extension View {
     func cardFont(size: CGFloat, weight: CGFloat = 400, monospaced: Bool = false,
                   lineSpacing: CGFloat = 0) -> some View {

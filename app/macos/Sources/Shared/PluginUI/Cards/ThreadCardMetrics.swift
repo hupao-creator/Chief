@@ -178,7 +178,7 @@ struct ThreadCardCompletionAge: View {
         let label = age.label(locale: locale)
         Text(label)
             .font(NativeTypography.inter(size: 11))
-            .foregroundStyle(NativePalette.overview.muted.swiftUI)
+            .foregroundStyle(AgentCardInk.secondary)
             .fixedSize()
             .focusable()
             .accessibilityElement(children: .ignore)

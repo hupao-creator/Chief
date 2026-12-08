@@ -57,7 +57,7 @@ struct ThreadCardInitialResponseView: View {
             Group {
                 if let icon = value.icon {
                     NativeIcon(name: icon, size: 14)
-                        .foregroundStyle(value.phase == .failed ? NativePalette.overview.danger.swiftUI : NativePalette.overview.muted.swiftUI)
+                        .foregroundStyle(value.phase == .failed ? NativePalette.overview.danger.swiftUI : AgentCardInk.secondary)
                 } else {
                     TimelineView(.animation(minimumInterval: 1 / 30, paused: !pulses)) { context in
                         let elapsed = context.date.timeIntervalSince(startedAt)
@@ -70,7 +70,7 @@ struct ThreadCardInitialResponseView: View {
                 Text(title).font(NativeTypography.inter(size: 12, weight: 550))
                     .foregroundStyle(NativePalette.overview.ink.swiftUI.opacity(0.78)).lineLimit(1)
                 Text(cardLocalized(value.detail, locale)).font(NativeTypography.inter(size: 11.5))
-                    .foregroundStyle(NativePalette.overview.muted.swiftUI).lineLimit(2)
+                    .foregroundStyle(AgentCardInk.secondary).lineLimit(2)
             }
         }
         .accessibilityElement(children: .ignore)

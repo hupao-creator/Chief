@@ -841,6 +841,14 @@ current title remains in help and the accessibility label. One line stays
 reserved under vertical compression, with no second-line title space. A generated
 title replacing a prompt cannot change the title seat's height. Card footprints
 and independent state/model/runtime rows retain their existing contracts.
+On an ordinary Agent card, the model and activity excerpt use opaque adaptive body
+ink. The effort, usage, elapsed time, completion age and steer line use secondary
+ink. Fast effort blends the Harness accent toward the title color. The running
+clock pulses its colon between 94% and full opacity. Git uses the same secondary
+ink for HEAD, directories, the file-count unit and zero file deltas. Nonzero
+file deltas and line totals use adaptive green and red. A stale observation keeps
+full text contrast and carries a stale label.
+
 The execution excerpt uses the remaining identity-cell height after metadata,
 steer and expanded recent-tool rows, with native tail truncation under compression.
 There is no fixed five/eight-line execution limit; larger cells admit more whole

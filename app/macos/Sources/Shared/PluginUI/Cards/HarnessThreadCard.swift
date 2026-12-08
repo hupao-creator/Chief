@@ -90,6 +90,7 @@ public struct HarnessThreadCard: View {
         .contentShape(RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius))
         .onHover { hovered = $0 }
         .environment(\.threadCardUsesFlatMaterials, true)
+        .environment(\.usesAgentCardInk, true)
         .animation(.easeOut(duration: 0.22), value: presentation.key)
     }
     private func span(_ count: Int, _ cell: CGFloat) -> CGFloat { CGFloat(count) * cell + CGFloat(max(0, count - 1)) * 16 }
@@ -127,6 +128,7 @@ private struct ThreadCardIdentity: View {
     @Environment(\.locale) private var locale
     @Environment(\.threadCardProviderColor) private var providerColor
     @Environment(\.agentThreadEmojiUsesLiquidGlass) private var emojiUsesLiquidGlass
+    private var providerInk: Color { providerColor.mix(with: NativePalette.overview.ink.swiftUI, by: 0.48) }
     private var cornerClearance: CGFloat { ThreadCardProviderStatus.cornerClearance }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -158,7 +160,7 @@ private struct ThreadCardIdentity: View {
                     HStack(spacing: 0) {
                         if let model = identity.model {
                             Text(model).cardFont(size: 11, weight: 580)
-                                .foregroundStyle(NativePalette.pair(0x10110f, 0xe0e5da, alpha: 0.58).swiftUI)
+                                .foregroundStyle(AgentCardInk.body)
                                 .accessibilityIdentifier("agent-card.model." + (threadID ?? ""))
                                 .preference(key: ThreadCardBadgePreference.self, value: .object(["kind": .text("model"), "text": .text(model)]))
                         }
@@ -168,11 +170,11 @@ private struct ThreadCardIdentity: View {
                                 if identity.fastMode { NativeIcon(name: "Zap", size: 10) }
                                 if let effort { Text(effort).cardFont(size: 11, weight: identity.fastMode ? 600 : 400) }
                             }.font(NativeTypography.inter(size: 11, weight: identity.fastMode ? 600 : 400))
-                                .foregroundStyle(identity.fastMode ? providerColor : NativePalette.overview.faint.swiftUI)
+                                .foregroundStyle(identity.fastMode ? providerInk : AgentCardInk.secondary)
                         }
                     }.lineLimit(1)
                 }
-                .font(NativeTypography.inter(size: 11)).foregroundStyle(NativePalette.overview.faint.swiftUI)
+                .font(NativeTypography.inter(size: 11)).foregroundStyle(AgentCardInk.secondary)
                 .padding(.top, 5).padding(.trailing, cornerClearance)
             }
             let showsTime = completedAt != nil || identity.runtime != nil
@@ -191,9 +193,9 @@ private struct ThreadCardIdentity: View {
             }
             if let steer = identity.steer, !steer.isEmpty {
                 HStack(spacing: 4) {
-                    NativeIcon(name: "CornerDownRight", size: 11).foregroundStyle(providerColor)
+                    NativeIcon(name: "CornerDownRight", size: 11).foregroundStyle(providerInk)
                     Text(steer).lineLimit(1)
-                }.font(NativeTypography.inter(size: 10)).foregroundStyle(NativePalette.overview.muted.swiftUI)
+                }.font(NativeTypography.inter(size: 10)).foregroundStyle(AgentCardInk.secondary)
                     .padding(.top, 8).help(steer)
             }
             // The excerpt yields height to identity metadata and tools, then
@@ -341,7 +343,7 @@ public struct ThreadCardLatestTool: View {
                     .rotationEffect(.degrees(rotation(at: context.date)))
             }
             .accessibilityLabel(cardLocalized(statusLabel, locale))
-        }.font(NativeTypography.inter(size: 10)).foregroundStyle(NativePalette.overview.muted.swiftUI)
+        }.font(NativeTypography.inter(size: 10)).foregroundStyle(AgentCardInk.secondary)
     }
     private func rotation(at date: Date) -> Double {
         guard animates else { return 0 }
@@ -364,7 +366,7 @@ public struct ThreadCardUsage: View {
                     if let label = part.label { Text(label) }
                     HStack(alignment: .center, spacing: 4) {
                         if part.suffix == "tokens" { NativeIcon(name: "Combine", size: 12) }
-                        if part.numericValue == nil { Text(part.value) } else { RollingNumberText(value: part.value) }
+                        if part.numericValue == nil { Text(part.value) } else { RollingNumberText(value: part.value, color: AgentCardInk.secondary) }
                     }
                     if let suffix = part.suffix, suffix != "tokens" { Text(suffix).font(.custom("Rockwell", size: 10)) }
                 }
@@ -372,7 +374,7 @@ public struct ThreadCardUsage: View {
                 .focusable()
                 .accessibilityLabel(part.numericValue.map { "\($0.formatted()) \(part.suffix ?? "")" } ?? part.value)
             }
-        }.font(NativeTypography.inter(size: 11)).foregroundStyle(NativePalette.overview.muted.swiftUI)
+        }.font(NativeTypography.inter(size: 11)).foregroundStyle(AgentCardInk.secondary)
             .fixedSize(horizontal: true, vertical: false)
     }
 }

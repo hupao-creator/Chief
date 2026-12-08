@@ -11,6 +11,7 @@ public struct ThreadCardExcerpt: View {
     public let content: String
     public let messageId: JSONText?
     public let messageText: String?
+    @Environment(\.usesAgentCardInk) private var usesAgentCardInk
     @Environment(\.lineLimit) private var inheritedLineLimit
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.threadCardAnimationVisibility) private var visibility
@@ -92,7 +93,7 @@ public struct ThreadCardExcerpt: View {
     private func text(_ value: String) -> some View {
         Text(verbatim: value)
             .cardFont(size: 11.5, lineSpacing: ExcerptTextStyle.lineSpacing)
-            .foregroundStyle(NativePalette.pair(0x10110f, 0xe0e5da, alpha: 0.56).swiftUI)
+            .foregroundStyle(usesAgentCardInk ? AgentCardInk.body : NativePalette.pair(0x10110f, 0xe0e5da, alpha: 0.56).swiftUI)
             .lineLimit(inheritedLineLimit)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
