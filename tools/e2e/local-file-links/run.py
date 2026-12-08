@@ -1,12 +1,15 @@
-"""Check local links in mounted native readers with live Finder handoff."""
+"""Check link clicks in mounted native readers and their destination."""
 import argparse
 from contextlib import ExitStack
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import platform
 import subprocess
 import sys
+from threading import Thread
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -66,23 +69,49 @@ def fixtures(directory):
         "Folder": (directory / "folder").as_uri(),
         "Pipe": (directory / "named pipe").as_uri(),
     }
-    markdown = "\n\n" + "\n\n".join(f"[{name}](<{path}>)" for name, path in paths.items())
+    return "\n\n" + "\n\n".join(f"[{name}](<{path}>)" for name, path in paths.items())
+
+
+def browser_fixture(directory, stack):
+    site = directory / "site"
+    site.mkdir()
+    (site / "preview.html").write_text(
+        """<title>Execution link opened</title><button style="position:fixed;inset:0"
+        onclick="document.title='Preview confirmed'">Confirm preview</button>""", encoding="utf-8")
+    server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0),
+        partial(SimpleHTTPRequestHandler, directory=str(site))))
+    worker = Thread(target=server.serve_forever)
+    worker.start()
+    stack.callback(worker.join)
+    stack.callback(server.shutdown)
+    return f"[Open preview](http://127.0.0.1:{server.server_port}/preview.html?from=execution#preview)"
+
+
+def write_sample(directory, markdown, with_history):
     original = (directory / "codex-reply.json").read_text(encoding="utf-8")
     assert "Use **café**." in original
-    (directory / "codex-local-files.json").write_text(
-        original.replace("Use **café**.", json.dumps(markdown, ensure_ascii=False)[1:-1]), encoding="utf-8")
+    sample = json.loads(original.replace("Use **café**.", json.dumps(markdown, ensure_ascii=False)[1:-1]))
+    if with_history:
+        # A first execution stays in the main reader. A completed predecessor
+        # gives the running execution its own sidecard.
+        previous = json.loads((directory / "codex-retained.json").read_text().replace('"run"', '"previous"'))
+        sample["thread"]["turns"] = previous["thread"]["turns"] + sample["thread"]["turns"]
+        sample["previous"] = {"turn": previous["turn"], "execution": previous["execution"]}
+    (directory / "codex-local-files.json").write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--native-workbook", action="store_true", help="Also hand off the synthetic XLSX to the default app")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--native-workbook", action="store_true", help="Also hand off the synthetic XLSX to the default app")
+    mode.add_argument("--execution-browser", action="store_true", help="Click a web link as Execution switches to Browser")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     report = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
-              "os": platform.platform(), "status": "failed"}
+              "os": platform.platform(), "command": sys.argv, "status": "failed"}
     replay = None
     try:
         with ExitStack() as locks:
@@ -97,21 +126,25 @@ def main():
             subprocess.run(["./scripts/go.sh", "run", "-tags", "chief_transcript_replay",
                             "./tools/e2e/thread-transcript", str(samples)], cwd=ROOT, check=True,
                            env=dict(os.environ, GOPROXY="off"))
-            fixtures(samples)
-            replay.compile([HERE / "Replay.swift"], extra_args=["-package-name", "macos"])
-            flags = ["--native-workbook"] if args.native_workbook else []
+            write_sample(samples, browser_fixture(samples, locks) if args.execution_browser else fixtures(samples),
+                         with_history=args.execution_browser)
+            replay.compile([HERE / "Replay.swift", HERE / "ExecutionBrowser.swift"], extra_args=["-package-name", "macos"])
+            flags = ["--execution-browser"] if args.execution_browser else []
+            if args.native_workbook:
+                flags.append("--native-workbook")
             launched = replay.run([samples, *flags], timeout=90)
             if launched or not (replay.workspace / "evidence/results.json").is_file():
                 raise RuntimeError((replay.root / "stderr.log").read_text() or "Replay did not report a result")
-            generated = output / "quick-look"
-            generated.mkdir()
-            with (output / "quick-look.log").open("w") as log:
-                subprocess.run(["/usr/bin/qlmanage", "-p", "-o", str(generated), str(samples / "工作簿 sample.xlsx")],
-                               stdout=log, stderr=subprocess.STDOUT, timeout=20, check=True)
-            sheets = [file.read_bytes() for file in generated.rglob("*.html")]
-            for marker in (b"Workbook preview marker", b"Other worksheet marker"):
-                if not any(marker in sheet for sheet in sheets):
-                    raise RuntimeError("Quick Look did not produce both worksheet contents")
+            if not args.execution_browser:
+                generated = output / "quick-look"
+                generated.mkdir()
+                with (output / "quick-look.log").open("w") as log:
+                    subprocess.run(["/usr/bin/qlmanage", "-p", "-o", str(generated), str(samples / "工作簿 sample.xlsx")],
+                                   stdout=log, stderr=subprocess.STDOUT, timeout=20, check=True)
+                sheets = [file.read_bytes() for file in generated.rglob("*.html")]
+                for marker in (b"Workbook preview marker", b"Other worksheet marker"):
+                    if not any(marker in sheet for sheet in sheets):
+                        raise RuntimeError("Quick Look did not produce both worksheet contents")
         report["status"] = "passed"
     except Exception as error:
         report["error"] = str(error)[:2000]
