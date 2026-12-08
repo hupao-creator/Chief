@@ -364,7 +364,7 @@ func (m *Manager) inspectOwned(ctx context.Context, r AuthorizationRequest, poli
 		return empty, errors.New("managed worktree lacks thread-bound Core ownership")
 	}
 	if p.RemovalStage != "" {
-		return empty, errors.New("managed worktree removal pending; retry removal")
+		return empty, errors.New("managed worktree removal is pending. Start a new Thread for further work")
 	}
 	expected := r.ExpectedHeadOID
 	proofHead := ""

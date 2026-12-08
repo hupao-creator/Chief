@@ -59,7 +59,7 @@ Removal and recovery validate recorded ownership and filesystem/Git identity bef
 
 ## Explicit removal
 
-Chief can retire one ordinary Thread's managed checkout. The [workspace manager](remove.go)
+The internal Runtime can retire one ordinary Thread's managed checkout. The [workspace manager](remove.go)
 resolves the registered root from the Thread's base and execution cwd and its private
 ownership proof. A committed rename or removal of the selected execution
 subdirectory leaves that root binding intact. The
@@ -104,11 +104,14 @@ directory identity and backlinks, unique registration, detached HEAD, clean
 remaining index and retained private history are required for the targeted Git
 retry. Locks and other workspace users still block it. Once Git unregisters the checkout, the
 manager records that stage and Runtime retires the Thread's execution cwd.
-Retries can finish outstanding writes after restart. Both directory names stay
+Runtime retries can finish outstanding writes after restart. A task whose proof
+has a pending removal stage cannot resume in that checkout. Both directory names stay
 reserved for managed allocation until the Thread and ownership updates finish.
 If files or a replacement remain, the receipt names the retained path. The
 caller can inspect and relocate the remainder and retry the same Thread.
 Only confirmed absence and completed ownership cleanup yield success.
 
-[PBT-MOKU-WORKTREE](../../../tools/verification/pbt/README.md) invokes the tool
-from a Chief Harness injection against real Git and SQLite in temporary directories.
+[PBT-MOKU-WORKTREE](../../../tools/verification/pbt/README.md) calls Runtime removal
+against real Git and SQLite in temporary directories. The fixture disables
+automatic Git maintenance so it can withdraw a loose blob for the missing-object
+case. It reads active and retired paths through Chief’s injected status tool.
