@@ -101,6 +101,7 @@ import SwiftUI
     private var metadata: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(props.entry.title.string).font(NativeTypography.inter(size: 15, weight: 620))
+                .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.title : NativePalette.overview.ink.swiftUI)
                 .lineLimit(1, reservesSpace: true).fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, ThreadCardProviderStatus.cornerClearance).help(props.entry.title.string)
                 .accessibilityLabel(props.entry.title.string)
@@ -109,7 +110,10 @@ import SwiftUI
                     let count = references.filter { $0.harness?.id == harness.id }.count
                     HStack(spacing: 3) {
                         relationLogo(harness)
-                        if count > 1 { Text("×\(count)").monospacedDigit() }
+                        if count > 1 {
+                            Text("×\(count)").monospacedDigit()
+                                .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.metadata : NativePalette.overview.faint.swiftUI)
+                        }
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(applicationText(locale, "\(harness.displayName.string)，\(count) 个关联 Thread", "\(harness.displayName.string), \(count) related threads"))
@@ -117,7 +121,7 @@ import SwiftUI
                 }
                 TimelineView(.periodic(from: .now, by: 30)) { clock in
                     Text(updatedLabel(now: clock.date))
-                        .foregroundStyle(NativePalette.color(colorScheme == .dark ? 0xb4b8ba : 0x4b4f51).swiftUI)
+                        .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.metadata : NativePalette.color(0x4b4f51).swiftUI)
                 }.help(applicationText(locale, "Super Thread 的更新时间，与打开时间无关。", "When this Super Thread was last updated."))
             }.font(NativeTypography.inter(size: 11)).foregroundStyle(NativePalette.overview.faint.swiftUI)
                 .padding(.top, 5).padding(.trailing, ThreadCardProviderStatus.cornerClearance)

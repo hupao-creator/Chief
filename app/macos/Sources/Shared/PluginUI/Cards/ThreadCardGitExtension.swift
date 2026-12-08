@@ -4,13 +4,14 @@ import SwiftUI
 
 struct ThreadCardGitExtension: View {
     let status: HarnessGitStatus
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.locale) private var locale
     private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private var branch: String { status.branch?.string ?? status.head.map { "HEAD · \($0.string.prefix(8))" } ?? "HEAD" }
-    private var ink: Color { NativePalette.overview.ink.swiftUI }
-    private var secondary: Color { AgentCardInk.secondary }
-    private var addedColor: Color { NativePalette.pair(0x175b34, 0x97d9ac).swiftUI }
-    private var deletedColor: Color { NativePalette.pair(0x8b302b, 0xf3afa5).swiftUI }
+    private var ink: Color { scheme == .dark ? DarkOverviewCardInk.title : NativePalette.overview.ink.swiftUI }
+    private var secondary: Color { scheme == .dark ? NativePalette.color(0x86a0b2).swiftUI : AgentCardInk.secondary }
+    private var addedColor: Color { scheme == .dark ? NativePalette.color(0x6ec487).swiftUI : NativePalette.pair(0x175b34, 0x97d9ac).swiftUI }
+    private var deletedColor: Color { scheme == .dark ? NativePalette.color(0xeba094).swiftUI : NativePalette.pair(0x8b302b, 0xf3afa5).swiftUI }
     private var lineStatsNotice: String? {
         switch status.lineStatsError {
         case .tooLarge: return chinese ? "行数超出统计上限" : "Line count limit exceeded"
@@ -119,6 +120,7 @@ struct ThreadCardGitExtension: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Text(verbatim: name).cardMonoFont(size: 11, weight: 570)
+                    .foregroundStyle(scheme == .dark ? AnyShapeStyle(DarkOverviewCardInk.body) : AnyShapeStyle(.foreground))
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
                 HStack(spacing: 7) {

@@ -71,7 +71,8 @@ private struct ClockInk: NSViewRepresentable {
 
     static func resolve(in environment: EnvironmentValues) -> ClockGlyphs {
         let raster = environment.threadCardTextRasterScale
-        let ink = environment.usesAgentCardInk ? AgentCardInk.secondary : NativePalette.overview.muted.swiftUI
+        let cardInk = environment.colorScheme == .dark ? DarkOverviewCardInk.metadata : AgentCardInk.secondary
+        let ink = environment.usesAgentCardInk ? cardInk : NativePalette.overview.muted.swiftUI
         let key = Key(color: ink.resolve(in: environment),
                       displayScale: environment.displayScale,
                       rasterScale: raster.isFinite ? min(32, max(1, raster)) : 1,

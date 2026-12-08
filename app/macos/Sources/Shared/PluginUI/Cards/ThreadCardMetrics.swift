@@ -165,6 +165,7 @@ public struct ThreadCardRuntime: View {
 }
 
 struct ThreadCardCompletionAge: View {
+    @Environment(\.colorScheme) private var scheme
     let finishedAt: Double
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -178,7 +179,7 @@ struct ThreadCardCompletionAge: View {
         let label = age.label(locale: locale)
         Text(label)
             .font(NativeTypography.inter(size: 11))
-            .foregroundStyle(AgentCardInk.secondary)
+            .foregroundStyle(scheme == .dark ? DarkOverviewCardInk.metadata : AgentCardInk.secondary)
             .fixedSize()
             .focusable()
             .accessibilityElement(children: .ignore)
