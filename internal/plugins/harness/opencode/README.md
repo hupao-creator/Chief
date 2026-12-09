@@ -282,13 +282,15 @@ recovered diagnostic: the default reader keeps it in execution work while the
 expanded view retains the original row. Only the assistant `replyError` is a
 step source; execution-level failures, independent diagnostics, errors after the
 last successful reply and running, failed or interrupted executions keep their errors
-readable. Child reply errors remain delegated. Recovery also requires reliable
-native order and turn boundaries: a history merge marks a newly appended user
-message `boundaryUncertain` when a retained message belongs later in the native
-list, and a bounded projection reports `contentTruncated`. Either condition
-keeps diagnostics readable instead of reordering the transcript. Inherited
-read-only history keeps its diagnostics because copied messages do not retain a
-reliable source execution terminal state. Failed tool results can carry both output
+readable. Child reply errors remain delegated. Recovery requires positive
+evidence of the native user turn and message order: the projection carries
+native turn/order fields for messages present in the authoritative native
+transcript, while `orderReliable` records a transcript built from ordered live
+events and not inverted by a history merge. A bounded projection reports
+`contentTruncated`. Missing evidence, an inverted merge or truncation keeps
+diagnostics readable instead of reordering the transcript. Inherited read-only
+history keeps its diagnostics because copied messages do not retain a reliable
+source execution terminal state. Failed tool results can carry both output
 and a native diagnostic. A permission with an empty resource list keeps its native actions in the reading view. [Thread Markdown](../README.md#thread-markdown)
 
 A root `session.execution.failed` for the active execution supplies a private

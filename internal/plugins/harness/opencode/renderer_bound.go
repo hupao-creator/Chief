@@ -193,11 +193,13 @@ func rendererBoundMessage(message Object, limits rendererLimits) bool {
 			message[key] = rendererBoundText(value, limits.short)
 		}
 	}
-	if value, exists := message["boundaryUncertain"]; exists {
-		if rendererBool(value) && role == "user" {
-			message["boundaryUncertain"] = true
-		} else {
-			delete(message, "boundaryUncertain")
+	for _, key := range []string{"nativeOrder", "nativeTurn"} {
+		if value, exists := message[key]; exists {
+			if number, ok := rendererInteger(value); ok && number >= 0 {
+				message[key] = number
+			} else {
+				delete(message, key)
+			}
 		}
 	}
 	if value, exists := message["status"]; exists {

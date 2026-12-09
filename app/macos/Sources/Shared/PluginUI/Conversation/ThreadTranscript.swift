@@ -26,12 +26,20 @@ package struct ThreadTranscriptItem {
     /// execution step. Turn-level failures and independent diagnostics stay
     /// false so they cannot be mistaken for recovered steps.
     package let stepError: Bool
+    /// Authoritative native positions, when the Harness can prove them. They
+    /// identify the native user turn and ordering independent of retained row
+    /// order; missing values cannot authorize recovery.
+    package let nativeOrder: Int?
+    package let nativeTurn: Int?
 
-    package init(_ id: JSONText, _ body: Body, delegated: Bool = false, stepError: Bool = false) {
+    package init(_ id: JSONText, _ body: Body, delegated: Bool = false, stepError: Bool = false,
+                 nativeOrder: Int? = nil, nativeTurn: Int? = nil) {
         self.id = id
         self.body = body
         self.delegated = delegated
         self.stepError = stepError
+        self.nativeOrder = nativeOrder
+        self.nativeTurn = nativeTurn
     }
 }
 
@@ -142,7 +150,8 @@ package struct ThreadTranscriptLayout {
                 body += part
                 index += 1
             }
-            result.append(.init(identity, .reply(body, phase: phase, anchor: anchor), delegated: first.delegated, stepError: first.stepError))
+            result.append(.init(identity, .reply(body, phase: phase, anchor: anchor), delegated: first.delegated, stepError: first.stepError,
+                                nativeOrder: first.nativeOrder, nativeTurn: first.nativeTurn))
         }
         return result
     }
@@ -154,13 +163,35 @@ package struct ThreadTranscriptLayout {
     /// default reading surface hides them as work, while expanding the
     /// execution still exposes the original items. Errors without such a
     /// successor, independent diagnostics, child-session errors and errors after
-    /// the last reply remain attention rows. Main-session user messages start a
-    /// new turn, so a follow-up can never cover an earlier turn's error.
-    /// Callers that cannot prove native order or turn boundaries leave
-    /// `turnEvidence` false, which retains every diagnostic.
+    /// the last reply remain attention rows. Native turn/order fields prove a
+    /// candidate pair when present for every user, reply and error item. Without
+    /// that evidence, callers must positively establish reliable local live
+    /// order; otherwise every diagnostic stays readable.
     private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool,
                                         turnEvidence: Bool) -> Set<JSONText> {
         guard completed, turnEvidence else { return [] }
+        let nativeItems = items.filter {
+            switch $0.body {
+            case .user, .reply, .error: true
+            default: false
+            }
+        }
+        if !nativeItems.isEmpty, nativeItems.allSatisfy({ $0.nativeOrder != nil && $0.nativeTurn != nil }) {
+            var lastSuccess: [Int: Int] = [:]
+            for item in nativeItems where !item.delegated {
+                guard let turn = item.nativeTurn, let order = item.nativeOrder,
+                      case let .reply(text, phase, _) = item.body, phase == .settled,
+                      threadHasText(text) else { continue }
+                lastSuccess[turn] = max(lastSuccess[turn] ?? -1, order)
+            }
+            var recovered = Set<JSONText>()
+            for item in nativeItems where item.stepError && !item.delegated {
+                guard let turn = item.nativeTurn, let order = item.nativeOrder,
+                      case .error = item.body, let last = lastSuccess[turn], order < last else { continue }
+                recovered.insert(item.id)
+            }
+            return recovered
+        }
         var recovered = Set<JSONText>()
         func recover(_ range: Range<Int>) {
             var lastSuccess: Int?

@@ -50,10 +50,6 @@ type Message struct {
 	Annotations     json.RawMessage `json:"annotations,omitempty"`
 	Todos           []Object        `json:"todos,omitempty"`
 	Attachments     []Object        `json:"attachments,omitempty"`
-	// BoundaryUncertain marks a user message appended during history merge when
-	// the native message order already places a retained message after it. The
-	// reader cannot then prove which user turn a later reply belongs to.
-	BoundaryUncertain bool `json:"boundaryUncertain,omitempty"`
 }
 type Part struct {
 	Type       string `json:"type"`
@@ -211,6 +207,10 @@ type State struct {
 	AuxiliaryUsage       []AuxiliaryUsage         `json:"auxiliaryUsage,omitempty"`
 	UsageRecorded        []string                 `json:"usageRecorded,omitempty"`
 	Foregrounds          []Object                 `json:"foregrounds,omitempty"`
+	// OrderReliable is positive evidence that the retained message order came
+	// from ordered live events and no history merge inverted known native
+	// positions. Older states omit it and must not be assumed reliable.
+	OrderReliable bool `json:"orderReliable,omitempty"`
 }
 
 // StateVersion 2 stores assistant bodies only in ordered parts and tool bodies
@@ -222,7 +222,8 @@ type State struct {
 const StateVersion = 2
 
 func DecodeState(raw json.RawMessage) (*State, error) {
-	s := &State{Version: StateVersion, Messages: []*Message{}, Executions: []*model.PublicExecution{}, Interactions: []*Interaction{}}
+	s := &State{Version: StateVersion, Messages: []*Message{}, Executions: []*model.PublicExecution{}, Interactions: []*Interaction{},
+		OrderReliable: len(raw) == 0 || strings.TrimSpace(string(raw)) == "null"}
 	if len(raw) > 0 && string(raw) != "null" {
 		if err := json.Unmarshal(raw, s); err != nil {
 			return nil, err
@@ -254,9 +255,6 @@ func DecodeState(raw json.RawMessage) (*State, error) {
 		}
 		if v.FollowUp && v.Role != "user" {
 			return nil, errors.New("OpenCode follow-up identity belongs to user input")
-		}
-		if v.BoundaryUncertain && v.Role != "user" {
-			return nil, errors.New("OpenCode uncertain turn boundary belongs to user input")
 		}
 		if v.Role != "user" && v.Text != "" {
 			return nil, errors.New("OpenCode assistant and tool bodies must use parts or display payloads")
@@ -425,9 +423,6 @@ func (s *State) observeUserMessage(incoming *Message) *Message {
 		}
 		if known != nil {
 			retained.ID = known.ID
-			// An established merge-order uncertainty cannot be cleared by a
-			// later observation of the same native message.
-			retained.BoundaryUncertain = known.BoundaryUncertain
 			*known = *retained
 		} else {
 			known = retained
@@ -644,16 +639,9 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 		}
 		kind := str(v["type"])
 		if kind == "user" {
-			message := s.observeUserMessage(&Message{ID: id, NativeMessageID: id, NativeSessionID: session,
+			s.observeUserMessage(&Message{ID: id, NativeMessageID: id, NativeSessionID: session,
 				ExecutionID: execution, Role: "user", Presentation: messagePresentation(object(v["metadata"])),
 				Text: str(v["text"]), CreatedAt: int64(number(object(v["time"])["created"]))})
-			// A history merge can leave a user message after an assistant
-			// message that the native list places later. Reordering the retained
-			// transcript would disturb unrelated surfaces, so mark the boundary
-			// uncertain and let the reader retain diagnostics instead.
-			if message != nil && s.boundaryOutOfOrder(message, positions, id) {
-				message.BoundaryUncertain = true
-			}
 			continue
 		}
 		known := s.message(kind, id, session)
@@ -713,26 +701,22 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 			}
 		}
 	}
+	s.OrderReliable = s.OrderReliable && !s.nativeOrderInverted(positions)
 }
 
-// boundaryOutOfOrder reports whether a retained message before this user in
-// the local transcript belongs after it in the authoritative native list.
-func (s *State) boundaryOutOfOrder(message *Message, positions map[string]int, nativeID string) bool {
-	position, exists := positions[nativeID]
-	if !exists {
-		return false
-	}
+// nativeOrderInverted reports whether the retained local order places a message
+// before one that the authoritative native list places earlier.
+func (s *State) nativeOrderInverted(positions map[string]int) bool {
+	last := -1
 	for _, existing := range s.Messages {
-		if existing == message {
-			return false
-		}
-		if existing.ExecutionID != message.ExecutionID ||
-			existing.NativeSessionID != message.NativeSessionID || existing.NativeMessageID == "" {
+		next, exists := positions[existing.NativeMessageID]
+		if !exists {
 			continue
 		}
-		if next, exists := positions[existing.NativeMessageID]; exists && next > position {
+		if next < last {
 			return true
 		}
+		last = next
 	}
 	return false
 }

@@ -15,7 +15,7 @@ struct OpenCodeState: Hashable, Sendable {
         if let flag = value["initialResponseScope"], flag.boolValue == nil { throw OpenCodeError.invalidState }
         initialResponseScope = value == .null || value["initialResponseScope"] == .bool(true)
         let value = value == .null ? JSONValue.object(["version": .number(1), "messages": .array([]), "executions": .array([]), "latestExecutionId": .null, "interactions": .array([])]) : value
-        try ocOnly(value, ["initialResponseScope", "contentTruncated", "version", "nativeSessionId", "nativeSessionCreated", "nativeTranscript", "nativeReadPrefix", "nativeContextEntries", "forkSource", "messages", "executions", "executionAuthors", "latestExecutionId", "interactions", "foregrounds", "backgroundSessions", "backgroundShells", "cursors", "nativeExecutions", "automaticExecutions", "auxiliaryUsage", "usageRecorded"])
+        try ocOnly(value, ["initialResponseScope", "contentTruncated", "version", "nativeSessionId", "nativeSessionCreated", "nativeTranscript", "nativeReadPrefix", "nativeContextEntries", "forkSource", "messages", "executions", "executionAuthors", "latestExecutionId", "interactions", "foregrounds", "backgroundSessions", "backgroundShells", "cursors", "nativeExecutions", "automaticExecutions", "auxiliaryUsage", "usageRecorded", "orderReliable"])
         guard value["version"]?.intValue == 1, let messages = value["messages"]?.arrayValue,
               let executions = value["executions"]?.arrayValue, let interactions = value["interactions"]?.arrayValue,
               value["latestExecutionId"] != nil else { throw OpenCodeError.invalidState }
@@ -31,6 +31,7 @@ struct OpenCodeState: Hashable, Sendable {
         try ocOptionalText(value, ["nativeSessionId"])
         if let created = value["nativeSessionCreated"] { guard created == .bool(true), let id = value.ocText("nativeSessionId"), !id.codeUnits.isEmpty else { throw OpenCodeError.invalidState } }
         if let truncated = value["contentTruncated"], truncated != .bool(true) { throw OpenCodeError.invalidState }
+        if let reliable = value["orderReliable"], reliable != .bool(true) { throw OpenCodeError.invalidState }
         for key in ["nativeTranscript", "nativeReadPrefix", "executionAuthors", "cursors", "nativeExecutions", "automaticExecutions"] {
             if let field = value[key], field.objectValue == nil { throw OpenCodeError.invalidState }
         }
@@ -95,6 +96,7 @@ struct OpenCodeState: Hashable, Sendable {
     var nativeSessionID: JSONText? { raw.ocText("nativeSessionId") }
     var latestExecutionID: JSONText? { raw.ocText("latestExecutionId") }
     var contentTruncated: Bool { raw["contentTruncated"] == .bool(true) }
+    var orderReliable: Bool { raw["orderReliable"] == .bool(true) }
     var auxiliary: [JSONValue] { raw["auxiliaryUsage"]?.arrayValue ?? [] }
     func nativeInteraction(_ publicID: JSONText) -> JSONValue? {
         interactions.first { ocPublicID("interaction", [$0.ocID("executionId"), $0.ocID("id")]) == publicID }
@@ -103,13 +105,14 @@ struct OpenCodeState: Hashable, Sendable {
 struct OpenCodeMessage: Hashable, Sendable, Identifiable {
     let raw: JSONValue
     init(_ value: JSONValue) throws {
-        try ocOnly(value, ["id", "executionId", "role", "text", "nativeSessionId", "nativeMessageId", "createdAt", "status", "parts", "toolCallId", "toolName", "arguments", "result", "toolError", "argumentsDisplay", "resultDisplay", "replyError", "isError", "model", "provider", "variant", "usage", "attachments", "todos", "inherited", "annotations", "presentation", "followUp", "boundaryUncertain"])
+        try ocOnly(value, ["id", "executionId", "role", "text", "nativeSessionId", "nativeMessageId", "createdAt", "status", "parts", "toolCallId", "toolName", "arguments", "result", "toolError", "argumentsDisplay", "resultDisplay", "replyError", "isError", "model", "provider", "variant", "usage", "attachments", "todos", "inherited", "annotations", "presentation", "followUp", "nativeOrder", "nativeTurn"])
         _ = try ocRequiredText(value, "id", nonempty: true); _ = try ocRequiredText(value, "executionId", nonempty: true)
         try ocOptionalText(value, ["text"])
         guard ["user", "assistant", "tool"].contains(value["role"]?.stringValue ?? "") else { throw OpenCodeError.invalidState }
         if let presentation = value["presentation"], !["ordinary", "internal"].contains(presentation.stringValue ?? "") { throw OpenCodeError.invalidState }
         if let followUp = value["followUp"], value["role"] != .text("user") || followUp.boolValue == nil { throw OpenCodeError.invalidState }
-        if let boundary = value["boundaryUncertain"], value["role"] != .text("user") || boundary != .bool(true) { throw OpenCodeError.invalidState }
+        if let order = value["nativeOrder"], !ocNonnegative(order) { throw OpenCodeError.invalidState }
+        if let turn = value["nativeTurn"], !ocNonnegative(turn) { throw OpenCodeError.invalidState }
         try ocOptionalText(value, ["nativeSessionId", "nativeMessageId", "toolCallId", "toolName", "model", "provider", "variant", "argumentsDisplay", "resultDisplay", "replyError"])
         if value["role"] == .text("tool") {
             guard value["arguments"] == nil || value["argumentsDisplay"] == nil,
@@ -172,7 +175,8 @@ struct OpenCodeMessage: Hashable, Sendable, Identifiable {
     var isSteer: Bool { raw["followUp"] == .bool(true) && raw["presentation"] == .text("ordinary") }
     var status: String? { raw["status"]?.stringValue }
     var inherited: Bool { raw["inherited"] == .bool(true) }
-    var boundaryUncertain: Bool { raw["boundaryUncertain"] == .bool(true) }
+    var nativeOrder: Int? { raw["nativeOrder"]?.intValue }
+    var nativeTurn: Int? { raw["nativeTurn"]?.intValue }
     var parts: [JSONValue] { raw["parts"]?.arrayValue ?? [] }
 }
 struct OpenCodeUsage: Hashable, Sendable {

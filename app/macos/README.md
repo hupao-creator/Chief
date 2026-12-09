@@ -153,9 +153,9 @@ execution step, and that step sits before a later settled assistant reply with
 displayable text in the same completed execution and user turn, the error is a
 recovered diagnostic: it joins execution work and remains available when work is
 expanded. Independent error notices, terminal failures and errors after the last
-successful reply remain readable. Recovery also requires reliable native order
-and turn boundaries; truncated projections or out-of-order merged history retain
-diagnostics. Inherited read-only history has no reliable source
+successful reply remain readable. Recovery also requires positive native
+turn/order evidence or reliable live order; truncated projections and unproven
+merged history retain diagnostics. Inherited read-only history has no reliable source
 execution terminal state, so it keeps its diagnostics visible.
 A manual follow-up appears immediately in the running execution’s reader. Its command ID joins the submitted message to its native chronological position.
 They use a compact two-line surface with literal

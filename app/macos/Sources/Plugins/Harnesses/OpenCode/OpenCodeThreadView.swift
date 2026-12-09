@@ -164,9 +164,8 @@ private struct OpenCodeTurn: View {
         let current = latest?.executionID == execution.executionID
         let waiting = current && latest?.status == .waitingForUser
         let executionActive = [.running, .waitingForUser].contains(execution.status)
-        let turnEvidence = !state.contentTruncated && !messages.contains {
-            $0.boundaryUncertain && ($0.nativeSessionID == nil || $0.nativeSessionID == state.nativeSessionID)
-        }
+        let nativeComplete = !messages.isEmpty && messages.allSatisfy { $0.nativeOrder != nil && $0.nativeTurn != nil }
+        let turnEvidence = !state.contentTruncated && (state.orderReliable || nativeComplete)
         let usage = ocExecutionUsage(messages, auxiliary: state.auxiliary.filter { $0.ocText("executionId") == execution.executionID })
         var items = ocTranscript(messages, sessionID: state.nativeSessionID, execution: execution, presence: executionPresence)
         let pending = waiting ? latest?.interactions ?? [] : []
