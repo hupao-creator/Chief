@@ -46,7 +46,12 @@ package final class ThreadLocalSteers {
             guard !item.delegated, case .user(let input) = item.body, input.followUp,
                   let captured = byID[item.id] else { return item }
             seen.insert(item.id)
-            return captured
+            // A same-identity replacement keeps the native turn/order proof.
+            // Appended local steers have no proof and therefore cannot join a
+            // recovered pair.
+            return ThreadTranscriptItem(captured.id, captured.body, delegated: captured.delegated,
+                                        stepError: captured.stepError, nativeOrder: item.nativeOrder,
+                                        nativeTurn: item.nativeTurn)
         }
         result.append(contentsOf: local.filter { !seen.contains($0.id) })
         return result

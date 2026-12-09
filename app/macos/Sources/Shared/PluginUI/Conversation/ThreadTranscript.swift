@@ -31,7 +31,6 @@ package struct ThreadTranscriptItem {
     /// order; missing values cannot authorize recovery.
     package let nativeOrder: Int?
     package let nativeTurn: Int?
-
     package init(_ id: JSONText, _ body: Body, delegated: Bool = false, stepError: Bool = false,
                  nativeOrder: Int? = nil, nativeTurn: Int? = nil) {
         self.id = id
@@ -164,66 +163,41 @@ package struct ThreadTranscriptLayout {
     /// execution still exposes the original items. Errors without such a
     /// successor, independent diagnostics, child-session errors and errors after
     /// the last reply remain attention rows. Native turn/order fields prove a
-    /// candidate pair when present for every user, reply and error item. Without
-    /// that evidence, callers must positively establish reliable local live
-    /// order; otherwise every diagnostic stays readable.
-    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool,
-                                        turnEvidence: Bool) -> Set<JSONText> {
-        guard completed, turnEvidence else { return [] }
+    /// candidate pair when present for every user, reply and error item. Missing
+    /// or truncated native evidence leaves every diagnostic readable; retained
+    /// array order alone never authorizes recovery.
+    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool) -> Set<JSONText> {
+        guard completed else { return [] }
         let nativeItems = items.filter {
             switch $0.body {
             case .user, .reply, .error: true
             default: false
             }
         }
-        if !nativeItems.isEmpty, nativeItems.allSatisfy({ $0.nativeOrder != nil && $0.nativeTurn != nil }) {
-            var lastSuccess: [Int: Int] = [:]
-            for item in nativeItems where !item.delegated {
-                guard let turn = item.nativeTurn, let order = item.nativeOrder,
-                      case let .reply(text, phase, _) = item.body, phase == .settled,
-                      threadHasText(text) else { continue }
-                lastSuccess[turn] = max(lastSuccess[turn] ?? -1, order)
-            }
-            var recovered = Set<JSONText>()
-            for item in nativeItems where item.stepError && !item.delegated {
-                guard let turn = item.nativeTurn, let order = item.nativeOrder,
-                      case .error = item.body, let last = lastSuccess[turn], order < last else { continue }
-                recovered.insert(item.id)
-            }
-            return recovered
+        guard !nativeItems.isEmpty,
+              nativeItems.allSatisfy({ $0.nativeOrder != nil && $0.nativeTurn != nil }) else { return [] }
+        var lastSuccess: [Int: Int] = [:]
+        for item in nativeItems where !item.delegated {
+            guard let turn = item.nativeTurn, let order = item.nativeOrder,
+                  case let .reply(text, phase, _) = item.body, phase == .settled,
+                  threadHasText(text) else { continue }
+            lastSuccess[turn] = max(lastSuccess[turn] ?? -1, order)
         }
         var recovered = Set<JSONText>()
-        func recover(_ range: Range<Int>) {
-            var lastSuccess: Int?
-            for index in range {
-                let item = items[index]
-                guard !item.delegated, case let .reply(text, phase, _) = item.body,
-                      phase == .settled, threadHasText(text) else { continue }
-                lastSuccess = index
-            }
-            guard let lastSuccess else { return }
-            for index in range where index < lastSuccess {
-                let item = items[index]
-                guard item.stepError, !item.delegated, case .error = item.body else { continue }
-                recovered.insert(item.id)
-            }
+        for item in nativeItems where item.stepError && !item.delegated {
+            guard let turn = item.nativeTurn, let order = item.nativeOrder,
+                  case .error = item.body, let last = lastSuccess[turn], order < last else { continue }
+            recovered.insert(item.id)
         }
-        var start = 0
-        for (index, item) in items.enumerated() {
-            guard !item.delegated, case .user = item.body else { continue }
-            recover(start..<index)
-            start = index + 1
-        }
-        recover(start..<items.count)
         return recovered
     }
 
     package init(_ source: [ThreadTranscriptItem], agentDetail: Bool, active: Bool = false,
-                 waiting: Bool = false, completed: Bool = false, turnEvidence: Bool = true,
+                 waiting: Bool = false, completed: Bool = false,
                  target: JSONText? = nil, inheritedTurns: Bool = false) {
         self.agentDetail = agentDetail
         let items = Self.contiguousReplies(source)
-        let recovered = Self.recoveredErrors(items, completed: completed, turnEvidence: turnEvidence)
+        let recovered = Self.recoveredErrors(items, completed: completed)
         var finals = Set<JSONText>()
         var last: JSONText?
         for item in items where !item.delegated {

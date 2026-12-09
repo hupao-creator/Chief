@@ -283,11 +283,10 @@ expanded view retains the original row. Only the assistant `replyError` is a
 step source; execution-level failures, independent diagnostics, errors after the
 last successful reply and running, failed or interrupted executions keep their errors
 readable. Child reply errors remain delegated. Recovery requires positive
-evidence of the native user turn and message order: the projection carries
-native turn/order fields for messages present in the authoritative native
-transcript, while `orderReliable` records a transcript built from ordered live
-events and not inverted by a history merge. A bounded projection reports
-`contentTruncated`. Missing evidence, an inverted merge or truncation keeps
+evidence of the native user turn and message order from the authoritative
+native transcript. A bounded projection reports `contentTruncated`. Missing
+native turn/order fields, stale or partial transcripts, an early successful
+HTTP steer acknowledgement before its SSE ordering, and truncation all keep
 diagnostics readable instead of reordering the transcript. Inherited read-only
 history keeps its diagnostics because copied messages do not retain a reliable
 source execution terminal state. Failed tool results can carry both output

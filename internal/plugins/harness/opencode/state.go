@@ -207,10 +207,6 @@ type State struct {
 	AuxiliaryUsage       []AuxiliaryUsage         `json:"auxiliaryUsage,omitempty"`
 	UsageRecorded        []string                 `json:"usageRecorded,omitempty"`
 	Foregrounds          []Object                 `json:"foregrounds,omitempty"`
-	// OrderReliable is positive evidence that the retained message order came
-	// from ordered live events and no history merge inverted known native
-	// positions. Older states omit it and must not be assumed reliable.
-	OrderReliable bool `json:"orderReliable,omitempty"`
 }
 
 // StateVersion 2 stores assistant bodies only in ordered parts and tool bodies
@@ -222,8 +218,7 @@ type State struct {
 const StateVersion = 2
 
 func DecodeState(raw json.RawMessage) (*State, error) {
-	s := &State{Version: StateVersion, Messages: []*Message{}, Executions: []*model.PublicExecution{}, Interactions: []*Interaction{},
-		OrderReliable: len(raw) == 0 || strings.TrimSpace(string(raw)) == "null"}
+	s := &State{Version: StateVersion, Messages: []*Message{}, Executions: []*model.PublicExecution{}, Interactions: []*Interaction{}}
 	if len(raw) > 0 && string(raw) != "null" {
 		if err := json.Unmarshal(raw, s); err != nil {
 			return nil, err
@@ -621,16 +616,6 @@ func toolResult(t *Message, content, nativeError any, failed bool) {
 	}
 }
 func (s *State) MergeMessages(messages []any, session, execution string) {
-	positions := make(map[string]int, len(messages))
-	for index, value := range messages {
-		id := str(object(value)["id"])
-		if id == "" {
-			continue
-		}
-		if _, exists := positions[id]; !exists {
-			positions[id] = index
-		}
-	}
 	for _, value := range messages {
 		v := object(value)
 		id := str(v["id"])
@@ -701,24 +686,6 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 			}
 		}
 	}
-	s.OrderReliable = s.OrderReliable && !s.nativeOrderInverted(positions)
-}
-
-// nativeOrderInverted reports whether the retained local order places a message
-// before one that the authoritative native list places earlier.
-func (s *State) nativeOrderInverted(positions map[string]int) bool {
-	last := -1
-	for _, existing := range s.Messages {
-		next, exists := positions[existing.NativeMessageID]
-		if !exists {
-			continue
-		}
-		if next < last {
-			return true
-		}
-		last = next
-	}
-	return false
 }
 func (s *State) background(id, status string) {
 	if id == s.NativeSessionID {

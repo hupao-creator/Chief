@@ -134,9 +134,6 @@ func (StateAdapter) ProjectRenderer(raw json.RawMessage, scope model.RendererSco
 	source := newRendererSource(raw)
 	source.indexNativeTranscript(state.NativeTranscript)
 	base := Object{"version": 1}
-	if state.OrderReliable {
-		base["orderReliable"] = true
-	}
 	if scope.Kind == "overview" {
 		initial := len(state.Executions) <= 1 && state.ForkSource == nil
 		for _, message := range state.Messages {
