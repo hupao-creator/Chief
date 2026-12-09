@@ -62,39 +62,25 @@ private struct ReflectionMask: View {
     private let inset: CGFloat = 18
 
     var body: some View {
-        // Use the same truncated glyphs for the solid reflection and for the
-        // clearance around the header perforations, including the ellipsis.
-        let ink = Text(verbatim: title)
-            .font(NativeTypography.inter(size: 15, weight: 620))
-            .lineSpacing(0)
-            .lineLimit(1, reservesSpace: true).truncationMode(.tail)
-            .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(.white)
-            .frame(width: size.width - 2 * inset - ThreadCardProviderStatus.cornerClearance, alignment: .leading)
-            .padding(inset)
+        let clearance = ThreadCardProviderStatus.cornerClearance
         ZStack(alignment: .topLeading) {
-            Perforations(surface: .header).fill(.white.opacity(0.48))
-                .frame(height: 36)
-                .mask(LinearGradient(stops: [
-                    .init(color: .clear, location: 0), .init(color: .white, location: 0.24),
-                    .init(color: .white, location: 0.68), .init(color: .clear, location: 1)
-                ], startPoint: .top, endPoint: .bottom))
-                .padding(.horizontal, inset)
+            // This strip ends above the title and before the glass badge seat.
+            Perforations(surface: .header).fill(.white.opacity(0.40))
+                .frame(height: 12)
                 .padding(.top, 3)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .overlay(alignment: .topLeading) {
-                    ink.shadow(color: .white, radius: 1.5).blendMode(.destinationOut)
-                }
-                .threadCardBadge {
-                    Circle().fill(.white)
-                        .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
-                        .shadow(color: .white, radius: 1.5)
-                        .blendMode(.destinationOut)
-                }
-                .compositingGroup()
-            ink
+                .padding(.leading, inset)
+                .padding(.trailing, inset + clearance)
+
+            Text(verbatim: title)
+                .font(NativeTypography.inter(size: 15, weight: 620))
+                .lineSpacing(0)
+                .lineLimit(1, reservesSpace: true).truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(.white)
+                .frame(width: size.width - 2 * inset - clearance, alignment: .leading)
+                .padding(inset)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 }
 
@@ -104,7 +90,7 @@ private struct BadgeReflectionMask: View {
             let diameter = ThreadCardProviderStatus.diameter
             Perforations(surface: .badge).fill(.white)
                 .frame(width: diameter, height: diameter)
-                .overlay { Circle().strokeBorder(.white.opacity(0.72), lineWidth: 1) }
+                .overlay { Circle().strokeBorder(.white.opacity(0.36), lineWidth: 0.8) }
         }
     }
 }
@@ -116,7 +102,7 @@ private struct Perforations: Shape {
     func path(in rect: CGRect) -> Path {
         let radius = rect.width / 2
         let pitch: CGFloat = surface == .badge ? (radius - 1) / 4 : 4.5
-        let diameter: CGFloat = surface == .badge ? 2 : 1.6
+        let diameter: CGFloat = surface == .badge ? 2.4 : 1.3
         let columns = Int(floor(rect.width / (2 * pitch)))
         let rows = Int(floor(rect.height / (2 * pitch)))
         var dots = Path()
@@ -152,8 +138,10 @@ private struct ReflectionLayer: NSViewRepresentable {
 
     func updateNSView(_ view: ReflectionSurface, context: Context) {
         let environment = context.environment
-        let tint = environment.threadCardProviderColor.resolve(in: environment).cgColor
-        view.update(dark: dark, edgeTint: tint, origin: origin)
+        let tint = environment.threadCardProviderColor
+        let badgeTint = tint.mix(with: dark ? .white : .black, by: dark ? 0.72 : 0.50)
+        view.update(dark: dark, edgeTint: tint.resolve(in: environment).cgColor,
+                    badgeTint: badgeTint.resolve(in: environment).cgColor, origin: origin)
     }
 }
 
@@ -181,14 +169,15 @@ private final class ReflectionSurface: NSView {
         }
         // The badge sees a tighter pool of light from the same spot on the
         // rim. Its near side catches the light as the spot rounds the corner.
-        for (light, reach) in [(edge, 176.0), (badge, 96.0)] {
+        for (light, reach) in [(edge, 176.0), (badge, 124.0)] {
             light.type = .radial
             light.bounds.size = CGSize(width: reach, height: reach)
             light.opacity = 0
             light.startPoint = CGPoint(x: 0.5, y: 0.5)
             light.endPoint = CGPoint(x: 1, y: 1)
-            light.locations = [0, 0.14, 0.34, 0.54, 0.72, 1]
         }
+        edge.locations = [0, 0.14, 0.34, 0.54, 0.72, 1]
+        badge.locations = [0, 0.28, 0.50, 0.70, 0.88, 1]
         response.bounds.size = CGSize(width: 112, height: size.height)
         response.startPoint = CGPoint(x: 0, y: 0.5)
         response.endPoint = CGPoint(x: 1, y: 0.5)
@@ -197,7 +186,7 @@ private final class ReflectionSurface: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(dark: Bool, edgeTint: CGColor, origin: CFTimeInterval) {
+    func update(dark: Bool, edgeTint: CGColor, badgeTint: CGColor, origin: CFTimeInterval) {
         // A narrow glint and its steel-blue shoulder share one hue. The
         // shoulder gives white lettering visible relief as the glint passes.
         let steel = dark ? NSColor(srgbRed: 0.51, green: 0.62, blue: 0.70, alpha: 1)
@@ -211,7 +200,7 @@ private final class ReflectionSurface: NSView {
                        (glint, 1), (glint, 0.60), (glint, 0)]
             .map { $0.0.withAlphaComponent($0.1).cgColor }
         edge.colors = [1.0, 0.96, 0.68, 0.24, 0.035, 0].map { edgeTint.copy(alpha: edgeTint.alpha * $0) ?? edgeTint }
-        badge.colors = edge.colors
+        badge.colors = [1.0, 1, 0.88, 0.52, 0.10, 0].map { badgeTint.copy(alpha: badgeTint.alpha * $0) ?? badgeTint }
         response.colors = colors
 
         guard self.origin != origin else { return }
