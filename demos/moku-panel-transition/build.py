@@ -21,7 +21,7 @@ if not options.skip_build:
 replay = NativeReplay(repo, "MokuPanelPreview", "com.chief.moku-panel-preview")
 try:
     replay.compile([source / name for name in (
-        "main.swift", "CollapseCapture.swift", "AgentEntranceCapture.swift", "PendingSendReplay.swift", "ChiefInputReplay.swift", "ComposerDurabilityReplay.swift", "ComposerTextLimitReplay.swift", "ReplayButtons.swift", "ReplaySendButton.swift",
+        "main.swift", "CollapseCapture.swift", "AgentEntranceCapture.swift", "PendingSendReplay.swift", "ChiefInputReplay.swift", "ComposerDurabilityReplay.swift", "ComposerTextLimitReplay.swift", "WorkspaceComposerDismissalReplay.swift", "ReplayButtons.swift", "ReplaySendButton.swift",
     )])
     application = replay.retain_application("panel")
     (output / "app-path.txt").write_text(str(application))

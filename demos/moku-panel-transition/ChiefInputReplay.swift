@@ -53,7 +53,8 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     let fileParts = files.map { JSONValue.object(["kind": .text("local-file"),
                                                   "file": .object(["id": .text(fileIDs[$0]!)])]) }
     let surface = "Overview Chief Dock"
-    let draft = NativeComposerDraft(services: services)
+    let dockPersistence = NativeComposerDraftPersistence(storageDirectory: storage, scope: JSONText(UUID().uuidString))
+    let draft = NativeComposerDraft(services: services, persistence: dockPersistence)
     let scene = NativeMokuSceneState()
     scene.setComposerContext(draft, opensInput: true, autofocus: false)
     let panel = ComposerReplayPanel(contentRect: NSRect(x: 100, y: 100, width: 720, height: 400),
@@ -65,9 +66,9 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         sent.append($0.input(knownDirectoryReferencesAsText: true))
     }
     var stops = 0
-    func dock(running: Bool) -> some View {
+    func dock(running: Bool, landing: Bool = false) -> some View {
         NativeMokuScene(state: scene) { Color.clear } dock: {
-            NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", running: running,
+            NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", landing: landing, running: running,
                            onSend: send, onCancel: { stops += 1 })
         } settings: { EmptyView() }
             .environment(\.scenePhase, .active).environment(\.locale, Locale(identifier: "en"))
@@ -260,6 +261,149 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         && draft.attachments.isEmpty && draft.directories.isEmpty, "Mixed submission or draft consumption failed")
     print("Passed \(surface): attachment plus, cancel, folder-only and mixed submissions.")
     print("Passed \(surface): typed @ without completion, pasted and edited @ text, and sent both literal and ordinary text.")
+
+    scene.toggleInput()
+    try await pick([files[0]])
+    let draftText = "Keep this draft"
+    let attachments = draft.attachments
+    try require(attachments.map(\.name.string) == [files[0].lastPathComponent],
+        "Error replay did not stage its attachment")
+    let errorEditor = try await focusEditor()
+    errorEditor.insertText(draftText, replacementRange: errorEditor.selectedRange())
+    // Feed private pasteboard providers through the mounted editor's paste callback.
+    // Size validation rejects the bytes before image decoding or file staging.
+    pasteboard.clearContents()
+    try require(pasteboard.setData(Data(count: 20 * 1024 * 1024 + 1), forType: .png),
+        "Could not prepare oversized clipboard bytes")
+    let pasteError = "无路径的粘贴内容不能超过 20 MB；请先保存文件后再添加"
+    func checkWarning(_ error: String?, snapshot: String) async throws {
+        let deadline = ContinuousClock.now + .seconds(4)
+        let bounds = content.bounds
+        let height = min(240, bounds.height)
+        let footer = NSRect(x: bounds.minX, y: content.isFlipped ? bounds.maxY - height : bounds.minY,
+                            width: bounds.width, height: height)
+        guard let bitmap = content.bitmapImageRepForCachingDisplay(in: footer) else {
+            throw ChiefInputReplayFailure(description: "Could not capture the composer footer")
+        }
+        func hasRedWarning() -> Bool {
+            // This fixture has no other red ink in the bottom Dock. Require
+            // multiple saturated pixels so one edge pixel cannot count as text.
+            var count = 0
+            for y in 0..<bitmap.pixelsHigh {
+                for x in 0..<bitmap.pixelsWide {
+                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                          color.redComponent > 0.5, color.redComponent - color.greenComponent > 0.2,
+                          color.redComponent - color.blueComponent > 0.2 else { continue }
+                    count += 1
+                    if count >= 16 { return true }
+                }
+            }
+            return false
+        }
+        repeat {
+            try await Task.sleep(for: .milliseconds(50))
+            guard !draft.importing, draft.error == error else { continue }
+            content.layoutSubtreeIfNeeded()
+            content.displayIfNeeded()
+            content.cacheDisplay(in: footer, to: bitmap)
+            if hasRedWarning() == (error != nil) {
+                guard let png = bitmap.representation(using: .png, properties: [:]) else {
+                    throw ChiefInputReplayFailure(description: "Missing composer footer PNG")
+                }
+                try png.write(to: storage.appendingPathComponent(snapshot + ".png"))
+                return
+            }
+        } while ContinuousClock.now < deadline
+        try bitmap.representation(using: .png, properties: [:])?
+            .write(to: storage.appendingPathComponent(snapshot + "-failed.png"))
+        throw ChiefInputReplayFailure(description: "Unexpected composer warning in \(snapshot): \(draft.error ?? "nil")")
+    }
+    func oversizedPaste(_ editor: NSTextView, snapshot: String) async throws {
+        guard let editor = editor as? ComposerTextView, let paste = editor.pasteAttachments else {
+            throw ChiefInputReplayFailure(description: "Missing native attachment paste callback")
+        }
+        paste(NativeComposerPaste.attachmentProviders(from: pasteboard), editor.selectedRange())
+        try await checkWarning(pasteError, snapshot: snapshot)
+        try require(draft.text == draftText && draft.attachments == attachments, "Oversized paste changed the draft")
+    }
+    try await oversizedPaste(errorEditor, snapshot: "overview-paste-warning")
+    try await click(NSPoint(x: panel.frame.width / 2, y: panel.frame.height - 20))
+    try require(!scene.inputOpen, "Click on the blank Overview did not close input")
+    try require(draft.error == nil, "Outside click kept the paste error at the start of the fold")
+    try await Task.sleep(for: .milliseconds(500))
+    try require(!scene.inputLeaving, "Outside-click fold did not finish")
+    scene.toggleInput()
+    let afterClick = try await focusEditor()
+    try await checkWarning(nil, snapshot: "overview-after-click")
+    try require(afterClick.string == draftText && draft.attachments == attachments,
+        "Reopening after an outside click lost the draft")
+
+    try await oversizedPaste(afterClick, snapshot: "overview-repeated-paste-warning")
+    afterClick.keyDown(with: key("\u{1B}", code: 53, panel: panel))
+    try require(!scene.inputOpen && scene.inputLeaving && draft.error == nil,
+        "Escape did not clear the paste error synchronously during the fold")
+    scene.toggleInput()
+    let afterEscape = try await focusEditor()
+    try await checkWarning(nil, snapshot: "overview-after-escape")
+    try require(scene.inputOpen && !scene.inputLeaving && afterEscape.string == draftText &&
+        draft.attachments == attachments, "Rapid reopening after Escape lost the draft")
+
+    host.rootView = dock(running: false, landing: true)
+    try await Task.sleep(for: .milliseconds(550))
+    let landingEditor = try await focusEditor()
+    try await oversizedPaste(landingEditor, snapshot: "landing-paste-warning")
+    host.rootView = dock(running: false)
+    try await Task.sleep(for: .milliseconds(550))
+    try require(!scene.inputOpen && !scene.inputLeaving, "Leaving Landing did not fold the editor")
+    try require(draft.error == pasteError, "Automatic Landing fold cleared the paste warning")
+    scene.toggleInput()
+    let afterLanding = try await focusEditor()
+    try await checkWarning(pasteError, snapshot: "overview-after-landing")
+    try require(afterLanding.string == draftText && draft.attachments == attachments,
+        "Reopening after leaving Landing lost the draft")
+    print("Passed automatic Landing fold: the paste warning and draft survived the move to Overview.")
+
+    // The losing window presses Return without editing after the other writer
+    // has saved. The conflict occurs when Send tries to prepare its handoff.
+    let otherWriter = NativeComposerDraft(services: services, persistence: dockPersistence)
+    let winningText = "Newer saved revision"
+    otherWriter.inputText = winningText
+    try require(otherWriter.error == nil, "Could not advance the saved draft revision")
+    let sendsBeforeConflict = sent.count
+    afterLanding.keyDown(with: key("\r", code: 36, panel: panel))
+    let afterRejectedSend = try await focusEditor()
+    let sendSaveError = "草稿未能保存到设备：Another owner changed this draft. Reopen it to review the saved input."
+    try require(draft.error == sendSaveError, "Return did not report the pre-dispatch save conflict: \(draft.error ?? "nil")")
+    try await checkWarning(sendSaveError, snapshot: "overview-send-save-warning")
+    afterRejectedSend.keyDown(with: key("\u{1B}", code: 53, panel: panel))
+    try require(!scene.inputOpen && draft.error == sendSaveError, "Escape cleared the send save error")
+    try await Task.sleep(for: .milliseconds(500))
+    scene.toggleInput()
+    let afterSendConflict = try await focusEditor()
+    try await checkWarning(sendSaveError, snapshot: "overview-reopened-send-save-warning")
+    let saved = try dockPersistence.load()
+    try require(afterSendConflict.string == draftText && draft.text == draftText && draft.attachments == attachments &&
+        saved?.text == winningText && saved?.attachments == attachments && saved?.pending == nil &&
+        !draft.hasInterruptedSend && sent.count == sendsBeforeConflict,
+        "A failed handoff changed the losing draft, overwrote the winning revision or dispatched")
+    print("Passed Return save conflict: zero dispatches, both revisions preserved and warning visible after reopening.")
+
+    afterSendConflict.setSelectedRange(NSRange(location: draftText.utf16.count, length: 0))
+    afterSendConflict.insertText("!", replacementRange: afterSendConflict.selectedRange())
+    guard let saveError = draft.error, saveError.hasPrefix("草稿未能保存到设备：") else {
+        throw ChiefInputReplayFailure(description: "Conflicting editor did not report a save error")
+    }
+    afterSendConflict.keyDown(with: key("\u{1B}", code: 53, panel: panel))
+    try require(!scene.inputOpen && draft.error == saveError, "Escape cleared the save error")
+    try await Task.sleep(for: .milliseconds(500))
+    try require(!scene.inputLeaving, "Save-error fold did not finish")
+    scene.toggleInput()
+    let afterSaveFailure = try await focusEditor()
+    try await checkWarning(saveError, snapshot: "overview-save-warning")
+    try require(afterSaveFailure.string == draftText + "!" && draft.attachments == attachments,
+        "Reopening after a save failure lost unsaved text or the attachment")
+    print("Passed Overview error dismissal: oversized paste, outside click, repeated error, Escape reversal and visible save conflict.")
+    try await replayWorkspaceComposerDismissal(in: storage, pasteError: pasteError)
 
     let full = NativeComposerDraft(services: services)
     selection = capacityFiles
