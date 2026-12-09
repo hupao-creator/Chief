@@ -45,17 +45,12 @@ private struct ReflectionMask: View {
     private let inset: CGFloat = 18
 
     var body: some View {
-        let rim = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius, style: .continuous)
         ZStack(alignment: .topLeading) {
-            ZStack {
-                rim.strokeBorder(.white.opacity(0.44), lineWidth: 4).blur(radius: 2)
-                rim.strokeBorder(.white, lineWidth: 1.8)
+            ZStack(alignment: .top) {
+                Capsule().fill(.white.opacity(0.44)).frame(height: 4).blur(radius: 2)
+                Capsule().fill(.white).frame(height: 1.8)
             }
-            // Keep the full top rail. Fade the two sides before the beam can
-            // intersect the lower corners and compete with the title.
-            .mask(LinearGradient(stops: [
-                .init(color: .white, location: 0.16), .init(color: .clear, location: 0.48)
-            ], startPoint: .top, endPoint: .bottom))
+            .padding(.horizontal, NativeGeometry.overviewCardRadius)
 
             // Use the production title proposal, including its reserved line
             // and trailing clearance, to illuminate the truncated glyphs.
@@ -115,9 +110,9 @@ private struct ReflectionLayer: NSViewRepresentable {
 }
 
 private final class ReflectionSurface: NSView {
-    // The top edge leads the same x position on the title by about 32 pt.
-    private let angle: CGFloat = .pi * 0.27
-    private let band = CAGradientLayer()
+    private let band = CALayer()
+    private let edge = CAGradientLayer()
+    private let response = CAGradientLayer()
     private let size: CGSize
     private var origin: CFTimeInterval?
     override var isFlipped: Bool { true }
@@ -131,11 +126,19 @@ private final class ReflectionSurface: NSView {
         mask.frame = bounds
         layer?.mask = mask
         layer?.addSublayer(band)
-        band.startPoint = CGPoint(x: 0, y: 0.5)
-        band.endPoint = CGPoint(x: 1, y: 0.5)
-        band.locations = [0, 0.22, 0.46, 0.62, 0.74, 0.82, 1]
-        band.bounds.size = CGSize(width: 78, height: size.height / cos(angle) + 100)
-        band.setAffineTransform(.init(rotationAngle: angle))
+        // Both strips ride one horizontal track. Leave a gap in the masks
+        // between the top rail and the badge, whose seat starts at y = 12.
+        let railHeight: CGFloat = 8
+        let lead: CGFloat = 32
+        band.bounds.size = CGSize(width: 112, height: size.height)
+        edge.frame = CGRect(x: 0, y: 0, width: band.bounds.width, height: railHeight)
+        response.frame = CGRect(x: -lead, y: railHeight, width: band.bounds.width, height: size.height - railHeight)
+        for strip in [edge, response] {
+            strip.startPoint = CGPoint(x: 0, y: 0.5)
+            strip.endPoint = CGPoint(x: 1, y: 0.5)
+            strip.locations = [0, 0.22, 0.46, 0.62, 0.74, 0.82, 1]
+            band.addSublayer(strip)
+        }
     }
 
     required init?(coder: NSCoder) { nil }
@@ -150,17 +153,16 @@ private final class ReflectionSurface: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        band.colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
+        let colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
                        (glint, 1), (glint, 0.60), (glint, 0)]
             .map { $0.0.withAlphaComponent($0.1).cgColor }
+        edge.colors = colors
+        response.colors = colors
 
         guard self.origin != origin else { return }
         self.origin = origin
-        // Positions are intercepts on the top edge. On each lower row the
-        // same angled front arrives later, from the title down the right rim.
-        let offset = size.height / 2 * tan(angle)
-        let start = -60 - offset
-        let end = size.width + 164 - offset
+        let start: CGFloat = -60
+        let end = size.width + 164
         band.position = CGPoint(x: start, y: size.height / 2)
         let sweep = CAKeyframeAnimation(keyPath: "position.x")
         sweep.values = [start, end, end]

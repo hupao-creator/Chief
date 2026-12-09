@@ -8,8 +8,8 @@ python3 demos/agent-title-sweep/build.py --open
 
 生成的 `.build/agent-title-sweep/AgentTitleSweepDemo.app` 可在 Finder 中双击打开。左侧展示常规标题，右侧展示在徽章前省略的长标题。悬停标题可查看全文。切换「深色」可对照两种外观。关闭「运行中」可查看原始字色和玻璃表面，重新打开后两张卡一同开始下一轮。
 
-每轮 8 秒。银蓝色的高光从左上圆角沿顶边向右移动。波前倾向卡片内侧，经过上方的顶边后，对应位置的标题字形才接光，长标题的省略号也参与反射。光带抵达右上角时，徽章外沿和外圈点阵随之亮起，中央的 emoji 保持清晰。行进 6.4 秒后停驻 1.6 秒。停驻时徽章保留淡点阵，关闭「运行中」后点阵消失。
+每轮 8 秒。银蓝色高光从顶边左端水平扫到右端。标题与徽章的反光沿同一方向落后顶边 32 pt，逐字经过标题和可见的省略号，再从左向右扫过徽章外圈的点阵。同一列的圆点同时接光，中央的 emoji 保持清晰。行进 6.4 秒后停驻 1.6 秒。停驻时徽章保留淡点阵，关闭「运行中」后点阵消失。
 
-两张卡使用 320 × 196 pt 的[生产卡片与标题布局](../../app/macos/Sources/Shared/PluginUI/Cards/HarnessThreadCard.swift)、[Overview 玻璃表面](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)与[原生徽章](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardBrand.swift)。每张卡以同一枚 Core Animation 渐变图层照亮标题、徽章与卡边。字形蒙版按生产标题的字体、单行宽度和尾部省略方式生成。动效仅挂载于此独立 demo，数据来自内存 fixture。
+两张卡使用 320 × 196 pt 的[生产卡片与标题布局](../../app/macos/Sources/Shared/PluginUI/Cards/HarnessThreadCard.swift)、[Overview 玻璃表面](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)与[原生徽章](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardBrand.swift)。每张卡由同一个 Core Animation 水平位移动画驱动顶边和内容的渐变。字形蒙版按生产标题的字体、单行宽度和尾部省略方式生成。动效仅挂载于此独立 demo，数据来自内存 fixture。
 
 用 `python3 demos/agent-title-sweep/build.py --capture` 生成同目录下的 `preview.mp4`。录制需要可用的 macOS 图形会话，在窗口后方放置非激活面板，仅保留 2 pt 与屏幕相交，通过 ScreenCaptureKit 只捕获 demo 的窗口内容。深色和浅色各从头展示一轮，最后关闭「运行中」展示静止状态。已有本工作树的原生模块时可加 `--skip-build`。生产行为见 [Overview 说明](../../app/macos/Sources/Host/Overview/README.md)。
