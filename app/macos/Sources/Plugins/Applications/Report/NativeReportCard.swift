@@ -100,7 +100,13 @@ import SwiftUI
     }
     private var metadata: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(props.entry.title.string).font(NativeTypography.inter(size: 15, weight: 620))
+            Group {
+                if colorScheme == .dark {
+                    Text(props.entry.title.string).font(NativeTypography.inter(size: 15, weight: 620))
+                } else {
+                    Text(props.entry.title.string).cardFont(size: 15, weight: 620)
+                }
+            }
                 .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.title : NativePalette.overview.ink.swiftUI)
                 .lineLimit(1, reservesSpace: true).fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, ThreadCardProviderStatus.cornerClearance).help(props.entry.title.string)
@@ -121,11 +127,12 @@ import SwiftUI
                 }
                 TimelineView(.periodic(from: .now, by: 30)) { clock in
                     Text(updatedLabel(now: clock.date))
-                        .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.metadata : NativePalette.color(0x4b4f51).swiftUI)
+                        .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.metadata : AgentCardInk.secondary)
                 }.help(applicationText(locale, "Super Thread 的更新时间，与打开时间无关。", "When this Super Thread was last updated."))
             }.font(NativeTypography.inter(size: 11)).foregroundStyle(NativePalette.overview.faint.swiftUI)
                 .padding(.top, 5).padding(.trailing, ThreadCardProviderStatus.cornerClearance)
             ThreadCardExcerpt(content: props.entry.view.shortDescription.string).lineLimit(3)
+                .environment(\.usesAgentCardInk, colorScheme == .light)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
             if let failure = archiveFailure ?? failure { Text(failure).font(NativeTypography.inter(size: 10)).foregroundStyle(NativePalette.overview.danger.swiftUI) }
         }

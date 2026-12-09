@@ -848,7 +848,9 @@ tokens and steer text use a quieter near-white (#EEE8ED). Git uses title ink for
 count, body ink for filenames, blue-gray for HEAD, directories, the unit and
 zero deltas, and green/red for additions/deletions. In Light appearance, the
 Agent model and activity use opaque body ink, metadata uses secondary ink, and
-fast effort blends the Harness accent toward the title color. The running clock
+fast effort blends the Harness accent toward the title color. Super Thread cards
+share the Agent title's raster-scaled font, secondary ink for update time and
+body ink for the introduction in Light appearance. The running clock
 pulses its colon between 94% and full opacity. A stale Git observation carries
 a stale label at full text contrast. The dark inks are fixed sRGB values across
 backdrops, so a brighter surface behind the glass reduces their contrast.

@@ -50,8 +50,12 @@ The passive cover's logical viewport is 360×322 CSS pixels. Its artwork sits
 card shows the cover at 308×275.5pt with four continuous 16pt corners.
 The metadata starts 4pt below the 308:360 layout slot and retains
 its 134.5pt height. The artwork extends 12pt into the space above the title,
-so the title and badge keep their positions. The 11pt update time
-uses opaque sRGB #4B4F51 in Light and #B4B8BA in Dark. One outer 1×2 card owns open/archive actions. Individual cards, carousel
+so the title and badge keep their positions. In Light appearance the title uses
+the Agent card's raster-scaled 15pt Inter at weight 620, the 11pt update time
+uses opaque secondary ink (#42464B), and the introduction uses opaque body ink
+(#33312F). Dark appearance uses 15pt Inter at weight 620, a white title
+(#FFFFFF), near-white update time (#EEE8ED) and near-white introduction
+(#FAF6F8). One outer 1×2 card owns open/archive actions. Individual cards, carousel
 pages and member grid cards show up to three lines of the authored introduction.
 The metadata keeps 18pt top and side insets and gives the remaining height to
 the excerpt. Longer introductions truncate at the end of the third line.
