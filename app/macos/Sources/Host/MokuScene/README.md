@@ -250,13 +250,16 @@ collapse; failure reopens the preserved draft. Escape keeps landing input open;
 IME and native transient controls retain their cancellation
 priority. Input reopening and Stop use the same paths as the bottom Dock.
 Outside clicks keep landing input open, including clicks in another window or
-app, without consuming the click or losing the draft. Bottom-Dock input still
-collapses on outside clicks. Returning from a
+app, without consuming the click or losing the draft. Returning from a
 covering route or remounting cannot reopen input over a resident or message.
 Hydrating a running Moku or waiting message presents that state immediately.
 Focus loss, native menus, attachment sheets, modal panels and visible child
 windows also retain landing input. Cross-app observers belong only to presented
 Talk notifications and retire when the notification hides or the Dock unmounts.
+
+Outside clicks fold the unpinned Overview bottom Dock. Folding clears the
+current draft's operation error as the fold begins. Reopening retains the text,
+attachments and any device save error. Later operations can report their own errors.
 
 The same persistent capsule and character host own running, thinking, Talk and
 dispatch. There is no separate landing notice. A manually opened editor defers

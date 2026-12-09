@@ -8,6 +8,8 @@ Press **⌘K** to open **Overview**. Look for the pair of eyes at the bottom cen
 
 Click Chief’s eyes once. The bar expands and the cursor appears in the text box. Type your request, then press **Return** or click the up arrow to send it. In a Vim-enabled profile, use **⌘Return** to send. The bar folds back to the eyes.
 
+When Chief Bar is at the bottom of Overview, click a blank area to fold it while you're editing. You can also press **Esc** when Vim navigation is off. Click the eyes again to continue with your text and attachments. Folding dismisses action warnings such as an oversized paste. If Chief couldn't save your draft on this device, the save warning still appears when you reopen the bar.
+
 ![Chief Bar expands into a text field, a weather question is typed, and the bar folds after sending.](images/chief-bar-input.gif)
 
 ## Hold Chief Bar to speak

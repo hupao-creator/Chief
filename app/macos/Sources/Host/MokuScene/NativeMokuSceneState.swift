@@ -97,6 +97,7 @@ import ChiefPluginUI
     @ObservationIgnored private var composerFocusSequence = 0
     @ObservationIgnored private var composeKeys: NativeMokuComposeKeyHandoff?
     @ObservationIgnored private var composerIdentity: ObjectIdentifier?
+    @ObservationIgnored private weak var composerDraft: NativeComposerDraft?
     @ObservationIgnored private weak var continuedEditorSource: NativeComposerDraft?
     private var editorVisit = UUID()
 
@@ -234,6 +235,7 @@ import ChiefPluginUI
                                    autofocus: Bool = true, retainingOpenInput: Bool = false,
                                    continuingEditorFrom source: NativeComposerDraft? = nil) {
         let identity = ObjectIdentifier(draft)
+        composerDraft = draft
         // A document change inside an admitted reader replaces the draft, but
         // the pinned shell and its settled Harness mark still belong to the visit.
         let retainOpenInput = retainingOpenInput && opensInput && keepsInputOpen && inputPinnedOpen
@@ -326,6 +328,9 @@ import ChiefPluginUI
             retiringInput = nil; capsuleSealed = false; inputOpen = true
         }
         else {
+            if overviewVisible, !readingPanelVisible, !landingActive, !inputPinnedOpen {
+                composerDraft?.clearError()
+            }
             retiringInput = conversation.map(RetiringInput.conversation) ?? .composer
             inputOpen = false
             let foldDuration = readingPanelVisible ? NativeReadingPageTiming.duration : NativeMokuCapsuleLayout.overviewExpansionDuration

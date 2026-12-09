@@ -605,6 +605,15 @@ The replay checks the production macOS panel's selection settings, then exercise
 the mounted plus with fixture selections. Mouse down and up reach the offscreen
 window on separate AppKit event-loop turns. It checks cancellation, a folder-only
 send and a mixed selection with two files against the submitted parts.
+The mounted Overview editor also receives a private pasteboard provider with
+more than 20 MB of image data and no file path. It checks warning text on the draft
+and red warning ink in footer PNGs saved in the replay workspace. It folds through
+a window-local click on the blank backdrop and reopens with the text and staged
+attachment. A second paste must show the warning again. A local
+Escape key and immediate scene toggle check that the warning clears before the
+fold finishes and stays cleared during reversal. A second draft writer advances
+the on-device revision to induce a save conflict. Folding and reopening must
+keep the save warning visible on return, along with the unsaved edit and attachment.
 The app prints the covered cases and exits nonzero on a failed assertion.
 The isolated callback captures the payload without starting a Runtime.
 The [Chief file picker procedure](../../tools/e2e/README.md#chief-file-picker)
