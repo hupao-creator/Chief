@@ -39,6 +39,30 @@ struct TitleReflection: View {
     }
 }
 
+private struct EdgeReflectionMask: View {
+    let size: CGSize
+
+    var body: some View {
+        let rim = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius, style: .continuous)
+        ZStack {
+            rim.strokeBorder(.white.opacity(0.44), lineWidth: 4).blur(radius: 2)
+            rim.strokeBorder(.white, lineWidth: 1.8)
+        }
+        .mask {
+            HStack(spacing: 0) {
+                ForEach([NativeGeometry.overviewCardRadius, 84], id: \.self) { reach in
+                    LinearGradient(stops: [.init(color: .white, location: 0.38),
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: reach)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+    }
+}
+
 private struct ReflectionMask: View {
     let title: String
     let size: CGSize
@@ -46,12 +70,6 @@ private struct ReflectionMask: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            ZStack(alignment: .top) {
-                Capsule().fill(.white.opacity(0.44)).frame(height: 4).blur(radius: 2)
-                Capsule().fill(.white).frame(height: 1.8)
-            }
-            .padding(.horizontal, NativeGeometry.overviewCardRadius)
-
             // Use the production title proposal, including its reserved line
             // and trailing clearance, to illuminate the truncated glyphs.
             Text(verbatim: title)
@@ -99,9 +117,11 @@ private struct ReflectionLayer: NSViewRepresentable {
     let dark: Bool
 
     func makeNSView(context: Context) -> ReflectionSurface {
-        let renderer = ImageRenderer(content: ReflectionMask(title: title, size: size))
-        renderer.scale = scale
-        return ReflectionSurface(size: size, mask: renderer.cgImage)
+        let edge = ImageRenderer(content: EdgeReflectionMask(size: size))
+        let content = ImageRenderer(content: ReflectionMask(title: title, size: size))
+        edge.scale = scale
+        content.scale = scale
+        return ReflectionSurface(size: size, edgeMask: edge.cgImage, contentMask: content.cgImage)
     }
 
     func updateNSView(_ view: ReflectionSurface, context: Context) {
@@ -110,35 +130,35 @@ private struct ReflectionLayer: NSViewRepresentable {
 }
 
 private final class ReflectionSurface: NSView {
-    private let band = CALayer()
     private let edge = CAGradientLayer()
     private let response = CAGradientLayer()
     private let size: CGSize
     private var origin: CFTimeInterval?
     override var isFlipped: Bool { true }
 
-    init(size: CGSize, mask image: CGImage?) {
+    init(size: CGSize, edgeMask: CGImage?, contentMask: CGImage?) {
         self.size = size
         super.init(frame: CGRect(origin: .zero, size: size))
         wantsLayer = true
-        let mask = CALayer()
-        mask.contents = image
-        mask.frame = bounds
-        layer?.mask = mask
-        layer?.addSublayer(band)
-        // Both strips ride one horizontal track. Leave a gap in the masks
-        // between the top rail and the badge, whose seat starts at y = 12.
-        let railHeight: CGFloat = 8
-        let lead: CGFloat = 32
-        band.bounds.size = CGSize(width: 112, height: size.height)
-        edge.frame = CGRect(x: 0, y: 0, width: band.bounds.width, height: railHeight)
-        response.frame = CGRect(x: -lead, y: railHeight, width: band.bounds.width, height: size.height - railHeight)
-        for strip in [edge, response] {
-            strip.startPoint = CGPoint(x: 0, y: 0.5)
-            strip.endPoint = CGPoint(x: 1, y: 0.5)
-            strip.locations = [0, 0.22, 0.46, 0.62, 0.74, 0.82, 1]
-            band.addSublayer(strip)
+        for (image, strip) in [(edgeMask, edge), (contentMask, response)] {
+            let plane = CALayer()
+            plane.frame = bounds
+            let mask = CALayer()
+            mask.frame = plane.bounds
+            mask.contents = image
+            plane.mask = mask
+            plane.addSublayer(strip)
+            layer?.addSublayer(plane)
         }
+        edge.type = .radial
+        edge.bounds.size = CGSize(width: 116, height: 116)
+        edge.startPoint = CGPoint(x: 0.5, y: 0.5)
+        edge.endPoint = CGPoint(x: 1, y: 1)
+        edge.locations = [0, 0.20, 0.50, 0.78, 1]
+        response.bounds.size = CGSize(width: 112, height: size.height)
+        response.startPoint = CGPoint(x: 0, y: 0.5)
+        response.endPoint = CGPoint(x: 1, y: 0.5)
+        response.locations = [0, 0.22, 0.46, 0.62, 0.74, 0.82, 1]
     }
 
     required init?(coder: NSCoder) { nil }
@@ -156,22 +176,50 @@ private final class ReflectionSurface: NSView {
         let colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
                        (glint, 1), (glint, 0.60), (glint, 0)]
             .map { $0.0.withAlphaComponent($0.1).cgColor }
-        edge.colors = colors
+        edge.colors = [glint.cgColor, glint.withAlphaComponent(0.96).cgColor, steel.withAlphaComponent(0.82).cgColor,
+                       steel.withAlphaComponent(0.27).cgColor, steel.withAlphaComponent(0).cgColor]
         response.colors = colors
 
         guard self.origin != origin else { return }
         self.origin = origin
         let start: CGFloat = -60
         let end = size.width + 164
-        band.position = CGPoint(x: start, y: size.height / 2)
-        let sweep = CAKeyframeAnimation(keyPath: "position.x")
-        sweep.values = [start, end, end]
-        sweep.keyTimes = [0, NSNumber(value: SweepTiming.travel / SweepTiming.cycle), 1]
-        sweep.timingFunctions = [CAMediaTimingFunction(controlPoints: 0.18, 0.08, 0.75, 0.97),
-                                 CAMediaTimingFunction(name: .linear)]
-        sweep.duration = SweepTiming.cycle
-        sweep.repeatCount = .infinity
-        sweep.beginTime = band.convertTime(origin, from: nil)
-        band.add(sweep, forKey: "reflection.travel")
+        // Unfolding the right return adds edge travel without moving the
+        // response vertically. Its dots still share a phase within each column.
+        let r = NativeGeometry.overviewCardRadius
+        let path = CGMutablePath()
+        let entry = CGPoint(x: start, y: r * 0.7)
+        path.move(to: entry)
+        path.addLine(to: CGPoint(x: 1.5, y: entry.y))
+        path.addQuadCurve(to: CGPoint(x: r, y: 1), control: CGPoint(x: 3, y: 1))
+        path.addLine(to: CGPoint(x: size.width - r, y: 1))
+        path.addQuadCurve(to: CGPoint(x: size.width - 1, y: r), control: CGPoint(x: size.width - 1, y: 1))
+        path.addLine(to: CGPoint(x: size.width - 1, y: end - size.width + r / 2))
+        edge.position = entry
+        let alongRim = CAKeyframeAnimation(keyPath: "position")
+        alongRim.path = path
+        alongRim.calculationMode = .paced
+
+        let lead: CGFloat = 32
+        response.position = CGPoint(x: start - lead, y: size.height / 2)
+        let acrossContent = CABasicAnimation(keyPath: "position.x")
+        acrossContent.fromValue = start - lead
+        acrossContent.toValue = end - lead
+
+        // Ease the common clock around the paced path so the rim does not
+        // pause at either tangent. Both model positions are clear during rest.
+        for (strip, motion) in [(edge, alongRim as CAAnimation), (response, acrossContent as CAAnimation)] {
+            motion.duration = SweepTiming.travel
+            let pass = CAAnimationGroup()
+            pass.animations = [motion]
+            pass.duration = SweepTiming.travel
+            pass.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.08, 0.75, 0.97)
+            let cycle = CAAnimationGroup()
+            cycle.animations = [pass]
+            cycle.duration = SweepTiming.cycle
+            cycle.repeatCount = .infinity
+            cycle.beginTime = strip.convertTime(origin, from: nil)
+            strip.add(cycle, forKey: "reflection.travel")
+        }
     }
 }
