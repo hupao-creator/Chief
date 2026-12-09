@@ -17,14 +17,12 @@ Missing, unsupported or not-yet-decoded sequences keep the system emoji.
 
 ## Packaged inventory
 
-Alias resolution and development-only usage logging reuse the same files; they
-add no font, pack or other resource. The complete directory, including notices,
-is 68,863,255 bytes.
+The complete offline directory, including notices, is 68,442,345 bytes.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `index.json` | 381,867 | `1d7526eb13c9fa5de30215c118b0e5659cec7f6add64a7d5ff34c861c782f244` |
-| `stills.pack` | 11,184,747 | `aa4d857e9c3e8bcf654a973e2972a472352d344816d421256c46f01e7398b4e0` |
+| `index.json` | 381,714 | `1fd32773375f7f463580a7dbcb210eb0d3256851d3154d11ef20f521ab7bd775` |
+| `stills.pack` | 10,763,990 | `542cd6104c3a74c86aa4c04b14a6e1773bab7fbce66261070de85834864d2e23` |
 | `animations.pack` | 57,257,666 | `b31d483bbf3243d674c9d479d2ef351ee5abc30fd63447f76c75ddaa5e92f736` |
 
 ## Inputs
@@ -35,7 +33,8 @@ is 68,863,255 bytes.
 
 ## Regeneration
 
-Use Python with Pillow, fontTools, HarfBuzz's `hb-shape`, `webpmux` and Xcode.
+Use Python with Pillow, fontTools, HarfBuzz's `hb-shape`, `webpmux`,
+libdeflate 1.25 and Xcode.
 The input directory contains `NotoColorEmoji.ttf` from the pinned revision,
 `emoji-test.txt` from Unicode 17.0 and `gif/<code>.gif` for every row of
 the source lock. Fetch each GIF from
@@ -44,11 +43,14 @@ copyright and registered-sign GIFs use `00a9` and `00ae` as their CDN
 directory names. Keep their fully qualified filenames locally.
 
 ```sh
-python3 scripts/noto-badges/generate.py /path/to/inputs
+python3 scripts/noto-badges/generate.py /path/to/inputs \
+  --libdeflate "$(brew --prefix libdeflate)/lib/libdeflate.dylib"
 ```
 
 The generator checks the font, Unicode data and GIF hashes. It removes four
 transparent font-padding columns on each side of the original 128px square.
+Each still uses libdeflate level 12 to recompress PNG image data when that
+reduces its size. The filtered scanlines and other PNG chunks remain intact.
 For motion, it composites each source frame at full size, averages pixel
 coverage to a 64px square, encodes color at WebP quality 78 and verifies
 every resulting alpha plane and delay. When the encoder coalesces frames

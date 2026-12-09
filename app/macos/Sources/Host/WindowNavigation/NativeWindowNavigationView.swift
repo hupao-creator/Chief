@@ -40,6 +40,7 @@ public struct NativeWorkspaceWindowSurface: ViewModifier {
 
     public func body(content: Content) -> some View {
         content
+            .nativeEmojiWindowAdmission()
             .backgroundPreferenceValue(WorkspaceWallpaperPreference.self) { visible in
                 if isFullScreen {
                     NativePalette.pair(0xe9e7df, 0x20211f).swiftUI

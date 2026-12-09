@@ -30,15 +30,13 @@ struct NotoThreadBadge: NSViewRepresentable {
     @Environment(\.threadCardAnimationVisibility) private var visibility
     @Environment(\.threadCardCloudAnimationsEnabled) private var enabled
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.nativeEmojiDisplayVisible) private var displayVisible
 
     func makeNSView(context: Context) -> NotoThreadBadgeSurface { NotoThreadBadgeSurface() }
 
     func updateNSView(_ view: NotoThreadBadgeSurface, context: Context) {
         view.update(artwork, running: running, motion: running && enabled && !reduceMotion
                     && scenePhase != .background && (visibility?.isVisible ?? true),
-                    displayVisible: displayVisible && scenePhase != .background
-                        && (visibility?.isVisible ?? true))
+                    displayVisible: scenePhase != .background && (visibility?.isVisible ?? true))
     }
 
     static func dismantleNSView(_ view: NotoThreadBadgeSurface, coordinator: ()) { view.retire() }

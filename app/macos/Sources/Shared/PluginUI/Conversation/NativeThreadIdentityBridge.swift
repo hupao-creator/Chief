@@ -333,10 +333,13 @@ public struct NativeThreadOpeningContent: View {
 struct NativeThreadHeading: View {
     let title: String
     let emoji: String
+    @Environment(\.notoEmojiLoadingVisible) private var loadingVisible
+    @Environment(\.nativeThreadIdentityVisit) private var visit
 
     static func emojiText(_ emoji: String, still: CGImage? = nil, loadsWhenDisplayed: Bool = true) -> some View {
         NotoEmojiGlyph(emoji: emoji, size: 44, still: still, loadsWhenDisplayed: loadsWhenDisplayed,
                        usageSurface: "heading")
+            .modifier(ThreadHeadingEmojiViewport())
     }
 
     static func titleText(_ title: String) -> some View {
@@ -348,11 +351,26 @@ struct NativeThreadHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             NativeThreadHeadingInk(text: emoji, element: "emoji")
+                .environment(\.notoEmojiLoadingVisible, loadingVisible && visit?.pending != true)
                 .threadIdentityElement("emoji", detail: true, text: emoji).accessibilityHidden(true)
             NativeThreadHeadingInk(text: title, element: "title").help(title)
                 .threadIdentityElement("title", detail: true, text: title)
                 .accessibilityAddTraits(.isHeader)
         }
+    }
+}
+
+private struct ThreadHeadingEmojiViewport: ViewModifier {
+    @State private var inViewport = false
+    @Environment(\.notoEmojiLoadingVisible) private var loadingVisible
+
+    func body(content: Content) -> some View {
+        content.environment(\.notoEmojiLoadingVisible, loadingVisible && inViewport)
+            .onGeometryChange(for: Bool.self) { geometry in
+                let seat = CGRect(origin: .zero, size: geometry.size)
+                let viewport = geometry.bounds(of: .scrollView(axis: .vertical)) ?? seat
+                return !seat.intersection(viewport).isEmpty
+            } action: { inViewport = $0 }
     }
 }
 

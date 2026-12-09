@@ -1205,6 +1205,8 @@ own loop. Core Animation presents the original frame delays without a per-frame
 SwiftUI update. Scrolling tag surfaces and retained Overview cards start the
 still lookup only while their existing viewport visibility admits them; a hot
 cache still renders immediately, and leaving the viewport cancels pending work.
+The workspace and Demo window supply an AppKit occlusion check at cold lookup
+admission, including when the SwiftUI visibility update has yet to arrive.
 Stopping, Reduce Motion, a workspace pause, leaving the viewport, hiding or
 occluding the window, and detachment cancel playback and leave the still.
 Opening Overview, refreshing a catalog or updating a card body performs no pack
@@ -1217,8 +1219,10 @@ headings and history pages, the execution-edge pull, cited execution rows and
 coverless Super Thread covers. Its system text keeps the original font metrics
 as layout and fallback; a decoded still replaces only its ink, without changing
 the seat. Missing, unsupported or not-yet-decoded sequences therefore remain
-system emoji and never reflow the surrounding control. These static surfaces do
-not request animation, so they never open or decode the loop pack.
+system emoji and never reflow the surrounding control. Conversation and history
+headings admit cold lookup and display counting when their emoji seat intersects
+the vertical viewport. The live conversation also waits for its identity
+handoff. These static surfaces never open or decode the loop pack.
 
 Development builds write one OSLog `emoji_usage` notice per actual surface
 state. Tag `displayed` events fire only after workspace, window and scroll
@@ -1236,7 +1240,10 @@ viewport, carousel page and window exposure. Resting, hidden, occluded or
 Reduce Motion badges log no playback.
 
 Fields are `surface`, `branch`, `emoji`, scalar `points`, `subgroup` and
-`active`; no titles, message text or identifiers. Subgroup spaces become `_`
+`active`. The [logger](../../Core/DevDiagnostics.swift) accepts only exact
+sequences from the pinned Thread and semantic tag emoji catalogs before it
+formats any code points. It keeps the accepted presentation-selector spelling.
+Subgroup spaces become `_`
 so the fields stay tokenized. Non-development channels emit nothing. Inspect
 or tally with:
 

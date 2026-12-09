@@ -488,7 +488,7 @@ same-named directories stay separate.
 The left column includes each semantic tag even when its name matches the
 directory, its membership equals or overlaps another filter, or its projected
 card count is zero. Filter identity includes scope, kind and normalized name.
-Tagged application records without a scope contribute Inbox tags. A scoped tag with no displayable directory label appears directly in the top row. The rail scrolls when its controls exceed the available height. If a directory child leaves the catalog, its directory
+Tagged application records without a scope contribute Inbox tags. A scoped tag with no displayable directory label appears directly in the top row. The rail uses one mounted column and scrolls when its controls exceed the available height. A tag that stays in view across a resize keeps its display cycle. If a directory child leaves the catalog, its directory
 becomes the selection while that directory exists. Removing a selected Inbox
 tag or project directory resolves to the first available top-row choice. If a reader covers Overview,
 the published filter selection updates immediately and the canvas refreshes on

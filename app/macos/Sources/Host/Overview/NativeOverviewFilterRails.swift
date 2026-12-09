@@ -21,15 +21,21 @@ struct NativeOverviewTagRail: View {
     let onSelect: (NativeOverviewRailChoice) -> Void
     let onClearUnread: (String) -> Void
     var interactions: NativeOverviewChromeInteractions?
+    @State private var scrolls = false
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            buttons.fixedSize(horizontal: false, vertical: true)
-            ScrollView(.vertical) { buttons.padding(.vertical, 4) }
-                .modifier(OverviewChromeHitRegion())
-                .scrollIndicators(.automatic)
-                .fixedSize(horizontal: true, vertical: false)
+        let height = CGFloat(choices.count) * OverviewTagMetrics.railDiameter
+            + CGFloat(max(0, choices.count - 1)) * OverviewTagMetrics.railSpacing
+        // Keep the same controls mounted while resize clips or exposes rows.
+        ScrollView(.vertical) {
+            buttons.padding(.vertical, scrolls ? 4 : 0)
         }
+        .scrollDisabled(!scrolls)
+        .scrollIndicators(scrolls ? .automatic : .hidden)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxHeight: height)
+        .onGeometryChange(for: Bool.self) { $0.size.height < height } action: { scrolls = $0 }
+        .background { if scrolls { Color.clear.modifier(OverviewChromeHitRegion()) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(choices.contains { if case .tag = $0 { true } else { false } } ? strings.filter : strings.statusFilter)
         .accessibilityHidden(choices.isEmpty)

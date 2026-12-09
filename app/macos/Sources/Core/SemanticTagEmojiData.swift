@@ -40,8 +40,10 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 */
-enum SemanticTagEmojiData {
-    static let sequences = """
+package enum SemanticTagEmojiData {
+    package static let values = Set(sequences.split(separator: "\n").map(String.init))
+
+    private static let sequences = """
     😀
     😃
     😄

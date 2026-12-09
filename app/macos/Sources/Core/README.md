@@ -21,6 +21,11 @@ inconsistency emits `recovery_exhausted`. An explicit retry emits
 `retry_requested` and resets that budget. Ordinary snapshots and patches
 remain quiet.
 
+[Development emoji diagnostics](../Shared/PluginUI/README.md#native-overview-decorations)
+admit sequences from the same pinned tables as Thread metadata and semantic
+tag decorations. Admission precedes scalar formatting, and a supported
+presentation variant retains its own code points.
+
 Connection epochs and host identities fence callbacks. The client hydrates from a complete snapshot, applies valid deltas, and obtains a fresh snapshot after gaps. Catalog data is separate from [RuntimeContent](RuntimeContent.swift) subscriptions for full conversations, turns and execution bodies. A released ready subscription may remain live for 30 seconds in the bounded
 [reading retention cache](RuntimeReadingRetention.swift) (four entries, 8MiB
 accounting budget); the consumer ID retires immediately and its live wire can

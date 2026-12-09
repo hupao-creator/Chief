@@ -11,6 +11,7 @@ import tempfile
 
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageChops, ImageSequence
+from still_png import StillPNGCompressor
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -38,14 +39,14 @@ def supported_groups(unicode_data):
             if status.strip() in {"fully-qualified", "component"}:
                 groups["".join(chr(int(cp, 16)) for cp in points.split())] = subgroup
     go = (ROOT / "internal/core/plugin/metadata.go").read_text()
-    swift = (ROOT / "app/macos/Sources/Shared/PluginUI/Metadata/NativeGeneratedThreadMetadata.swift").read_text()
+    swift = (ROOT / "app/macos/Sources/Core/NativeRGIEmoji.swift").read_text()
     if (set(groups) != set(go.split("var threadEmojiSequences = strings.Fields(`")[1].split("`")[0].split())
             or set(groups) != set(swift.split('private static let data = """')[1].split('"""')[0].split())):
         raise ValueError("Unicode input and the two production Thread catalogs differ")
     return groups
 
 
-def generate_stills(font_path, glyphs, output):
+def generate_stills(font_path, glyphs, output, libdeflate):
     font = TTFont(BytesIO(verified(font_path, FONT_SHA)))
     strike = font["CBDT"].strikeData[0]
     # HarfBuzz shapes a complete sequence per line. A missing ligature must fail the build.
@@ -55,7 +56,7 @@ def generate_stills(font_path, glyphs, output):
     if len(shaped) != len(glyphs):
         raise ValueError("Incomplete HarfBuzz output")
     result, locations = {}, {}
-    with output.open("wb") as pack:
+    with output.open("wb") as pack, StillPNGCompressor(libdeflate) as compressor:
         for glyph, line in zip(glyphs, shaped):
             record, = json.loads(line)
             name = font.getGlyphName(record["g"])
@@ -68,7 +69,9 @@ def generate_stills(font_path, glyphs, output):
                     raise ValueError(f"Cropping would lose ink in {glyph!r}")
                 square = bitmap.crop((left, 0, left + bitmap.height, bitmap.height))
                 start = pack.tell()
-                square.save(pack, format="PNG", optimize=True)
+                encoded = BytesIO()
+                square.save(encoded, format="PNG", optimize=True)
+                pack.write(compressor.recompress(encoded.getvalue()))
                 locations[name] = {"offset": start, "length": pack.tell() - start}
             result[glyph] = locations[name]
     return result
@@ -127,10 +130,11 @@ def main():
     parser.add_argument("inputs", type=Path)
     parser.add_argument("--output", type=Path, default=DEST)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--libdeflate", type=Path, required=True, help="path to the libdeflate shared library")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     groups = supported_groups(verified(args.inputs / "emoji-test.txt", UNICODE_SHA))
-    stills = generate_stills(args.inputs / "NotoColorEmoji.ttf", sorted(groups), args.output / "stills.pack")
+    stills = generate_stills(args.inputs / "NotoColorEmoji.ttf", sorted(groups), args.output / "stills.pack", args.libdeflate)
     catalog = {glyph: {"still": stills[glyph], "subgroup": groups[glyph]} for glyph in sorted(groups)}
     inputs = {}
     for line in (HERE / "animations.sha256").read_text().splitlines():

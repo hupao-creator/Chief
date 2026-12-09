@@ -38,7 +38,9 @@ package enum DevDiagnostics {
         surface: StaticString, branch: StaticString, emoji: String,
         subgroup: String? = nil, active: Bool? = nil
     ) {
-        guard enabled, !emoji.isEmpty else { return }
+        guard enabled,
+              SemanticTagEmojiData.values.contains(emoji) || NativeRGIEmoji.values.contains(JSONText(emoji))
+        else { return }
         let points = emoji.unicodeScalars
             .map { String(format: "U+%04X", $0.value) }
             .joined(separator: ",")

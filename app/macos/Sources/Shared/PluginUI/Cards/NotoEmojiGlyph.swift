@@ -2,12 +2,9 @@ import ChiefCore
 import SwiftUI
 
 public extension EnvironmentValues {
-    /// Scrolling tag surfaces clear this while the glyph is outside their
+    /// Scrolling surfaces clear this while the glyph is outside their
     /// viewport. A hot cached still still renders; only new work is gated.
     @Entry var notoEmojiLoadingVisible = true
-    /// Window/workspace exposure. Noto display statistics and new still work
-    /// stop while the hosting window is hidden or occluded.
-    @Entry var nativeEmojiDisplayVisible = true
 }
 
 /// A standalone emoji rendered from the bundled Noto artwork.
@@ -36,7 +33,7 @@ public struct NotoEmojiGlyph: View {
     @State private var loaded: NotoBadgeArtwork?
     @State private var displayedEmoji: String?
     @Environment(\.notoEmojiLoadingVisible) private var loadingVisible
-    @Environment(\.nativeEmojiDisplayVisible) private var displayVisible
+    @Environment(\.nativeEmojiWindowVisibility) private var windowVisibility
     @Environment(\.nativeReadingInteractionActive) private var readingActive
 
     public init(emoji: String, size: CGFloat, usageSurface: StaticString? = nil) {
@@ -77,14 +74,15 @@ public struct NotoEmojiGlyph: View {
                 }
             }
             .task(id: LoadKey(emoji: emoji, visible: visible)) {
-                guard loadsWhenDisplayed, visible, !emoji.isEmpty else { return }
+                guard loadsWhenDisplayed, visible, windowVisibility?.visibleNow ?? true,
+                      !emoji.isEmpty, !Task.isCancelled else { return }
                 guard let artwork = await NotoBadgeCatalog.shared.artwork(for: emoji),
                       !Task.isCancelled, artwork.emoji == emoji else { return }
                 loaded = artwork
             }
             .onChange(of: DisplayKey(emoji: emoji, visible: visible), initial: true) { _, state in
                 guard loadsWhenDisplayed, let usageSurface else { return }
-                if state.visible {
+                if state.visible && (windowVisibility?.visibleNow ?? true) {
                     guard displayedEmoji != state.emoji else { return }
                     displayedEmoji = state.emoji
                     DevDiagnostics.emojiUsage(surface: usageSurface, branch: "displayed", emoji: state.emoji)
@@ -95,7 +93,7 @@ public struct NotoEmojiGlyph: View {
     }
 
     private var visible: Bool {
-        loadingVisible && displayVisible && readingActive
+        loadingVisible && (windowVisibility?.visible ?? true) && readingActive
     }
 
     private var displayedStill: CGImage? {

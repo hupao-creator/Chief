@@ -36,7 +36,7 @@ struct OverviewTagGlyph: View {
     @State private var inViewport = false
     @State private var registeredKey: NativeTagUsageCycles.Key?
     @Environment(\.overviewTagActivityVisible) private var activityVisible
-    @Environment(\.nativeEmojiDisplayVisible) private var displayVisible
+    @Environment(\.nativeEmojiWindowVisibility) private var windowVisibility
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -55,11 +55,11 @@ struct OverviewTagGlyph: View {
     }
 
     private var actualVisible: Bool {
-        activityVisible && displayVisible && inViewport && scenePhase != .background
+        activityVisible && (windowVisibility?.visible ?? true) && inViewport && scenePhase != .background
     }
 
     private func synchronizeUsage() {
-        let next = actualVisible
+        let next = actualVisible && (windowVisibility?.visibleNow ?? true)
             ? NativeTagUsageCycles.Key(surface: String(describing: surface), id: usageID,
                                        emoji: emoji, active: active)
             : nil
