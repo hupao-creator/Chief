@@ -40,13 +40,9 @@ private struct ReflectionMask: View {
     var body: some View {
         let rim = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius, style: .continuous)
         ZStack(alignment: .topLeading) {
-            // A broad, low reflection sits under the fine line on the rim.
-            ZStack {
-                rim.strokeBorder(.white, lineWidth: 4).blur(radius: 2.5).opacity(0.45)
-                rim.strokeBorder(.white, lineWidth: 1.15)
-            }
-            .mask(RadialGradient(colors: [.white, .white.opacity(0.85), .clear],
-                                 center: .topTrailing, startRadius: 24, endRadius: 112))
+            rim.strokeBorder(.white.opacity(0.42), lineWidth: 1)
+                .mask(RadialGradient(colors: [.white, .clear],
+                                     center: .topTrailing, startRadius: 16, endRadius: 88))
 
             // Use the production title proposal, including its reserved line
             // and trailing clearance, to illuminate the truncated glyphs.
@@ -61,22 +57,9 @@ private struct ReflectionMask: View {
 
             Color.clear.threadCardBadge {
                 let diameter = ThreadCardProviderStatus.diameter
-                Canvas { context, size in
-                    let radius = size.width / 2
-                    let pitch = (radius - 1) / 4
-                    var dots = Path()
-                    // Leave the stationary emoji clear in the middle of the glass.
-                    for row in -4...4 {
-                        for col in -4...4 {
-                            let dx = CGFloat(col) * pitch, dy = CGFloat(row) * pitch
-                            guard (radius * 0.66...radius - 1).contains(hypot(dx, dy)) else { continue }
-                            dots.addEllipse(in: CGRect(x: radius + dx - 1, y: radius + dy - 1, width: 2, height: 2))
-                        }
-                    }
-                    context.fill(dots, with: .color(.white))
-                }
-                .frame(width: diameter, height: diameter)
-                .overlay { Circle().strokeBorder(.white.opacity(0.64), lineWidth: 0.9) }
+                Circle()
+                    .strokeBorder(.white.opacity(0.48), lineWidth: 1)
+                    .frame(width: diameter, height: diameter)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -118,7 +101,7 @@ private final class ReflectionSurface: NSView {
         layer?.addSublayer(band)
         band.startPoint = CGPoint(x: 0, y: 0.5)
         band.endPoint = CGPoint(x: 1, y: 0.5)
-        band.locations = [0, 0.16, 0.32, 0.48, 0.59, 0.66, 0.72, 0.82, 1]
+        band.locations = [0, 0.22, 0.42, 0.60, 0.76, 0.90, 1]
         band.bounds.size = CGSize(width: 112, height: size.height / cos(.pi / 6) + 80)
         band.setAffineTransform(.init(rotationAngle: .pi / 6))
     }
@@ -126,20 +109,14 @@ private final class ReflectionSurface: NSView {
     required init?(coder: NSCoder) { nil }
 
     func update(dark: Bool, origin: CFTimeInterval) {
-        // A violet wake, a saturated blue shoulder and a narrow sea-glass
-        // crest. The light appearance uses ink tones that hold against white.
-        let wake = dark ? NSColor(srgbRed: 0.72, green: 0.62, blue: 1, alpha: 1)
-                        : NSColor(srgbRed: 0.39, green: 0.24, blue: 0.62, alpha: 1)
-        let blue = dark ? NSColor(srgbRed: 0.47, green: 0.68, blue: 1, alpha: 1)
-                        : NSColor(srgbRed: 0.17, green: 0.33, blue: 0.67, alpha: 1)
-        let crest = dark ? NSColor(srgbRed: 0.73, green: 1, blue: 0.96, alpha: 1)
-                         : NSColor(srgbRed: 0.05, green: 0.43, blue: 0.48, alpha: 1)
+        // Both title inks are already near the ends of the luminance range.
+        // A middle gray gives the reflection room to read on either surface.
+        let silver = NSColor(white: dark ? 0.64 : 0.44, alpha: 1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        band.colors = [(wake, 0.0), (wake, 0.28), (wake, 0.82), (blue, 0.65), (blue, 1),
-                       (crest, 1), (crest, 0.84), (blue, 0.32), (blue, 0)]
-            .map { $0.0.withAlphaComponent($0.1).cgColor }
+        band.colors = [0.0, 0.08, 0.42, 0.76, 0.44, 0.10, 0]
+            .map { silver.withAlphaComponent($0).cgColor }
 
         guard self.origin != origin else { return }
         self.origin = origin
