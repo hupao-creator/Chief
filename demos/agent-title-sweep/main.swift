@@ -69,7 +69,6 @@ private struct Demo: View {
                               harnessLogo: AnyView(plugin.logo(size: 12)))
                 .overviewAgentCardSurface()
                 .clipShape(.rect(cornerRadius: NativeGeometry.overviewCardRadius))
-                .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
                 .frame(width: size.width, height: size.height)
                 .overlay {
                     RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
@@ -79,6 +78,7 @@ private struct Demo: View {
                         TitleReflection(title: title, size: size, origin: state.origin)
                     }
                 }
+                .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
             Text(caption).font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 4)
         }
     }

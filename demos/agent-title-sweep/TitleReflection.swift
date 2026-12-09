@@ -125,7 +125,9 @@ private struct ReflectionLayer: NSViewRepresentable {
     }
 
     func updateNSView(_ view: ReflectionSurface, context: Context) {
-        view.update(dark: dark, origin: origin)
+        let environment = context.environment
+        let tint = environment.threadCardProviderColor.resolve(in: environment).cgColor
+        view.update(dark: dark, edgeTint: tint, origin: origin)
     }
 }
 
@@ -163,7 +165,7 @@ private final class ReflectionSurface: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(dark: Bool, origin: CFTimeInterval) {
+    func update(dark: Bool, edgeTint: CGColor, origin: CFTimeInterval) {
         // A narrow glint and its steel-blue shoulder share one hue. The
         // shoulder gives white lettering visible relief as the glint passes.
         let steel = dark ? NSColor(srgbRed: 0.51, green: 0.62, blue: 0.70, alpha: 1)
@@ -176,8 +178,7 @@ private final class ReflectionSurface: NSView {
         let colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
                        (glint, 1), (glint, 0.60), (glint, 0)]
             .map { $0.0.withAlphaComponent($0.1).cgColor }
-        edge.colors = [glint.cgColor, glint.withAlphaComponent(0.96).cgColor, steel.withAlphaComponent(0.82).cgColor,
-                       steel.withAlphaComponent(0.27).cgColor, steel.withAlphaComponent(0).cgColor]
+        edge.colors = [1.0, 0.96, 0.82, 0.27, 0].map { edgeTint.copy(alpha: edgeTint.alpha * $0) ?? edgeTint }
         response.colors = colors
 
         guard self.origin != origin else { return }
