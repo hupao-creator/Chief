@@ -202,7 +202,7 @@ public actor RuntimeClient {
                 do { try await Task.sleep(for: .seconds(30)); self.failed(RuntimeError("TRANSPORT_TIMEOUT", "Runtime subscription handshake timed out"), stream: id, generation: expected) }
                 catch { }
             }
-            streamTask = Task {
+            streamTask = Task { [self] in
                 do {
                     try await transport.events(connection: connection) { [weak self] event in
                         guard let self else { throw CancellationError() }

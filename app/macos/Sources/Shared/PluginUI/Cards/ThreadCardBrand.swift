@@ -2,9 +2,28 @@ import ChiefCore
 import ChiefPluginAPI
 import SwiftUI
 
+/// The lookup is stable for one read-history revision. Its closure stays outside
+/// equality because it is a method of the identified history, while the revision
+/// changes whenever any unread result can change.
+public struct NativeApplicationCardUnread: Equatable {
+    let source: ObjectIdentifier
+    let revision: Int
+    let lookup: @MainActor (ApplicationThreadRef, JSONText) -> Bool
+    public init(source: ObjectIdentifier, revision: Int,
+                lookup: @escaping @MainActor (ApplicationThreadRef, JSONText) -> Bool) {
+        self.source = source; self.revision = revision; self.lookup = lookup
+    }
+    @MainActor public func callAsFunction(_ ref: ApplicationThreadRef, _ version: JSONText) -> Bool {
+        lookup(ref, version)
+    }
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.source == rhs.source && lhs.revision == rhs.revision
+    }
+}
+
 public extension EnvironmentValues {
     @Entry var threadCardUnread = false
-    @Entry var isApplicationCardUnread: (@MainActor (ApplicationThreadRef, JSONText) -> Bool)? = nil
+    @Entry var isApplicationCardUnread: NativeApplicationCardUnread? = nil
 }
 
 public struct ThreadCardProviderStatus: View {

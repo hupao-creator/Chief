@@ -602,7 +602,7 @@ public struct ThreadConversation: View {
         if case .manifest = context?.content, let renderRow { content = renderRow(row.id) }
         else { content = AnyView(row.node.nativeReadingContentReady()) }
         return AnyView(content.environment(\.nativeReadingContentReady,
-            row.execution?.id == contentHandoff?.executionID ? contentHandoff?.ready : nil))
+            row.execution?.id == contentHandoff?.executionID ? contentHandoff : nil))
     }
     private func historyPage() -> some View {
         ThreadHistoryDocument(edgePager: canPageExecutions ? edgePager : nil, relatedRoute: relatedExecution ? edgeRoute : nil,

@@ -38,6 +38,9 @@ final class NativeThreadReadHistory {
     @ObservationIgnored private var entries: [ApplicationThreadRef: [JSONText: Entry]] = [:]
     @ObservationIgnored private var entriesByName: [String: [Entry]] = [:]
     private(set) var recentAgentReads: [JSONText: Double] = [:]
+    /// Changes whenever an existing result can become read, so environment
+    /// snapshots keyed by this history invalidate exactly on unread changes.
+    private(set) var revision = 0
 
     init(profile: URL) {
         directory = profile.appendingPathComponent("thread-reading", isDirectory: true)
@@ -145,20 +148,25 @@ final class NativeThreadReadHistory {
         // versions. A few peer acknowledgments need only a few index lookups.
         if receipts.count < unread.count {
             var confirmed: [ApplicationThreadRef] = []
+            var changed = false
             for name in receipts {
                 for entry in entriesByName[name] ?? [] where unread[entry.thread] == entry.version {
-                    entry.read = true
+                    if !entry.read { entry.read = true; changed = true }
                     confirmed.append(entry.thread)
                 }
             }
+            if changed { revision &+= 1 }
             return confirmed
         }
-        return unread.compactMap { thread, version in
+        var changed = false
+        let confirmed = unread.compactMap { thread, version -> ApplicationThreadRef? in
             let current = entry(thread, version: version)
             guard current.read || receipts.contains(current.name) else { return nil }
-            if !current.read { current.read = true }
+            if !current.read { current.read = true; changed = true }
             return thread
         }
+        if changed { revision &+= 1 }
+        return confirmed
     }
 
     func markRead(_ thread: ApplicationThreadRef, version: JSONText) throws {
@@ -169,6 +177,7 @@ final class NativeThreadReadHistory {
         do { try Data().write(to: entry.url, options: .withoutOverwriting) }
         catch let error as CocoaError where error.code == .fileWriteFileExists { }
         entry.read = true
+        revision &+= 1
     }
 
     private func entry(_ thread: ApplicationThreadRef, version: JSONText) -> Entry {
