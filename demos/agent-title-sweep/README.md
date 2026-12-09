@@ -1,13 +1,15 @@
 # Agent Thread 标题扫光原生预览
 
-在仓库根目录运行以下命令。需要 macOS 26 或更新版本及项目的 Xcode Swift 工具链。
+在 macOS 26 或更新版本上，使用项目的 Xcode Swift 工具链从仓库根目录运行：
 
 ```sh
 python3 demos/agent-title-sweep/build.py --open
 ```
 
-生成的 `.build/agent-title-sweep/AgentTitleSweepDemo.app` 可在 Finder 中双击打开。窗口左侧是常规标题，右侧是长标题。切换「运行中」可以查看扫光与静止状态，切换「深色」可以检查两种外观。悬停标题可查看全文。
+生成的 `.build/agent-title-sweep/AgentTitleSweepDemo.app` 可在 Finder 中双击打开。左侧展示常规标题，右侧展示在徽章前省略的长标题。悬停标题可查看全文。切换「深色」可对照两种外观。关闭「运行中」可查看原始字色和玻璃表面，重新打开后两张卡一同开始下一轮。
 
-两张 320 × 196 pt 卡片使用[原生徽章 demo 的卡片组件](../running-emoji-badge/DemoAgentCard.swift)，挂载生产卡片、玻璃、文本、运行态徽章与卡边。标题扫光只在这个 demo 中挂载。叠层用相同宽度与字体生成单行字形蒙版，覆盖标题及可见的尾部截断号。标题反光和生产[徽章](../../app/macos/Sources/Shared/PluginUI/Cards/RunningThreadBadge.swift)、[卡边](../../app/macos/Sources/Shared/PluginUI/Cards/RunningThreadEdge.swift)按同一墙钟相位运行。斜向波前每轮扫过 2.25 秒，间隔 0.55 秒，在卡边可受光的区域与生产轨迹衔接。
+每轮 8 秒。斜向光带用 6.4 秒从左侧移入、穿过字形并从右上圆角退去，然后停驻 1.6 秒。靛紫色的宽尾光与蓝色光肩叠向窄青色光峰。深色外观使用明亮的浅青色，浅色外观使用较深的青墨色。徽章沿玻璃外圈的微孔接光，中央的 emoji 保持清楚。卡边的细线和柔光向远离圆角处逐渐减弱。
 
-`--capture` 在隔离窗口录制深色运行、浅色运行和空闲三段，将 `preview.mp4` 写入同一产物目录。构建只需要 Codex 卡片相关 Swift 模块。演示使用内存 fixture，无需启动 Chief 或连接 Runtime。录像覆盖此独立窗口，生产卡片契约见 [Overview 说明](../../app/macos/Sources/Host/Overview/README.md)。
+两张卡使用 320 × 196 pt 的[生产卡片与标题布局](../../app/macos/Sources/Shared/PluginUI/Cards/HarnessThreadCard.swift)、[Overview 玻璃表面](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)与[原生徽章](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardBrand.swift)。每张卡以同一枚 Core Animation 渐变图层照亮标题、徽章与卡边。字形蒙版按生产标题的字体、单行宽度和尾部省略方式生成。动效仅挂载于此独立 demo，数据来自内存 fixture。
+
+用 `python3 demos/agent-title-sweep/build.py --capture` 生成同目录下的 `preview.mp4`。录制需要可用的 macOS 图形会话，在窗口后方放置非激活面板，仅保留 2 pt 与屏幕相交，通过 ScreenCaptureKit 只捕获 demo 的窗口内容。深色和浅色各从头展示一轮，最后关闭「运行中」展示静止状态。已有本工作树的原生模块时可加 `--skip-build`。生产行为见 [Overview 说明](../../app/macos/Sources/Host/Overview/README.md)。

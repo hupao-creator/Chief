@@ -1,10 +1,14 @@
 import AppKit
 import ChiefHarnessCodex
 import ChiefPluginUI
+import QuartzCore
 import SwiftUI
 
 @MainActor @Observable final class DemoState {
-    var running = true
+    var origin = CACurrentMediaTime()
+    var running = true {
+        didSet { if running && !oldValue { origin = CACurrentMediaTime() } }
+    }
     var dark = true
 }
 
@@ -24,11 +28,11 @@ private struct Demo: View {
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 28) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Agent Thread 标题扫光").font(.system(size: 21, weight: .semibold))
-                    Text("标题、徽章和卡边每 2.8 秒扫过一轮")
+                    Text("扫光 \(SweepTiming.travel, specifier: "%.1f") 秒　·　停驻 \(SweepTiming.rest, specifier: "%.1f") 秒")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 24)
@@ -42,7 +46,7 @@ private struct Demo: View {
                        excerpt: "核对长标题在卡片右上角徽章前截断时的字形与扫光。")
             }
         }
-        .padding(28)
+        .padding(32)
         .fixedSize()
         .background(palette.canvas.swiftUI)
         .environment(\.scenePhase, .active)
@@ -57,13 +61,22 @@ private struct Demo: View {
             excerpt: excerpt)
         let status: ThreadCardStatusProjection = state.running
             ? .init(kind: .running, label: "运行中") : .init(kind: .idle, label: "空闲")
-        return VStack(alignment: .leading, spacing: 8) {
-            DemoAgentCard(identity: identity, presentation: presentation, status: status, emoji: "🎞️")
+        let badge = ThreadCardProviderStatus(label: state.running ? "Codex · 运行中" : "Codex",
+                                             emoji: "🎞️", emojiUsesLiquidGlass: true)
+        return VStack(alignment: .leading, spacing: 10) {
+            HarnessThreadCard(identity: identity, presentation: presentation, status: status,
+                              providerStatus: AnyView(badge),
+                              harnessLogo: AnyView(plugin.logo(size: 12)))
+                .overviewAgentCardSurface()
+                .clipShape(.rect(cornerRadius: NativeGeometry.overviewCardRadius))
+                .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
                 .frame(width: size.width, height: size.height)
-                .overlay(alignment: .topLeading) {
+                .overlay {
+                    RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
+                        .strokeBorder(palette.line.swiftUI.opacity(0.68), lineWidth: 0.6)
+                        .allowsHitTesting(false)
                     if state.running {
-                        TitleReflection(title: title, cardWidth: size.width,
-                                        tint: plugin.themeColor ?? palette.provider.swiftUI)
+                        TitleReflection(title: title, size: size, origin: state.origin)
                     }
                 }
             Text(caption).font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 4)
@@ -76,8 +89,18 @@ private struct Demo: View {
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = NSWindow(contentRect: .zero,
-            styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        let capturing = CommandLine.arguments.contains("--capture")
+        let window: NSWindow
+        if capturing {
+            state.running = false
+            let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+            panel.hidesOnDeactivate = false
+            window = panel
+        } else {
+            window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable],
+                              backing: .buffered, defer: false)
+        }
         window.title = "Chief · Agent Thread 标题扫光"
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
@@ -86,13 +109,17 @@ private struct Demo: View {
         })
         window.contentView = host
         window.setContentSize(host.fittingSize)
-        window.center()
         self.window = window
-        window.makeKeyAndOrderFront(nil)
-        window.makeFirstResponder(nil)
-        NSApp.activate()
 
-        if CommandLine.arguments.contains("--capture") {
+        if capturing {
+            // The compositor needs a sliver on a display to deliver live frames.
+            guard let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
+                FileHandle.standardError.write(Data("录制需要可用的显示器。\n".utf8))
+                exit(1)
+            }
+            window.setFrameOrigin(CGPoint(x: screen.frame.maxX - 2, y: screen.frame.midY - window.frame.height / 2))
+            window.ignoresMouseEvents = true
+            window.orderBack(nil)
             Task {
                 do {
                     try await recordPreview(window: window, state: state)
@@ -102,6 +129,11 @@ private struct Demo: View {
                     exit(1)
                 }
             }
+        } else {
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(nil)
+            NSApp.activate()
         }
     }
 
@@ -114,7 +146,7 @@ private struct Demo: View {
             try prepareIsolatedNativeReplay()
         }
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
+        app.setActivationPolicy(CommandLine.arguments.contains("--capture") ? .accessory : .regular)
         NativeTypography.registerFonts()
         let menu = NSMenu()
         let item = NSMenuItem()

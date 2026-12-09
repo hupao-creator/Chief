@@ -27,15 +27,15 @@ with lease(), native_lease():
                         "--target", "ChiefHarnessCodex", "-j", "6"], check=True)
     replay = NativeReplay(repo, "AgentTitleSweepDemo", "dev.chief.demo.agent-title-sweep", target_modules=modules)
     try:
-        replay.compile([source.parent / "running-emoji-badge/DemoAgentCard.swift", *sorted(source.glob("*.swift"))],
+        replay.compile(sorted(source.glob("*.swift")),
                        extra_args=["-Xlinker", "-dead_strip"])
         app = output / replay.application.name
         subprocess.run(["ditto", replay.application, app], check=True)
         print(app, flush=True)
         if options.capture:
-            status = replay.run(["--capture"], timeout=30)
+            status = replay.run(["--capture"], timeout=45, launch_services=False)
             if status:
-                raise RuntimeError((replay.root / "stderr.log").read_text())
+                raise RuntimeError((replay.root / "stdout.log").read_text())
             video = output / "preview.mp4"
             shutil.copy2(replay.workspace / video.name, video)
             print(video, flush=True)

@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import ScreenCaptureKit
 
 private final class RecordingObserver: NSObject, SCRecordingOutputDelegate, Sendable {
@@ -13,8 +14,6 @@ private final class RecordingObserver: NSObject, SCRecordingOutputDelegate, Send
 }
 
 @MainActor func recordPreview(window: NSWindow, state: DemoState) async throws {
-    window.level = .floating
-    window.orderFrontRegardless()
     try await Task.sleep(for: .milliseconds(600))
     let windows = try await SCShareableContent.currentProcess.windows
     guard let target = windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) else {
@@ -38,11 +37,16 @@ private final class RecordingObserver: NSObject, SCRecordingOutputDelegate, Send
     let output = SCRecordingOutput(configuration: settings, delegate: observer)
     try stream.addRecordingOutput(output)
     try await stream.startCapture()
-    try await Task.sleep(for: .seconds(5.6))
+    state.running = true
+    try await Task.sleep(for: .seconds(SweepTiming.cycle))
     state.dark = false
-    try await Task.sleep(for: .seconds(5.6))
+    state.origin = CACurrentMediaTime()
+    try await Task.sleep(for: .seconds(SweepTiming.cycle))
     state.running = false
     try await Task.sleep(for: .seconds(2))
     try await stream.stopCapture()
     for try await _ in finished {}
+    guard output.recordedFileSize > 0, FileManager.default.fileExists(atPath: settings.outputURL.path) else {
+        throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "窗口录制未收到视频帧"])
+    }
 }
