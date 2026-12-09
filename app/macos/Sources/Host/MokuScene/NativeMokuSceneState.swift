@@ -317,6 +317,11 @@ import ChiefPluginUI
         setInputOpen(open, userInitiated: false)
     }
 
+    public func dismissUnpinnedInput() {
+        guard !inputPinnedOpen else { return }
+        setInputOpen(false, userInitiated: true)
+    }
+
     private func setInputOpen(_ open: Bool, userInitiated: Bool) {
         guard !open || inputInteractionReady else { return }
         guard !settingsOpen else { return }

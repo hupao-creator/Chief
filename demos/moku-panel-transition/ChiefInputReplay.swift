@@ -403,6 +403,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     try require(afterSaveFailure.string == draftText + "!" && draft.attachments == attachments,
         "Reopening after a save failure lost unsaved text or the attachment")
     print("Passed Overview error dismissal: oversized paste, outside click, repeated error, Escape reversal and visible save conflict.")
+    try await replayWorkspaceComposerDismissal(in: storage, pasteError: pasteError)
 
     let full = NativeComposerDraft(services: services)
     selection = capacityFiles

@@ -246,9 +246,10 @@ filtering to no results does not. Landing eligibility does not depend on the
 separate [first-run onboarding](../Onboarding/README.md) completion marker.
 
 Landing opens input once on entry. Submitting uses the ordinary sealed-draft
-collapse; failure reopens the preserved draft. Escape keeps landing input open;
-IME and native transient controls retain their cancellation
-priority. Input reopening and Stop use the same paths as the bottom Dock.
+collapse; failure reopens the preserved draft. Default Escape keeps landing input
+open. Vim can fold it while retaining the draft and its warnings. IME and native
+transient controls retain their cancellation priority. Input reopening and Stop
+use the same paths as the bottom Dock.
 Outside clicks keep landing input open, including clicks in another window or
 app, without consuming the click or losing the draft. Returning from a
 covering route or remounting cannot reopen input over a resident or message.
@@ -257,10 +258,12 @@ Focus loss, native menus, attachment sheets, modal panels and visible child
 windows also retain landing input. Cross-app observers belong only to presented
 Talk notifications and retire when the notification hides or the Dock unmounts.
 
-An outside click, Escape, or an input toggle can fold the unpinned Overview
-bottom Dock. These user dismissals clear the current draft's operation error as
-the fold begins. Automatic folds, including the move from Landing when the first
-card appears, preserve an existing operation error. Reopening retains the text,
+An outside click, Escape in either keyboard mode, or an input toggle can fold
+the unpinned Overview bottom Dock. Vim uses the same dismissal when leaving
+the editor or handling Back with the Dock open. These user dismissals clear the
+current draft's operation error as the fold begins. Automatic folds preserve an
+existing operation error, including when the first card moves the Dock out of Landing.
+Reopening retains the text,
 attachments and any device save error. Later operations can report their own errors.
 
 The same persistent capsule and character host own running, thinking, Talk and

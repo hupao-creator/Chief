@@ -198,9 +198,9 @@ public struct DemoWorkspace: View {
             guard vimPage != .report, shell.scene.inputInteractionReady else { return false }
             shell.scene.beginComposing()
         case .leaveEditor:
-            if !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+            shell.scene.dismissUnpinnedInput()
         case .back:
-            if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+            if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.dismissUnpinnedInput() }
             else if reading != nil { closeReader() }
             else { return false }
         default: return false

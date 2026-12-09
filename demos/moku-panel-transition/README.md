@@ -619,6 +619,16 @@ editor presses Return. The failed handoff must dispatch zero sends, preserve the
 winning revision and the losing editor's draft, and keep the save warning visible
 after Escape and reopening. The replay checks the same warning on a subsequent
 edit that still cannot save.
+The replay also mounts the real workspace in a temporary profile with a saved
+text and attachment. Installing the first card moves it from Landing to the
+bottom Dock. An AppKit Escape folds the focused editor with Vim off and on.
+With Vim on, Return first inserts a newline to confirm the editor mode. A second
+Vim case posts Escape with focus outside the editor, where the mounted window
+monitor handles Back. Each manual fold must clear the paste warning and reopen
+with the same text and attachment. The offline fixture triggers the warning
+through the draft's local size check. A stale write then verifies that Vim Escape
+preserves the device save warning and unsaved edit. The panel stays offscreen
+and uses local AppKit events.
 The app prints the covered cases and exits nonzero on a failed assertion.
 The isolated callback captures the payload without starting a Runtime.
 The [Chief file picker procedure](../../tools/e2e/README.md#chief-file-picker)

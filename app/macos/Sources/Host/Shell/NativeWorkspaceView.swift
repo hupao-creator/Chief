@@ -1087,9 +1087,9 @@ public struct NativeWorkspaceView: View {
                   scene.inputInteractionReady, !scene.dockCovered else { return false }
             scene.beginComposing()
         case .leaveEditor:
-            if !scene.inputPinnedOpen { scene.setInputOpen(false) }
+            scene.dismissUnpinnedInput()
         case .back:
-            if scene.inputOpen && !scene.inputPinnedOpen { scene.setInputOpen(false) }
+            if scene.inputOpen && !scene.inputPinnedOpen { scene.dismissUnpinnedInput() }
             else if vimPage == .members { presentation.showOverview() }
             else if presentation.selected != nil { presentation.backFromReader() }
             else { return false }
