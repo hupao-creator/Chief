@@ -163,13 +163,16 @@ package struct ThreadTranscriptLayout {
     /// execution still exposes the original items. Errors without such a
     /// successor, independent diagnostics, child-session errors and errors after
     /// the last reply remain attention rows. Native turn/order fields prove a
-    /// candidate pair when present for every user, reply and error item. Missing
-    /// or truncated native evidence leaves every diagnostic readable; retained
-    /// array order alone never authorizes recovery.
+    /// candidate pair when present for every parent user, reply and error item.
+    /// Confirmed child-session rows are excluded from the parent evidence set
+    /// and keep their own diagnostics. Missing or truncated parent evidence
+    /// leaves every diagnostic readable; retained array order alone never
+    /// authorizes recovery.
     private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool) -> Set<JSONText> {
         guard completed else { return [] }
         let nativeItems = items.filter {
-            switch $0.body {
+            guard !$0.delegated else { return false }
+            return switch $0.body {
             case .user, .reply, .error: true
             default: false
             }

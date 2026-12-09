@@ -287,7 +287,9 @@ evidence of the native user turn and message order from the authoritative
 native transcript. A bounded projection reports `contentTruncated`. Missing
 native turn/order fields, stale or partial transcripts, an early successful
 HTTP steer acknowledgement before its SSE ordering, and truncation all keep
-diagnostics readable instead of reordering the transcript. Inherited read-only
+diagnostics readable instead of reordering the transcript. Confirmed child rows
+are excluded from the parent evidence set and retain independent diagnostics.
+Inherited read-only
 history keeps its diagnostics because copied messages do not retain a reliable
 source execution terminal state. Failed tool results can carry both output
 and a native diagnostic. A permission with an empty resource list keeps its native actions in the reading view. [Thread Markdown](../README.md#thread-markdown)

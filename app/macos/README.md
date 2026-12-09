@@ -154,7 +154,8 @@ displayable text in the same completed execution and user turn, the error is a
 recovered diagnostic: it joins execution work and remains available when work is
 expanded. Independent error notices, terminal failures and errors after the last
 successful reply remain readable. Recovery also requires positive native
-turn/order evidence; truncated projections, locally captured steers, stale
+turn/order evidence from parent rows; confirmed child rows are excluded and keep
+independent diagnostics. Truncated projections, locally captured steers, stale
 native evidence and unproven merged history retain diagnostics. Inherited
 read-only history has no reliable source
 execution terminal state, so it keeps its diagnostics visible.

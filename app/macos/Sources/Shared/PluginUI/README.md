@@ -527,9 +527,10 @@ execution, the error becomes execution work; expanding work keeps the original
 rows. Independent error notices, errors after that successful reply, terminal failures and
 errors from a running, failed or interrupted execution remain readable. Main-
 session user messages start a new turn, so a follow-up never covers an earlier
-turn's error. Callers need positive native turn/order evidence; truncated,
-locally captured steer, stale native evidence and unproven history retain
-diagnostics.
+turn's error. Only parent rows need native turn/order evidence; confirmed
+child rows are excluded from that proof and keep independent diagnostics.
+Truncated, locally captured steer, stale native evidence and unproven history
+retain diagnostics.
 Inherited read-only history keeps its diagnostics because it lacks
 a reliable source execution terminal state. A message visit carries its resolved anchor
 through current and historical readers and admits that target reply without

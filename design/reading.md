@@ -20,8 +20,9 @@ last non-error reply and an explicitly targeted reply outside work summaries.
 Intermediate replies, failed tools and only step-sourced errors recovered by a
 later settled reply with displayable text in the same completed execution and
 user turn remain execution work; independent notifications and unrecovered errors
-stay readable. Callers need positive native turn/order evidence; truncated,
-locally captured steer and unproven records retain diagnostics.
+stay readable. Parent rows need positive native turn/order evidence; confirmed
+child rows are excluded and keep independent diagnostics. Truncated, locally
+captured steer and unproven records retain diagnostics.
 Inherited history keeps its diagnostics because source execution
 terminal state is unavailable. The Agent reader shows reasoning and tool counts when work is visible.
 The window shows a manual steer in the running execution as soon as the composer
