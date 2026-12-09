@@ -50,7 +50,9 @@ the same text. When a provider restarts an unfinished text or thinking block at 
 after reconnecting, its replacement clears the abandoned content in the reader,
 the execution summary and the foreground reasoning window. Other blocks keep
 their content. A late start for a completed block preserves its end text.
-Independent assistant messages remain separate rows. The
+Independent assistant messages remain separate rows. A cancelled terminal
+partial reply still supplies the directory answer preview, but never counts as
+a successful recovered-reply signal. The
 [transcript replay](../../../../tools/e2e/thread-transcript/pi.jsonl) samples
 the stream before the final message arrives.
 

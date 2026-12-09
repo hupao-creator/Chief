@@ -156,8 +156,11 @@ package struct ThreadTranscriptLayout {
     /// successor, independent diagnostics, child-session errors and errors after
     /// the last reply remain attention rows. Main-session user messages start a
     /// new turn, so a follow-up can never cover an earlier turn's error.
-    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool) -> Set<JSONText> {
-        guard completed else { return [] }
+    /// Callers that cannot prove native order or turn boundaries leave
+    /// `turnEvidence` false, which retains every diagnostic.
+    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool,
+                                        turnEvidence: Bool) -> Set<JSONText> {
+        guard completed, turnEvidence else { return [] }
         var recovered = Set<JSONText>()
         func recover(_ range: Range<Int>) {
             var lastSuccess: Int?
@@ -185,10 +188,11 @@ package struct ThreadTranscriptLayout {
     }
 
     package init(_ source: [ThreadTranscriptItem], agentDetail: Bool, active: Bool = false,
-                 waiting: Bool = false, completed: Bool = false, target: JSONText? = nil, inheritedTurns: Bool = false) {
+                 waiting: Bool = false, completed: Bool = false, turnEvidence: Bool = true,
+                 target: JSONText? = nil, inheritedTurns: Bool = false) {
         self.agentDetail = agentDetail
         let items = Self.contiguousReplies(source)
-        let recovered = Self.recoveredErrors(items, completed: completed)
+        let recovered = Self.recoveredErrors(items, completed: completed, turnEvidence: turnEvidence)
         var finals = Set<JSONText>()
         var last: JSONText?
         for item in items where !item.delegated {

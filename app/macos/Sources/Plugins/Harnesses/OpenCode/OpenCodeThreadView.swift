@@ -164,6 +164,9 @@ private struct OpenCodeTurn: View {
         let current = latest?.executionID == execution.executionID
         let waiting = current && latest?.status == .waitingForUser
         let executionActive = [.running, .waitingForUser].contains(execution.status)
+        let turnEvidence = !state.contentTruncated && !messages.contains {
+            $0.boundaryUncertain && ($0.nativeSessionID == nil || $0.nativeSessionID == state.nativeSessionID)
+        }
         let usage = ocExecutionUsage(messages, auxiliary: state.auxiliary.filter { $0.ocText("executionId") == execution.executionID })
         var items = ocTranscript(messages, sessionID: state.nativeSessionID, execution: execution, presence: executionPresence)
         let pending = waiting ? latest?.interactions ?? [] : []
@@ -174,7 +177,8 @@ private struct OpenCodeTurn: View {
         }
         let transcript = steerReader.transcript(items, execution: execution.executionID)
         let layout = ThreadTranscriptLayout(transcript, agentDetail: agentDetail, active: executionActive,
-                                            waiting: waiting, completed: execution.status == .completed, target: visibility.messageAnchorID)
+                                            waiting: waiting, completed: execution.status == .completed,
+                                            turnEvidence: turnEvidence, target: visibility.messageAnchorID)
         let workVisible = visibility.work && (visibility.workTurnID == nil || visibility.workTurnID == execution.executionID)
         var rows = layout.detailRows(executionID: execution.executionID, workVisible: workVisible, active: current && execution.status == .running,
                                      actions: actions, context: context) { id in

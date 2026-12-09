@@ -73,6 +73,9 @@ func rendererMessage(message *Message, source rendererSource) Object {
 	switch message.Role {
 	case "user":
 		result["text"] = message.Text
+		if message.BoundaryUncertain {
+			result["boundaryUncertain"] = true
+		}
 		if source.messageHasField(message.ID, "annotations") || message.Annotations != nil {
 			result["annotations"] = message.Annotations
 		}
@@ -493,6 +496,9 @@ func rendererCompactMessage(message *Message, preview, card, todo bool, usage Ob
 	result := Object{"id": message.ID, "executionId": message.ExecutionID, "role": message.Role}
 	if message.Role != "tool" {
 		result["text"] = text
+	}
+	if message.Role == "user" && message.BoundaryUncertain {
+		result["boundaryUncertain"] = true
 	}
 	for key, value := range map[string]string{"nativeSessionId": message.NativeSessionID, "status": message.Status, "model": message.Model, "provider": message.Provider, "variant": message.Variant} {
 		if value != "" {

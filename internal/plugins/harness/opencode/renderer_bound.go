@@ -193,6 +193,13 @@ func rendererBoundMessage(message Object, limits rendererLimits) bool {
 			message[key] = rendererBoundText(value, limits.short)
 		}
 	}
+	if value, exists := message["boundaryUncertain"]; exists {
+		if rendererBool(value) && role == "user" {
+			message["boundaryUncertain"] = true
+		} else {
+			delete(message, "boundaryUncertain")
+		}
+	}
 	if value, exists := message["status"]; exists {
 		if status := rendererText(value); rendererOneOf(status, "streaming", "complete", "failed", "cancelled") {
 			message["status"] = status

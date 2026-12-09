@@ -50,6 +50,10 @@ type Message struct {
 	Annotations     json.RawMessage `json:"annotations,omitempty"`
 	Todos           []Object        `json:"todos,omitempty"`
 	Attachments     []Object        `json:"attachments,omitempty"`
+	// BoundaryUncertain marks a user message appended during history merge when
+	// the native message order already places a retained message after it. The
+	// reader cannot then prove which user turn a later reply belongs to.
+	BoundaryUncertain bool `json:"boundaryUncertain,omitempty"`
 }
 type Part struct {
 	Type       string `json:"type"`
@@ -251,6 +255,9 @@ func DecodeState(raw json.RawMessage) (*State, error) {
 		if v.FollowUp && v.Role != "user" {
 			return nil, errors.New("OpenCode follow-up identity belongs to user input")
 		}
+		if v.BoundaryUncertain && v.Role != "user" {
+			return nil, errors.New("OpenCode uncertain turn boundary belongs to user input")
+		}
 		if v.Role != "user" && v.Text != "" {
 			return nil, errors.New("OpenCode assistant and tool bodies must use parts or display payloads")
 		}
@@ -418,6 +425,9 @@ func (s *State) observeUserMessage(incoming *Message) *Message {
 		}
 		if known != nil {
 			retained.ID = known.ID
+			// An established merge-order uncertainty cannot be cleared by a
+			// later observation of the same native message.
+			retained.BoundaryUncertain = known.BoundaryUncertain
 			*known = *retained
 		} else {
 			known = retained
@@ -616,6 +626,16 @@ func toolResult(t *Message, content, nativeError any, failed bool) {
 	}
 }
 func (s *State) MergeMessages(messages []any, session, execution string) {
+	positions := make(map[string]int, len(messages))
+	for index, value := range messages {
+		id := str(object(value)["id"])
+		if id == "" {
+			continue
+		}
+		if _, exists := positions[id]; !exists {
+			positions[id] = index
+		}
+	}
 	for _, value := range messages {
 		v := object(value)
 		id := str(v["id"])
@@ -624,9 +644,16 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 		}
 		kind := str(v["type"])
 		if kind == "user" {
-			s.observeUserMessage(&Message{ID: id, NativeMessageID: id, NativeSessionID: session,
+			message := s.observeUserMessage(&Message{ID: id, NativeMessageID: id, NativeSessionID: session,
 				ExecutionID: execution, Role: "user", Presentation: messagePresentation(object(v["metadata"])),
 				Text: str(v["text"]), CreatedAt: int64(number(object(v["time"])["created"]))})
+			// A history merge can leave a user message after an assistant
+			// message that the native list places later. Reordering the retained
+			// transcript would disturb unrelated surfaces, so mark the boundary
+			// uncertain and let the reader retain diagnostics instead.
+			if message != nil && s.boundaryOutOfOrder(message, positions, id) {
+				message.BoundaryUncertain = true
+			}
 			continue
 		}
 		known := s.message(kind, id, session)
@@ -686,6 +713,28 @@ func (s *State) MergeMessages(messages []any, session, execution string) {
 			}
 		}
 	}
+}
+
+// boundaryOutOfOrder reports whether a retained message before this user in
+// the local transcript belongs after it in the authoritative native list.
+func (s *State) boundaryOutOfOrder(message *Message, positions map[string]int, nativeID string) bool {
+	position, exists := positions[nativeID]
+	if !exists {
+		return false
+	}
+	for _, existing := range s.Messages {
+		if existing == message {
+			return false
+		}
+		if existing.ExecutionID != message.ExecutionID ||
+			existing.NativeSessionID != message.NativeSessionID || existing.NativeMessageID == "" {
+			continue
+		}
+		if next, exists := positions[existing.NativeMessageID]; exists && next > position {
+			return true
+		}
+	}
+	return false
 }
 func (s *State) background(id, status string) {
 	if id == s.NativeSessionID {

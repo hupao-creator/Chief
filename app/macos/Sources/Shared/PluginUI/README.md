@@ -527,7 +527,9 @@ execution, the error becomes execution work; expanding work keeps the original
 rows. Independent error notices, errors after that successful reply, terminal failures and
 errors from a running, failed or interrupted execution remain readable. Main-
 session user messages start a new turn, so a follow-up never covers an earlier
-turn's error. Inherited read-only history keeps its diagnostics because it lacks
+turn's error. Callers without reliable native order or turn boundaries
+(`contentTruncated` or `boundaryUncertain` history) retain diagnostics.
+Inherited read-only history keeps its diagnostics because it lacks
 a reliable source execution terminal state. A message visit carries its resolved anchor
 through current and historical readers and admits that target reply without
 revealing sibling work. Native lifecycle, rather than reader focus or footer

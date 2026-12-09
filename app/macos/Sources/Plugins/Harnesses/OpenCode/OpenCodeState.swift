@@ -103,12 +103,13 @@ struct OpenCodeState: Hashable, Sendable {
 struct OpenCodeMessage: Hashable, Sendable, Identifiable {
     let raw: JSONValue
     init(_ value: JSONValue) throws {
-        try ocOnly(value, ["id", "executionId", "role", "text", "nativeSessionId", "nativeMessageId", "createdAt", "status", "parts", "toolCallId", "toolName", "arguments", "result", "toolError", "argumentsDisplay", "resultDisplay", "replyError", "isError", "model", "provider", "variant", "usage", "attachments", "todos", "inherited", "annotations", "presentation", "followUp"])
+        try ocOnly(value, ["id", "executionId", "role", "text", "nativeSessionId", "nativeMessageId", "createdAt", "status", "parts", "toolCallId", "toolName", "arguments", "result", "toolError", "argumentsDisplay", "resultDisplay", "replyError", "isError", "model", "provider", "variant", "usage", "attachments", "todos", "inherited", "annotations", "presentation", "followUp", "boundaryUncertain"])
         _ = try ocRequiredText(value, "id", nonempty: true); _ = try ocRequiredText(value, "executionId", nonempty: true)
         try ocOptionalText(value, ["text"])
         guard ["user", "assistant", "tool"].contains(value["role"]?.stringValue ?? "") else { throw OpenCodeError.invalidState }
         if let presentation = value["presentation"], !["ordinary", "internal"].contains(presentation.stringValue ?? "") { throw OpenCodeError.invalidState }
         if let followUp = value["followUp"], value["role"] != .text("user") || followUp.boolValue == nil { throw OpenCodeError.invalidState }
+        if let boundary = value["boundaryUncertain"], value["role"] != .text("user") || boundary != .bool(true) { throw OpenCodeError.invalidState }
         try ocOptionalText(value, ["nativeSessionId", "nativeMessageId", "toolCallId", "toolName", "model", "provider", "variant", "argumentsDisplay", "resultDisplay", "replyError"])
         if value["role"] == .text("tool") {
             guard value["arguments"] == nil || value["argumentsDisplay"] == nil,
@@ -171,6 +172,7 @@ struct OpenCodeMessage: Hashable, Sendable, Identifiable {
     var isSteer: Bool { raw["followUp"] == .bool(true) && raw["presentation"] == .text("ordinary") }
     var status: String? { raw["status"]?.stringValue }
     var inherited: Bool { raw["inherited"] == .bool(true) }
+    var boundaryUncertain: Bool { raw["boundaryUncertain"] == .bool(true) }
     var parts: [JSONValue] { raw["parts"]?.arrayValue ?? [] }
 }
 struct OpenCodeUsage: Hashable, Sendable {
