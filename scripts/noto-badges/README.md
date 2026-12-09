@@ -1,9 +1,10 @@
 # Offline Noto badges
 
-The [Agent Thread badge](../../app/macos/Sources/Shared/PluginUI/Cards/NotoThreadBadge.swift)
+The [Overview Thread badge](../../app/macos/Sources/Shared/PluginUI/Cards/NotoThreadBadge.swift)
 reads the complete [Unicode Emoji 17.0 Thread sequences](../../internal/core/plugin/metadata.go)
 from the signed PluginUI resource bundle. Release builds copy the checked-in
 index, stills, loops and [credits](../../app/macos/Sources/Shared/PluginUI/NotoBadges/NOTICE.txt).
+Super Thread reports and stopped Agent Threads use the same resting image.
 
 ## Inputs
 

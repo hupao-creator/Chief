@@ -479,6 +479,11 @@ admitted and stay still after interruption or with Reduce Motion. The badge
 rim and card lip stay still in every sample. Switching to **Reading** removes
 the playing card. Folder and tag activity continue to use their own dot sweep.
 
+The `overview-badge-entries` visit mounts a covered 🎨 Super Thread, a completed
+📦 Codex task and an interrupted ⏱️ Codex task through the production Overview.
+It requires each resting layer to show the matching packaged Noto bitmap with
+no animation, and saves the bitmap and window image for each visit.
+
 ## Harness Thread Markdown
 
 Run `python3 tools/e2e/thread-transcript/run.py --output /tmp/chief-thread-transcript-evidence` on macOS with a graphical session and the pinned dependencies cached. Specify a fresh output directory. The driver feeds Codex app-server, Claude stream-json, Pi RPC and OpenCode SSE frames to their production parsers and reducers. The replay checks the same manual input identity in all four readers. The Codex fixture checks the working directory and network destination on command approvals, and matches file paths to the requested file-change item. The Pi fixtures replay a repeated block start during reasoning and reply text, preserve a preceding block, and open a question with a blank title. The Pi parts fixture mounts a fenced reply after a tool call and checks its native text view inherits the reader’s French Canadian locale. OpenCode consumes its native inbox event and also replays the authoritative message list twice.

@@ -65,7 +65,8 @@ glass tint opacity, or 0.82 with Increase Contrast.
 Reduce Transparency replaces glass with the left tag's opaque light/dark face
 and blends 12% of the sampled color into it. Missing emoji and the archive
 glyph remain neutral. Individual reports (with or without covers), carousel pages
-and grid members all use the report emoji for this tint. A completed Agent task uses pale green
+and grid members all display the report's bundled static Noto image on the tinted badge.
+A completed Agent task uses pale green
 instead and displays a green check. A running task plays its bundled Noto emoji in the badge. Without an
 official loop, its Unicode subgroup selects a small movement of the resting image.
 Stopping and Reduce Motion show the resting image. The glass and card edge

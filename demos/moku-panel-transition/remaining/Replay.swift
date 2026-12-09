@@ -133,6 +133,7 @@ extension NSView {
                 case "--settings-return": try await settingsRevealVisit(recordReturn: true)
                 case "--notice-exit": try await noticeExitVisit()
                 case "--tag-unread": try await tagUnreadVisit()
+                case "--overview-badge-entries": try await overviewBadgeEntriesVisit()
                 case "--orbit-gaze": try await toolFeedbackVisit(recordGaze: true)
                 case "--tag-activity", "--tag-activity-reduced":
                     try await tagUnreadVisit(activityMotionReduced: CommandLine.arguments.last == "--tag-activity-reduced")

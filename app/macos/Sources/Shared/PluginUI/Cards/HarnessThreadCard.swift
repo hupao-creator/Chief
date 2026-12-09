@@ -220,7 +220,7 @@ private struct ThreadCardIdentity: View {
                 if providerStatus == nil, let label = badgeLabel {
                     ThreadCardProviderStatus(label: label, emoji: emoji, terminal: status?.terminal,
                                              emojiUsesLiquidGlass: emojiUsesLiquidGlass, running: status?.kind == .running,
-                                             usesNotoEmoji: true, showsArchive: showsArchive)
+                                             showsArchive: showsArchive)
                 } else {
                     ZStack {
                         providerStatus.opacity(showsArchive ? 0 : 1)

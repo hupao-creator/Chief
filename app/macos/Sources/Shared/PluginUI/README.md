@@ -869,12 +869,12 @@ limit. The bounded source preview and streaming batch policy remain unchanged.
 emoji use static palette fills, and the in-progress plan row uses a soft green
 fill without a glass container or effect. The in-progress plan marker, completed
 plan check and running tool indicator use the green work status color. The 44pt
-badge shows a stationary 21pt emoji, or the conversation glyph while the emoji
+badge shows a 22pt resting Noto emoji, or the conversation glyph while the emoji
 is unavailable. The Overview Agent card surface supplies
 `agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
 badge draws the emoji over a separate clear glass circle with the same
 emoji-derived tint strength as a selected left tag. Its native glass edge
-highlight remains visible without a separate stroke or edge mask. Agent Threads draw their bundled [Noto foreground](Cards/NotoThreadBadge.swift) inside this circle.
+highlight remains visible without a separate stroke or edge mask. Agent and Super Thread cards draw the same bundled [Noto foreground](Cards/NotoThreadBadge.swift) for a supported emoji.
 Completion adds an adaptive green glass tint and a green check mark. Status
 precedence comes from the execution and background-work projection. Reduce
 Transparency uses opaque fills for both the outer card and the emoji circle,
@@ -1166,7 +1166,8 @@ Window visibility, detachment, cancellation and explicit pause are separate life
 
 ### Native Overview decorations
 
-The 44pt Agent Thread badge displays a 22pt resting Noto image. The running
+The 44pt badge uses a 22pt resting Noto image on ordinary Agent cards, individual
+Super Thread cards, carousel pages and collection members. The running Agent
 foreground plays the official loop at its per-sequence calibrated size. A
 sequence without a Google animation moves the static image on a 2.1s cycle,
 including 0.76s at rest. Map and time emoji turn, plants and flags sway from
