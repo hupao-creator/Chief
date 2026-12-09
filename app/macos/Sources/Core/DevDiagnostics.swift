@@ -26,8 +26,26 @@ package enum DevDiagnostics {
         return provenance.channel == "development"
     }()
     private static let logger = Logger(subsystem: "com.mokusei.native.dev.diagnostics", category: "native")
+    private static let emojiLogger = Logger(subsystem: "com.mokusei.native.dev.diagnostics", category: "emoji")
 
     package static func makeTrace() -> Trace? { enabled ? Trace() : nil }
+
+    /// Dev-only count of one actually displayed emoji surface. Callers invoke
+    /// this after viewport admission or animation attachment, never from a
+    /// resource lookup. The scalar list keeps presentation-selector variants
+    /// distinguishable without adding titles, message text or identifiers.
+    package static func emojiUsage(
+        surface: StaticString, branch: StaticString, emoji: String,
+        subgroup: String? = nil, active: Bool? = nil
+    ) {
+        guard enabled, !emoji.isEmpty else { return }
+        let points = emoji.unicodeScalars
+            .map { String(format: "U+%04X", $0.value) }
+            .joined(separator: ",")
+        let activeField = active.map { $0 ? "1" : "0" } ?? "-"
+        let subgroupField = (subgroup ?? "-").replacingOccurrences(of: " ", with: "_")
+        emojiLogger.notice("emoji_usage surface=\(surface, privacy: .public) branch=\(branch, privacy: .public) emoji=\(emoji, privacy: .public) points=\(points, privacy: .public) subgroup=\(subgroupField, privacy: .public) active=\(activeField, privacy: .public)")
+    }
 
     // Public OSLog fields must be code-owned labels or an ephemeral trace digest.
     package static func event(_ operation: StaticString, _ phase: StaticString, trace: Trace? = Self.trace) {

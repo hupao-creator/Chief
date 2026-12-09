@@ -1,4 +1,5 @@
 import AppKit
+import ChiefCore
 import QuartzCore
 import SwiftUI
 
@@ -139,9 +140,17 @@ final class NotoThreadBadgeSurface: NSView {
         guard visible else { stopPlayback(); return }
         admitted = true
         if let image = artwork.entry.animation {
+            let shownEmoji = artwork.emoji
+            let subgroup = artwork.entry.subgroup
             load = Task { [weak self] in
-                guard let loop = await NotoBadgeCatalog.shared.loop(for: artwork), !Task.isCancelled,
-                      let self else { return }
+                guard let loop = await NotoBadgeCatalog.shared.loop(for: artwork) else {
+                    if !Task.isCancelled {
+                        DevDiagnostics.emojiUsage(surface: "badge", branch: "official_failed",
+                                                  emoji: shownEmoji, subgroup: subgroup)
+                    }
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
                 self.side = image.side ?? 22
                 self.placeInk()
                 let animation = CAKeyframeAnimation(keyPath: "contents")
@@ -151,6 +160,8 @@ final class NotoThreadBadgeSurface: NSView {
                 animation.duration = loop.duration
                 animation.repeatCount = .infinity
                 self.ink.add(animation, forKey: "noto.frames")
+                DevDiagnostics.emojiUsage(surface: "badge", branch: "official_playing",
+                                          emoji: shownEmoji, subgroup: subgroup)
             }
         } else {
             let movement = BadgeMovement(subgroup: artwork.entry.subgroup)
@@ -163,6 +174,8 @@ final class NotoThreadBadgeSurface: NSView {
             motion.duration = 2.1
             motion.repeatCount = .infinity
             ink.add(motion, forKey: "noto.movement")
+            DevDiagnostics.emojiUsage(surface: "badge", branch: "micro_playing",
+                                      emoji: artwork.emoji, subgroup: artwork.entry.subgroup)
         }
     }
 }

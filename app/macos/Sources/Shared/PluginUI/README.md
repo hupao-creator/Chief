@@ -1220,6 +1220,25 @@ the seat. Missing, unsupported or not-yet-decoded sequences therefore remain
 system emoji and never reflow the surrounding control. These static surfaces do
 not request animation, so they never open or decode the loop pack.
 
+Development builds write one OSLog `emoji_usage` notice per actual surface
+admission: tag displays only after viewport admission, and badge events only
+after an animation is admitted. Tag branches are `displayed`; badge branches are
+`official_playing` after an official loop is attached, `official_failed` when
+an indexed loop cannot decode, and `micro_playing` when the subgroup motion is
+attached. Resting, hidden, occluded or Reduce Motion badges log no playback.
+Fields are `surface`, `branch`, `emoji`, scalar `points`, `subgroup` and
+`active`; no titles, message text or identifiers. Subgroup spaces become `_`
+so the fields stay tokenized. Unchanged emoji, viewport and active state do not
+repeat a tag event. Non-development channels emit nothing. Inspect or tally
+actual usage with:
+
+```sh
+/usr/bin/log show --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND category == "emoji"' --style compact --last 24h
+/usr/bin/log show --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND category == "emoji"' --style compact --last 24h \
+  | sed -nE 's/.*emoji_usage surface=([^ ]+) branch=([^ ]+) emoji=([^ ]+) points=([^ ]+) subgroup=([^ ]+) active=([^ ]+).*/\1 \2 \3 subgroup=\5 active=\6/p' \
+  | sort | uniq -c | sort -nr
+```
+
 Overview renders its perforations behind active folder icons and Inbox or
 semantic tag emoji. Tag and rail emoji use the bundled Noto still; folder icons
 remain native, and status filters keep a static glyph without a ring. The glyph

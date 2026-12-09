@@ -74,7 +74,11 @@ stay steady. Accessible labels follow
 the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
 [badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
-can vary the emoji backdrop on the same glass card.
+can vary the emoji backdrop on the same glass card. Development builds record
+per-surface `emoji_usage` events only after a tag is visible or a badge
+animation actually starts. See
+[Native Overview decorations](../../Shared/PluginUI/README.md#native-overview-decorations)
+for branches and the query command.
 
 Overview cannot originate steer/send input for a specified Thread. Emoji badges
 retain their status presentation. For an unarchived ordinary Thread whose latest

@@ -63,7 +63,7 @@ struct NativeOverviewTagRail: View {
                         hasActiveTasks: Bool = false, unreadCount: Int = 0, onHold: (() -> Void)? = nil) -> some View {
         let select = { onSelect(choice) }
         return OverviewRailButton(id: choice.id, identifier: group == .status ? "overview-status-" + choice.id : choice.id,
-            title: title, emoji: emoji, label: label, value: value, clearUnread: strings.clearUnread,
+            title: title, emoji: emoji, isStatusFilter: group == .status, label: label, value: value, clearUnread: strings.clearUnread,
             hasActiveTasks: hasActiveTasks, unreadCount: unreadCount, maximumWidth: maximumWidth,
             selected: choice.id == selectedID, action: select, onHold: onHold)
             .modifier(NativeOverviewButtonRegistration(registry: interactions, group: group, id: choice.id, action: select))
@@ -75,6 +75,7 @@ private struct OverviewRailButton: View {
     let identifier: String
     let title: String
     let emoji: String
+    let isStatusFilter: Bool
     let label: String
     let value: String
     let clearUnread: String
@@ -107,7 +108,8 @@ private struct OverviewRailButton: View {
             // The native surface below owns pointer input at the moving capsule boundary.
             Button(action: action) {
                 // The bundled still stays still; only the activity ring behind it moves.
-                OverviewTagGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale)
+                OverviewTagGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale,
+                                 surface: isStatusFilter ? "filter_left" : "tag_left", active: hasActiveTasks)
                     .fixedSize()
                     .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
                     .frame(width: diameter, height: diameter)

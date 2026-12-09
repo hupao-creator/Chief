@@ -1,3 +1,4 @@
+import ChiefCore
 import ChiefPluginUI
 import SwiftUI
 
@@ -21,8 +22,16 @@ enum OverviewTagActivityVisibility {
 /// visible. A hot artwork cache still renders immediately; the gate only stops
 /// new work and cancels the task when the seat leaves the viewport.
 struct OverviewTagGlyph: View {
+    private struct UsageKey: Equatable {
+        let emoji: String
+        let visible: Bool
+        let active: Bool
+    }
+
     let emoji: String
     let size: CGFloat
+    let surface: StaticString
+    let active: Bool
     @State private var inViewport = false
     @Environment(\.overviewTagActivityVisible) private var activityVisible
 
@@ -34,6 +43,10 @@ struct OverviewTagGlyph: View {
                     .onGeometryChange(for: Bool.self) { geometry in
                         OverviewTagActivityVisibility.isInViewport(geometry)
                     } action: { inViewport = $0 }
+            }
+            .task(id: UsageKey(emoji: emoji, visible: activityVisible && inViewport, active: active)) {
+                guard activityVisible, inViewport else { return }
+                DevDiagnostics.emojiUsage(surface: surface, branch: "displayed", emoji: emoji, active: active)
             }
     }
 }
