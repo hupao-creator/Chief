@@ -15,6 +15,18 @@ accepted tag/report spellings resolve through a unique FE0F-free alias in the
 same index; the original text is preserved and no alias assets are packaged.
 Missing, unsupported or not-yet-decoded sequences keep the system emoji.
 
+## Packaged inventory
+
+Alias resolution and development-only usage logging reuse the same files; they
+add no font, pack or other resource. The complete directory, including notices,
+is 68,863,255 bytes.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `index.json` | 381,867 | `1d7526eb13c9fa5de30215c118b0e5659cec7f6add64a7d5ff34c861c782f244` |
+| `stills.pack` | 11,184,747 | `aa4d857e9c3e8bcf654a973e2972a472352d344816d421256c46f01e7398b4e0` |
+| `animations.pack` | 57,257,666 | `b31d483bbf3243d674c9d479d2ef351ee5abc30fd63447f76c75ddaa5e92f736` |
+
 ## Inputs
 
 - The 2D Noto Color Emoji v2.057 CBDT strike supplies static artwork for all 3,953 supported sequences. HarfBuzz shapes each full sequence independently, including the nine components. Identical upstream font glyphs share one PNG range. [Pinned Google font](https://github.com/googlefonts/noto-emoji/blob/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/NotoColorEmoji.ttf)
