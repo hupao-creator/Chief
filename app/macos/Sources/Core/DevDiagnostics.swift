@@ -26,6 +26,7 @@ package enum DevDiagnostics {
         return provenance.channel == "development"
     }()
     private static let logger = Logger(subsystem: "com.mokusei.native.dev.diagnostics", category: "native")
+    private static let emojiLogger = Logger(subsystem: "com.mokusei.native.dev.diagnostics", category: "emoji")
 
     package static func makeTrace() -> Trace? { enabled ? Trace() : nil }
 
@@ -33,6 +34,23 @@ package enum DevDiagnostics {
     package static func event(_ operation: StaticString, _ phase: StaticString, trace: Trace? = Self.trace) {
         guard enabled else { return }
         logger.notice("\(operation, privacy: .public) \(phase, privacy: .public) trace=\(trace?.label ?? "", privacy: .public)")
+    }
+
+    /// Dev-only count of one actually displayed emoji surface. The emoji
+    /// sequence and its scalar list are logged so sequences that render
+    /// alike but differ in presentation selectors stay distinguishable when
+    /// later tallied; no titles, message text, or identifiers pass through
+    /// here. The `enabled` guard returns before logging in release builds.
+    package static func emojiUsage(
+        surface: StaticString, branch: StaticString, emoji: String,
+        subgroup: String? = nil, active: Bool? = nil
+    ) {
+        guard enabled, !emoji.isEmpty else { return }
+        let points = emoji.unicodeScalars
+            .map { String(format: "U+%04X", $0.value) }
+            .joined(separator: ",")
+        let activeField = active.map { $0 ? "1" : "0" } ?? "-"
+        emojiLogger.notice("emoji_usage surface=\(surface, privacy: .public) branch=\(branch, privacy: .public) emoji=\(emoji, privacy: .public) points=\(points, privacy: .public) subgroup=\(subgroup ?? "-", privacy: .public) active=\(activeField, privacy: .public)")
     }
 
     package static func failure(_ operation: StaticString, _ error: Error, trace: Trace? = Self.trace) {

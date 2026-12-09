@@ -1,8 +1,10 @@
 import AppKit
+import ChiefCore
 import QuartzCore
 import SwiftUI
 
 struct NotoThreadBadge: NSViewRepresentable {
+    let emoji: String
     let entry: NotoBadgeEntry
     let running: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,7 +15,7 @@ struct NotoThreadBadge: NSViewRepresentable {
     func makeNSView(context: Context) -> NotoThreadBadgeSurface { NotoThreadBadgeSurface() }
 
     func updateNSView(_ view: NotoThreadBadgeSurface, context: Context) {
-        view.update(entry, running: running, motion: running && enabled && !reduceMotion
+        view.update(emoji, entry, running: running, motion: running && enabled && !reduceMotion
                     && scenePhase != .background && (visibility?.isVisible ?? true))
     }
 
@@ -44,6 +46,7 @@ private enum BadgeMovement {
 
 final class NotoThreadBadgeSurface: NSView {
     private let ink = CALayer()
+    private var emoji = ""
     private var entry: NotoBadgeEntry?
     private var wantsMotion = false
     private var admitted = false
@@ -65,11 +68,16 @@ final class NotoThreadBadgeSurface: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
 
-    func update(_ entry: NotoBadgeEntry, running: Bool, motion: Bool) {
-        if self.entry != entry {
+    func update(_ emoji: String, _ entry: NotoBadgeEntry, running: Bool, motion: Bool) {
+        if self.entry != entry || self.emoji != emoji {
             stopPlayback()
             self.entry = entry
-            ink.contents = NotoBadgeCatalog.still(entry.still)
+            self.emoji = emoji
+            let still = NotoBadgeCatalog.still(entry.still)
+            ink.contents = still
+            if still == nil {
+                DevDiagnostics.emojiUsage(surface: "badge", branch: "still_failed", emoji: emoji, subgroup: entry.subgroup)
+            }
         }
         identifier = NSUserInterfaceItemIdentifier(running ? "NotoRunningBadge" : "NotoRestingBadge")
         wantsMotion = motion
@@ -119,9 +127,16 @@ final class NotoThreadBadgeSurface: NSView {
         guard visible else { stopPlayback(); return }
         admitted = true
         if let image = entry.animation {
+            let shownEmoji = emoji, subgroup = entry.subgroup
             load = Task { [weak self] in
-                guard let loop = await NotoBadgeLoops.shared.load(image), !Task.isCancelled,
-                      let self else { return }
+                guard let self else { return }
+                guard let loop = await NotoBadgeLoops.shared.load(image) else {
+                    if !Task.isCancelled {
+                        DevDiagnostics.emojiUsage(surface: "badge", branch: "official_failed", emoji: shownEmoji, subgroup: subgroup)
+                    }
+                    return
+                }
+                guard !Task.isCancelled else { return }
                 self.side = image.side ?? 22
                 self.placeInk()
                 let animation = CAKeyframeAnimation(keyPath: "contents")
@@ -131,6 +146,7 @@ final class NotoThreadBadgeSurface: NSView {
                 animation.duration = loop.duration
                 animation.repeatCount = .infinity
                 self.ink.add(animation, forKey: "noto.frames")
+                DevDiagnostics.emojiUsage(surface: "badge", branch: "official_playing", emoji: shownEmoji, subgroup: subgroup)
             }
         } else {
             let movement = BadgeMovement(subgroup: entry.subgroup)
@@ -143,6 +159,7 @@ final class NotoThreadBadgeSurface: NSView {
             motion.duration = 2.1
             motion.repeatCount = .infinity
             ink.add(motion, forKey: "noto.movement")
+            DevDiagnostics.emojiUsage(surface: "badge", branch: "micro_playing", emoji: emoji, subgroup: entry.subgroup)
         }
     }
 }

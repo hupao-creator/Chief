@@ -39,11 +39,16 @@ public struct ThreadCardProviderStatus: View {
                 } else if let emoji, !emoji.isEmpty {
                     Group {
                         if let entry = NotoBadgeCatalog.entries[emoji] {
-                            NotoThreadBadge(entry: entry, running: running)
+                            NotoThreadBadge(emoji: emoji, entry: entry, running: running)
                                 .frame(width: Self.diameter, height: Self.diameter)
                                 .frame(width: 22, height: 22)
                         } else { Text(emoji).font(.system(size: 21)) }
                     }.threadIdentityElement("emoji", detail: false, text: emoji)
+                    .task(id: emoji) {
+                        if NotoBadgeCatalog.entries[emoji] == nil {
+                            DevDiagnostics.emojiUsage(surface: "badge", branch: "unsupported", emoji: emoji, active: running)
+                        }
+                    }
                 }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)

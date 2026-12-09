@@ -70,7 +70,11 @@ A completed Agent task uses pale green
 instead and displays a green check. A running task plays its bundled Noto emoji in the badge. Without an
 official loop, its Unicode subgroup selects a small movement of the resting image.
 Stopping and Reduce Motion show the resting image. The glass and card edge
-stay steady. Accessible labels follow
+stay steady. Development builds record per-surface `emoji_usage` events for
+badges and for the left and top tag emoji; tag emoji always render still and
+only the separate activity ring moves, as described under
+[Native Overview decorations](../../Shared/PluginUI/README.md#native-overview-decorations).
+Accessible labels follow
 the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
 [badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)

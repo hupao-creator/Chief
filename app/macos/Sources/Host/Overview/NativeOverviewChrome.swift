@@ -1,3 +1,4 @@
+import ChiefCore
 import ChiefPluginUI
 import SwiftUI
 
@@ -229,7 +230,7 @@ public struct NativeOverviewChrome: View {
                 let select = { onTagChange(filter) }
                 Button(action: select) {
                     HStack(spacing: OverviewTagMetrics.chipContentSpacing) {
-                        OverviewTagPrefix(emoji: emoji)
+                        OverviewTagPrefix(emoji: emoji, hasActiveTasks: filter.hasActiveTasks)
                             .background {
                                 if filter.hasActiveTasks { OverviewTagActivityIndicator(diameter: 26 * OverviewTagMetrics.tagScale) }
                             }
@@ -327,12 +328,18 @@ struct OverviewTagTitle: View {
 
 struct OverviewTagPrefix: View {
     var emoji: String?
+    var hasActiveTasks = false
     var body: some View {
         Group {
             if let emoji, !emoji.isEmpty {
                 Text(emoji).font(.system(size: OverviewTagMetrics.folderIcon))
             } else {
                 NativeIcon(name: "Folder", size: OverviewTagMetrics.folderIcon).opacity(0.72)
+            }
+        }
+        .task(id: emoji) {
+            if let emoji, !emoji.isEmpty {
+                DevDiagnostics.emojiUsage(surface: "tag_top", branch: "displayed", emoji: emoji, active: hasActiveTasks)
             }
         }
         .fixedSize()

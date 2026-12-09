@@ -881,7 +881,24 @@ Transparency uses opaque fills for both the outer card and the emoji circle,
 blending the emoji tint into the ordinary circle and retaining the green
 completion fill. A missing emoji and the archive glyph keep a neutral badge.
 The isolated Overview benchmark can
-select the flat emoji backdrop at launch.
+select the flat emoji backdrop at launch. Development builds additionally
+record one `emoji_usage` OSLog event per actual emoji surface outcome
+(subsystem `com.mokusei.native.dev.diagnostics`, category `emoji`) so later
+tallies can rank which sequences are used often enough to deserve drawn
+artwork. Badge surfaces log `official_playing` only after the bundled loop
+decodes and its animation is attached, `official_failed` when an indexed loop
+cannot be decoded, `micro_playing` when the subgroup movement is attached,
+`still_failed` when the resting image cannot be decoded, and `unsupported`
+when an assigned emoji has no index entry. Tag surfaces log `displayed` when
+the tag emoji appears; the tag image itself never animates. Every event
+carries `emoji=` plus its scalar list as `points=` so presentation-selector
+variants stay distinct, and `subgroup=` / `active=` where they apply. Release
+builds emit nothing. Query with
+`log show --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND category == "emoji"' --style compact`
+and tally by the `surface`, `branch`, and `emoji` fields. A badge that is
+stopped, hidden, occluded, or under Reduce Motion plays nothing and logs no
+playback branch, so these counts measure admitted playback and display, not
+mere assignment in the data.
 Agent and Report cards share its upper-right placement and title clearance.
 Report metadata selects the displayed emoji’s glass tint. Agent terminal marks reflect their execution status.
 The badge is status content with an accessible label and tooltip. When the Host
