@@ -141,7 +141,7 @@ private struct CollectionMemberCard: View {
             showsArchiveAction: true, allowsActions: allowsActions, memberSource: source)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(NativeCollectionPanelAnchor(source))
-            .overviewCardSurface()
+            .overviewCardSurface(readingEdge: member.entry.view.hasCover ? .bottom : .top)
             .onAppear { visible = true }
             .onDisappear { visible = false }
             .onHover { inside in if inside && visible && !exiting && collectionPanel?.readingMember == nil { replay() } }

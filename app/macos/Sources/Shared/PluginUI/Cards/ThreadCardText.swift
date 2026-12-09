@@ -13,10 +13,10 @@ extension EnvironmentValues {
 
 /// Text colors for Agent and Super cards on the dark Overview glass.
 public enum DarkOverviewCardInk {
-    public static let title = NativePalette.color(0xcfc9bd).swiftUI
-    public static let metadata = NativePalette.color(0x9c9c9c).swiftUI
-    static let body = NativePalette.color(0xa4a59e).swiftUI
-    static let model = NativePalette.color(0xa4a4a4).swiftUI
+    public static let title = NativePalette.color(0xffffff).swiftUI
+    public static let metadata = NativePalette.color(0xeee8ed).swiftUI
+    static let body = NativePalette.color(0xfaf6f8).swiftUI
+    static let model = NativePalette.color(0xf4eff3).swiftUI
 }
 
 enum AgentCardInk {

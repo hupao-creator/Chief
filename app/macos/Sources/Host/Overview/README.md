@@ -42,8 +42,11 @@ distinguishes model work from GUI and GPU work.
 
 Agent and Super Threads in the workspace and Demo share one untinted Regular Liquid Glass
 backdrop per card with 22pt corners. It spans Agent extension cells and both
-the cover and metadata of a Super Thread. Neither Light nor Dark appearance adds
-a card tint or a color fill over the native glass.
+the cover and metadata of a Super Thread. With transparency enabled, Dark
+appearance shades the glass behind the content with one full-height black
+gradient. Opacity falls from 27% at the reading edge to 12% at the opposite
+edge. Agent and coverless report cards read from the top. Covered reports and
+the stationary carousel read from the bottom. Light appearance uses bare glass.
 The surface has no separate outline.
 Already mounted Agent and Super Thread cards, their badges, covers and extension
 content follow an interface-theme change without a layout revision, reopening a

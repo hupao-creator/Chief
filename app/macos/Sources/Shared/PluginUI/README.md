@@ -25,7 +25,7 @@ its own exact-execution heading and mounted-turn author preference. Pending
 history content retains its normal loading state without borrowing another
 execution's author. See the [reading contract](../../../../../design/reading.md).
 
-`overviewCardSurface` supplies untinted native Regular glass for Agent and Super Thread bodies in both appearances, with an opaque palette fill under Reduce Transparency.
+`overviewCardSurface` supplies untinted native Regular glass for Agent and Super Thread bodies in both appearances, with a full-height reading shade in Dark appearance and an opaque palette fill under Reduce Transparency.
 `nativeRegularCardGlass` supplies native regular glass with an opaque palette fill under Reduce Transparency.
 The [Agent card material demo](../../../../../demos/agent-card-glass/README.md) varies the
 whole-card glass, tint and corner radius on the production Harness renderer. Super Thread
@@ -842,9 +842,9 @@ current title remains in help and the accessibility label. One line stays
 reserved under vertical compression, with no second-line title space. A generated
 title replacing a prompt cannot change the title seat's height. Card footprints
 and independent state/model/runtime rows retain their existing contracts.
-In Dark appearance, Agent and Super cards share a warm-gray title and body
-ink. Model names use neutral gray. Effort, reference counts, time, tokens and
-steer text use the quieter neutral gray. Git uses title ink for the changed-file
+In Dark appearance, Agent and Super cards use white titles (#FFFFFF), near-white
+excerpts (#FAF6F8) and model names (#F4EFF3). Effort, reference counts, time,
+tokens and steer text use a quieter near-white (#EEE8ED). Git uses title ink for the changed-file
 count, body ink for filenames, blue-gray for HEAD, directories, the unit and
 zero deltas, and green/red for additions/deletions. In Light appearance, the
 Agent model and activity use opaque body ink, metadata uses secondary ink, and
