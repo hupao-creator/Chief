@@ -64,6 +64,9 @@ with the same option identities, disabled states and discrete-change bindings
 as Settings. The shared readiness registry
 combines resource acquisition and incomplete local input; IME, failed saves,
 unavailable Harnesses and invalid fields prevent advancing.
+The Chief, Tag and Super Thread OpenCode forms use the same role-specific model
+list as Settings. Previously saved excluded choices remain visible as disabled
+values until the user selects another model; opening a step does not rewrite them.
 
 Inherited Tag and Super Thread configuration displays the actual saved Moku profile
 through the same read-only native Harness fields as Settings, including catalog

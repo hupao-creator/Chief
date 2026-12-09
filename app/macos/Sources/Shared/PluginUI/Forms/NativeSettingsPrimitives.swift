@@ -34,6 +34,8 @@ public extension EnvironmentValues {
     @Entry var nativeSettingsOpenCodeVariantLabel: String? = nil
     /// Background roles use the Harness's automatic approval contract.
     @Entry var nativeSettingsAutomaticPermissions = false
+    /// Chief, Tag and Super Thread exclude OpenCode's free catalog models from selection.
+    @Entry var nativeSettingsExcludeOpenCodeFreeModels = false
     /// Locks configuration values while allowing disclosures and resource retries.
     var nativeSettingsReadOnly: Bool {
         get { self[NativeSettingsReadOnlyKey.self] }

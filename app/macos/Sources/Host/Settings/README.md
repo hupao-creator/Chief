@@ -30,6 +30,13 @@ onboarding. Super Thread also offers Agent off. Settings exposes explanations
 through native tooltips and accessibility hints, and onboarding shows the
 selected explanation below the choices. An independent choice starts from the
 current Chief configuration when the role has no retained independent profile.
+The Chief, Tag and Super Thread OpenCode execution forms omit catalog models
+whose provider ID is exactly `opencode` and whose model ID or name contains
+`free` case-insensitively. Other providers, including `opencode-go`, and ordinary
+Agent Thread settings retain their catalog choices. A retained excluded value
+stays in the draft and appears as a disabled **Unavailable for this role** choice;
+the form does not replace it on mount, catalog refresh or inheritance. This is
+an option-list rule, not a Runtime dispatch or persistence rule.
 Settings stages edits until panel close. Onboarding saves at its step boundary.
 A paused Super Thread retains its settings, reports and pending work, and can
 continue through onboarding without an available execution profile.

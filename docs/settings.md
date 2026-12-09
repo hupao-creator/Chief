@@ -22,6 +22,8 @@ On the **Chief Agent** tab, choose the coordinating agent in the top row and at 
 
 You can change a ready agent’s settings while Chief checks the others. Close Settings, then reopen **Chief Agent** to see the saved model and reasoning choice or variant. If an agent check fails, click **Retry** to check again.
 
+When OpenCode coordinates Chief, its **Chief Model** list omits models from the `opencode` provider whose model ID or name contains “free”, regardless of letter case. If you previously saved one, Chief shows it as **Unavailable for this role** and keeps your saved choice until you select another model. OpenCode models from other providers remain listed.
+
 If Chief says no agents are available, install and sign in to a supported agent on your Mac, then return to the **Chief Agent** tab and click **Retry**. [Supported agents](getting-started.md#connect-an-agent)
 
 Antigravity takes ordinary tasks. To enable it, select its multicolor A in the bottom row and look for a dashed line from Chief. Antigravity uses the account you already use in `agy`. Its installation and model checks can wait for an active Antigravity run to finish. If you need to sign in, open `agy` in Terminal. Close Settings to save, then ask Chief to assign Antigravity a task in your chosen project folder. Open the folder in Overview and click the task card to read the reply.
@@ -66,7 +68,7 @@ The next batch of work for each folder uses the agent you saved. Tag Agent sees 
 
 Both roles use automatic approval where their agent supports it. Pi Agent uses its native permission behavior. If Pi no longer offers the provider or model you saved, choose an available provider, model and thinking level, then close Settings to save your replacement.
 
-Choose **OpenCode** to see its providers, models and variants. If **Loading Agent configuration…** appears, wait for the options to open, then make your selections. If your saved model is marked **Unavailable in catalog**, check the provider in OpenCode or choose another listed model.
+Choose **OpenCode** to see its providers, models and variants. If **Loading Agent configuration…** appears, wait for the options to open, then make your selections. The separate Tag Agent and Super Thread Agent model lists omit models from the `opencode` provider whose ID or name contains “free”, regardless of letter case. **Use Chief** shows the saved Chief choice without changing it. If a saved model is marked **Unavailable for this role**, choose another listed model to replace it; Chief does not replace it automatically. If it is marked **Unavailable in catalog**, check the provider in OpenCode or choose another listed model.
 
 When **Default configuration** is the only available variant for the model you choose, Chief selects it automatically.
 

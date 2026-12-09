@@ -78,6 +78,10 @@ public struct NativeHarnessSettingsConfiguration: Hashable, Sendable {
         guard case .global(let application, let owner) = scope else { return false }
         return application != nil || owner != nil
     }
+    var excludesOpenCodeFreeModels: Bool {
+        guard harnessID == "opencode", case .global(let application, let owner) = scope else { return false }
+        return owner == .moku || application == "tag.settings" || application == "report.settings"
+    }
     func request(refresh: Bool, readPublished: Bool = false) -> JSONValue {
         var object: [JSONText: JSONValue]
         switch scope {
@@ -457,6 +461,7 @@ public struct NativeHarnessSettingsView: View {
             settingsFormPage: settingsFormPage, refreshPublished: refreshPublished, value: value, change: { if !readOnly { value = $0 } }) }) {
         // Keep resource retry outside the disabled configuration controls.
         case .success(let content): content.environment(\.nativeSettingsReadOnly, readOnly)
+                .environment(\.nativeSettingsExcludeOpenCodeFreeModels, configuration.excludesOpenCodeFreeModels)
         case .failure(let error): NativeHarnessStatusView(message: "此 Harness 的设置暂时不可用。", english: "This Harness settings view is unavailable.", detail: error.localizedDescription)
                 .nativeSettingsEditorReady(false)
         }
