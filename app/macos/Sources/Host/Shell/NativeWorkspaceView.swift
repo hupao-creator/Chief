@@ -1320,7 +1320,10 @@ public struct NativeWorkspaceView: View {
                     .nativeCollectionPanelHost(enabled: presentation.readingCollectionMember || (!presentation.scene.settingsOpen
                         && !presentation.onboarding.blocksWorkspace),
                         presentation: presentation.collectionPanel)
-                    .environment(\.isApplicationCardUnread, model.preferences.threadReadHistory.isUnread)
+                    .environment(\.isApplicationCardUnread, NativeApplicationCardUnread(
+                        source: ObjectIdentifier(model.preferences.threadReadHistory),
+                        revision: model.preferences.threadReadHistory.revision,
+                        lookup: model.preferences.threadReadHistory.isUnread))
             } front: {
                 readingFront.id(routeID)
                     .environment(\.nativeExecutionDockRoute, routeID)

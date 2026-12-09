@@ -322,7 +322,7 @@ struct NativeSidecardWorkspaceLayout: View {
                 .environment(\.threadRetainedMainExecution, snapshot.cards.lazy.compactMap(\.view.retainedMainExecutionID).first)
                 .environment(\.threadContinuationRequestID, snapshot.continuationRequestID)
                 .environment(\.nativeReadingContentHandoff, contentHandoff)
-                .environment(\.nativeReadingContentReady, contentHandoff?.ready)
+                .environment(\.nativeReadingContentReady, contentHandoff)
                 .disabled(snapshot.executionDisabled)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

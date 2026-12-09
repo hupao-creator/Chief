@@ -4,18 +4,25 @@ import SwiftUI
 
 /// A mounted destination acknowledges content (including readable errors), so
 /// a retained source can cover loading without guessing from elapsed time.
-public struct NativeReadingContentHandoff {
+public struct NativeReadingContentHandoff: Equatable {
     public let id: UUID
     public let executionID: JSONText
     public let ready: @MainActor () -> Void
     public init(id: UUID, executionID: JSONText, ready: @escaping @MainActor () -> Void) {
         self.id = id; self.executionID = executionID; self.ready = ready
     }
+    /// One visit owns one destination. The callback deliberately stays outside
+    /// equality so mounting the same handoff cannot invalidate its dependents.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.executionID == rhs.executionID
+    }
 }
 
 extension EnvironmentValues {
     @Entry public var nativeReadingContentHandoff: NativeReadingContentHandoff?
-    @Entry public var nativeReadingContentReady: (@MainActor () -> Void)?
+    /// The same visit value forwarded through the destination row; a row outside
+    /// the handoff receives nil instead of an unrelated closure.
+    @Entry public var nativeReadingContentReady: NativeReadingContentHandoff?
     @Entry public var nativeReadingContentPreparation: NativeReadingContentPreparation?
 }
 
@@ -96,7 +103,7 @@ private struct NativeReadingExecutionReady: ViewModifier {
             .onChange(of: Visit(id: handoff?.id, settled: settled), initial: true) { _, _ in
                 guard handoff?.executionID == executionID, let preparation else { return }
                 preparation.require(requirement, ready: settled)
-                if settled, let ready { preparation.admit(ready) }
+                if settled, let ready { preparation.admit(ready.ready) }
             }
             .onDisappear { preparation?.remove(requirement) }
     }
@@ -114,8 +121,8 @@ private struct NativeReadingContentReady: ViewModifier {
                 guard let ready else { return }
                 await Task.yield()
                 guard !Task.isCancelled else { return }
-                if let preparation { preparation.admit(ready) }
-                else { ready() }
+                if let preparation { preparation.admit(ready.ready) }
+                else { ready.ready() }
             }
     }
 }
