@@ -63,56 +63,74 @@ private struct ReflectionMask: View {
 
     var body: some View {
         let clearance = ThreadCardProviderStatus.cornerClearance
-        ZStack(alignment: .topLeading) {
-            // This strip ends above the title and before the glass badge seat.
-            Perforations(surface: .header).fill(.white.opacity(0.40))
-                .frame(height: 12)
-                .padding(.top, 3)
-                .padding(.leading, inset)
-                .padding(.trailing, inset + clearance)
-
-            Text(verbatim: title)
-                .font(NativeTypography.inter(size: 15, weight: 620))
-                .lineSpacing(0)
-                .lineLimit(1, reservesSpace: true).truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(.white)
-                .frame(width: size.width - 2 * inset - clearance, alignment: .leading)
-                .padding(inset)
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        Text(verbatim: title)
+            .font(NativeTypography.inter(size: 15, weight: 620))
+            .lineSpacing(0)
+            .lineLimit(1, reservesSpace: true).truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(.white)
+            .frame(width: size.width - 2 * inset - clearance, alignment: .leading)
+            .padding(inset)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 }
 
-private struct BadgeReflectionMask: View {
+private struct BadgeBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+private struct PerforationMask: View {
     var body: some View {
         Color.clear.threadCardBadge {
             let diameter = ThreadCardProviderStatus.diameter
-            Perforations(surface: .badge).fill(.white)
+            Circle().strokeBorder(.white.opacity(0.36), lineWidth: 0.8)
                 .frame(width: diameter, height: diameter)
-                .overlay { Circle().strokeBorder(.white.opacity(0.36), lineWidth: 0.8) }
+                .anchorPreference(key: BadgeBounds.self, value: .bounds) { $0 }
+        }
+        .overlayPreferenceValue(BadgeBounds.self) { anchor in
+            GeometryReader { geometry in
+                if let anchor {
+                    Perforations(badge: geometry[anchor]).fill(.white)
+                }
+            }
         }
     }
 }
 
 private struct Perforations: Shape {
-    enum Surface { case header, badge }
-    let surface: Surface
+    let badge: CGRect
 
     func path(in rect: CGRect) -> Path {
-        let radius = rect.width / 2
-        let pitch: CGFloat = surface == .badge ? (radius - 1) / 4 : 4.5
+        let radius = badge.width / 2
+        let pitch = (radius - 1) / 4
         let diameter: CGFloat = 2.4
-        let columns = Int(floor(rect.width / (2 * pitch)))
-        let rows = Int(floor(rect.height / (2 * pitch)))
         var dots = Path()
-        for row in -rows...rows {
-            for column in -columns...columns {
-                let dx = CGFloat(column) * pitch, dy = CGFloat(row) * pitch
-                // The badge reserves its centre for the stationary emoji.
-                if surface == .badge && !(radius * 0.66...radius - 1).contains(hypot(dx, dy)) { continue }
-                dots.addEllipse(in: CGRect(x: rect.midX + dx - diameter / 2, y: rect.midY + dy - diameter / 2,
-                                           width: diameter, height: diameter))
+        func dot(column: Int, row: Int) {
+            let x = badge.midX + CGFloat(column) * pitch
+            let y = badge.midY + CGFloat(row) * pitch
+            dots.addEllipse(in: CGRect(x: x - diameter / 2, y: y - diameter / 2,
+                                       width: diameter, height: diameter))
+        }
+
+        // The lowest header row meets the topmost badge dot on this same grid.
+        let leadingInset: CGFloat = 18
+        let columnsToLeft = Int(floor((badge.midX - rect.minX - leadingInset - diameter / 2) / pitch))
+        if columnsToLeft > 0 {
+            for row in -6 ... -4 {
+                for column in -columnsToLeft ... (row == -4 ? -1 : 0) {
+                    dot(column: column, row: row)
+                }
+            }
+        }
+        for row in -4...4 {
+            for column in -4...4 {
+                let distance = hypot(CGFloat(column) * pitch, CGFloat(row) * pitch)
+                if (radius * 0.66...radius - 1).contains(distance) {
+                    dot(column: column, row: row)
+                }
             }
         }
         return dots
@@ -129,35 +147,35 @@ private struct ReflectionLayer: NSViewRepresentable {
     func makeNSView(context: Context) -> ReflectionSurface {
         let edge = ImageRenderer(content: EdgeReflectionMask(size: size))
         let content = ImageRenderer(content: ReflectionMask(title: title, size: size))
-        let badge = ImageRenderer(content: BadgeReflectionMask().frame(width: size.width, height: size.height))
+        let perforations = ImageRenderer(content: PerforationMask().frame(width: size.width, height: size.height))
         edge.scale = scale
         content.scale = scale
-        badge.scale = scale
-        return ReflectionSurface(size: size, edgeMask: edge.cgImage, contentMask: content.cgImage, badgeMask: badge.cgImage)
+        perforations.scale = scale
+        return ReflectionSurface(size: size, edgeMask: edge.cgImage, contentMask: content.cgImage, perforationMask: perforations.cgImage)
     }
 
     func updateNSView(_ view: ReflectionSurface, context: Context) {
         let environment = context.environment
         let tint = environment.threadCardProviderColor
-        let badgeTint = tint.mix(with: dark ? .white : .black, by: dark ? 0.72 : 0.50)
+        let perforationTint = tint.mix(with: dark ? .white : .black, by: dark ? 0.72 : 0.50)
         view.update(dark: dark, edgeTint: tint.resolve(in: environment).cgColor,
-                    badgeTint: badgeTint.resolve(in: environment).cgColor, origin: origin)
+                    perforationTint: perforationTint.resolve(in: environment).cgColor, origin: origin)
     }
 }
 
 private final class ReflectionSurface: NSView {
     private let edge = CAGradientLayer()
     private let response = CAGradientLayer()
-    private let badge = CAGradientLayer()
+    private let perforations = CAGradientLayer()
     private let size: CGSize
     private var origin: CFTimeInterval?
     override var isFlipped: Bool { true }
 
-    init(size: CGSize, edgeMask: CGImage?, contentMask: CGImage?, badgeMask: CGImage?) {
+    init(size: CGSize, edgeMask: CGImage?, contentMask: CGImage?, perforationMask: CGImage?) {
         self.size = size
         super.init(frame: CGRect(origin: .zero, size: size))
         wantsLayer = true
-        for (image, strip) in [(edgeMask, edge), (contentMask, response), (badgeMask, badge)] {
+        for (image, strip) in [(edgeMask, edge), (contentMask, response), (perforationMask, perforations)] {
             let plane = CALayer()
             plane.frame = bounds
             let mask = CALayer()
@@ -167,9 +185,8 @@ private final class ReflectionSurface: NSView {
             plane.addSublayer(strip)
             layer?.addSublayer(plane)
         }
-        // The badge sees a tighter pool of light from the same spot on the
-        // rim. Its near side catches the light as the spot rounds the corner.
-        for (light, reach) in [(edge, 176.0), (badge, 124.0)] {
+        // One pool of light follows the rim across both perforated surfaces.
+        for (light, reach) in [(edge, 176.0), (perforations, 124.0)] {
             light.type = .radial
             light.bounds.size = CGSize(width: reach, height: reach)
             light.opacity = 0
@@ -177,7 +194,7 @@ private final class ReflectionSurface: NSView {
             light.endPoint = CGPoint(x: 1, y: 1)
         }
         edge.locations = [0, 0.14, 0.34, 0.54, 0.72, 1]
-        badge.locations = [0, 0.28, 0.50, 0.70, 0.88, 1]
+        perforations.locations = [0, 0.28, 0.50, 0.70, 0.88, 1]
         response.bounds.size = CGSize(width: 112, height: size.height)
         response.startPoint = CGPoint(x: 0, y: 0.5)
         response.endPoint = CGPoint(x: 1, y: 0.5)
@@ -186,7 +203,7 @@ private final class ReflectionSurface: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(dark: Bool, edgeTint: CGColor, badgeTint: CGColor, origin: CFTimeInterval) {
+    func update(dark: Bool, edgeTint: CGColor, perforationTint: CGColor, origin: CFTimeInterval) {
         // A narrow glint and its steel-blue shoulder share one hue. The
         // shoulder gives white lettering visible relief as the glint passes.
         let steel = dark ? NSColor(srgbRed: 0.51, green: 0.62, blue: 0.70, alpha: 1)
@@ -200,15 +217,14 @@ private final class ReflectionSurface: NSView {
                        (glint, 1), (glint, 0.60), (glint, 0)]
             .map { $0.0.withAlphaComponent($0.1).cgColor }
         edge.colors = [1.0, 0.96, 0.68, 0.24, 0.035, 0].map { edgeTint.copy(alpha: edgeTint.alpha * $0) ?? edgeTint }
-        badge.colors = [1.0, 1, 0.88, 0.52, 0.10, 0].map { badgeTint.copy(alpha: badgeTint.alpha * $0) ?? badgeTint }
+        perforations.colors = [1.0, 1, 0.88, 0.52, 0.10, 0].map { perforationTint.copy(alpha: perforationTint.alpha * $0) ?? perforationTint }
         response.colors = colors
 
         guard self.origin != origin else { return }
         self.origin = origin
         let start: CGFloat = -60
         let end = size.width + 164
-        // The title and header field read across the card while the rim
-        // carries the light source past the top and right of the badge.
+        // The title reads across the card while the rim light rounds the badge.
         let r = NativeGeometry.overviewCardRadius
         let path = CGMutablePath()
         let entry = CGPoint(x: start, y: r * 0.7)
@@ -219,7 +235,7 @@ private final class ReflectionSurface: NSView {
         path.addQuadCurve(to: CGPoint(x: size.width - 1, y: r), control: CGPoint(x: size.width - 1, y: 1))
         path.addLine(to: CGPoint(x: size.width - 1, y: end - size.width + r / 2))
         edge.position = entry
-        badge.position = entry
+        perforations.position = entry
         let alongRim = CAKeyframeAnimation(keyPath: "position")
         alongRim.path = path
         alongRim.calculationMode = .paced
@@ -232,7 +248,7 @@ private final class ReflectionSurface: NSView {
 
         // Ease the common clock around the paced path so the rim does not
         // pause at either tangent. Both model positions are clear during rest.
-        for (strip, motion) in [(edge, alongRim as CAAnimation), (badge, alongRim), (response, acrossContent)] {
+        for (strip, motion) in [(edge, alongRim as CAAnimation), (perforations, alongRim), (response, acrossContent)] {
             motion.duration = SweepTiming.travel
             let pass = CAAnimationGroup()
             pass.animations = [motion]
