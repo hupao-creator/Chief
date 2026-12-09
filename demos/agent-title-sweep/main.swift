@@ -31,7 +31,7 @@ private struct Demo: View {
         VStack(alignment: .leading, spacing: 28) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Agent Thread 标题扫光").font(.system(size: 21, weight: .semibold))
+                    Text("Agent Thread 卡片扫光").font(.system(size: 21, weight: .semibold))
                     Text("扫光 \(SweepTiming.travel, specifier: "%.1f") 秒　·　停驻 \(SweepTiming.rest, specifier: "%.1f") 秒")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                 }
@@ -43,7 +43,7 @@ private struct Demo: View {
                 sample("常规标题", title: "整理 Agent Thread 发布说明",
                        excerpt: "整理交互入口和动效细节，准备发布说明。")
                 sample("长标题 · 单行截断", title: "整理 Agent Thread 的发布说明，并核对所有状态与跨窗口导航行为",
-                       excerpt: "核对长标题在卡片右上角徽章前截断时的字形与扫光。")
+                       excerpt: "核对长标题在卡片右上角徽章前的省略效果。")
             }
         }
         .padding(32)
@@ -76,7 +76,7 @@ private struct Demo: View {
                         .allowsHitTesting(false)
                     ZStack {
                         if state.running {
-                            TitleReflection(title: title, size: size, origin: state.origin)
+                            CardReflection(size: size, origin: state.origin)
                                 .transition(.opacity)
                         }
                     }
@@ -105,7 +105,7 @@ private struct Demo: View {
             window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable],
                               backing: .buffered, defer: false)
         }
-        window.title = "Chief · Agent Thread 标题扫光"
+        window.title = "Chief · Agent Thread 卡片扫光"
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
         let host = NSHostingView(rootView: Demo(state: state) { [weak window] dark in
@@ -155,7 +155,7 @@ private struct Demo: View {
         let menu = NSMenu()
         let item = NSMenuItem()
         item.submenu = NSMenu()
-        item.submenu?.addItem(withTitle: "退出标题扫光预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.submenu?.addItem(withTitle: "退出卡片扫光预览", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(item)
         app.mainMenu = menu
         let delegate = Delegate()

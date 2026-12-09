@@ -9,24 +9,21 @@ enum SweepTiming {
     static let cycle = travel + rest
 }
 
-/// The finished card supplies the readable ink and the badge. Only the light
-/// reflected by their surfaces is painted into this display-only overlay.
-struct TitleReflection: View {
-    let title: String
+/// Display-only light on the card rim, header perforations and badge.
+struct CardReflection: View {
     let size: CGSize
     let origin: CFTimeInterval
     @Environment(\.displayScale) private var scale
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ReflectionLayer(title: title, size: size, scale: scale, origin: origin, dark: scheme == .dark)
-            .id(MaskID(title: title, size: size, scale: scale))
+        ReflectionLayer(size: size, scale: scale, origin: origin, dark: scheme == .dark)
+            .id(MaskID(size: size, scale: scale))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
     private struct MaskID: Hashable {
-        let title: String
         let size: CGSize
         let scale: CGFloat
     }
@@ -53,25 +50,6 @@ private struct EdgeReflectionMask: View {
             }
         }
         .frame(width: size.width, height: size.height)
-    }
-}
-
-private struct ReflectionMask: View {
-    let title: String
-    let size: CGSize
-    private let inset: CGFloat = 18
-
-    var body: some View {
-        let clearance = ThreadCardProviderStatus.cornerClearance
-        Text(verbatim: title)
-            .font(NativeTypography.inter(size: 15, weight: 620))
-            .lineSpacing(0)
-            .lineLimit(1, reservesSpace: true).truncationMode(.tail)
-            .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(.white)
-            .frame(width: size.width - 2 * inset - clearance, alignment: .leading)
-            .padding(inset)
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 }
 
@@ -136,11 +114,17 @@ private struct Perforations: View {
         let sideInset = min(x, width - x)
         let dx = corner - sideInset, dy = corner - y
         let inset = corner - hypot(max(0, dx), max(0, dy)) - min(0, max(dx, dy))
-        let across = smoothstep(1.2, 3.5, inset) * (1 - smoothstep(10, 16, inset))
         let alongTurn = corner * atan2(max(0, dx), max(0, dy)) + max(0, y - corner)
         let fullTurn = corner * .pi / 2
-        let fade = x < width / 2
-            ? smoothstep(0, fullTurn, alongTurn)
+        let side = smoothstep(0, fullTurn, alongTurn)
+        let left = x < width / 2
+        // Keep two rows along the top. On the left arc let the outer grid
+        // column catch light a little closer to the card edge.
+        let outerShift: CGFloat = left ? side : 0
+        let across = smoothstep(1.2 - outerShift, 3.5 - outerShift, inset)
+            * (1 - smoothstep(7 + 3 * side, 11 + 5 * side, inset))
+        let fade = left
+            ? smoothstep(fullTurn * 0.22, fullTurn * 1.18, alongTurn)
             : smoothstep(fullTurn * 0.65, fullTurn + rightReach - corner, alongTurn)
         return across * (1 - fade)
     }
@@ -152,7 +136,6 @@ private struct Perforations: View {
 }
 
 private struct ReflectionLayer: NSViewRepresentable {
-    let title: String
     let size: CGSize
     let scale: CGFloat
     let origin: CFTimeInterval
@@ -160,36 +143,33 @@ private struct ReflectionLayer: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ReflectionSurface {
         let edge = ImageRenderer(content: EdgeReflectionMask(size: size))
-        let content = ImageRenderer(content: ReflectionMask(title: title, size: size))
         let perforations = ImageRenderer(content: PerforationMask().frame(width: size.width, height: size.height))
         edge.scale = scale
-        content.scale = scale
         perforations.scale = scale
-        return ReflectionSurface(size: size, edgeMask: edge.cgImage, contentMask: content.cgImage, perforationMask: perforations.cgImage)
+        return ReflectionSurface(size: size, edgeMask: edge.cgImage, perforationMask: perforations.cgImage)
     }
 
     func updateNSView(_ view: ReflectionSurface, context: Context) {
         let environment = context.environment
         let tint = environment.threadCardProviderColor
         let perforationTint = tint.mix(with: dark ? .white : .black, by: dark ? 0.72 : 0.50)
-        view.update(dark: dark, edgeTint: tint.resolve(in: environment).cgColor,
+        view.update(edgeTint: tint.resolve(in: environment).cgColor,
                     perforationTint: perforationTint.resolve(in: environment).cgColor, origin: origin)
     }
 }
 
 private final class ReflectionSurface: NSView {
     private let edge = CAGradientLayer()
-    private let response = CAGradientLayer()
     private let perforations = CAGradientLayer()
     private let size: CGSize
     private var origin: CFTimeInterval?
     override var isFlipped: Bool { true }
 
-    init(size: CGSize, edgeMask: CGImage?, contentMask: CGImage?, perforationMask: CGImage?) {
+    init(size: CGSize, edgeMask: CGImage?, perforationMask: CGImage?) {
         self.size = size
         super.init(frame: CGRect(origin: .zero, size: size))
         wantsLayer = true
-        for (image, strip) in [(edgeMask, edge), (contentMask, response), (perforationMask, perforations)] {
+        for (image, strip) in [(edgeMask, edge), (perforationMask, perforations)] {
             let plane = CALayer()
             plane.frame = bounds
             let mask = CALayer()
@@ -209,36 +189,19 @@ private final class ReflectionSurface: NSView {
         }
         edge.locations = [0, 0.14, 0.34, 0.54, 0.72, 1]
         perforations.locations = [0, 0.28, 0.50, 0.70, 0.88, 1]
-        response.bounds.size = CGSize(width: 112, height: size.height)
-        response.startPoint = CGPoint(x: 0, y: 0.5)
-        response.endPoint = CGPoint(x: 1, y: 0.5)
-        response.locations = [0, 0.22, 0.46, 0.62, 0.74, 0.82, 1]
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func update(dark: Bool, edgeTint: CGColor, perforationTint: CGColor, origin: CFTimeInterval) {
-        // A narrow glint and its steel-blue shoulder share one hue. The
-        // shoulder gives white lettering visible relief as the glint passes.
-        let steel = dark ? NSColor(srgbRed: 0.51, green: 0.62, blue: 0.70, alpha: 1)
-                         : NSColor(srgbRed: 0.35, green: 0.45, blue: 0.52, alpha: 1)
-        let glint = dark ? NSColor(srgbRed: 0.84, green: 0.91, blue: 0.96, alpha: 1)
-                         : NSColor(srgbRed: 0.22, green: 0.33, blue: 0.40, alpha: 1)
+    func update(edgeTint: CGColor, perforationTint: CGColor, origin: CFTimeInterval) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        let colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
-                       (glint, 1), (glint, 0.60), (glint, 0)]
-            .map { $0.0.withAlphaComponent($0.1).cgColor }
         edge.colors = [1.0, 0.96, 0.68, 0.24, 0.035, 0].map { edgeTint.copy(alpha: edgeTint.alpha * $0) ?? edgeTint }
         perforations.colors = [1.0, 1, 0.88, 0.52, 0.10, 0].map { perforationTint.copy(alpha: perforationTint.alpha * $0) ?? perforationTint }
-        response.colors = colors
 
         guard self.origin != origin else { return }
         self.origin = origin
-        let start: CGFloat = -60
-        let end = size.width + 164
-        // The title reads across the card while the rim light rounds the badge.
         let r = NativeGeometry.overviewCardRadius
         let path = CGMutablePath()
         // Approach along the left tangent so the glint is already turning
@@ -251,43 +214,34 @@ private final class ReflectionSurface: NSView {
         path.addLine(to: CGPoint(x: size.width - r, y: inset))
         path.addArc(center: CGPoint(x: size.width - r, y: r), radius: r - inset,
                     startAngle: -.pi / 2, endAngle: 0, clockwise: false)
-        path.addLine(to: CGPoint(x: size.width - inset, y: end - size.width + r / 2))
+        path.addLine(to: CGPoint(x: size.width - inset, y: 164 + r / 2))
         edge.position = entry
         perforations.position = entry
         let alongRim = CAKeyframeAnimation(keyPath: "position")
         alongRim.path = path
         alongRim.calculationMode = .paced
 
-        let lead: CGFloat = 32
-        response.position = CGPoint(x: start - lead, y: size.height / 2)
-        let acrossContent = CABasicAnimation(keyPath: "position.x")
-        acrossContent.fromValue = start - lead
-        acrossContent.toValue = end - lead
+        alongRim.duration = SweepTiming.travel
+        let pass = CAAnimationGroup()
+        pass.animations = [alongRim]
+        pass.duration = SweepTiming.travel
+        pass.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.08, 0.75, 0.97)
 
-        // Ease the common clock around the paced path so the rim does not
-        // pause at either tangent. Both model positions are clear during rest.
-        for (strip, motion) in [(edge, alongRim as CAAnimation), (perforations, alongRim), (response, acrossContent)] {
-            motion.duration = SweepTiming.travel
-            let pass = CAAnimationGroup()
-            pass.animations = [motion]
-            pass.duration = SweepTiming.travel
-            pass.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.08, 0.75, 0.97)
-            let cycle = CAAnimationGroup()
-            cycle.animations = [pass]
-            if strip !== response {
-                // Fade in wall-clock time, independently of the eased contour travel.
-                let fade = CAKeyframeAnimation(keyPath: "opacity")
-                fade.values = [0, 1, 1, 0]
-                fade.keyTimes = [0, 0.32, 0.48, 1]
-                let ease = CAMediaTimingFunction(name: .easeInEaseOut)
-                fade.timingFunctions = [ease, CAMediaTimingFunction(name: .linear), ease]
-                fade.duration = SweepTiming.travel
-                cycle.animations = [pass, fade]
-            }
-            cycle.duration = SweepTiming.cycle
-            cycle.repeatCount = .infinity
-            cycle.beginTime = strip.convertTime(origin, from: nil)
-            strip.add(cycle, forKey: "reflection.travel")
+        // Fade in wall-clock time, independently of the eased contour travel.
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.32, 0.48, 1]
+        let ease = CAMediaTimingFunction(name: .easeInEaseOut)
+        fade.timingFunctions = [ease, CAMediaTimingFunction(name: .linear), ease]
+        fade.duration = SweepTiming.travel
+
+        let cycle = CAAnimationGroup()
+        cycle.animations = [pass, fade]
+        cycle.duration = SweepTiming.cycle
+        cycle.repeatCount = .infinity
+        for light in [edge, perforations] {
+            cycle.beginTime = light.convertTime(origin, from: nil)
+            light.add(cycle, forKey: "reflection.travel")
         }
     }
 }
