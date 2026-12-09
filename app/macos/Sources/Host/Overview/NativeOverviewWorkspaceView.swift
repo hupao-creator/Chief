@@ -239,6 +239,10 @@ private struct NativeOverviewWorkspaceCard: View {
                 let thread = snapshot.input.thread
                 snapshot.card(respond: { try await respond($0, thread: thread) }, openThread: { open(thread.id) })
                     .overviewAgentCardSurface()
+                    .environment(\.threadCardRole, snapshot.matchedTaskRole(in: model.workspace.catalog.taskRoles))
+                    .onPreferenceChange(ThreadCardBadgePreference.self) { badge in
+                        model.canvasState.mountedAgentBadges[thread.id] = badge
+                    }
                     .environment(\.threadCardUnread, thread.bookmarkVersion.map {
                         model.workspace.preferences.threadReadHistory.isUnread(.init(threadID: thread.id, typeID: "agent"), version: $0)
                     } ?? false)
@@ -270,6 +274,7 @@ private struct NativeOverviewWorkspaceCard: View {
                     .accessibilityAction(named: Text(model.workspace.locale.text("打开会话", "Open conversation"))) { open(thread.id) }
             case .application(let plugin, let snapshot):
                 applicationCard(plugin: plugin, snapshot: snapshot)
+                    .overviewCardSurface(readingEdge: item.rows > 1 ? .bottom : .top)
             case .collection(let plugin, let members):
                 collectionCard(plugin: plugin, members: members)
             case nil:

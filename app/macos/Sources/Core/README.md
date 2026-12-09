@@ -2,6 +2,8 @@
 
 [RuntimeClient.swift](RuntimeClient.swift) owns connection authority and public state. [RuntimeProtocol.swift](RuntimeProtocol.swift), [RuntimeCommands.swift](RuntimeCommands.swift), [RuntimeState.swift](RuntimeState.swift) and [JSONDelta.swift](JSONDelta.swift) mirror the [Go protocol](../../../../internal/platform/transport/README.md). [JSONValue.swift](JSONValue.swift) preserves integer tokens separately from floating-point values, including cursors and revisions sent to Go integer DTOs.
 
+Native consumers share `JSONText` operations for ECMAScript boundary trimming and code-point prefixes. Both operate on the original UTF-16 units, preserving isolated surrogates in opaque state and identities.
+
 The [global voice module](../Voice/README.md) uses [RuntimeVoice](RuntimeVoice.swift) for a call-scoped authenticated SDP stream. The existing live client lease and service epoch fence the operation.
 
 The packaged development client correlates loopback commands, foreground
@@ -18,6 +20,11 @@ attempts. The first valid snapshot on each replacement wire emits
 inconsistency emits `recovery_exhausted`. An explicit retry emits
 `retry_requested` and resets that budget. Ordinary snapshots and patches
 remain quiet.
+
+[Development emoji diagnostics](../Shared/PluginUI/README.md#native-overview-decorations)
+admit sequences from the same pinned tables as Thread metadata and semantic
+tag decorations. Admission precedes scalar formatting, and a supported
+presentation variant retains its own code points.
 
 Connection epochs and host identities fence callbacks. The client hydrates from a complete snapshot, applies valid deltas, and obtains a fresh snapshot after gaps. Catalog data is separate from [RuntimeContent](RuntimeContent.swift) subscriptions for full conversations, turns and execution bodies. A released ready subscription may remain live for 30 seconds in the bounded
 [reading retention cache](RuntimeReadingRetention.swift) (four entries, 8MiB
@@ -54,6 +61,10 @@ editor) and FIFO admission among eligible keys. Cold defaults/Moku/application
 prefetch therefore leaves room in the host's unchanged 16-request pool for ordinary commands.
 Reads of an already-published ordinary presentation use the store directly and bypass native discovery admission. Cancelled queued reads never reach HTTP; active reads cancel their HTTP request.
 Single-Harness detection is read-only and retains no uncertain write receipt.
+
+Role identity generation uses a cancellable read. Each attempt can consume
+model service resources, so a failed `role:generate-identity` or `role:recommend-team` call surfaces
+in the editor and another attempt requires an explicit retry. [Command delivery](RuntimeCommands.swift)
 
 A failed content release retires its owning stream so server demand cannot leak;
 the reported failure retains the underlying transport code and message.

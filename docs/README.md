@@ -9,7 +9,7 @@ To return to this guide from the app, choose **Help → Chief User Guide**.
 - Try the sample cards and conversations. [Explore the demo workspace](getting-started.md#explore-the-demo-workspace)
 - Install Chief Alpha, connect an agent, and send your first request. [Getting started](getting-started.md)
 - Choose your workspace theme, keyboard navigation and full-screen background, or configure your agents. [Settings](settings.md)
-- Pick the models an agent can use and save a role for work you assign often. [Task orchestration](settings.md#choose-models-and-roles-for-tasks)
+- Save an agent and model as a role for work you assign often. [Task orchestration](settings.md#set-up-a-task-role)
 
 ## Give instructions and follow the work
 

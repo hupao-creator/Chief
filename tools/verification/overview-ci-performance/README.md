@@ -17,10 +17,10 @@ the Agent Thread emoji unset. Each running card therefore shows the conversation
 glyph, isolating the cost of the full card surface from the generated emoji's
 glass circle. The [emoji badge comparison](../../benchmarks/README.md#agent-emoji-badge-material-comparison)
 exercises both badge materials with the same card surface. The probe checks all four scan animations and
-the running decoration before warmup and after sampling. Badge-enabled products
-must mount four animated card badge surfaces and zero cloud surfaces. The card count excludes the shared perforation surfaces in filter controls. For baselines
-with the cloud renderer, it requires 40 surfaces and four active Metal layers.
-The harness gives each probe window a dark appearance and supplies Simplified
+the running decoration before warmup and after sampling. The Noto foreground requires an assigned emoji, so this workload must have zero
+Agent emoji surfaces and zero cloud surfaces. The collector recognizes the four
+animated badge surfaces or four active cloud layers on their corresponding
+baselines. Filter perforations are excluded. The harness gives each probe window a dark appearance and supplies Simplified
 Chinese through the locale API exposed by the paired product checkout.
 Each fresh process receives 5s load-bearing warmup, 20s formal input and a maximum
 5s catch-up tail. There are six adjacent A/B pairs per scenario, 36 fresh-process

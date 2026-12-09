@@ -79,7 +79,9 @@ are not projected into the source session; their native processes, temporary
 workspace and one-shot configuration homes are drained on successful cleanup. Ownership release, process exit, temporary-file cleanup and source-state
 preservation are implemented responsibilities of that read owner.
 
-Resume requests thread metadata with `excludeTurns`, so the native app-server can reopen the same thread without serializing its saved turns into one JSONL reply. The [large history replay](../../../../tools/e2e/codex-resume/run.py) reopens 18 completed turns with 1 MiB replies through the production adapter. Resume supplies tool definitions again while preserving native history in the same home. Tool schema changes do not themselves discard compacted context. Ordinary/extend modes share a home; exclusive mode uses isolated configuration. User-global Codex configuration is not rewritten.
+Public thread creation and public forks identify the native thread source as `user`. Private sessions, temporary history reads and prompt completions use native defaults. Resume requests `excludeTurns` and obtains the existing thread ID without loading a transcript into the setup reply. The [large history replay](../../../../tools/e2e/codex-resume/run.py) resumes 18 saved turns with 1 MiB replies through the production adapter. A turn start observed on the resumed thread before Chief reserves an execution retires the owner. A cancelled or timed-out thread setup retires the process before it can accept another request. The setup RPC has a 30-second limit.
+
+Resume supplies tool definitions again while preserving native history in the same home. Tool schema changes do not themselves discard compacted context. Ordinary/extend modes share a home; exclusive mode uses isolated configuration. User-global Codex configuration is not rewritten.
 
 Exclusive app-servers disable the native plugin feature at process launch. Native
 startup can synchronize the curated marketplace before thread configuration is
@@ -114,7 +116,7 @@ copied into the isolated home; exclusive tool restrictions remain authoritative.
 
 [interactions.go](interactions.go) owns approvals and forms. Command approval details include the supplied command or parsed actions, working directory, and managed-network protocol and host. The reason is shown as the title. File-change approvals display any requested write root and the retained paths from the matching file-change item in the same turn. When Codex supplies no matching path data, only the available request details appear. The [offline approval replay](../../../../tools/e2e/thread-transcript/codex-approvals.jsonl) checks the public interaction after the native frames reach the reducer.
 
-Automatic Computer Use grants require recognized server/app metadata, an empty confirmation schema and offered session scope. Grants are limited to the live native session and app, clear on policy/process retirement, and do not create an always-allow rule. Unrelated input and native script review retain their own rules.
+The app-server client advertises both `openai/form` and `openai/standard-form-input`. Standard MCP form requests in public threads use the same interaction and response path. Automatic Computer Use grants require recognized server/app metadata, an empty confirmation schema and offered session scope. Grants are limited to the live native session and app, clear on policy/process retirement, and do not create an always-allow rule. Unrelated input and native script review retain their own rules.
 
 Native nonblocking questions remain visible without pausing the execution.
 Assistant and reasoning text remove NUL before entering durable projections,
@@ -122,7 +124,13 @@ whose text contract forbids NUL, so one native text fragment cannot prevent fina
 settlement. Streaming assistant text is retained only in the bounded projection,
 without an unused unbounded native copy.
 
+After the first turn confirmation, Chief waits up to 60 seconds for execution progress, or five minutes at high or xhigh reasoning effort. Reasoning, assistant text, a tool starting or an actionable request disarms that deadline, including progress received before confirmation. Input echoes and heartbeats do not qualify.
+
 [connection_recovery.go](connection_recovery.go) begins recovery only for retryable native errors. Five consecutive retries or 60 seconds without execution progress retires the owner. Real assistant/reasoning/tool/actionable progress resets the window; heartbeats or accepted follow-ups do not. Healthy long tasks have no inherited recovery deadline. Already dispatched input is never automatically replayed.
+
+Prompt Completion and Thread Read prefer messages tagged `final_answer` or `final`. For unphased output they use assistant text following the last tool activity. Explicit commentary and questions stay out of the result. A turn that supplies only explicit commentary or pre-tool narration yields a missing-answer error. An unphased message with no subsequent tool activity remains eligible for compatibility with older responses. The conversation retains each message. On an interrupted or failed turn, a terminal snapshot can update an unfinished message’s text while its timeline status records cancellation or failure. An individual item completion retains its completed status. The [turn output property](turn_output_property_test.go) varies the phases, individual item completions and snapshot suffix over the same native trace for both consumers.
+
+An EOF on native stdout releases pending RPCs even when the process stays alive. Queued notifications precede the exit callback. A broken input pipe briefly waits for the process exit status and captured stderr so startup errors include available native diagnostics.
 
 Terminal publication completes before another input reuses a reservation. When `turn/steer` returns exactly `-32600 / no active turn to steer`, RPC rejection can arrive before queued terminal notifications. The adapter waits on that captured turn's completion within the request deadline, then checks durable settlement before Core reserves a successor. It does not reissue steering to poll for completion. An undispatched ended reservation may be replaced through Core admission once; a rejected dispatched steer remains a failed audited attempt without changing the original execution's outcome. [background.go](background.go) reconciles turn-scoped activities and native background terminals. Interrupt waits for authoritative cleanup; failed/unknown terminal listing cannot be treated as empty.
 
@@ -135,6 +143,11 @@ retain their input because native acceptance is unknown. Core can reserve a
 successor only after the existing durable-settlement gate and successful commit.
 No delivery status is added to the native text/time message UI. See the
 [input identity contract](../../../../design/composer.md).
+
+During an active turn, `serverRequest/resolved` closes the pending interaction
+whose native RPC ID matches in the addressed thread. Numeric and string IDs
+are distinct. Other pending approvals and MCP forms keep their places in the
+execution. A duplicate withdrawal has no further effect.
 
 Text and reasoning deltas commit in 50 ms batches, flushing earlier at 1,024
 events or 256 KiB. The first native reasoning status publishes immediately; repeated

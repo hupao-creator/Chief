@@ -97,6 +97,7 @@ import ChiefPluginUI
     @ObservationIgnored private var composerFocusSequence = 0
     @ObservationIgnored private var composeKeys: NativeMokuComposeKeyHandoff?
     @ObservationIgnored private var composerIdentity: ObjectIdentifier?
+    @ObservationIgnored private weak var composerDraft: NativeComposerDraft?
     @ObservationIgnored private weak var continuedEditorSource: NativeComposerDraft?
     private var editorVisit = UUID()
 
@@ -196,7 +197,7 @@ import ChiefPluginUI
         guard dockRouteVisible, inputInteractionReady else { return }
         let opening = !inputOpen
         let refocusingPinnedInput = inputPinnedOpen && inputOpen && !dockCovered
-        if !refocusingPinnedInput { setInputOpen(!inputOpen) }
+        if !refocusingPinnedInput { setInputOpen(!inputOpen, userInitiated: true) }
 
         // Compose accepts typing during the ink animation. In a pinned Agent
         // editor it can refocus even when TOC navigation suppressed autofocus.
@@ -234,6 +235,7 @@ import ChiefPluginUI
                                    autofocus: Bool = true, retainingOpenInput: Bool = false,
                                    continuingEditorFrom source: NativeComposerDraft? = nil) {
         let identity = ObjectIdentifier(draft)
+        composerDraft = draft
         // A document change inside an admitted reader replaces the draft, but
         // the pinned shell and its settled Harness mark still belong to the visit.
         let retainOpenInput = retainingOpenInput && opensInput && keepsInputOpen && inputPinnedOpen
@@ -307,10 +309,20 @@ import ChiefPluginUI
         if conversation?.presented == false { conversation = nil }
     }
     func closeConversation() {
-        if !landingActive { setInputOpen(false) }
+        if !landingActive { setInputOpen(false, userInitiated: true) }
         conversation = nil
     }
+
     public func setInputOpen(_ open: Bool) {
+        setInputOpen(open, userInitiated: false)
+    }
+
+    public func dismissUnpinnedInput() {
+        guard !inputPinnedOpen else { return }
+        setInputOpen(false, userInitiated: true)
+    }
+
+    private func setInputOpen(_ open: Bool, userInitiated: Bool) {
         guard !open || inputInteractionReady else { return }
         guard !settingsOpen else { return }
         guard !disabled || !open else { return }
@@ -326,6 +338,9 @@ import ChiefPluginUI
             retiringInput = nil; capsuleSealed = false; inputOpen = true
         }
         else {
+            if userInitiated, overviewVisible, !readingPanelVisible, !landingActive, !inputPinnedOpen {
+                composerDraft?.clearError()
+            }
             retiringInput = conversation.map(RetiringInput.conversation) ?? .composer
             inputOpen = false
             let foldDuration = readingPanelVisible ? NativeReadingPageTiming.duration : NativeMokuCapsuleLayout.overviewExpansionDuration

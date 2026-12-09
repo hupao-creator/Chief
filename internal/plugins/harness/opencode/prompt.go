@@ -97,6 +97,9 @@ func Complete(ctx context.Context, host plugin.HostContext, launch func(context.
 	runtime, err := launch(lifetime, settings, directory, true)
 	stopStartup()
 	if err != nil {
+		if runtime != nil {
+			return result, err
+		}
 		return result, errors.Join(err, os.RemoveAll(directory))
 	}
 	id := NewSessionID()

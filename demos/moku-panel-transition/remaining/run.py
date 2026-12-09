@@ -107,11 +107,12 @@ def check_settings_height_log(output, started):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("cases", nargs="+", choices=["eyes", "settings-reveal", "settings-return", "notice-exit", "routes", "routes-reduced", "tool-feedback", "orbit-fade", "orbit-gaze", "routes-offscreen", "tag-unread", "tag-activity", "tag-activity-reduced"])
+    parser.add_argument("cases", nargs="+", choices=["eyes", "identity-hold", "settings-reveal", "settings-return", "notice-exit", "routes", "routes-reduced", "tool-feedback", "orbit-fade", "orbit-gaze", "routes-offscreen", "tag-unread", "tag-activity", "tag-activity-reduced", "overview-badge-entries"])
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     with exclusive():
-        subprocess.run(["xcrun", "swift", "build", "--package-path", "app/macos", "--product", "Chief",
+        # NativeReplay links the SwiftPM native backend's Objects.LinkFileList.
+        subprocess.run(["xcrun", "swift", "build", "--build-system", "native", "--package-path", "app/macos", "--product", "Chief",
                         "--only-use-versions-from-resolved-file"], cwd=ROOT, check=True)
         replay = NativeReplay(ROOT, "ChiefBarRemainingReplay", "dev.chief.replay.bar-remaining")
         try:
@@ -128,7 +129,8 @@ def main():
             for case in args.cases:
                 started = int(time.time())
                 try:
-                    status = replay.run(["--" + case], launch_services=False, timeout=130)
+                    status = replay.run(["--" + case], launch_services=False, timeout=130,
+                                        offline=case in {"tag-activity", "tag-activity-reduced", "overview-badge-entries"})
                 finally:
                     replay.export(args.output / case)
                 if (replay.workspace / "evidence").is_dir():

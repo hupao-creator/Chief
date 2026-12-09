@@ -70,6 +70,9 @@ func rendererMessage(message *Message, source rendererSource) Object {
 	if message.Usage != nil {
 		result["usage"] = message.Usage
 	}
+	if source.nativeOrder != nil {
+		source.native(result, message)
+	}
 	switch message.Role {
 	case "user":
 		result["text"] = message.Text
@@ -129,6 +132,7 @@ func (StateAdapter) ProjectRenderer(raw json.RawMessage, scope model.RendererSco
 		return nil, err
 	}
 	source := newRendererSource(raw)
+	source.indexNativeTranscript(state.NativeTranscript)
 	base := Object{"version": 1}
 	if scope.Kind == "overview" {
 		initial := len(state.Executions) <= 1 && state.ForkSource == nil
@@ -493,6 +497,9 @@ func rendererCompactMessage(message *Message, preview, card, todo bool, usage Ob
 	result := Object{"id": message.ID, "executionId": message.ExecutionID, "role": message.Role}
 	if message.Role != "tool" {
 		result["text"] = text
+	}
+	if source.nativeOrder != nil {
+		source.native(result, message)
 	}
 	for key, value := range map[string]string{"nativeSessionId": message.NativeSessionID, "status": message.Status, "model": message.Model, "provider": message.Provider, "variant": message.Variant} {
 		if value != "" {

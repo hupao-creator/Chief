@@ -40,22 +40,46 @@ normalizes its distinct labels once. The
 [CPU benchmark and scenario matrix](../../../../../tools/verification/overview-performance/README.md)
 distinguishes model work from GUI and GPU work.
 
-Agent Threads in the workspace and Demo draw one untinted regular Liquid Glass
-surface with 22pt corners behind the full card, including its extension cells.
-The Agent item supplies its own surface in the semantic camera plane, so the
-glass travels with the content during horizontal scrolling and layout changes.
-Reports and Super Thread collections use the Canvas's opaque surface and soft
-border. Individual Reports, carousel pages and member cards share a flat 44pt
-emoji badge. Carousel navigation uses native Liquid Glass.
+Agent and Super Threads in the workspace and Demo share one untinted Regular Liquid Glass
+backdrop per card with 22pt corners. It spans Agent extension cells and both
+the cover and metadata of a Super Thread. With transparency enabled, Dark
+appearance shades the glass behind the content with one full-height black
+gradient. Opacity falls from 27% at the reading edge to 12% at the opposite
+edge. Agent and coverless report cards read from the top. Covered reports and
+the stationary carousel read from the bottom. Light appearance uses bare glass.
+The surface has no separate outline.
+Already mounted Agent and Super Thread cards, their badges, covers and extension
+content follow an interface-theme change without a layout revision, reopening a
+card or dismissing Settings. The Canvas forwards the color scheme through both
+Equatable card boundaries so their separate AppKit hosting views receive the
+updated environment; the material and ink retain their existing styles.
+The glass travels with the card in the semantic camera plane during scrolling
+and layout changes. A Super Thread collection owns one stationary backdrop
+behind its turning pages. Reduce Transparency uses an opaque card fill. Carousel navigation uses native Liquid Glass.
 
-The Agent's 44pt emoji badge has its own round regular glass backdrop. A
-completed task tints it pale green and displays a green check. A running task
-shows a diagonal sweep of harness-colored perforations behind its stationary
-emoji. The same crest catches the neighboring card rim within 88pt of the
-corner. Accessible labels follow the projected execution status. Reduce
+The 44pt emoji badge on Agent cards and Super Thread metadata has its own
+round clear glass backdrop without a
+separate stroke or edge mask, retaining the native glass highlight. Its
+ordinary state samples the corresponding system emoji color at the left tag's 0.56
+glass tint opacity, or 0.82 with Increase Contrast.
+Reduce Transparency replaces glass with the left tag's opaque light/dark face
+and blends 12% of the sampled color into it. Missing emoji and the archive
+glyph remain neutral. Individual reports (with or without covers), carousel pages
+and grid members all display the report's bundled static Noto image on the tinted badge.
+A completed Agent task uses pale green
+instead and displays a green check. A running task plays its bundled Noto emoji in the badge. Without an
+official loop, its Unicode subgroup selects a small movement of the resting image.
+Stopping and Reduce Motion show the resting image. The glass and card edge
+stay steady. Accessible labels follow
+the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
 [badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
-can vary the emoji backdrop on the same glass card.
+can vary the emoji backdrop on the same glass card. Development builds record
+per-surface `emoji_usage` events after a tag's actual visibility cycle or an
+emoji badge's actual display and animation admission, including static,
+completed, Super Thread and Reduce Motion badges. See
+[Native Overview decorations](../../Shared/PluginUI/README.md#native-overview-decorations)
+for branches, deduplication and the query command.
 
 Overview cannot originate steer/send input for a specified Thread. Emoji badges
 retain their status presentation. For an unarchived ordinary Thread whose latest
@@ -83,6 +107,13 @@ duplicates. A missing or mismatched acknowledgement leaves the outcome unknown.
 Tool dispatch errors remain failures. [Operation projection](NativeOverviewMokuOperations.swift)
 
 ## Card update isolation
+
+The Agent Thread card’s identity row matches the Thread’s configuration against
+saved task roles in roster order. A match shows that role’s portrait and
+display name. With no match the row shows the owning Harness and model
+details. The card reads the current roles, so a saved role edit or removal
+can update a previously created Thread’s card. The Thread retains its own
+execution settings, task title and conversation. [Task role settings](../Settings/README.md#task-orchestration)
 
 In a standard Agent card, preview capacity follows the composed identity
 section. A one-row identity shows a single excerpt and no tool rows. A two-row
@@ -139,9 +170,7 @@ remounting.
 The body counter is an observation-boundary diagnostic, not a CPU/FPS
 measurement.
 
-The production card closure enables native derived scans. The scan, running
-badge and edge reflection use Core Animation and receive viewport visibility
-from the canvas. The badge only mounts for a running status. The Release probe checks
+The production card closure enables native derived scans. The scan and Agent emoji receive viewport visibility from the canvas. The badge uses Core Animation for a visible running task and a static Noto image for a stopped task. The Release probe checks
 the mounted decorations on the production workspace path.
 See the [native decoration contract](../../Shared/PluginUI/README.md#native-overview-decorations).
 
@@ -459,19 +488,22 @@ same-named directories stay separate.
 The left column includes each semantic tag even when its name matches the
 directory, its membership equals or overlaps another filter, or its projected
 card count is zero. Filter identity includes scope, kind and normalized name.
-Tagged application records without a scope contribute Inbox tags. A scoped tag with no displayable directory label appears directly in the top row. The rail scrolls when its controls exceed the available height. If a directory child leaves the catalog, its directory
+Tagged application records without a scope contribute Inbox tags. A scoped tag with no displayable directory label appears directly in the top row. The rail uses one mounted column and scrolls when its controls exceed the available height. A tag that stays in view across a resize keeps its display cycle. If a directory child leaves the catalog, its directory
 becomes the selection while that directory exists. Removing a selected Inbox
 tag or project directory resolves to the first available top-row choice. If a reader covers Overview,
 the published filter selection updates immediately and the canvas refreshes on
 return. A change in status-filtered results alone keeps the selection.
 
 The left Liquid Glass column is vertically centered at the window edge.
-Compact controls are 46.2pt circles. Semantic tags show their emoji or 🏷️.
-Status choices show ⏳, 🔖, 🗂️ and 🏁 with localized titles. A button expands
-toward the center, keeping its glyph still. Its width includes the glyph,
-the measured single-line title and 13.2pt of inner padding, capped at
-189.2pt. Folder controls also cap at 16.5% of window width. Inbox controls
-can expand to the window midpoint so localized status names fit.
+Compact controls are 46.2pt circles. Semantic tags show their bundled Noto
+emoji or 🏷️ when none is set, and carry the activity ring when their
+membership has active tasks. Status choices show ⏳, 🔖, 🗂️ and 🏁 as static
+Noto images without an activity ring. Inbox tag chips in the top row use the
+same still artwork. A button expands toward the center, keeping its glyph still.
+Its width includes the glyph, the measured single-line title and 13.2pt of
+inner padding, capped at 189.2pt. Folder controls also cap at 16.5% of window
+width. Inbox controls can expand to the window midpoint so localized status
+names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
@@ -499,8 +531,8 @@ The left filter buttons use native clear interactive Liquid Glass. Each
 selected button tints its glass. The unselected buttons keep the base material.
 
 Semantic tags and status choices take their tint from the dominant color of
-the displayed emoji, including the 🏷️ fallback for a tag without its own
-emoji. The renderer samples the system glyph in sRGB and averages pixels in
+the corresponding emoji, including the 🏷️ fallback for a tag without its own
+emoji. The renderer samples that system glyph in sRGB and averages pixels in
 its most common hue cluster. When colored detail covers less than one sixth
 of the visible glyph, the tint uses its average luminance as a neutral gray,
 limited to the range 0.30–0.72.
@@ -508,7 +540,7 @@ This keeps the 🏁 Inbox status tint neutral. Top folder buttons and glyphs tha
 yield no visible sample use the Overview muted gold accent (#BEA679 in light
 appearance and #D8BF8E in dark appearance). Tag emoji supply the other
 tag colors and keep their original colors when displayed.
-[Emoji tint sampling](NativeOverviewTagTint.swift).
+[Emoji tint sampling](../../Shared/PluginUI/Design/NativeEmojiTint.swift).
 The [header glass replay](../../../../../demos/moku-landing/verify_header.py)
 checks the folder accent and emoji-derived tints in both appearances.
 
@@ -539,10 +571,12 @@ alone does not qualify. The selection tint and red unread count remain visible
 independently of activity.
 
 A transparent 28.6pt disk sits behind the folder icon or Inbox tag emoji in
-the top bar. A 39.6pt disk sits behind the semantic tag’s emoji on the left. Core
-Animation sweeps the Overview accent across fixed perforations in the same
-pattern as the running Agent badge. The icon and emoji stay still, including
-while a tag title is expanded.
+the top bar. A 39.6pt disk sits behind the semantic tag emoji on the left.
+Status choices keep the same Noto still without an activity ring.
+Core Animation sweeps the Overview accent across fixed perforations in the same
+pattern as the running Agent badge. The icon and bundled Noto emoji stay still,
+including while a tag title is expanded. The Noto still lookup follows the same
+viewport visibility; a cached image can render before a chip scrolls back in.
 Hiding the workspace, scrolling the chip out of view, hiding or occluding the
 window, or detaching the view stops the sweep.
 
@@ -780,16 +814,18 @@ occupies the cover until the user selects another page. Diagnostics distinguish
 the profile's default from actual membership in the current space. Persistence
 errors are reported and the session continues with its in-memory reading facts.
 
-The Report plugin owns `NativeReportCollection`: a cover preserving its 360:308
+The Report plugin owns `NativeReportCollection`: a cover preserving its 360:322
 logical viewport ratio slides horizontally while the remaining metadata region
 stays in place and switches through the shared
 `ThreadCardInkMask`. Cover and ink use one 460ms ease-in-out progress; backward
 paging mirrors only the mask so the reveal follows cover travel. Outgoing ink
 stays above incoming ink. At the current 320×408pt grid footprint, the cover is
-273.8pt high and metadata is 130.2pt high. WebKit and its poster share a centered, uniformly scaled
-360×308 CSS-pixel viewport, including for existing fixed-width HTML.
-The 4pt layout spacing and metadata sit over the fixed, opaque Canvas card
-shell. The carousel reuses `NativeReportCover` and `NativeReportCard` with
+308×275.5pt inside a stationary 6pt glass rim along the top and sides. The
+outer glass continues into the 134.5pt metadata region. The clipped viewport
+stays fixed as the cover planes slide. WebKit and its poster share a centered, uniformly scaled
+360×322 CSS-pixel viewport, including for existing fixed-width HTML.
+The artwork extends into the metadata’s top inset. The title and emoji stay
+in their fixed seats on the glass backdrop. The carousel reuses `NativeReportCover` and `NativeReportCard` with
 `showsCover: false` for the metadata. Coverless reports use their emoji on the
 ordinary surface. Arrow/dot/menu controls use native Liquid Glass. During page travel,
 metadata gates pointer/accessibility/actions without disabling its visual label.
@@ -826,7 +862,7 @@ trailing edges of the cover. A vertical offset centers the visible digits and
 slash within the capsule.
 The panel preserves the filtered collection order (creation time, stable ties),
 including members outside the carousel's four-cover preload window. Its cards keep
-the ordinary opaque surfaces, archive actions and native trackless scrolling.
+the shared Overview glass, archive actions and native trackless scrolling.
 The count expands from the collection card into the workspace's centered reading
 panel, using `NativeCollectionPanelPresentation`, the same `NativeReadingPageStack`
 compositor, window-relative margins and emphasized 420ms opening as Agent/Report
@@ -844,7 +880,7 @@ and the scroll viewport reaches the top edge. The leading margin clears the
 the single-column viewport begins 54pt below the top and uses 14pt side
 margins. Below 320pt, the 320pt layout scales to fit the panel, including its
 scroll viewport and hit targets, so the cover, title and badge fit together. Cover
-height preserves 360:308, with a separate metadata region. No panel dimension can
+height preserves 360:322, with a separate metadata region. No panel dimension can
 extend beyond the host viewport. Reduce Transparency gives the panel an opaque
 reading surface matched to the current appearance.
 The carousel pauses through opening and return; closing starts a fresh dwell.

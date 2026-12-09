@@ -15,15 +15,23 @@ struct NativeReportExecutionRow: View {
     @Environment(\.nativeCardNumber) private var number
     @State private var hovered = false
     @State private var visibility = ThreadCardAnimationVisibility(isVisible: false)
+    @State private var inViewport = false
 
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(verbatim: number ?? item.emoji ?? "📝")
-                        .font(.system(size: 16).monospacedDigit())
-                        .frame(minWidth: 20)
-                        .accessibilityHidden(true)
+                    Group {
+                        if let number {
+                            Text(verbatim: number)
+                                .font(.system(size: 16).monospacedDigit())
+                        } else {
+                            NotoEmojiGlyph(emoji: item.emoji ?? "📝", size: 16,
+                                           usageSurface: "report_execution")
+                        }
+                    }
+                    .frame(minWidth: 20)
+                    .accessibilityHidden(true)
                     Text(item.title.string)
                         .font(NativeTypography.inter(size: 13, weight: 600))
                         .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
@@ -82,6 +90,15 @@ struct NativeReportExecutionRow: View {
         .buttonStyle(ReportExecutionGlassStyle())
         .disabled(item.missing)
         .opacity(item.missing ? 0.45 : 1)
+        .environment(\.notoEmojiLoadingVisible, visible && inViewport)
+        .background {
+            Color.clear
+                .onGeometryChange(for: Bool.self) { geometry in
+                    let disk = CGRect(origin: .zero, size: geometry.size)
+                    let scroll = geometry.bounds(of: .scrollView(axis: .vertical)) ?? disk
+                    return !disk.intersection(scroll).isEmpty
+                } action: { inViewport = $0 }
+        }
         .onHover { hovered = $0 }
         .help(item.title.string)
         .accessibilityIdentifier("report-source-" + item.reference.executionID.string)

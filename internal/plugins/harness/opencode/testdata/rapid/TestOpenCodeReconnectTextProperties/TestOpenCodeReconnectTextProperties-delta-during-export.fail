@@ -1,0 +1,10 @@
+# 2026/12/05 13:39:19.534416 [TestOpenCodeReconnectTextProperties] [rapid] draw part: "text"
+# 2026/12/05 13:39:19.534433 [TestOpenCodeReconnectTextProperties] [rapid] draw chunks during export: []string{"B"}
+# 2026/12/05 13:39:19.534516 [TestOpenCodeReconnectTextProperties] committed text "AC", want received chunks "ABC"
+v0.4.8#20261205
+0x0
+0x0
+0xaaaaaaaaaaaaa
+0x0
+0x0
+0x0

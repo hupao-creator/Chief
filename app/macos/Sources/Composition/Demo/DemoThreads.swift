@@ -37,7 +37,7 @@ struct DemoThread {
             sessionState: .object(["schema": .text("mokusei.harness.codex.thread.v1"), "updatedAt": .number(time),
                                    "backgroundTerminals": .array([]), "turns": .array(turns)]),
             observation: .init(latestExecution: execution), cwd: git?.root ?? scope,
-            settings: .object(["model": .text("GPT-5.4"), "thinking": .object(["mode": .text("effort"), "effort": .text("medium")])]),
+            settings: .object(["model": .text("GPT-5.4"), "serviceTier": .text("default"), "thinking": .object(["mode": .text("effort"), "effort": .text("medium")])]),
             createdAt: base, updatedAt: time, title: JSONText(sample.title), tags: [tag],
             executionTitles: titles, metadataState: .object([
                 "kind": .text("generated-thread-metadata"), "title": .text(sample.title), "emoji": .text(sample.emoji)]),

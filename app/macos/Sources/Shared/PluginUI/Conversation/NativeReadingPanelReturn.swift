@@ -11,14 +11,14 @@ enum NativeReadingPanelReturn {
     static func animate(surface: CALayer, content: CALayer, aperture: CAShapeLayer, paper: CALayer,
                         fromPosition: CGPoint, fromPath: CGPath?, source: CGRect,
                         readerWidth: CGFloat, duration: TimeInterval,
-                        startedAt: TimeInterval? = nil,
+                        startedAt: TimeInterval? = nil, destinationPath: CGPath? = nil,
                         generation: Int? = nil, delegate: (any CAAnimationDelegate)? = nil) {
         let fromOpacity = content.presentation()?.opacity ?? content.opacity
         let fromTransform = content.presentation()?.transform ?? content.transform
         let fromSurfaceOpacity = surface.presentation()?.opacity ?? surface.opacity
         let scale = source.width / max(1, readerWidth)
         let transform = CATransform3DMakeScale(scale, scale, 1)
-        let destinationPath = CGPath(roundedRect: CGRect(origin: .zero, size: source.size),
+        let destinationPath = destinationPath ?? CGPath(roundedRect: CGRect(origin: .zero, size: source.size),
             cornerWidth: 22, cornerHeight: 22, transform: nil)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         surface.removeAllAnimations(); aperture.removeAllAnimations()

@@ -3,7 +3,6 @@ package model
 import (
 	"bytes"
 	"encoding/json"
-	"slices"
 )
 
 type DispatchModel struct {
@@ -12,6 +11,7 @@ type DispatchModel struct {
 }
 
 type TaskRole struct {
+	Avatar    *TaskRoleAvatar `json:"avatar,omitempty"`
 	ID        string          `json:"id"`
 	Name      string          `json:"name,omitempty"`
 	WhenToUse string          `json:"whenToUse"`
@@ -27,20 +27,13 @@ func (r TaskRole) DisplayName() string {
 }
 
 type MokuSettings struct {
-	ModelAllowlists       map[string][]DispatchModel `json:"modelAllowlists,omitzero"`
 	TaskRoles             []TaskRole                 `json:"taskRoles,omitzero"`
 	HostHarnessPreference string                     `json:"hostHarnessPreference"`
 	ExecutionHarnesses    map[string]json.RawMessage `json:"executionHarnesses"`
 	TargetHarnessIDs      []string                   `json:"targetHarnessIds"`
-	RoutingPreset         string                     `json:"routingPreset,omitempty"`
-	RoutingGuidance       *string                    `json:"routingGuidance"`
-}
-
-// A missing policy leaves native model selection unrestricted. An explicitly
-// empty list excludes every model for this Harness.
-func (s MokuSettings) AllowsDispatchModel(harnessID string, candidate DispatchModel) bool {
-	allowed, restricted := s.ModelAllowlists[harnessID]
-	return !restricted || slices.Contains(allowed, candidate)
+	// Older clients round-trip these fields. Chief always uses its built-in routing policy.
+	RoutingPreset   string  `json:"routingPreset,omitempty"`
+	RoutingGuidance *string `json:"routingGuidance"`
 }
 
 func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {
@@ -52,7 +45,8 @@ func (s MokuSettings) TaskRoleByID(id string) (TaskRole, bool) {
 	return TaskRole{}, false
 }
 
-// Role options are canonical JSON after settings admission.
+// Dispatch admission compares routing facts. A portrait change leaves the
+// requested execution intact. Options are canonical after settings admission.
 func (r TaskRole) Equal(other TaskRole) bool {
 	return r.ID == other.ID && r.Name == other.Name && r.WhenToUse == other.WhenToUse &&
 		r.HarnessID == other.HarnessID && bytes.Equal(r.Options, other.Options)

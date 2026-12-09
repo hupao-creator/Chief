@@ -28,7 +28,7 @@ import ChiefHarnessOpenCode
                      AnyHarnessPlugin(ClaudeHarnessPlugin()), AnyHarnessPlugin(OpenCodeHarnessPlugin())]
 
     init() throws {
-        let value = try JSONValue(data: Data(#"{"moku":{"hostHarnessPreference":"codex","targetHarnessIds":["codex","claude"],"routingGuidance":null}}"#.utf8))
+        let value = try JSONValue(data: Data(#"{"moku":{"hostHarnessPreference":"codex","targetHarnessIds":["codex","claude"]}}"#.utf8))
         model = NativeSettingsModel(settings: value, revision: 0,
             save: { value, revision in .saved(settings: value, revision: revision + 1) },
             loadInstallations: {
@@ -41,11 +41,6 @@ import ChiefHarnessOpenCode
         }
         model.receive(snapshot: .object(["plugins": .array(plugins)]), runtimeAvailable: true)
     }
-}
-
-private struct FixtureHarnessForm: View {
-    @Environment(\.nativeSettingsBeforeAdvanced) private var beforeAdvanced
-    var body: some View { beforeAdvanced }
 }
 
 private struct Surface: View {
@@ -63,7 +58,7 @@ private struct Surface: View {
             } settings: {
                 NativeSettingsPage(model: fixture.model, navigation: fixture.navigation,
                     locale: .chinese, harnesses: fixture.harnesses,
-                    harnessSettings: { _ in AnyView(FixtureHarnessForm()) },
+                    harnessSettings: { _ in AnyView(EmptyView()) },
                     onClose: { _ in fixture.scene.closeSettings() })
             }
             .frame(width: geometry.size.width, height: geometry.size.height)

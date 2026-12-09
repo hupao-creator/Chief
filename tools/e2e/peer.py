@@ -5,6 +5,7 @@ owns e2e payloads, never Runtime or UI state.
 """
 import hashlib
 import json
+from pathlib import Path
 import threading
 import uuid
 
@@ -15,6 +16,11 @@ class Peer(Provider):
     def __init__(self, directory, nonce):
         self.nonce = nonce
         self.holds, self.input_cancellations = [], []
+        self.role_requests = []
+        self.role_responses = []
+        self.role_example = json.loads((Path(__file__).resolve().parents[2] /
+            "internal/services/roleidentity/skills/chief-kitchen-portrait/example.json").read_text())
+        self.role_example["name"] = "Review cook " + nonce[:8]
         self.collection_projects = []
         self.overview_project = None
         self.overview_project_count = 0
@@ -80,6 +86,22 @@ class Peer(Provider):
             "name": tool, "namespace": namespace, "arguments": json.dumps(args)})
 
     def respond(self, request):
+        properties = request.get("text", {}).get("format", {}).get("schema", {}).get("properties", {})
+        if "avatar" in properties and "name" in properties:
+            if not self.role_responses:
+                raise ValueError("unexpected repeated role identity request")
+            outcome, release = self.role_responses.pop(0)
+            self.role_requests.append({"model": request.get("model"), "reasoning": request.get("reasoning"),
+                                       "outcome": outcome})
+            self.request_count += 1
+            self.request_context.hold = True
+            def identity_stream():
+                while not release.wait(.1):
+                    if self.stopping.is_set():
+                        return
+                value = self.role_example if outcome == "success" else {**self.role_example, "name": ""}
+                yield from self.response_events(json.dumps(value), None)
+            return identity_stream()
         tools = declared_tools(request)
         if find_tool(tools, "assign_threads"):
             self.request_context.background_agent = "Tag Agent"
@@ -172,7 +194,7 @@ class Peer(Provider):
         return {"kind": "deterministic-responses-peer-real-codex", "nonce": self.nonce,
                 "requests": self.request_count, "receipts": self.receipts,
                 "failures": self.failures, "controlCancellations": self.cancellations,
-                "heldInputs": self.holds, "inputCancellations": self.input_cancellations,
+                "roleIdentityRequests": self.role_requests, "heldInputs": self.holds, "inputCancellations": self.input_cancellations,
                 "payloads": {"initial": self.body(1), "followup": self.followup_body()}}
 
 

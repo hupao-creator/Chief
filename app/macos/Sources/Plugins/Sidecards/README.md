@@ -92,8 +92,11 @@ To check active entry in a native window, open an Agent card from Overview
 with a completed reply and a second execution still running. Watch the
 previous reply’s heading and left edge from its first readable frame through
 the opening of Execution. Both should hold their column position as the
-right aperture grows from its launcher. Fold and reopen Execution, reverse
-the toggle during travel, and resize across the stacking threshold. After each
+right aperture grows from its launcher. Check the previous reply’s panel edge
+on the first split frame and during travel. Its border should follow the main
+shell throughout, including while the reader already occupies its narrower column.
+Fold and reopen Execution, reverse the toggle during travel, and resize across
+the stacking threshold. After each
 settled choice the visible card and launcher value must agree. Returning to
 Overview and reopening repeats the entry with the same running execution.
 

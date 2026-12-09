@@ -230,7 +230,7 @@ func (t *ToolBridge) Close() error {
 }
 func (n *NativeSession) executeTool(ctx context.Context, thread, turn, callID, name string, args json.RawMessage) (json.RawMessage, error) {
 	n.mu.Lock()
-	valid := !n.closed && !n.terminal && !n.retiredTurns[turn] && n.id == thread && (n.turnID == turn || n.turnID == "")
+	valid := !n.closed && !n.terminal && !n.dispatchPending && !n.retiredTurns[turn] && n.id == thread && (n.turnID == turn || n.turnID == "")
 	bridge := n.bridge
 	turnContext := n.toolContext
 	workers := n.toolWorkers
@@ -265,5 +265,10 @@ func (n *NativeSession) executeTool(ctx context.Context, thread, turn, callID, n
 	if err := combined.Err(); err != nil {
 		return nil, err
 	}
+	n.mu.Lock()
+	if n.toolWorkers == workers && !n.terminal {
+		n.progressLocked()
+	}
+	n.mu.Unlock()
 	return tool.Execute(combined, plugin.ToolCall{CallID: callID, Arguments: args})
 }

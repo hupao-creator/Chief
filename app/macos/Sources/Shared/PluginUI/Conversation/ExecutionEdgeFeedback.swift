@@ -5,9 +5,10 @@ import SwiftUI
 struct ExecutionEdgeFeedback: View {
     let pull: ExecutionEdgePull?
     var topLeadingClearance: CGFloat = 0
+    var cornerRadius: CGFloat = 0
 
     var body: some View {
-        ExecutionEdgeFeedbackSurface(pull: pull, topLeadingClearance: topLeadingClearance)
+        ExecutionEdgeFeedbackSurface(pull: pull, topLeadingClearance: topLeadingClearance, cornerRadius: cornerRadius)
             .allowsHitTesting(false)
     }
 }
@@ -15,15 +16,23 @@ struct ExecutionEdgeFeedback: View {
 private struct ExecutionEdgeFeedbackSurface: NSViewRepresentable {
     let pull: ExecutionEdgePull?
     let topLeadingClearance: CGFloat
+    let cornerRadius: CGFloat
 
-    func makeNSView(context: Context) -> Surface { Surface() }
+    func makeNSView(context: Context) -> Surface {
+        let view = Surface()
+        // This aperture stays at the panel edge while the glass strip travels.
+        view.layer?.cornerRadius = cornerRadius
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+        return view
+    }
 
     func updateNSView(_ view: Surface, context: Context) {
         guard let pull else {
             view.dismiss()
             return
         }
-        let strip = ExecutionEdgeStrip(pull: pull, topLeadingClearance: topLeadingClearance)
+        let strip = ExecutionEdgeStrip(pull: pull, topLeadingClearance: topLeadingClearance, cornerRadius: cornerRadius)
             .environment(\.self, context.environment)
         view.track(pull, content: AnyView(strip))
     }
@@ -130,6 +139,7 @@ private struct ExecutionEdgeStrip: View {
     static let height: CGFloat = 109.2
     let pull: ExecutionEdgePull
     let topLeadingClearance: CGFloat
+    let cornerRadius: CGFloat
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -137,6 +147,7 @@ private struct ExecutionEdgeStrip: View {
             let execution = pull.target
             let progress = min(1, pull.distance / ExecutionEdgePull.threshold)
             let margin: CGFloat = bounds.size.width <= 540 ? 18 : 32
+            let shape = RoundedRectangle(cornerRadius: cornerRadius)
             HStack(spacing: 12) {
                 NativeThreadHeading.emojiText(execution.emoji).accessibilityHidden(true)
                 NativeThreadHeading.titleText(execution.title)
@@ -171,7 +182,8 @@ private struct ExecutionEdgeStrip: View {
             .padding(.trailing, margin)
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
-            .nativeRegularCardGlass(in: Rectangle(), opaque: NativePalette.thread.surface.swiftUI)
+            .clipShape(shape)
+            .nativeRegularCardGlass(in: shape, opaque: NativePalette.thread.surface.swiftUI)
         }
     }
 }
@@ -213,7 +225,10 @@ private struct ExecutionPanelChrome: ViewModifier {
                     .accessibilityHidden(covered)
                     .padding(NativeReadingPanelCloseButton.edgeInset)
             }
-            .overlay { ExecutionEdgeFeedback(pull: panel.reader?.pull, topLeadingClearance: 54) }
+            .overlay {
+                ExecutionEdgeFeedback(pull: panel.reader?.pull, topLeadingClearance: 54,
+                    cornerRadius: NativeGeometry.agentReadingCornerRadius)
+            }
     }
 }
 

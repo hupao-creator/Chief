@@ -31,7 +31,7 @@ func ocTranscript(_ messages: [OpenCodeMessage], sessionID: JSONText?, execution
                                         label: entry["name"]?.stringValue ?? "", title: entry["mimeType"]?.stringValue)
             }
             result.append(.init(message.id, .user(.init(message.text, followUp: message.isSteer, createdAt: message.raw["createdAt"]?.numberValue,
-                annotations: (message.raw["annotations"]?.arrayValue ?? []).map(ThreadMessageAnnotation.init(json:)), attachments: attachments)), delegated: child))
+                annotations: (message.raw["annotations"]?.arrayValue ?? []).map(ThreadMessageAnnotation.init(json:)), attachments: attachments)), delegated: child, nativeOrder: message.nativeOrder, nativeTurn: message.nativeTurn))
         case "tool":
             if !placed.contains(message.id) { appendTool(message) }
         case "assistant":
@@ -40,7 +40,7 @@ func ocTranscript(_ messages: [OpenCodeMessage], sessionID: JSONText?, execution
             var hasText = false
             if message.parts.isEmpty {
                 hasText = threadHasText(message.text)
-                result.append(.init(message.id, .reply(message.text, phase: phase, anchor: anchor), delegated: child))
+                result.append(.init(message.id, .reply(message.text, phase: phase, anchor: anchor), delegated: child, nativeOrder: message.nativeOrder, nativeTurn: message.nativeTurn))
             }
             for part in message.parts {
                 let type = part["type"]?.stringValue ?? ""
@@ -53,14 +53,16 @@ func ocTranscript(_ messages: [OpenCodeMessage], sessionID: JSONText?, execution
                 let text = part["text"]?.stringValue ?? ""
                 if type == "reasoning" {
                     let content = threadHasText(text) || presence.contains(message.id, "parts:reasoning:\(ordinal)")
-                    result.append(.init(id, .reasoning(text, hasContent: content), delegated: child))
+                    result.append(.init(id, .reasoning(text, hasContent: content), delegated: child, nativeOrder: message.nativeOrder, nativeTurn: message.nativeTurn))
                 } else if type == "text" {
                     hasText = hasText || threadHasText(text)
-                    result.append(.init(id, .reply(text, phase: phase, anchor: anchor), delegated: child))
+                    result.append(.init(id, .reply(text, phase: phase, anchor: anchor), delegated: child, nativeOrder: message.nativeOrder, nativeTurn: message.nativeTurn))
                 }
             }
             if phase == .failed, message.raw["replyError"] != nil || !hasText && (child || execution?.error == nil) {
-                result.append(.init(ocJoinedID([message.id, ":assistant-error"]), .error(message.raw["replyError"]?.stringValue ?? "")))
+                // Child-session failures stay independent of the parent reply,
+                // including recovered step errors in a completed execution.
+                result.append(.init(ocJoinedID([message.id, ":assistant-error"]), .error(message.raw["replyError"]?.stringValue ?? ""), delegated: child, stepError: true, nativeOrder: message.nativeOrder, nativeTurn: message.nativeTurn))
             }
         default: continue
         }

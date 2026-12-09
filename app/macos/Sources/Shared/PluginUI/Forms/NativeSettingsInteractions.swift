@@ -153,11 +153,11 @@ public struct NativeSettingsControlRegistration: NSViewRepresentable {
 
 public extension View {
     func nativeSettingsControl(_ id: String) -> some View { environment(\.nativeSettingsControlID, id) }
-    func nativeSettingsAction(_ id: String, label: String, selected: Bool? = nil,
+    func nativeSettingsAction(_ id: String, label: String, selected: Bool? = nil, enabled: Bool = true,
                               action: @escaping () -> Void) -> some View {
         background(NativeSettingsControlRegistration(descriptor: .object([
             "kind": .text("button"), "label": .text(label), "operations": .array([.text("activate")]),
-            "value": selected.map(JSONValue.bool) ?? .null
+            "enabled": .bool(enabled), "value": selected.map(JSONValue.bool) ?? .null
         ])) { _, value in
             guard value == .null else { throw NativeSettingsControlError("invalid_request", "Button expects null value") }
             action()

@@ -96,7 +96,7 @@ struct NativeReportCollection: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let coverHeight = NativeReportCoverLayout.height(for: geometry.size.width)
+            let layout = NativeReportCoverLayout(cardWidth: geometry.size.width)
             ZStack(alignment: .top) {
                 VStack(spacing: 4) {
                     // Preload covers in their own clipped viewport. Metadata never
@@ -107,18 +107,17 @@ struct NativeReportCollection: View {
                             let visible = incoming || member.entry.ref == outgoingID
                             NativeReportCarouselPlane(part: .cover, turn: visible ? turn : nil, outgoing: !incoming,
                                 finished: { id in if incoming && turn?.id == id { turn = nil } }) {
-                                    cover(member)
+                                    cover(member, visible: visible)
                                 }
-                                .frame(width: geometry.size.width, height: coverHeight)
                                 .opacity(visible ? 1 : 0)
                         }
-                    }.frame(height: coverHeight).clipped().allowsHitTesting(false).accessibilityHidden(true)
+                    }.modifier(layout).allowsHitTesting(false).accessibilityHidden(true)
                     NativeReportCollectionBody(props: rendered, selected: selected, turn: turn, active: active,
                         allowsActions: { active && outgoingID == nil && $0 == selected }, openThread: openThread)
                         .frame(maxHeight: .infinity).clipped()
                 }
                 NativeReportCarouselInput(step: step, open: { if active && outgoingID == nil { openThread(selected) } }, interacting: { interacting = $0 })
-                    .frame(height: coverHeight).nativeCanvasNavigationRegion().accessibilityHidden(true).zIndex(3)
+                    .frame(height: layout.artworkSectionHeight).nativeCanvasNavigationRegion().accessibilityHidden(true).zIndex(3)
                 GlassEffectContainer(spacing: 12) {
                     VStack {
                         HStack {
@@ -140,7 +139,7 @@ struct NativeReportCollection: View {
                         Spacer()
                     }
                     .padding(14)
-                    .frame(width: geometry.size.width, height: coverHeight)
+                    .frame(width: geometry.size.width, height: layout.artworkSectionHeight)
                     .overlay(alignment: .bottom) {
                         // The navigation row's intrinsic width must not size the
                         // cover stack or move the top-trailing count.
@@ -335,7 +334,7 @@ struct NativeReportCollection: View {
             interacting = false
         }
     }
-    @ViewBuilder private func cover(_ member: ApplicationThreadProps<NativeReportView>) -> some View {
+    @ViewBuilder private func cover(_ member: ApplicationThreadProps<NativeReportView>, visible: Bool) -> some View {
         if member.entry.view.hasCover {
             let key = identity(member)
             NativeReportCover(props: member, playback: coverPlayback(member.entry.ref),
@@ -344,12 +343,11 @@ struct NativeReportCollection: View {
                     // SwiftUI update merely queues IPC to its content process.
                     if playing && outgoingID == nil && identity(props[page]) == key { playbackStarted = key }
                 })
-        }
-        else {
-            ZStack {
-                NativePalette.overview.surface.swiftUI
-                Text(member.entry.view.emoji.string).font(.system(size: 72))
-            }
+        } else {
+            NotoEmojiGlyph(emoji: member.entry.view.emoji.string, size: 72,
+                           usageSurface: "report_cover")
+                .environment(\.notoEmojiLoadingVisible, visible && (visibility?.isVisible ?? true))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

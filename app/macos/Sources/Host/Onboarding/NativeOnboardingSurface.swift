@@ -237,7 +237,7 @@ struct NativeOnboardingSurface: View {
 
     @ViewBuilder private func configuration(for step: NativeOnboardingStep) -> some View {
         if step == .moku {
-            NativeMokuSettings(model: state.settings, harnesses: state.installed, locale: locale, focusRequest: 0, motion: mapMotion,
+            NativeMokuSettings(model: state.settings, harnesses: state.installed, locale: locale, motion: mapMotion,
                 harnessSettings: { $0.editor(in: state.workspace) })
         } else if let id = step.settingID, let section = applicationSections.first(where: { $0.id == id }) {
             section.content(state.settings.applicationValueBinding(id))

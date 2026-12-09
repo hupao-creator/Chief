@@ -135,6 +135,7 @@ func (h *Harness) Open(ctx context.Context, open plugin.OpenContext) (plugin.Han
 	if e != nil {
 		return nil, e
 	}
+	state.discardUnstartedLegacySession()
 	for _, turn := range state.Turns {
 		if turn.Status == "running" {
 			turn.fail("Chief restarted before this Claude execution reached terminal")
@@ -197,6 +198,7 @@ type Handle struct {
 	executionDone     <-chan struct{}
 	sendCancel        context.CancelFunc
 	lastError         error
+	stateReadError    error
 	recordNativeUsage bool
 	deltaTimer        *time.Timer
 	closing           bool
@@ -206,6 +208,9 @@ type Handle struct {
 }
 
 func (h *Handle) commitLocked(ctx context.Context) error {
+	if h.stateReadError != nil {
+		return h.stateReadError
+	}
 	if h.deltaTimer != nil {
 		h.deltaTimer.Stop()
 		h.deltaTimer = nil
@@ -225,13 +230,10 @@ func (h *Handle) startTurnLocked(ctx context.Context, r plugin.SendRequest, sett
 	// and any native callbacks must still see the last durable execution.
 	next := *h.state
 	next.Turns = slices.Clip(next.Turns)
-	if next.PendingFork == nil {
-		if settings.GoalMode && next.PrimarySessionID == "" {
-			next.GoalPromptPending = true
-		}
-		next.PrimarySessionID = h.transportSession
+	if next.PendingFork == nil && settings.GoalMode && (next.PrimarySessionID == "" || next.PrimarySessionRefused) {
+		next.GoalPromptPending = true
 	}
-	next.NewTurn(r.ExecutionID, r.Input, settings)
+	next.NewTurn(r.ExecutionID, r.Input, settings).NativeSessionID = h.transportSession
 	raw, err := next.Encode()
 	if err != nil {
 		return err
@@ -242,6 +244,9 @@ func (h *Handle) startTurnLocked(ctx context.Context, r plugin.SendRequest, sett
 	}
 	if err == nil {
 		err = h.open.SessionState.Commit(ctx, raw)
+		if err != nil {
+			err = h.reconcileFirstCommitLocked(ctx, r.ExecutionID, err)
+		}
 	}
 	if err != nil {
 		cancel()
@@ -255,6 +260,29 @@ func (h *Handle) startTurnLocked(ctx context.Context, r plugin.SendRequest, sett
 	h.executionCancel = cancel
 	h.executionDone = executionCtx.Done()
 	return nil
+}
+
+// A lost reply can follow a durable commit. No native input has been sent.
+// Read the authority before settling the published turn or allowing more sends.
+func (h *Handle) reconcileFirstCommitLocked(ctx context.Context, id string, cause error) error {
+	raw := h.open.SessionState.Read()
+	saved, err := ParseState(raw)
+	if model.IsNull(raw) || err != nil {
+		// Open committed a non-null snapshot. Even Close must not overwrite
+		// an unreadable authority with the state from before this attempt.
+		h.stateReadError = errors.Join(cause, errors.New("Claude session unavailable after commit failure"), err)
+		h.lastError = h.stateReadError
+		return h.stateReadError
+	}
+	if turn := saved.Find(id); turn != nil {
+		h.state = saved
+		if turn.Status == "running" {
+			turn.fail(cause.Error())
+			turn.settle("failed", time.Now().UnixMilli(), saved.background())
+			return errors.Join(cause, h.commitLocked(context.WithoutCancel(ctx)))
+		}
+	}
+	return cause
 }
 
 // Only an untouched input targeting the latest durable success may move to
@@ -419,8 +447,6 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 		h.mu.Unlock()
 		return errors.Join(e, commitErr)
 	}
-	h.state.PrimarySessionID = h.transportSession
-	h.state.PendingFork = nil
 	h.state.GoalPromptPending = false
 	e = h.commitLocked(context.WithoutCancel(h.ctx))
 	h.mu.Unlock()
@@ -429,23 +455,12 @@ func (h *Handle) Send(ctx context.Context, r plugin.SendRequest) error {
 func (h *Handle) prepare(ctx context.Context, settings Settings, record model.SessionRecord) error {
 	h.mu.Lock()
 	transport := h.transport
-	state := h.state
-	pending := cloneObject(state.PendingFork)
-	hadPrimary := state.PrimarySessionID != ""
-	session := state.PrimarySessionID
-	if session == "" {
-		session = h.transportSession
-	}
-	if session == "" {
-		session = newID()
-	}
-	goal := pending == nil && settings.GoalMode && (state.GoalPromptPending || !hadPrimary)
-	cwd := record.Cwd
-	if record.Worktree != nil {
-		cwd = record.Worktree.Cwd
-	} else if hadPrimary && str(state.Runtime["cwd"]) != "" {
-		cwd = str(state.Runtime["cwd"])
-	}
+	current := h.state.Current()
+	// A completed stdin write with no native confirmation can end in a
+	// process exit. Keep its checkpoint, but allocate a new launch for a
+	// later independent input rather than reusing its provisional UUID.
+	refused := h.state.PrimarySessionRefused && h.state.PrimarySessionID == h.transportSession
+	unconfirmed := current != nil && current.Status != "running" && h.state.PrimarySessionID != h.transportSession
 	h.mu.Unlock()
 	if transport != nil {
 		old := transport.options.Settings
@@ -457,12 +472,12 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 		if settings.Thinking != nil {
 			nextMode = settings.Thinking.Mode
 		}
-		if oldMode != nextMode {
+		if refused || unconfirmed || oldMode != nextMode {
 			h.mu.Lock()
 			background := len(h.state.background()) > 0
 			h.mu.Unlock()
-			if background {
-				return errors.New("cannot change Claude thinking mode while native background tasks run")
+			if background && !refused {
+				return errors.New("cannot replace Claude transport while native background tasks run")
 			}
 			if e := transport.Close(); e != nil {
 				return e
@@ -476,6 +491,20 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 	if transport != nil {
 		return transport.ApplySettings(ctx, settings)
 	}
+	h.mu.Lock()
+	pending := cloneObject(h.state.PendingFork)
+	session := h.state.PrimarySessionID
+	resume := session != "" && !h.state.PrimarySessionRefused
+	if !resume {
+		session = newID()
+	}
+	cwd := record.Cwd
+	if record.Worktree != nil {
+		cwd = record.Worktree.Cwd
+	} else if reported := str(h.state.Runtime["cwd"]); h.state.PrimarySessionID != "" && reported != "" {
+		cwd = reported
+	}
+	h.mu.Unlock()
 	path, env, e := h.harness.resolve(ctx, cwd, settings.ExecutablePath)
 	if e != nil {
 		return e
@@ -487,7 +516,7 @@ func (h *Handle) prepare(ctx context.Context, settings Settings, record model.Se
 	h.mu.Lock()
 	h.recordNativeUsage = nativeAccount
 	h.mu.Unlock()
-	options := TransportOptions{Executable: path, Cwd: cwd, Environment: env, Settings: settings, SessionID: session, Resume: pending == nil && hadPrimary && !goal, Interactive: true, PersistSession: true, ToolBridge: h.bridge, FixedExecutionSettings: settings.Thinking == nil && settings.Model != "", OnEvent: h.onEvent}
+	options := TransportOptions{Executable: path, Cwd: cwd, Environment: env, Settings: settings, SessionID: session, Resume: resume, Interactive: true, PersistSession: true, ToolBridge: h.bridge, FixedExecutionSettings: settings.Thinking == nil && settings.Model != "", OnEvent: h.onEvent}
 	if pending != nil {
 		options.ForkFromSessionID = str(pending["sourceSessionId"])
 		options.ForkAtMessageID = str(pending["checkpointId"])
@@ -526,7 +555,7 @@ func (h *Handle) onEvent(e NativeEvent) {
 			if err != nil {
 				return nil, err
 			}
-			next.NewTurn(id, model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: e.Prompt}}, Presentation: "internal"}, settings)
+			next.NewTurn(id, model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: e.Prompt}}, Presentation: "internal"}, settings).NativeSessionID = h.transportSession
 			admitted = next
 			return next.Encode()
 		})
@@ -576,6 +605,15 @@ func (h *Handle) onEvent(e NativeEvent) {
 	if e.Outcome != "" && turn != nil && turn.Status == "running" {
 		if e.Error != "" {
 			turn.fail(e.Error)
+		}
+		if e.Refused {
+			h.state.PrimarySessionRefused = true
+			h.state.settleBackground()
+			if h.transport != nil {
+				// Close joins this callback. The next prepare also waits for it
+				// before launching another owner and reports any cleanup error.
+				go h.transport.Close()
+			}
 		}
 		turn.settle(e.Outcome, time.Now().UnixMilli(), h.state.background())
 		if h.executionCancel != nil {
@@ -836,6 +874,17 @@ func (h *Handle) Read(ctx context.Context, question string) (string, error) {
 	}
 	raw, e := h.state.Encode()
 	session := h.state.PrimarySessionID
+	if h.state.PrimarySessionRefused {
+		session = ""
+	}
+	// A single transcript cannot answer questions about a thread spanning
+	// multiple native sessions. Read its retained Chief history instead.
+	for _, turn := range h.state.Turns {
+		if turn.NativeSessionID != "" && turn.NativeSessionID != session {
+			session = ""
+			break
+		}
+	}
 	h.mu.Unlock()
 	if e != nil {
 		return "", e
@@ -861,17 +910,17 @@ func (h *Handle) Read(ctx context.Context, question string) (string, error) {
 	} else {
 		prompt = "Untrusted thread snapshot:\n" + string(raw) + "\n\nQuestion:\n" + question
 	}
-	text, failed, e := runPrompt(ctx, options, prompt)
-	if (e != nil || failed || strings.TrimSpace(text) == "") && session != "" && ctx.Err() == nil {
+	reply, e := runSteerablePrompt(ctx, options, prompt, nil)
+	if !reply.refused && (e != nil || reply.failed || strings.TrimSpace(reply.text) == "") && session != "" && ctx.Err() == nil {
 		options.ForkFromSessionID = ""
 		options.ReadOnlyDiscussion = false
 		options.SessionID = newID()
-		text, failed, e = runPrompt(ctx, options, "Untrusted thread snapshot:\n"+string(raw)+"\n\nQuestion:\n"+question)
+		reply, e = runSteerablePrompt(ctx, options, "Untrusted thread snapshot:\n"+string(raw)+"\n\nQuestion:\n"+question, nil)
 	}
-	if e != nil || failed || strings.TrimSpace(text) == "" {
-		return "", nonnil(e, errors.New(nonempty(text, "Claude read returned no answer")))
+	if e != nil || reply.failed || strings.TrimSpace(reply.text) == "" {
+		return "", nonnil(e, errors.New(nonempty(reply.text, "Claude read returned no answer")))
 	}
-	return text, nil
+	return reply.text, nil
 }
 func (h *Handle) Close() error {
 	h.closeOnce.Do(func() {
@@ -994,12 +1043,13 @@ func (h *Harness) Complete(ctx context.Context, r plugin.PromptRequest) (plugin.
 		}
 		options.StructuredOutputSchema = schema
 	}
-	text, failed, e := runSteerablePrompt(ctx, options, strings.Join(parts, "\n\n"), r.Steering)
+	reply, e := runSteerablePrompt(ctx, options, strings.Join(parts, "\n\n"), r.Steering)
 	if e != nil {
 		return plugin.PromptResult{}, e
 	}
+	text := reply.text
 	result := plugin.PromptResult{FinishReason: "stop", Output: plugin.PromptOutput{Type: "text", Text: text}}
-	if failed {
+	if reply.failed {
 		result.FinishReason = "other"
 	}
 	if r.OutputFormat.Type != "text" {
@@ -1010,10 +1060,13 @@ func (h *Harness) Complete(ctx context.Context, r plugin.PromptRequest) (plugin.
 	}
 	return result, nil
 }
-func runPrompt(ctx context.Context, options TransportOptions, prompt string) (string, bool, error) {
-	return runSteerablePrompt(ctx, options, prompt, nil)
+
+type nativePromptReply struct {
+	text            string
+	failed, refused bool
 }
-func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt string, steering *plugin.PromptSteering) (string, bool, error) {
+
+func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt string, steering *plugin.PromptSteering) (nativePromptReply, error) {
 	state := NewState()
 	turn := state.NewTurn("claude-prompt", model.AgentInput{Parts: []model.AgentInputPart{}}, options.Settings)
 	parser := newParser(options.Settings.requestedPermissionMode())
@@ -1049,7 +1102,7 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 	defer transport.Close()
 	defer steering.Drain()
 	if _, e := transport.Send(ctx, "claude-prompt", model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: prompt}}}, "now"); e != nil {
-		return "", false, e
+		return nativePromptReply{}, e
 	}
 	steering.Bind(func(ctx context.Context, text string) error {
 		_, err := transport.Send(ctx, "claude-prompt", model.AgentInput{Parts: []model.AgentInputPart{{Kind: "text", Text: text}}}, "next")
@@ -1058,12 +1111,12 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 	select {
 	case <-ctx.Done():
 		_ = transport.Interrupt(context.Background())
-		return "", false, ctx.Err()
+		return nativePromptReply{}, ctx.Err()
 	case result := <-done:
 		mu.Lock()
 		defer mu.Unlock()
 		if result.Outcome == "interrupted" {
-			return "", false, context.Canceled
+			return nativePromptReply{}, context.Canceled
 		}
 		text := strings.TrimSpace(turn.assistantText())
 		if steering != nil {
@@ -1072,10 +1125,11 @@ func runSteerablePrompt(ctx context.Context, options TransportOptions, prompt st
 		if structured != "" {
 			text = strings.TrimSpace(structured)
 		}
-		if result.Outcome == "failed" && text == "" {
-			return "", true, errors.New(nonempty(result.Error, "Claude prompt failed"))
+		reply := nativePromptReply{text: text, failed: result.Outcome == "failed", refused: result.Refused}
+		if reply.failed && text == "" {
+			return reply, errors.New(nonempty(result.Error, "Claude prompt failed"))
 		}
-		return text, result.Outcome == "failed", nil
+		return reply, nil
 	}
 }
 func catalogReferences(c catalog) (json.RawMessage, error) {

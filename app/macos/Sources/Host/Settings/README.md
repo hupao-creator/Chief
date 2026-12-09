@@ -21,8 +21,8 @@ selection, Undo, label activation and the draft close/save gate.
 | Settings surface | Native interactions |
 | --- | --- |
 | General | Interface theme popup, Vim navigation switch and full-screen wallpaper switch |
-| Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields, routing preset capsules and custom text editor |
-| Task Orchestration | Per-agent allowed-model controls and task roles with native model options |
+| Chief | Transparent coordinating Agent and dispatch-target icon buttons, execution fields |
+| Task Orchestration | Role gallery, staged agent/model/scenario editor and identity generation |
 | Tag and Super Thread | Inherited and independent choices, Super Thread pause, Harness seats, native execution fields and live capability animations |
 
 Tag and Super Thread offer Use Chief and Configure separately in Settings and
@@ -30,6 +30,13 @@ onboarding. Super Thread also offers Agent off. Settings exposes explanations
 through native tooltips and accessibility hints, and onboarding shows the
 selected explanation below the choices. An independent choice starts from the
 current Chief configuration when the role has no retained independent profile.
+The Chief, Tag and Super Thread OpenCode execution forms omit catalog models
+whose provider ID is exactly `opencode` and whose model ID or name contains
+`free` case-insensitively. Other providers, including `opencode-go`, and ordinary
+Agent Thread settings retain their catalog choices. A retained excluded value
+stays in the draft and appears as a disabled **Unavailable for this role** choice;
+the form does not replace it on mount, catalog refresh or inheritance. This is
+an option-list rule, not a Runtime dispatch or persistence rule.
 Settings stages edits until panel close. Onboarding saves at its step boundary.
 A paused Super Thread retains its settings, reports and pending work, and can
 continue through onboarding without an available execution profile.
@@ -37,10 +44,6 @@ continue through onboarding without an available execution profile.
 Both role editors omit permission choices. The
 [Runtime permission policy](../../../../../internal/core/runtime/README.md#background-execution-permissions)
 applies to inherited and independent work.
-
-Task Roles use the When to use text as the title for new cards. Saved names
-remain display aliases. The editor saves the purpose, Agent and native model
-options under the stable role ID.
 
 Report and Tag show the current Moku draft beside the inherited Agent in Settings,
 and the saved profile in onboarding. The Agent icon/title is centered in the same
@@ -108,7 +111,7 @@ Harness catalog, default and dependent-choice mapping remain at their callers.
 Embedded Thread editors retain their capsule/popover presentation.
 
 Mounted semantic controls invoke production callbacks. The [Settings e2e
-contract](#e2e-contract) covers its selected preset/save/reopen journey.
+contract](#e2e-contract) covers its execution profile save/reopen journey.
 
 [NativeSettingsNavigation](NativeSettingsNavigation.swift) shares section selection
 and the close gate between page controls and [semantic workspace actions](../Interaction/README.md).
@@ -214,7 +217,7 @@ existing persistence behavior.
 
 Close, Escape, backdrop and semantic navigation accept the three roles in one
 settings snapshot. Quit also accepts and awaits that snapshot before teardown.
-Invalid guidance, active IME composition or incomplete active model choices block
+Invalid task roles, active IME composition or incomplete active model choices block
 closing and keep the editor available. Plugin-local incomplete profiles and Claude
 custom text live in a visit-owned, scope-keyed editor draft across tab, Harness and
 mode changes; inactive/off configurations do not block closing. Complete dependent
@@ -232,12 +235,7 @@ overwriting them; inherited Tag/Report previews follow the Moku draft while thei
 catalog reads continue to use saved resource identities.
 
 Returning a local draft to its saved value adopts any newer streamed settings
-without issuing a redundant write. Persisted routing guidance is normalized,
-while the nonempty editor retains its exact text and native Undo ranges after
-save. Equivalent saved text still adopts unrelated streamed settings without
-an unnecessary write. Later typing and an enabled empty routing editor remain
-intact when unrelated fields save. Saving a change from nonempty guidance to
-empty text still stores null and closes the editor.
+without issuing a redundant write.
 
 Claude uses the shared Settings group, defaults toggle, model/effort/permission
 selects and CLI status. Its model menu retains a custom-identifier choice for
@@ -310,8 +308,7 @@ The shared Harness editor also shows native progress during initial acquisition.
 execution-snapshot failures do not also claim that the profile is merely unpinned. Harness-owned refresh/status controls remain responsible for their catalog states.
 
 The page's shared text-editing scope aggregates composition by editor owner.
-Both Moku and contributed application textareas report native marked-text
-lifecycle directly, including when their window is not the key window. Ending
+Single-line fields report marked text through the page’s native text-field observer. Ending
 or unmounting one editor releases only that editor's composition; unrelated
 text-field notifications cannot clear another editor's close/save gate.
 
@@ -326,50 +323,14 @@ During [first-run setup](../Onboarding/README.md), a stale draft can reconcile
 automatically when applying the local and remote changes in either order gives
 the same settings. Overlapping edits use the ordinary conflict controls.
 
-Moku displays its concrete saved execution profile. Background editors select inherited Moku configuration or an independent snapshot; switching back to inheritance retains the independent choice for later reuse. Moku, Super Thread Agent and Tag Agent use their built-in system instructions; settings do not expose full system-prompt replacement. Chief's “Task Orchestration Preferences” (任务编排偏好) offers Economy, Balanced,
-Performance and Custom separate capsule buttons after its basic execution fields
-and before Advanced options, including the complete Custom guidance editor.
-The production Settings entry uses `.compact, showsRoutingGuidance: true` for
-its map. Routing insertion and the compact row rhythm follow that explicit
-routing opt-in as well as the full Settings presentation. The visible execution
-field order is model, reasoning effort, Task Orchestration Preferences, then Advanced
-options. The compact onboarding map leaves routing guidance disabled.
-Moku rows use 12pt vertical padding instead of the default 15pt; label hierarchy,
-advanced disclosure padding and description spacing retain their existing metrics.
-The Custom editor places a transparent multiline AppKit viewport over a
-16-point rounded Regular Liquid Glass backdrop. The backdrop uses the panel’s
-appearance and uses an opaque, outlined background with Reduce Transparency. The
-editor shares [Chief's animated insertion point](../../Shared/PluginUI/README.md#cards-composer-and-forms),
-using the adaptive label color for its core. The text viewport uses symmetric
-16-point horizontal and 12-point vertical text insets. The empty editor's hint
-uses the same text origin, paragraph metrics and wrapping as typed text,
-aligning with the first insertion position. The hint stays outside the editable
-value. The insertion point indicates focus without an accent outline. Validation
-uses a danger outline. AppKit owns selection, Undo, IME and accessibility. See the
-[native editor replay](../../../../../tools/e2e/README.md#custom-task-orchestration-editor).
-The preset buttons reuse the role-mode choice style, show a checkmark on the selected item and
-wrap into fewer columns as the window narrows. Each capsule includes an info
-icon and exposes its own localized explanation as a native tooltip and
-accessibility hint. The whole capsule, including the icon, selects the preset.
-The preset explanations use cost-effective and frontier model categories. Runtime
-owns concrete model names and routing guidance. The saved
-`moku.routingPreset` activates general routing guidance on the next Moku
-execution. Custom restores the separately retained `moku.routingGuidance`
-text editor and is saved explicitly, including when empty. With no saved preset,
-nonblank manual guidance opens as Custom; otherwise Balanced is selected.
-Opening Settings does not write or replace an existing preference. Selecting a preset and
-switching interface language never replaces that text. Tabs use discrete
-draft semantics, retain keyboard/accessibility selection, and localize through
-`DesktopLocale` in Chinese and English. Custom text keeps its existing validation,
-composition and close-flush behavior. Runtime injects routing priorities without fixed model mappings or candidate
-groups; native creation admission still owns availability. See
-[model routing policy](../../../../../internal/services/moku/README.md#model-routing-preferences).
+Moku displays its concrete saved execution profile. Background editors select inherited Moku configuration or an independent snapshot; switching back to inheritance retains the independent choice for later reuse. Moku, Super Thread Agent and Tag Agent use their built-in system instructions; settings do not expose full system-prompt replacement.
+The Chief Agent page presents the execution profile and Advanced options. Its rows use 12pt vertical padding. Chief uses the [built-in routing policy](../../../../../internal/services/moku/README.md#model-routing-preferences).
 A running execution/batch retains its admitted profile. Plugin availability still limits application sections and the Moku Harness roster;
 Settings does not expose plugin enablement or service-restart instructions.
 
 The [landing setup demo](../../../../../demos/landing-setup/README.md) mounts the
 same Moku coordination map with an in-memory settings model. Its `.compact`
-presentation omits map labels and Task Orchestration Preferences. Settings also uses this map presentation and shows the four preference choices directly. Both presentations
+presentation omits map labels. Both presentations
 use the circular vector avatar with the same selection, handoff
 and target feedback; the Settings page retains its native execution editors and saved values.
 
@@ -377,7 +338,7 @@ Changing the coordinating Harness is rejected through the existing save-error
 path while Moku or any ordinary Agent Thread is busy, including pending input
 and waiting interactions. Other settings remain editable. Switching saves the previous conversation as read-only history.
 
-The [Settings e2e contract](#e2e-contract) exercises a mounted preset save,
+The [Settings e2e contract](#e2e-contract) exercises a mounted Codex effort selection,
 close and reopen against the real Runtime. It does not certify four-Harness cold
 capacity, arbitrary resource discovery or every Settings/IME combination. The
 [Settings demo](../../../../../demos/settings-navigation/README.md) uses fixtures
@@ -411,7 +372,7 @@ visit plays once and retains its completed composition. Leaving the tab unmounts
 and cancels its animation; inactive/hidden windows settle an interrupted playback
 to the final frame without replaying on activation. Tag pauses SpriteKit after
 rendering its final frame. Settings has no onboarding progress
-or admission steps. Onboarding alone omits Task Orchestration Preferences. `draft.flush()`
+or admission steps. `draft.flush()`
 awaits accepted writes and rejects incomplete/composing/failed edits before a
 step can finish. `flushForQuit()` retains its retired-draft semantics.
 Harness editors report acquisition and incomplete local model choices through
@@ -469,21 +430,8 @@ separate verification boundaries.
 
 ## E2E contract
 
-[`E2E-SETTINGS-001`](../../../../../tools/e2e/README.md) operates the actual
-`moku.routingPreset.economy|balanced|performance|custom` mounted action controls.
-The fresh connected profile uses real Runtime and Codex discovery. From Overview,
-the runner opens Settings, verifies that Chief Agent is selected, opens General after the two role tabs,
-checks the three defaults and the effective AppKit appearance after selecting Dark, Light and Follow System,
-then returns to Chief Agent and activates an unselected Economy or Performance
-capsule using its observed handle, and observes its selected value after refresh.
-It closes through the normal save gate, checks the exact saved preset through
-public `state:load`, then reopens on Chief Agent and observes the same selection. The `settings-general.json` and
-`settings-before/edited/persisted/reopened.json` artifacts and UI/API transcripts
-retain the criterion inputs.
+[`E2E-SETTINGS-001`](../../../../../tools/e2e/README.md) opens Chief Agent and checks the default section order and General preferences. The replay changes the theme, returns to Chief Agent, checks that the retired controls are absent, and selects a different Codex reasoning effort. It closes Settings, checks the saved effort through public Runtime state, and reopens the form on a legacy Custom profile to check the effort and the absence of routing controls. The `settings-general.json` and `settings-before/edited/persisted/reopened.json` artifacts retain the observations.
 
-The scenario covers one preset's binding, draft, save, transport, persistence
-and reopened display. It does not cover IME, custom text, shortcut/pointer input,
-conflict/error recovery, other preferences or model-selection effectiveness.
 Mounted-control automation invokes the production callback, not a JSON mutation.
 Run receipts establish measured status; a source-level scenario definition or
 successful non-GUI preparation does not establish a desktop pass.
@@ -495,19 +443,60 @@ General applies each edit immediately in the native workspace profile, independe
 ## Task Orchestration
 
 The tab reads all published ordinary-task models through `harness:dispatch-options`
-on entry and when presentation versions change. It uses the full catalog to edit
-each agent’s allowed models and that agent’s allowed subset to configure a role.
-Published names are display labels. The saved model identity includes the native
-provider where offered. A retained entry outside the catalog remains visible and
-removable. Selecting **Only allow selected models** starts an empty selection;
-clearing the switch removes that agent’s restriction.
+on entry and when presentation versions change. An OpenCode role selects a
+provider before choosing a model. The model picker shows only models published
+by that provider. Changing the provider clears the model and its dependent
+options and requires a new model before proceeding. The saved provider and
+model identify the original selection when reopening a role. Other Harness
+editors list the selected Harness's published models. Saved choices missing
+from the catalog stay visible as unavailable.
 
-**Add Role** opens an inline draft. Selecting a model initializes its supported
-thinking and service settings from the published choices. A role can carry a
-Pi thinking level, an OpenCode variant or a Codex service tier. Antigravity
-encodes effort in its model ID. Changing agent clears the model and its options.
-The **When to use** field describes the situations where Chief should select the role.
-Settings close commits the draft and
-returns to an incomplete role when its required fields need attention. Changes
-to allowed models keep the saved roles, including any excluded model, visible
-for repair. [Moku dispatch](../../../../../internal/services/moku/README.md)
+Below the roster, **Add Role** and **Build Team from History** sit side by side
+as independent 112 × 39 pt glass buttons with a 12 pt gap. Each button's full
+surface activates its action and has its own accessible name. A short caption
+below the buttons identifies where history excerpts go. The history button
+also exposes the caption as an accessibility hint.
+[Native layout and input replay](../../../../../tools/e2e/README.md#task-role-entry-buttons)
+
+**Add Role** expands the editor below the roster. Choose a Harness,
+configure its model, then describe the intended use. Selecting a model seeds
+its supported options from the publication. A role can carry a Pi thinking
+level, an OpenCode variant or a Codex service tier. Antigravity encodes
+effort in its model ID. Changing Harness clears the model and options.
+
+The roster draws one transparent kitchen portrait above each name. Role
+generation runs in the lower panel. The Settings visit owns the request and
+the editable choices across tab switches. Cancelling generation returns to
+the editor. A failed request keeps its choices for retry. Closing the visit
+discards an unfinished addition and fences off any late result. A successful
+result appends the role to the settings draft, and the usual settings close
+saves the revision. Editing a member retains its identity. A role without a
+portrait uses a stable bundled kitchen character, and one without a name
+displays its intended use.
+
+**Build Team from History** discloses that excerpts of user messages and their
+recorded settings go to the selected Chief model. It starts only from the closed editor, uses catalog options from
+all enabled dispatch Harnesses, and shares the visit's cancellation token
+with role generation. The complete selectable catalog reaches the Runtime,
+which keeps it local for dispatch matching. The runtime samples up to 12 dated
+user messages, looking back another seven days when the current sample is short.
+When the sample has no assignable model, the preview offers guidance to enable a recently used agent or
+choose **Add Role**. Team Preview shows the intended use, target and source
+Harness names for each suggestion. Each selection can be toggled independently.
+Adding the selection assigns ordinary role IDs and appends to the current
+draft in a single change. Existing roles with a matching name or purpose and
+suggestions with unavailable targets cannot be added. Retry resamples history.
+Closing the visit cancels pending work and discards any unapplied preview.
+The normal settings save persists added roles. [Mounted replay](../../../../../tools/e2e/README.md#team-from-native-history)
+
+The lower panel animates its width and height around its top center. Its glass
+and content clip use the same displayed bounds. Form controls keep their
+full-size layout and fade in once the aperture reaches the form's content
+insets. Both entry buttons return near the end of contraction. Reversing direction
+retargets from the displayed size. Reduce Motion places the panel and contents
+at their destination together. Core Animation fades in newly generated roster
+members. Glass backs the controls and text field, with an opaque fallback under
+Reduce Transparency. The AppKit editor draws its text and placeholder above
+the material. [Native frame replay](../../../../../tools/e2e/README.md#task-role-panel-transitions)
+
+[Native role gallery](NativeTaskOrchestrationSettings.swift) · [Visit and generation](TaskRoleCreation.swift) · [Runtime settings and identity generation](../../../../../internal/core/runtime/README.md#task-orchestration-settings)

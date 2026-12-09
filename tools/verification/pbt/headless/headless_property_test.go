@@ -35,7 +35,7 @@ func edits(t *rapid.T, fields []string, min, max int, name string) []edit {
 	return rapid.SliceOfN(action, min, max).Draw(t, name)
 }
 
-var settingsFields = []string{"routing", "targets", "ordinary", "native-default", "chief", "roles", "allowlist", "tag", "report", "plugin", "extension", "invalid", "repeat", "race"}
+var settingsFields = []string{"routing", "targets", "ordinary", "native-default", "chief", "roles", "tag", "report", "plugin", "extension", "invalid", "repeat", "race"}
 
 func TestHeadlessSettingsProperties(t *testing.T) {
 	runProperty(t, "settings", func(t *rapid.T) any {

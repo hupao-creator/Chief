@@ -32,14 +32,46 @@ type rendererMessageFields struct {
 	Todos       json.RawMessage `json:"todos"`
 }
 type rendererSource struct {
-	fields  map[string]json.RawMessage
-	records map[string]map[string]rendererRecord
+	fields      map[string]json.RawMessage
+	records     map[string]map[string]rendererRecord
+	nativeOrder map[string]int
+	nativeTurn  map[string]int
 }
 
 func newRendererSource(raw json.RawMessage) rendererSource {
 	source := rendererSource{fields: make(map[string]json.RawMessage), records: make(map[string]map[string]rendererRecord)}
 	_ = json.Unmarshal(raw, &source.fields)
 	return source
+}
+
+// indexNativeTranscript records the authoritative native order and user-turn
+// ordinal for each native message. The reader only uses these fields when every
+// retained message has evidence and the projection was not truncated.
+func (source *rendererSource) indexNativeTranscript(transcript Object) {
+	source.nativeOrder = map[string]int{}
+	source.nativeTurn = map[string]int{}
+	turn := 0
+	for index, item := range array(transcript["messages"]) {
+		value := object(item)
+		id := str(value["id"])
+		if id == "" {
+			continue
+		}
+		if str(value["type"]) == "user" {
+			turn++
+		}
+		source.nativeOrder[id] = index
+		source.nativeTurn[id] = turn
+	}
+}
+
+func (source rendererSource) native(result Object, message *Message) {
+	order, exists := source.nativeOrder[message.NativeMessageID]
+	if !exists {
+		return
+	}
+	result["nativeOrder"] = order
+	result["nativeTurn"] = source.nativeTurn[message.NativeMessageID]
 }
 
 func (source rendererSource) has(key string) bool { _, exists := source.fields[key]; return exists }

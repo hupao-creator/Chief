@@ -82,7 +82,7 @@ type Configuration struct {
 	RetainInput                func(context.Context, string, model.AgentInput) (model.AgentInput, error)
 	CanonicalizeInput          func(context.Context, model.AgentInput) (model.AgentInput, error)
 	StageAttachments           func(context.Context, json.RawMessage) (any, error)
-	CollectContext             func(context.Context, string, model.Settings) ([]plugin.ContextEntry, error)
+	CollectContext             func(context.Context, string) ([]plugin.ContextEntry, error)
 	SuperThreadContext         func(context.Context, string) (json.RawMessage, error)
 	Ledger                     func(string) plugin.TelemetryLedger
 	// Runtime captures the current ordinary Thread target and owns stop provenance.

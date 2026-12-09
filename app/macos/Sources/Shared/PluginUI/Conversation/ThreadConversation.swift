@@ -142,6 +142,7 @@ public struct ThreadConversation: View {
     @State private var sidebarFocusRevision = 0
     @State private var userMessages = false
     @Environment(\.threadAgentDetail) private var agentDetail
+    @Environment(\.nativeAgentReadingPaper) private var agentReadingPaper
     @Environment(\.threadRelatedExecution) private var relatedExecution
     @Environment(\.nativeReportSidecards) private var reportSidecards
     @State private var manualWork: Bool?
@@ -352,7 +353,7 @@ public struct ThreadConversation: View {
         .font(NativeTypography.inter(size: 16))
         .environment(\.nativeInteractionQuestionInDocument, true)
         .foregroundStyle(NativePalette.thread.ink.swiftUI)
-        .background(NativePalette.thread.canvas.swiftUI)
+        .background(agentReadingPaper == nil ? NativePalette.thread.canvas.swiftUI : Color.clear)
         .preference(key: ThreadConversationInputTargetKey.self, value: inputTarget(in: index))
         .onChange(of: threadId, initial: true) { _, _ in
             edgeHeadingVisit = nil
@@ -396,8 +397,11 @@ public struct ThreadConversation: View {
         GeometryReader { bounds in
             if agentDetail {
                 pageStack.overlayPreferenceValue(ThreadDocumentLeadingMargin.self) { margin in
-                    historySidebar(availableWidth: bounds.size.width, margin: margin ?? 0)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    GeometryReader { viewport in
+                        historySidebar(availableWidth: viewport.size.width, margin: margin ?? 0)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .modifier(NativeAgentHistoryViewportInsets(enabled: agentReadingPaper != nil))
                 }
             } else {
                 HStack(spacing: 0) {
@@ -597,7 +601,7 @@ public struct ThreadConversation: View {
         if case .manifest = context?.content, let renderRow { content = renderRow(row.id) }
         else { content = AnyView(row.node.nativeReadingContentReady()) }
         return AnyView(content.environment(\.nativeReadingContentReady,
-            row.execution?.id == contentHandoff?.executionID ? contentHandoff?.ready : nil))
+            row.execution?.id == contentHandoff?.executionID ? contentHandoff : nil))
     }
     private func historyPage() -> some View {
         ThreadHistoryDocument(edgePager: canPageExecutions ? edgePager : nil, relatedRoute: relatedExecution ? edgeRoute : nil,

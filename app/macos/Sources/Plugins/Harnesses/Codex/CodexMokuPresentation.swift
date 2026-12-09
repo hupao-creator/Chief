@@ -19,7 +19,7 @@ public enum CodexMokuProjection {
             guard let message = (turn["timeline"]?.arrayValue ?? []).last(where: {
                 $0["kind"]?.stringValue == "assistant" && !codexTrim($0["content"]).codeUnits.isEmpty
             }) else { continue }
-            let excerpt = codexHeadPoints(codexTrim(message["content"]), limit: maximumReplyExcerptPoints)
+            let excerpt = codexTrim(message["content"]).prefix(codePoints: maximumReplyExcerptPoints)
             reply = .object([
                 "id": .text(codexJSONString(.array([turn["executionId"] ?? .null, message["id"] ?? .null]))),
                 "executionId": turn["executionId"] ?? .null,
@@ -86,36 +86,9 @@ public func codexMokuReplyAnchor(state: JSONValue, message: JSONValue?) -> JSONT
     CodexMokuProjection.replyAnchor(state: state, message: message)
 }
 
-/// ECMAScript trim differs from Foundation's whitespace set (notably FEFF).
-/// Work on UTF-16 to keep native identifiers and isolated surrogates lossless.
 func codexTrim(_ value: JSONValue?) -> JSONText {
     guard case .string(let text) = value else { return JSONText("") }
-    var start = 0
-    var end = text.codeUnits.count
-    while start < end && codexIsJSWhitespace(text.codeUnits[start]) { start += 1 }
-    while end > start && codexIsJSWhitespace(text.codeUnits[end - 1]) { end -= 1 }
-    return JSONText(codeUnits: Array(text.codeUnits[start..<end]))
-}
-
-private func codexIsJSWhitespace(_ unit: UInt16) -> Bool {
-    switch unit {
-    case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
-         0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-    default: false
-    }
-}
-
-func codexHeadPoints(_ text: JSONText, limit: Int) -> JSONText {
-    var end = 0
-    var points = 0
-    while end < text.codeUnits.count && points < max(0, limit) {
-        let unit = text.codeUnits[end]
-        let pair = (0xD800...0xDBFF).contains(unit) && end + 1 < text.codeUnits.count &&
-            (0xDC00...0xDFFF).contains(text.codeUnits[end + 1])
-        end += pair ? 2 : 1
-        points += 1
-    }
-    return JSONText(codeUnits: Array(text.codeUnits.prefix(end)))
+    return text.trimmed()
 }
 
 func codexJSONString(_ value: JSONValue) -> String {

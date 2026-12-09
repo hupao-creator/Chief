@@ -193,6 +193,15 @@ func rendererBoundMessage(message Object, limits rendererLimits) bool {
 			message[key] = rendererBoundText(value, limits.short)
 		}
 	}
+	for _, key := range []string{"nativeOrder", "nativeTurn"} {
+		if value, exists := message[key]; exists {
+			if number, ok := rendererInteger(value); ok && number >= 0 {
+				message[key] = number
+			} else {
+				delete(message, key)
+			}
+		}
+	}
 	if value, exists := message["status"]; exists {
 		if status := rendererText(value); rendererOneOf(status, "streaming", "complete", "failed", "cancelled") {
 			message["status"] = status

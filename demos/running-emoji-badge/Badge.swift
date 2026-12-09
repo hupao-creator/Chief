@@ -57,7 +57,7 @@ struct CandidateBadge: View {
                 }
             }
         case .matrix:
-            ThreadCardProviderStatus(label: brand.label, emoji: emoji, running: true)
+            PerforationPreviewBadge(emoji: emoji)
         case .titanium, .latitude, .split, .duet, .steps:
             ZStack {
                 BadgeFinish(style: style, time: t)

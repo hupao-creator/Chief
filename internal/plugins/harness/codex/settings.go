@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -399,15 +398,22 @@ func PromptSettings(settings, source Map) (Map, error) {
 		profile = source
 	}
 	out := Map{}
-	for _, key := range []string{"model", "effort", "serviceTier"} {
+	for _, key := range []string{"model", "effort", "serviceTier", "executablePath"} {
 		if value, exists := profile[key]; exists {
 			out[key] = csCopy(value)
 		}
 	}
 	if source != nil {
 		out["effort"] = "low"
-		if value, exists := source["executablePath"]; exists {
-			out["executablePath"] = value
+	} else if thinking, ok := profile["thinking"]; ok {
+		// An unsaved Chief selection carries the native thinking choice. Saved
+		// execution snapshots already carry the resolved effort.
+		effort, err := ThinkingEffort(thinking)
+		if err != nil {
+			return nil, err
+		}
+		if effort != "" {
+			out["effort"] = effort
 		}
 	}
 	return out, nil
@@ -756,12 +762,6 @@ func (s *SettingsAPI) Presentation(ctx context.Context, request plugin.SettingsP
 	presentation, err := s.catalog.LoadPresentation(ctx, request.Cwd, configured, request.Refresh, request.ModelReferences)
 	if err != nil {
 		return nil, err
-	}
-	if request.ModelVisible != nil {
-		models := ccModels(presentation["models"])
-		presentation["models"] = slices.DeleteFunc(models, func(m Map) bool {
-			return !request.ModelVisible("", csString(m["value"]))
-		})
 	}
 	return json.Marshal(presentation)
 }

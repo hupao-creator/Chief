@@ -11,9 +11,9 @@ extension EnvironmentValues {
     @Entry var threadIdentityTransition: ThreadIdentityTransition? = nil
 }
 extension View {
-    func threadIdentityElement(_ element: String, detail: Bool, text: String = "") -> some View {
+    func threadIdentityElement(_ element: String, detail: Bool, text: String = "", image: CGImage? = nil) -> some View {
         modifier(ThreadIdentityElement(element: element, detail: detail))
-            .modifier(ThreadIdentityBridgeModifier(element: element, detail: detail, text: text))
+            .modifier(ThreadIdentityBridgeModifier(element: element, detail: detail, text: text, image: image))
     }
 }
 private struct ThreadIdentityElement: ViewModifier {

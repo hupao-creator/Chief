@@ -103,12 +103,14 @@ struct OpenCodeState: Hashable, Sendable {
 struct OpenCodeMessage: Hashable, Sendable, Identifiable {
     let raw: JSONValue
     init(_ value: JSONValue) throws {
-        try ocOnly(value, ["id", "executionId", "role", "text", "nativeSessionId", "nativeMessageId", "createdAt", "status", "parts", "toolCallId", "toolName", "arguments", "result", "toolError", "argumentsDisplay", "resultDisplay", "replyError", "isError", "model", "provider", "variant", "usage", "attachments", "todos", "inherited", "annotations", "presentation", "followUp"])
+        try ocOnly(value, ["id", "executionId", "role", "text", "nativeSessionId", "nativeMessageId", "createdAt", "status", "parts", "toolCallId", "toolName", "arguments", "result", "toolError", "argumentsDisplay", "resultDisplay", "replyError", "isError", "model", "provider", "variant", "usage", "attachments", "todos", "inherited", "annotations", "presentation", "followUp", "nativeOrder", "nativeTurn"])
         _ = try ocRequiredText(value, "id", nonempty: true); _ = try ocRequiredText(value, "executionId", nonempty: true)
         try ocOptionalText(value, ["text"])
         guard ["user", "assistant", "tool"].contains(value["role"]?.stringValue ?? "") else { throw OpenCodeError.invalidState }
         if let presentation = value["presentation"], !["ordinary", "internal"].contains(presentation.stringValue ?? "") { throw OpenCodeError.invalidState }
         if let followUp = value["followUp"], value["role"] != .text("user") || followUp.boolValue == nil { throw OpenCodeError.invalidState }
+        if let order = value["nativeOrder"], !ocNonnegative(order) { throw OpenCodeError.invalidState }
+        if let turn = value["nativeTurn"], !ocNonnegative(turn) { throw OpenCodeError.invalidState }
         try ocOptionalText(value, ["nativeSessionId", "nativeMessageId", "toolCallId", "toolName", "model", "provider", "variant", "argumentsDisplay", "resultDisplay", "replyError"])
         if value["role"] == .text("tool") {
             guard value["arguments"] == nil || value["argumentsDisplay"] == nil,
@@ -171,6 +173,8 @@ struct OpenCodeMessage: Hashable, Sendable, Identifiable {
     var isSteer: Bool { raw["followUp"] == .bool(true) && raw["presentation"] == .text("ordinary") }
     var status: String? { raw["status"]?.stringValue }
     var inherited: Bool { raw["inherited"] == .bool(true) }
+    var nativeOrder: Int? { raw["nativeOrder"]?.intValue }
+    var nativeTurn: Int? { raw["nativeTurn"]?.intValue }
     var parts: [JSONValue] { raw["parts"]?.arrayValue ?? [] }
 }
 struct OpenCodeUsage: Hashable, Sendable {
@@ -301,26 +305,6 @@ func ocJSONString(_ value: JSONValue) -> JSONText {
     }
     return JSONText(String(decoding: (try? value.encodedData()) ?? Data(), as: UTF8.self))
 }
-func ocIsECMAScriptWhitespace(_ unit: UInt16) -> Bool {
-    switch unit {
-    case 0x09...0x0D, 0x20, 0xA0, 0x1680, 0x2000...0x200A,
-         0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-    default: false
-    }
-}
-func ocTrimText(_ value: JSONText) -> JSONText {
-    return JSONText(codeUnits: Array(value.codeUnits.drop(while: ocIsECMAScriptWhitespace)
-        .reversed().drop(while: ocIsECMAScriptWhitespace).reversed()))
-}
-func ocHeadText(_ value: JSONText, points: Int) -> JSONText {
-    var index = 0, count = 0
-    while index < value.codeUnits.count && count < points {
-        let unit = value.codeUnits[index]
-        index += (0xD800...0xDBFF).contains(unit) && index + 1 < value.codeUnits.count && (0xDC00...0xDFFF).contains(value.codeUnits[index + 1]) ? 2 : 1
-        count += 1
-    }
-    return JSONText(codeUnits: Array(value.codeUnits.prefix(index)))
-}
 func ocPublicID(_ kind: String, _ parts: [JSONText]) -> JSONText {
     // Match Go encoding/json's v2 array encoding, including HTML-safe escapes.
     let json = ocJSONStringID([.text("mokusei.opencode.public-interaction.v2")] + parts.map(JSONValue.string)).string
@@ -371,14 +355,14 @@ private func ocValidateRemainingState(_ state: JSONValue) throws {
         case "reasoning":
             try ocOnly(foreground, ["kind", "sequence", "text", "textOffset"])
             let text = try ocRequiredText(foreground, "text")
-            guard text.codeUnits.count <= 65_536, !text.codeUnits.contains(0), ocHeadText(text, points: 32_768) == text else { throw OpenCodeError.invalidState }
+            guard text.codeUnits.count <= 65_536, !text.codeUnits.contains(0), text.prefix(codePoints: 32_768) == text else { throw OpenCodeError.invalidState }
             if let offset = foreground["textOffset"] { guard let integer = offset.intValue, integer >= 0 else { throw OpenCodeError.invalidState } }
         case "assistant-text": try ocOnly(foreground, ["kind", "sequence"])
         case "tool-call":
             try ocOnly(foreground, ["kind", "sequence", "callId", "toolName"])
             _ = try ocRequiredText(foreground, "callId", nonempty: true)
             let toolName = try ocRequiredText(foreground, "toolName", nonempty: true)
-            guard !ocTrimText(toolName).codeUnits.isEmpty, ocHeadText(toolName, points: 64) == toolName else { throw OpenCodeError.invalidState }
+            guard !toolName.trimmed().codeUnits.isEmpty, toolName.prefix(codePoints: 64) == toolName else { throw OpenCodeError.invalidState }
         default: throw OpenCodeError.invalidState
         }
     }
@@ -416,7 +400,7 @@ private func ocValidateAnnotation(_ value: JSONValue) throws {
     func uuid(_ text: JSONText) -> Bool {
         text.string.range(of: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$", options: .regularExpression) != nil || text == "00000000-0000-0000-0000-000000000000" || text == "ffffffff-ffff-ffff-ffff-ffffffffffff"
     }
-    let comment = ocTrimText(try ocRequiredText(value, "comment"))
+    let comment = try ocRequiredText(value, "comment").trimmed()
     guard uuid(try ocRequiredText(value, "id")), !comment.codeUnits.isEmpty, comment.codeUnits.count <= 10_000,
           ["element", "region"].contains(value["kind"]?.stringValue ?? ""),
           let url = URL(string: try ocRequiredText(value, "url").string), ["http", "https"].contains(url.scheme), url.host != nil,

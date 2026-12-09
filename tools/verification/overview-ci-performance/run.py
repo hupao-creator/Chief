@@ -21,7 +21,7 @@ import traceback
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[2]
 sys.path.insert(0, str(SOURCE.parent))
-from native_replay import NativeReplay
+from native_replay import NativeReplay, file_sha256
 
 PRODUCT_PATHS = ["app/macos/Sources", "app/macos/Plugins", "app/macos/Package.swift",
                  "app/macos/Package.resolved", "internal", "cmd", "go.mod", "go.sum"]
@@ -154,10 +154,6 @@ def write_json(path, value):
     temporary.replace(path)
 
 
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def git(repo, *arguments):
     return subprocess.check_output(["git", *arguments], cwd=repo, text=True).strip()
 
@@ -165,7 +161,7 @@ def git(repo, *arguments):
 def hash_files(root, files):
     # Hash names and content digests with unambiguous separators; retain every
     # per-file digest so this inventory is independently reproducible.
-    hashes = {str(path.relative_to(root)): digest(path) for path in sorted(files)}
+    hashes = {str(path.relative_to(root)): file_sha256(path) for path in sorted(files)}
     encoded = b"".join(name.encode() + b"\0" + value.encode() + b"\n" for name, value in hashes.items())
     return {"sha256": hashlib.sha256(encoded).hexdigest(), "files": hashes,
             "algorithm": "sha256 of sorted UTF-8 relative path + NUL + file SHA256 hex + LF"}
@@ -1186,7 +1182,9 @@ def main():
             flags = list(SWIFT_FLAGS)
             if (checkout / "app/macos/Sources/Host/Shell/DesktopLocale.swift").is_file():
                 flags.extend(["-D", "CHIEF_SYSTEM_PRESENTATION"])
-            if (checkout / "app/macos/Sources/Shared/PluginUI/Cards/RunningThreadBadge.swift").is_file():
+            if (checkout / "app/macos/Sources/Shared/PluginUI/Cards/NotoThreadBadge.swift").is_file():
+                flags.extend(["-D", "CHIEF_NOTO_BADGE"])
+            elif (checkout / "app/macos/Sources/Shared/PluginUI/Cards/RunningThreadBadge.swift").is_file():
                 flags.extend(["-D", "CHIEF_RUNNING_BADGE"])
             probe_build = {"sources": list(map(str, sources)), "swiftFlags": flags,
                            "configuration": "release", "startedAt": utc(), "succeeded": False}
@@ -1204,7 +1202,7 @@ def main():
                 write_json(build_dir / "probe-build.json", probe_build)
             shutil.copy2(runtime, replay.workspace / "runtime")
             build = report["builds"][side]
-            build.update(probeSHA256=digest(replay.executable), runtimeSHA256=digest(runtime),
+            build.update(probeSHA256=file_sha256(replay.executable), runtimeSHA256=file_sha256(runtime),
                          stagedApplication=str(replay.application), stagedExecutable=str(replay.executable))
             write_json(build_dir / "build.json", build)
             save_report(output, report)

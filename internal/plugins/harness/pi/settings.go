@@ -806,7 +806,7 @@ func (s *settingsAPI) Presentation(ctx context.Context, input plugin.SettingsPre
 	}
 	observed, err := s.observe(ctx, selected, input.Cwd, true, input.Refresh, input.RoutingCatalog)
 	var rejected *plugin.ToolCallError
-	if !input.RoutingCatalog && errors.As(err, &rejected) && !errors.Is(err, errRPCCleanupIncomplete) && ctx.Err() == nil {
+	if !input.RoutingCatalog && errors.As(err, &rejected) && !errors.Is(err, ErrCleanupIncomplete) && ctx.Err() == nil {
 		// Pi can reject a removed provider before serving the inventory RPC.
 		// The editor still needs the available models to repair that selection.
 		observed, err = s.observe(ctx, ThreadSettings{ExecutablePath: selected.ExecutablePath}, input.Cwd, true, input.Refresh)
@@ -830,9 +830,6 @@ func (s *settingsAPI) Presentation(ctx context.Context, input plugin.SettingsPre
 	}
 	models := []model.Object{}
 	for _, m := range observed.Models {
-		if input.ModelVisible != nil && !input.ModelVisible(m.Provider, m.ID) {
-			continue
-		}
 		levels := NativeThinkingLevels(m)
 		isSelected := observed.State.Model != nil && m.Provider == observed.State.Model.Provider && m.ID == observed.State.Model.ID
 		if isSelected {

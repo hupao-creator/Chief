@@ -468,9 +468,9 @@ func nativeDecorationJSON(_ root: NSView) -> [String: Any] {
     var badges = 0, animatedBadges = 0
     var surfaces: [[String: Any]] = []
 
-    func hasSweep(_ layer: CALayer) -> Bool {
-        if layer.animation(forKey: "badge.sweep") != nil { return true }
-        return (layer.sublayers ?? []).contains(where: hasSweep)
+    func hasBadgeMotion(_ layer: CALayer) -> Bool {
+        if ["noto.frames", "noto.movement", "badge.sweep"].contains(where: { layer.animation(forKey: $0) != nil }) { return true }
+        return (layer.sublayers ?? []).contains(where: hasBadgeMotion)
     }
 
     @MainActor
@@ -496,9 +496,10 @@ func nativeDecorationJSON(_ root: NSView) -> [String: Any] {
         let cloud = name.contains("NativeOverviewCloudSurface")
         let scan = name.contains("NativeCardScanView")
         // Count the card badges, excluding the same surface rendered in active filters.
-        if name == "RunningThreadBadgeSurface", view.identifier?.rawValue != "OverviewTagActivityPerforations" {
+        if view.identifier?.rawValue == "NotoRunningBadge" ||
+                (name == "RunningThreadBadgeSurface" && view.identifier?.rawValue != "OverviewTagActivityPerforations") {
             badges += 1
-            if let layer = view.layer, hasSweep(layer) { animatedBadges += 1 }
+            if let layer = view.layer, hasBadgeMotion(layer) { animatedBadges += 1 }
         }
         if cloud { clouds += 1 }
         if scan { scans += 1 }
@@ -507,7 +508,10 @@ func nativeDecorationJSON(_ root: NSView) -> [String: Any] {
         for child in view.subviews { visit(child) }
     }
     visit(root)
-    #if CHIEF_RUNNING_BADGE
+    #if CHIEF_NOTO_BADGE
+    // This workload intentionally leaves generated Thread emoji unset.
+    let runningDecorationActive = badges == 0 && animatedBadges == 0 && clouds == 0
+    #elseif CHIEF_RUNNING_BADGE
     let runningDecorationActive = badges == 4 && animatedBadges == 4 && clouds == 0
     #else
     let runningDecorationActive = clouds == 40 && activeMetal == 4 && badges == 0

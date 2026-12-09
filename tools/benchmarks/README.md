@@ -184,10 +184,13 @@ python3 tools/benchmarks/benchmark.py compare-badge \
 
 The artifact must support `--benchmark-agent-emoji-badge flat|liquid-glass`
 inside the isolated Overview scenario. Ordinary launches and the default
-benchmark use a regular Liquid Glass Agent card and a 44pt glass emoji backdrop.
+benchmark use the [theme-tinted Clear Agent card](../../app/macos/Sources/Host/Overview/README.md) and a 44pt glass emoji backdrop.
+The ordinary clear glass backdrop uses the selected left tag's emoji tint
+strength; the flat comparison keeps a neutral fill. Reduce Transparency blends that tint
+into an opaque fill in the ordinary app.
 Completed emoji badges use a pale green tint in glass mode and an opaque green
-fill in flat mode. Both variants use the same card shell, 21pt emoji, terminal
-mark and running perforations. Only Agent badges with an emoji participate.
+fill in flat mode. Both variants use the same card shell, Noto foreground, terminal
+mark and running playback. Only Agent badges with an emoji participate.
 Reduce Transparency selects opaque palette fills, so the external comparison
 rejects runs with that setting enabled. The App writes its admitted material, PID and accessibility settings
 to the public `benchmark-scenario.json` receipt before constructing the workspace.

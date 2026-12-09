@@ -172,6 +172,7 @@ extension NativeWorkspacePresentation {
             "sceneKey": .text(overview.sceneKey), "layingOut": .bool(canvas.isLayingOut),
             "stage": canvas.motionStages.activeOwner.map(JSONValue.text) ?? .null,
             "filters": .array(overview.visibleFilters.map(filter)), "cards": .array(cards),
+            "mountedAgentBadges": .object(canvas.mountedAgentBadges),
             "mountedCardIds": .array(canvas.mountedCardIDs.sorted().map(JSONValue.text)),
             "placements": .array(placements), "camera": cameraState,
             "controls": .object(Dictionary(uniqueKeysWithValues: NativeOverviewControlGroup.allCases.map { group in

@@ -292,12 +292,11 @@ func (reader *EventReader) Read(snapshot Snapshot) ([]Event, error) {
 		if snapshot.data != nil {
 			current, _ = indexGet(snapshot.data.lifecycle.selections, key)
 		}
-		indexDiff(reader.streams[i], current, func(_ string, _, entry *indexedEvent) bool {
+		indexDiff(reader.streams[i], current, func(_ string, _, entry *indexedEvent) {
 			if entry != nil && !reader.seen[entry.event.ID] && matchesFilters(entry.event, reader.filters) {
 				reader.seen[entry.event.ID] = true
 				added = append(added, entry)
 			}
-			return true
 		})
 		reader.streams[i] = current
 	}
@@ -366,14 +365,13 @@ func (reader *PendingReader) Read(snapshot Snapshot, query PendingQuery) ([]Even
 		if snapshot.data != nil {
 			after, _ = indexGet(snapshot.data.lifecycle.selections, key)
 		}
-		indexDiff(before, after, func(_ string, old, current *indexedEvent) bool {
+		indexDiff(before, after, func(_ string, old, current *indexedEvent) {
 			if old != nil {
 				changed[old.event.ID] = true
 			}
 			if current != nil {
 				changed[current.event.ID] = true
 			}
-			return true
 		})
 		reader.streams[i] = after
 	}
@@ -382,9 +380,8 @@ func (reader *PendingReader) Read(snapshot Snapshot, query PendingQuery) ([]Even
 	if snapshot.data != nil {
 		outcomes = indexPrefix(snapshot.data.records, prefix)
 	}
-	indexDiff(reader.outcomes, outcomes, func(key string, _, _ *storedRecord) bool {
+	indexDiff(reader.outcomes, outcomes, func(key string, _, _ *storedRecord) {
 		changed[strings.TrimPrefix(key, prefix)] = true
-		return true
 	})
 	reader.outcomes = outcomes
 	for id := range changed {

@@ -2,10 +2,6 @@ import Foundation
 import ChiefCore
 import SwiftUI
 
-public extension EnvironmentValues {
-    @Entry var threadExecutionSweepColor: Color? = nil
-}
-
 public struct HarnessPluginDescriptor: Hashable, Sendable {
     public let id: JSONText
     public let displayName: JSONText
@@ -61,9 +57,15 @@ public struct HarnessOverviewEnvelope: Hashable, Sendable {
 public struct HarnessOverviewProjection<Overview> {
     public let envelope: HarnessOverviewEnvelope
     public let view: Overview
-    public init(envelope: HarnessOverviewEnvelope, view: Overview) { self.envelope = envelope; self.view = view }
-    public init(footprint: HarnessOverviewFootprint, structureKey: JSONText, excerpt: JSONText, view: Overview) {
-        self.init(envelope: HarnessOverviewEnvelope(footprint: footprint, structureKey: structureKey, excerpt: excerpt), view: view)
+    /// Supply the effective configuration when the card shows native runtime overrides.
+    public let cardSettings: JSONValue?
+    public init(envelope: HarnessOverviewEnvelope, view: Overview, cardSettings: JSONValue? = nil) {
+        self.envelope = envelope; self.view = view; self.cardSettings = cardSettings
+    }
+    public init(footprint: HarnessOverviewFootprint, structureKey: JSONText, excerpt: JSONText,
+                view: Overview, cardSettings: JSONValue? = nil) {
+        self.init(envelope: HarnessOverviewEnvelope(footprint: footprint, structureKey: structureKey, excerpt: excerpt),
+                  view: view, cardSettings: cardSettings)
     }
 }
 /// A bounded Overview-eligible agent message and timing for one exact execution.
@@ -128,8 +130,6 @@ public protocol HarnessPlugin {
     @ViewBuilder func logo(size: CGFloat) -> Logo
     /// Adaptive brand accent for host presentation of this Harness.
     var themeColor: Color? { get }
-    /// Reading-text variant of the brand accent for the active execution summary.
-    var executionSummaryColor: Color? { get }
     var translations: HarnessTranslationCatalog { get }
     var threadSettingsCodec: PluginValueCodec<ThreadSettingsUpdate> { get }
     var harnessSettingsCodec: PluginValueCodec<HarnessSettings> { get }
@@ -157,7 +157,6 @@ public protocol HarnessPlugin {
 
 extension HarnessPlugin {
     public var themeColor: Color? { nil }
-    public var executionSummaryColor: Color? { themeColor }
     public var executionCatalogIndependentOfProfile: Bool { false }
     public func settingsPresentationIssue(_ presentation: SettingsPresentation) -> String? { nil }
     public func readingPrefetchScopes(input: HarnessThreadInput) -> [HarnessContentScope] { [] }

@@ -39,8 +39,7 @@ public struct ClaudeHarnessSettings: Hashable, Sendable {
 public struct ClaudeSettingsPresentationData: Hashable, Sendable {
     public let json: JSONValue
     public init(json: JSONValue) throws {
-        try claudeKeys(json, ["cli","models","modelsRestricted"])
-        if let restricted = json["modelsRestricted"], restricted.boolValue == nil { throw claudeInvalid("modelsRestricted") }
+        try claudeKeys(json, ["cli","models"])
         guard let cli = json["cli"] else { throw claudeInvalid("CLI") }
         let available = cli["status"]?.stringValue == "available"
         guard available || cli["status"]?.stringValue == "unavailable" else { throw claudeInvalid("CLI") }
@@ -61,7 +60,7 @@ public struct ClaudeSettingsPresentationData: Hashable, Sendable {
 }
 private func claudeIdentifier(_ value: JSONValue?) throws {
     try claudeText(value, max:512, nonempty:true)
-    guard case .string(let text)? = value, text == claudeTrimText(text), !text.codeUnits.contains(0) else { throw claudeInvalid("identifier") }
+    guard case .string(let text)? = value, text == text.trimmed(), !text.codeUnits.contains(0) else { throw claudeInvalid("identifier") }
 }
 private func claudeToolNames(_ value: JSONValue) throws {
     let tools = try claudeArray(value,max:128); guard Set(tools).count == tools.count else { throw claudeInvalid("tools") }; for tool in tools { try claudeIdentifier(tool) }
@@ -127,8 +126,8 @@ struct ClaudeThreadSettingsView: View {
     }
     private var models: [JSONValue] { if case .ready(let data) = resource.state { data.models } else { [] } }
     private var allowsCustom: Bool {
-        guard case .ready(let data) = resource.state else { return false }
-        return data.json["modelsRestricted"] != .bool(true)
+        if case .ready = resource.state { return true }
+        return false
     }
     private var selected: JSONValue? { models.first { $0["value"] == .string(exactModel) } }
     private var choices: [JSONValue] { claudeThinkingChoices(selected?["thinking"]) }
@@ -406,5 +405,5 @@ struct ClaudeSettingsResourceStatus: View {
     }
 }
 private func claudeValidModel(_ value:String,required:Bool) -> Bool {
-    (!required || !value.isEmpty && value.lowercased() != "default") && value.utf16.count <= 512 && JSONText(value) == claudeTrimText(JSONText(value)) && !value.contains("\0")
+    (!required || !value.isEmpty && value.lowercased() != "default") && value.utf16.count <= 512 && JSONText(value) == JSONText(value).trimmed() && !value.contains("\0")
 }

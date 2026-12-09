@@ -198,9 +198,9 @@ public struct DemoWorkspace: View {
             guard vimPage != .report, shell.scene.inputInteractionReady else { return false }
             shell.scene.beginComposing()
         case .leaveEditor:
-            if !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+            shell.scene.dismissUnpinnedInput()
         case .back:
-            if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.setInputOpen(false) }
+            if shell.scene.inputOpen && !shell.scene.inputPinnedOpen { shell.scene.dismissUnpinnedInput() }
             else if reading != nil { closeReader() }
             else { return false }
         default: return false
@@ -263,9 +263,8 @@ public struct DemoWorkspace: View {
             }
         }
         let items = cards.map { card in
-            let providesSurface = if case .agent = card { true } else { false }
-            return NativeOverviewItem(id: card.id, columns: card.footprint.columns, rows: card.footprint.rows,
-                                      providesCardSurface: providesSurface)
+            NativeOverviewItem(id: card.id, columns: card.footprint.columns, rows: card.footprint.rows,
+                               providesCardSurface: true)
         }
         let choices = folder.children.map(NativeOverviewRailChoice.tag) + [.status(.running), .status(.unread)]
         let openSettings: (() -> Void)? = overviewOnly ? nil : { shell.openSettings() }
@@ -340,13 +339,14 @@ public struct DemoWorkspace: View {
             Button { open(card) } label: {
                 snapshot.card(respond: { _ in throw DemoThread.readOnly }, openThread: { open(card) })
                     .overviewAgentCardSurface()
+                    .environment(\.threadCardRole, snapshot.matchedTaskRole(in: shell.settings.savedSettings["moku"]?["taskRoles"]?.arrayValue ?? []))
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).help(sample.thread.title.string)
         case .report(let report):
             render {
                 try report.snapshot.card(context: report.context(theme: theme, locale: JSONText(locale.rawValue)),
                                          openThread: { open(card) })
-            }
+            }.overviewCardSurface()
         }
     }
 

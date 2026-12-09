@@ -33,6 +33,8 @@ native typed values, including defaults and conditional omission.
 
 The call-scoped [global voice port](voice.go) connects one authenticated media relay to the selected Chief through destination admission and terminal failure reporting. Each Harness uses its ordinary input and tool contracts. [Relay ownership](../../plugins/harness/codex/voice/README.md)
 
+The Runtime supplies `OpenContext.PublicThread` from thread record ownership. Harnesses can use it to declare a public native session when creating a user-facing thread.
+
 ## Generated metadata
 
 [metadata.go](metadata.go) and [metadata_completion.go](metadata_completion.go) own the optional generated title/emoji policy. Successful input admission updates bounded initial/recent intent even if later native dispatch fails or the caller releases its request context. Rejected admission does not update metadata, and metadata persistence failures do not reject accepted input. Existing metadata stays visible until a replacement succeeds. Completion can steer to newer accepted input; results are fenced by metadata revision.
@@ -41,6 +43,14 @@ The call-scoped [global voice port](voice.go) connects one authenticated media r
 that identity. Runtime stores the title for that execution in the same commit,
 even if a successor already exists. Intent retention and legacy pending intent
 without an execution ID do not claim historical title ownership.
+
+Generated titles prefer 8–12 Chinese characters or 3–6 English words; mixed
+Chinese/English titles should stay similarly compact. These are style targets,
+not validation limits. Titles lead with a concrete task object and action and
+avoid generic filler. The generated title remains subject to the 60 Unicode
+code point output limit. The shared Overview card gives its one-line 15pt title
+about 232pt after card padding and the upper-right badge clearance, so concise
+titles reduce visible truncation.
 
 Transient failures retry after 2, 5 and 15 seconds; exhausted or invalid results remain pending for another input or reopen. Interrupt and Close cancel and drain completion and backoff. An admission racing with Interrupt remains pending in admission order without resuming naming.
 
@@ -107,11 +117,9 @@ arguments. `ResolveSettingsRequest.Dispatch` identifies conversion of an explici
 request for native execution. [Published configurations](../../services/dispatchconfig/README.md)
 supply available values to the settings panel and coordinator. Settings adapters
 implement `ThreadModelSource` so Core can compare resolved native settings
-against the profile's exact provider/model choices before committing an ordinary
-thread. `ExplicitThreadModel` reads this selector for adapters that already
-store `model` and optional `provider` at the top level. An ordinary thread
-settings presentation uses its optional `ModelVisible` callback when
-enumerating models, retaining the thread's existing choice for other edits.
+against a task role's exact provider/model choice before committing its Thread.
+`ExplicitThreadModel` reads the selector for adapters that store `model` and
+optional `provider` at the top level.
 
 `SettingsPresentationRequest.ExecutionProfile` identifies Chief and background execution editors, including independent previews. These editors can depend on model availability filtering to finish before the returned choices become actionable.
 

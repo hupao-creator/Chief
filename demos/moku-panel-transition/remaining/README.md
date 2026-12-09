@@ -12,6 +12,23 @@ current Debug product and mounts the production eye layers and Dock in isolated,
 non-key panels. Each visit records its PID, the foreground application and the
 collector and executable fingerprints.
 
+## Reading identity during a second hold
+
+```sh
+python3 demos/moku-panel-transition/remaining/run.py .build/identity-hold identity-hold
+```
+
+A nonactivating panel mounts the [production identity flip](../../../app/macos/Sources/Host/MokuScene/NativeMokuDockIdentity.swift).
+Its six-point edge stays on the display so WindowServer presents the turn.
+After the Harness mark starts turning to the eyes, the fixture issues a second
+hold and keeps it active. The incoming eyes must finish the turn and release the
+Harness seat while the hold is still active. A second visit reopens the Harness
+during the same turn and checks that the replacement composer receives admission
+with the seat occupied. `identity-hold.json` records the active animation,
+plane opacities, seat ownership and admission at these transitions.
+The [workspace return replay](../README.md#right-column-identity-return)
+measures the whole Bar’s travel back to the center.
+
 ## Notice exits
 
 Record the production Dock in a 720 × 360-point Overview window and analyze
@@ -56,9 +73,11 @@ retain the window images, bounds and contrast samples.
 - `settings-reveal` clicks the real Overview gear and Settings close button,
   checks that the mounted General page, native theme control and its menu stay
   dark as the replay window switches from Aqua to Dark Aqua and back,
-  verifies the composing draft gate, redirects a return without replacing the
-  form, resizes during return and reopens a short window with Reduce Motion. In a tall
-  window the replay grows the mounted Harness form and then opens General.
+  verifies the composing draft gate through the mounted role purpose editor,
+  checks that **Save changes** transfers the committed text into the Settings
+  draft, redirects a return without replacing the form, resizes during return
+  and reopens a short window with Reduce Motion.
+  In a tall window the replay grows the mounted Harness form and then opens General.
   `settings-heights.json` records the 1,352-point shell and its return to 900 points.
   The runner requires begin and end markers in the replay PID’s unified log
   and rejects repeated writes per frame to the Settings height preference.
@@ -121,8 +140,17 @@ available in Git object `9979d53b15b04243d87000e390d1d90d39d0ac6a` under
 
 The `tag-unread` case mounts the production Overview in an offscreen panel with isolated read history. It selects Project from the header and Work from the left column. Project starts with two unread tasks, one tagged Work and one tagged Reading. The replay checks both counts with Work selected and saves the window image before reading, after a receipt, after rereading the same version and after the final receipt.
 
-The `tag-activity` and `tag-activity-reduced` cases run the same sweep with the system Reduce Motion setting off and on. Each first selects Work and samples the running Agent badge and upper card lip over one sweep. Both regions must animate in either setting. The replay saves the window and both pixel counts, then selects Reading and checks that the card reflection unmounts. The running Work task is outside that card selection. They locate the perforation surfaces inside Project's folder button and Work's emoji button using the controls’ production layout anchors. Once the glyph positions have settled, the replay captures fourteen frames. Every visit requires sweeping Core Animation layers and changes in the captured pixels behind both glyphs. Completing the active task removes both decorations. The nonactivating panel leaves an edge on screen for WindowServer composition. The evidence contains window images, the glyph crops, `tag-activity.json` and the button, AX and native-surface frames in `tag-activity-geometry.json`.
+The `tag-activity` and `tag-activity-reduced` cases deny IP traffic and sample
+the real Overview running and interrupted card in Work. They exercise 😂, 🧭
+and the mixed-tone handshake. The foreground moves only when admitted. The rim
+and upper card lip stay still. Selecting Reading retires card playback.
+They locate the perforation surfaces inside Project's folder button and Work's emoji button using the controls’ production layout anchors. Once the glyph positions have settled, the replay captures fourteen frames. Every visit requires sweeping Core Animation layers and changes in the captured pixels behind both glyphs. Completing the active task removes both decorations. The nonactivating panel leaves an edge on screen for WindowServer composition. The evidence contains window images, the glyph crops, `tag-activity.json` and the button, AX and native-surface frames in `tag-activity-geometry.json`.
+
+The `overview-badge-entries` visit selects a covered Super Thread, a completed
+Codex card and an interrupted Codex card through their Overview tags. It waits
+for each card to decode its own still on demand, then saves the resting bitmap
+and its composited window image.
 
 ```sh
-python3 demos/moku-panel-transition/remaining/run.py .build/overview-tag-activity tag-unread tag-activity tag-activity-reduced
+python3 demos/moku-panel-transition/remaining/run.py .build/overview-tag-activity tag-unread tag-activity tag-activity-reduced overview-badge-entries
 ```

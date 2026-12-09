@@ -137,8 +137,9 @@ The explicit `--benchmark-scenario overview` launch requires an isolated
 `--data-dir` and automation socket, completes onboarding before workspace creation
 and disables scene restoration. `--benchmark-agent-emoji-badge flat|liquid-glass`
 is accepted only in that scenario. It selects the 44pt Agent emoji backdrop.
-Workspace and Demo use regular Liquid Glass for the Agent card and emoji by
-default. The benchmark uses the same card surface for both badge modes. Its public
+Workspace and Demo use untinted Regular Liquid Glass for Agent and
+Super Thread cards. The Agent emoji uses a separate Clear glass backdrop. The
+benchmark uses the same card surface for both badge modes. Its public
 `benchmark-scenario.json` receipt records PID, material and accessibility settings.
 The [external comparison runner](../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
 uses only the built artifact and that protocol, without linking product modules.
@@ -147,7 +148,18 @@ Agent Thread detail displays assistant replies and execution records including r
 tools/activities, approvals/questions, review, context compaction, background work,
 execution status, author and usage. Errors are exempt from the content allowlist:
 explicit error records, error-level notices, failed assistant messages and
-execution failures remain readable, including after completion and with work collapsed.
+execution failures remain readable, including after completion and with work
+collapsed. When a Harness explicitly attributes an error to a recoverable
+execution step, and that step sits before a later settled assistant reply with
+displayable text in the same completed execution and user turn, the error is a
+recovered diagnostic: it joins execution work and remains available when work is
+expanded. Independent error notices, terminal failures and errors after the last
+successful reply remain readable. Recovery also requires positive native
+turn/order evidence from parent rows; confirmed child rows are excluded and keep
+independent diagnostics. Truncated projections, locally captured steers, stale
+native evidence and unproven merged history retain diagnostics. Inherited
+read-only history has no reliable source
+execution terminal state, so it keeps its diagnostics visible.
 A manual follow-up appears immediately in the running execution’s reader. Its command ID joins the submitted message to its native chronological position.
 They use a compact two-line surface with literal
 text and the recorded message time, without an author/sequence heading or delivery
@@ -372,14 +384,18 @@ Agent panels carry source title/emoji ink separately during deferred opening,
 show a scoped skeleton while loading, and draw the full parsed Markdown body
 once the reader is admitted. Completed turns keep their footer in the normal layout; running turns keep
 their existing latest-message positioning.
+In the workspace, a solid reading surface travels between the Overview Agent
+card and the reader through a 22 pt continuous aperture.
+See the [opening and return contract](../../design/reading.md#opening-and-return).
 Closing to a visible card takes 420ms. Reader content fades over the first
 80%, travel reaches the source card at 86%, and the shell crossfades to the
 refreshed card over the final 14%. See the shared PluginUI and WindowNavigation
 documentation for lifecycle boundaries and the current presentation contracts.
 
 Super Thread cards with an authored cover occupy the shared 1×2 Overview footprint
-(320×408pt). A passive 360×308 CSS-pixel logical HTML/CSS cover and the original metadata share one
-outer card, separated by 4pt; the introduction is limited to three lines. The Report
+(320×408pt). A passive 360×322 CSS-pixel logical HTML/CSS cover and the original metadata share one
+glass surface. The cover sits 6pt inside its top and sides and extends into
+the space above the title. The introduction is limited to three lines. The Report
 plugin fetches `report.cover` by the independent catalog cover revision instead
 of carrying HTML in the catalog. Its nonpersistent, input-transparent WebKit document
 blocks author script execution, navigation and external resources. Closing/unmounting

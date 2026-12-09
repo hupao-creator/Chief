@@ -161,11 +161,13 @@ func create(r *core.Runtime) (core.CreatedThread, error) {
 // injected at Open. Tool selection, authorization, and persistence run in production code.
 type injectedToolPeer struct {
 	harness
-	tools *plugin.ToolInjection
+	injection *plugin.Injection
+	tools     *plugin.ToolInjection
 }
 
 func (h *injectedToolPeer) Open(ctx context.Context, o plugin.OpenContext) (plugin.Handle, error) {
 	if o.Injection != nil {
+		h.injection = o.Injection
 		h.tools = o.Injection.Tools
 	}
 	return &handle{open: o, ctx: ctx}, nil

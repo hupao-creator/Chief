@@ -3316,7 +3316,13 @@ private final class WheelSample: NSEvent {
             }) else {
                 throw ReplayError("Wrong card motion for \(direction) in \(model.selectedTag) from \(String(describing: before)) to \(String(describing: model.selectedRailID)): \(travel)")
             }
-            samples.append(["step": "rail-swipe", "cardTravelY": travel, "finger": direction.rawValue, "invertedFromDevice": naturalScrolling,
+            let eyes = window.convertFromScreen(try filterButton("moku-open-input", in: window).frame)
+            let dockCenterError = eyes.midX - content.convert(content.bounds, to: nil).midX
+            guard abs(dockCenterError) <= 1 else {
+                throw ReplayError("Chief Bar is off center by \(dockCenterError) pt after a rail swipe")
+            }
+            samples.append(["step": "rail-swipe", "cardTravelY": travel, "dockCenterErrorPt": dockCenterError,
+                            "finger": direction.rawValue, "invertedFromDevice": naturalScrolling,
                             "recognitionDeltaY": naturalScrolling ? -y : y, "rail": model.railChoices.map(\.id),
                             "from": before ?? "whole-folder", "to": model.selectedRailID ?? "whole-folder"])
         }

@@ -347,6 +347,7 @@ func (h *Handle) options(ctx context.Context) (NativeOptions, error) {
 	o.SessionID = str(h.state["primarySessionId"])
 	seed := str(h.state["nativeHistorySeed"])
 	h.mu.Unlock()
+	o.PublicThread = h.context.PublicThread
 	o.Instructions = composeInstructions(h.context.Injection, seed)
 	settings := o.Settings
 	if i := h.context.Injection; i != nil && i.Tools != nil {
@@ -1054,20 +1055,19 @@ func runSteerableAnswer(ctx context.Context, n *NativeSession, o NativeOptions, 
 	var once sync.Once
 	var mu sync.Mutex
 	var lastText time.Time
-	answer, stream, failure, outcome := "", "", "", ""
+	o.answer = &completionText{}
+	failure, outcome := "", ""
 	err := n.Start(ctx, o, uid(), []any{Map{"type": "text", "text": text, "text_elements": []any{}}}, func(e Map) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch e["type"] {
 		case "text-delta":
 			delta := str(e["delta"])
-			stream += delta
 			if idleLimit > 0 && strings.TrimSpace(delta) != "" {
 				lastText = time.Now()
 			}
 		case "text-final":
-			answer = first(str(e["displayText"]), str(e["text"]))
-			if idleLimit > 0 && strings.TrimSpace(answer) != "" {
+			if idleLimit > 0 && strings.TrimSpace(str(e["text"])) != "" {
 				lastText = time.Now()
 			}
 		case "error":
@@ -1079,8 +1079,10 @@ func runSteerableAnswer(ctx context.Context, n *NativeSession, o NativeOptions, 
 			once.Do(func() { close(done) })
 		case "done":
 			steering.End()
-			outcome = str(e["outcome"])
-			once.Do(func() { close(done) })
+			once.Do(func() {
+				outcome = str(e["outcome"])
+				close(done)
+			})
 		}
 	})
 	if err != nil {
@@ -1125,9 +1127,14 @@ wait:
 	if outcome != "completed" {
 		return "", errors.New(first(failure, "Codex completion "+outcome))
 	}
-	result := strings.TrimSpace(first(answer, stream))
-	if idleLimit > 0 && result == "" {
-		return "", errHistoryReadNoText
+	n.mu.Lock()
+	result := o.answer.result()
+	n.mu.Unlock()
+	if result == "" {
+		if idleLimit > 0 {
+			return "", errHistoryReadNoText
+		}
+		return "", errors.New("Codex completion produced no final answer")
 	}
 	return result, nil
 }
@@ -1204,7 +1211,7 @@ func (a *Adapter) Fork(ctx context.Context, r plugin.ForkRequest) (plugin.ForkRe
 			return plugin.ForkResult{}, errors.New("Codex native checkpoint for this execution is unavailable")
 		}
 	}
-	id, e := n.Prepare(ctx, NativeOptions{Cwd: r.Source.Cwd, ForkSessionID: sourceID, ForkLastTurnID: lastTurnID, Settings: settings})
+	id, e := n.Prepare(ctx, NativeOptions{PublicThread: true, Cwd: r.Source.Cwd, ForkSessionID: sourceID, ForkLastTurnID: lastTurnID, Settings: settings})
 	if e != nil {
 		return plugin.ForkResult{}, e
 	}

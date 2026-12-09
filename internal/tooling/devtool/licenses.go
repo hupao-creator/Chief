@@ -37,6 +37,9 @@ func packageLicenses(ctx context.Context, repo, directory string) error {
 	if err = appendNotice("Unicode", filepath.Join(repo, "internal/services/taglabel/UNICODE-LICENSE.txt")); err != nil {
 		return err
 	}
+	if err = appendNotice("Google Noto Emoji", filepath.Join(repo, "app/macos/Sources/Shared/PluginUI/NotoBadges/NOTICE.txt")); err != nil {
+		return err
+	}
 	list, err := run(ctx, repo, goExecutable(), "list", "-deps", "-f", `{{with .Module}}{{if not .Main}}{{.Path}}{{"\t"}}{{.Dir}}{{end}}{{end}}`, "./cmd/chief-runtime")
 	if err != nil {
 		return err

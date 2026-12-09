@@ -21,15 +21,21 @@ struct NativeOverviewTagRail: View {
     let onSelect: (NativeOverviewRailChoice) -> Void
     let onClearUnread: (String) -> Void
     var interactions: NativeOverviewChromeInteractions?
+    @State private var scrolls = false
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            buttons.fixedSize(horizontal: false, vertical: true)
-            ScrollView(.vertical) { buttons.padding(.vertical, 4) }
-                .modifier(OverviewChromeHitRegion())
-                .scrollIndicators(.automatic)
-                .fixedSize(horizontal: true, vertical: false)
+        let height = CGFloat(choices.count) * OverviewTagMetrics.railDiameter
+            + CGFloat(max(0, choices.count - 1)) * OverviewTagMetrics.railSpacing
+        // Keep the same controls mounted while resize clips or exposes rows.
+        ScrollView(.vertical) {
+            buttons.padding(.vertical, scrolls ? 4 : 0)
         }
+        .scrollDisabled(!scrolls)
+        .scrollIndicators(scrolls ? .automatic : .hidden)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxHeight: height)
+        .onGeometryChange(for: Bool.self) { $0.size.height < height } action: { scrolls = $0 }
+        .background { if scrolls { Color.clear.modifier(OverviewChromeHitRegion()) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(choices.contains { if case .tag = $0 { true } else { false } } ? strings.filter : strings.statusFilter)
         .accessibilityHidden(choices.isEmpty)
@@ -63,7 +69,7 @@ struct NativeOverviewTagRail: View {
                         hasActiveTasks: Bool = false, unreadCount: Int = 0, onHold: (() -> Void)? = nil) -> some View {
         let select = { onSelect(choice) }
         return OverviewRailButton(id: choice.id, identifier: group == .status ? "overview-status-" + choice.id : choice.id,
-            title: title, emoji: emoji, label: label, value: value, clearUnread: strings.clearUnread,
+            title: title, emoji: emoji, isStatusFilter: group == .status, label: label, value: value, clearUnread: strings.clearUnread,
             hasActiveTasks: hasActiveTasks, unreadCount: unreadCount, maximumWidth: maximumWidth,
             selected: choice.id == selectedID, action: select, onHold: onHold)
             .modifier(NativeOverviewButtonRegistration(registry: interactions, group: group, id: choice.id, action: select))
@@ -75,6 +81,7 @@ private struct OverviewRailButton: View {
     let identifier: String
     let title: String
     let emoji: String
+    let isStatusFilter: Bool
     let label: String
     let value: String
     let clearUnread: String
@@ -106,7 +113,11 @@ private struct OverviewRailButton: View {
             // The SwiftUI button keeps keyboard focus, VoiceOver and the viewport-aware activity glyph.
             // The native surface below owns pointer input at the moving capsule boundary.
             Button(action: action) {
-                Text(verbatim: emoji).font(.system(size: 19 * OverviewTagMetrics.tagScale)).fixedSize()
+                // The bundled still stays still; only the activity ring behind it moves.
+                OverviewTagGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale,
+                                 surface: isStatusFilter ? "filter_left" : "tag_left",
+                                 usageID: id, active: hasActiveTasks)
+                    .fixedSize()
                     .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
                     .frame(width: diameter, height: diameter)
                     .frame(width: expanded ? width : diameter, alignment: .leading)

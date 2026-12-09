@@ -1,7 +1,6 @@
 """Time both independent-role saves over production HTTP in disposable profiles."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from run import Client, wait_for
+from run import Client, digest, wait_for
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from benchmarks.gate.runner import lease
@@ -24,10 +23,6 @@ PEER = Path(__file__).with_name("peer.py")
 
 def record(**fields):
     print(json.dumps(fields, separators=(",", ":")), flush=True)
-
-
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def load_state(client):
@@ -130,7 +125,7 @@ def main():
     if not 0 <= args.claude_delay <= 10:
         parser.error("Claude fixture delay must be between 0 and 10 seconds")
     record(kind="provenance", mode=args.mode, revision=args.revision, runtimeSHA256=digest(args.binary),
-           collectorSHA256=digest(__file__), clientSHA256=digest(Path(__file__).with_name("run.py")),
+           collectorSHA256=digest(Path(__file__)), clientSHA256=digest(Path(__file__).with_name("run.py")),
            claudeSHA256=digest(args.native_claude or PEER), nativeClaude=bool(args.native_claude),
            claudeDelaySeconds=args.claude_delay, platform=platform.platform(), python=platform.python_version())
     with lease(), ui_lease(), tempfile.TemporaryDirectory(prefix="chief-onboarding-save-") as directory:

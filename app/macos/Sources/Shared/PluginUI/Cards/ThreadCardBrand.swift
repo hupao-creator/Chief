@@ -1,11 +1,29 @@
 import ChiefCore
 import ChiefPluginAPI
-import ImageIO
 import SwiftUI
+
+/// The lookup is stable for one read-history revision. Its closure stays outside
+/// equality because it is a method of the identified history, while the revision
+/// changes whenever any unread result can change.
+public struct NativeApplicationCardUnread: Equatable {
+    let source: ObjectIdentifier
+    let revision: Int
+    let lookup: @MainActor (ApplicationThreadRef, JSONText) -> Bool
+    public init(source: ObjectIdentifier, revision: Int,
+                lookup: @escaping @MainActor (ApplicationThreadRef, JSONText) -> Bool) {
+        self.source = source; self.revision = revision; self.lookup = lookup
+    }
+    @MainActor public func callAsFunction(_ ref: ApplicationThreadRef, _ version: JSONText) -> Bool {
+        lookup(ref, version)
+    }
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.source == rhs.source && lhs.revision == rhs.revision
+    }
+}
 
 public extension EnvironmentValues {
     @Entry var threadCardUnread = false
-    @Entry var isApplicationCardUnread: (@MainActor (ApplicationThreadRef, JSONText) -> Bool)? = nil
+    @Entry var isApplicationCardUnread: NativeApplicationCardUnread? = nil
 }
 
 public struct ThreadCardProviderStatus: View {
@@ -16,18 +34,19 @@ public struct ThreadCardProviderStatus: View {
     public let emoji: String?
     public let terminal: ThreadCardTerminalStatus?
     public let running: Bool
-    public let completedBackground: Bool
     public let emojiUsesLiquidGlass: Bool
     private let showsArchive: Bool
+    @State private var emojiArtwork: NotoBadgeArtwork?
     @Environment(\.locale) private var locale
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
+    @Environment(\.threadCardAnimationVisibility) private var animationVisibility
+    @Environment(\.nativeEmojiWindowVisibility) private var windowVisibility
     public init(label: String, emoji: String? = nil,
-                terminal: ThreadCardTerminalStatus? = nil, completedBackground: Bool = false,
+                terminal: ThreadCardTerminalStatus? = nil,
                 emojiUsesLiquidGlass: Bool = false, running: Bool = false, showsArchive: Bool = false) {
         self.label = label; self.emoji = emoji; self.terminal = terminal
         self.running = running
-        self.completedBackground = completedBackground
         self.emojiUsesLiquidGlass = emojiUsesLiquidGlass
         self.showsArchive = showsArchive
     }
@@ -39,23 +58,18 @@ public struct ThreadCardProviderStatus: View {
                 } else if let number {
                     Text(verbatim: number).font(.system(size: 21).monospacedDigit())
                         .foregroundStyle(NativePalette.overview.inkStrong.swiftUI)
-                } else if let emoji, !emoji.isEmpty { Text(emoji).font(.system(size: 21)).threadIdentityElement("emoji", detail: false, text: emoji) }
+                } else if let emoji, !emoji.isEmpty {
+                    NotoEmojiBadge(emoji: emoji, artwork: displayedEmojiArtwork, running: running)
+                        .threadIdentityElement("emoji", detail: false, text: emoji,
+                                               image: displayedEmojiArtwork?.still)
+                }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)
             if let terminal, !showsArchive { TerminalBadge(terminal: terminal, tone: tone).id(terminal) }
         }
         .frame(width: Self.diameter, height: Self.diameter).foregroundStyle(tone)
-        .background {
-            if running {
-                RunningThreadBadge(transparentFace: emojiUsesLiquidGlass && emoji?.isEmpty == false)
-                    .anchorPreference(key: RunningBadgeAnchorKey.self, value: .center) {
-                        RunningBadgeAnchor(center: $0, tint: providerColor)
-                    }
-                    .accessibilityHidden(true).allowsHitTesting(false)
-            }
-        }
-        .modifier(ThreadCardBadgeMaterial(hasEmoji: emoji?.isEmpty == false,
-            completed: terminal == .completed || completedBackground,
+        .modifier(ThreadCardBadgeMaterial(hasEmoji: emoji?.isEmpty == false, emoji: showsArchive ? nil : emoji,
+            completed: terminal == .completed,
             emojiUsesLiquidGlass: emojiUsesLiquidGlass))
         .overlay(alignment: .topLeading) {
             if unread && !showsArchive {
@@ -72,6 +86,23 @@ public struct ThreadCardProviderStatus: View {
         .accessibilityLabel(label)
         .accessibilityValue(unread ? (locale.language.languageCode?.identifier == "zh" ? "未读" : "Unread") : "")
         .help(label)
+        .task(id: emojiLoadKey) {
+            guard emojiLoadKey.visible, windowVisibility?.visibleNow ?? true,
+                  !emojiLoadKey.showsArchive, !emojiLoadKey.hasNumber,
+                  !emojiLoadKey.emoji.isEmpty, !Task.isCancelled else { return }
+            guard let artwork = await NotoBadgeCatalog.shared.artwork(for: emojiLoadKey.emoji),
+                  !Task.isCancelled, artwork.emoji == emojiLoadKey.emoji else { return }
+            emojiArtwork = artwork
+        }
+    }
+    private var displayedEmojiArtwork: NotoBadgeArtwork? {
+        guard let emoji, !emoji.isEmpty else { return nil }
+        if let emojiArtwork, emojiArtwork.emoji == emoji { return emojiArtwork }
+        return NotoBadgeCatalog.cachedArtwork(for: emoji)
+    }
+    private var emojiLoadKey: ThreadCardEmojiLoadKey {
+        .init(emoji: emoji ?? "", visible: (windowVisibility?.visible ?? true) && (animationVisibility?.isVisible ?? true),
+              showsArchive: showsArchive, hasNumber: number != nil)
     }
     private var tone: Color {
         switch terminal {
@@ -82,19 +113,46 @@ public struct ThreadCardProviderStatus: View {
         }
     }
 }
+
+private struct ThreadCardEmojiLoadKey: Equatable {
+    let emoji: String
+    let visible: Bool
+    let showsArchive: Bool
+    let hasNumber: Bool
+}
+
 private struct ThreadCardBadgeMaterial: ViewModifier {
     let hasEmoji: Bool
+    let emoji: String?
     let completed: Bool
     let emojiUsesLiquidGlass: Bool
     @Environment(\.threadCardUsesFlatMaterials) private var flatMaterials
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    private var sampledTint: Color? {
+        guard let emoji, !emoji.isEmpty else { return nil }
+        return NativeEmojiTint.color(for: emoji)
+    }
 
     @ViewBuilder func body(content: Content) -> some View {
-        if emojiUsesLiquidGlass && hasEmoji {
+        if emojiUsesLiquidGlass {
+            let tint = sampledTint
             content.background {
-                Color.clear.nativeRegularCardGlass(in: Circle(),
-                    opaque: completed ? NativePalette.overviewWorkStatusFill.swiftUI : NativePalette.overview.surfaceStrong.swiftUI,
-                    tint: completed ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24) : nil)
-                    .allowsHitTesting(false).accessibilityHidden(true)
+                Group {
+                    if reduceTransparency {
+                        Circle().fill(completed ? NativePalette.overviewWorkStatusFill.swiftUI
+                            : tint.map { NativeEmojiTint.opaqueFace(for: scheme).mix(with: $0, by: 0.12) }
+                                ?? NativeEmojiTint.opaqueFace(for: scheme))
+                    } else {
+                        Color.clear.glassEffect(.clear.tint(completed
+                            ? NativePalette.overviewWorkStatusMark.swiftUI.opacity(0.24)
+                            : emoji.map { NativeEmojiTint.glassTint(for: $0, contrast: contrast,
+                                reduceTransparency: reduceTransparency) }), in: Circle())
+                    }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
             }
         } else if flatMaterials && hasEmoji {
             content.background(completed ? NativePalette.overviewWorkStatusFill.swiftUI
@@ -102,8 +160,6 @@ private struct ThreadCardBadgeMaterial: ViewModifier {
         } else if flatMaterials {
             content
                 .background(NativePalette.overview.surfaceStrong.swiftUI, in: Circle())
-                .overlay(Circle().stroke(NativePalette.overview.lineSoft.swiftUI, lineWidth: 1)
-                    .allowsHitTesting(false).accessibilityHidden(true))
         } else {
             content.glassEffect(.regular, in: Circle())
         }
@@ -180,20 +236,16 @@ public struct ThreadCardBrandLogo: View {
         .frame(width: 12, height: 12).accessibilityLabel(label).help(label)
         .task(id: logoSource) { if nativeLogo == nil { loadedImage = Self.image(logoSource) } }
     }
-    private static func decode(_ data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }
     private static func image(_ source: String) -> CGImage? {
         if source.hasPrefix("data:"), let comma = source.firstIndex(of: ",") {
             let metadata = source[..<comma]
             let payload = String(source[source.index(after: comma)...])
             let data = metadata.contains(";base64") ? Data(base64Encoded: payload)
                 : payload.removingPercentEncoding?.data(using: .utf8)
-            return data.flatMap(decode)
+            return data.flatMap(NativeRasterPreparation.decode)
         }
-        if source.hasPrefix("/") { return (try? Data(contentsOf: URL(fileURLWithPath: source))).flatMap(decode) }
-        if let url = URL(string: source), url.isFileURL { return (try? Data(contentsOf: url)).flatMap(decode) }
+        if source.hasPrefix("/") { return (try? Data(contentsOf: URL(fileURLWithPath: source))).flatMap(NativeRasterPreparation.decode) }
+        if let url = URL(string: source), url.isFileURL { return (try? Data(contentsOf: url)).flatMap(NativeRasterPreparation.decode) }
         // Plugins provide packaged assets, never fetch a URL while rendering a card.
         return nil
     }

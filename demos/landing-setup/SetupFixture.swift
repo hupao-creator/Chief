@@ -133,8 +133,7 @@ struct SetupRole {
         let targets: [SetupAgent] = installed.contains(.claude) ? [.codex, .claude] : [.codex]
         let model = NativeSettingsModel(settings: .object(["moku": .object([
             "hostHarnessPreference": .text("codex"),
-            "targetHarnessIds": .array(targets.map { .text($0.rawValue) }),
-            "routingGuidance": .null
+            "targetHarnessIds": .array(targets.map { .text($0.rawValue) })
         ])]), revision: 0,
             save: { value, revision in .saved(settings: value, revision: revision + 1) },
             loadInstallations: {
@@ -149,4 +148,14 @@ struct SetupRole {
         model.receive(snapshot: .object(["plugins": .array(plugins)]), runtimeAvailable: true)
         return model
     }
+}
+
+private struct ReplayFailure: Error, CustomStringConvertible { let description: String }
+
+@MainActor func waitForDemoCondition(_ message: String, until condition: () -> Bool) async throws {
+    for _ in 0..<300 {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    throw ReplayFailure(description: message)
 }

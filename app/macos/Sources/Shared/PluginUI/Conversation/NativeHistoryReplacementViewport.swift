@@ -105,7 +105,13 @@ final class NativeHistoryReplacementViewport: NSView {
         }
         let incoming = oldSeats.first { $0.document == document } ?? HistoryDocumentSeat(document: document)
         let isNew = incoming.superview == nil
-        if isNew { addSubview(incoming); incoming.frame = bounds }
+        if isNew {
+            // A new AppKit host can commit its first layout at the resting
+            // origin before its compositor track is submitted.
+            incoming.alphaValue = 0
+            addSubview(incoming)
+            incoming.frame = bounds
+        }
         selected = incoming
         outgoing = oldSeats.filter { $0 !== incoming }
         guard let replacement, previous != nil, window != nil,
@@ -153,6 +159,7 @@ final class NativeHistoryReplacementViewport: NSView {
                     settle(); notify(replacement)
                 }
             }
+            selected.alphaValue = 1
             for seat in outgoing + [selected] {
                 let end = seat.startY - travel
                 seat.layer?.setAffineTransform(.init(translationX: 0, y: end))
@@ -178,6 +185,12 @@ final class NativeHistoryReplacementViewport: NSView {
         }
     }
 
+    func paint(_ paper: NativeAgentReadingPaper, moving: Bool) {
+        for seat in outgoing + [selected].compactMap({ $0 }) {
+            seat.paint(paper, moving: moving)
+        }
+    }
+
     private func notify(_ finished: HistoryPageReplacement) {
         guard reported != finished else { return }
         reported = finished
@@ -196,6 +209,7 @@ final class NativeHistoryReplacementViewport: NSView {
         outgoing = []
         selected?.layer?.removeAnimation(forKey: key)
         selected?.layer?.setAffineTransform(.identity)
+        selected?.alphaValue = 1
         selected?.startY = 0
         selected?.admission.active = true
         CATransaction.commit()

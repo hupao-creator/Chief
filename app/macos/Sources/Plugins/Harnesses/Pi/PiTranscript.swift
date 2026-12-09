@@ -13,7 +13,10 @@ extension PiMessage {
     }
 
     func isReaderReply(_ execution: PublicExecution.Status) -> Bool {
-        role == "assistant" && replyPhase(execution) == .settled && threadHasText(text.string)
+        // Cancelled terminal replies still supply a readable directory preview;
+        // only recovered-error classification treats them as unsuccessful.
+        let phase = replyPhase(execution)
+        return role == "assistant" && (phase == .settled || phase == .cancelled) && threadHasText(text.string)
     }
 }
 

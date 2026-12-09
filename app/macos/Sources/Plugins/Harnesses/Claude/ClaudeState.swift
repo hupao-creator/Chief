@@ -136,7 +136,7 @@ struct ClaudeTurn: Hashable, Sendable, Identifiable {
             switch kind {
             case "assistant-text": try claudeKeys(foreground, ["sequence", "kind"])
             case "reasoning": try claudeKeys(foreground, ["sequence", "kind", "text", "textOffset"]); try claudeText(foreground["text"], max: 65_536, nonempty: true)
-                let reasoning = foreground.claudeID("text"); guard claudeHeadPoints(reasoning,limit:32_768) == reasoning else { throw claudeInvalid("foreground reasoning") }
+                let reasoning = foreground.claudeID("text"); guard reasoning.prefix(codePoints: 32_768) == reasoning else { throw claudeInvalid("foreground reasoning") }
                 if let offset = foreground["textOffset"] { let n = try claudeNumber(offset); guard n.rounded() == n, n <= 9_007_199_254_740_991 else { throw claudeInvalid() } }
             case "tool-call": try claudeKeys(foreground, ["sequence", "kind", "callId", "toolName"]); try claudeText(foreground["callId"], max: 1_024, nonempty: true); try claudeText(foreground["toolName"], max: 1_024, nonempty: true)
             default: throw claudeInvalid()
@@ -256,7 +256,7 @@ func claudeJSONString(_ value: JSONValue) -> String {
     guard let bytes = try? value.encodedData() else { return "null" }
     return String(decoding: bytes, as: UTF8.self)
 }
-func claudeTrim(_ value: JSONValue?) -> String { value.map { if case .string(let text) = $0 { claudeTrimText(text).string } else { "" } } ?? "" }
+func claudeTrim(_ value: JSONValue?) -> String { value.map { if case .string(let text) = $0 { text.trimmed().string } else { "" } } ?? "" }
 func claudeBoundedText(_ value: JSONText, _ max: Int) -> JSONText {
     value.codeUnits.count <= max ? value : JSONText(codeUnits: Array(value.codeUnits.prefix(max-1)) + [0x2026])
 }

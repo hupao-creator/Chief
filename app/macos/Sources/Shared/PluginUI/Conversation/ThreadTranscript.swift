@@ -22,20 +22,35 @@ package struct ThreadTranscriptItem {
     package let id: JSONText
     package let body: Body
     package let delegated: Bool
-
-    package init(_ id: JSONText, _ body: Body, delegated: Bool = false) {
+    /// True only when the Harness attributes the error to one recoverable
+    /// execution step. Turn-level failures and independent diagnostics stay
+    /// false so they cannot be mistaken for recovered steps.
+    package let stepError: Bool
+    /// Authoritative native positions, when the Harness can prove them. They
+    /// identify the native user turn and ordering independent of retained row
+    /// order; missing values cannot authorize recovery.
+    package let nativeOrder: Int?
+    package let nativeTurn: Int?
+    package init(_ id: JSONText, _ body: Body, delegated: Bool = false, stepError: Bool = false,
+                 nativeOrder: Int? = nil, nativeTurn: Int? = nil) {
         self.id = id
         self.body = body
         self.delegated = delegated
+        self.stepError = stepError
+        self.nativeOrder = nativeOrder
+        self.nativeTurn = nativeTurn
     }
 }
 
 package enum ThreadTranscriptPhase {
-    case streaming, settled, failed
+    case streaming, settled, failed, cancelled
 
+    /// Cancelled replies retain their text but never count as a successful
+    /// reply when classifying recovered step errors.
     package init(status: String?, failed: Bool = false) {
         if failed || status == "failed" { self = .failed }
         else if status == "streaming" { self = .streaming }
+        else if status == "cancelled" { self = .cancelled }
         else { self = .settled }
     }
 }
@@ -134,15 +149,58 @@ package struct ThreadTranscriptLayout {
                 body += part
                 index += 1
             }
-            result.append(.init(identity, .reply(body, phase: phase, anchor: anchor), delegated: first.delegated))
+            result.append(.init(identity, .reply(body, phase: phase, anchor: anchor), delegated: first.delegated, stepError: first.stepError,
+                                nativeOrder: first.nativeOrder, nativeTurn: first.nativeTurn))
         }
         return result
     }
 
+    /// A completed execution can report a provider or transport failure for one
+    /// step and then succeed on an automatic retry. Only errors explicitly
+    /// attributed to such a step, and before the last settled reply with
+    /// displayable text in the same user turn, are recovered diagnostics: the
+    /// default reading surface hides them as work, while expanding the
+    /// execution still exposes the original items. Errors without such a
+    /// successor, independent diagnostics, child-session errors and errors after
+    /// the last reply remain attention rows. Native turn/order fields prove a
+    /// candidate pair when present for every parent user, reply and error item.
+    /// Confirmed child-session rows are excluded from the parent evidence set
+    /// and keep their own diagnostics. Missing or truncated parent evidence
+    /// leaves every diagnostic readable; retained array order alone never
+    /// authorizes recovery.
+    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool) -> Set<JSONText> {
+        guard completed else { return [] }
+        let nativeItems = items.filter {
+            guard !$0.delegated else { return false }
+            return switch $0.body {
+            case .user, .reply, .error: true
+            default: false
+            }
+        }
+        guard !nativeItems.isEmpty,
+              nativeItems.allSatisfy({ $0.nativeOrder != nil && $0.nativeTurn != nil }) else { return [] }
+        var lastSuccess: [Int: Int] = [:]
+        for item in nativeItems where !item.delegated {
+            guard let turn = item.nativeTurn, let order = item.nativeOrder,
+                  case let .reply(text, phase, _) = item.body, phase == .settled,
+                  threadHasText(text) else { continue }
+            lastSuccess[turn] = max(lastSuccess[turn] ?? -1, order)
+        }
+        var recovered = Set<JSONText>()
+        for item in nativeItems where item.stepError && !item.delegated {
+            guard let turn = item.nativeTurn, let order = item.nativeOrder,
+                  case .error = item.body, let last = lastSuccess[turn], order < last else { continue }
+            recovered.insert(item.id)
+        }
+        return recovered
+    }
+
     package init(_ source: [ThreadTranscriptItem], agentDetail: Bool, active: Bool = false,
-                 waiting: Bool = false, completed: Bool = false, target: JSONText? = nil, inheritedTurns: Bool = false) {
+                 waiting: Bool = false, completed: Bool = false,
+                 target: JSONText? = nil, inheritedTurns: Bool = false) {
         self.agentDetail = agentDetail
         let items = Self.contiguousReplies(source)
+        let recovered = Self.recoveredErrors(items, completed: completed)
         var finals = Set<JSONText>()
         var last: JSONText?
         for item in items where !item.delegated {
@@ -194,7 +252,7 @@ package struct ThreadTranscriptLayout {
                 kind = .work
             case .compaction, .resolution: kind = .work
             case .request: kind = .attention
-            case .error: kind = agentDetail || !completed ? .attention : .work
+            case .error: kind = recovered.contains(item.id) ? .work : .attention
             case .review: kind = .content
             }
             switch item.body {

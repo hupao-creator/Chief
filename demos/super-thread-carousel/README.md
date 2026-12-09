@@ -19,7 +19,7 @@ The production export exercises a qualified visit, profile reopen and observatio
 around the 24-hour boundary. The [Overview guide](../../app/macos/Sources/Host/Overview/README.md#viewed-application-collections)
 owns the reading and grouping policy.
 
-Cover playback, 360:308 logical viewport scaling and the 320×408pt grid footprint
+Cover playback, 360:322 logical viewport scaling and the 320×408pt grid footprint
 come from production. Bottom navigation mounts only while actually hovered and
 retires its native hit/AX children on exit; x/x remains the member-panel control.
 The member panel scrolls real report-card fixtures, including coverless members.

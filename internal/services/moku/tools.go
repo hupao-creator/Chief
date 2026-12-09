@@ -432,15 +432,6 @@ func (c *Coordinator) target(ctx context.Context, request CreateRequest, role *m
 	if !slices.Contains(settings.Moku.TargetHarnessIDs, id) || !slices.Contains(description.TargetHarnessIDs, id) {
 		return nil, nil, plugin.CallerError(fmt.Errorf("Harness is absent from the current Thread creation schema: %s", id))
 	}
-	if _, restricted := settings.Moku.ModelAllowlists[id]; restricted {
-		choice := optionModel(request.Options)
-		if !settings.Moku.AllowsDispatchModel(id, choice) {
-			if role != nil {
-				return nil, nil, plugin.CallerError(fmt.Errorf("Task role %q uses a model outside the allowlist for %s. Edit the role or allowed models in Task Orchestration", role.DisplayName(), id))
-			}
-			return nil, nil, plugin.CallerError(fmt.Errorf("Model %q (provider %q) is outside the allowlist for %s. Select an allowed model in Task Orchestration", choice.Model, choice.Provider, id))
-		}
-	}
 	if c.config.HarnessEnabled != nil && !c.config.HarnessEnabled(id) {
 		return nil, nil, plugin.CallerError(errors.New("Chief Target Harness is disabled"))
 	}

@@ -87,8 +87,7 @@ func (p *frameParser) apply(s *State, t *Turn, event NativeEvent, canonical func
 		subtype := str(f["subtype"])
 		if subtype == "init" {
 			if session := str(f["session_id"]); session != "" {
-				s.PrimarySessionID = session
-				s.PendingFork = nil
+				s.confirmSession(session)
 			}
 			for native, field := range map[string]string{"model": "model", "cwd": "cwd", "claude_code_version": "claudeVersion", "permissionMode": "permissionMode"} {
 				if v := str(f[native]); v != "" {
@@ -207,8 +206,7 @@ func (p *frameParser) apply(s *State, t *Turn, event NativeEvent, canonical func
 		}
 	case "result":
 		if session := str(f["session_id"]); session != "" {
-			s.PrimarySessionID = session
-			s.PendingFork = nil
+			s.confirmSession(session)
 		}
 		if !p.textBoundaries[boundary] && !claudeResultFailed(f) {
 			text := str(f["result"])

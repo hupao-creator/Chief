@@ -186,7 +186,7 @@ func (c *Coordinator) collectContext(ctx context.Context, phase string, settings
 	}
 	applications := []plugin.ContextEntry{}
 	if c.config.CollectContext != nil {
-		applications, err = c.config.CollectContext(ctx, phase, settings)
+		applications, err = c.config.CollectContext(ctx, phase)
 		if err != nil {
 			return nil, err
 		}

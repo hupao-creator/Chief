@@ -11,16 +11,13 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.benchmarks.gate.engine import digest
 from tools.benchmarks.gate.runner import lease
 from tools.benchmarks.gate.ux import native_lease
 from tools.verification.native_replay import NativeReplay
 
 NAME = "TagSpaceProbe"
 COLLECTOR = HERE / "main.swift"
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def production_sha():

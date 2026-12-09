@@ -96,9 +96,7 @@ struct NativeMokuDockIdentity<Face: View>: View {
         // while the glass is still folding around the execution column.
         if request.holdsMark && !request.immediate { return }
         let target = showsHarness && !request.entranceReady ? destination ?? .eyes : initialMark
-        if target.identity == .moku {
-            pendingCompletion = releaseSeat
-        } else {
+        if target.identity != .moku {
             state.harnessSeat = seat
             if showsHarness && request.entranceReady { pendingCompletion = onSettled }
         }
@@ -148,6 +146,10 @@ struct NativeMokuDockIdentity<Face: View>: View {
     }
 
     private func complete() {
+        // Column ownership ends with the displayed turn. A replacement
+        // composer can withdraw its admission callback while the eyes are
+        // already turning into view.
+        if destination?.identity == .moku { releaseSeat() }
         let completion = pendingCompletion
         pendingCompletion = nil
         completion?()

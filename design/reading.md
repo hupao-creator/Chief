@@ -13,11 +13,18 @@ scenarios. Actual runs and their fixed revisions are separate evidence.
 
 Agent detail displays settled assistant replies and compact live follow-up
 text/time rows. Initial/internal user input, plans and ordinary info/warning
-notices do not appear. Pending permissions/questions and independent errors remain
-readable. Unfinished assistant bodies stay hidden until the message settles.
+notices do not appear. Pending permissions/questions and errors without a later
+successful same-turn reply remain readable. Unfinished assistant bodies stay hidden until the message settles.
 Running/waiting executions retain settled replies; terminal executions retain the
 last non-error reply and an explicitly targeted reply outside work summaries.
-Intermediate replies and failed tools remain execution work. The Agent reader shows reasoning and tool counts when work is visible.
+Intermediate replies, failed tools and only step-sourced errors recovered by a
+later settled reply with displayable text in the same completed execution and
+user turn remain execution work; independent notifications and unrecovered errors
+stay readable. Parent rows need positive native turn/order evidence; confirmed
+child rows are excluded and keep independent diagnostics. Truncated, locally
+captured steer and unproven records retain diagnostics.
+Inherited history keeps its diagnostics because source execution
+terminal state is unavailable. The Agent reader shows reasoning and tool counts when work is visible.
 The window shows a manual steer in the running execution as soon as the composer
 captures it. Each local steer reserves its final row height and enters from
 18pt below with the 420ms reading replacement curve. The capture time belongs
@@ -80,6 +87,17 @@ redirect the flying title and emoji once from their presented positions to
 the measured main-column anchors. Live window resizing admits the handoff
 when panel travel finishes.
 
+Opening a mounted Agent card in Overview reveals the solid reading surface.
+Core Animation drives the origin and aperture together, including during
+main-thread stalls. The card, aperture and settled main column share a 22 pt
+continuous corner. A return that interrupts opening starts at the presented
+geometry and crossfades to the card on arrival. If Overview has no return
+card, the reader fades in place. Reduce Motion skips Overview Agent card
+travel in both directions. The Execution Sidecard has its own opaque 21 pt
+shell and glass launcher.
+[Panel travel](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReadingPanelTransition.swift) ·
+[Card material](../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)
+
 The history index uses row metadata. A scoped reader constructs the selected
 body through its Harness renderer. For inline content, copies of a row share
 its first materialized view within that projection. A new projection owns a
@@ -90,10 +108,15 @@ previews the adjacent readable execution in contents order. Older runs enter
 from the top and newer runs from the bottom. A gentle pull can start after
 250 ms at rest. A brisk outward pull can start during rebound, with the preview
 hidden until the new contact establishes its direction and travel. The full-width glass strip covers
-the current page, including Close at the top. It shows the target title, emoji
+the current page, including Close at the top. The strip and the fixed aperture
+both use the Agent panel's 22pt continuous corners, including while a strip is
+partially visible or withdrawing. It shows the target title, emoji
 and a progress ring. A checkmark and haptic cue mark the release threshold.
 Release opens one run through contents navigation and starts
-at its heading. Scrolling, cancellation, horizontal gestures, unphased wheels
+at its heading. During the turn, the outgoing and incoming pages carry their
+own rounded paper and border through the fixed main-panel aperture. Their
+document viewports retain their scroll insets, and Close, the history rail and
+the Execution Sidecard stay in place. Scrolling, cancellation, horizontal gestures, unphased wheels
 and momentum alone preserve the selection. Short pages support either available
 direction. Report uses the same gesture within its selected related execution,
 and can continue into the [related list](#report-and-execution-sidecards) at either end of a Thread.

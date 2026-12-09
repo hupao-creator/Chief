@@ -101,7 +101,7 @@ their IDs are in `snapshot.settingsSections`.
 `snapshot.settings.controls` lists the controls actually mounted in the current
 Settings visit and section. Each has a stable `id`, ephemeral `handle`, `kind`,
 `value`, `enabled`, `operations` and `pending`. Selects expose option IDs and their
-availability; textareas expose validation and composition state. Notices expose
+availability. Notices expose
 severity/message without an operation. Password inputs, installs, credential
 editors and history deletion are not registered.
 
@@ -110,28 +110,26 @@ from client import Client
 
 client = Client("/private/tmp/my-run/ui.sock")
 client.request({"name": "settings.open"})
-client.request({"name": "settings.select", "section": "moku"})
-state = client.settle(lambda s: any(c["id"].endswith("routingPreset.custom")
+client.request({"name": "settings.select", "section": "orchestration"})
+state = client.settle(lambda s: any(c["id"].endswith("role.add")
     and not c["pending"] for c in s["settings"]["controls"]))
 choice = next(c for c in state["settings"]["controls"]
-    if c["id"].endswith("routingPreset.custom"))
+    if c["id"].endswith("role.add"))
 response = client.request({"name": "settings.control", "controlId": choice["id"],
     "handle": choice["handle"], "operation": "activate", "value": None})
 assert response["ok"], response["error"]
-state = client.settle(lambda s: any(c["id"].endswith("routingGuidance")
+state = client.settle(lambda s: any(c["id"].endswith("role.whenToUse")
     and not c["pending"] for c in s["settings"]["controls"]))
 control = next(c for c in state["settings"]["controls"]
-    if c["id"].endswith("routingGuidance"))
+    if c["id"].endswith("role.whenToUse"))
 response = client.request({"name": "settings.control", "controlId": control["id"],
-    "handle": control["handle"], "operation": "set", "value": "Prefer small tasks 🚀"})
+    "handle": control["handle"], "operation": "set", "value": "Review completed changes"})
 assert response["ok"], response["error"]
 client.close()
 ```
 
 Select operations use `select` with an advertised option ID; toggles use `set`
-with a Boolean; buttons use `activate` with null. Textareas support `set`,
-`compose`, `commit` and `blur` (null). They invoke the actual NSTextInputClient
-and editing delegates. Non-secret single-line inputs use their actual Binding.
+with a Boolean. Buttons use `activate` with null. Non-secret single-line inputs use their actual Binding.
 Plugin callbacks retain responsibility for dependent choices and incomplete
 profiles. This is not an arbitrary settings JSON mutation API.
 
@@ -173,11 +171,7 @@ Settings uses a horizontal header. Report/Tag modes are exposed through
 `<section>.off`, `<section>.inherit` and `<section>.independent` activation
 actions. Independent Harness seats use `<section>.harness.<id>`; inherited mode
 shows read-only execution fields, while off hides execution fields.
-Moku exposes Economy, Balanced, Performance and Custom actions with
-`routingPreset.<id>` field suffixes. The current mounted scope prefixes their
-full IDs; use observed `id`/`handle`, not a fabricated prefix. Custom reveals
-the `routingGuidance` editor. Selecting another preset retains the custom text.
-There is no `moku.routingEnabled` switch.
+The Chief Agent page mounts the coordinating Harness editor. The orchestration section exposes task role creation, editing and removal. Use the current control IDs and handles from the mounted section.
 
 ## External benchmark scenario entry
 

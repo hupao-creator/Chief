@@ -15,7 +15,7 @@ def source_digest():
     paths = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others",
         "--exclude-standard", "cmd", "internal", "app/macos", "go.mod", "go.sum", "scripts/go.sh"], text=True).split("\0")
     files = {name: sha256(ROOT / name) if (ROOT / name).is_file() else None
-             for name in sorted(set(paths) - {""}) if not name.endswith(".md")}
+             for name in sorted(set(paths) - {""}) if not name.endswith(".md") or name.startswith("internal/services/roleidentity/skills/")}
     return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
 
 

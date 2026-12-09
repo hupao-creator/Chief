@@ -174,7 +174,8 @@ private struct OpenCodeTurn: View {
         }
         let transcript = steerReader.transcript(items, execution: execution.executionID)
         let layout = ThreadTranscriptLayout(transcript, agentDetail: agentDetail, active: executionActive,
-                                            waiting: waiting, completed: execution.status == .completed, target: visibility.messageAnchorID)
+                                            waiting: waiting, completed: execution.status == .completed && !state.contentTruncated,
+                                            target: visibility.messageAnchorID)
         let workVisible = visibility.work && (visibility.workTurnID == nil || visibility.workTurnID == execution.executionID)
         var rows = layout.detailRows(executionID: execution.executionID, workVisible: workVisible, active: current && execution.status == .running,
                                      actions: actions, context: context) { id in

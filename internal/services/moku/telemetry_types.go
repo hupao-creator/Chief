@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
 const (
@@ -286,7 +288,7 @@ func normalizeAttributionKeys(value any) ([]string, bool) {
 	seen := make(map[string]bool, len(values))
 	for _, value := range values {
 		key, ok := value.(string)
-		if !ok || ledgerTrim(key) == "" || ledgerUTF16Length(key) > ledgerMaxIDLength {
+		if !ok || ledgerTrim(key) == "" || model.UTF16Length(key) > ledgerMaxIDLength {
 			return nil, false
 		}
 		if !seen[key] {
@@ -476,7 +478,7 @@ func sortLedgerWindows(windows []ledgerWindow) {
 func normalizedIdentifier(value any) string {
 	text, _ := value.(string)
 	text = ledgerTrim(text)
-	if ledgerUTF16Length(text) > ledgerMaxIDLength {
+	if model.UTF16Length(text) > ledgerMaxIDLength {
 		return ""
 	}
 	return text
@@ -488,12 +490,12 @@ func normalizedModel(value any) string {
 	if text == "" {
 		text = "unknown"
 	}
-	return ledgerUTF16Prefix(text, ledgerMaxModelLength)
+	return model.UTF16Prefix(text, ledgerMaxModelLength)
 }
 
 func normalizedPersistedModel(value any) string {
 	text, _ := value.(string)
-	return ledgerUTF16Prefix(ledgerTrim(text), ledgerMaxModelLength)
+	return model.UTF16Prefix(ledgerTrim(text), ledgerMaxModelLength)
 }
 
 func validTimestamp(value any) bool {
@@ -503,7 +505,7 @@ func validTimestamp(value any) bool {
 
 func validSampleID(value any) bool {
 	text, ok := value.(string)
-	return ok && len(text) > 0 && ledgerUTF16Length(text) <= ledgerMaxIDLength
+	return ok && len(text) > 0 && model.UTF16Length(text) <= ledgerMaxIDLength
 }
 
 func finiteNumber(value any) (float64, bool) {
@@ -643,26 +645,6 @@ func ledgerOnlyKeys(value map[string]any, required []string, optional ...[]strin
 		}
 	}
 	return true
-}
-
-func ledgerUTF16Length(value string) int {
-	length := 0
-	for _, r := range value {
-		length += utf16.RuneLen(r)
-	}
-	return length
-}
-
-func ledgerUTF16Prefix(value string, limit int) string {
-	length := 0
-	for offset, r := range value {
-		length += utf16.RuneLen(r)
-		if length > limit {
-			// Do not create the unpaired surrogate that JS slice permits.
-			return value[:offset]
-		}
-	}
-	return value
 }
 
 func ledgerTrim(value string) string {

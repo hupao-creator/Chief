@@ -50,6 +50,7 @@ type NativeEvent struct {
 	ExecutionID    string
 	Frame          map[string]any
 	Outcome, Error string
+	Refused        bool
 	NativeStart    bool
 	Prompt         string
 }
@@ -60,6 +61,7 @@ type controlResult struct {
 type nativeBoundary struct {
 	id              string
 	admitted, ended bool
+	noFallback      bool
 	delivery        *plugin.InputDelivery
 }
 type nativeExecution struct {
@@ -67,6 +69,7 @@ type nativeExecution struct {
 	boundaries                     []*nativeBoundary
 	cancelled, synthetic           bool
 	deferredOutcome, deferredError string
+	deferredRefusal                bool
 }
 
 // The same execution left the wire before this input reserved a boundary.
@@ -120,9 +123,13 @@ func NewTransport(options TransportOptions) *Transport {
 	t := &Transport{options: options, writeGate: make(chan struct{}, 1), controls: map[string]chan controlResult{}, interactions: map[string]map[string]any{}, directories: map[string]bool{}, events: make(chan NativeEvent, 256), eventsDone: make(chan struct{})}
 	go func() {
 		defer close(t.eventsDone)
+		// Closing a refused CLI drains its pipes. Late frames from that
+		// owner cannot reopen the settled execution or admit background work.
+		retired := false
 		for event := range t.events {
-			if t.options.OnEvent != nil {
+			if !retired && t.options.OnEvent != nil {
 				t.options.OnEvent(event)
+				retired = event.Refused
 			}
 		}
 	}()
@@ -172,7 +179,6 @@ func (t *Transport) Initialize(ctx context.Context) (any, error) {
 	t.mu.Lock()
 	t.initialized = true
 	t.initialization = value
-	t.options.Resume = true
 	t.mu.Unlock()
 	return value, nil
 }
@@ -802,6 +808,15 @@ func inputContent(ctx context.Context, in model.AgentInput) (any, error) {
 	}
 	return blocks, nil
 }
+
+// Called under mu only after native evidence for this transport. A settings
+// handshake alone does not create a transcript that the CLI can resume.
+func (t *Transport) confirmSessionLocked() {
+	t.options.Resume = true
+	t.options.ForkFromSessionID = ""
+	t.options.ForkAtMessageID = ""
+}
+
 func (t *Transport) handleFrame(frame map[string]any) {
 	typ := str(frame["type"])
 	if (typ == "result" || typ == "system" && str(frame["subtype"]) == "init") && str(frame["session_id"]) != "" && str(frame["session_id"]) != t.options.SessionID {
@@ -823,6 +838,9 @@ func (t *Transport) handleFrame(frame map[string]any) {
 	}
 	if typ == "system" && frame["subtype"] == "init" {
 		t.mu.Lock()
+		if str(frame["session_id"]) != "" {
+			t.confirmSessionLocked()
+		}
 		t.modelCosts.nativeVersion(str(frame["claude_code_version"]))
 		t.mu.Unlock()
 	}
@@ -934,7 +952,7 @@ func (t *Transport) handleFrame(frame map[string]any) {
 				if active.cancelled {
 					outcome = "interrupted"
 				}
-				t.emit(NativeEvent{ExecutionID: active.id, Outcome: outcome, Error: active.deferredError})
+				t.emit(NativeEvent{ExecutionID: active.id, Outcome: outcome, Error: active.deferredError, Refused: active.deferredRefusal})
 				return
 			}
 		}
@@ -942,6 +960,18 @@ func (t *Transport) handleFrame(frame map[string]any) {
 		return
 	}
 	if typ == "system" {
+		if frame["subtype"] == "model_refusal_no_fallback" && str(frame["session_id"]) == t.options.SessionID {
+			id := str(frame["refused_user_message_uuid"])
+			t.mu.Lock()
+			if t.active != nil {
+				for _, b := range t.active.boundaries {
+					if b.admitted && b.id == id {
+						b.noFallback = true
+					}
+				}
+			}
+			t.mu.Unlock()
+		}
 		t.emit(NativeEvent{ExecutionID: executionID, Frame: frame})
 		return
 	}
@@ -967,7 +997,7 @@ func (t *Transport) handleFrame(frame map[string]any) {
 	}
 }
 func claudeResultFailed(frame map[string]any) bool {
-	return frame["is_error"] == true || str(frame["subtype"]) != "" && str(frame["subtype"]) != "success"
+	return frame["stop_reason"] == "refusal" || frame["is_error"] == true || str(frame["subtype"]) != "" && str(frame["subtype"]) != "success"
 }
 
 func claudeResultError(frame map[string]any) string {
@@ -1006,6 +1036,12 @@ func (t *Transport) handleResult(frame map[string]any) {
 		t.mu.Unlock()
 		return
 	}
+	refused := frame["stop_reason"] == "refusal" ||
+		(str(frame["stop_reason"]) == "" && claudeResultFailed(frame) && active.boundaries[index].noFallback)
+	t.confirmSessionLocked()
+	// Peers may omit session_id. A result joined to our admitted UUID still
+	// identifies this transport's session; explicit mismatches fail earlier.
+	frame["session_id"] = t.options.SessionID
 	costs, complete := t.modelCosts.observe(frame)
 	active.boundaries = append(active.boundaries[:index], active.boundaries[index+1:]...)
 	live := active.boundaries[:0]
@@ -1025,17 +1061,22 @@ func (t *Transport) handleResult(frame map[string]any) {
 	if pending {
 		active.deferredOutcome = outcome
 		active.deferredError = message
+		active.deferredRefusal = refused
 	} else {
 		t.active = nil
 		t.lastExecution = active.id
 	}
-	t.mu.Unlock()
-	t.emit(NativeEvent{ExecutionID: active.id, Frame: frame, CostDeltas: costs, CostComplete: complete})
+	event := NativeEvent{ExecutionID: active.id, Frame: frame, CostDeltas: costs, CostComplete: complete}
 	if !pending {
 		if active.cancelled {
 			outcome = "interrupted"
 		}
-		t.emit(NativeEvent{ExecutionID: active.id, Outcome: outcome, Error: message})
+		event.Outcome, event.Error = outcome, message
+		event.Refused = refused
+	}
+	t.mu.Unlock()
+	t.emit(event)
+	if !pending && !event.Refused {
 		t.promotePending()
 	}
 }

@@ -7,6 +7,8 @@
 
 | 目录 | 当前边界 |
 | --- | --- |
+| [agent-card-glass](agent-card-glass/README.md) | 在原尺寸运行卡片上点选六组 iPhone 配色的深浅 Clear 染色，调整整卡玻璃与圆角，可还原产品默认值 |
+| [agent-title-sweep](agent-title-sweep/README.md) | 在 Overview 原生卡片上预览顶边扫光，以及 Agent Thread 标题和徽章点阵的响应，含长标题截断 |
 | [chief-logo-loading](chief-logo-loading/README.md) | Chief 图标加载动效与四种颠勺候选，含整页加载与 Overview 空态的同窗原生回放 |
 | [empty-state-native-candidates](empty-state-native-candidates/README.md) | 复用睡锅，比较 Running 无结果时的最近完成会话与 Unread 无结果时的最近已读会话 |
 | [execution-handoff](execution-handoff/README.md) | 独立交互/材质方案 fixture；生产行为见所属模块 |
@@ -18,10 +20,11 @@
 | [moku-panel-transition](moku-panel-transition/README.md) | 隔离回放 Agent/Report Dock 动画、AppKit 输入和待确认草稿；本地 Host 回放通过 Go transport 核对回执，使用 fixture 命令结果 |
 | [moku-thinking-orbit](moku-thinking-orbit/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
 | [report-thread](report-thread/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
-| [running-emoji-badge](running-emoji-badge/README.md) | 固定正式徽章，在原尺寸 Agent Thread 卡片上比较三档边缘反光与微孔显现范围，可打开 X 动效参考；附窗口截图和录像，也可切换 Harness 配色、状态、点阵与材质 |
+| [running-emoji-badge](running-emoji-badge/README.md) | 在原尺寸 Agent Thread 卡片上比较三档实验性边缘反光与微孔显现范围，可打开 X 动效参考；附窗口截图和录像，也可切换 Harness 配色、状态、点阵与材质 |
 | [settings-navigation](settings-navigation/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
 | [settings-tabs](settings-tabs/README.md) | 独立交互/材质方案 fixture；生产行为见所属模块 |
 | [super-thread-carousel](super-thread-carousel/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
+| [super-thread-cover-rim](super-thread-cover-rim/README.md) | 在原尺寸带封面卡片上并排比较深浅 Clear 的连续外沿与时间文字对比度 |
 | [tag-filter-morph](tag-filter-morph/README.md) | 链接生产组件的交互 fixture；不连接真实 Runtime/账户，无自动验收 |
 | [tag-glass-morph](tag-glass-morph/README.md) | 独立交互/材质方案 fixture；生产行为见所属模块 |
 | [tag-space-haptics](tag-space-haptics/README.md) | 在隔离的 Overview 窗口手动体验触觉反馈；无窗口回放核对生产路由的选中项和请求次数 |

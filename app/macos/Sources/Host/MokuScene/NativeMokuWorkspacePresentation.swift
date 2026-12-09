@@ -138,16 +138,9 @@ public final class NativeMokuWorkspacePresentation {
     }
 
     private static func normalizeWhitespace(_ text: String) -> String {
-        // ECMAScript \s includes FEFF, but excludes Foundation's NEL (0085).
         var result = "", pendingSpace = false
         for scalar in text.unicodeScalars {
-            let whitespace: Bool
-            switch scalar.value {
-            case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
-                 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: whitespace = true
-            default: whitespace = false
-            }
-            if whitespace { pendingSpace = !result.isEmpty }
+            if JSONText.isECMAScriptWhitespace(scalar.value) { pendingSpace = !result.isEmpty }
             else { if pendingSpace { result.append(" "); pendingSpace = false }; result.unicodeScalars.append(scalar) }
         }
         return result

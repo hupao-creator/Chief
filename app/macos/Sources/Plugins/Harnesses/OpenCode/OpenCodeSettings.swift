@@ -69,6 +69,12 @@ func ocCleanSettings(_ raw: JSONValue) -> JSONValue {
     result["agent"] = .text("build")
     return .object(result)
 }
+func ocIsFreeProviderModel(_ model: JSONValue) -> Bool {
+    guard model["provider"] == .text("opencode") else { return false }
+    return ["id", "name"].contains { key in
+        model[key]?.stringValue?.range(of: "free", options: .caseInsensitive) != nil
+    }
+}
 private func ocReplacing(_ raw: JSONValue, key: String, value: JSONValue?) -> JSONValue {
     var result = raw.objectValue ?? [:]; result[JSONText(key)] = value; return ocCleanSettings(.object(result))
 }
@@ -133,9 +139,11 @@ private struct OpenCodeProfileFields: View {
     @Environment(\.nativeSettingsReadOnly) private var readOnly
     @Environment(\.nativeSettingsModelLabel) private var modelLabel
     @Environment(\.nativeSettingsOpenCodeVariantLabel) private var variantLabel
+    @Environment(\.nativeSettingsExcludeOpenCodeFreeModels) private var excludeFreeModels
     @Environment(\.locale) private var locale
     private var presentation: OpenCodeSettingsPresentationData? { if case .ready(let data) = resource.state { data } else { nil } }
-    private var models: [JSONValue] { presentation?.models ?? [] }
+    private var catalogModels: [JSONValue] { presentation?.models ?? [] }
+    private var models: [JSONValue] { catalogModels.filter { !excludeFreeModels || !ocIsFreeProviderModel($0) } }
     private var agents: [JSONValue] { (presentation?.agents ?? []).filter { $0["mode"] != .text("subagent") } }
     private var selected: JSONValue? { models.first { $0["id"] == value["model"] && $0["provider"] == value["provider"] } }
     private var agent: JSONValue? { agents.first { $0["id"] == .text("build") } }
@@ -200,12 +208,20 @@ private struct OpenCodeProfileFields: View {
     private var providerOptions: [NativeSettingsOption] {
         var providers: [JSONText] = []; for model in models { let provider = model.ocID("provider"); if !providers.contains(provider) { providers.append(provider) } }
         var result = [emptyOption]
-        if let provider = value.ocText("provider"), !providers.contains(provider) { result.append(.init(id: provider, label: provider.string + " · " + t("目录中不可用"), disabled: true)) }
+        if let provider = value.ocText("provider"), !providers.contains(provider) {
+            let excluded = catalogModels.contains {
+                $0["provider"] == .string(provider) && (value["model"] == nil || $0["id"] == value["model"]) && ocIsFreeProviderModel($0)
+            }
+            result.append(.init(id: provider, label: provider.string + " · " + t(excluded ? "此角色不可选择" : "目录中不可用"), disabled: true))
+        }
         return result + providers.map { .init(id: $0, label: $0.string) }
     }
     private var modelOptions: [NativeSettingsOption] {
         var result = [emptyOption]
-        if let model = value.ocText("model"), selected == nil { result.append(.init(id: model, label: model.string + " · " + t("目录中不可用"), disabled: true)) }
+        if let model = value.ocText("model"), selected == nil {
+            let excluded = catalogModels.contains { $0["provider"] == value["provider"] && $0["id"] == .string(model) && ocIsFreeProviderModel($0) }
+            result.append(.init(id: model, label: model.string + " · " + t(excluded ? "此角色不可选择" : "目录中不可用"), disabled: true))
+        }
         return result + available.map { model in .init(id: ocJSONStringID([model["provider"]!, model["id"]!]),
             label: model.ocID("provider").string + " · " + (model["name"]?.stringValue ?? "") + (model["unavailableReason"] != nil ? " · " + t("目录中不可用") : ""), disabled: model["unavailableReason"] != nil) }
     }

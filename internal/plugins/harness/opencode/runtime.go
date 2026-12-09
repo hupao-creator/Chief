@@ -45,6 +45,18 @@ type Event struct {
 		Seq         int64  `json:"seq"`
 	} `json:"durable,omitempty"`
 }
+
+func (e Event) textDeltaKind() string {
+	switch e.Type {
+	case "session.text.delta":
+		return "text"
+	case "session.reasoning.delta":
+		return "reasoning"
+	default:
+		return ""
+	}
+}
+
 type RawResponse json.RawMessage
 
 var ErrProcessExited = errors.New("OpenCode process exited unexpectedly")
@@ -168,7 +180,9 @@ func ReadVersion(ctx context.Context, path, cwd string, env map[string]string) (
 }
 
 // NewRuntime starts one server using OpenCode's native storage and authentication.
-func NewRuntime(ctx context.Context, opts Options) (*Runtime, error) {
+// A non-nil owner alongside an error means startup cleanup was unconfirmed.
+// Its Close result is cached and the owner must not be used for native I/O.
+func NewRuntime(ctx context.Context, opts Options) (owner *Runtime, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -202,6 +216,16 @@ func NewRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 	}
 	life, stop := context.WithCancel(ctx)
 	r := &Runtime{ExecutablePath: executable, Version: version, options: opts, password: randomToken(), ctx: life, cancel: stop, bridge: bridge, cleanup: cleanup, processDone: make(chan struct{}), ready: make(chan struct{}), listeners: map[uint64]listener{}, streamDone: make(chan struct{})}
+	// A startup error can also leave cleanup unconfirmed. Return the fenced
+	// owner so a Thread cannot start another server for the same session.
+	defer func() {
+		if err != nil {
+			if closeErr := r.Close(); closeErr != nil {
+				owner = r
+				err = errors.Join(err, closeErr)
+			}
+		}
+	}()
 	transport := &http.Transport{Proxy: nil, MaxIdleConns: 16, MaxIdleConnsPerHost: 16, IdleConnTimeout: 90 * time.Second}
 	r.client = &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	command := exec.Command(executable, "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0")
@@ -212,17 +236,14 @@ func NewRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 	command.Stderr = io.Discard
 	r.stdin, err = command.StdinPipe()
 	if err != nil {
-		_ = r.Close()
 		return nil, err
 	}
 	stdout, err := command.StdoutPipe()
 	if err != nil {
-		_ = r.Close()
 		return nil, err
 	}
 	if err = command.Start(); err != nil {
 		close(r.processDone)
-		_ = r.Close()
 		return nil, fmt.Errorf("start OpenCode: %w", err)
 	}
 	go func() {
@@ -263,23 +284,18 @@ func NewRuntime(ctx context.Context, opts Options) (*Runtime, error) {
 	case address := <-addresses:
 		u, err := url.Parse(address)
 		if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-			_ = r.Close()
 			return nil, errors.New("OpenCode returned invalid private address")
 		}
 		r.URL = u.Scheme + "://" + u.Host
 	case err = <-addressErrors:
-		_ = r.Close()
 		return nil, err
 	case <-startup.Done():
-		_ = r.Close()
 		return nil, startup.Err()
 	}
 	if err = r.waitForPlugin(startup, rpcPluginID); err != nil {
-		_ = r.Close()
 		return nil, err
 	}
 	if err = r.RPC(startup, "refresh", Object{}, nil); err != nil {
-		_ = r.Close()
 		return nil, err
 	}
 	go func() { <-life.Done(); _ = r.Close() }()
@@ -558,7 +574,13 @@ func (r *Runtime) runEvents() {
 	}
 }
 func (r *Runtime) readEvents() error {
-	req, err := http.NewRequestWithContext(r.ctx, "GET", r.URL+"/api/event", nil)
+	// Bound both the response headers and the first server.connected frame.
+	// After the handshake the stream can stay quiet for its entire lifetime.
+	ctx, cancel := context.WithCancel(r.ctx)
+	defer cancel()
+	handshake := time.AfterFunc(3*time.Second, cancel)
+	defer handshake.Stop()
+	req, err := http.NewRequestWithContext(ctx, "GET", r.URL+"/api/event", nil)
 	if err != nil {
 		return err
 	}
@@ -582,6 +604,10 @@ func (r *Runtime) readEvents() error {
 		}
 		r.mu.Lock()
 		if event.Type == "server.connected" && !r.connected {
+			if !handshake.Stop() {
+				r.mu.Unlock()
+				return context.DeadlineExceeded
+			}
 			r.connected = true
 			close(r.ready)
 		}

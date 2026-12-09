@@ -322,7 +322,7 @@ struct NativeSidecardWorkspaceLayout: View {
                 .environment(\.threadRetainedMainExecution, snapshot.cards.lazy.compactMap(\.view.retainedMainExecutionID).first)
                 .environment(\.threadContinuationRequestID, snapshot.continuationRequestID)
                 .environment(\.nativeReadingContentHandoff, contentHandoff)
-                .environment(\.nativeReadingContentReady, contentHandoff?.ready)
+                .environment(\.nativeReadingContentReady, contentHandoff)
                 .disabled(snapshot.executionDisabled)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -335,7 +335,6 @@ struct NativeSidecardWorkspaceLayout: View {
         }
         .onPreferenceChange(NativeReadingContentStatusKey.self, perform: onContentStatusChange)
         .environment(\.nativeThreadReservesSidecardColumn, snapshot.layoutSelection != nil)
-        .nativeThreadReadingViewport()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(localize("对话轮次", "Conversation turns"))
         // History owns its own Escape. Keep this fallback out of Sidecards so

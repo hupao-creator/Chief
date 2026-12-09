@@ -414,9 +414,6 @@ func (p *steerReservation) observe(result rpcResult) {
 	}
 }
 
-func (p *steerReservation) submit(ctx context.Context, input PromptInput) (bool, error) {
-	return p.submitInput(ctx, input, nil)
-}
 func (p *steerReservation) submitInput(ctx context.Context, input PromptInput, delivery *plugin.InputDelivery) (bool, error) {
 	command := map[string]any{"type": "prompt", "message": input.Message, "streamingBehavior": "steer"}
 	if len(input.Images) > 0 {
@@ -465,9 +462,6 @@ func (p *steerReservation) release() {
 	s.signalDispatch()
 }
 
-func (s *Session) submitInitial(ctx context.Context, run *nativeRun, input PromptInput) error {
-	return s.submitInitialInput(ctx, run, input, nil)
-}
 func (s *Session) submitInitialInput(ctx context.Context, run *nativeRun, input PromptInput, delivery *plugin.InputDelivery) error {
 	command := map[string]any{"type": "prompt", "message": input.Message}
 	if len(input.Images) > 0 {
@@ -496,21 +490,8 @@ func (s *Session) submitInitialInput(ctx context.Context, run *nativeRun, input 
 	return err
 }
 
-// Prompt resolves on input acceptance. Subscribe to settled for completion.
-func (s *Session) Prompt(ctx context.Context, input PromptInput) error {
-	return s.promptInput(ctx, input, nil)
-}
 func (s *Session) promptInput(ctx context.Context, input PromptInput, delivery *plugin.InputDelivery) error {
 	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if input.Steer {
-		pending, err := s.reserveSteer(nil)
-		if err != nil {
-			return err
-		}
-		defer pending.release()
-		_, err = pending.submitInput(ctx, input, delivery)
 		return err
 	}
 	run, err := s.begin(nil)
@@ -537,8 +518,7 @@ func (s *Session) CompleteSteerable(ctx context.Context, input PromptInput, poli
 	s.mu.Lock()
 	run.steering = steering
 	s.mu.Unlock()
-	input.Steer = false
-	if err := s.submitInitial(ctx, run, input); err != nil {
+	if err := s.submitInitialInput(ctx, run, input, nil); err != nil {
 		return Completion{}, err
 	}
 	steering.Bind(func(ctx context.Context, text string) error {
@@ -550,7 +530,7 @@ func (s *Session) CompleteSteerable(ctx context.Context, input PromptInput, poli
 			return err
 		}
 		defer pending.release()
-		_, err = pending.submit(ctx, PromptInput{Message: text, Steer: true})
+		_, err = pending.submitInput(ctx, PromptInput{Message: text}, nil)
 		return err
 	})
 	var result runResult

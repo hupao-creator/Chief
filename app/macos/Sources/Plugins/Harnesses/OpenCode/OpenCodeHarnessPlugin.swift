@@ -67,7 +67,7 @@ private let ocEnglish: [String: String] = [
     "OpenCode 拒绝原因（可选）": "Reason for denying OpenCode (optional)", "OpenCode 子会话": "OpenCode child session", "打开 OpenCode 表单": "Open OpenCode form",
     "打开 OpenCode 请求页面": "Open the OpenCode request page", "我已完成此步骤": "I have completed this step", "其他回答，每行一项": "Other answers, one per line", "是": "Yes", "否": "No",
     "该 OpenCode 免费模型可用于保留原生工具的普通任务和线程问答，但不支持 Chief 或独占工具的元数据生成。请选择其他已配置的 Host 或模型；不会自动改用付费模型。": "This free OpenCode model supports ordinary tasks and thread questions with native tools, but not Chief or metadata generation with exclusive tools. Select another configured Host or model; Chief will not automatically switch to a paid model.",
-    "模型": "Model", "推理选择": "Thinking", "权限模式": "Permission mode", "请选择": "Select", "目录中不可用": "Unavailable in catalog", "未选择": "Not selected",
+    "模型": "Model", "推理选择": "Thinking", "权限模式": "Permission mode", "请选择": "Select", "目录中不可用": "Unavailable in catalog", "此角色不可选择": "Unavailable for this role", "未选择": "Not selected",
     "该 Thread 正在运行，请等待完成或停止后再修改。": "This thread is running. Wait for it to finish or stop it before editing.", "应用 Thread 配置": "Apply thread settings",
     "可用": "Available", "不可用": "Unavailable", "重试": "Retry", "允许一次": "Allow once", "本会话始终允许": "Allow for this session", "拒绝": "Deny", "提交": "Submit", "取消": "Cancel",
     "已中断": "Interrupted", "失败": "Failed", "等待你的响应": "Waiting for your response", "运行中": "Running", "已完成": "Completed", "工具": "Tool", "思考过程": "Reasoning"

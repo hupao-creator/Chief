@@ -152,9 +152,9 @@ one telemetry write does not copy every record or order. `Keys(prefix)` descends
 directly to its range, and `Count(prefix)` reads the cached subtree count.
 `ChangedKeys(previous, prefix)` compares shared branches and returns exact source
 changes, including removals, in key order. Coalesced commits need no retained
-revision journal. `PrefixEqual` and `OrderChanged` let consumers reject unrelated
-updates before materializing a collection. A zero previous snapshot is the full
-initial read; independently opened stores do not share the in-memory branches.
+revision journal. `OrderChanged` compares a collection's stored ordering. A
+zero previous snapshot is the full initial read. Independently opened stores
+do not share the in-memory branches.
 Collection caches can retain `RecordPrefix(prefix)`, an opaque `RecordSnapshot`
 whose `ChangedKeys` baseline holds only that subtree. It does not retain a full
 old store snapshot or unrelated record bodies.

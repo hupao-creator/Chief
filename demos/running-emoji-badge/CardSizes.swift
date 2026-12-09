@@ -60,7 +60,6 @@ struct CardSizePreview: View {
     let actualSize: Bool
     let status: ThreadCardStatusKind
     let still: Bool
-    private let palette = NativePalette.overview
     private let plugin = CodexHarnessPlugin()
 
     var body: some View {
@@ -84,15 +83,8 @@ struct CardSizePreview: View {
         let identity = ThreadCardIdentityView(title: "添加 Tag Space 左右切换快捷键", harness: brand, model: "gpt-6.2-sol",
             effort: "high", runtime: .init(startedAt: 0, endedAt: 266_000),
             excerpt: "Testing keyboard layout handling\n\nVerifying filter and focus behavior.")
-        let shell = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
         let state = ThreadCardStatusProjection(kind: status, label: status == .running ? "运行中" : status == .idle ? "空闲" : "完成",
                                               terminal: status == .completed ? .completed : nil)
-        return HarnessThreadCard(identity: identity, presentation: sample.presentation, status: state,
-                                 emoji: "⌨️", harnessLogo: AnyView(plugin.logo(size: 12)))
-            .clipShape(shell)
-            .background(shell.fill(palette.surface.swiftUI))
-            .overlay(shell.strokeBorder(palette.lineSoft.swiftUI, lineWidth: 1))
-            .threadCardRunningEdge()
-            .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
+        return DemoAgentCard(identity: identity, presentation: sample.presentation, status: state, emoji: "⌨️")
     }
 }

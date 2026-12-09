@@ -224,7 +224,7 @@ private struct ReportCard: View {
                     .lineLimit(5).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
             }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .threadCardBadge {
-                    ThreadCardProviderStatus(label: report.title, emoji: report.emoji)
+                    ThreadCardProviderStatus(label: report.title, emoji: report.emoji, emojiUsesLiquidGlass: true)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 22))
         }

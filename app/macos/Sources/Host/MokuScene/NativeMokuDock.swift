@@ -407,7 +407,7 @@ public struct NativeMokuDock: View {
             let immediate = scenePhase != .active
             let readingSeat = state.readingPanelVisible || returningHarness
             let shellIsCompact = layoutIsCompact && (travelHost?.compactShellPresented ?? true)
-            let holdingColumn = !expanded && (!shellIsCompact || returningHarness) && !immediate
+            let holdingColumn = readingSeat && !expanded && (!shellIsCompact || returningHarness) && !immediate
                 && inputColumn?.viewport == geometry.size && executionPlacement?.dragging != true
             let openColumn = expanded && (state.inputOpen || continuationPresenting)
                 ? requestedFrame.map { InputColumn(frame: $0, viewport: geometry.size) } : nil

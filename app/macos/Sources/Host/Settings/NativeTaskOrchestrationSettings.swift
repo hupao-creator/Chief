@@ -12,48 +12,65 @@ struct NativeTaskOrchestrationSettings: View {
     @State private var catalogError: String?
     @State private var loading = true
     @State private var retry = 0
-    @State private var activeHarness = ""
-    @State private var search = ""
-    @State private var editingRoleID: String?
+    private var editor: RoleDraft? { identities.editor }
+    @State private var editorHeight: CGFloat = 232
+    @State private var panelSize: CGSize = .zero
+    @State private var panelGlassOpacity: CGFloat = 0
+    private var identities: TaskRoleCreation { model.roleCreation }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var moku: JSONValue { model.draft.value["moku"] ?? .object([:]) }
-    private var roles: [JSONValue] { moku["taskRoles"]?.arrayValue ?? [] }
-    private var targets: [String] { moku["targetHarnessIds"]?.arrayValue?.compactMap(\.stringValue) ?? [] }
-    private var availableHarnesses: [AnyHarnessPlugin] {
-        harnesses.filter { model.supports($0, role: .agentThread) }
+    private var roles: [JSONValue] { model.draft.value["moku"]?["taskRoles"]?.arrayValue ?? [] }
+    private var available: [AnyHarnessPlugin] { harnesses.filter { model.supports($0, role: .agentThread) } }
+    private var reviewingTeam: Bool { identities.teamResult != nil || identities.teamFailure != nil }
+    private var canBuildTeam: Bool { !loading && roles.count < 64 && model.runtimeAvailable }
+    private var canEditRole: Bool { identities.pending == nil && !reviewingTeam }
+    private var compact: Bool { editor == nil && identities.pending == nil && !reviewingTeam }
+    private var targetIDs: [String] {
+        model.draft.value["moku"]?["targetHarnessIds"]?.arrayValue?.compactMap(\.stringValue) ?? []
     }
-    private var harnessID: String {
-        availableHarnesses.contains(where: { $0.descriptor.id.string == activeHarness }) ? activeHarness : preferredHarnessID
-    }
-    private var preferredHarnessID: String {
-        availableHarnesses.first { targets.contains($0.descriptor.id.string) }?.descriptor.id.string
-            ?? availableHarnesses.first?.descriptor.id.string ?? ""
-    }
-    private var harnessOptions: [NativeSettingsOption] {
-        availableHarnesses.map { .init(id: $0.descriptor.id, label: $0.descriptor.displayName.string) }
+    private var teamTargets: [JSONValue] {
+        available.flatMap { harness in
+            let id = harness.descriptor.id.string
+            guard targetIDs.contains(id) else { return [JSONValue]() }
+            let models = catalog[JSONText(id)] ?? []
+            return models.compactMap(\.startingOptions).map {
+                .object(["harnessId": .text(id), "options": $0])
+            }
+        }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 18) {
             if let catalogError {
                 SettingsNotice(catalogError, error: true) {
-                    Button(locale.text("重试", "Retry")) { retry += 1 }
+                    RoleGlassButton(title: locale.text("重试", "Retry")) { retry += 1 }
                 }
             }
-            allowedModels
-            taskRoles
+            roster
+            creation
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                    let animation: Animation? = reduceMotion || panelSize == .zero
+                        ? nil : .easeOut(duration: 0.36)
+                    withAnimation(animation) { panelSize = size }
+                }
+                .onChange(of: compact, initial: true) { _, isCompact in
+                    let animation: Animation? = reduceMotion || panelSize == .zero
+                        ? nil : .easeOut(duration: 0.36)
+                    withAnimation(animation) { panelGlassOpacity = isCompact ? 0 : 1 }
+                }
+                .modifier(RolePanelPresentation(size: panelSize, compact: compact, glassOpacity: panelGlassOpacity))
         }
+        .frame(maxWidth: NativeSettingsContentLayout.illustrationWidth)
         .environment(\.nativeSettingsInteractionScope, "orchestration")
-        .frame(maxWidth: NativeSettingsContentLayout.formWidth, alignment: .leading)
-        .task(id: [model.dispatchPresentationVersions, .integer(retry)]) {
+        .task(id: [model.dispatchPresentationVersions, .integer(retry), .text(locale.rawValue)]) {
             loading = true
             do {
                 let snapshot = try await model.loadDispatchOptions()
                 try Task.checkCancellation()
-                catalog = (snapshot.objectValue ?? [:]).reduce(into: [:]) { result, pair in
-                    result[pair.key] = (pair.value.arrayValue ?? []).compactMap {
-                        TaskCatalogModel($0, harness: pair.key.string, locale: locale)
-                    }
+                catalog = (snapshot.objectValue ?? [:]).reduce(into: [:]) { result, entry in
+                    result[entry.key] = entry.value.arrayValue?.compactMap {
+                        TaskCatalogModel($0, harness: entry.key.string, locale: locale)
+                    } ?? []
                 }
                 catalogError = nil
             } catch {
@@ -63,219 +80,343 @@ struct NativeTaskOrchestrationSettings: View {
             loading = false
         }
         .onChange(of: focusRequest, initial: true) { _, _ in
-            if let field = model.draft.firstInvalidField, field.hasPrefix("role.") {
-                editingRoleID = String(field.dropFirst("role.".count))
-            }
+            if let field = model.draft.firstInvalidField, field.hasPrefix("role."),
+               let role = roles.first(where: { "role." + $0.roleID == field }) { identities.edit(RoleDraft(role: role)) }
         }
     }
 
-    private func models(_ id: String) -> [TaskCatalogModel] {
-        catalog[JSONText(id)] ?? []
-    }
-    private func allowed(_ id: String) -> [TaskDispatchModel]? {
-        moku["modelAllowlists"]?[id]?.arrayValue?.compactMap(TaskDispatchModel.init)
-    }
-    private func writeList(_ list: [TaskDispatchModel]?) {
-        let next = settingsReplacing(model.draft.value, path: ["moku", "modelAllowlists", harnessID],
-                                     value: list.map { .array($0.map(\.json)) })
-        model.draft.change(next)
-    }
-    private func toggleModel(_ id: TaskDispatchModel) {
-        guard var list = allowed(harnessID) else { return }
-        if list.contains(id) { list.removeAll { $0 == id } } else if list.count < 4096 { list.append(id) }
-        writeList(list)
-    }
-
-    private var allowedModels: some View {
-        SettingsGroup(title: locale.text("允许的模型", "Allowed Models")) {
-            SettingsRow(label: locale.text("Agent", "Agent")) {
-                NativeSettingsSelect(value: .init(get: { JSONText(harnessID) }, set: { activeHarness = $0.string; search = "" }),
-                                     options: harnessOptions).nativeSettingsControl("allow.harness")
-            }
-            if !harnessID.isEmpty {
-                SettingsRow(label: locale.text("仅允许选中的模型", "Only allow selected models")) {
-                    NativeSettingsToggle(value: .init(get: { allowed(harnessID) != nil },
-                        set: { writeList($0 ? [] : nil) })).nativeSettingsControl("allow.restrict")
+    @ViewBuilder private var creation: some View {
+        if identities.pending != nil {
+            generating.frame(height: editorHeight)
+        } else if reviewingTeam {
+            teamReview.padding(rolePanelContentInset)
+        } else if let editor {
+            RoleEditor(draft: editor, harnesses: available, catalog: catalog, locale: locale, loading: loading,
+                       targets: model.draft.value["moku"]?["targetHarnessIds"]?.arrayValue?.compactMap(\.stringValue) ?? [],
+                       failure: identities.failure, cancel: { identities.edit(nil) }, remove: { remove(editor.id) }, save: save)
+                .id(editor.id)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0 { editorHeight = height }
                 }
-                if let list = allowed(harnessID) { modelList(list) }
-            }
+        } else {
+            creationActions
         }
     }
 
-    @ViewBuilder private func modelList(_ list: [TaskDispatchModel]) -> some View {
-        let published = models(harnessID)
-        let names = Dictionary(published.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
-        let selectedIDs = Set(list)
-        let savedOnly = list.filter { names[$0] == nil }
-        let choices = (savedOnly + published.map(\.id)).filter { id in
-            search.isEmpty || (names[id] ?? id.label).localizedCaseInsensitiveContains(search)
+    private var creationActions: some View {
+        let historyHint = locale.text("你的消息节选和当时的执行配置会发给当前 Chief 模型。", "Your Chief model receives excerpts of your messages and their recorded settings.")
+        return VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                creationButton(locale.text("添加角色", "Add Role"), symbol: "plus", id: "add",
+                               enabled: roles.count < 64 && !available.isEmpty, action: add)
+                creationButton(locale.text("从历史搭建团队", "Build Team from History"), id: "team.build",
+                               enabled: canBuildTeam, action: buildTeam)
+                    .accessibilityHint(historyHint)
+            }
+            Text(historyHint)
+                .font(.system(size: 11))
+                .foregroundStyle(RoleInk.secondary)
+                .multilineTextAlignment(.center)
+                .accessibilityHidden(true)
         }
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(locale.text("查找模型", "Find a model"), text: $search)
-                .textFieldStyle(.roundedBorder)
-            if choices.isEmpty {
-                Text(loading ? locale.text("正在加载模型…", "Loading models…")
-                     : search.isEmpty ? locale.text("尚无已发布的模型。", "No models have been reported yet.")
-                     : locale.text("没有匹配的模型。", "No matching models.")).foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+    }
+
+    private func creationButton(_ title: String, symbol: String? = nil, id: String,
+                                enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let symbol { Image(systemName: symbol) }
+                Text(title)
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .padding(.horizontal, 8)
+            .frame(width: 112, height: 39)
+            .contentShape(RoundedRectangle(cornerRadius: 19.5, style: .continuous))
+            .modifier(RoleGlass(cornerRadius: 19.5, interactive: true))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("roles." + id)
+        .nativeSettingsAction("role." + id, label: title, enabled: enabled, action: action)
+        .disabled(!enabled)
+    }
+
+    private func buildTeam() {
+        guard canBuildTeam else { return }
+        identities.buildTeam(targets: teamTargets, model: model, locale: locale)
+    }
+
+    private func harnessName(_ id: String) -> String {
+        harnesses.first { $0.descriptor.id.string == id }?.descriptor.displayName.string ?? id
+    }
+
+    private func canAdd(_ suggestion: JSONValue) -> Bool {
+        guard let id = suggestion["harnessId"]?.stringValue, targetIDs.contains(id),
+              let destination = TaskDispatchModel(suggestion["options"]),
+              catalog[JSONText(id)]?.contains(where: { $0.id == destination && $0.startingOptions != nil }) == true,
+              let name = suggestion["name"]?.stringValue, let purpose = suggestion["whenToUse"]?.stringValue,
+              !roles.contains(where: {
+                  $0.roleName.lowercased() == name.lowercased() ||
+                  $0["whenToUse"]?.stringValue?.lowercased() == purpose.lowercased()
+              }) else { return false }
+        return true
+    }
+
+    private var teamReview: some View {
+        let result = identities.teamResult
+        let suggestions = result?["roles"]?.arrayValue ?? []
+        let selected = suggestions.enumerated().compactMap { index, suggestion in
+            identities.selectedSuggestions.contains(index) && canAdd(suggestion) ? suggestion : nil
+        }
+        let failed = (result?["failedSources"]?.arrayValue ?? []).compactMap(\.stringValue).map(harnessName)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(locale.text("团队建议", "Team Preview"))
+                    .font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                RoleGlassButton(title: locale.text("关闭", "Dismiss"), symbol: "xmark", action: identities.discardTeam)
+                    .nativeSettingsAction("role.team.dismiss", label: locale.text("关闭", "Dismiss"), action: identities.discardTeam)
+            }
+            if let failure = identities.teamFailure {
+                SettingsNotice(failure, error: true)
+            } else if suggestions.isEmpty {
+                SettingsNotice(teamStatus(result?["status"]?.stringValue))
+            }
+            if !failed.isEmpty {
+                let sources = failed.joined(separator: ", ")
+                SettingsNotice(locale.text("部分历史无法读取（\(sources)）。", "Some history could not be read (\(sources))."))
+            }
+            ForEach(suggestions.indices, id: \.self) { index in
+                teamRow(suggestions[index], index: index)
+            }
+            HStack {
+                let retryTitle = locale.text("重试", "Retry")
+                RoleGlassButton(title: retryTitle, action: buildTeam)
+                    .nativeSettingsAction("role.team.retry", label: retryTitle, enabled: canBuildTeam, action: buildTeam)
+                    .disabled(!canBuildTeam)
+                if !suggestions.isEmpty {
+                    let title = locale.text("添加所选角色", "Add Selected Roles")
+                    let enabled = !selected.isEmpty && roles.count + selected.count <= 64
+                    let add = { identities.addTeam(selected, model: model, locale: locale) }
+                    RoleGlassButton(title: title, action: add)
+                        .nativeSettingsAction("role.team.add", label: title, enabled: enabled, action: add)
+                        .disabled(!enabled)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func teamRow(_ suggestion: JSONValue, index: Int) -> some View {
+        let name = suggestion["name"]?.stringValue ?? ""
+        let destination = TaskDispatchModel(suggestion["options"])?.label ?? ""
+        let target = harnessName(suggestion["harnessId"]?.stringValue ?? "")
+        let sources = (suggestion["sources"]?.arrayValue ?? []).compactMap(\.stringValue).map(harnessName).joined(separator: ", ")
+        let selectable = canAdd(suggestion)
+        let active = selectable && identities.selectedSuggestions.contains(index)
+        let select = {
+            guard selectable else { return }
+            if identities.selectedSuggestions.contains(index) {
+                identities.selectedSuggestions.remove(index)
             } else {
-                NativeScrollView {
-                    LazyVStack(alignment: .leading, spacing: 4) {
-                        ForEach(choices, id: \.self) { id in
-                            let selected = selectedIDs.contains(id)
-                            let label = names[id] ?? (id.label + locale.text("（目录中不可用）", " (Unavailable in catalog)"))
-                            Button { toggleModel(id) } label: {
-                                Label(label, systemImage: selected ? "checkmark.square.fill" : "square")
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .nativeSettingsAction("allow.model." + id.selectionID, label: label, selected: selected) { toggleModel(id) }
-                        }
-                    }.padding(.vertical, 3)
-                }.frame(height: min(200, CGFloat(choices.count) * 24 + 8))
+                identities.selectedSuggestions.insert(index)
             }
-            if list.isEmpty {
-                Text(locale.text("选中模型后，此 Agent 才能接收新任务。", "Select a model to let this agent take new tasks."))
-                    .font(.callout).foregroundStyle(.secondary)
+        }
+        return HStack(alignment: .top, spacing: 10) {
+            Button(action: select) {
+                Image(systemName: active ? "checkmark.square.fill" : "square")
             }
-        }.padding(.vertical, 8)
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(active ? .isSelected : [])
+            .nativeSettingsAction("role.team.select.\(index)", label: name, selected: active, enabled: selectable, action: select)
+            .disabled(!selectable)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.system(size: 14, weight: .semibold))
+                Text(suggestion["whenToUse"]?.stringValue ?? "")
+                Text(target + " · " + destination).foregroundStyle(RoleInk.secondary)
+                Text(locale.text("参考历史（\(sources)）", "Based on \(sources) history")).foregroundStyle(RoleInk.secondary)
+                if !selectable {
+                    Text(locale.text("角色已存在或目标不可用。", "A matching role exists or this target is unavailable."))
+                        .foregroundStyle(RoleInk.secondary)
+                }
+            }
+            .font(.system(size: 12))
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
-    private var taskRoles: some View {
-        NativeSettingsGroup(title: locale.text("任务角色", "Task Roles"), action: AnyView(
-            Button(locale.text("添加角色", "Add Role"), action: addRole)
-                .nativeSettingsAction("role.add", label: "Add Role", action: addRole)
-                .disabled(roles.count >= 64 || preferredHarnessID.isEmpty)
-        )) {
-            ForEach(roles.compactMap { $0["id"]?.stringValue }, id: \.self) { id in
-                if let role = roles.first(where: { $0["id"] == .text(id) }) {
-                    let purpose = role["whenToUse"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    let title = role["name"]?.stringValue ?? purpose
-                    let label = title.isEmpty ? locale.text("新角色", "New role") : title
-                    Button { editingRoleID = editingRoleID == id ? nil : id } label: {
-                        HStack {
-                            Image(systemName: editingRoleID == id ? "chevron.down" : "chevron.right")
-                                .font(.caption)
-                            Text(label).fontWeight(.medium).lineLimit(1)
-                            Spacer()
-                            if let target = TaskDispatchModel(role["options"]) {
-                                Text(target.label).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-                            }
-                        }.contentShape(Rectangle()).padding(.vertical, 8)
-                    }.buttonStyle(.plain)
-                        .nativeSettingsAction("role.edit." + id, label: label, selected: editingRoleID == id) {
-                            editingRoleID = editingRoleID == id ? nil : id
-                        }.id("role." + id)
-                    if editingRoleID == id { roleEditor(role, id: id) }
+    private func teamStatus(_ status: String?) -> String {
+        switch status {
+        case "noTargets": locale.text("请在首席智能体页底栏启用至少一个有可用模型的 Harness。", "Enable at least one harness with an available model in the bottom row on Chief Agent.")
+        case "noRecentModels": locale.text("采样的历史消息中没有找到当前能用于派发的模型。你可以启用最近用过的智能体后重试，或关闭预览并手动添加角色。", "No available model matched the sampled messages. Enable an agent you used recently and retry, or dismiss this preview and use Add Role.")
+        case "noSuggestions": locale.text("示例不足以建议可复用的任务角色。", "These examples did not support reusable task roles.")
+        default: locale.text("没有找到符合条件的外部会话任务。", "No eligible tasks were found in external sessions.")
+        }
+    }
+
+    private var roster: some View {
+        VStack(alignment: .leading, spacing: 19) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(locale.text("任务角色", "Task Roles")).font(.system(size: 21, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Text(locale.text("\(roles.count) 位成员", "\(roles.count) " + (roles.count == 1 ? "member" : "members"))).font(.system(size: 12)).monospacedDigit()
+                    .foregroundStyle(RoleInk.secondary)
+                    .accessibilityIdentifier("roles.count")
+            }
+            if roles.isEmpty {
+                Text(locale.text("还没有任务角色", "No task roles yet")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 110)
+            } else {
+                LazyVGrid(columns: [.init(.adaptive(minimum: 110), spacing: 12)], spacing: 12) {
+                    ForEach(roles, id: \.roleID) { role in
+                        if let arrival = identities.arrivals[role.roleID] {
+                            member(role).mask { RoleInkReveal(arrival: arrival) }
+                        } else {
+                            member(role)
+                        }
+                    }
                 }
             }
         }
+        .padding(22)
+        .modifier(RoleGlass(cornerRadius: 27))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(locale.text("任务角色", "Task Roles")).accessibilityIdentifier("roles.roster")
     }
 
-    private func addRole() {
-        let id = UUID().uuidString.lowercased()
-        let role: JSONValue = .object(["id": .text(id), "whenToUse": .text(""),
-                                       "harnessId": .text(preferredHarnessID), "options": .object([:])])
-        writeRoles(roles + [role])
-        editingRoleID = id
-    }
-    private func writeRoles(_ next: [JSONValue], textEdit: Bool = false) {
-        model.draft.change(settingsReplacing(model.draft.value, path: ["moku", "taskRoles"], value: .array(next)), textEdit: textEdit)
-    }
-    private func updateRole(_ id: String, _ field: String, _ value: JSONValue?, textEdit: Bool = false) {
-        guard let index = roles.firstIndex(where: { $0["id"] == .text(id) }) else { return }
-        var next = roles
-        next[index] = settingsReplacing(next[index], path: [field], value: value)
-        if field == "harnessId" { next[index] = settingsReplacing(next[index], path: ["options"], value: .object([:])) }
-        writeRoles(next, textEdit: textEdit)
-    }
-    private func removeRole(_ id: String) {
-        writeRoles(roles.filter { $0["id"] != .text(id) })
-        editingRoleID = nil
-    }
-
-    @ViewBuilder private func roleEditor(_ role: JSONValue, id: String) -> some View {
-        let harness = role["harnessId"]?.stringValue ?? ""
-        SettingsRow(label: locale.text("何时使用", "When to use")) {
-            NativeSettingsInput(value: .init(get: {
-                roles.first { $0["id"] == .text(id) }?["whenToUse"]?.stringValue ?? ""
-            }, set: { updateRole(id, "whenToUse", .text($0), textEdit: true) })).nativeSettingsControl("role.whenToUse")
+    private func member(_ role: JSONValue) -> some View {
+        let edit = {
+            guard canEditRole else { return }
+            identities.edit(editor?.id == role.roleID ? nil : RoleDraft(role: role))
         }
-        SettingsRow(label: locale.text("Agent", "Agent")) {
-            NativeSettingsSelect(value: .init(get: { JSONText(harness) }, set: {
-                if $0.string != harness { updateRole(id, "harnessId", .string($0)) }
-            }), options: harnessOptions).nativeSettingsControl("role.harness")
+        return Button(action: edit) {
+            RoleTile(role: role,
+                     name: role.roleName, selected: editor?.id == role.roleID)
         }
-        roleModelFields(role, harness: harness, id: id)
-        if let issue = taskRoleIssue(role, locale: locale) {
-            Text(issue).font(.callout).foregroundStyle(.secondary)
-        } else if !targets.contains(harness) {
-            Text(locale.text("请在 Chief Agent 中启用此任务目标。", "Enable this target on the Chief Agent tab to use this role."))
-                .font(.callout).foregroundStyle(.secondary)
-        }
-        Button(locale.text("移除角色", "Remove Role"), role: .destructive) { removeRole(id) }
-            .nativeSettingsAction("role.remove", label: "Remove Role") { removeRole(id) }
-            .padding(.vertical, 8)
+        .buttonStyle(.plain)
+        .allowsHitTesting(canEditRole)
+        .accessibilityRespondsToUserInteraction(canEditRole)
+        .accessibilityLabel(role.roleName)
+        .accessibilityHint(locale.text("查看或修改角色配置", "View or edit role settings"))
+        .nativeSettingsAction("role.edit." + role.roleID, label: role.roleName,
+                              selected: editor?.id == role.roleID, enabled: canEditRole, action: edit)
+        .disabled(!canEditRole)
+        .id("role." + role.roleID)
+        .accessibilityIdentifier("roles.member." + role.roleID)
+        .help(role.roleName)
     }
 
-    @ViewBuilder private func roleModelFields(_ role: JSONValue, harness: String, id: String) -> some View {
-        let options = role["options"]
-        let current = TaskDispatchModel(options)
-        let list = allowed(harness).map(Set.init)
-        let choices = models(harness).filter { entry in list?.contains(entry.id) ?? true }
-        let published = choices.first { $0.id == current }
-        let blocked = current.map { list?.contains($0) == false } ?? false
-        let placeholder = NativeSettingsOption(id: "", label: locale.text("选择模型", "Choose a model"), disabled: true)
-        let unavailable = current.map { NativeSettingsOption(id: JSONText($0.selectionID), label: $0.label, disabled: true) }
-        let selectable = choices.map { entry in
-            NativeSettingsOption(id: JSONText(entry.id.selectionID), label: entry.label,
-                                 disabled: entry.startingOptions == nil)
-        }
-        SettingsRow(label: locale.text("模型", "Model")) {
-            NativeSettingsSelect(value: .init(get: { JSONText(current?.selectionID ?? "") }, set: { selection in
-                guard let entry = choices.first(where: { $0.id.selectionID == selection.string }),
-                      let next = entry.startingOptions else { return }
-                if current != entry.id { updateRole(id, "options", next) }
-            }), options: (current == nil ? [placeholder] : published == nil ? [unavailable].compactMap { $0 } : []) + selectable)
-                .nativeSettingsControl("role.model")
-        }
-        if let published, let options {
-            nativeOptions(published, options: options, harness: harness, id: id)
-        } else if blocked {
-            Text(locale.text("此角色的模型未列入允许的模型。请选择其他模型，或将其加入清单。",
-                             "This role’s model is excluded. Choose another model or add it to Allowed Models."))
-                .font(.callout).foregroundStyle(.secondary)
-        } else if current != nil || choices.isEmpty {
-            Text(loading ? locale.text("正在加载模型…", "Loading models…") :
-                    current != nil ? locale.text("已保存的模型不在当前目录中。", "The saved model is unavailable in the current catalog.")
-                    : locale.text("没有可选模型。请检查此 Agent 的模型和允许清单。", "No models to choose from. Check this agent’s models and Allowed Models."))
-                .font(.callout).foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder private func nativeOptions(_ published: TaskCatalogModel, options: JSONValue, harness: String, id: String) -> some View {
-        let choices = published.thinking
-        if !choices.isEmpty {
-            let current = choices.first(where: { $0.matches(options) })?.id
-                ?? options["variant"]?.stringValue ?? options["thinkingLevel"]?.stringValue
-                ?? options["thinking"]?["effort"]?.stringValue ?? options["thinking"]?["mode"]?.stringValue ?? ""
-            SettingsRow(label: locale.text("思考强度", "Thinking")) {
-                NativeSettingsSelect(value: .init(get: { JSONText(current) }, set: { value in
-                    guard let choice = choices.first(where: { $0.id == value.string }) else { return }
-                    var fields = options.objectValue ?? [:]
-                    for key in ["variant", "thinkingLevel"] { fields[JSONText(key)] = nil }
-                    fields.merge(choice.fields) { _, new in new }
-                    updateRole(id, "options", .object(fields))
-                }), options: choices.map { .init(id: JSONText($0.id), label: $0.label) }).nativeSettingsControl("role.thinking")
+    private var generating: some View {
+        let heading = identities.isBuildingTeam
+            ? locale.text("从历史搭建团队", "Build Team from History")
+            : locale.text("添加角色", "Add Role")
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(heading).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                GlassEffectContainer {
+                    RoleGlassButton(title: locale.text("取消", "Cancel"), action: identities.cancelGeneration)
+                        .nativeSettingsAction("role.cancelGeneration", label: locale.text("取消", "Cancel"), action: identities.cancelGeneration)
+                        .buttonBorderShape(.capsule)
+                        .accessibilityIdentifier("roles.cancelGeneration")
+                }
             }
-        }
-        if harness == "codex" {
-            SettingsRow(label: locale.text("服务档位", "Service tier")) {
-                NativeSettingsSelect(value: .init(get: { JSONText(options["serviceTier"]?.stringValue ?? "") }, set: {
-                    updateRole(id, "options", settingsReplacing(options, path: ["serviceTier"], value: .string($0)))
-                }), options: published.tiers).nativeSettingsControl("role.serviceTier")
+            VStack(spacing: 10) {
+                if reduceMotion {
+                    Image(systemName: "hourglass").frame(width: 24, height: 24).accessibilityHidden(true)
+                } else {
+                    NativeStatusSpinner(size: 24, lineWidth: 2.5).padding(.bottom, 4)
+                }
+                Text(identities.isBuildingTeam
+                     ? locale.text("正在准备团队建议", "Preparing team suggestions")
+                     : locale.text("正在生成头像和名称", "Generating avatar and name")).font(.system(size: 15, weight: .medium))
+                    .accessibilityIdentifier("roles.generating")
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .padding(rolePanelContentInset)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(heading).accessibilityIdentifier("roles.creationPanel")
+    }
+
+    private func add() {
+        guard roles.count < 64, !available.isEmpty else { return }
+        identities.edit(RoleDraft())
+    }
+
+    private func remove(_ id: String) {
+        model.draft.change(settingsReplacing(model.draft.value, path: ["moku", "taskRoles"], value: .array(roles.filter { $0.roleID != id })))
+        identities.edit(nil)
+    }
+
+    private func save(_ draft: RoleDraft) {
+        guard taskRoleIssue(draft.value, locale: locale) == nil else { return }
+        if let original = draft.original {
+            if let index = roles.firstIndex(where: { $0.roleID == draft.id }) {
+                var next = roles
+                for key in ["whenToUse", "harnessId", "options"] where draft.value[key] != original[key] {
+                    next[index] = settingsReplacing(next[index], path: [key], value: draft.value[key])
+                }
+                model.draft.change(settingsReplacing(model.draft.value, path: ["moku", "taskRoles"], value: .array(next)))
+            }
+            identities.edit(nil)
+        } else if roles.count < 64 {
+            identities.generate(draft, model: model, locale: locale)
+        }
+    }
+}
+
+extension JSONValue {
+    fileprivate var roleID: String { self["id"]?.stringValue ?? "" }
+    fileprivate var roleName: String {
+        let alias = self["name"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let alias, !alias.isEmpty { return alias }
+        return self["whenToUse"]?.stringValue ?? ""
+    }
+}
+
+private struct RoleTile: View {
+    let role: JSONValue
+    let name: String
+    let selected: Bool
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                GeometryReader { proxy in
+                    let available = min(98, proxy.size.width * 0.7)
+                    let side = max(1, floor(available * displayScale / 32)) * 32 / displayScale
+                    VStack(spacing: 8) {
+                        NativeRolePortrait(role: role).frame(width: side, height: side)
+                        Text(verbatim: name).font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(selected ? NativePalette.settings.accent.swiftUI : Color.primary)
+                            .multilineTextAlignment(.center).lineLimit(2)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+            }
+            .contentShape(.rect)
+    }
+}
+
+struct RoleGlass: ViewModifier {
+    let cornerRadius: CGFloat
+    var interactive = false
+    var tint: Color?
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .nativeRegularCardGlass(in: shape, opaque: NativePalette.settings.hintSurface.swiftUI,
+                                    tint: tint, interactive: interactive)
+            .overlay { if opaque { shape.strokeBorder(.white.opacity(0.23)).allowsHitTesting(false) } }
     }
 }

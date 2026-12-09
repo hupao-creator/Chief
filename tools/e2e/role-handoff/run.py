@@ -14,7 +14,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
