@@ -19,10 +19,17 @@ struct TitleReflection: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ReflectionLayer(title: title, size: size, scale: scale, origin: origin, dark: scheme == .dark)
-            .id(MaskID(title: title, size: size, scale: scale))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        ZStack {
+            // Dim perforations distinguish a running card even between passes.
+            Color.clear.threadCardBadge {
+                BadgePerforations().fill(scheme == .dark ? .white.opacity(0.23) : .black.opacity(0.20))
+                    .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
+            }
+            ReflectionLayer(title: title, size: size, scale: scale, origin: origin, dark: scheme == .dark)
+                .id(MaskID(title: title, size: size, scale: scale))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private struct MaskID: Hashable {
@@ -40,9 +47,15 @@ private struct ReflectionMask: View {
     var body: some View {
         let rim = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius, style: .continuous)
         ZStack(alignment: .topLeading) {
-            rim.strokeBorder(.white.opacity(0.42), lineWidth: 1)
-                .mask(RadialGradient(colors: [.white, .clear],
-                                     center: .topTrailing, startRadius: 16, endRadius: 88))
+            ZStack {
+                rim.strokeBorder(.white.opacity(0.44), lineWidth: 4).blur(radius: 2)
+                rim.strokeBorder(.white, lineWidth: 1.8)
+            }
+            // Keep the full top rail. Fade the two sides before the beam can
+            // intersect the lower corners and compete with the title.
+            .mask(LinearGradient(stops: [
+                .init(color: .white, location: 0.16), .init(color: .clear, location: 0.48)
+            ], startPoint: .top, endPoint: .bottom))
 
             // Use the production title proposal, including its reserved line
             // and trailing clearance, to illuminate the truncated glyphs.
@@ -57,25 +70,29 @@ private struct ReflectionMask: View {
 
             Color.clear.threadCardBadge {
                 let diameter = ThreadCardProviderStatus.diameter
-                Canvas { context, size in
-                    let radius = size.width / 2
-                    let pitch = (radius - 1) / 4
-                    var dots = Path()
-                    // Leave the stationary emoji clear in the middle of the glass.
-                    for row in -4...4 {
-                        for col in -4...4 {
-                            let dx = CGFloat(col) * pitch, dy = CGFloat(row) * pitch
-                            guard (radius * 0.66...radius - 1).contains(hypot(dx, dy)) else { continue }
-                            dots.addEllipse(in: CGRect(x: radius + dx - 1, y: radius + dy - 1, width: 2, height: 2))
-                        }
-                    }
-                    context.fill(dots, with: .color(.white))
-                }
-                .frame(width: diameter, height: diameter)
-                .overlay { Circle().strokeBorder(.white.opacity(0.48), lineWidth: 1) }
+                BadgePerforations().fill(.white)
+                    .frame(width: diameter, height: diameter)
+                    .overlay { Circle().strokeBorder(.white.opacity(0.72), lineWidth: 1) }
             }
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+private struct BadgePerforations: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = rect.width / 2
+        let pitch = (radius - 1) / 4
+        var dots = Path()
+        // Leave the stationary emoji clear in the middle of the glass.
+        for row in -4...4 {
+            for col in -4...4 {
+                let dx = CGFloat(col) * pitch, dy = CGFloat(row) * pitch
+                guard (radius * 0.66...radius - 1).contains(hypot(dx, dy)) else { continue }
+                dots.addEllipse(in: CGRect(x: rect.midX + dx - 1, y: rect.midY + dy - 1, width: 2, height: 2))
+            }
+        }
+        return dots
     }
 }
 
@@ -98,6 +115,8 @@ private struct ReflectionLayer: NSViewRepresentable {
 }
 
 private final class ReflectionSurface: NSView {
+    // The top edge leads the same x position on the title by about 32 pt.
+    private let angle: CGFloat = .pi * 0.27
     private let band = CAGradientLayer()
     private let size: CGSize
     private var origin: CFTimeInterval?
@@ -114,30 +133,34 @@ private final class ReflectionSurface: NSView {
         layer?.addSublayer(band)
         band.startPoint = CGPoint(x: 0, y: 0.5)
         band.endPoint = CGPoint(x: 1, y: 0.5)
-        band.locations = [0, 0.22, 0.42, 0.60, 0.76, 0.90, 1]
-        band.bounds.size = CGSize(width: 112, height: size.height / cos(.pi / 6) + 80)
-        band.setAffineTransform(.init(rotationAngle: .pi / 6))
+        band.locations = [0, 0.22, 0.46, 0.62, 0.74, 0.82, 1]
+        band.bounds.size = CGSize(width: 78, height: size.height / cos(angle) + 100)
+        band.setAffineTransform(.init(rotationAngle: angle))
     }
 
     required init?(coder: NSCoder) { nil }
 
     func update(dark: Bool, origin: CFTimeInterval) {
-        // Both title inks are already near the ends of the luminance range.
-        // A middle gray gives the reflection room to read on either surface.
-        let silver = NSColor(white: dark ? 0.64 : 0.44, alpha: 1)
+        // A narrow glint and its steel-blue shoulder share one hue. The
+        // shoulder gives white lettering visible relief as the glint passes.
+        let steel = dark ? NSColor(srgbRed: 0.51, green: 0.62, blue: 0.70, alpha: 1)
+                         : NSColor(srgbRed: 0.35, green: 0.45, blue: 0.52, alpha: 1)
+        let glint = dark ? NSColor(srgbRed: 0.84, green: 0.91, blue: 0.96, alpha: 1)
+                         : NSColor(srgbRed: 0.22, green: 0.33, blue: 0.40, alpha: 1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        band.colors = [0.0, 0.08, 0.42, 0.76, 0.44, 0.10, 0]
-            .map { silver.withAlphaComponent($0).cgColor }
+        band.colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
+                       (glint, 1), (glint, 0.60), (glint, 0)]
+            .map { $0.0.withAlphaComponent($0.1).cgColor }
 
         guard self.origin != origin else { return }
         self.origin = origin
         // Positions are intercepts on the top edge. On each lower row the
         // same angled front arrives later, from the title down the right rim.
-        let offset = size.height / 2 * tan(.pi / 6)
-        let start = -68 - offset
-        let end = size.width + 140 - offset
+        let offset = size.height / 2 * tan(angle)
+        let start = -60 - offset
+        let end = size.width + 164 - offset
         band.position = CGPoint(x: start, y: size.height / 2)
         let sweep = CAKeyframeAnimation(keyPath: "position.x")
         sweep.values = [start, end, end]
