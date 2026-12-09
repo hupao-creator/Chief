@@ -844,11 +844,13 @@ title replacing a prompt cannot change the title seat's height. Card footprints
 and independent state/model/runtime rows retain their existing contracts.
 In Dark appearance, Agent and Super cards use white titles (#FFFFFF), near-white
 excerpts (#FAF6F8) and model names (#F4EFF3). Effort, reference counts, time,
-tokens and steer text use a quieter near-white (#EEE8ED). Git uses title ink for the changed-file
+tokens and steer text use a quieter near-white (#EEE8ED). Fast effort and its bolt
+retain the Harness accent blended toward title ink; ordinary effort uses metadata
+ink in either appearance. Git uses title ink for the changed-file
 count, body ink for filenames, blue-gray for HEAD, directories, the unit and
 zero deltas, and green/red for additions/deletions. In Light appearance, the
 Agent model and activity use opaque body ink, metadata uses secondary ink, and
-fast effort blends the Harness accent toward the title color. Super Thread cards
+fast effort uses the same Harness-accent blend. Super Thread cards
 share the Agent title's raster-scaled font, secondary ink for update time and
 body ink for the introduction in Light appearance. The running clock
 pulses its colon between 94% and full opacity. A stale Git observation carries

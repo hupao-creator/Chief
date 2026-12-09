@@ -457,6 +457,10 @@ With those cards already visible, open Settings → General and select Dark, the
 Light. After each selection, check the card surfaces, badges, text, Super Thread
 cover and Agent extension content behind the still-open panel before clicking,
 closing or scrolling elsewhere; each must match the new appearance immediately.
+On a Codex card without a matching task role, compare a Fast task and an ordinary
+task with the same model and reasoning effort in both appearances. Fast shows a
+purple bolt and purple effort; ordinary shows no bolt and uses the quieter
+metadata color for effort. The model name and separator retain their own inks.
 Completion adds a pale green tint and a check. Check the unread bookmark and
 the conversation glyph on a task awaiting its emoji. With Reduce Transparency,
 inspect the opaque card and badge fills. Scroll horizontally, open a card and

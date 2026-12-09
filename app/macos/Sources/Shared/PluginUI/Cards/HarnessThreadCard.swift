@@ -133,6 +133,7 @@ private struct ThreadCardIdentity: View {
     private var emphasisInk: Color {
         scheme == .dark ? DarkOverviewCardInk.metadata : providerColor.mix(with: NativePalette.overview.ink.swiftUI, by: 0.48)
     }
+    private var fastEffortInk: Color { providerColor.mix(with: NativePalette.overview.ink.swiftUI, by: 0.48) }
     private var cornerClearance: CGFloat { ThreadCardProviderStatus.cornerClearance }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -174,7 +175,7 @@ private struct ThreadCardIdentity: View {
                                 if identity.fastMode { NativeIcon(name: "Zap", size: 10) }
                                 if let effort { Text(effort).cardFont(size: 11, weight: identity.fastMode ? 600 : 400) }
                             }.font(NativeTypography.inter(size: 11, weight: identity.fastMode ? 600 : 400))
-                                .foregroundStyle(identity.fastMode ? emphasisInk : metadataInk)
+                                .foregroundStyle(identity.fastMode ? fastEffortInk : metadataInk)
                         }
                     }.lineLimit(1)
                 }
