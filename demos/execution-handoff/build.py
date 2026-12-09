@@ -4,7 +4,6 @@ import argparse
 import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -37,10 +36,7 @@ try:
             raise RuntimeError("Presentation capture failed: " + error.read_text())
         if status:
             raise RuntimeError(f"Demo exited with status {status}")
-    retained = Path(tempfile.mkdtemp(prefix="chief-native-replay-execution-", dir="/private/tmp"))
-    (retained / "workspace").mkdir()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
+    application = replay.retain_application("execution")
     (output / "app-path.txt").write_text(str(application) + "\n")
     print(application, flush=True)
 except subprocess.CalledProcessError as error:

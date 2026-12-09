@@ -25,9 +25,11 @@ its own exact-execution heading and mounted-turn author preference. Pending
 history content retains its normal loading state without borrowing another
 execution's author. See the [reading contract](../../../../../design/reading.md).
 
-`nativeRegularCardGlass` supplies native regular glass with a system Material
-fallback and an opaque palette fill under Reduce Transparency. Super Thread
-cards share the flat badge policy, including carousel pages and grid members.
+`overviewCardSurface` supplies untinted native Regular glass for Agent and Super Thread bodies in both appearances, with a full-height reading shade in Dark appearance and an opaque palette fill under Reduce Transparency.
+`nativeRegularCardGlass` supplies native regular glass with an opaque palette fill under Reduce Transparency.
+The [Agent card material demo](../../../../../demos/agent-card-glass/README.md) varies the
+whole-card glass, tint and corner radius on the production Harness renderer. Super Thread
+cards use the shared emoji-tinted Clear glass badge, including carousel pages and grid members.
 The badge uses the shared 44pt diameter and top 12pt / trailing 17pt seat.
 
 `nativeCollectionPanelHost` gives a canvas collection a workspace-sized reading
@@ -190,7 +192,8 @@ presentation layers, and generation-fenced completion cannot admit or close a
 replacement route. Resize, cancellation and inactive scenes
 settle through the reading stack's existing ownership. Conversation history opens and returns on native carriers.
 When one historical execution replaces another, the [replacement viewport](Conversation/NativeHistoryReplacementViewport.swift)
-retains both documents and slides them vertically on separate layers. A reversal
+retains both documents and slides them vertically on separate layers. A new
+carrier draws when its native travel is submitted. A reversal
 starts at their displayed positions. Only the destination can report readiness
 or receive input on arrival. Horizontal
 non-panel navigation samples its shared progress on display callbacks. Returning refreshes the retained Overview
@@ -342,6 +345,10 @@ tall at full extension. It shares the Thread heading’s fixed 44-point emoji
 and 40-point Inter title (weight 650, tracking −0.8 pt). The title uses up to two lines. Beside it, a 16-point direction label and
 a 20-point semibold instruction sit alongside a 32-point ring with a 16-point glyph. The main panel
 paints the strip over the document and Close button.
+In the Agent main panel the strip and its fixed aperture use the same 22-point
+continuous corners as the reader shell. The aperture preserves the panel's
+outline during partial pulls and retraction. The moving strip clips its title ink
+inside its shape and draws the glass rim outside that content clip.
 The strip follows each claimed outward delta directly. On release, Core Animation carries the mounted strip past its edge over 160 ms. A new pull immediately takes over at its own measured distance.
 Claimed outward deltas advance the progress ring while the document stays at its edge. Arming changes the arrow to a checkmark
 and requests alignment haptics on supported hardware. The primary axis locks for the
@@ -587,7 +594,7 @@ conversation viewports.
 
 `NativeMarkdownView` reports a requested document token after the parsed blocks have been applied.
 
-[Conversation/ThreadConversation.swift](Conversation/ThreadConversation.swift) and [ThreadTimeline.swift](Conversation/ThreadTimeline.swift) organize reading from the Harness's public turn index. [ThreadExecutionGroups.swift](Conversation/ThreadExecutionGroups.swift) presents adjacent execution rows under a summary with reasoning/tool counts and reported reasoning usage. Only the latest process summary in the running execution carries a left-to-right text highlight, and only while it is also the final message-stream group. Harnesses classify the native tail before withholding streaming replies; a later assistant reply stops the sweep immediately, including before its text is mounted. OpenCode checks the last native part because replies, reasoning and tools can share a message. The 64pt band uses the owning Harness’s adaptive execution summary color, with an opaque broad center and soft edges. A Harness without a color uses strong reading ink. Connection and status labels use strong reading ink. Only while motion is admitted, its text base uses 55% muted ink so both sides of the band visibly recede; the wrench keeps normal ink. Inactive scenes and pending entrance restore normal static ink. Colors follow the light/dark palette; earlier groups, history, completed/interrupted/failed executions and waiting-for-user states stay static. Harnesses supply execution-running state separately from reader activity. The text mask clips a [native gradient layer](Conversation/ThreadExecutionLoadingSweep.swift). Its position animation holds off the far edge for 250 ms per cycle. Removing the running or entrance gate, losing the active scene or detaching the view retires the sweep. The decoration adds no accessibility content or hit target. The highlight travels at roughly 180pt/s with a short gap between passes, without animating the wrench or changing text layout. In Agent detail, the reading header's execution visibility control shows only this summary: nested Used tools group titles, Hooks, tool calls, commands, reasoning bodies and failed-tool diagnostics are details and never mount. Agent-only background terminal/task sections likewise show static counts/status rather than commands or descriptions, and hide with work; task failure is not a standalone Harness error. Summary-only historical groups do not acquire the scoped loader in [ThreadDeferredExecution.swift](Conversation/ThreadDeferredExecution.swift). The full member-row presentation uses scoped historical demand when explicitly selected. Execution membership takes precedence over attention styling, so a tool failure cannot escape the visibility group. Standalone errors and pending interactions keep their own timeline rows; a visible nonmember splitting a native run receives distinct summary identities. The summary itself has no disclosure arrow, hover treatment, keyboard focus or accessibility/reading action. Individual activity disclosures on other conversation surfaces retain their existing behavior.
+[Conversation/ThreadConversation.swift](Conversation/ThreadConversation.swift) and [ThreadTimeline.swift](Conversation/ThreadTimeline.swift) organize reading from the Harness's public turn index. [ThreadExecutionGroups.swift](Conversation/ThreadExecutionGroups.swift) presents adjacent execution rows under a summary with reasoning/tool counts and reported reasoning usage. Only the latest process summary in the running execution carries a left-to-right text highlight, and only while it is also the final message-stream group. Harnesses classify the native tail before withholding streaming replies; a later assistant reply stops the sweep immediately, including before its text is mounted. OpenCode checks the last native part because replies, reasoning and tools can share a message. The 64pt band uses opaque strong reading ink with a broad center and soft edges. Only while motion is admitted, its text base uses 55% muted ink so both sides of the band visibly recede; the wrench keeps normal ink. Inactive scenes and pending entrance restore normal static ink. Colors follow the light/dark palette; earlier groups, history, completed/interrupted/failed executions and waiting-for-user states stay static. Harnesses supply execution-running state separately from reader activity. The text mask clips a [native gradient layer](Conversation/ThreadExecutionLoadingSweep.swift). Its position animation holds off the far edge for 250 ms per cycle. Removing the running or entrance gate, losing the active scene or detaching the view retires the sweep. The decoration adds no accessibility content or hit target. The highlight travels at roughly 180pt/s with a short gap between passes, without animating the wrench or changing text layout. In Agent detail, the reading header's execution visibility control shows only this summary: nested Used tools group titles, Hooks, tool calls, commands, reasoning bodies and failed-tool diagnostics are details and never mount. Agent-only background terminal/task sections likewise show static counts/status rather than commands or descriptions, and hide with work; task failure is not a standalone Harness error. Summary-only historical groups do not acquire the scoped loader in [ThreadDeferredExecution.swift](Conversation/ThreadDeferredExecution.swift). The full member-row presentation uses scoped historical demand when explicitly selected. Execution membership takes precedence over attention styling, so a tool failure cannot escape the visibility group. Standalone errors and pending interactions keep their own timeline rows; a visible nonmember splitting a native run receives distinct summary identities. The summary itself has no disclosure arrow, hover treatment, keyboard focus or accessibility/reading action. Individual activity disclosures on other conversation surfaces retain their existing behavior.
 
 The Report submission page's connection label and an otherwise empty turn's
 inline status use the same 16pt Inter text style. When a running Agent's only
@@ -677,8 +684,12 @@ unavailable history documents. Thread history
 switches vertically according to TOC order:
 earlier targets enter from above, later targets from below, including history-to-history
 replacement and return to the current document. Both pages travel one viewport
-height with the same curve, meeting edge to edge on one plane; this vertical
-path has no dimming, blur, rounded page corners or shadow. The retained current
+height with the same curve, with adjacent bounds on one plane and no dimming,
+blur or shadow. In the Agent main panel, both carriers draw their own 22-point
+rounded paper and border during travel. The fixed shell supplies the clipping
+aperture, and resumes painting the paper and border at rest. The scroll insets
+travel inside each carrier. Close, the history rail and the neighboring Sidecard
+stay in place. The retained current
 document keeps its enabled layout during travel and return preparation, so its
 native scrollbar gutter cannot disappear and recenter the column. Only after it
 is offscreen does its keyboard input gate disable it; hit testing and accessibility
@@ -831,6 +842,21 @@ current title remains in help and the accessibility label. One line stays
 reserved under vertical compression, with no second-line title space. A generated
 title replacing a prompt cannot change the title seat's height. Card footprints
 and independent state/model/runtime rows retain their existing contracts.
+In Dark appearance, Agent and Super cards use white titles (#FFFFFF), near-white
+excerpts (#FAF6F8) and model names (#F4EFF3). Effort, reference counts, time,
+tokens and steer text use a quieter near-white (#EEE8ED). Fast effort and its bolt
+retain the Harness accent blended toward title ink; ordinary effort uses metadata
+ink in either appearance. Git uses title ink for the changed-file
+count, body ink for filenames, blue-gray for HEAD, directories, the unit and
+zero deltas, and green/red for additions/deletions. In Light appearance, the
+Agent model and activity use opaque body ink, metadata uses secondary ink, and
+fast effort uses the same Harness-accent blend. Super Thread cards
+share the Agent title's raster-scaled font, secondary ink for update time and
+body ink for the introduction in Light appearance. The running clock
+pulses its colon between 94% and full opacity. A stale Git observation carries
+a stale label at full text contrast. The dark inks are fixed sRGB values across
+backdrops, so a brighter surface behind the glass reduces their contrast.
+
 The execution excerpt uses the remaining identity-cell height after metadata,
 steer and expanded recent-tool rows, with native tail truncation under compression.
 There is no fixed five/eight-line execution limit; larger cells admit more whole
@@ -843,18 +869,38 @@ limit. The bounded source preview and streaming batch policy remain unchanged.
 emoji use static palette fills, and the in-progress plan row uses a soft green
 fill without a glass container or effect. The in-progress plan marker, completed
 plan check and running tool indicator use the green work status color. The 44pt
-badge shows a stationary 21pt emoji, or the conversation glyph while the emoji
+badge shows a 22pt resting Noto emoji, or the conversation glyph while the emoji
 is unavailable. The Overview Agent card surface supplies
 `agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
-badge draws the emoji over a separate regular glass circle. A running status
-layers the [perforation sweep](Cards/RunningThreadBadge.swift) over this circle.
+badge draws the emoji over a separate clear glass circle with the same
+emoji-derived tint strength as a selected left tag. Its native glass edge
+highlight remains visible without a separate stroke or edge mask. Agent and Super Thread cards draw the same bundled [Noto foreground](Cards/NotoThreadBadge.swift) for a supported emoji.
 Completion adds an adaptive green glass tint and a green check mark. Status
 precedence comes from the execution and background-work projection. Reduce
 Transparency uses opaque fills for both the outer card and the emoji circle,
-including the green completion fill. The isolated Overview benchmark can
-select the flat emoji backdrop at launch.
+blending the emoji tint into the ordinary circle and retaining the green
+completion fill. A missing emoji and the archive glyph keep a neutral badge.
+The isolated Overview benchmark can
+select the flat emoji backdrop at launch. Development builds additionally
+record one `emoji_usage` OSLog event per actual emoji surface outcome
+(subsystem `com.mokusei.native.dev.diagnostics`, category `emoji`) so later
+tallies can rank which sequences are used often enough to deserve drawn
+artwork. Badge surfaces log `official_playing` only after the bundled loop
+decodes and its animation is attached, `official_failed` when an indexed loop
+cannot be decoded, `micro_playing` when the subgroup movement is attached,
+`still_failed` when the resting image cannot be decoded, and `unsupported`
+when an assigned emoji has no index entry. Tag surfaces log `displayed` when
+the tag emoji appears; the tag image itself never animates. Every event
+carries `emoji=` plus its scalar list as `points=` so presentation-selector
+variants stay distinct, and `subgroup=` / `active=` where they apply. Release
+builds emit nothing. Query with
+`log show --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND category == "emoji"' --style compact`
+and tally by the `surface`, `branch`, and `emoji` fields. A badge that is
+stopped, hidden, occluded, or under Reduce Motion plays nothing and logs no
+playback branch, so these counts measure admitted playback and display, not
+mere assignment in the data.
 Agent and Report cards share its upper-right placement and title clearance.
-Report uses a flat green circle. Agent terminal marks reflect their execution status.
+Report metadata selects the displayed emoji’s glass tint. Agent terminal marks reflect their execution status.
 The badge is status content with an accessible label and tooltip. When the Host
 supplies `threadCardArchiveAction`, it becomes a 44pt independent archive button:
 card hover or keyboard focus replaces the badge ink with a close icon on the same circle, with a localized
@@ -934,6 +980,9 @@ check the original receipt when the send lock is free. A prior command blocking
 a different draft cannot claim that draft, even when both messages have the
 same text. Local recovery is available when there is no retained receipt.
 Storage errors belong to the failed write and clear when persistence succeeds.
+If saving the handoff fails before dispatch, Send leaves the editor's input
+and the saved revision intact and shows the device save warning. A send already
+in progress reports its own operation warning.
 Resolving a tracked handoff saves a cleanup ID atomically with the successor.
 Cleanup can finish after reopening, even if the journal already released the
 receipt. Querying a historical phase never submits input. An existing fork with
@@ -1001,7 +1050,7 @@ requests retain priority, and restoration does not request focus. The Host
 retains a text-associated initial selection for full Dock editor remounts.
 No mounted UI/IME correctness replay is configured in this source tree.
 
-`NativeComposerTextInput` and the Custom task orchestration editor opt into the
+`NativeComposerTextInput` uses the
 shared [NativeCaretTextView](Composer/NativeComposerCaret.swift) insertion effect. It uses a
 rounded caret, sized to 25/24 of the text size plus one point, with its center
 one point below AppKit's actual `drawInsertionPoint` rectangle. The top edge
@@ -1134,20 +1183,26 @@ Window visibility, detachment, cancellation and explicit pause are separate life
 
 ### Native Overview decorations
 
-The running Agent badge uses a 9 × 9 grid with 2pt perforations on a 5.25pt
-pitch. Four axial holes touch the 44pt circular rim. Core Animation varies the
-opacity of the harness accent over neutral holes grouped by diagonal. The sweep
-travels for 2.25s in a 2.8s cycle. The [edge reflection](Cards/RunningThreadEdge.swift)
-continues the same crest across the upper-right rim and the 3–12pt inset lip.
-The card shell resolves the mounted badge center to align both grids. The
-reflection fades over an 88pt radius. A badge separated from the outer corner
-by extension cells lights the top edge above it. The emoji and unread mark stay still. The view removes its animations when the workspace pauses decorations,
-the card leaves the viewport, the window hides or is occluded, or the view
-detaches. Visible badges and edges share a phase
-and require no per-frame SwiftUI updates. See the [mounted badge comparison](../../../../../demos/running-emoji-badge/README.md).
+The 44pt badge uses a 22pt resting Noto image on ordinary Agent cards, individual
+Super Thread cards, carousel pages and collection members. The running Agent
+foreground plays the official loop at its per-sequence calibrated size. A
+sequence without a Google animation moves the static image on a 2.1s cycle,
+including 0.76s at rest. Map and time emoji turn, plants and flags sway from
+their base, writing emoji trace a small diagonal and the other subgroups lift.
+The glass, rim, title and status overlays retain their own geometry.
 
-Overview reuses the perforation renderer behind active folder icons and
-semantic-tag emoji. The chips use a transparent face and the Overview accent.
+The [catalog and decoder](Cards/NotoBadgeCatalog.swift) look up the whole
+Unicode sequence. The embedded index addresses individual PNG and WebP slices
+in two memory-mapped packs. Stills have a 4 MiB reuse cache. A serial actor
+decodes admitted loops off the main actor and uses a 16 MiB reuse budget for decoded
+frames. Visible playing layers also retain their own loop. Core Animation
+presents the original frame delays without a per-frame SwiftUI update.
+Stopping, Reduce Motion, a workspace pause, leaving the viewport, hiding or
+occluding the window, and detachment cancel playback and leave the still.
+[Resource inventory, sources and calibration](../../../../../scripts/noto-badges/README.md)
+
+Overview renders its perforations behind active folder icons and semantic-tag
+emoji. The chips use a transparent face and the Overview accent.
 Only the dots animate. The chip owns its glyph, glass selection tint and red unread count.
 [Tag activity](../../Host/Overview/README.md#tag-activity).
 
@@ -1267,11 +1322,7 @@ value changes independently of the presentation state.
 Harness model rows accept an optional `nativeSettingsModelLabel` from the host.
 The Chief Agent settings tab supplies its localized model title.
 
-Hosts can supply `nativeSettingsBeforeAdvanced` for one host-owned region between
-basic fields and the disclosure; Pi snapshots use the same wrapper without an
-empty disclosure. The slot clears itself for descendants to avoid recursive
-insertion. Moku supplies its model routing preferences and keeps their interaction
-scope independent of the Harness. `nativeSettingsRowVerticalPadding` allows its
+`nativeSettingsRowVerticalPadding` allows its
 12pt row rhythm independently of other Settings pages. Package clients can use
 `nativeSettingsLocalAgentDetail` to opt into compact row metrics.
 Provider labels and the disclosure title use the existing Chinese/English
@@ -1739,8 +1790,7 @@ visit. The Report's Back button lives outside this carrier.
 Browser/list admission; accepted continuations are visit-local and independent of
 the authored reference list. The window supplies one presentation per route.
 
-`NativeSettingsChoiceButton` shares the existing interactive capsule appearance
-between role modes and model routing presets: full capsule hit shape, selected
+`NativeSettingsChoiceButton` presents role modes with a full capsule hit shape, selected
 checkmark, native button keyboard behavior and accessibility selection. The
 Settings panel's opaque background is independent of these small glass controls. Harness advanced options retain their native disclosure and expand the label’s
 hit shape over trailing row space with a 32-point minimum height. Expansion stays

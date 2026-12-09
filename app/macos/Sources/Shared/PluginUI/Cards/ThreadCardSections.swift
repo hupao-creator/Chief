@@ -457,7 +457,7 @@ private struct CardInteractionAnswers {
 
     func answer(for question: ThreadCardQuestion) -> [JSONText] {
         let raw = other[question.id] ?? ""
-        let custom = question.secret ? raw : cardTrimAnswer(raw)
+        let custom = question.secret ? raw : JSONText(raw).trimmed().string
         let chosen = picked[question.id] ?? []
         guard !custom.isEmpty else { return chosen }
         return question.multiple ? chosen + [JSONText(custom)] : [JSONText(custom)]
@@ -576,7 +576,7 @@ private struct CardQuestionField: View {
         .onChange(of: textFocused) { _, focused in
             if !focused, !question.options.isEmpty {
                 let raw = answers.other[question.id] ?? ""
-                if (question.secret ? raw : cardTrimAnswer(raw)).isEmpty {
+                if (question.secret ? raw : JSONText(raw).trimmed().string).isEmpty {
                     answers.other.removeValue(forKey: question.id)
                 }
             }
@@ -727,19 +727,6 @@ private struct CardActionFlow: Layout {
 
 private func sectionText(_ locale: Locale, _ chinese: String, _ english: String) -> String {
     locale.language.languageCode?.identifier == "zh" ? chinese : english
-}
-
-private func cardTrimAnswer(_ text: String) -> String {
-    func whitespace(_ scalar: Unicode.Scalar) -> Bool {
-        // Match JavaScript String.trim rather than Foundation's broader set.
-        switch scalar.value {
-        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A,
-             0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-        default: false
-        }
-    }
-    let trimmed = text.unicodeScalars.drop(while: whitespace).reversed().drop(while: whitespace).reversed()
-    return String(String.UnicodeScalarView(trimmed))
 }
 
 /// Bounded card-face tokenization, intentionally not a shell parser. All source

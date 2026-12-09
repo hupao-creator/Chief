@@ -1,6 +1,7 @@
 package agy
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -124,9 +125,22 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 		if f.ID == nil {
 			return errors.New("Antigravity permission request has no ID")
 		}
+		// Re-delivery of an outstanding RPC still has just one answer slot.
+		for _, pending := range run.requests {
+			if bytes.Equal(pending.rpcID, f.ID) {
+				return nil
+			}
+		}
 		// Native question choices share this method but are not tool approvals.
-		if run.stopping || strings.HasPrefix(envelope.Call.ID, "interaction_") {
-			return run.client.unsupported(f)
+		call := envelope.Call
+		if run.stopping || call.ID == "" || strings.HasPrefix(call.ID, "interaction_") {
+			return run.client.cancelPermission(f.ID)
+		}
+		finished := slices.ContainsFunc(t.Blocks, func(b block) bool {
+			return b.Kind == "tool" && b.CallID == call.ID && terminalTool(b.Status)
+		})
+		if finished || terminalTool(call.Status) {
+			return run.client.cancelPermission(f.ID)
 		}
 		run.sequence++
 		id := fmt.Sprintf("agy-%s-%d", execID, run.sequence)
@@ -173,7 +187,7 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 		if len(options) == 0 {
 			return run.client.unsupported(f)
 		}
-		run.requests[id] = permission{f.ID, options}
+		run.requests[id] = permission{callID: envelope.Call.ID, rpcID: f.ID, options: options}
 		t.Interactions = append(t.Interactions, p)
 		t.Status = "waiting-for-user"
 		return h.commit(ctx)
@@ -265,6 +279,23 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 		if b.Status == "completed" && native.kind == "execute" && native.exitCode != nil && *native.exitCode != 0 {
 			b.Status = "failed"
 		}
+		if terminalTool(call.Status) {
+			for id, p := range run.requests {
+				if p.callID == call.ID {
+					if err := run.client.cancelPermission(p.rpcID); err != nil {
+						return err
+					}
+					delete(run.requests, id)
+				}
+			}
+			t.Interactions = slices.DeleteFunc(t.Interactions, func(i model.PublicInteraction) bool {
+				_, pending := run.requests[i.ID]
+				return !pending
+			})
+			if len(t.Interactions) == 0 {
+				t.Status = "running"
+			}
+		}
 		if b.Text != "" && len(call.ID) <= 1024 && !strings.ContainsRune(call.ID, 0) {
 			activity.Kind = "tool-call"
 			activity.CallID = call.ID
@@ -281,6 +312,10 @@ func (h *handle) event(ctx context.Context, run *execution, execID, sessionID st
 	}
 	return h.commit(ctx)
 }
+func terminalTool(status string) bool {
+	return status == "completed" || status == "failed"
+}
+
 func (h *handle) Respond(ctx context.Context, req model.RespondRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

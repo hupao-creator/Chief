@@ -1,0 +1,12 @@
+# 2026/12/05 20:29:23.765729 [TestOpenCodeReconnectAdmissionProperties] [rapid] draw admission order: "changed read then form"
+# 2026/12/05 20:29:23.765745 [TestOpenCodeReconnectAdmissionProperties] [rapid] draw part: "text"
+# 2026/12/05 20:29:23.765746 [TestOpenCodeReconnectAdmissionProperties] [rapid] draw chunk: "B"
+# 2026/12/05 20:29:23.765957 [TestOpenCodeReconnectAdmissionProperties] changed read then form changed open text ordinal 0, want "AB": &{Type:text Ordinal:0 Text:AAB ToolCallID: ended:false deltaIDs:map[]}
+#
+v0.4.8#12052015
+0x6b74f03291620
+0x4
+0x0
+0x0
+0x0
+0x0

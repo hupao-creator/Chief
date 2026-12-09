@@ -1,0 +1,30 @@
+import ChiefPluginUI
+import SwiftUI
+
+struct TintPreset: Identifiable {
+    let name: String
+    let source: String
+    let rgb: UInt32
+    let percent: Int
+    let scheme: ColorScheme
+
+    var id: String { name }
+    var hex: String { String(format: "#%06X", rgb) }
+    var strength: Double { Double(percent) / 100 }
+    var color: Color { NativePalette.color(rgb).swiftUI }
+
+    static let pureBlack = Self(name: "纯黑", source: "Clear 对照", rgb: 0x000000,
+                                 percent: 35, scheme: .dark)
+    static let warmWhite = Self(name: "暖灰白", source: "Clear 对照", rgb: 0xDEDBD5,
+                                percent: 28, scheme: .light)
+    static let all: [Self] = [
+        pureBlack,
+        .init(name: "暗紫色", source: "iPhone 14 Pro", rgb: 0x4C4058, percent: 35, scheme: .dark),
+        .init(name: "海蓝色", source: "iPhone 12 Pro", rgb: 0x284656, percent: 34, scheme: .dark),
+        .init(name: "苍岭绿色", source: "iPhone 13 Pro", rgb: 0x384C3E, percent: 32, scheme: .dark),
+        warmWhite,
+        .init(name: "星光色", source: "iPhone 13", rgb: 0xF6EEE1, percent: 35, scheme: .light),
+        .init(name: "远峰蓝色", source: "iPhone 13 Pro", rgb: 0xACBFD4, percent: 24, scheme: .light),
+        .init(name: "粉色", source: "iPhone 15", rgb: 0xF2D9DF, percent: 28, scheme: .light)
+    ]
+}

@@ -12,13 +12,9 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.benchmarks.gate.runner import lease
 from tools.benchmarks.gate.ux import native_lease
-from tools.verification.native_replay import NativeReplay
+from tools.verification.native_replay import NativeReplay, file_sha256
 
 MODULES = ("ChiefPluginUI", "ChiefPluginAPI", "ChiefCore", "Markdown", "CAtomic", "cmark_gfm", "cmark_gfm_extensions")
-
-
-def digest(file):
-    return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
 def source_identity(root):
@@ -28,7 +24,7 @@ def source_identity(root):
         files.extend(sorted((package / scope).rglob("*.swift")))
     hashed = hashlib.sha256()
     for file in files:
-        hashed.update(f"{file.relative_to(root)} {digest(file)}\n".encode())
+        hashed.update(f"{file.relative_to(root)} {file_sha256(file)}\n".encode())
     return hashed.hexdigest()
 
 
@@ -47,7 +43,7 @@ def main():
         collectors = [*sources, HERE / "run.py", ROOT / "tools/verification/native_replay.py",
                       root / "tools/verification/NativeReplayIsolation.swift"]
         report = {"revision": revision, "productionSourceSHA256": source_identity(root),
-                  "collector": {p.name: digest(p) for p in collectors},
+                  "collector": {p.name: file_sha256(p) for p in collectors},
                   "hardware": subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip(),
                   "platform": platform.platform(), "swift": subprocess.check_output(["xcrun", "swift", "--version"], text=True).strip(),
                   "configuration": "SwiftPM Release, ChiefPluginUI", "baseline": args.baseline}
@@ -58,7 +54,7 @@ def main():
             replay = NativeReplay(root, "MarkdownReadingReplay", "dev.chief.replay.markdown-reading", configuration="release",
                                   accessory=True, target_modules=MODULES)
             replay.compile(sources, ["-O"])
-            report["executableSHA256"] = digest(replay.executable)
+            report["executableSHA256"] = file_sha256(replay.executable)
             result = replay.workspace / "observations.json"
             if replay.run([result], launch_services=False, timeout=120):
                 raise RuntimeError((replay.root / "stdout.log").read_text()[-3000:])

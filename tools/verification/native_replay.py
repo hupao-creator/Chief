@@ -1,6 +1,7 @@
 """Stage native replay inputs and linked resources outside protected user folders."""
 from pathlib import Path
 import fcntl
+import hashlib
 import json
 import os
 import platform
@@ -10,6 +11,10 @@ import signal
 import subprocess
 import tempfile
 import time
+
+
+def file_sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def native_module_cache(repo):
@@ -131,6 +136,14 @@ class NativeReplay:
             if path.startswith("/") and not path.startswith(("/System/", "/usr/lib/", "/Applications/Xcode.app/")):
                 raise RuntimeError("Replay links a non-system absolute library: " + path)
 
+    def retain_application(self, demo):
+        """Keep a launchable copy and its isolated workspace after replay cleanup."""
+        root = Path(tempfile.mkdtemp(prefix=f"chief-native-replay-{demo}-", dir="/private/tmp"))
+        (root / "workspace").mkdir()
+        application = root / self.application.name
+        shutil.copytree(self.application, application, symlinks=True)
+        return application
+
     def acquire(self):
         path = Path(tempfile.gettempdir()) / f"mokusei-note-replay-{os.getuid()}.lock"
         self.lock = path.open("a")
@@ -143,10 +156,15 @@ class NativeReplay:
             raise SystemExit("Native replay launcher terminated; cleaning up its owned app")
         signal.signal(signal.SIGTERM, terminate)
 
-    def run(self, arguments, timeout=180, launch_services=True, env=None, launch_environment=None):
+    def run(self, arguments, timeout=180, launch_services=True, env=None, launch_environment=None, offline=False):
         for name in ("timeout-sample.txt", "timeout-sample.log"):
             (self.root / name).unlink(missing_ok=True)
         self.manifest["arguments"] = list(map(str, arguments))
+        if offline:
+            launch_services = False
+            self.manifest["networkPolicy"] = "deny IP inbound and outbound"
+        else:
+            self.manifest.pop("networkPolicy", None)
         (self.root / "launch.json").write_text(json.dumps(self.manifest, indent=2))
         # LaunchServices grants foreground activation, but does not inherit the
         # launcher's environment. Forward only the explicitly named replay
@@ -156,6 +174,9 @@ class NativeReplay:
         command = (["/usr/bin/open", "-W", "-n", "--stdout", str(self.root / "stdout.log"),
                     "--stderr", str(self.root / "stderr.log"), *overrides, str(self.application), "--args"]
                    if launch_services else [str(self.executable)])
+        if offline:
+            policy = "(version 1)(allow default)(deny network-outbound (remote ip))(deny network-inbound (local ip))"
+            command = ["/usr/bin/sandbox-exec", "-p", policy, *command]
         output = (self.root / "stdout.log").open("w") if not launch_services else None
         try:
             self.process = subprocess.Popen([*command, *map(str, arguments)], cwd=self.workspace, env=env,

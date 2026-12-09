@@ -27,10 +27,12 @@ func (h *Harness) RoleSessionIdentity(ctx context.Context, cwd string, raw json.
 		options := Options{CWD: cwd, ConfigurationCWD: thread.ConfigurationCWD, Environment: captured.environment,
 			ExecutablePath: captured.settings.ExecutablePath, IsolateConfig: true, observationOnly: true}
 		native, err := NewRuntime(ctx, options)
+		if native != nil {
+			defer func() { err = errors.Join(err, discovery.Cleanup(native.Close())) }()
+		}
 		if err != nil {
 			return "", err
 		}
-		defer func() { err = errors.Join(err, discovery.Cleanup(native.Close())) }()
 		var result struct{ RoleIdentity string }
 		if err := native.RPC(ctx, "credential", Object{"providerID": thread.Provider, "modelID": thread.Model,
 			"variant": thread.Variant, "roleOwner": true}, &result); err != nil {

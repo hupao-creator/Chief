@@ -6,6 +6,50 @@ public extension EnvironmentValues {
     @Entry var nativeSidecardDividerEdge: NativeSidecardDividerEdge? = nil
 }
 
+extension EnvironmentValues {
+    @Entry var nativeAgentReadingPaper: NativeAgentReadingPaper? = nil
+}
+
+extension NativeGeometry {
+    static let agentReadingCornerRadius: CGFloat = 22
+}
+
+/// The settled shell and the moving pages paint the same paper. The shell
+/// keeps its aperture when its fill and border pass to the page carriers.
+@MainActor final class NativeAgentReadingPaper {
+    weak var shell: CALayer?
+    private var owner: ObjectIdentifier?
+    private var fill: CGColor?
+    private var border: CGColor?
+
+    func updateAppearance(in environment: EnvironmentValues) {
+        fill = NativePalette.thread.canvas.swiftUI.resolve(in: environment).cgColor
+        border = NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: environment).cgColor
+        if let shell { paint(shell, visible: owner == nil) }
+    }
+
+    func setMoving(_ moving: Bool, for source: NSView) {
+        let id = ObjectIdentifier(source)
+        if moving { owner = id }
+        else if owner == id { owner = nil }
+        if let shell { paint(shell, visible: owner == nil) }
+    }
+
+    func paint(_ layer: CALayer, visible: Bool) {
+        layer.backgroundColor = visible ? fill : nil
+        layer.borderColor = visible ? border : nil
+        // A retained page already has its destination width during the fold.
+        // Only the layer carrying the paper should draw that edge.
+        layer.borderWidth = visible ? 1 : 0
+    }
+
+    static func shape(_ layer: CALayer) {
+        layer.masksToBounds = true
+        layer.cornerRadius = NativeGeometry.agentReadingCornerRadius
+        layer.cornerCurve = .continuous
+    }
+}
+
 @MainActor public final class NativeSidecardDividerEdge {
     public let layer = CALayer()
     public var onGeometryChange: (() -> Void)?
@@ -114,9 +158,11 @@ private struct MainColumnSurface<Document: View>: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MainColumnView { MainColumnView() }
     func updateNSView(_ view: MainColumnView, context: Context) {
+        var environment = context.environment
+        environment.nativeAgentReadingPaper = view.readingPaper
         view.update(size: size, documentSize: documentSize, workspaceSize: workspaceSize,
-                    selection: selection, animated: animated, environment: context.environment,
-                    document: AnyView(document.environment(\.self, context.environment)))
+                    selection: selection, animated: animated, environment: environment,
+                    document: AnyView(document.environment(\.self, environment)))
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: MainColumnView, context: Context) -> CGSize? {
         workspaceSize
@@ -125,6 +171,7 @@ private struct MainColumnSurface<Document: View>: NSViewRepresentable {
 }
 
 private final class MainColumnView: NSView {
+    let readingPaper = NativeAgentReadingPaper()
     private let shell = MainColumnShell()
     private let host = NSHostingView(rootView: AnyView(EmptyView()))
     private var selection: AnyHashable?
@@ -141,10 +188,10 @@ private final class MainColumnView: NSView {
         shell.wantsLayer = true
         shell.identifier = .init("agent-reading-panel-frame")
         shell.layer?.anchorPoint = .zero
-        shell.layer?.masksToBounds = true
-        shell.layer?.cornerRadius = 22
-        shell.layer?.cornerCurve = .continuous
-        shell.layer?.borderWidth = 1
+        if let layer = shell.layer {
+            NativeAgentReadingPaper.shape(layer)
+            readingPaper.shell = layer
+        }
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.wantsLayer = true
@@ -177,8 +224,7 @@ private final class MainColumnView: NSView {
             disconnectDivider()
             dividerEdge = environment.nativeSidecardDividerEdge
         }
-        paper.backgroundColor = NativePalette.thread.canvas.swiftUI.resolve(in: environment).cgColor
-        paper.borderColor = NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: environment).cgColor
+        readingPaper.updateAppearance(in: environment)
         if fitsImmediately || size != shell.frame.size || documentSize != host.frame.size {
             let now = CACurrentMediaTime()
             let fromSize = shell.presentedSize(at: now)
@@ -258,7 +304,8 @@ private final class MainColumnView: NSView {
         let local = convert(point, from: superview)
         let now = CACurrentMediaTime()
         let aperture = CGRect(origin: .zero, size: shell.presentedSize(at: now))
-        let path = CGPath(roundedRect: aperture, cornerWidth: 22, cornerHeight: 22, transform: nil)
+        let radius = NativeGeometry.agentReadingCornerRadius
+        let path = CGPath(roundedRect: aperture, cornerWidth: radius, cornerHeight: radius, transform: nil)
         guard path.contains(local) else { return nil }
         let origin = CGPoint(x: centerCorrection(at: now), y: 0)
         return host.hitTest(local, displayedOrigin: origin) ?? self

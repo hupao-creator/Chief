@@ -223,7 +223,10 @@ the right of the Harness logo after the logo clears the final text seat. Below
 and actions. The editor fades in during the last tenth of shell expansion.
 The retiring shell keeps its bottom center in the reading column. With no
 sidecard expanded, it folds and lifts on the workspace midline. The interpolated frame sizes the glass. The Dock retains the occupied column
-through the fold and turn even when a Super Thread withdraws its execution marker. The compact Dock returns horizontally at
+through the fold and turn even when a Super Thread withdraws its execution marker.
+When the eyes finish turning into view, the identity seat releases its column even if the composer changed during the turn.
+Once the reading page and its outgoing mark have both left, Overview positions the Dock in the full window.
+The compact Dock returns horizontally at
 the reading height and lifts at the workspace center. If the same Agent reader
 reopens during its fold, its input expands again under the selected execution.
 An already compact, stationary bar can start its return flip immediately. Resize preserves the native editor and the
@@ -243,17 +246,25 @@ filtering to no results does not. Landing eligibility does not depend on the
 separate [first-run onboarding](../Onboarding/README.md) completion marker.
 
 Landing opens input once on entry. Submitting uses the ordinary sealed-draft
-collapse; failure reopens the preserved draft. Escape keeps landing input open;
-IME and native transient controls retain their cancellation
-priority. Input reopening and Stop use the same paths as the bottom Dock.
+collapse; failure reopens the preserved draft. Default Escape keeps landing input
+open. Vim can fold it while retaining the draft and its warnings. IME and native
+transient controls retain their cancellation priority. Input reopening and Stop
+use the same paths as the bottom Dock.
 Outside clicks keep landing input open, including clicks in another window or
-app, without consuming the click or losing the draft. Bottom-Dock input still
-collapses on outside clicks. Returning from a
+app, without consuming the click or losing the draft. Returning from a
 covering route or remounting cannot reopen input over a resident or message.
 Hydrating a running Moku or waiting message presents that state immediately.
 Focus loss, native menus, attachment sheets, modal panels and visible child
 windows also retain landing input. Cross-app observers belong only to presented
 Talk notifications and retire when the notification hides or the Dock unmounts.
+
+An outside click, Escape in either keyboard mode, or an input toggle can fold
+the unpinned Overview bottom Dock. Vim uses the same dismissal when leaving
+the editor or handling Back with the Dock open. These user dismissals clear the
+current draft's operation error as the fold begins. Automatic folds preserve an
+existing operation error, including when the first card moves the Dock out of Landing.
+Reopening retains the text,
+attachments and any device save error. Later operations can report their own errors.
 
 The same persistent capsule and character host own running, thinking, Talk and
 dispatch. There is no separate landing notice. A manually opened editor defers

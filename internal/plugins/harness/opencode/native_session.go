@@ -67,21 +67,16 @@ func (r *Runtime) Snapshot(ctx context.Context, id string) (Object, error) {
 	return result, err
 }
 
-// Only the idle record for the exact native terminal boundary can supply the
-// quota deadline when the exported transcript is ahead of the durable log.
-func snapshotQuotaRetryAt(snapshot Object, idle int64) int64 {
+// Ignore older boundaries even if a previous idle record has a matching outcome.
+func lastIdleRecord(snapshot Object) Object {
 	messages := array(snapshot["messages"])
 	for i := len(messages) - 1; i >= 0; i-- {
 		m := object(messages[i])
-		if str(m["type"]) != "idle" {
-			continue
+		if str(m["type"]) == "idle" {
+			return m
 		}
-		if str(m["outcome"]) == "failed" && number(object(m["time"])["created"]) == float64(idle) {
-			return quotaRetryAt(m["error"], idle)
-		}
-		break
 	}
-	return 0
+	return nil
 }
 
 func (r *Runtime) Descendants(ctx context.Context, root string) ([]string, error) {

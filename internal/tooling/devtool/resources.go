@@ -41,6 +41,33 @@ func validatePackagedResources(app string) error {
 	if !info.IsDir() {
 		return fmt.Errorf("packaged UI resources must be an embedded directory")
 	}
+	// Foundation resolves resources in Contents/Resources for a macOS
+	// bundle and at the bundle root for a flat SwiftPM resource bundle.
+	contents := filepath.Join(bundle, "Contents")
+	if info, err = os.Lstat(contents); err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("invalid packaged UI bundle contents: %s", contents)
+		}
+		bundle = filepath.Join(contents, "Resources")
+		if info, err = os.Lstat(bundle); err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("invalid packaged UI resource directory: %s", bundle)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	for _, name := range []string{"index.json", "stills.pack", "animations.pack", "NOTICE.txt", "Apache-2.0.txt", "OFL.txt", "CC-BY-4.0.txt", "Flag-notices.txt"} {
+		path := filepath.Join(bundle, "NotoBadges", name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("invalid packaged Noto badge resource %s", path)
+		}
+	}
 	for _, name := range []string{"TossPan.png", "TossCodex.png", "TossClaude.png", "TossPi.png", "TossFlick.png", "Antigravity.png"} {
 		if _, err = requiredResource(bundle, name, ""); err != nil {
 			return err

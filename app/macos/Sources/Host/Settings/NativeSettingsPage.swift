@@ -123,6 +123,7 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
                 model.operationError = nil
             }
             .onDisappear {
+                model.roleCreation.reset()
                 navigation.mounted = false
                 mokuMotion.stop()
                 animationVisits.reset()
@@ -281,10 +282,10 @@ struct NativeSettingsPreferredHeightKey: PreferenceKey {
             NativeRoleConfigurationPanel(role: role, harnesses: animationHarnesses, locale: locale, showsHeading: false, illustrationWidth: illustrationWidth,
                                          visitPlaybackStarted: role == .tag ? $animationVisits.tag : role == .report ? $animationVisits.report : nil) {
                 if role == .moku {
-                    NativeMokuSettings(model: model, harnesses: harnesses, locale: locale, focusRequest: navigation.focusRequest, motion: mokuMotion,
+                    NativeMokuSettings(model: model, harnesses: harnesses, locale: locale, motion: mokuMotion,
                         harnessSettings: { request in
                             AnyView(harnessSettings(request).environment(\.nativeSettingsModelLabel, locale.text("Chief 模型", "Chief Model")))
-                        }, controller: mokuController, onCloseRequest: requestClose, showsRoutingGuidance: true, illustrationWidth: illustrationWidth)
+                        }, controller: mokuController, illustrationWidth: illustrationWidth)
                 } else if let application = activeApplications.first(where: { $0.id == activeSection }) {
                     applicationContent(application)
                 }

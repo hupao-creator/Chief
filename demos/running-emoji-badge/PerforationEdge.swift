@@ -1,4 +1,5 @@
 import AppKit
+@testable import ChiefPluginUI
 import QuartzCore
 import SwiftUI
 
@@ -14,14 +15,14 @@ struct RunningBadgeAnchorKey: PreferenceKey {
     }
 }
 
-public extension View {
+extension View {
     /// Mount on the finished card shell so the bloom can straddle its border.
-    func threadCardRunningEdge(reach: CGFloat = 88) -> some View {
+    func threadCardRunningEdge(reach: CGFloat = 88, cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
         overlayPreferenceValue(RunningBadgeAnchorKey.self) { badge in
             if let badge, reach > 0 {
                 GeometryReader { proxy in
                     let center = proxy[badge.center]
-                    let inset = NativeGeometry.overviewCardRadius * (1 - sqrt(0.5))
+                    let inset = cornerRadius * (1 - sqrt(0.5))
                     // A wide card can put extension cells to the right of its badge.
                     // In that layout the nearest physical edge is directly above it.
                     let corner = proxy.size.width - center.x < reach
@@ -30,7 +31,7 @@ public extension View {
                     RunningEdgeBand(card: CGRect(origin: .zero, size: proxy.size)
                         .offsetBy(dx: -origin.x, dy: -origin.y),
                         badge: CGPoint(x: center.x - origin.x, y: center.y - origin.y),
-                        reach: reach, tint: badge.tint)
+                        reach: reach, cornerRadius: cornerRadius, tint: badge.tint)
                         .frame(width: 2 * reach, height: 2 * reach)
                         .position(focus)
                 }
@@ -45,6 +46,7 @@ private struct RunningEdgeBand: NSViewRepresentable {
     let card: CGRect
     let badge: CGPoint
     let reach: CGFloat
+    let cornerRadius: CGFloat
     let tint: Color
     @Environment(\.threadCardAnimationVisibility) private var visibility
     @Environment(\.threadCardCloudAnimationsEnabled) private var enabled
@@ -53,7 +55,7 @@ private struct RunningEdgeBand: NSViewRepresentable {
 
     func makeNSView(context: Context) -> RunningEdgeSurface { RunningEdgeSurface(frame: .zero) }
     func updateNSView(_ view: RunningEdgeSurface, context: Context) {
-        view.configure(.init(card: card, badge: badge, reach: reach, scale: scale),
+        view.configure(.init(card: card, badge: badge, reach: reach, cornerRadius: cornerRadius, scale: scale),
             color: tint.resolve(in: context.environment).cgColor,
             active: enabled && scenePhase != .background && (visibility?.isVisible ?? true))
     }
@@ -64,6 +66,7 @@ private final class RunningEdgeSurface: RunningSweepSurface {
         let card: CGRect
         let badge: CGPoint
         let reach: CGFloat
+        let cornerRadius: CGFloat
         let scale: CGFloat
         var side: CGFloat { 2 * reach }
 
@@ -83,9 +86,8 @@ private final class RunningEdgeSurface: RunningSweepSurface {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
             context.translateBy(x: 0, y: CGFloat(pixels))
             context.scaleBy(x: scale, y: -scale)
-            let radius = NativeGeometry.overviewCardRadius
             func outline(_ inset: CGFloat) -> CGPath {
-                Path(roundedRect: card.insetBy(dx: inset, dy: inset), cornerRadius: radius - inset,
+                Path(roundedRect: card.insetBy(dx: inset, dy: inset), cornerRadius: max(0, cornerRadius - inset),
                      style: .continuous).cgPath
             }
             let white = CGColor(gray: 1, alpha: 1)
@@ -208,4 +210,20 @@ private final class RunningEdgeSurface: RunningSweepSurface {
     }
 
     override func layout() { super.layout(); synchronize() }
+}
+
+// The range comparison explicitly supplies its experimental foreground and edge.
+struct PerforationPreviewBadge: View {
+    let emoji: String
+    @Environment(\.threadCardProviderColor) private var tint
+
+    var body: some View {
+        RunningThreadBadge(transparentFace: true)
+            .overlay { Text(emoji).font(.system(size: 21)) }
+            .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
+            .glassEffect(.clear, in: Circle())
+            .anchorPreference(key: RunningBadgeAnchorKey.self, value: .center) {
+                RunningBadgeAnchor(center: $0, tint: tint)
+            }
+    }
 }

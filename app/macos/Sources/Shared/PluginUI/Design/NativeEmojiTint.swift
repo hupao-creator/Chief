@@ -1,10 +1,9 @@
 import AppKit
-import ChiefPluginUI
 import CoreText
 import SwiftUI
 
-/// Use the same system glyph as the tag, including joined emoji and skin tones.
-@MainActor enum OverviewTagTint {
+/// Sample the displayed system glyph, including joined emoji and skin tones.
+@MainActor public enum NativeEmojiTint {
     private final class Swatch {
         let color: Color
         init(_ color: Color) { self.color = color }
@@ -16,7 +15,7 @@ import SwiftUI
         return cache
     }()
 
-    static func color(for emoji: String?) -> Color {
+    public static func color(for emoji: String?) -> Color {
         let accent = NativePalette.overview.accent.swiftUI
         guard let emoji, !emoji.isEmpty else { return accent }
         let key = emoji as NSString
@@ -24,6 +23,15 @@ import SwiftUI
         let color = glyphColor(emoji) ?? accent
         cache.setObject(Swatch(color), forKey: key)
         return color
+    }
+
+    public static func glassTint(for emoji: String?, contrast: ColorSchemeContrast,
+                                 reduceTransparency: Bool) -> Color {
+        color(for: emoji).opacity(contrast == .increased || reduceTransparency ? 0.82 : 0.56)
+    }
+
+    public static func opaqueFace(for scheme: ColorScheme) -> Color {
+        Color(white: scheme == .dark ? 0.16 : 0.94)
     }
 
     private struct HueBand {

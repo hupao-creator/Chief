@@ -196,15 +196,10 @@ At startup a fresh profile receives defaults for every registered Harness at rev
 
 The [Settings DTO](../model/state.go) contains ordinary Harness defaults, Moku's separate concrete execution profiles, plugin settings and desired plugin enablement. Ordinary thread settings are saved session configuration, not a live reference to global defaults. Thread configuration has its own CAS revision. Moku and background agents retain the configuration of already admitted work; newer saved settings apply at their next admission boundary.
 
-[Ordinary task admission](task_orchestration.go) checks the latest model
-allowlist against the destination Harness's resolved provider/model in the same
-transaction that inserts the Thread or commits a model change. Dispatch by role
-also requires that the saved role still matches the one selected for this task
-and that its Harness is still a target. Forks check the inherited model before
-native preparation and the resulting model before publication. An existing
-Thread can continue or change other settings with its current model. Its
-editor offers its existing model and the permitted catalog choices. An open
-ordinary editor reloads these choices after its Harness allowlist changes.
+[Role-based dispatch](task_orchestration.go) verifies the selected role and
+target Harness in the transaction that creates the Thread. The Harness must
+resolve the provider and model saved in the role. Ordinary Thread editors use
+their Harness's model catalog and native selection rules.
 
 Changing Moku's Harness preference requires idle ordinary Agent Threads and
 Moku: running or waiting executions, native background work and pending inputs
@@ -440,11 +435,7 @@ loading task bodies or applying Report updates. A membership edit loads the
 full record only for tasks whose stored names or decorations change.
 
 
-Moku model routing presets are validated settings fields, participate in
-configuration equality, and are captured at execution
-admission. Missing/custom keeps existing manual routing guidance. Selecting a
-preset preserves that guidance for later restoration; the Moku service owns
-general routing priorities and instruction generation.
+Older full-settings clients may send routing presets and guidance. Runtime validates and retains these optional fields for compatibility. Chief uses its built-in prompt for every admission.
 
 ### Background execution permissions
 
@@ -465,15 +456,11 @@ The Chief and ordinary Thread profiles have separate ownership.
 
 ### Task orchestration settings
 
-The ordinary task model allowlists and role presets share the settings revision
-and Moku configuration admission. A save that omits either field retains the
-stored field. An explicit `modelAllowlists: {}` clears all model restrictions
-and `taskRoles: []` removes all task roles. Inside `modelAllowlists`, an empty
-array for a particular Harness disallows every model for that Harness.
-Entries are unique by provider and model ID and are stored in sorted order.
-The registered dispatch schema determines whether an entry requires a provider
-(OpenCode and Pi) or accepts the model alone (Codex, Claude and Antigravity).
-Unpublished native IDs remain eligible for storage.
+Task roles share the settings revision and Moku configuration admission.
+Omitting `taskRoles` retains the saved roles. Sending `taskRoles: []` clears
+them. A full role list that omits an avatar retains the stored portrait for
+the same role ID. Profile reads and full-settings requests ignore the legacy
+`modelAllowlists` field. A settings write persists only the current fields.
 
 A role requires a registered ordinary Harness, a unique ID, an intended use
 and a native model choice. A save admits up to 64 roles, with 128 UTF-16 units
@@ -481,9 +468,67 @@ for the ID and an optional display name, and 2,000 for the intended use.
 The legacy `instructions` field accepts text of up to 12,000 UTF-16 units and
 is discarded during settings admission. New or changed options must pass
 the target's static dispatch schema and native dispatch conversion. Model
-discovery and live native execution remain separate. Removing an allowed
-model or disabling a dispatch target keeps the saved role for editing.
-[Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go)
+discovery and live native execution remain separate. Disabling a dispatch target keeps its
+saved roles available for editing.
+
+`role:generate-identity` asks the selected Chief host for one display name
+and one transparent kitchen portrait in a structured response. It reads the
+current execution settings and overlays the Chief preference and profiles
+staged in the open Settings visit. The request carries the intended use and
+the interface language. The command validates the returned identity before
+replying. Settings persists the completed role with the ordinary revisioned
+save. [Generation service](../../services/roleidentity/identity.go) · [Portrait skill and examples](../../services/roleidentity/skills/chief-kitchen-portrait/SKILL.md)
+
+### Team recommendations from native history
+
+`role:recommend-team` is a user-triggered read. It accepts the same language
+and staged Chief selection as role identity generation, plus enabled target
+overrides and the selectable target options from the Settings catalog. The runtime
+intersects those options with enabled, published Harness/provider/model identities.
+An empty intersection returns `noTargets` before opening native history. A visit can cancel the request, including model completion,
+without a settings or conversation write.
+
+The [native adapters](../../plugins/harness/README.md#原生历史与团队建议)
+sample dated human messages in rolling seven-day windows anchored at the start
+of the request. Each source reads the same window independently, with a 22-second
+deadline. The runtime keeps the newest returned messages in that window before
+opening an older one. Sampling stops at 12 messages or source exhaustion.
+Earlier timestamps can skip empty intervening weeks. The input can contain
+fewer than 12 messages. Each excerpt is limited to 700 UTF-8 bytes after
+adapter-specific extraction. Repeated wording from distinct messages retains
+each execution's own configuration. Unknown dates and future messages do not
+qualify. A file or session update time can direct a read to an earlier week.
+Only dates attributable to the user input establish its eligibility.
+
+Retained thread and private-session records supply native identities for
+exclusion. Changed native bindings retain their prior and current hashed,
+Harness-scoped exclusion keys in the same transaction. These keys survive
+ordinary deletion and Clear History. Native origin markers also identify
+Chief-created sessions. Other profiles' unmarked sessions can lack recoverable
+Chief attribution.
+
+The selected Chief host receives a single array of quoted user message excerpts.
+Each entry contains `content` and `configuration`, with the source Harness and
+the model, provider and execution controls available for that message. The
+isolated completion has no task tools. Its output schema specifies the language
+and up to four distinct roles, each with a name, intended use and one to three
+one-based input message numbers in relevance order. Session metadata, timing,
+model publications and ranking stay local. The runtime rejects out-of-range or
+duplicate citations and unexpected output fields.
+
+Model assignment uses the first cited message with a dated model observation
+in the sampled weeks and a currently admissible Harness/provider/model match.
+When the citations have no eligible model, the runtime uses the most frequently
+observed eligible model in this sample, breaking ties by last use. The preview
+receives the selected native dispatch options and the sources of the cited
+messages. Both previews and cancellations leave the roster untouched.
+
+An empty sample returns `noHistory`. A sample without a locally assignable
+model returns `noRecentModels`. Both avoid the completion call. Failed sources
+can coexist with usable results. A valid empty model response returns
+`noSuggestions`.
+
+[Wire fields](../model/README.md) · [Settings validation](task_orchestration_settings.go) · [Team command](task_role_team.go) · [Mounted replay](../../../tools/e2e/README.md#team-from-native-history)
 
 ## Property boundaries
 
@@ -587,8 +632,8 @@ The [desktop interaction runner](../../../tools/e2e/README.md) uses authenticate
 mounted, then checks the successor and historical mounted execution identities.
 The follow-up receipt and exact scoped reply remain evidence; this input is
 external setup, not a composer UI action. `E2E-SETTINGS-001` changes a mounted
-preset control and closes Settings through its production gate before checking
-`settings.moku.routingPreset` and the reopened selection. The runner neither
+Codex effort control and closes Settings through its production gate before checking
+the saved Codex execution profile and the reopened selection. The runner neither
 reads/writes SQLite directly nor uses private diagnostics. Runtime cancellation,
 restart/reconnect, race and admission invariants are outside these interaction
 scenarios; their ownership is PBT. Actual coverage is the selected scenario's

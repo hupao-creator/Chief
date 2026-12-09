@@ -132,7 +132,8 @@ Add `--exit-diagnostics` to run the coordinator and Runtime against a scripted
 ACP peer that exits with status 2. Inspect the two failed task results. Both
 must contain the exit status, and only the turn with a new terminal provider
 error in its native trajectory may report that error. Neither result may
-include the peer’s private stderr.
+include the peer’s private stderr. Supply both flags to run the two scenarios
+in command-line order, each with its own temporary profile.
 
 ## Antigravity account usage
 
@@ -154,7 +155,7 @@ make runtime
 uv run --script tools/e2e/global-voice/live.py --runtime .build/go/chief-runtime --harness codex
 ```
 
-The replay uses a disposable Chief profile and a synthetic microphone. Only the target Chief receives a randomly chosen sentence through its private routing preferences. The recording asks Chief for the sentence. The replay checks WebRTC, a handoff admitted by the selected owner and a successful Talk carrying the exact sentence on its execution. During the replay and a short observation window after each reply, the remote data channel must contain neither a speech append nor the private sentence. The report records whether decoded remote audio was audible. The replay checks the executable’s embedded Go revision against the checkout and records the runtime hash and build dirty status. Use `--rounds 2` to play the identical recording twice on one connection and require two independent receipts and replies. Select `pi`, `claude` or `opencode` to exercise another configured target. For Pi, point `PI_CODING_AGENT_DIR` at its configured agent directory so the temporary home can use the native account. Native account access, available models and provider behavior can change between runs.
+The replay uses a disposable Chief profile and a synthetic microphone. Only the target Chief receives a randomly chosen sentence in a typed conversation turn before the voice session. If that execution fails or is interrupted, the replay stops and reports its ID and error. The recording asks Chief for the sentence. The replay checks WebRTC, a handoff admitted by the selected owner and a successful Talk carrying the exact sentence on its execution. During the replay and a short observation window after each reply, the remote data channel must contain neither a speech append nor the private sentence. The report records whether decoded remote audio was audible. The replay checks the executable’s embedded Go revision against the checkout and records the runtime hash and build dirty status. Use `--rounds 2` to play the identical recording twice on one connection and require two independent receipts and replies. Select `pi`, `claude` or `opencode` to exercise another configured target. For Pi, point `PI_CODING_AGENT_DIR` at its configured agent directory so the temporary home can use the native account. Native account access, available models and provider behavior can change between runs.
 
 For a repeatable destination, use `--harness pi --pi-loopback --rounds 2` or `--harness opencode --opencode-loopback`. Both run the installed harness with an isolated model configuration and a deterministic local HTTP model. The real Codex voice service supplies transcription and may send a brief acknowledgement. The JSON result identifies the model boundary.
 
@@ -168,6 +169,87 @@ uv run --script tools/e2e/global-voice/native.py --exercise
 ```
 
 The [local hardware replay](global-voice/native.py) runs the production media code with a loopback WebRTC peer. It observes CoreAudio input and output for the probe PID, sender RTP, decoded remote audio while muted, restoration, disconnect and release. With `--acoustic-loopback`, concurrent room and uplink measurements check local speaker leakage. Adding `--require-input-signal` uses an independent 2100 Hz source to check that near-end audio survives the same playback windows. With `--silent`, the peer sends silence throughout. The probe measures main-actor scheduling gaps during mute, unmute and hangup. The [silent restart replay](global-voice/restart.py) exercises the production workspace session with a local signaling peer. It checks repeated clicks, stop during a device transition, a fresh call after teardown and cancellation of a queued restart. The default hardware probe checks existing permissions without starting audio. `--exercise` needs a previously authorized launch host and live audio devices. These hardware and window checks share the desktop lock. The [fixture interaction replay](../../demos/global-voice-mode/README.md) separately covers drag cancellation, navigation, resizing, text ownership and glass geometry. [Native audio contract](../../app/macos/Sources/Voice/README.md)
+
+## Team from native history
+
+Build the current Runtime and desktop with source receipts. Run on macOS in a
+graphical session with installed Codex, Python 3.11 or later, and the shared
+desktop and host leases.
+
+```sh
+python3 tools/e2e/build.py --go ./scripts/go.sh --with-app
+python3 tools/e2e/native_history_team.py --runtime .build/e2e/chief-runtime \
+  --app app/macos/.build/debug/Chief --output /tmp/chief-native-history-team \
+  --desktop-lease /tmp/chief-desktop.lock --desktop-owner local-native-history-team
+```
+
+The replay starts with an empty disposable Chief profile. It seeds direct
+sessions through the installed Codex CLI and supplies Claude Code and Pi JSONL
+files, both OpenCode SQLite schemas, and a deterministic Antigravity ACP peer.
+The loopback model receives the user excerpts paired with their recorded
+execution settings and the localized role schema. The chosen Codex model is 41st in the published catalog. Forty
+unused entries include the configured ordinary model. With the native file
+still current, old, future, unknown and unpublished model observations must
+produce `noRecentModels` without a completion. Canaries identify Chief-origin, nested, abandoned-branch, metadata,
+assistant and tool rows. The mounted Settings flow checks pending and cancel,
+rejection of invalid citations or an unsolicited target field, retry with a failed source, selective
+batch add and revisioned save. Both processes cold-start against the saved
+profile. Adding a later suggestion preserves a staged edit and skips matching
+roles. The coordinator requests the saved role by ID and the ordinary Codex
+execution must complete. With external inputs removed, the reverse run requires
+`noHistory` and no team completion. No-target admission is also checked.
+The evidence records source revision and digests, binary identities, requests,
+mounted actions, saved roles, and the dispatch receipt. This replay uses
+semantic controls and a deterministic model. It does not verify physical
+gestures, live model judgment, or real Antigravity account history.
+[Runtime contract](../../internal/core/runtime/README.md#team-recommendations-from-native-history)
+
+### Native history excerpt boundaries
+
+With the five installed CLIs, run the companion capability replay using a
+source-receipted Runtime. Use a fresh output directory.
+
+```sh
+python3 tools/e2e/build.py --go ./scripts/go.sh
+evidence_dir=$(mktemp -d)
+for scenario in native legacy ide weekly
+do
+  python3 tools/e2e/native_history_boundaries.py "$scenario" \
+    --runtime .build/e2e/chief-runtime --output "$evidence_dir/$scenario" || exit 1
+done
+```
+
+The native case writes direct history with the five external engines in isolated
+homes and checks the structured request received by the loopback model. Pi's
+multi-file and skill expansion bodies and paths must stay out of the request.
+The native replay checks model attribution for Codex, Claude, Pi and OpenCode,
+including an unused provider that publishes the same model ID. Legacy Pi and
+OpenCode fixtures check dated replies, reasoning controls and exact provider identity.
+Antigravity input is eligible only when its replay supplies a user-message
+timestamp. The weekly case checks a full newest week, a supplement across
+several weeks, and a smaller exhausted sample. A time-separated unreadable file
+observes whether sampling stopped before opening an older week. Identical
+requests made with different execution settings retain both associations. The
+accepted user task is clipped after extraction, and an attachment with an
+ambiguous closing marker must contribute no evidence. The legacy case seeds a
+stopped Chief profile with a Claude v2 primary and older per-turn binding.
+Native logs omit entrypoint markers. It requires zero completion calls before
+clear, after clear and after restart. An unowned Claude task without model
+metadata yields `noRecentModels` on its own and reaches the model when another
+eligible source provides a recent target. The IDE case checks desktop attachment and question-reply envelopes and drives the VS Code wrapper through the actual
+Codex app-server, checks the raw saved user item and verifies receipt of the
+request alone. The matrix covers plain text, automatic IDE context, manual
+file selection with automatic context off, and both context sources together.
+Copied request headings, missing or malformed boundaries, context-only input,
+unknown wrappers and split text blocks are checked at the model boundary.
+The default replay uses golden formatter shapes. The `ide` scenario also
+accepts `--vscode-extension` and `--vscode-formatter` for an independent
+installed-extension probe. The replay runs the supplied probe with Node.js,
+passing the extension and synthetic input JSON paths. It expects a JSON
+object with `wire` and retains the probe digest and returned bundle identity.
+The receipts include native user items, fixture inputs, actual model payloads
+and command outcomes.
+[Adapter contract](../../internal/plugins/harness/README.md#原生历史与团队建议)
 
 ## Background role settings and execution
 
@@ -192,6 +274,31 @@ uses a real Codex CLI with a deterministic loopback model. Other Harnesses
 are covered at the persisted-profile boundary. Mounted controls are exercised
 by E2E-SETTINGS-002.
 [Runtime contract](../../internal/core/runtime/README.md#background-execution-permissions)
+
+## OpenCode task role provider selection
+
+On a Mac with installed Codex and OpenCode CLIs, build the Runtime and app
+with `python3 tools/e2e/build.py --go ./scripts/go.sh --with-app`. In an
+exclusive graphical session, run the replay with a fresh evidence directory.
+
+```sh
+python3 tools/e2e/opencode_task_role.py \
+  --runtime .build/e2e/chief-runtime --app app/macos/.build/debug/Chief \
+  --output output/e2e/opencode-role \
+  --desktop-lease /private/tmp/mokusei-ui-verification.lock --desktop-owner opencode-role
+```
+
+The replay opens **Settings → Task Orchestration** and uses the mounted role
+editor to add an OpenCode role and edit one already saved in the profile. It
+checks that the model choices belong to the selected provider, that changing
+providers clears the model and thinking choice, and that reopening the role
+restores the saved selection. The fixture offers the same model ID at two local
+provider endpoints. Chief's deterministic Coordinator selects the role ID and
+the installed OpenCode CLI must send the task to the saved provider endpoint
+with the saved model ID. The replay records the revision, artifact identities,
+mounted controls, settings calls and observed route. It exercises semantic
+controls and local model endpoints. Physical pointer hits and live accounts
+need separate evidence. [Native Settings contract](../../app/macos/Sources/Host/Settings/README.md#task-orchestration)
 
 ## Role handoff on the native model wire
 
@@ -231,10 +338,13 @@ verification boundaries. [Input contract](../../internal/core/plugin/README.md#r
 
 ## Pi session recovery
 
-Run the first command to exercise the production Pi RPC transport with two
-scripted children. One exits with status 23 before settlement. The other closes
-stdout and remains alive. The caller must receive the matching cause and the
-filtered native diagnostic, and both children must be reaped.
+Run the first command to exercise three Pi RPC subprocess lifecycles. A child
+exits with status 23 before settlement. The caller receives the exit status and
+filtered native diagnostic, and Close reports the missing tool ancestry evidence.
+A second child closes stdout and stays alive until EOF. Its disconnect error and
+successful cleanup are checked separately. A third child acknowledges a prompt
+with a running tool in its own process group. Close must succeed and both PIDs
+must disappear. The replay checks that the direct child was reaped in all three cases.
 
 ```sh
 ./scripts/go.sh run ./tools/e2e/pi-rpc
@@ -343,6 +453,14 @@ live agent session.
 In an Overview window with Agent and Super Thread cards, check a single-cell
 Agent and one with an extension. Each Agent has one continuous glass card and
 a separate round glass emoji badge. Inspect both in light and dark appearance.
+With those cards already visible, open Settings → General and select Dark, then
+Light. After each selection, check the card surfaces, badges, text, Super Thread
+cover and Agent extension content behind the still-open panel before clicking,
+closing or scrolling elsewhere; each must match the new appearance immediately.
+On a Codex card without a matching task role, compare a Fast task and an ordinary
+task with the same model and reasoning effort in both appearances. Fast shows a
+purple bolt and purple effort; ordinary shows no bolt and uses the quieter
+metadata color for effort. The model name and separator retain their own inks.
 Completion adds a pale green tint and a check. Check the unread bookmark and
 the conversation glyph on a task awaiting its emoji. With Reduce Transparency,
 inspect the opaque card and badge fills. Scroll horizontally, open a card and
@@ -352,18 +470,19 @@ while the pointer is over the card. Focus **Archive conversation** with the
 keyboard and check that the close glyph reappears. Press Return and confirm
 the card disappears while Overview stays open. [Overview materials and archive action](../../app/macos/Sources/Host/Overview/README.md)
 
-The [native badge replay](../../demos/running-emoji-badge/README.md) mounts the default
-44pt badge in four production card views. Its window recording exercises running,
-idle and completed fixtures and the adaptive harness colors. The [Overview probe](../verification/overview-ci-performance/README.md)
-checks the active decorations in the mounted workspace against a fixture Runtime.
+Run the [mounted Overview replay](../../demos/moku-panel-transition/remaining/README.md)
+with `tag-activity tag-activity-reduced`. It denies IP connections and checks
+the denial from the replay process. In **Work**, it samples an official loop,
+a static Noto compass with subgroup motion, a joined two-tone handshake and
+the interrupted state on the same Agent card. The glyph must move when
+admitted and stay still after interruption or with Reduce Motion. The badge
+rim and card lip stay still in every sample. Switching to **Reading** removes
+the playing card. Folder and tag activity continue to use their own dot sweep.
 
-The [mounted filter replay](../../demos/moku-panel-transition/remaining/README.md)
-checks [folder and tag activity](../../app/macos/Sources/Host/Overview/README.md#tag-activity)
-while **Reading** is selected. The fixture includes a running task under **Work** in the same folder. The `tag-activity` and `tag-activity-reduced` cases
-first sample the 44pt badge and adjacent upper lip of the running card in **Work**,
-then verify that switching to **Reading** removes its edge. They inspect the filter
-dot pattern, its animation under each motion setting, and its
-removal when the task completes. The replay captures the production window.
+The `overview-badge-entries` visit mounts a covered 🎨 Super Thread, a completed
+📦 Codex task and an interrupted ⏱️ Codex task through the production Overview.
+It requires each resting layer to show the matching packaged Noto bitmap with
+no animation, and saves the bitmap and window image for each visit.
 
 ## Harness Thread Markdown
 
@@ -375,7 +494,7 @@ The replay first checks the manifest preview, the turn projection with deferred 
 
 A nonactivating panel mounts the ordinary Agent workspace with an isolated content store and live subscriptions. The replay checks native Markdown order, turn state, work controls, group counts and metadata during execution, settlement, permission requests, success and failure. It records paragraph geometry and fonts, unfolds the work summary, then closes and remounts the reader. On remount, Codex, Claude and Pi read the saved completed turn. OpenCode reads the turn after the adapter reconciles its message history. All four readers must show the completed reply with the work summary collapsed. The Codex case separates catalog and scoped completion updates and locates an earlier reply by its message link.
 
-The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. The same caption crops check for blue Codex pixels during the sweep and neutral ink after it stops. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
+The evidence directory contains the revision, platform, source projections, comparison results and images captured from the replay's own windows. Codex samples record changing pixels in the last work summary and its stationary text after the reply begins and after completion. The same caption crops check that the Codex blue accent is absent in all three stages. Installed CLI transport, real account permissions, database transactions and rendering latency have separate verification boundaries. [Reading contract](../../design/reading.md#content-and-execution-identity) · [Fixtures and launcher](thread-transcript)
 
 ### Live reader bottom follow
 
@@ -484,8 +603,8 @@ contains every requested ID, including blocked and unreached entries.
 | `E2E-OVERVIEW-005` | Launch, select filters through mounted controls, relaunch the same isolated profile, fork tasks and classify them. | Three tagged project tasks with distinct tags, one tagged Inbox task and forks with inherited or empty tags. | Checks launch and folder defaults, preference restoration, empty-catalog and unavailable-space fallback, first-assignment selection, batch order, Settings focus and reclassification. |
 | `E2E-CHIEF-001` | Open Compose. Retired Note and history commands are rejected and Chief records have no Overview reading targets. | Populated private profile, `chief-controls.json`. | Mounted semantic controls. Menu activation, eye placement and the click target require native window observation. |
 | `E2E-READ-001` | Open the prepared Agent from Overview; observe its ready, nonempty mounted turn; deliver an external follow-up; observe its mounted successor; activate the first history entry; Back returns to the successor; Overview closes the reader | Fresh profile, real Codex directory, settled source reply; `creation.json`, scoped content, `ui-initial/current/history/return/overview.json`, `ui-events.jsonl` | Navigation callbacks, content acquisition and mounted turn identity; HTTP follow-up input, not composer submission. Semantic readiness is not proof of exact rendered pixels or text layout |
-| `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; activate an unselected `routingPreset` capsule; close through the save gate; read the exact saved preset through public Runtime state; reopen on Chief Agent and observe it selected | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one preset; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
-| `E2E-SETTINGS-002` | Open Task Orchestration, add a Codex role, restrict the allowed models to one published selection, choose its thinking option, and close Settings. Reopen to inspect the purpose-based title, edit the purpose under the same role ID, then remove the role and disable the restriction. Open each Codex background role and check its advanced fields. | A connected native Codex catalog in the isolated profile. `orchestration-{edited,saved,reopened,cleared}.json`, `background-role-controls.json`, mounted control receipts and public settings revisions. | Uses real Settings controls and persistence. Runtime properties cover actual role dispatch. The scripted peer supplies deterministic work to prepare the workspace. |
+| `E2E-SETTINGS-001` | Open Settings on Chief Agent, verify General follows the two role tabs, check default controls and the effective appearance for all three theme choices; check the retired controls are absent and select a different Codex reasoning effort; close through the save gate; read the exact saved effort through public Runtime state; apply a legacy Custom profile and reopen on Chief Agent to check the saved effort and absence of preference controls | Same isolated connected workspace; `settings-general.json`, `settings-before/edited/persisted/reopened.json`, UI operations and public API receipts | Default navigation and the binding/draft/transport/persistence/reopen path for one execution profile; IME, keyboard, pointer hit-testing, errors/conflicts and system presentation need separate evidence |
+| `E2E-SETTINGS-002` | Add a Codex role through its Harness, model and scenario controls. Hold, cancel and retry generation in the add panel. After a valid response, save and observe the role on an existing Agent Thread card. Change the role’s purpose and thinking setting, verify its portrait and name persist while the card returns to the model label, then remove the role. Inspect both Codex background roles’ advanced settings. | Isolated workspace with a connected native Codex catalog and a deterministic model peer. The scenario records `orchestration-{edited,generation,saved,reopened,card,cleared}.json`, `background-role-controls.json`, mounted controls and public settings revisions. [Scenario](orchestration_settings.py) | Exercises the native desktop, local Harness and persistence. The external peer controls its response. Live provider availability and portrait quality require separate observation. |
 | `E2E-COLLECTION-001` | Switch folders, open a grouped report, return and revisit it. Archive and restore other reports while the folder stays selected. | The public catalog must show the generated titles of all fourteen tasks before Tag starts. Library has eight tagged reports and Studio has four. Each report cites a distinct completed task. Each folder also has a standalone tagged task. | Checks grouping under viewport pressure, selection on return, promotion after reading, folder unread counts, release after archive and regrouping on restore. |
 | `E2E-COMPOSER-001` | Type a follow-up and activate the actual Send button; observe accepted draft clearing and completed output; send a held task, observe Stop in the empty action seat, activate it and observe interruption and an editable empty composer without navigating away | Exclusive desktop, accessible isolated bundle, external operator; `operator-send/stop.json` AX observations, exact persisted prompts, `composer-send-content/oracle/ui.json`, `composer-running/stopped/stop-content/stop-ui.json` | Operator-assisted OS input, not unattended CI; current ordinary Thread text input and cancellation only, not pause/resume, historical forks, IME or uncertain receipt recovery |
 
@@ -951,33 +1070,37 @@ fails the replay. Check that the cards retain their positions, canvas scrolling
 is blocked while Settings is open, and the same canvas responds again on return.
 See the [Settings presentation contract](../../app/macos/Sources/Host/Settings/README.md).
 
-### Custom task orchestration editor
+### Task role entry buttons
 
-Open **Chief → Task Orchestration Preferences → Custom** in Settings. Verify
-the title and hint in English and Simplified Chinese. In light and dark
-appearance, capture the empty editor before and after focus. The rounded
-glass has the same border in both states. Type the first words of the hint,
-return the insertion point to the start of the line, and compare the first text
-origin, baseline and insertion position with the empty frame. At narrow widths,
-compare the hint and the same text typed into the editor across wrapped lines.
-Delete the text and check that the entire hint returns with the same padding.
-Repeat with Reduce Transparency and check for an opaque editor with a neutral
-outline. Check that an invalid draft shows the danger outline on and off focus.
-Compare same-line typing and Return with Chief's composer. The insertion point
-eases along a line and moves directly to a new line. Select text and move focus
-away to check that the glow clears.
+In an isolated native workspace with a connected dispatch catalog, open
+**Settings → Task Orchestration** in Simplified Chinese. Capture the settled
+roster and both buttons. Check that **添加角色** on the left and **从历史搭建团队**
+on the right each measure 112 × 39 pt with a 12 pt gap. The short history
+sharing note sits below the buttons. Check that accessibility exposes two
+named buttons and associates the note with the history action.
 
-Enter multiline text, replace and undo a selection, and scroll within the field.
-Check that the text and selection share the inset as lines scroll in and out.
-Check that macOS exposes a labeled multiline editor with the current value and
-selection. With a system input method, start composing and cancel or commit the
-marked text. Check that composition uses the native caret and that Escape during
-composition leaves Settings open. Switch presets and return to Custom, then
-close and reopen Settings and compare the exact text with the saved
-`moku.routingGuidance`. Record the revision, appearance, input method, editor
-observations and saved value. The [Settings preview](../../demos/settings-navigation/README.md)
-can check the mounted editor with an in-memory save. Runtime persistence requires
-an isolated connected workspace. `E2E-SETTINGS-001` exercises preset persistence.
+Click the gap and the note. The roster stays visible with both entries.
+Click near each edge inside the left outline. The Harness chooser opens.
+Cancel, then click near each edge inside the right outline. Team preparation
+or its result opens. Capture both destinations and record the revision, build,
+environment, input method and history fixture. Use disposable history and a
+deterministic model peer for a preview with suggestions.
+[Native Settings contract](../../app/macos/Sources/Host/Settings/README.md#task-orchestration)
+
+### Task role panel transitions
+
+In Settings → Task Orchestration with at least one saved role, capture the native
+window while opening **Add Role**, cancelling it, and opening and closing a saved
+role. Click the same role twice during travel to reverse it, then let it settle.
+During expansion, the frame sequence should show the panel grow before the form
+becomes fully visible, including the native scenario text. The form should stay
+within the glass, and both entry buttons should return near the end of the fold.
+In Reduce Motion, the panel and its contents should arrive together with no
+intermediate size. Record the source revision, motion setting and intermediate
+frames. Use an isolated profile with a role saved through the
+[production panel](../../app/macos/Sources/Host/Settings/README.md#task-orchestration).
+This visual replay covers panel presentation. E2E-SETTINGS-002 exercises
+mounted control actions, generation and persistence separately.
 
 ### Chief Talk execution links
 
@@ -1198,7 +1321,7 @@ window, record the page boundary and a running summary's text sweep while
 briefly holding its main thread after the animation starts. Collect the
 window's ScreenCaptureKit frames on a separate queue. Use complete frames
 whose display and delivery timestamps both fall inside the hold. Check that
-the pages meet throughout, that the band moves within the glyphs, and that
+the page bounds stay adjacent throughout, that the band moves within the glyphs, and that
 withdrawing reading admission restores static text.
 
 To check the [Agent reader's history marks](../../app/macos/Sources/Shared/PluginUI/README.md#reading-panel-presentation),
@@ -1230,6 +1353,14 @@ The Agent scenario starts a vertical pull inside a Markdown table at the end of 
 captures the top strip over Close and checks that the
 document stays at its scroll offset while the top pull is armed.
 The Agent replay also captures both edges at 480 points wide with a long title before and after arming.
+In a two-column Agent window with the Execution sidecard open, sample partial
+pull, armed, reversed and released frames at each edge. The preview keeps the
+same outer corners as the settled main panel, and its exposed glass rim follows
+the strip. Sample the released turn with both pages visible, including a turn
+between historical runs. Check that the destination starts from its edge and
+that both rounded page outlines move through the fixed main viewport.
+Check the sidecard frame and content throughout
+the gesture, then confirm ordinary vertical scrolling in the destination.
 The Super Thread replay opens a related card and pages backward and forward within
 its Thread in single-card and multi-card reports. Consecutive round trips in the
 single-card report check that each outgoing reader keeps its original reading
@@ -1292,7 +1423,7 @@ Expectations follow these current production contracts, not removed replays:
   `ThreadDetailTurn.swift` and `ThreadHistorySidebar.swift` own the observed
   route, execution, row and control identities.
 - [Settings](../../app/macos/Sources/Host/Settings/README.md#e2e-contract):
-  `NativeModelRoutingPreferences.swift` registers four preset actions;
+  `NativeMokuSettings.swift` mounts the coordinating Harness editor;
   `NativeSettingsDraft.swift` and `NativeSettingsNavigation.swift` own save/close.
 
 ## Build and run
@@ -1374,12 +1505,13 @@ frames use the same 17 covered reports and one report without a cover.
 
 With Reduce Transparency off, check that the member grid sits on a rounded
 regular Liquid Glass panel during opening, scrolling and return. With Reduce
-Transparency on, check for the opaque reading fill. In both cases the member
-cards retain their own opaque surfaces and Close retains its glass style.
+Transparency on, check for the opaque reading fill. Each member card has its own untinted Regular glass backdrop with transparency enabled
+and a solid fill with Reduce Transparency enabled. Close retains its glass style.
 
 On Overview, compare the carousel with a standalone Super Thread card. The
-surface and border, cover gap, metadata and emoji backdrop share the ordinary
-card treatment. Hover to reveal the Liquid Glass navigation capsule, use an
+untinted Regular glass should match the Agent card in Light and Dark appearance.
+On both cards and in the member grid, check that the glass is visible along the top and sides of the artwork and continues into the metadata without a horizontal stroke. At 320pt card width and 2× backing scale, compare the cover bottom and the first visible title stroke using the same title in all three views. The title and badge keep their positions as the artwork fills the space above them. Page the carousel and check that the rim stays fixed. Compare the 11pt update time with the glass immediately beside it in both appearances, and check the emoji-tinted Clear glass badge. The [native comparison window](../../demos/super-thread-cover-rim/README.md) mounts the individual card in both appearances at its 320×408pt footprint.
+For a covered report, compare the badge beside the title in both appearances. The authored cover retains its own artwork. Hover to reveal the Liquid Glass navigation capsule, use an
 arrow to switch pages, then move the pointer off the card. Check that the
 navigation capsule disappears and the upper-right glass count remains.
 

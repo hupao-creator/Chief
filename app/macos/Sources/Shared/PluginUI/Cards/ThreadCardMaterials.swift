@@ -27,37 +27,61 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-    func overviewAgentCardSurface() -> some View {
-        modifier(OverviewAgentCardSurface())
+    func overviewCardSurface(glass: Glass = .regular, tint: Color? = nil,
+                             cornerRadius: CGFloat = NativeGeometry.overviewCardRadius,
+                             readingEdge: VerticalEdge = .bottom) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: cornerRadius)
+                Color.clear
+                    .modifier(NativeCardGlass(glass: glass, shape: shape,
+                                              opaque: NativePalette.overview.surface.swiftUI, tint: tint, interactive: false))
+                    .overlay { OverviewReadingShade(shape: shape, readingEdge: readingEdge) }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    func overviewAgentCardSurface(glass: Glass = .regular, tint: Color? = nil,
+                                 cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
+        modifier(OverviewAgentBadgeMaterial())
+            .overviewCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius, readingEdge: .top)
     }
 
     /// A system glass surface with an opaque accessibility fallback. Apply to
     /// the backdrop alone when foreground ink has an independent reveal mask.
     func nativeRegularCardGlass<S: Shape>(in shape: S, opaque: Color,
                                          tint: Color? = nil, interactive: Bool = false) -> some View {
-        modifier(NativeRegularCardGlass(shape: shape, opaque: opaque, tint: tint, interactive: interactive))
+        modifier(NativeCardGlass(glass: .regular, shape: shape, opaque: opaque, tint: tint, interactive: interactive))
     }
 }
 
-private struct OverviewAgentCardSurface: ViewModifier {
+private struct OverviewReadingShade: View {
+    let shape: RoundedRectangle
+    let readingEdge: VerticalEdge
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        if scheme == .dark && !reduceTransparency {
+            // One full-height ramp keeps a visible band from forming just below the text.
+            shape.fill(LinearGradient(colors: [.black.opacity(0.27), .black.opacity(0.12)],
+                                      startPoint: readingEdge == .top ? .top : .bottom,
+                                      endPoint: readingEdge == .top ? .bottom : .top))
+        }
+    }
+}
+
+private struct OverviewAgentBadgeMaterial: ViewModifier {
     @Environment(\.overviewBenchmarkUsesFlatEmojiBadge) private var flatEmojiBadge
 
     func body(content: Content) -> some View {
-        content
-            .environment(\.agentThreadEmojiUsesLiquidGlass, !flatEmojiBadge)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
-                Color.clear
-                    .nativeRegularCardGlass(in: shape, opaque: NativePalette.overview.surface.swiftUI)
-                    .overlay { shape.strokeBorder(NativePalette.overview.lineSoft.swiftUI, lineWidth: 1) }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+        content.environment(\.agentThreadEmojiUsesLiquidGlass, !flatEmojiBadge)
     }
 }
 
-private struct NativeRegularCardGlass<S: Shape>: ViewModifier {
+private struct NativeCardGlass<S: Shape>: ViewModifier {
+    let glass: Glass
     let shape: S
     let opaque: Color
     let tint: Color?
@@ -68,7 +92,11 @@ private struct NativeRegularCardGlass<S: Shape>: ViewModifier {
         if reduceTransparency {
             content.background(opaque, in: shape)
         } else {
-            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+            if let tint {
+                content.glassEffect(glass.tint(tint).interactive(interactive), in: shape)
+            } else {
+                content.glassEffect(glass.interactive(interactive), in: shape)
+            }
         }
     }
 }

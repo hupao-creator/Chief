@@ -160,8 +160,8 @@ func (a *Adapter) probe(ctx context.Context, cwd string, inspect func(*client, i
 	stop := context.AfterFunc(ctx, c.abort)
 	defer func() {
 		stop()
-		cleanupErr := c.close()
-		err = errors.Join(c.exitCause(errors.Join(err, ctx.Err())), cleanupErr)
+		drainErr := c.close()
+		err = errors.Join(c.exitCause(errors.Join(err, ctx.Err())), drainErr)
 	}()
 	info, err := c.initialize()
 	if err != nil {
@@ -233,9 +233,7 @@ func (a *Adapter) Presentation(ctx context.Context, req plugin.SettingsPresentat
 	}
 	models := make([]object, 0, len(cat.Models.Available))
 	for _, m := range cat.Models.Available {
-		if req.ModelVisible == nil || req.ModelVisible("", m.ID) {
-			models = append(models, object{"id": m.ID, "name": m.Name})
-		}
+		models = append(models, object{"id": m.ID, "name": m.Name})
 	}
 	return json.Marshal(object{"cli": cli, "models": models, "effectiveModel": object{"model": cat.Models.Current}})
 }

@@ -69,6 +69,9 @@ type AppServer struct {
 	next               uint64
 	closed             bool
 	terminalErr        error
+	readErr            error
+	exitErr            error
+	unownedStart       func(thread, turn string) bool
 	exited             chan struct{}
 	notifications      chan Map
 	done               chan struct{}
@@ -157,7 +160,6 @@ func StartAppServer(ctx context.Context, opt LaunchOptions) (_ *AppServer, err e
 	readDone := make(chan struct{})
 	errDone := make(chan struct{})
 	go func() {
-		defer close(readDone)
 		defer stdout.Close()
 		scan := bufio.NewScanner(stdout)
 		scan.Buffer(make([]byte, 64*1024), 16*1024*1024)
@@ -169,9 +171,12 @@ func StartAppServer(ctx context.Context, opt LaunchOptions) (_ *AppServer, err e
 			}
 			s.route(frame)
 		}
-		if e := scan.Err(); e != nil {
-			s.fail(e)
+		close(readDone)
+		err := scan.Err()
+		if err == nil {
+			err = io.EOF
 		}
+		s.endOutput(s.exitDiagnostic(err, 50*time.Millisecond))
 	}()
 	go func() {
 		defer close(errDone)
@@ -213,18 +218,18 @@ func StartAppServer(ctx context.Context, opt LaunchOptions) (_ *AppServer, err e
 		if detail != "" {
 			e = fmt.Errorf("%w: %s", e, detail)
 		}
-		select {
-		case s.notifications <- Map{"method": "_chief/processExit", "params": Map{"message": e.Error()}}:
-		case <-s.done:
-		}
+		s.exitErr = e
 		close(s.exited)
 	}()
 	go func() {
 		for {
 			select {
 			case f := <-s.notifications:
-				if f["method"] == "_chief/processExit" {
-					s.fail(errors.New(str(obj(f["params"])["message"])))
+				if f == nil {
+					s.mu.Lock()
+					err := s.readErr
+					s.mu.Unlock()
+					s.fail(err)
 					return
 				}
 				if f["method"] == "account/chatgptAuthTokens/refresh" && opt.AuthSource != nil && f["id"] != nil {
@@ -244,9 +249,9 @@ func StartAppServer(ctx context.Context, opt LaunchOptions) (_ *AppServer, err e
 	}()
 	initCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	s.initialized, err = s.Call(initCtx, "initialize", Map{"clientInfo": Map{"name": codexClientName, "title": "Chief", "version": "0.2.0"}, "capabilities": Map{"experimentalApi": true, "requestAttestation": false, "extensions": Map{"openai/form": Map{}}}})
+	s.initialized, err = s.Call(initCtx, "initialize", Map{"clientInfo": Map{"name": codexClientName, "title": "Chief", "version": "0.2.0"}, "capabilities": Map{"experimentalApi": true, "requestAttestation": false, "extensions": Map{"openai/form": Map{}, "openai/standard-form-input": Map{}}}})
 	if err == nil {
-		err = s.write(Map{"method": "initialized"})
+		err = s.writeContext(initCtx, Map{"method": "initialized"})
 	}
 	if err == nil && opt.AuthSource != nil {
 		err = s.initializeIsolatedAuthentication(initCtx)
@@ -256,6 +261,40 @@ func StartAppServer(ctx context.Context, opt LaunchOptions) (_ *AppServer, err e
 	}
 	return s, nil
 }
+
+// Wait briefly for the exit status and the drained stderr tail. A process can
+// close either pipe and remain alive, so neither failure waits for process exit.
+func (s *AppServer) exitDiagnostic(cause error, grace time.Duration) error {
+	select {
+	case <-s.exited:
+		return fmt.Errorf("Codex app-server: %w: %w", cause, s.exitErr)
+	case <-time.After(grace):
+		s.mu.Lock()
+		detail := strings.TrimSpace(s.stderr)
+		s.mu.Unlock()
+		if detail != "" {
+			return fmt.Errorf("Codex app-server: %w: %s", cause, detail)
+		}
+		return fmt.Errorf("Codex app-server: %w", cause)
+	}
+}
+
+// Wake RPC waiters, including calls made by a notification handler. Deliver
+// exit to the session only after the notifications read before EOF.
+func (s *AppServer) endOutput(err error) {
+	s.mu.Lock()
+	s.readErr = &appServerClosedError{cause: err}
+	for key, ch := range s.pending {
+		ch <- rpcReply{err: s.readErr}
+		delete(s.pending, key)
+	}
+	s.mu.Unlock()
+	select {
+	case s.notifications <- nil:
+	case <-s.done:
+	}
+}
+
 func (s *AppServer) SetHandler(h func(string, Map, any), onExit func(error)) {
 	s.mu.Lock()
 	s.handler = h
@@ -268,6 +307,16 @@ func (s *AppServer) SetHandler(h func(string, Map, any), onExit func(error)) {
 }
 func (s *AppServer) route(f Map) {
 	if _, ok := f["method"]; ok {
+		if f["method"] == "turn/started" {
+			s.mu.Lock()
+			check := s.unownedStart
+			s.mu.Unlock()
+			p := obj(f["params"])
+			if check != nil && check(str(p["threadId"]), first(str(p["turnId"]), str(obj(p["turn"])["id"]))) {
+				s.fail(errors.New("Native Codex turn has no registered owner"))
+				return
+			}
+		}
 		select {
 		case s.notifications <- f:
 		case <-s.done:
@@ -319,8 +368,11 @@ func (s *AppServer) Call(ctx context.Context, method string, params any) (Map, e
 		return nil, err
 	}
 	s.mu.Lock()
-	if s.closed {
+	if s.closed || s.readErr != nil {
 		e := s.terminalErr
+		if e == nil {
+			e = s.readErr
+		}
 		s.mu.Unlock()
 		return nil, e
 	}
@@ -384,10 +436,12 @@ func (s *AppServer) writeContext(ctx context.Context, v Map) error {
 		return err
 	}
 	s.mu.Lock()
-	closed := s.closed
 	err := s.terminalErr
+	if err == nil {
+		err = s.readErr
+	}
 	s.mu.Unlock()
-	if closed {
+	if err != nil {
 		return err
 	}
 	b = append(b, '\n')
@@ -416,7 +470,15 @@ func (s *AppServer) writeContext(ctx context.Context, v Map) error {
 		e = io.ErrShortWrite
 	}
 	if e != nil {
-		s.fail(e)
+		if errors.Is(e, syscall.EPIPE) || errors.Is(e, os.ErrClosed) {
+			e = s.exitDiagnostic(e, 250*time.Millisecond)
+		}
+		select {
+		case <-s.exited:
+			// The output reader owns ordered exit delivery.
+		default:
+			s.fail(e)
+		}
 		e = &appServerClosedError{cause: e}
 	}
 	return e

@@ -40,19 +40,42 @@ normalizes its distinct labels once. The
 [CPU benchmark and scenario matrix](../../../../../tools/verification/overview-performance/README.md)
 distinguishes model work from GUI and GPU work.
 
-Agent Threads in the workspace and Demo draw one untinted regular Liquid Glass
-surface with 22pt corners behind the full card, including its extension cells.
-The Agent item supplies its own surface in the semantic camera plane, so the
-glass travels with the content during horizontal scrolling and layout changes.
-Reports and Super Thread collections use the Canvas's opaque surface and soft
-border. Individual Reports, carousel pages and member cards share a flat 44pt
-emoji badge. Carousel navigation uses native Liquid Glass.
+Agent and Super Threads in the workspace and Demo share one untinted Regular Liquid Glass
+backdrop per card with 22pt corners. It spans Agent extension cells and both
+the cover and metadata of a Super Thread. With transparency enabled, Dark
+appearance shades the glass behind the content with one full-height black
+gradient. Opacity falls from 27% at the reading edge to 12% at the opposite
+edge. Agent and coverless report cards read from the top. Covered reports and
+the stationary carousel read from the bottom. Light appearance uses bare glass.
+The surface has no separate outline.
+Already mounted Agent and Super Thread cards, their badges, covers and extension
+content follow an interface-theme change without a layout revision, reopening a
+card or dismissing Settings. The Canvas forwards the color scheme through both
+Equatable card boundaries so their separate AppKit hosting views receive the
+updated environment; the material and ink retain their existing styles.
+The glass travels with the card in the semantic camera plane during scrolling
+and layout changes. A Super Thread collection owns one stationary backdrop
+behind its turning pages. Reduce Transparency uses an opaque card fill. Carousel navigation uses native Liquid Glass.
 
-The Agent's 44pt emoji badge has its own round regular glass backdrop. A
-completed task tints it pale green and displays a green check. A running task
-shows a diagonal sweep of harness-colored perforations behind its stationary
-emoji. The same crest catches the neighboring card rim within 88pt of the
-corner. Accessible labels follow the projected execution status. Reduce
+The 44pt emoji badge on Agent cards and Super Thread metadata has its own
+round clear glass backdrop without a
+separate stroke or edge mask, retaining the native glass highlight. Its
+ordinary state samples the corresponding system emoji color at the left tag's 0.56
+glass tint opacity, or 0.82 with Increase Contrast.
+Reduce Transparency replaces glass with the left tag's opaque light/dark face
+and blends 12% of the sampled color into it. Missing emoji and the archive
+glyph remain neutral. Individual reports (with or without covers), carousel pages
+and grid members all display the report's bundled static Noto image on the tinted badge.
+A completed Agent task uses pale green
+instead and displays a green check. A running task plays its bundled Noto emoji in the badge. Without an
+official loop, its Unicode subgroup selects a small movement of the resting image.
+Stopping and Reduce Motion show the resting image. The glass and card edge
+stay steady. Development builds record per-surface `emoji_usage` events for
+badges and for the left and top tag emoji; tag emoji always render still and
+only the separate activity ring moves, as described under
+[Native Overview decorations](../../Shared/PluginUI/README.md#native-overview-decorations).
+Accessible labels follow
+the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
 [badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
 can vary the emoji backdrop on the same glass card.
@@ -83,6 +106,13 @@ duplicates. A missing or mismatched acknowledgement leaves the outcome unknown.
 Tool dispatch errors remain failures. [Operation projection](NativeOverviewMokuOperations.swift)
 
 ## Card update isolation
+
+The Agent Thread card’s identity row matches the Thread’s configuration against
+saved task roles in roster order. A match shows that role’s portrait and
+display name. With no match the row shows the owning Harness and model
+details. The card reads the current roles, so a saved role edit or removal
+can update a previously created Thread’s card. The Thread retains its own
+execution settings, task title and conversation. [Task role settings](../Settings/README.md#task-orchestration)
 
 In a standard Agent card, preview capacity follows the composed identity
 section. A one-row identity shows a single excerpt and no tool rows. A two-row
@@ -139,9 +169,7 @@ remounting.
 The body counter is an observation-boundary diagnostic, not a CPU/FPS
 measurement.
 
-The production card closure enables native derived scans. The scan, running
-badge and edge reflection use Core Animation and receive viewport visibility
-from the canvas. The badge only mounts for a running status. The Release probe checks
+The production card closure enables native derived scans. The scan and Agent emoji receive viewport visibility from the canvas. The badge uses Core Animation for a visible running task and a static Noto image for a stopped task. The Release probe checks
 the mounted decorations on the production workspace path.
 See the [native decoration contract](../../Shared/PluginUI/README.md#native-overview-decorations).
 
@@ -508,7 +536,7 @@ This keeps the 🏁 Inbox status tint neutral. Top folder buttons and glyphs tha
 yield no visible sample use the Overview muted gold accent (#BEA679 in light
 appearance and #D8BF8E in dark appearance). Tag emoji supply the other
 tag colors and keep their original colors when displayed.
-[Emoji tint sampling](NativeOverviewTagTint.swift).
+[Emoji tint sampling](../../Shared/PluginUI/Design/NativeEmojiTint.swift).
 The [header glass replay](../../../../../demos/moku-landing/verify_header.py)
 checks the folder accent and emoji-derived tints in both appearances.
 
@@ -780,16 +808,18 @@ occupies the cover until the user selects another page. Diagnostics distinguish
 the profile's default from actual membership in the current space. Persistence
 errors are reported and the session continues with its in-memory reading facts.
 
-The Report plugin owns `NativeReportCollection`: a cover preserving its 360:308
+The Report plugin owns `NativeReportCollection`: a cover preserving its 360:322
 logical viewport ratio slides horizontally while the remaining metadata region
 stays in place and switches through the shared
 `ThreadCardInkMask`. Cover and ink use one 460ms ease-in-out progress; backward
 paging mirrors only the mask so the reveal follows cover travel. Outgoing ink
 stays above incoming ink. At the current 320×408pt grid footprint, the cover is
-273.8pt high and metadata is 130.2pt high. WebKit and its poster share a centered, uniformly scaled
-360×308 CSS-pixel viewport, including for existing fixed-width HTML.
-The 4pt layout spacing and metadata sit over the fixed, opaque Canvas card
-shell. The carousel reuses `NativeReportCover` and `NativeReportCard` with
+308×275.5pt inside a stationary 6pt glass rim along the top and sides. The
+outer glass continues into the 134.5pt metadata region. The clipped viewport
+stays fixed as the cover planes slide. WebKit and its poster share a centered, uniformly scaled
+360×322 CSS-pixel viewport, including for existing fixed-width HTML.
+The artwork extends into the metadata’s top inset. The title and emoji stay
+in their fixed seats on the glass backdrop. The carousel reuses `NativeReportCover` and `NativeReportCard` with
 `showsCover: false` for the metadata. Coverless reports use their emoji on the
 ordinary surface. Arrow/dot/menu controls use native Liquid Glass. During page travel,
 metadata gates pointer/accessibility/actions without disabling its visual label.
@@ -826,7 +856,7 @@ trailing edges of the cover. A vertical offset centers the visible digits and
 slash within the capsule.
 The panel preserves the filtered collection order (creation time, stable ties),
 including members outside the carousel's four-cover preload window. Its cards keep
-the ordinary opaque surfaces, archive actions and native trackless scrolling.
+the shared Overview glass, archive actions and native trackless scrolling.
 The count expands from the collection card into the workspace's centered reading
 panel, using `NativeCollectionPanelPresentation`, the same `NativeReadingPageStack`
 compositor, window-relative margins and emphasized 420ms opening as Agent/Report
@@ -844,7 +874,7 @@ and the scroll viewport reaches the top edge. The leading margin clears the
 the single-column viewport begins 54pt below the top and uses 14pt side
 margins. Below 320pt, the 320pt layout scales to fit the panel, including its
 scroll viewport and hit targets, so the cover, title and badge fit together. Cover
-height preserves 360:308, with a separate metadata region. No panel dimension can
+height preserves 360:322, with a separate metadata region. No panel dimension can
 extend beyond the host viewport. Reduce Transparency gives the panel an opaque
 reading surface matched to the current appearance.
 The carousel pauses through opening and return; closing starts a fresh dwell.

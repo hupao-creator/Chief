@@ -63,7 +63,7 @@ struct NativeReportCollectionMembers: View {
                                 exiting: exiting, allowsActions: { !exiting && allowsActions(member.entry.ref) },
                                 openThread: { openThread(member.entry.ref) })
                         }
-                        .frame(height: member.entry.view.hasCover ? NativeReportCoverLayout.height(for: width) + 160 : 208)
+                        .frame(height: member.entry.view.hasCover ? NativeReportCoverLayout(cardWidth: width).sectionHeight + 160 : 208)
                         .allowsHitTesting(!exiting)
                         .accessibilityHidden(exiting)
                     }
@@ -141,8 +141,7 @@ private struct CollectionMemberCard: View {
             showsArchiveAction: true, allowsActions: allowsActions, memberSource: source)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(NativeCollectionPanelAnchor(source))
-            .background(NativePalette.overview.surface.swiftUI, in: RoundedRectangle(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).stroke(NativePalette.overview.lineSoft.swiftUI) }
+            .overviewCardSurface(readingEdge: member.entry.view.hasCover ? .bottom : .top)
             .onAppear { visible = true }
             .onDisappear { visible = false }
             .onHover { inside in if inside && visible && !exiting && collectionPanel?.readingMember == nil { replay() } }

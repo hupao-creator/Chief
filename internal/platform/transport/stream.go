@@ -38,9 +38,9 @@ func encodeEvent(event any) ([]byte, error) {
 	}
 	return append(data, '\n'), nil
 }
-func (c *eventStream) signal() {
+func signal(wake chan<- struct{}) {
 	select {
-	case c.wake <- struct{}{}:
+	case wake <- struct{}{}:
 	default:
 	}
 }
@@ -65,7 +65,7 @@ func (c *eventStream) enqueueWithLimit(body []byte, subscription string, limit i
 	}
 	c.queue = append(c.queue, queuedEvent{body: bytes.Clone(body), subscription: subscription})
 	c.bytes += len(body)
-	c.signal()
+	signal(c.wake)
 	return nil
 }
 func (c *eventStream) cancelContent(id string) {
@@ -110,7 +110,7 @@ func (c *eventStream) finish(body []byte) {
 		c.bytes += len(body)
 	}
 	c.ending = true
-	c.signal()
+	signal(c.wake)
 }
 func (c *eventStream) abort() {
 	c.mu.Lock()
@@ -122,7 +122,7 @@ func (c *eventStream) abort() {
 	c.queue = nil
 	c.bytes = 0
 	close(c.done)
-	c.signal()
+	signal(c.wake)
 }
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()

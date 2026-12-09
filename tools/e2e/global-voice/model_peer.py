@@ -22,12 +22,12 @@ class Model(BaseHTTPRequestHandler):
         messages = request["messages"]
         # Read the private sentence and available tool from the harness's real model
         # request. The fixture has no reference to Chief or the media client.
-        prompt = " ".join(json.dumps(m.get("content")) for m in messages if m["role"] in ("system", "developer"))
+        prompt = " ".join(json.dumps(m.get("content")) for m in messages if m["role"] == "user")
         sentence = re.search(r"exact English sentence once: (The [a-z ]+\.)", prompt)
         names = [tool["function"]["name"] for tool in request.get("tools", [])]
         result = {"content": "Complete."}
         finish = "stop"
-        if sentence and "talk" in names and messages[-1]["role"] == "user":
+        if sentence and "talk" in names and messages[-1]["role"] == "user" and "reply Ready" not in str(messages[-1]["content"]):
             result = {"tool_calls": [{"index": 0, "id": "call_" + uuid.uuid4().hex, "type": "function",
                                       "function": {"name": "talk", "arguments": json.dumps({"text": sentence[1]})}}]}
             finish = "tool_calls"

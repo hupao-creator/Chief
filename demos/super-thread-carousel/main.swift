@@ -7,10 +7,9 @@ import ChiefPluginUI
 private struct CardShell<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        content.frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height * 2 + NativeGeometry.overviewCardGap)
-            .background(NativePalette.overview.surface.swiftUI)
+        content.overviewCardSurface()
+            .frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height * 2 + NativeGeometry.overviewCardGap)
             .clipShape(RoundedRectangle(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).stroke(NativePalette.overview.lineSoft.swiftUI) }
     }
 }
 

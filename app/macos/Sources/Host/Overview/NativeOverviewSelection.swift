@@ -100,27 +100,21 @@ struct NativeOverviewDirectoryTagCache {
 enum NativeOverviewSelection {
     static func key(_ text: String) -> String {
         let normalized = text.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "und"))
-        return normalized.unicodeScalars.split(whereSeparator: { isJSWhitespace($0.value) })
+        return normalized.unicodeScalars.split(whereSeparator: { JSONText.isECMAScriptWhitespace($0.value) })
             .map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
     }
     static func trim(_ text: String) -> String {
         let scalars = text.unicodeScalars
         var lower = scalars.startIndex
         var upper = scalars.endIndex
-        while lower < upper, isJSWhitespace(scalars[lower].value) { scalars.formIndex(after: &lower) }
+        while lower < upper, JSONText.isECMAScriptWhitespace(scalars[lower].value) { scalars.formIndex(after: &lower) }
         while lower < upper {
             let previous = scalars.index(before: upper)
-            guard isJSWhitespace(scalars[previous].value) else { break }
+            guard JSONText.isECMAScriptWhitespace(scalars[previous].value) else { break }
             upper = previous
         }
         if lower == scalars.startIndex, upper == scalars.endIndex { return text }
         return String(scalars[lower..<upper])
-    }
-    private static func isJSWhitespace(_ value: UInt32) -> Bool {
-        switch value {
-        case 0x9...0xD, 0x20, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-        default: false
-        }
     }
     static func directoryTag(_ thread: HarnessThread) -> String {
         thread.directoryScope.codeUnits.isEmpty ? directoryTag(cwd: thread.cwd.string) : thread.directoryTag.string

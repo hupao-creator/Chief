@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -434,6 +435,8 @@ func (c backgroundCapability) Configure(ctx context.Context, request plugin.Conf
 			if current.Record.HarnessID == record.HarnessID && current.Record.Cwd == record.Cwd && current.NativeIdentity == configuration.NativeIdentity {
 				record.SessionState = current.Record.SessionState
 				record.Observation = current.Record.Observation
+			} else if err := c.runtime.rememberNativeHistoryOwner(tx, current.Record); err != nil {
+				return err
 			}
 		}
 		configured = plugin.PrivateSessionSnapshot{Ref: plugin.PrivateSessionRef{Owner: c.owner, SessionKey: request.SessionKey, SessionID: id}, NativeIdentity: configuration.NativeIdentity, ConfigurationKey: configuration.ConfigurationKey, Record: record}
@@ -704,6 +707,14 @@ func (r *Runtime) updateSessionThread(ctx context.Context, id string, update fun
 		thread.Revision++
 		thread.UpdatedAt = max(time.Now().UnixMilli(), thread.UpdatedAt)
 		session.Record = thread.SessionRecord
+		if !bytes.Equal(before.SessionState, session.Record.SessionState) {
+			if err := r.rememberNativeHistoryOwner(tx, before); err != nil {
+				return err
+			}
+			if err := r.rememberNativeHistoryOwner(tx, session.Record); err != nil {
+				return err
+			}
+		}
 		if err := tx.Put(key, session); err != nil {
 			return err
 		}

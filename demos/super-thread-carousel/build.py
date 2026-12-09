@@ -4,7 +4,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -23,18 +22,15 @@ if not options.skip_build:
                    cwd=repo, check=True)
 replay = NativeReplay(repo, "SuperThreadProductionDemo", "com.chief.super-thread-production-demo")
 try:
-    replay.compile([source / name for name in ["Collection.swift", "ReportFixture.swift", "ProductionProjection.swift", "main.swift"]],
+    replay.compile([source / name for name in ["Collection.swift", "ReportSample.swift", "ReportFixture.swift", "ProductionProjection.swift", "main.swift"]],
                    extra_args=["-disable-sandbox"])
-    retained = Path(tempfile.mkdtemp(prefix="chief-native-replay-carousel-", dir="/private/tmp"))
-    (retained / "workspace").mkdir()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
+    application = replay.retain_application("carousel")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(application)], check=True)
     if options.headless:
         result = subprocess.run([str(application / "Contents/MacOS/SuperThreadProductionDemo"), "--headless"],
                                 check=True, capture_output=True, text=True, timeout=30)
         (output / "headless.json").write_text(result.stdout)
-        shutil.copy2(retained / "workspace/production-projection.json", output / "production-projection.json")
+        shutil.copy2(application.parent / "workspace/production-projection.json", output / "production-projection.json")
         (output / "headless.stderr.log").write_text(result.stderr)
     (output / "app-path.txt").write_text(str(application) + "\n")
     print(application, flush=True)

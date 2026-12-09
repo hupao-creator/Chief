@@ -146,6 +146,10 @@ func captureLaunch(ctx context.Context, host plugin.HostContext, s Settings, cwd
 func (h *Harness) Open(ctx context.Context, open plugin.OpenContext) (plugin.Handle, error) {
 	handle, err := OpenThread(ctx, open, h.launch, h.reviewPermission)
 	if err != nil {
+		if handle != nil {
+			// Core retains a failed owner when its Close cannot prove cleanup.
+			return handle, err
+		}
 		return nil, err
 	}
 	return plugin.WithGeneratedThreadMetadata(ctx, open, handle, func(ctx context.Context, request plugin.PromptRequest, source json.RawMessage) (plugin.PromptResult, error) {

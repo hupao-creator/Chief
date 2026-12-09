@@ -9,29 +9,15 @@ import (
 	"github.com/hupao-creator/Chief/internal/core/plugin"
 )
 
-// All dispatch schemas use the native model ID and, on multi-provider
-// Harnesses, a separate provider ID. The adapter owns all other options.
-func optionModel(options json.RawMessage) model.DispatchModel {
-	var choice model.DispatchModel
-	if json.Unmarshal(options, &choice) != nil {
-		return model.DispatchModel{}
-	}
-	return choice
-}
-
 func (c *Coordinator) dispatchEntry(settings model.Settings) (plugin.ContextEntry, bool) {
 	policy := settings.Moku
-	if c.config.DispatchOptions == nil && len(policy.ModelAllowlists) == 0 && len(policy.TaskRoles) == 0 {
+	if c.config.DispatchOptions == nil && len(policy.TaskRoles) == 0 {
 		return plugin.ContextEntry{}, false
 	}
 	ids := []string{}
-	limits := map[string][]model.DispatchModel{}
 	for _, id := range policy.TargetHarnessIDs {
 		if c.dispatchTargetEnabled(id) {
 			ids = append(ids, id)
-			if choices, limited := policy.ModelAllowlists[id]; limited {
-				limits[id] = choices
-			}
 		}
 	}
 	catalog := json.RawMessage("{}")
@@ -39,25 +25,6 @@ func (c *Coordinator) dispatchEntry(settings model.Settings) (plugin.ContextEntr
 		catalog = c.config.DispatchOptions(ids)
 	}
 	var content strings.Builder
-	if len(limits) > 0 {
-		// Preserve every published native option for allowed rows. The saved
-		// policy also survives a missing/offline publication.
-		var published map[string][]json.RawMessage
-		if json.Unmarshal(catalog, &published) != nil {
-			published = map[string][]json.RawMessage{}
-		}
-		for id := range limits {
-			if rows, ok := published[id]; ok {
-				published[id] = slices.DeleteFunc(rows, func(row json.RawMessage) bool {
-					return !policy.AllowsDispatchModel(id, optionModel(row))
-				})
-			}
-		}
-		catalog = mokuRaw(published)
-		content.WriteString("Allowed dispatch models by Harness. Choose exactly a listed provider/model for these Harnesses, even for an explicitly requested target; an empty list allows none. Other selected Harnesses have no model restriction.\n")
-		content.Write(mokuRaw(limits))
-		content.WriteByte('\n')
-	}
 	if len(policy.TaskRoles) > 0 {
 		type roleChoice struct {
 			ID      string          `json:"id"`
@@ -69,7 +36,7 @@ func (c *Coordinator) dispatchEntry(settings model.Settings) (plugin.ContextEntr
 		}
 		roles := make([]roleChoice, 0, len(policy.TaskRoles))
 		for _, role := range policy.TaskRoles {
-			eligible := slices.Contains(ids, role.HarnessID) && policy.AllowsDispatchModel(role.HarnessID, optionModel(role.Options))
+			eligible := slices.Contains(ids, role.HarnessID)
 			choice := roleChoice{ID: role.ID, Name: role.DisplayName(), When: role.WhenToUse, Harness: role.HarnessID, Ready: eligible}
 			if eligible {
 				choice.Options = role.Options

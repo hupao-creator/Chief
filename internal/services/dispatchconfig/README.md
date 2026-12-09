@@ -33,11 +33,10 @@ Antigravity publishes its CLI version, executable, native model IDs and effectiv
 
 The read-only zero-argument `harness:dispatch-options` command returns the last
 published native choices for each registered ordinary-task Harness in one store
-snapshot. Settings uses this full catalog to edit model restrictions and task
-roles. Missing publications omit their Harness key. Reading the catalog opens
-no native process. The benchmark catalog used in Moku context applies each saved
-allowlist to native provider/model identities. An older publication without a
-matching identity supplies no ranking for that restricted choice until refreshed.
+snapshot. Settings uses each Harness's catalog to configure task roles.
+Missing publications omit their Harness key. Reading the catalog opens no
+native process. Moku context uses the published benchmark references, with an
+empty model list when the publication carries no references.
 
 ## Verification
 

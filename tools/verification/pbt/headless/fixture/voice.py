@@ -120,8 +120,7 @@ def exercise(binary, service, control, plan, threads):
             equal(service.execution(other, "running"), second["executionId"], "alternate scope during new call")
         else:
             equal(service.thread(other)["observation"]["latestExecution"], None, "foreign thread received input")
-        # A different concrete profile and custom guidance must first reach the
-        # native peer on the successor input. Both current executions stay live.
+        # The next admission uses the new execution profile and ignores legacy guidance.
         next_model = "maple" if speech["model"] == "cedar" else "cedar"
         guidance = f"PBT-GUIDE-{plan['variant']}"
         draft = deepcopy(model.saved)
@@ -142,7 +141,7 @@ def exercise(binary, service, control, plan, threads):
         equal(service.execution(chief["id"], "completed"), chief_execution, "settled original voice input")
         service.invoke("moku:submit", {"input": {"parts": [{"kind": "text", "text": "PBT-INPUT-NEXT"}]}})
         successor = control.wait("input", marker="PBT-INPUT-NEXT")
-        equal((successor["model"], successor["effort"], successor["guides"]), (next_model, "low", [guidance]),
+        equal((successor["model"], successor["effort"], successor["guides"]), (next_model, "low", []),
               "next admitted Chief input at the native peer")
         next_execution = service.execution(chief["id"], "running")
         if next_execution == chief_execution:

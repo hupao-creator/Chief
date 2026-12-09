@@ -18,6 +18,7 @@ capture.add_argument("--capture-sizes", dest="recording", action="store_const", 
 parser.add_argument("--sizes", action="store_true", help="Open on the 2×1 Git card with --open")
 capture.add_argument("--capture-range", dest="recording", action="store_const", const="range", help="Record the perforation extent comparison")
 capture.add_argument("--capture", dest="recording", action="store_const", const="preview", help="Record the mounted window switching states")
+capture.add_argument("--capture-sweep", dest="recording", action="store_const", const="sweep", help="Capture the running badge before, during and after the sweep")
 parser.add_argument("--open", action="store_true", help="Launch the interactive app")
 options = parser.parse_args()
 if not options.skip_build:
@@ -28,7 +29,7 @@ output = repo / ".build/running-emoji-badge"
 output.mkdir(exist_ok=True, parents=True)
 replay = NativeReplay(repo, "ThreadBadgeDemo", "com.chief.demo.running-emoji-badge")
 try:
-    replay.compile([source / name for name in ("Badge.swift", "BadgeFinish.swift", "Comparison.swift", "CardSizes.swift", "PerforationRange.swift", "Recording.swift", "main.swift")],
+    replay.compile([source / name for name in ("DemoAgentCard.swift", "Badge.swift", "BadgeFinish.swift", "Comparison.swift", "CardSizes.swift", "PerforationRange.swift", "PerforationEdge.swift", "Recording.swift", "main.swift")],
                    extra_args=["-Xlinker", "-dead_strip"])
     application = output / replay.application.name
     subprocess.run(["ditto", str(replay.application), str(application)], check=True)
@@ -51,6 +52,10 @@ try:
             shutil.copytree(replay.workspace / "sizes", output / "sizes", dirs_exist_ok=True)
         if options.recording == "range":
             shutil.copy2(replay.workspace / "range.png", output / "range.png")
+        if options.recording == "sweep":
+            for phase in ("before", "during", "after"):
+                shutil.copy2(replay.workspace / ("sweep-" + phase + ".png"), output / ("sweep-" + phase + ".png"))
+            shutil.copy2(replay.workspace / "sweep-phases.json", output / "sweep-phases.json")
         shutil.copy2(replay.workspace / "preview.mp4", output / (options.recording + ".mp4"))
 finally:
     replay.close()

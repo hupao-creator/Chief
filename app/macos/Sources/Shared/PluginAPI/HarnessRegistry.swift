@@ -16,10 +16,23 @@ public final class HarnessOverviewSnapshot {
     public let input: HarnessThreadInput
     public let envelope: HarnessOverviewEnvelope
     private let render: (@escaping (HarnessRespondRequest) async throws -> Void, @escaping () -> Void) -> AnyView
-    fileprivate init(input: HarnessThreadInput, envelope: HarnessOverviewEnvelope,
+    private let cardSettings: JSONValue
+    fileprivate init(input: HarnessThreadInput, envelope: HarnessOverviewEnvelope, cardSettings: JSONValue?,
                      render: @escaping (@escaping (HarnessRespondRequest) async throws -> Void, @escaping () -> Void) -> AnyView) {
         self.input = input; self.envelope = envelope; self.render = render
+        self.cardSettings = cardSettings ?? input.thread.settings
     }
+    /// Roles are ordered by the user and contain only the fields configured for dispatch.
+    /// Extra executable, sandbox and session settings belong to the Thread.
+    public func matchedTaskRole(in roles: [JSONValue]) -> JSONValue? {
+        guard input.thread.moku != true, !input.thread.mokuHistory else { return nil }
+        return roles.first { role in
+            guard role["harnessId"] == .string(input.thread.harnessID), let options = role["options"]?.objectValue,
+                  options["model"]?.stringValue?.isEmpty == false else { return false }
+            return options.allSatisfy { cardSettings[$0.key.string] == $0.value }
+        }
+    }
+
     public func card(respond: @escaping (HarnessRespondRequest) async throws -> Void, openThread: @escaping () -> Void) -> AnyView {
         render(respond, openThread)
     }
@@ -79,7 +92,7 @@ private final class HarnessProjectionCache<Plugin: HarnessPlugin> {
               !projection.envelope.structureKey.codeUnits.isEmpty else {
             throw PluginContractError("Harness produced an invalid overview footprint")
         }
-        let snapshot = HarnessOverviewSnapshot(input: input, envelope: projection.envelope) { [plugin] respond, open in
+        let snapshot = HarnessOverviewSnapshot(input: input, envelope: projection.envelope, cardSettings: projection.cardSettings) { [plugin] respond, open in
             AnyView(plugin.overviewCard(input: input, projection: projection.view, respond: respond, openThread: open))
         }
         // Keep at most one revision per width and bounded recent threads. Old
@@ -100,7 +113,6 @@ public final class AnyHarnessPlugin {
     public private(set) lazy var logoSource = loadLogoSource()
     public let executionCatalogIndependentOfProfile: Bool
     public let themeColor: Color?
-    public let executionSummaryColor: Color?
     public private(set) lazy var translations = loadTranslations()
     private let loadLogoSource: () -> String
     private let loadTranslations: () -> HarnessTranslationCatalog
@@ -120,13 +132,9 @@ public final class AnyHarnessPlugin {
         loadLogoSource = { plugin.logoSource }
         loadTranslations = { plugin.translations }
         themeColor = plugin.themeColor
-        executionSummaryColor = plugin.executionSummaryColor
         logoBody = { size in AnyView(plugin.logo(size: size)) }
         let cache = HarnessProjectionCache(plugin)
-        threadBody = { [executionSummaryColor] input, actions, context in
-            AnyView(plugin.threadView(input: input, actions: actions, context: context)
-                .environment(\.threadExecutionSweepColor, executionSummaryColor))
-        }
+        threadBody = { input, actions, context in AnyView(plugin.threadView(input: input, actions: actions, context: context)) }
         overview = { input, columns in try cache.project(input, columns: columns) }
         moku = { try plugin.projectMokuDock(input: $0) }
         preview = { try plugin.executionPreview(thread: $0, executionID: $1) }

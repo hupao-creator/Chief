@@ -8,6 +8,11 @@ import (
 )
 
 func compactRuntime(s *State) {
+	// Native continuation and fork ownership are private dispatch state.
+	s.PrimarySessionRefused = false
+	for _, turn := range s.Turns {
+		turn.NativeSessionID = ""
+	}
 	s.PendingFork = nil
 	s.GoalPromptPending = false
 	if s.Runtime != nil {

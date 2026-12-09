@@ -52,6 +52,23 @@ private final class RecordingObserver: NSObject, SCRecordingOutputDelegate, Send
             else { throw CocoaError(.fileWriteUnknown) }
             try data.write(to: directory.appendingPathComponent(sample.id + ".png"))
         }
+    } else if CommandLine.arguments.contains("--capture-sweep") {
+        let cycle = 2.8
+        var phases: [String: [String: Double]] = [:]
+        for (name, target) in [("before", 2.55), ("during", 1.12), ("after", 2.55)] {
+            let now = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+            let wait = (target - now + cycle).truncatingRemainder(dividingBy: cycle)
+            try await Task.sleep(for: .seconds(wait))
+            let started = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+            let finished = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+            guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+            else { throw CocoaError(.fileWriteUnknown) }
+            try png.write(to: URL(fileURLWithPath: "sweep-" + name + ".png"))
+            phases[name] = ["target": target, "started": started, "finished": finished]
+        }
+        let receipt = try JSONSerialization.data(withJSONObject: phases, options: [.prettyPrinted, .sortedKeys])
+        try receipt.write(to: URL(fileURLWithPath: "sweep-phases.json"))
     } else if state.group == .range {
         try await Task.sleep(for: .seconds(4))
         state.still = true

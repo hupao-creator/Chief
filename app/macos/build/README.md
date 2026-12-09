@@ -37,8 +37,8 @@ selects the toolchain for Make; `CHIEF_GO` selects a Go executable for child
 builds. The version in `go.mod` is the required Go toolchain; `VERSION` supplies
 the application version.
 
-Building requires Apple Silicon and Xcode's macOS 26 SDK; `scripts/go.sh` provides
-the pinned Go toolchain. Production, development and demo packaging also
+Building requires Apple Silicon and Xcode's macOS 26 SDK or later.
+`scripts/go.sh` provides the pinned Go toolchain. Production, development and demo packaging also
 require one valid Apple Development identity with its private key. `CSC_NAME`
 selects an exact certificate name or SHA-1; `CSC_KEYCHAIN` selects its keychain.
 There is no automatic ad-hoc signing fallback. The explicit alpha channel needs
@@ -46,6 +46,18 @@ no Apple account or certificate. List available identities with
 `security find-identity -v -p codesigning`; the private key must be accessible
 in the selected keychain. Stable signing preserves the designated requirement
 used by privacy permissions across rebuilds.
+
+If your keychain has several Apple Development identities, copy the SHA-1 of
+the one you want from the identity list above. Save it for development builds
+in this clone and its linked worktrees with the following command.
+
+```sh
+git config --local chief.developmentSigningIdentity '<certificate SHA-1>'
+make dev
+```
+
+An explicit `CSC_NAME` overrides that setting for the current build. Production
+and demo builds use `CSC_NAME` or the single available development identity.
 
 Development uses `com.mokusei.native.dev`, `Chief Native Dev.app`
 and the `Chief Native Dev` default profile. Production uses `com.mokusei.desktop`,
@@ -267,6 +279,8 @@ HTTP destination.
 
 ## Resource validation
 
+Packaging checks UI assets inside `Contents/Resources` for a macOS resource
+bundle and at the bundle root for a flat SwiftPM bundle.
 The packaging tool preserves Swift resource bundles, checks the skillet animation artwork and both the cloud and dispatch Metal libraries, validates
 fonts and icon geometry, checks architecture and dynamic dependencies, and removes nonportable
 SwiftPM rpaths. Release packaging strips the Swift linker's debug map from the
@@ -279,7 +293,7 @@ publisher. Archives are created from the verified private staging tree.
 
 ## Validation
 
-Packaging verifies signatures and resources.
+Packaging verifies signatures, the embedded Noto index, both image packs and their license files. The [badge asset audit](../../../scripts/noto-badges/README.md) decodes the indexed resources from a mounted DMG.
 `smoke` additionally verifies both macOS bundle names, channel identity and
 profile metadata, portable binary linkage
 and absence of old Node artifacts. The command does not launch the application or runtime or provide lifecycle

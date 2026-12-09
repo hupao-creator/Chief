@@ -125,9 +125,6 @@ class Settings:
             moku["taskRoles"] = [{"id": "review", "name": "Review", "whenToUse": "Review " + model,
                                   "harnessId": "claude", "options": {"model": model,
                                   "thinking": {"mode": "effort", "effort": effort}}}]
-        elif field == "allowlist":
-            moku["modelAllowlists"] = {"claude": [] if v % 2 else [{"model": model}],
-                                       "opencode": [{"provider": "local", "model": model}]}
         elif field in ("tag", "report"):
             row = next(p for p in draft["pluginSettings"] if p["id"] == field + ".settings")
             independent = {"harnessPreference": "claude", "harnesses": {
@@ -217,7 +214,7 @@ def exercise(service, control, plan, threads):
     s.step("context", 1)
     s.step("context", 0)
     # Each trace visits every settings family even when Rapid shrinks the random suffix.
-    for field in ("host", "routing", "targets", "ordinary", "chief", "roles", "allowlist",
+    for field in ("host", "routing", "targets", "ordinary", "chief", "roles",
                   "tag", "report", "plugin", "native-default", "ordinary", "race", "invalid"):
         s.step(field, 1 if field == "host" else v)
     s.step("host", 0)
@@ -241,10 +238,9 @@ def exercise(service, control, plan, threads):
         equal((peer["model"], peer["effort"]), original, "ordinary thread retained its saved settings")
         if index == 0:
             active_checks(service, s, selected, other, execution)
-            s.step("allowlist", 1)
             presentation = service.invoke("harness:settings-presentation", {"scope": "thread", "threadId": ident})
-            equal([row["value"] for row in presentation["value"]["models"]], [original[0]],
-                  "empty allowlist retains only the existing model in the thread editor")
+            equal(sorted(row["value"] for row in presentation["value"]["models"]), ["cedar", "maple"],
+                  "thread editor offers the native catalog")
             for action in plan["active"]:
                 s.step(action["field"], action["value"])
                 equal(service.execution(selected, "running"), execution, "settings retained active execution")

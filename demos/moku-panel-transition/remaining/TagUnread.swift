@@ -6,6 +6,17 @@ import ChiefPluginAPI
 import SwiftUI
 @testable import ChiefUI
 
+@MainActor @Observable private final class ReplayBadgePreference {
+    var reduced: Bool
+    init(_ reduced: Bool) { self.reduced = reduced }
+}
+
+private struct ReplayBadgeEnvironment<Content: View>: View {
+    let preference: ReplayBadgePreference
+    let content: Content
+    var body: some View { content.environment(\._accessibilityReduceMotion, preference.reduced) }
+}
+
 @MainActor func tagUnreadVisit(activityMotionReduced: Bool? = nil) async throws {
     let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let workspace = NativeWorkspaceModel(client: RuntimeClient(profile: try RuntimeProfile(dataDirectory: directory)),
@@ -13,16 +24,16 @@ import SwiftUI
     let presentation = NativeWorkspacePresentation(workspace: workspace)
     defer { withExtendedLifetime(presentation) {} }
     let model = presentation.overview
-    func install(finished: Bool, revision: Int) throws {
+    func install(finished: Bool, revision: Int, glyph: String = "😂", interrupted: Bool = false) throws {
         let threads = try ["first", "second", "active"].map { name -> JSONValue in
             let complete = name != "active" || finished
-            let execution = try PublicExecution(executionID: JSONText(name), status: complete ? .completed : .running,
+            let execution = try PublicExecution(executionID: JSONText(name), status: complete ? (interrupted && name == "active" ? .interrupted : .completed) : .running,
                 startedAt: 1, finishedAt: complete ? 2 : nil)
             let tag: JSONText = name == "second" ? "Reading" : "Work"
             return try HarnessThread(id: JSONText(name), harnessID: "codex", revision: revision, sessionState: .null,
                 observation: .init(latestExecution: execution), cwd: "/fixture", settings: .object([:]),
                 createdAt: 1, updatedAt: 2, title: JSONText(name), tags: [tag],
-                metadataState: name == "active" ? .object(["kind": .text("generated-thread-metadata"), "emoji": .text("🔎")]) : nil,
+                metadataState: name == "active" ? .object(["kind": .text("generated-thread-metadata"), "emoji": .text(glyph)]) : nil,
                 tagEmojis: [tag: "🔎"], directoryTag: "Project", directoryScope: "/fixture").json
         }
         let snapshot: JSONValue = .object(["revision": .integer(revision), "settingsRevision": .integer(0),
@@ -37,8 +48,9 @@ import SwiftUI
     let overview = NativeOverviewWorkspaceView(model: model, callbacks: .init(
         openThread: { _, _ in }, openApplication: { _, _ in }, onSettings: {}))
     var measuredButtons = [String: CGRect]()
-    if let activityMotionReduced {
-        panel.mount(overview.environment(\._accessibilityReduceMotion, activityMotionReduced)
+    let preference = ReplayBadgePreference(activityMotionReduced ?? false)
+    if activityMotionReduced != nil {
+        panel.mount(ReplayBadgeEnvironment(preference: preference, content: overview)
             .overlayPreferenceValue(OverviewTagBounds.self) { anchors in
                 GeometryReader { proxy in
                     Color.clear.onChange(of: anchors.mapValues { proxy[$0] }, initial: true) { _, frames in
@@ -69,42 +81,64 @@ import SwiftUI
         try await until("Running card settles in Work") {
             model.canvasState.mountedCardIDs.contains("active") && !model.canvasState.isLayingOut
         }
-        func cardSurfaces(_ name: String) -> [NSView] {
-            (panel.contentView?.descendants(NSView.self) ?? []).filter {
-                String(describing: type(of: $0)) == name && $0.identifier?.rawValue != "OverviewTagActivityPerforations"
+        try checkOfflineBadgeReplay()
+        func badge(_ running: Bool) -> NSView? {
+            panel.contentView?.descendants(NSView.self).first {
+                $0.identifier?.rawValue == (running ? "NotoRunningBadge" : "NotoRestingBadge")
             }
         }
-        try await until("One running card mounts its badge and reflected edge") {
-            cardSurfaces("RunningEdgeSurface").count == 1 && cardSurfaces("RunningThreadBadgeSurface").count == 1
-        }
-        var frame = CGRect.zero
-        var settledSince = ContinuousClock.now
-        try await until("Running badge reaches its settled card seat") {
-            guard let badge = cardSurfaces("RunningThreadBadgeSurface").first else { return false }
-            let current = badge.convert(badge.bounds, to: nil)
-            if frame != current || model.canvasState.isLayingOut {
-                frame = current
-                settledSince = .now
+        func inspect(_ stage: String, key: String?, running: Bool = true) async throws {
+            let expected = preference.reduced ? nil : key
+            var frame = CGRect.zero
+            var settledSince = ContinuousClock.now
+            try await until("Noto badge settles for " + stage) {
+                guard let view = badge(running), let ink = view.layer?.sublayers?.first,
+                      let contents = ink.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID else { return false }
+                let keys = Set(ink.animationKeys() ?? []).intersection(["noto.frames", "noto.movement"])
+                guard keys == Set([expected].compactMap { $0 }) else { return false }
+                let current = view.convert(view.bounds, to: nil)
+                if frame != current || model.canvasState.isLayingOut {
+                    frame = current
+                    settledSince = .now
+                }
+                return frame.size == CGSize(width: 44, height: 44) && ContinuousClock.now - settledSince >= .milliseconds(600)
             }
-            return !frame.isEmpty && ContinuousClock.now - settledSince >= .milliseconds(400)
+            if let contents = badge(running)?.layer?.sublayers?.first?.contents {
+                try savePNG(contents as! CGImage, stage + "-resting-ink.png")
+            }
+            try save(["badge": NSStringFromRect(frame), "animation": expected ?? "static"], stage + "-geometry.json")
+            let regions = ["glyph": frame.insetBy(dx: 7, dy: 7),
+                           "rim": CGRect(x: frame.minX + 2, y: frame.midY - 4, width: 3, height: 8),
+                           "lip": CGRect(x: frame.midX - 14, y: frame.maxY + 2, width: 28, height: 11)]
+            _ = try await captureActivity(in: panel, regions: regions, reduced: preference.reduced,
+                                          card: stage, expectsMotion: expected != nil)
         }
-        try save(["badge": NSStringFromRect(frame)], "running-card-geometry.json")
-        try check(frame.size == CGSize(width: 44, height: 44), "Running badge left its 44pt seat")
-        // Include the upper lip, away from the badge, title and card corners.
-        let lip = CGRect(x: frame.midX - 14, y: frame.maxY + 2, width: 28, height: 11)
-        _ = try await captureActivity(in: panel, regions: ["badge": frame, "lip": lip],
-                                      reduced: activityMotionReduced, card: true)
+        try await inspect("official", key: "noto.frames")
+        preference.reduced.toggle()
+        try await inspect("official-switched", key: "noto.frames")
+        preference.reduced.toggle()
+        try install(finished: true, revision: 2, interrupted: true)
+        try await inspect("official-stopped", key: nil, running: false)
+        try install(finished: false, revision: 3, glyph: "🧭")
+        try await inspect("compass", key: "noto.movement")
+        try install(finished: true, revision: 4, glyph: "🧭", interrupted: true)
+        try await inspect("compass-stopped", key: nil, running: false)
+        try install(finished: false, revision: 5, glyph: "🫱🏿‍🫲🏻")
+        try await inspect("joined-handshake", key: "noto.frames")
+        let liveView = badge(true)
         // Keep the active conversation out of the canvas. Any running decoration
         // observed on this page must belong to a filter, not a task card.
         guard let reading = parent.children.first(where: { $0.tag == "Reading" }) else { throw ReplayFailure("Missing Reading tag") }
         try controls.activate(.semantic, id: reading.id)
         try await until("Reading tag settled") {
             model.selectedRailID == reading.id && !model.canvasState.isLayingOut
-                && !model.canvasState.mountedCardIDs.contains("active") && cardSurfaces("RunningEdgeSurface").isEmpty
+                && !model.canvasState.mountedCardIDs.contains("active") && badge(true) == nil
         }
+        try check(liveView?.layer?.sublayers?.first?.animationKeys()?.isEmpty != false,
+                  "Detached badge retained its playback")
         try await inspectTagActivity(in: panel, directoryID: parent.id, childID: work.id, reduced: activityMotionReduced,
                                      currentButtons: { measuredButtons }) {
-            try install(finished: true, revision: 2)
+            try install(finished: true, revision: 6)
         }
         return
     }

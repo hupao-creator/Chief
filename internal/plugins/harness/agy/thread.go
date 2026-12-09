@@ -15,6 +15,7 @@ import (
 )
 
 type permission struct {
+	callID  string
 	rpcID   json.RawMessage
 	options map[string]string
 }
@@ -22,8 +23,10 @@ type execution struct {
 	tools          map[string]toolContext
 	cancel         context.CancelCauseFunc
 	done           chan struct{}
+	settleErr      error
 	client         *client
-	prompting      bool
+	promptWritten  chan struct{}
+	stopReplyErr   error
 	stopping       bool
 	requests       map[string]permission
 	sequence       int64
@@ -32,14 +35,17 @@ type execution struct {
 	idle           *time.Timer
 }
 type handle struct {
-	adapter *Adapter
-	open    plugin.OpenContext
-	mu      sync.Mutex
-	state   state
-	active  *execution
-	peer    *client
-	native  catalog
-	closed  bool
+	adapter              *Adapter
+	open                 plugin.OpenContext
+	mu                   sync.Mutex
+	state                state
+	active               *execution
+	peer                 *client
+	native               catalog
+	closed               bool
+	terminalWritePending bool
+	peerCloseErr         error
+	closeMu              sync.Mutex
 }
 
 func (a *Adapter) Open(ctx context.Context, in plugin.OpenContext) (plugin.Handle, error) {
@@ -125,6 +131,10 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		h.mu.Unlock()
 		return errors.New("wait for the active Antigravity turn to finish before sending")
 	}
+	if err = errors.Join(h.peerCloseErr, h.retryTerminalLocked(ctx)); err != nil {
+		h.mu.Unlock()
+		return err
+	}
 	if t := h.state.find(req.ExecutionID); t != nil {
 		ended := t.Terminal()
 		h.mu.Unlock()
@@ -166,7 +176,10 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 			t.Error = &msg
 		}
 		t.finish(status, time.Now().UnixMilli())
-		err = errors.Join(err, h.commit(context.WithoutCancel(ctx)))
+		commitErr := h.commit(context.WithoutCancel(ctx))
+		h.terminalWritePending = commitErr != nil
+		run.settleErr = errors.Join(run.stopReplyErr, h.peerCloseErr, commitErr)
+		err = errors.Join(err, run.settleErr)
 		h.active = nil
 		cancel(nil)
 		close(run.done)
@@ -192,9 +205,8 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 		h.mu.Unlock()
 		// A delayed cancellation write must never reach a successor prompt.
 		if retire || err != nil || !stopped || runCtx.Err() != nil {
-			h.peer = nil
-			cleanupErr := h.adapter.retirePeer(c)
-			err = errors.Join(c.exitCause(err), cleanupErr)
+			_ = h.closePeer(c) // The terminal write forwards any retained drain failure to Stop.
+			err = c.exitCause(err)
 		}
 	}()
 	timer := time.AfterFunc(30*time.Second, func() { cancel(context.DeadlineExceeded) })
@@ -244,20 +256,28 @@ func (h *handle) Send(ctx context.Context, req plugin.SendRequest) (err error) {
 	var result struct {
 		Reason string `json:"stopReason"`
 	}
+	// Publish the prompt and its Stop target together. The reader can receive a
+	// permission as soon as the write reaches the peer.
+	h.mu.Lock()
+	if run.stopping {
+		h.mu.Unlock()
+		return context.Canceled
+	}
+	written := make(chan struct{})
+	run.promptWritten = written
+	run.lastProgress = time.Now()
+	h.mu.Unlock()
 	// A terminal ACP result can precede the native recovery index's idle write.
 	h.adapter.promptOwners.LoadOrStore(c, &nativePrompt{session: cat.ID})
 	rpc, err := c.send("session/prompt", object{"sessionId": cat.ID, "prompt": prompt}, func(f frame) error { return h.event(runCtx, run, req.ExecutionID, cat.ID, f) })
+	close(written)
 	if err != nil {
 		return err
 	}
-	h.mu.Lock()
-	run.prompting = true
-	run.lastProgress = time.Now()
-	h.mu.Unlock()
 	h.watchPrompt(run)
 	err = c.response(rpc, &result)
 	h.mu.Lock()
-	run.prompting = false
+	run.promptWritten = nil
 	if run.idle != nil {
 		run.idle.Stop()
 	}
@@ -291,8 +311,7 @@ func (h *handle) acquirePeer(ctx context.Context, cwd string) (*client, int64, e
 		select {
 		case <-c.done:
 			// A retained peer may exit while this prompt waits behind a cold start.
-			h.peer = nil
-			err := h.adapter.retirePeer(c)
+			err := h.closePeer(c)
 			h.adapter.peers.Release(1)
 			if err != nil {
 				return nil, 0, err
@@ -316,7 +335,7 @@ func (h *handle) watchPrompt(run *execution) {
 	const timeout = 15 * time.Minute
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.active != run || !run.prompting || run.stopping {
+	if h.active != run || run.promptWritten == nil || run.stopping {
 		return
 	}
 	delay := time.Until(run.lastProgress.Add(timeout))
@@ -337,59 +356,101 @@ func (h *handle) requestStop(run *execution) {
 		return
 	}
 	run.stopping = true
-	if !run.prompting {
+	if run.promptWritten == nil {
 		run.cancel(context.Canceled)
 		h.mu.Unlock()
 		return
 	}
 	c, session := run.client, h.state.Session
-	h.mu.Unlock()
 	// Scope both the notification and the fallback to this one stdio process.
 	timer := time.AfterFunc(time.Second, func() { run.cancel(context.Canceled) })
 	defer timer.Stop()
+	// A concurrent Stop must follow the prompt on the wire. Its abort timer
+	// also bounds an unfinished prompt write to an unresponsive peer.
+	<-run.promptWritten
+	// Respond and terminal tool updates consume the same map under h.mu.
+	// Write the outstanding replies first: a peer may exit on session/cancel.
+	for id, p := range run.requests {
+		if err := c.cancelPermission(p.rpcID); err != nil {
+			run.stopReplyErr = fmt.Errorf("cancel Antigravity permission: %w", err)
+			run.cancel(err)
+			h.mu.Unlock()
+			return
+		}
+		delete(run.requests, id)
+	}
 	if err := c.write(object{"method": "session/cancel", "params": object{"sessionId": session}}); err != nil {
 		run.cancel(context.Canceled)
 	}
+	h.mu.Unlock()
 	<-run.done
 }
+
+// A failed terminal write leaves the finished turn in memory. Retry that
+// exact state before acknowledging an idle Stop or admitting another input.
+func (h *handle) retryTerminalLocked(ctx context.Context) error {
+	if !h.terminalWritePending {
+		return nil
+	}
+	err := h.commit(ctx)
+	h.terminalWritePending = err != nil
+	return err
+}
+
 func (h *handle) stop(ctx context.Context, closing bool) error {
 	h.mu.Lock()
 	if closing {
 		h.closed = true
 	}
 	run := h.active
-	h.mu.Unlock()
 	if run == nil {
-		return nil
+		err := errors.Join(h.peerCloseErr, h.retryTerminalLocked(ctx))
+		h.mu.Unlock()
+		return err
 	}
+	h.mu.Unlock()
 	go h.requestStop(run)
 	select {
 	case <-run.done:
-		return nil
+		return run.settleErr
 	case <-ctx.Done():
 		run.cancel(ctx.Err())
 		return ctx.Err()
 	}
 }
 func (h *handle) Interrupt(ctx context.Context) error { return h.stop(ctx, false) }
-func (h *handle) Close() error {
-	if err := h.stop(context.Background(), true); err != nil {
-		return err
+
+// Send owns the peer while active. Close takes it only after Send settles.
+// An uncertain group drain fences the peer and its process group ID.
+func (h *handle) closePeer(c *client) error {
+	err := h.adapter.retirePeer(c)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.peerCloseErr = err
+	if err == nil {
+		h.peer = nil
 	}
+	return err
+}
+
+func (h *handle) Close() error {
+	h.closeMu.Lock()
+	defer h.closeMu.Unlock()
+	stopErr := h.stop(context.Background(), true)
 	h.mu.Lock()
 	c := h.peer
-	h.peer = nil
+	closeErr := h.peerCloseErr
 	id := h.native.ID
 	h.mu.Unlock()
-	if c == nil {
-		return nil
+	if c == nil || closeErr != nil {
+		return stopErr
 	}
 	if c.canClose && id != "" {
 		timeout := time.AfterFunc(2*time.Second, c.abort)
 		_ = c.call("session/close", object{"sessionId": id}, nil)
 		timeout.Stop()
 	}
-	return h.adapter.retirePeer(c)
+	return errors.Join(stopErr, h.closePeer(c))
 }
 func (h *handle) Read(context.Context, string) (string, error) {
 	return "", errors.New("Antigravity does not provide independent history questions; open the saved thread to read its transcript")

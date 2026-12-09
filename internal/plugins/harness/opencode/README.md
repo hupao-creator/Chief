@@ -101,6 +101,32 @@ receipt. Lost HTTP acknowledgement is not automatically retried or converted
 into command success merely because a message was recovered. A rejected steer leaves the
 running execution available. Permission and form replies release the state lock
 while waiting for native HTTP, and interruption cancels and drains those replies.
+A native form cancellation retires the addressed form. An HTTP rejection reaches
+the caller as a failed reply even when the cancellation event is delayed.
+
+Each SSE connection has three seconds to receive `server.connected`, including
+response headers. A missed handshake enters the stream's reconnect backoff.
+The deadline ends on that frame. During reconnect, the event worker buffers live
+text and reasoning while Chief reads the durable log and the settled-message
+export. It drains received chunks in wire order for each open part. Identified
+duplicate chunks have one effect. Distinct chunks may contain identical bytes.
+A full-value end or exported part supersedes older buffered deltas. The live
+handle retains the receipts from the last durable snapshot separately from the
+current stream. A full value can replace its live receipts before its write
+settles. If the write fails, the readback restores IDs for complete chunks
+whose bytes still match the saved part, so replay can add the missing chunks
+once. Receipts match the session, execution, message, part kind and ordinal.
+An admission rejection with an unchanged durable snapshot leaves the in-flight
+export and receipts intact. The next authoritative full value can restore
+bytes the connection missed entirely. [Wire replay](../../../../tools/verification/pbt/README.md#adapter-protocol-regressions)
+
+During reconciliation, each idle owner's
+`time.idle` must cover the active execution and have a known terminal outcome.
+A missing session outcome can be recovered from the latest exported idle
+record at the same timestamp. With insufficient evidence, a live execution
+remains pending. Startup marks abandoned idle work interrupted.
+A Thread retains a native owner whose Close returned an error and surfaces
+that error on later cleanup and replacement attempts.
 
 Idle native forms and terminal-state reconciliation use the same automatic
 execution admission; detached state clones preserve initialized ownership maps.

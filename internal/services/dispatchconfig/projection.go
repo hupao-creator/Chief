@@ -2,7 +2,6 @@ package dispatchconfig
 
 import (
 	"encoding/json"
-	"slices"
 	"sort"
 )
 
@@ -143,25 +142,9 @@ type benchmarkReference struct {
 	} `json:"provenance"`
 }
 
-// Keep ranking evidence attached to the same native model as the dispatch choice.
-// Older single-provider publications use the selector itself as the model ID.
-func (p Publication) ModelBenchmarks(allowed func(provider, model string) bool) json.RawMessage {
+func (p Publication) ModelBenchmarks() json.RawMessage {
 	if len(p.Benchmarks) != 0 {
-		if allowed == nil {
-			return p.Benchmarks
-		}
-		var ranks benchmarkCatalog
-		if json.Unmarshal(p.Benchmarks, &ranks) == nil && ranks.Models != nil {
-			ranks.Models = slices.DeleteFunc(ranks.Models, func(entry benchmarkReference) bool {
-				id := entry.Model
-				if id == "" {
-					id = entry.Selector
-				}
-				return !allowed(entry.Provider, id)
-			})
-			raw, _ := json.Marshal(ranks)
-			return raw
-		}
+		return p.Benchmarks
 	}
 	return json.RawMessage(`{"models":[]}`)
 }

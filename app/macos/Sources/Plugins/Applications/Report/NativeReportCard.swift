@@ -15,6 +15,7 @@ import SwiftUI
     var showsArchiveAction = false
     var allowsActions: () -> Bool = { true }
     var memberSource: NativeCollectionPanelSource?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isApplicationCardUnread) private var isUnread
     @Environment(\.nativeCollectionPanel) private var collectionPanel
     @State private var references: [ApplicationExecutionPresentation] = []
@@ -78,7 +79,7 @@ import SwiftUI
                     if showsCover && props.entry.view.hasCover {
                         NativeReportCover(props: props, playback: coverPlayback, replayID: coverReplayID,
                                           initiallyFinished: coverInitiallyFinished, onPlaybackCompleted: onCoverPlaybackCompleted)
-                            .frame(height: NativeReportCoverLayout.height(for: geometry.size.width))
+                            .modifier(NativeReportCoverLayout(cardWidth: geometry.size.width))
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     metadata
@@ -99,7 +100,14 @@ import SwiftUI
     }
     private var metadata: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(props.entry.title.string).font(NativeTypography.inter(size: 15, weight: 620))
+            Group {
+                if colorScheme == .dark {
+                    Text(props.entry.title.string).font(NativeTypography.inter(size: 15, weight: 620))
+                } else {
+                    Text(props.entry.title.string).cardFont(size: 15, weight: 620)
+                }
+            }
+                .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.title : NativePalette.overview.ink.swiftUI)
                 .lineLimit(1, reservesSpace: true).fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, ThreadCardProviderStatus.cornerClearance).help(props.entry.title.string)
                 .accessibilityLabel(props.entry.title.string)
@@ -108,26 +116,31 @@ import SwiftUI
                     let count = references.filter { $0.harness?.id == harness.id }.count
                     HStack(spacing: 3) {
                         relationLogo(harness)
-                        if count > 1 { Text("×\(count)").monospacedDigit() }
+                        if count > 1 {
+                            Text("×\(count)").monospacedDigit()
+                                .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.metadata : NativePalette.overview.faint.swiftUI)
+                        }
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(applicationText(locale, "\(harness.displayName.string)，\(count) 个关联 Thread", "\(harness.displayName.string), \(count) related threads"))
                     .help(applicationText(locale, "\(harness.displayName.string)：\(count) 个关联 Thread", "\(harness.displayName.string): \(count) related threads"))
                 }
-                TimelineView(.periodic(from: .now, by: 30)) { clock in Text(updatedLabel(now: clock.date)) }
-                    .help(applicationText(locale, "Super Thread 的更新时间，与打开时间无关。", "When this Super Thread was last updated."))
+                TimelineView(.periodic(from: .now, by: 30)) { clock in
+                    Text(updatedLabel(now: clock.date))
+                        .foregroundStyle(colorScheme == .dark ? DarkOverviewCardInk.metadata : AgentCardInk.secondary)
+                }.help(applicationText(locale, "Super Thread 的更新时间，与打开时间无关。", "When this Super Thread was last updated."))
             }.font(NativeTypography.inter(size: 11)).foregroundStyle(NativePalette.overview.faint.swiftUI)
                 .padding(.top, 5).padding(.trailing, ThreadCardProviderStatus.cornerClearance)
             ThreadCardExcerpt(content: props.entry.view.shortDescription.string).lineLimit(3)
+                .environment(\.usesAgentCardInk, colorScheme == .light)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
             if let failure = archiveFailure ?? failure { Text(failure).font(NativeTypography.inter(size: 10)).foregroundStyle(NativePalette.overview.danger.swiftUI) }
         }
-            // A covered Overview card has only 130pt below its cover and gap.
             .padding([.horizontal, .top], 18)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .threadCardBadge {
                 ThreadCardProviderStatus(label: props.entry.title.string, emoji: props.entry.view.emoji.string,
-                                         completedBackground: true)
+                                         emojiUsesLiquidGlass: true)
                     .environment(\.threadCardUnread, isUnread?(props.entry.ref, props.entry.view.contentRevision) == true)
             }.contentShape(Rectangle())
     }

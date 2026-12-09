@@ -1,10 +1,8 @@
 """Build and replay the isolated native first-run setup proposal."""
 from pathlib import Path
 import argparse
-import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -24,10 +22,7 @@ try:
     replay.compile([source.parent / "moku-landing/LandingFixture.swift",
                     source / "SetupFixture.swift", source / "SetupCapabilityAnimation.swift",
                     source / "SetupConfigurationPanel.swift", source / "SetupView.swift", source / "main.swift"])
-    retained = Path(tempfile.mkdtemp(prefix="chief-native-replay-setup-", dir="/private/tmp"))
-    (retained / "workspace").mkdir()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
+    application = replay.retain_application("setup")
     (output / "app-path.txt").write_text(str(application))
     print(application, flush=True)
 except subprocess.CalledProcessError as error:

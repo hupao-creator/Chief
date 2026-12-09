@@ -776,17 +776,11 @@ func (c *Coordinator) ensurePrepared(ctx context.Context, prepareIdle bool) (mod
 		if collectErr != nil {
 			return current, collectErr
 		}
-		// Target options and worktree rules are already in the tool schemas.
-		// Routing preferences are captured from the applied settings.
-		instructions := []string{DefaultSystemPrompt()}
-		if guidance := ModelRoutingGuidance(applied.AppliedSettings.Moku); guidance != "" {
-			instructions = append(instructions, "Model routing guidance:\n"+guidance)
-		}
 		tools := c.tools(current.ID, description)
 		ownerID, capturedSettings := current.ID, applied.AppliedSettings
 		injection = &plugin.Injection{AdmitNewExecution: func(ctx context.Context) error {
 			return c.validateTargetAdmission(ctx, ownerID, capturedSettings)
-		}, Instructions: instructions, ContextEntries: entries, Tools: &plugin.ToolInjection{Mode: "exclusive", Bindings: tools}}
+		}, Instructions: []string{DefaultSystemPrompt()}, ContextEntries: entries, Tools: &plugin.ToolInjection{Mode: "exclusive", Bindings: tools}}
 		if err = c.config.OpenSession(ctx, current.ID, injection); err != nil {
 			if prepareIdle && live(current) && errors.Is(err, plugin.ErrRoleNativeOwnerChanged) {
 				latest, readErr := c.current()
@@ -922,12 +916,6 @@ func mergedSettings(settings model.Settings, id string, execution bool) json.Raw
 func live(record model.ThreadRecord) bool {
 	return record.Observation.BackgroundWork != nil || (record.Observation.LatestExecution != nil && !record.Observation.LatestExecution.Terminal())
 }
-func valueOrEmpty(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
 func newID() string {
 	var value [16]byte
 	if _, err := rand.Read(value[:]); err != nil {
@@ -940,6 +928,9 @@ func textInput(value string) model.AgentInput {
 }
 
 func sameMokuSettings(a, b model.Settings) bool {
+	// A legacy client's routing preference alone cannot invalidate an admitted configuration.
+	a.Moku.RoutingPreset = b.Moku.RoutingPreset
+	a.Moku.RoutingGuidance = b.Moku.RoutingGuidance
 	return reflect.DeepEqual(a.Harnesses, b.Harnesses) && reflect.DeepEqual(a.Moku, b.Moku)
 }
 

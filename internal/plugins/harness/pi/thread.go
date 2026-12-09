@@ -42,7 +42,7 @@ type threadHandle struct {
 	rpc                               *Session
 	connectionConfig                  string
 	connectionCancel                  context.CancelFunc
-	closed, closing                   bool
+	closed, closing, stopping         bool
 	assistantID, readSnapshot         string
 	lastAssistantRow, assistantNative string
 	interactions                      map[string]pendingInteraction
@@ -154,6 +154,35 @@ func (h *threadHandle) finishLocked(status, reason string) error {
 	h.assistantID, h.assistantNative, h.lastAssistantRow = "", "", ""
 	return nil
 }
+
+// Read the path from the live owner at the terminal boundary. Extensions can
+// switch sessions after startup. A newly allocated file can still be absent
+// until Pi has written its first assistant message.
+func (s *Session) currentSessionFile(ctx context.Context) (string, error) {
+	native, err := s.State(ctx)
+	if err != nil {
+		return "", fmt.Errorf("confirm current Pi session file: %w", err)
+	}
+	if native.SessionFile == "" {
+		return "", errors.New("Pi did not report a persistent session file")
+	}
+	if filepath.IsAbs(native.SessionFile) {
+		return native.SessionFile, nil
+	}
+	return filepath.Abs(filepath.Join(s.rpc.cmd.Dir, native.SessionFile))
+}
+
+func (h *threadHandle) snapshotLocked(path string) error {
+	data, err := os.ReadFile(path)
+	h.state.SessionFile = path
+	h.state.NativeSessionJSONL = ""
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	h.state.NativeSessionJSONL = string(data)
+	return nil
+}
+
 func (h *threadHandle) stop(status, reason string) error { return h.stopSession(nil, status, reason) }
 func (h *threadHandle) stopSession(expected *Session, status, reason string) error {
 	h.connMu.Lock()
@@ -164,40 +193,53 @@ func (h *threadHandle) stopSession(expected *Session, status, reason string) err
 		return nil
 	}
 	h.closing = true
+	h.stopping = true
 	if h.streamTimer != nil {
 		h.streamTimer.Stop()
 		h.streamTimer = nil
 	}
 	rpc := h.rpc
 	h.rpc = nil
-	if h.connectionCancel != nil {
-		h.connectionCancel()
-		h.connectionCancel = nil
-	}
+	cancel := h.connectionCancel
+	h.connectionCancel = nil
 	h.mu.Unlock()
-	var closeErr error
+	var path string
+	var snapshotErr, closeErr error
 	if rpc != nil {
+		ctx, done := context.WithTimeout(context.Background(), time.Second)
+		path, snapshotErr = rpc.currentSessionFile(ctx)
+		done()
 		closeErr = rpc.Close()
 		h.rememberCleanupFailure(closeErr)
 	}
+	if cancel != nil {
+		cancel()
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.stopping = false
 	if closeErr == nil {
 		closeErr = h.cleanupErr
 	}
-	if closeErr == nil && h.state.SessionFile != "" {
-		data, err := os.ReadFile(h.state.SessionFile)
-		if err == nil {
-			h.state.NativeSessionJSONL = string(data)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			h.state.NativeSessionJSONL = ""
-		}
+	if snapshotErr != nil && h.cleanupErr == nil {
+		// A fresh launch would resume the last known path even though an
+		// extension could have switched away from it.
+		h.cleanupErr = snapshotErr
 	}
-	return errors.Join(h.finishLocked(status, reason), closeErr)
+	if path != "" && closeErr == nil {
+		oldPath, oldSnapshot := h.state.SessionFile, h.state.NativeSessionJSONL
+		snapshotErr = h.snapshotLocked(path)
+		if activeExecution(&h.state) == nil && (path != oldPath || h.state.NativeSessionJSONL != oldSnapshot) {
+			snapshotErr = errors.Join(snapshotErr, h.commitLocked())
+		}
+	} else if h.readSnapshot != "" {
+		h.state.NativeSessionJSONL = h.readSnapshot
+	}
+	return errors.Join(h.finishLocked(status, reason), snapshotErr, closeErr)
 }
 
 func (h *threadHandle) rememberCleanupFailure(err error) {
-	if errors.Is(err, errRPCCleanupIncomplete) {
+	if errors.Is(err, ErrCleanupIncomplete) {
 		h.mu.Lock()
 		// Retiring the pointer cannot grant a replacement permission to reuse a
 		// native session whose former owner has not proved cleanup completion.
@@ -217,7 +259,7 @@ func (h *threadHandle) fail(err error) {
 func (h *threadHandle) canExecute() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return !h.closed && !h.closing && activeExecution(&h.state) != nil
+	return h.ctx.Err() == nil && !h.closed && !h.closing && activeExecution(&h.state) != nil
 }
 func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Session, err error) {
 	h.connMu.Lock()
@@ -271,12 +313,16 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 	h.closing = false
 	sourceFile := h.state.SessionFile
 	sourceFork := h.state.ForkSource
-	life, cancel := context.WithCancel(h.ctx)
+	// Cancellation interrupts startup. Once installed, stopSession needs the
+	// live RPC to capture Pi's final session file before closing the process.
+	life, cancel := context.WithCancel(context.WithoutCancel(h.ctx))
+	stopStartup := context.AfterFunc(h.ctx, cancel)
 	h.connectionCancel = cancel
 	h.mu.Unlock()
 	accepted := false
 	defer func() {
 		if !accepted {
+			stopStartup()
 			cancel()
 		}
 	}()
@@ -386,18 +432,18 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 			return nil, err
 		}
 	}
-	native, err := rpc.State(ctx)
+	sessionFile, err := rpc.currentSessionFile(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err = assertRuntimeSettings(ctx, rpc, settings, h.open.RequireExplicitSettings); err != nil {
 		return nil, err
 	}
-	if native.SessionFile == "" || native.SessionFile == staging {
+	if sessionFile == staging {
 		return nil, errors.New("Pi did not allocate independent persistent session")
 	}
 	h.mu.Lock()
-	h.state.SessionFile = native.SessionFile
+	h.state.SessionFile = sessionFile
 	h.state.ForkSource = nil
 	err = h.commitLocked()
 	h.mu.Unlock()
@@ -410,7 +456,7 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 		if err != nil {
 			return nil, err
 		}
-		args = append([]string{"--session-dir", directory, "--session", native.SessionFile}, modelArgs...)
+		args = append([]string{"--session-dir", directory, "--session", sessionFile}, modelArgs...)
 		args = append(args, hostArgs...)
 		rpc, err = StartSession(life, ProcessOptions{ExecutablePath: executable, Cwd: cwd, Env: env, Args: args, Bridge: bridge})
 		if err != nil {
@@ -423,6 +469,10 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 	if err = ctx.Err(); err != nil {
 		return nil, err
 	}
+	stopStartup()
+	if err = h.ctx.Err(); err != nil {
+		return nil, err
+	}
 	h.mu.Lock()
 	h.rpc = rpc
 	h.connectionConfig = config
@@ -430,12 +480,22 @@ func (h *threadHandle) ensureConnection(ctx context.Context, steer bool) (_ *Ses
 	rpc.Subscribe(func(event Event) {
 		h.eventMu.Lock()
 		defer h.eventMu.Unlock()
+		var path string
+		var eventErr error
+		if event.Type == "settled" {
+			path, eventErr = rpc.currentSessionFile(life)
+		}
 		h.mu.Lock()
 		if h.rpc != rpc || h.closed || h.closing {
 			h.mu.Unlock()
 			return
 		}
-		eventErr := h.reduceLocked(event)
+		if path != "" {
+			eventErr = h.snapshotLocked(path)
+		}
+		if eventErr == nil {
+			eventErr = h.reduceLocked(event)
+		}
 		h.mu.Unlock()
 		if eventErr != nil {
 			go h.failSession(rpc, eventErr)
@@ -538,6 +598,10 @@ func (h *threadHandle) Send(ctx context.Context, request plugin.SendRequest) err
 		err := h.cleanupErr
 		h.mu.Unlock()
 		return err
+	}
+	if h.stopping {
+		h.mu.Unlock()
+		return errors.New("Pi native shutdown is in progress")
 	}
 	current := activeExecution(&h.state)
 	if current != nil && current.ExecutionID != request.ExecutionID {
@@ -661,7 +725,6 @@ func (h *threadHandle) Send(ctx context.Context, request plugin.SendRequest) err
 	}
 	nativeAccepted := false
 	if err == nil {
-		input.Steer = steering
 		if steering {
 			nativeAccepted, err = reservation.submitInput(ctx, input, request.Delivery)
 			if err == nil && request.Admitted != nil {
@@ -727,7 +790,7 @@ func (h *threadHandle) advanceForegroundLocked(executionID string, next model.Ha
 	}
 	runes := []rune(next.Text)
 	if len(runes) > 32768 {
-		next.TextOffset += utf16Length(string(runes[:len(runes)-32768]))
+		next.TextOffset += int64(model.UTF16Length(string(runes[:len(runes)-32768])))
 		next.Text = string(runes[len(runes)-32768:])
 	}
 	entry := ForegroundState{ExecutionID: executionID, Foreground: next}
@@ -885,14 +948,6 @@ func (h *threadHandle) reduceLocked(event Event) error {
 	case "settled":
 		if len(h.interactions) > 0 {
 			return errors.New("Pi settled with unresolved user interactions")
-		}
-		if h.state.SessionFile != "" {
-			data, err := os.ReadFile(h.state.SessionFile)
-			if err == nil {
-				h.state.NativeSessionJSONL = string(data)
-			} else if !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
 		}
 		if event.Completion == nil {
 			return errors.New("Pi settlement missing completion")
@@ -1120,10 +1175,14 @@ func (h *threadHandle) Close() error {
 		return h.closeErr
 	}
 	h.closed = true
+	if h.rpc == nil {
+		// Cancel a startup that is still holding connMu.
+		h.cancel()
+	}
 	h.mu.Unlock()
+	err := h.stop("interrupted", "")
 	h.cancel()
 	h.sendMu.Lock()
-	err := h.stop("interrupted", "")
 	h.sendMu.Unlock()
 	h.reads.Wait()
 	h.mu.Lock()

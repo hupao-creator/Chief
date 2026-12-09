@@ -444,6 +444,8 @@ func (s *SettingsAPI) observeOnce(ctx context.Context, settings Settings, cwd st
 						_, err = describeCatalog(settings, flight.value)
 					}
 				}
+			}
+			if runtime != nil {
 				cleanupErr = runtime.Close()
 				err = errors.Join(err, cleanupErr)
 			}
@@ -944,9 +946,6 @@ func (s *SettingsAPI) Presentation(ctx context.Context, input plugin.SettingsPre
 		cli["message"] = restriction
 	}
 	models := append([]CatalogModel{}, observed.Models...)
-	if input.ModelVisible != nil {
-		models = slices.DeleteFunc(models, func(m CatalogModel) bool { return !input.ModelVisible(m.Provider, m.ID) })
-	}
 	for i, m := range models {
 		variants := append([]CatalogVariant{}, m.Variants...)
 		for j, v := range variants {

@@ -487,7 +487,7 @@ func stCompactForeground(foreground Map) Map {
 		return result
 	}
 	text := string(points[len(points)-1200:])
-	result["text"], result["textOffset"] = text, stInt(result["textOffset"])+int64(stLen(source)-stLen(text))
+	result["text"], result["textOffset"] = text, stInt(result["textOffset"])+int64(model.UTF16Length(source)-model.UTF16Length(text))
 	return result
 }
 

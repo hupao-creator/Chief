@@ -30,7 +30,7 @@ let package = Package(
             .product(name: "Markdown", package: "swift-markdown"),
             .product(name: "cmark-gfm", package: "swift-cmark"),
             .product(name: "cmark-gfm-extensions", package: "swift-cmark")
-        ], path: "Sources/Shared/PluginUI", exclude: ["README.md", "Shaders", "Resources/Palette.xcassets"], resources: [.process("Resources")],
+        ], path: "Sources/Shared/PluginUI", exclude: ["README.md", "Shaders", "Resources/Palette.xcassets"], resources: [.process("Resources"), .copy("NotoBadges")],
             plugins: [.plugin(name: "CloudMetalCompiler")]),
         .target(name: "ChiefHarnessCodex", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Harnesses/Codex"),
         .target(name: "ChiefHarnessAgy", dependencies: ["ChiefCore", "ChiefPluginAPI", "ChiefPluginUI"], path: "Sources/Plugins/Harnesses/Agy"),

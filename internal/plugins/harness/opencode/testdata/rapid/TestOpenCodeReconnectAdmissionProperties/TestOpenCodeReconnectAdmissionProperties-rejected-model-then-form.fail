@@ -1,0 +1,12 @@
+# 2026/12/05 20:27:56.076670 [TestOpenCodeReconnectAdmissionProperties] [rapid] draw admission order: "reject then form"
+# 2026/12/05 20:27:56.076701 [TestOpenCodeReconnectAdmissionProperties] [rapid] draw part: "text"
+# 2026/12/05 20:27:56.076702 [TestOpenCodeReconnectAdmissionProperties] [rapid] draw chunk: "B"
+# 2026/12/05 20:27:56.077218 [TestOpenCodeReconnectAdmissionProperties] reject then form changed settled text, want "AB": &{ID:settled-message ExecutionID:original Role:assistant Presentation: FollowUp:false Text: NativeSessionID:root NativeMessageID:settled-message CreatedAt:0 Status:complete Parts:[{Type:text Ordinal:0 Text:ABB ToolCallID: ended:false deltaIDs:map[]}] ToolCallID: ToolName: Arguments:<nil> Result:<nil> ReplyError: ToolError:<nil> IsError:false Model: Provider: Variant: Usage:<nil> Inherited:false Annotations:null Todos:[] Attachments:[]}
+#
+v0.4.8#12051949
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0

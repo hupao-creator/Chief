@@ -1,10 +1,8 @@
 """Build a disposable production Dock preview; never runs tests or a Runtime."""
 from pathlib import Path
 import argparse
-import shutil
 import subprocess
 import sys
-import tempfile
 
 source = Path(__file__).resolve().parent
 repo = source.parents[1]
@@ -23,12 +21,9 @@ if not options.skip_build:
 replay = NativeReplay(repo, "MokuPanelPreview", "com.chief.moku-panel-preview")
 try:
     replay.compile([source / name for name in (
-        "main.swift", "CollapseCapture.swift", "AgentEntranceCapture.swift", "PendingSendReplay.swift", "ChiefInputReplay.swift", "ComposerDurabilityReplay.swift", "ComposerTextLimitReplay.swift", "ReplayButtons.swift", "ReplaySendButton.swift",
+        "main.swift", "CollapseCapture.swift", "AgentEntranceCapture.swift", "PendingSendReplay.swift", "ChiefInputReplay.swift", "ComposerDurabilityReplay.swift", "ComposerTextLimitReplay.swift", "WorkspaceComposerDismissalReplay.swift", "ReplayButtons.swift", "ReplaySendButton.swift",
     )])
-    retained = Path(tempfile.mkdtemp(prefix="chief-native-replay-panel-", dir="/private/tmp"))
-    (retained / "workspace").mkdir()
-    application = retained / replay.application.name
-    shutil.copytree(replay.application, application, symlinks=True)
+    application = replay.retain_application("panel")
     (output / "app-path.txt").write_text(str(application))
     print(application, flush=True)
 finally:

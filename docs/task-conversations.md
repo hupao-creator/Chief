@@ -10,7 +10,7 @@ During a live run, the reader keeps new replies in view while you're at the bott
 
 In a table, the shaded row across the top labels the columns. Scroll down the conversation to read more rows. Scroll sideways over a wide table to see the columns beyond the edge of the page.
 
-Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available. While the agent is thinking or using a tool, a highlight in its color moves across the latest work summary. The highlight stops when the agent starts its next reply or the run ends.
+Click **Show work** when it appears for a summary, including the number of reasoning steps and tool calls when available. While the agent is thinking or using a tool, a highlight moves from left to right across the latest work summary. It appears dark in a light reader and light in a dark reader. The highlight stops when the agent starts its next reply or the run ends.
 
 A Codex task continues normally when a command returns binary data. You can follow the agent’s next step in the same conversation.
 
@@ -30,19 +30,27 @@ If the agent asks a question or requests permission, respond to the prompt. The 
 
 If a Pi extension asks a question without giving it a title, look for **Pi request** and enter your answer there.
 
+In a new Codex task or a fork, a tool can ask you to fill out a form. If the request shows a JSON schema, enter an object with the requested fields and choose **Submit**. You can also decline the request.
+
+If Codex reports that it started a run and then shows no progress for a minute, Chief ends the run with an error. High and extra-high reasoning have up to five minutes to begin. Check the conversation before sending again. Once Codex starts reasoning, runs a tool or asks for approval, the startup time limit ends.
+
 When you ask Chief for a new Claude Code task, it normally uses your Claude thread permission setting. The initial setting is `auto`, which lets Claude Code review tool requests. You can ask for a specific mode, such as `acceptEdits`, when you create the task. If Claude Code reports that it started in a different mode after Chief requested `auto`, open the task conversation to see which mode it used.
 
 In an OpenCode task, the **auto** permission mode uses the task’s model to review approval requests. A routine project action can proceed once. If an action looks risky or the review cannot finish, open the task conversation, check the command or files, and choose whether to allow it. Choose **default** to answer every approval request yourself. OpenCode’s deny rules still block actions in either mode.
 
 When an OpenCode form in the task conversation asks for an email address, enter an address with one `@` and a dot inside the domain, such as `用户@example.com`. You can leave an optional email field untouched. If you clear an address you typed or one the form filled in, enter a valid replacement to enable **Submit**. The other required fields must also be complete.
 
-In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. A shell command that exits with an error appears as failed in the task’s work details. Antigravity can continue the task after a failed command. You can send another message in the same conversation when the run ends.
+In an Antigravity conversation, check the command or file named in a permission request and choose one of the actions offered. Choose the one-time option to allow just that operation, or deny it. If Antigravity reports that the tool finished or failed while you were deciding, its request disappears. You can still answer other pending requests. A shell command that exits with an error appears as failed in the task’s work details. Antigravity can continue the task after a failed command. You can send another message in the same conversation when the run ends.
 
 If a new Antigravity task is waiting to start, check your other Antigravity conversations for a run in progress or an unanswered permission request. Chief waits for Antigravity to finish its active work before opening a new connection. If Antigravity still reports unfinished work after a command returns, let it finish and try again.
 
 To stop the current run, click **Stop this thread**. The button shares the **Send** position and appears when the run is active and the input box is empty. Keep any unsent draft you want before clearing the box. When the run stops, Chief receives a notification that you stopped it. You can send a new message to continue later. Closing the conversation or its **Execution** sidecard leaves the task running. [Watch a live run](sidecards.md#watch-a-run-in-progress)
 
+If Chief reports that it could not confirm a Pi tool stopped, the tool may still be working. Sending again in the same Pi session returns an error. Check what the tool did before retrying. A new task or a restart of Chief’s background service can start a new Pi session.
+
 ## Send a follow-up or attachment
+
+If Claude Code ends a run with a refusal, you can send a different request in the same task. Chief keeps the refusal and earlier messages visible. Claude starts the new request with a fresh conversation, so include any details it needs from earlier work.
 
 When you open an agent card from Overview, you can start typing as soon as the cursor appears in **Type a message…**. You can type or paste `@` as part of your message. Click **Send** or press **Return** to send your follow-up. Use **Shift-Return** for a new line. If Vim navigation is enabled, **⌘Return** sends and **Return** starts a new line. When you send to a running agent, your message fades into place alongside the agent’s work. If the run has ended, sending starts a new run in the same conversation. Answer any pending question or permission request first.
 
@@ -70,7 +78,7 @@ When there are several runs to read, look for the short horizontal lines halfway
 
 Pause over a line to preview the run. Once the preview opens, move straight to another line to see its run immediately. Click a line to read that run. With keyboard focus on **Conversation contents**, use the Up and Down arrows to preview runs and Return to open one. Click the newest run’s line to return to it. You can then press Up to preview the previous run again. Any newer work keeps going while you read.
 
-With a trackpad, you can also move one run at a time. Scroll to the top for the previous run or the bottom for the next. Lift your fingers, then make a brisk two-finger pull past the same edge to preview the run’s title. For a gentler pull, let the page rest at the edge for a quarter of a second before you start. The same vertical gesture works with the pointer over a table. The glass strip slides over the page and its progress ring fills as you pull. When the ring becomes a checkmark and **Release to open** appears, lift your fingers to read that run from its heading. To stay here, release early or drag back until the prompt disappears. If the whole run fits on screen, you can pull in either available direction from the reading area.
+With a trackpad, you can also move one run at a time. Scroll to the top for the previous run or the bottom for the next. Lift your fingers, then make a brisk two-finger pull past the same edge to preview the run’s title. For a gentler pull, let the page rest at the edge for a quarter of a second before you start. The same vertical gesture works with the pointer over a table. The rounded glass strip slides over the page and its progress ring fills as you pull. When the ring becomes a checkmark and **Release to open** appears, lift your fingers to read that run from its heading. The pages slide past each other in the main reading area while the Execution panel stays beside it when open. To stay here, release early or drag back until the prompt disappears. If the whole run fits on screen, you can pull in either available direction from the reading area.
 
 If you send a message from an earlier run, Chief tries to start a separate conversation from that point. The original stays intact. Branching depends on whether the agent can recover the selected run's history. In a new Pi branch, Pi works in the branch’s task folder and keeps the conversation through the run you chose. If an existing Pi branch still uses an old folder, branch again from a finished run whose history is available.
 

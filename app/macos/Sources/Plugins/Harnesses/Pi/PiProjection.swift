@@ -22,18 +22,19 @@ func piOverview(input: HarnessThreadInput, availableColumns: Int) throws -> Harn
     let executionID = state.latestExecutionID
     let current = state.messages.filter { executionID == nil || $0.executionID == executionID }
     let prompts = executionID == nil ? [] : current.filter { $0.role == "user" }
-    let steer = prompts.count > 1 ? prompts.last.map { piTrim($0.text) } : nil
+    let steer = prompts.count > 1 ? prompts.last.map { $0.text.trimmed() } : nil
     let latest = input.thread.observation.latestExecution
     let status = latest?.executionID == executionID ? latest?.status : state.executions.first { $0.executionID == executionID }?.status
     let prompt = current.last { $0.role == "user" }
     let previews = piOverviewMessages(state, executionID: executionID, status: status, limit: 2)
     let agent = previews.first
     let source = agent ?? prompt.map {
-        (id: piKey([$0.executionID, $0.role, $0.id]), text: piTrim($0.text))
+        (id: piKey([$0.executionID, $0.role, $0.id]), text: $0.text.trimmed())
     }
     let message = source.map { ThreadCardMessage(id: $0.id, text: $0.text.string) }
-    let trimmed = piTrim(source?.text ?? "")
-    let excerpt = piPointCount(trimmed) > 600 ? JSONText(codeUnits: piHead(trimmed, 600).codeUnits + [0x2026]) : trimmed
+    let trimmed = (source?.text ?? "").trimmed()
+    let head = trimmed.prefix(codePoints: 600)
+    let excerpt = head.codeUnits.count < trimmed.codeUnits.count ? JSONText(codeUnits: head.codeUnits + [0x2026]) : trimmed
     let usage = executionID.flatMap { state.executionUsage[$0] }
     let pending = latest?.status == .waitingForUser ? latest?.interactions.first : nil
     var extensions: [ThreadCardExtensionProjection] = []
@@ -80,8 +81,8 @@ func piOverviewMessages(_ state: PiState, executionID: JSONText?, status: Public
         let current = message.executionID == executionID
         let complete = message.status == "complete"
         guard complete || (current && live) else { continue }
-        let answer = complete ? piTrim(message.text) : JSONText("")
-        let reasoning = completed.contains(message.executionID) || (current && live) ? message.thinking.map(piTrim) : nil
+        let answer = complete ? message.text.trimmed() : JSONText("")
+        let reasoning = completed.contains(message.executionID) || (current && live) ? message.thinking?.trimmed() : nil
         let text = answer.codeUnits.isEmpty ? reasoning : answer
         if let text, !text.codeUnits.isEmpty {
             previews.append((id: piKey([message.executionID, message.role, message.id, answer.codeUnits.isEmpty ? "reasoning" : "text"]), text: text))
@@ -122,9 +123,9 @@ func piMokuPresentation(_ state: PiState) -> HarnessMokuPresentation {
         ? state.latestExecutionID.flatMap { state.foregrounds[$0] } : nil
     var reply: HarnessMokuReply?
     for execution in state.executions.reversed() where execution.status == .completed {
-        guard let message = state.messages.last(where: { $0.executionID == execution.executionID && $0.role == "assistant" && !piTrim($0.text).codeUnits.isEmpty }) else { continue }
+        guard let message = state.messages.last(where: { $0.executionID == execution.executionID && $0.role == "assistant" && !$0.text.trimmed().codeUnits.isEmpty }) else { continue }
         reply = HarnessMokuReply(id: piKey([execution.executionID, message.id]), executionID: execution.executionID,
-            excerpt: piHead(piTrim(message.text), HarnessMokuPresentation.maximumReplyExcerptPoints),
+            excerpt: message.text.trimmed().prefix(codePoints: HarnessMokuPresentation.maximumReplyExcerptPoints),
             target: .object(["executionId": .string(execution.executionID), "messageId": .string(message.id)]))
         break
     }

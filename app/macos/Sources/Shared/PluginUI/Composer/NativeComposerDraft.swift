@@ -426,7 +426,11 @@ public final class NativeComposerDraft {
         } catch {
             DevDiagnostics.event("composer.submit", "draft_persistence_failed", trace: trace)
             protectedAttachmentIDs = []
-            record(error)
+            if (error as? RuntimeError)?.code == "DRAFT_SENDING" {
+                record(error)
+            } else {
+                recordSaveFailure(error)
+            }
             return
         }
         defer { withExtendedLifetime(lease) {} }
@@ -745,6 +749,10 @@ public final class NativeComposerDraft {
         operationError = cause.localizedDescription
     }
 
+    private func recordSaveFailure(_ cause: Error) {
+        saveError = "草稿未能保存到设备：\(cause.localizedDescription)"
+    }
+
     private func persist(semanticChange: Bool = true, editorOnly: Bool = false) {
         guard !restoring, !isDisposed, let persistence else { return }
         let revision = semanticChange ? UUID().uuidString : savedRevision ?? UUID().uuidString
@@ -757,7 +765,7 @@ public final class NativeComposerDraft {
                 savedRevision = try persistence.save(contents, pending: pending, expectedRevision: savedRevision, revision: revision)
             }
             saveError = nil
-        } catch { saveError = "草稿未能保存到设备：\(error.localizedDescription)" }
+        } catch { recordSaveFailure(error) }
     }
 
     private func updateAttachmentOwner() {

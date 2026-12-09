@@ -1,3 +1,4 @@
+import ChiefCore
 import ChiefPluginUI
 import SwiftUI
 
@@ -229,7 +230,7 @@ public struct NativeOverviewChrome: View {
                 let select = { onTagChange(filter) }
                 Button(action: select) {
                     HStack(spacing: OverviewTagMetrics.chipContentSpacing) {
-                        OverviewTagPrefix(emoji: emoji)
+                        OverviewTagPrefix(emoji: emoji, hasActiveTasks: filter.hasActiveTasks)
                             .background {
                                 if filter.hasActiveTasks { OverviewTagActivityIndicator(diameter: 26 * OverviewTagMetrics.tagScale) }
                             }
@@ -327,12 +328,18 @@ struct OverviewTagTitle: View {
 
 struct OverviewTagPrefix: View {
     var emoji: String?
+    var hasActiveTasks = false
     var body: some View {
         Group {
             if let emoji, !emoji.isEmpty {
                 Text(emoji).font(.system(size: OverviewTagMetrics.folderIcon))
             } else {
                 NativeIcon(name: "Folder", size: OverviewTagMetrics.folderIcon).opacity(0.72)
+            }
+        }
+        .task(id: emoji) {
+            if let emoji, !emoji.isEmpty {
+                DevDiagnostics.emojiUsage(surface: "tag_top", branch: "displayed", emoji: emoji, active: hasActiveTasks)
             }
         }
         .fixedSize()
@@ -480,13 +487,13 @@ struct OverviewTagGlass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        let opacity = contrast == .increased || reduceTransparency ? 0.82 : 0.56
-        let tint = selected ? OverviewTagTint.color(for: emoji).opacity(opacity) : nil
+        let tint = selected ? NativeEmojiTint.glassTint(for: emoji, contrast: contrast,
+            reduceTransparency: reduceTransparency) : nil
         return content
             .foregroundStyle(.primary)
             .background {
                 if reduceTransparency {
-                    Capsule().fill(Color(white: scheme == .dark ? 0.16 : 0.94))
+                    Capsule().fill(NativeEmojiTint.opaqueFace(for: scheme))
                 }
             }
             .contentShape(Capsule())

@@ -7,6 +7,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/hupao-creator/Chief/internal/core/model"
 )
 
 // Model is the native model metadata. Optional booleans retain the distinction
@@ -48,7 +50,6 @@ type Image struct {
 type PromptInput struct {
 	Message string
 	Images  []Image
-	Steer   bool
 }
 
 type InteractionAnswer struct {
@@ -224,7 +225,7 @@ func piAssistantIdentity(message map[string]any) string {
 
 // Retain the identity of long native calls within the bounded public wire field.
 func piToolCallID(id string) string {
-	if len(id) <= 1024 || utf16Length(id) <= 1024 {
+	if len(id) <= 1024 || model.UTF16Length(id) <= 1024 {
 		return id
 	}
 	return fmt.Sprintf("pi-call:%x", sha256.Sum256([]byte(id)))
@@ -239,7 +240,7 @@ func piContentOrder(value any) []ContentBlockOrder {
 		switch kind {
 		case "text", "thinking":
 			content, _ := block[kind].(string)
-			order = append(order, ContentBlockOrder{Kind: kind, Length: int(utf16Length(content)), HasContent: kind == "thinking" && strings.TrimSpace(content) != ""})
+			order = append(order, ContentBlockOrder{Kind: kind, Length: model.UTF16Length(content), HasContent: kind == "thinking" && strings.TrimSpace(content) != ""})
 		case "toolCall":
 			if id, ok := block["id"].(string); ok && id != "" {
 				order = append(order, ContentBlockOrder{Kind: kind, CallID: piToolCallID(id)})

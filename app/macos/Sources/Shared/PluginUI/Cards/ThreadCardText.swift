@@ -6,9 +6,27 @@ public extension EnvironmentValues {
     @Entry var threadCardTextRasterScale: CGFloat = 1
 }
 
+extension EnvironmentValues {
+    // The Report card and execution reader also mount the excerpt and clock leaves.
+    @Entry package var usesAgentCardInk = false
+}
+
+/// Text colors for Agent and Super cards on the dark Overview glass.
+public enum DarkOverviewCardInk {
+    public static let title = NativePalette.color(0xffffff).swiftUI
+    public static let metadata = NativePalette.color(0xeee8ed).swiftUI
+    static let body = NativePalette.color(0xfaf6f8).swiftUI
+    static let model = NativePalette.color(0xf4eff3).swiftUI
+}
+
+package enum AgentCardInk {
+    static let body = NativePalette.pair(0x33312f, 0xd9d7d4).swiftUI
+    package static let secondary = NativePalette.pair(0x42464b, 0xc9cdd1).swiftUI
+}
+
 extension View {
-    func cardFont(size: CGFloat, weight: CGFloat = 400, monospaced: Bool = false,
-                  lineSpacing: CGFloat = 0) -> some View {
+    package func cardFont(size: CGFloat, weight: CGFloat = 400, monospaced: Bool = false,
+                          lineSpacing: CGFloat = 0) -> some View {
         modifier(CardFont(size: size, spacing: lineSpacing) { scaledSize in
             monospaced ? .system(size: scaledSize, weight: .regular, design: .monospaced)
                 : NativeTypography.inter(size: scaledSize, weight: weight)

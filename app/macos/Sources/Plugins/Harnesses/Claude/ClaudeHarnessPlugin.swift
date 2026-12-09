@@ -1,14 +1,12 @@
 import Foundation
 import ChiefCore
 import ChiefPluginAPI
-import ChiefPluginUI
 import SwiftUI
 
 public struct ClaudeHarnessPlugin: HarnessPlugin {
     public init() {}
     public var descriptor: HarnessPluginDescriptor { .init(id: "claude", displayName: "Claude", installationGuide: URL(string: "https://code.claude.com/docs/en/setup")!) }
     public func logo(size: CGFloat) -> some View { ClaudeLogo(size:size) }
-    public var executionSummaryColor: Color? { NativePalette.pair(0xaf5335, 0xe5a184).swiftUI }
     public var themeColor: Color? { ClaudeLogo.themeColor }
     public var logoSource: String { ClaudeLogo.source }
     public var translations: HarnessTranslationCatalog { ["en-US": Dictionary(uniqueKeysWithValues: claudeEnglish.map { (JSONText($0.key),JSONText($0.value)) })] }

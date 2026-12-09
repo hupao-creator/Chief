@@ -82,21 +82,13 @@ the flag supply classification evidence through their current tags.
 task filters and Report projection. Public records keep the original member
 names and their decorations. [Semantic tag names and decoration](../../services/taglabel/README.md)
 
-`MokuSettings.routingPreset` optionally selects `economy`, `balanced`,
-`performance` or `custom`; explicit Custom is retained even with empty guidance.
-Omission preserves existing manual guidance; without manual text the balanced
-base policy applies.
-`routingGuidance` retains the user's manual text independently while a preset is
-active. Runtime validates preset IDs and captures changes at the next Moku
-execution admission, alongside the existing configuration fields.
-
-`MokuSettings.modelAllowlists` maps an ordinary Harness ID to its permitted
-native model selectors. Each selector has a `model` and an optional `provider`.
-The pair is exact and case-sensitive. Missing Harness keys permit any model,
-and a present empty array permits none.
+`MokuSettings.routingPreset` and `routingGuidance` retain older clients’ settings for compatibility. The coordinator uses the same built-in instructions for every profile.
 
 `MokuSettings.taskRoles` holds ordered, reusable task assignments. A role
 has a stable `id`, a `whenToUse` description for Moku, a `harnessId` and
-explicit native dispatch `options`. A stored `name` acts as a display alias
-when present. The usual display label is the `whenToUse` description. [Settings validation](../runtime/README.md#task-orchestration-settings)
-defines how these fields are saved.
+explicit native dispatch `options`. The optional `name` and `avatar` carry its
+display identity. The label falls back to `whenToUse` when the name is absent.
+An avatar contains 1–16 six-digit RGB hex colors (each prefixed with `#`)
+and 32 rows of 32 ASCII pixels. A period indicates transparency. The
+remaining pixels are lowercase hex indices into the palette, starting at
+zero. Both ink and transparency must be present. [Settings validation](../runtime/README.md#task-orchestration-settings)

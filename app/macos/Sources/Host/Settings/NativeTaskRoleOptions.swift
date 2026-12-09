@@ -39,8 +39,9 @@ struct TaskCatalogModel: Identifiable {
     init?(_ value: JSONValue, harness: String, locale: DesktopLocale) {
         guard let id = TaskDispatchModel(value) else { return nil }
         self.id = id
-        if let name = value["name"]?.stringValue, !name.isEmpty, name != id.model { label = name + " (" + id.label + ")" }
-        else { label = id.label }
+        let modelLabel = harness == "opencode" ? id.model : id.label
+        if let name = value["name"]?.stringValue, !name.isEmpty, name != id.model { label = name + " (" + modelLabel + ")" }
+        else { label = modelLabel }
         thinking = Self.thinkingOptions(in: value, harness: harness, locale: locale)
         tiers = harness == "codex" ? Self.serviceTiers(in: value, locale: locale) : []
         if harness == "agy" { startingOptions = id.json }

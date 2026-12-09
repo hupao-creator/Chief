@@ -9,7 +9,7 @@ enum PerforationReach: Int {
         switch self {
         case .badge: "对照"
         case .near: "A · 徽章旁"
-        case .corner: "B · 正式版"
+        case .corner: "B · 圆角"
         case .edge: "C · 两侧卡边"
         }
     }
@@ -49,11 +49,11 @@ struct PerforationRangeSample: View {
             .padding(.horizontal, 4)
 
             HarnessThreadCard(identity: identity, presentation: Self.presentation,
-                status: .init(kind: .running, label: "运行中"), emoji: emoji,
+                status: .init(kind: .running, label: "运行中"), emoji: emoji, providerStatus: AnyView(PerforationPreviewBadge(emoji: emoji)),
                 harnessLogo: AnyView(plugin.logo(size: 12)))
                 .frame(width: NativeGeometry.overviewCard.width, height: NativeGeometry.overviewCard.height)
-                .background(shell.fill(palette.surface.swiftUI))
-                .overlay(shell.strokeBorder(palette.lineSoft.swiftUI, lineWidth: 1))
+                .overviewAgentCardSurface()
+                .clipShape(shell)
                 .threadCardRunningEdge(reach: CGFloat(reach))
                 .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
         }

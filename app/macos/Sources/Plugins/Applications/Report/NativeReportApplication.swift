@@ -24,7 +24,7 @@ import SwiftUI
     }
     var bookmarkVersion: KeyPath<NativeReportView, JSONText>? { \.contentRevision }
     var overviewCollection: ApplicationOverviewCollectionPolicy? {
-        .init(footprint: .init(columns: 1, rows: 2))
+        .init(footprint: .init(columns: 1, rows: 2), providesCardSurface: true)
     }
     func estimatedReadingSeconds(entry: ApplicationThreadCatalogEntry<NativeReportView>) -> TimeInterval {
         TimeInterval(entry.view.readingSeconds)
@@ -34,6 +34,7 @@ import SwiftUI
                         openThread: @escaping (ApplicationThreadRef) -> Void) -> AnyView {
         AnyView(NativeReportCollection(props: props, initialSelection: initialSelection, active: active,
                                        onSelection: onSelection, openThread: openThread)
+            .overviewCardSurface()
             .environment(\.nativeReportCoverCache, coverCache))
     }
     func projectCard(entry: ApplicationThreadCatalogEntry<NativeReportView>, availableColumns _: Int,

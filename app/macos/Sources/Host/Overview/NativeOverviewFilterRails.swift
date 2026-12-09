@@ -1,3 +1,4 @@
+import ChiefCore
 import ChiefPluginUI
 import SwiftUI
 
@@ -63,7 +64,7 @@ struct NativeOverviewTagRail: View {
                         hasActiveTasks: Bool = false, unreadCount: Int = 0, onHold: (() -> Void)? = nil) -> some View {
         let select = { onSelect(choice) }
         return OverviewRailButton(id: choice.id, identifier: group == .status ? "overview-status-" + choice.id : choice.id,
-            title: title, emoji: emoji, label: label, value: value, clearUnread: strings.clearUnread,
+            title: title, emoji: emoji, isStatusFilter: group == .status, label: label, value: value, clearUnread: strings.clearUnread,
             hasActiveTasks: hasActiveTasks, unreadCount: unreadCount, maximumWidth: maximumWidth,
             selected: choice.id == selectedID, action: select, onHold: onHold)
             .modifier(NativeOverviewButtonRegistration(registry: interactions, group: group, id: choice.id, action: select))
@@ -75,6 +76,7 @@ private struct OverviewRailButton: View {
     let identifier: String
     let title: String
     let emoji: String
+    let isStatusFilter: Bool
     let label: String
     let value: String
     let clearUnread: String
@@ -127,6 +129,9 @@ private struct OverviewRailButton: View {
             .allowsHitTesting(false)
         }
         .frame(width: expanded || reserveExpandedWidth ? width : diameter, alignment: .leading)
+        .task(id: emoji) {
+            DevDiagnostics.emojiUsage(surface: isStatusFilter ? "filter_left" : "tag_left", branch: "displayed", emoji: emoji, active: hasActiveTasks)
+        }
         .transaction { $0.animation = nil }
         .onChange(of: expanded, initial: true) { _, open in
             if open { reserveExpandedWidth = true }

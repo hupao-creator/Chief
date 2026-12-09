@@ -135,8 +135,7 @@ private extension RuntimeClient {
             if let previous {
                 changes.append(zip(previous, pixels).filter { abs(Int($0) - Int($1)) > 6 }.count)
             }
-            // A neutral sweep also changes luminance. Read the Codex blue from the
-            // same on-screen caption, excluding neutral ink and antialiased edges.
+            // Motion alone cannot distinguish the reader's ink from the Codex accent.
             guard let space = CGColorSpace(name: CGColorSpace.sRGB),
                   let rgba = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8,
                     bytesPerRow: crop.width * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
@@ -240,8 +239,8 @@ private struct ReaderSurface: View {
             guard changes.contains(where: { $0 > 0 }) == (stage == "work") else {
                 throw Mismatch("\(stage): unexpected summary motion on \(reader.thread.id.string): \(changes)")
             }
-            guard bluePixels.contains(where: { $0 > 2 }) == (stage == "work") else {
-                throw Mismatch("\(stage): unexpected Codex summary color samples \(bluePixels)")
+            guard bluePixels.allSatisfy({ $0 <= 2 }) else {
+                throw Mismatch("\(stage): Codex blue in the execution summary: \(bluePixels)")
             }
             accentPixels = bluePixels
             sweep[reader.thread.id.string] = changes

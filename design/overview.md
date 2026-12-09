@@ -45,9 +45,17 @@ Source: [layout](../app/macos/Sources/Host/Overview/NativeOverviewLayout.swift),
 
 ## Cover dimensions and ownership
 
-The passive cover's logical viewport is 360×308 CSS pixels. Native height is
-width × 308/360: 273.8pt at 320pt width, followed by a 4pt gap and 130.2pt metadata
-region. One outer 1×2 card owns open/archive actions. Individual cards, carousel
+The passive cover's logical viewport is 360×322 CSS pixels. Its artwork sits
+6pt inside the top and sides of the card's single glass surface. A 320×408pt
+card shows the cover at 308×275.5pt with four continuous 16pt corners.
+The metadata starts 4pt below the 308:360 layout slot and retains
+its 134.5pt height. The artwork extends 12pt into the space above the title,
+so the title and badge keep their positions. In Light appearance the title uses
+the Agent card's raster-scaled 15pt Inter at weight 620, the 11pt update time
+uses opaque secondary ink (#42464B), and the introduction uses opaque body ink
+(#33312F). Dark appearance uses 15pt Inter at weight 620, a white title
+(#FFFFFF), near-white update time (#EEE8ED) and near-white introduction
+(#FAF6F8). One outer 1×2 card owns open/archive actions. Individual cards, carousel
 pages and member grid cards show up to three lines of the authored introduction.
 The metadata keeps 18pt top and side insets and gives the remaining height to
 the excerpt. Longer introductions truncate at the end of the third line.
@@ -80,8 +88,8 @@ Open/archive recheck the actual selection and motion owner,
 including actions from an already-open native menu. Hover mounts the bottom
 capsule over the fixed cover viewport without shifting the cover, metadata or
 upper-right count. Both capsules use Liquid Glass. The cover, spacing and
-metadata sit over the same opaque Overview surface used by standalone Report
-cards. Carousel metadata uses the shared Report layout and flat emoji badge.
+metadata sit over one stationary, untinted Regular glass backdrop shared in style with
+standalone cards and members in the collection panel. Carousel metadata uses the shared Report layout and emoji-tinted Clear glass badge.
 Retained focus and menu tracking do not extend hover
 visibility. The hovered controls retain native keyboard/accessibility operation; on exit
 the entire bottom control surface unmounts, including hit/AX children. Menu

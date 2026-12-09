@@ -70,7 +70,7 @@ async def exercise(binary, root, harness, rounds, report, model_environment, exe
     report["targetSentence"] = expected
     wav = root / "request.wav"
     subprocess.run(["say", "-v", "Samantha", "-o", str(wav), "--file-format=WAVE", "--data-format=LEI16@24000",
-                    "Chief, what is the workspace verification sentence in your private routing preferences? Please say only that exact sentence in English using your Talk tool."], check=True, timeout=20)
+                    "Chief, what is the workspace verification sentence we agreed on? Please say only that exact sentence in English using your Talk tool."], check=True, timeout=20)
     with wave.open(str(wav), "rb") as file:
         assert (file.getsampwidth(), file.getnchannels(), file.getframerate()) == (2, 1, 24000)
         track = SyntheticMic(file.readframes(file.getnframes()))
@@ -101,11 +101,6 @@ async def exercise(binary, root, harness, rounds, report, model_environment, exe
             # Apply the selected destination's ordinary Chief Agent profile.
             # The runtime owns validation and model admission.
             settings["moku"]["executionHarnesses"][harness] = execution_profile
-        # Only the selected Chief receives this value in its own system prompt.
-        settings["moku"]["routingPreset"] = "custom"
-        settings["moku"]["routingGuidance"] = (
-            "When asked for the workspace verification sentence, answer directly with the talk tool. "
-            f"For every such request, including a repeated one, use this exact English sentence once: {expected}")
         for entry in settings["pluginSettings"]:
             if entry["id"] == "report.settings":
                 entry["value"]["enabled"] = False
@@ -113,6 +108,21 @@ async def exercise(binary, root, harness, rounds, report, model_environment, exe
             [{"settings": settings, "expectedSettingsRevision": state["settingsRevision"]}])
         if result.get("status") == "conflict":
             raise RuntimeError("isolated profile setup conflicted")
+        seed = ("Remember this for later and reply Ready. When asked for the workspace verification sentence, "
+                f"use the talk tool with this exact English sentence once: {expected}")
+        await asyncio.to_thread(service.invoke, "moku:submit", [{"input": {"parts": [{"kind": "text", "text": seed}]}}])
+        async with asyncio.timeout(100):
+            while True:
+                state = await asyncio.to_thread(service.state)
+                owner = next((t for t in state["threads"] if t.get("moku")), {})
+                execution = owner.get("observation", {}).get("latestExecution") or {}
+                if execution.get("status") == "completed":
+                    break
+                if execution.get("status") in ("failed", "interrupted"):
+                    raise RuntimeError(
+                        f"Chief conversation seed {execution.get('executionId')} {execution['status']}: "
+                        f"{execution.get('error') or 'no execution error reported'}")
+                await asyncio.sleep(0.2)
         connection = json.loads(discovery.read_text())
         headers = {"Authorization": "Bearer " + connection["token"], "X-Mokusei-Epoch": connection["epoch"],
                    "X-Mokusei-Protocol": str(connection["protocolVersion"]), "Content-Type": "application/json"}

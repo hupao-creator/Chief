@@ -1,5 +1,4 @@
 import ChiefCore
-import ChiefPluginAPI
 import SwiftUI
 
 /// Explicit native membership, including a start hidden by visibility filters.
@@ -87,7 +86,6 @@ public struct ThreadExecutionProcess: View {
     public let reasoningUsage: ThreadReasoningUsage?
     public let running: Bool
     @Environment(\.locale) private var locale
-    @Environment(\.threadExecutionSweepColor) private var sweepColor
     @Environment(\.threadExecutionLoader) private var loader
     @Environment(\.threadAgentDetail) private var agentDetail
 
@@ -116,7 +114,7 @@ public struct ThreadExecutionProcess: View {
                 .frame(width: 20)
                 .accessibilityHidden(true)
             summaryText
-                .modifier(ThreadLoadingTextStyle(loading: running && agentDetail, highlight: sweepColor))
+                .modifier(ThreadLoadingTextStyle(loading: running && agentDetail))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
@@ -195,7 +193,6 @@ struct ThreadExecutionStatusLabel: View {
 /// Share the summary's text treatment and motion gates with pending connection labels.
 struct ThreadLoadingTextStyle: ViewModifier {
     let loading: Bool
-    var highlight: Color? = nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeReadingEntranceReady) private var entranceReady
 
@@ -208,7 +205,7 @@ struct ThreadLoadingTextStyle: ViewModifier {
             .foregroundStyle(NativePalette.thread.muted.swiftUI.opacity(motionEnabled ? 0.55 : 1))
             .overlay {
                 if motionEnabled {
-                    ThreadExecutionLoadingSweep(ink: highlight ?? NativePalette.thread.inkStrong.swiftUI)
+                    ThreadExecutionLoadingSweep()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                         .mask { content.foregroundStyle(.white) }

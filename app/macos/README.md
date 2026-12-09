@@ -137,8 +137,8 @@ The explicit `--benchmark-scenario overview` launch requires an isolated
 `--data-dir` and automation socket, completes onboarding before workspace creation
 and disables scene restoration. `--benchmark-agent-emoji-badge flat|liquid-glass`
 is accepted only in that scenario. It selects the 44pt Agent emoji backdrop.
-Workspace and Demo use regular Liquid Glass for the Agent card and emoji by
-default. The benchmark uses the same card surface for both badge modes. Its public
+Workspace and Demo use untinted Regular Liquid Glass for Agent and
+Super Thread cards. The Agent emoji uses a separate Clear glass backdrop. The benchmark uses the same card surface for both badge modes. Its public
 `benchmark-scenario.json` receipt records PID, material and accessibility settings.
 The [external comparison runner](../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
 uses only the built artifact and that protocol, without linking product modules.
@@ -378,8 +378,9 @@ refreshed card over the final 14%. See the shared PluginUI and WindowNavigation
 documentation for lifecycle boundaries and the current presentation contracts.
 
 Super Thread cards with an authored cover occupy the shared 1×2 Overview footprint
-(320×408pt). A passive 360×308 CSS-pixel logical HTML/CSS cover and the original metadata share one
-outer card, separated by 4pt; the introduction is limited to three lines. The Report
+(320×408pt). A passive 360×322 CSS-pixel logical HTML/CSS cover and the original metadata share one
+glass surface. The cover sits 6pt inside its top and sides and extends into
+the space above the title. The introduction is limited to three lines. The Report
 plugin fetches `report.cover` by the independent catalog cover revision instead
 of carrying HTML in the catalog. Its nonpersistent, input-transparent WebKit document
 blocks author script execution, navigation and external resources. Closing/unmounting

@@ -160,7 +160,7 @@ The runtime also pins the expected execution and enforces follow-up-only
 delivery at native admission.
 
 Both creation/follow-up prompt schemas carry target-routing guidance. Explicit
-user choices take precedence over general routing preferences within the allowed
+user choices take precedence over the built-in routing guidance within the available
 models. A new task can use a saved `roleId` or native options under the single
 Harness key in `create_thread.target`. Moku addresses the receiving Agent
 with the actual work and omits only dispatch requirements already fulfilled by
@@ -268,10 +268,7 @@ block or prose target roster. Tool schemas and context remain separate instructi
 
 The provider also receives configuration, context and tool definitions.
 
-- In omitted/custom mode, saved `Moku.RoutingGuidance` is appended verbatim as
-  user configuration after the built-in prompt and has no sentence cap within its existing settings
-  limits; it neither replaces the base nor overrides explicit
-  user routing choices.
+- Each admission injects the built-in system prompt as its sole instruction.
 - Existing tool descriptions and schemas retain their full contracts: explicit
   native argument shapes, routing, worktree naming, Talk
   limits, execution links and bounded Thread queries.
@@ -473,28 +470,17 @@ ordinary user submits. Lifecycle delivery and model discovery are unchanged.
 
 ## Model routing preferences
 
-`routingPreset` selects economy, balanced or performance guidance. Omitted/custom
-uses the existing `routingGuidance` unchanged. Explicit custom is persisted even
-when empty; without a preset or manual text the balanced base policy applies.
-Presets never overwrite the user's
-retained manual text or Moku's own execution model. Economy prioritizes
-cost-effective models; balanced adds no routing guidance. Performance prioritizes frontier capabilities even
-for routine tasks. These are general priorities, with
-no fixed model mapping, candidate groups or preset-specific admission restrictions.
-Published configurations describe model choices. Native execution reports the dispatch outcome.
+The coordinator supplies the built-in balanced system prompt for every profile.
+Older settings can retain `routingPreset` and `routingGuidance`; neither contributes an instruction or invalidates the prepared session.
 
-The user can restrict ordinary task dispatch to exact native model IDs per
-Harness. Multi-provider Harnesses also match the native provider ID. A missing
-Harness key preserves unrestricted dispatch, including unpublished IDs. An
-explicit empty list permits no model for that Harness. Chief's dispatch context
-only includes published rows that satisfy the current configuration's list and
-identifies allowed choices even when discovery is offline. The creation tool
-checks its requested model against the latest saved policy during resolution;
-Runtime separately checks the resolved model before it publishes the new Thread.
+Chief receives the published model options for each enabled task target,
+including provider IDs on multi-provider Harnesses. Missing publications
+carry no availability guarantee. The target adapter validates explicit
+dispatch options in the destination workspace.
 
 Saved task roles have a stable ID, a purpose, a fixed Harness and native
 creation options. The dispatch context gives Chief the purpose and display
-label for each role and marks roles with a disabled target or excluded model
+label for each role and marks roles with a disabled or unselected target
 as ineligible. Chief selects a role using `create_thread.roleId`, resolves
 the current settings and supplies the role's options to the adapter. The
 receiving Thread starts with the original task prompt. The routing purpose
@@ -502,10 +488,7 @@ stays with the coordinator.
 A role change during creation requires a new dispatch. Previously created
 Threads keep their own configuration and task history.
 
-[routing_preferences.go](routing_preferences.go) generates the guidance solely from
-settings. The coordinator appends nonempty guidance after the base prompt with the
-`Model routing guidance:` prefix. Explicit user Harness/model/thinking choices
-still take precedence through the creation/follow-up tool contracts.
+Explicit user Harness/model/thinking choices take precedence through the creation and follow-up tool contracts.
 
 ## E2E preparation
 
