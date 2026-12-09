@@ -1,0 +1,19 @@
+Chief Agent Thread badge artwork
+
+Animated Noto Emoji by Google is licensed under Creative Commons Attribution
+4.0 International (CC BY 4.0). Chief resamples the official transparent 512px
+GIF frames to 64px animated WebP, retaining their timing and alpha coverage.
+Official gallery: https://googlefonts.github.io/noto-emoji-files/?view=docs
+Source files: https://fonts.gstatic.com/s/e/notoemoji/latest/{codepoints}/512.gif
+License: https://creativecommons.org/licenses/by/4.0/ (CC-BY-4.0.txt)
+
+Resting artwork comes from Google Noto Color Emoji 2D v2.057 (Copyright 2022
+Google Inc.). Chief extracts the complete sequence's indexed bitmap, removing
+transparent font padding. The Noto font is licensed under the SIL Open Font
+License 1.1 (OFL.txt). Noto image resources are covered by Apache 2.0
+(Apache-2.0.txt), with the upstream flag exceptions in Flag-notices.txt.
+https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e
+
+Sequence membership and subgroup names are derived from Unicode Emoji 17.0.
+https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt
+The Unicode License V3 is included in Contents/Resources/licenses/ThirdPartyNotices.txt.

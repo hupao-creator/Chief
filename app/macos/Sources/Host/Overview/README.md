@@ -60,17 +60,16 @@ behind its turning pages. Reduce Transparency uses an opaque card fill. Carousel
 The 44pt emoji badge on Agent cards and Super Thread metadata has its own
 round clear glass backdrop without a
 separate stroke or edge mask, retaining the native glass highlight. Its
-ordinary state uses the displayed emoji's sampled color at the left tag's 0.56
+ordinary state samples the corresponding system emoji color at the left tag's 0.56
 glass tint opacity, or 0.82 with Increase Contrast.
 Reduce Transparency replaces glass with the left tag's opaque light/dark face
 and blends 12% of the sampled color into it. Missing emoji and the archive
 glyph remain neutral. Individual reports (with or without covers), carousel pages
 and grid members all use the report emoji for this tint. A completed Agent task uses pale green
-instead and displays a green check. A running task shows a diagonal sweep of
-harness-colored perforations behind its stationary
-emoji. Perforations outside the moving crest, including the pause between
-sweeps, are transparent; there is no unlit dot layer. The same crest catches
-the neighboring card rim within 88pt of the corner. Accessible labels follow
+instead and displays a green check. A running task plays its bundled Noto emoji in the badge. Without an
+official loop, its Unicode subgroup selects a small movement of the resting image.
+Stopping and Reduce Motion show the resting image. The glass and card edge
+stay steady. Accessible labels follow
 the projected execution status. Reduce
 Transparency gives the card and badge opaque palette fills. The isolated
 [badge comparison](../../../../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
@@ -165,9 +164,7 @@ remounting.
 The body counter is an observation-boundary diagnostic, not a CPU/FPS
 measurement.
 
-The production card closure enables native derived scans. The scan, running
-badge and edge reflection use Core Animation and receive viewport visibility
-from the canvas. The badge only mounts for a running status. The Release probe checks
+The production card closure enables native derived scans. The scan and Agent emoji receive viewport visibility from the canvas. The badge uses Core Animation for a visible running task and a static Noto image for a stopped task. The Release probe checks
 the mounted decorations on the production workspace path.
 See the [native decoration contract](../../Shared/PluginUI/README.md#native-overview-decorations).
 

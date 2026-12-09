@@ -470,20 +470,14 @@ while the pointer is over the card. Focus **Archive conversation** with the
 keyboard and check that the close glyph reappears. Press Return and confirm
 the card disappears while Overview stays open. [Overview materials and archive action](../../app/macos/Sources/Host/Overview/README.md)
 
-The [native badge replay](../../demos/running-emoji-badge/README.md) mounts the default
-44pt badge in four production card views. Its window recording exercises running,
-idle and completed fixtures and the adaptive harness colors. Its sweep capture
-compares original-size frames before, during and after the crest for unlit dots
-and mask residue. The [Overview probe](../verification/overview-ci-performance/README.md)
-checks the active decorations in the mounted workspace against a fixture Runtime.
-
-The [mounted filter replay](../../demos/moku-panel-transition/remaining/README.md)
-checks [folder and tag activity](../../app/macos/Sources/Host/Overview/README.md#tag-activity)
-while **Reading** is selected. The fixture includes a running task under **Work** in the same folder. The `tag-activity` and `tag-activity-reduced` cases
-first sample the 44pt badge and adjacent upper lip of the running card in **Work**,
-then verify that switching to **Reading** removes its edge. They inspect the filter
-dot pattern, its animation under each motion setting, and its
-removal when the task completes. The replay captures the production window.
+Run the [mounted Overview replay](../../demos/moku-panel-transition/remaining/README.md)
+with `tag-activity tag-activity-reduced`. It denies IP connections and checks
+the denial from the replay process. In **Work**, it samples an official loop,
+a static Noto compass with subgroup motion, a joined two-tone handshake and
+the interrupted state on the same Agent card. The glyph must move when
+admitted and stay still after interruption or with Reduce Motion. The badge
+rim and card lip stay still in every sample. Switching to **Reading** removes
+the playing card. Folder and tag activity continue to use their own dot sweep.
 
 ## Harness Thread Markdown
 

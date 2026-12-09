@@ -293,7 +293,7 @@ publisher. Archives are created from the verified private staging tree.
 
 ## Validation
 
-Packaging verifies signatures and resources.
+Packaging verifies signatures, the embedded Noto index, both image packs and their license files. The [badge asset audit](../../../scripts/noto-badges/README.md) decodes the indexed resources from a mounted DMG.
 `smoke` additionally verifies both macOS bundle names, channel identity and
 profile metadata, portable binary linkage
 and absence of old Node artifacts. The command does not launch the application or runtime or provide lifecycle

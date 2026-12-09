@@ -821,7 +821,6 @@ private struct OverviewSwiftUICard<Content: View>: View, Equatable {
         let coordinateSpace = coordinateSpace, viewport = viewport
         content(item)
             .clipShape(.rect(cornerRadius: NativeGeometry.overviewCardRadius))
-            .threadCardRunningEdge()
             .environment(\.threadCardAnimationVisibility, animationVisibility)
             .onGeometryChange(for: Bool.self) { proxy in
                 proxy.frame(in: .named(coordinateSpace)).intersects(CGRect(origin: .zero, size: viewport))

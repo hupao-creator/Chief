@@ -29,7 +29,7 @@ output = repo / ".build/running-emoji-badge"
 output.mkdir(exist_ok=True, parents=True)
 replay = NativeReplay(repo, "ThreadBadgeDemo", "com.chief.demo.running-emoji-badge")
 try:
-    replay.compile([source / name for name in ("DemoAgentCard.swift", "Badge.swift", "BadgeFinish.swift", "Comparison.swift", "CardSizes.swift", "PerforationRange.swift", "Recording.swift", "main.swift")],
+    replay.compile([source / name for name in ("DemoAgentCard.swift", "Badge.swift", "BadgeFinish.swift", "Comparison.swift", "CardSizes.swift", "PerforationRange.swift", "PerforationEdge.swift", "Recording.swift", "main.swift")],
                    extra_args=["-Xlinker", "-dead_strip"])
     application = output / replay.application.name
     subprocess.run(["ditto", str(replay.application), str(application)], check=True)

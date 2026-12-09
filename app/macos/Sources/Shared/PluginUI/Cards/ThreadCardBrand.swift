@@ -16,14 +16,16 @@ public struct ThreadCardProviderStatus: View {
     public let terminal: ThreadCardTerminalStatus?
     public let running: Bool
     public let emojiUsesLiquidGlass: Bool
+    private let usesNotoEmoji: Bool
     private let showsArchive: Bool
     @Environment(\.locale) private var locale
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
     public init(label: String, emoji: String? = nil,
                 terminal: ThreadCardTerminalStatus? = nil,
-                emojiUsesLiquidGlass: Bool = false, running: Bool = false, showsArchive: Bool = false) {
+                emojiUsesLiquidGlass: Bool = false, running: Bool = false, usesNotoEmoji: Bool = false, showsArchive: Bool = false) {
         self.label = label; self.emoji = emoji; self.terminal = terminal
+        self.usesNotoEmoji = usesNotoEmoji
         self.running = running
         self.emojiUsesLiquidGlass = emojiUsesLiquidGlass
         self.showsArchive = showsArchive
@@ -36,21 +38,20 @@ public struct ThreadCardProviderStatus: View {
                 } else if let number {
                     Text(verbatim: number).font(.system(size: 21).monospacedDigit())
                         .foregroundStyle(NativePalette.overview.inkStrong.swiftUI)
-                } else if let emoji, !emoji.isEmpty { Text(emoji).font(.system(size: 21)).threadIdentityElement("emoji", detail: false, text: emoji) }
+                } else if let emoji, !emoji.isEmpty {
+                    Group {
+                        if usesNotoEmoji, let entry = NotoBadgeCatalog.entries[emoji] {
+                            NotoThreadBadge(entry: entry, running: running)
+                                .frame(width: Self.diameter, height: Self.diameter)
+                                .frame(width: 22, height: 22)
+                        } else { Text(emoji).font(.system(size: 21)) }
+                    }.threadIdentityElement("emoji", detail: false, text: emoji)
+                }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)
             if let terminal, !showsArchive { TerminalBadge(terminal: terminal, tone: tone).id(terminal) }
         }
         .frame(width: Self.diameter, height: Self.diameter).foregroundStyle(tone)
-        .background {
-            if running {
-                RunningThreadBadge(transparentFace: emojiUsesLiquidGlass)
-                    .anchorPreference(key: RunningBadgeAnchorKey.self, value: .center) {
-                        RunningBadgeAnchor(center: $0, tint: providerColor)
-                    }
-                    .accessibilityHidden(true).allowsHitTesting(false)
-            }
-        }
         .modifier(ThreadCardBadgeMaterial(hasEmoji: emoji?.isEmpty == false, emoji: showsArchive ? nil : emoji,
             completed: terminal == .completed,
             emojiUsesLiquidGlass: emojiUsesLiquidGlass))

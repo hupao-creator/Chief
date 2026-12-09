@@ -58,6 +58,16 @@ func validatePackagedResources(app string) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
+	for _, name := range []string{"index.json", "stills.pack", "animations.pack", "NOTICE.txt", "Apache-2.0.txt", "OFL.txt", "CC-BY-4.0.txt", "Flag-notices.txt"} {
+		path := filepath.Join(bundle, "NotoBadges", name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("invalid packaged Noto badge resource %s", path)
+		}
+	}
 	for _, name := range []string{"TossPan.png", "TossCodex.png", "TossClaude.png", "TossPi.png", "TossFlick.png", "Antigravity.png"} {
 		if _, err = requiredResource(bundle, name, ""); err != nil {
 			return err

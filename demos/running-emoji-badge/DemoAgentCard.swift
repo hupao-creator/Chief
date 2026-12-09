@@ -2,7 +2,7 @@ import ChiefHarnessCodex
 import ChiefPluginUI
 import SwiftUI
 
-/// Mount the Harness renderer with the same surface, clip and running reflection as Overview.
+/// Mount the Harness renderer with the same surface and clip as Overview.
 struct DemoAgentCard: View {
     let identity: ThreadCardIdentityView
     let presentation: ThreadCardPresentation
@@ -18,7 +18,6 @@ struct DemoAgentCard: View {
                           harnessLogo: AnyView(plugin.logo(size: 12)))
             .overviewAgentCardSurface(glass: glass, tint: tint, cornerRadius: cornerRadius)
             .clipShape(.rect(cornerRadius: cornerRadius))
-            .threadCardRunningEdge(cornerRadius: cornerRadius)
             .environment(\.threadCardProviderColor, plugin.themeColor ?? NativePalette.overview.provider.swiftUI)
     }
 }

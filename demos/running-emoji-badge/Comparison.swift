@@ -57,7 +57,7 @@ struct Comparison: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(state.group == .sizes ? "B · 卡片尺寸" : state.group == .range ? "边缘反光" : "运行态徽章").font(.system(size: 23, weight: .semibold))
-                    Text(state.group == .sizes ? "88 pt 边光  ·  44 pt 徽章" : state.group == .range ? "44 pt 徽章  ·  2 pt 微孔" : "Agent Thread  ·  320 × 196 pt  /  徽章 44 pt").font(.system(size: 12))
+                    Text(state.group == .sizes ? "44 pt 卡片徽章" : state.group == .range ? "44 pt 徽章  ·  2 pt 微孔" : "Agent Thread  ·  320 × 196 pt  /  徽章 44 pt").font(.system(size: 12))
                         .foregroundStyle(state.group == .range ? palette.ink.swiftUI.opacity(0.75) : palette.muted.swiftUI)
                 }
                 Spacer()
@@ -174,13 +174,14 @@ struct Comparison: View {
             .padding(.leading, 4)
             HarnessThreadCard(identity: identity, presentation: presentation,
                 status: status, emoji: state.group == .colors ? "🔥" : "🧭",
-                providerStatus: style != .matrix && status.kind == .running ? AnyView(CandidateBadge(style: style, brand: brand)) : nil,
+                providerStatus: status.kind == .running ? (style == .matrix
+                    ? AnyView(PerforationPreviewBadge(emoji: state.group == .colors ? "🔥" : "🧭"))
+                    : AnyView(CandidateBadge(style: style, brand: brand))) : nil,
                 harnessLogo: AnyView(plugin.logo(size: 12)))
                 .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
                 .frame(width: size.width, height: size.height)
                 .overviewAgentCardSurface()
                 .clipShape(shell)
-                .threadCardRunningEdge()
         }
     }
 }

@@ -29,8 +29,7 @@ benchmark measures time from secondary click to the visible response and readabl
 Application-owned animations use their authored curves and completion gates.
 Visibility, focus, occlusion, offscreen state, explicit pause, drag/resize and
 performance gates govern when motion runs. Reduce Transparency and Increase
-Contrast govern appearance. Chief does not respond to the system Reduce Motion
-setting; authored animations always run. Keyboard navigation and accessibility
+Contrast govern appearance. The Agent card foreground uses the static Noto image under Reduce Motion. Keyboard navigation and accessibility
 semantics follow the active controls.
 
 The [PluginUI guide](../app/macos/Sources/Shared/PluginUI/README.md#motion-and-materials)
@@ -39,16 +38,14 @@ Core Animation after admission; native main-thread layout can still delay
 preparation, mounting and callback delivery. A scheduled tick, display-link
 callback or GPU submission is not evidence of physical presentation or FPS.
 
-Running Agent Thread cards carry a single upper-left to lower-right sweep across
-the emoji badge and the adjacent card edge. The edge light fades within 88pt
-of the upper-right corner, or above the badge on a wide identity-plus-extension
-layout. Core Animation moves the harness accent across the fixed rim and
-perforations. Visibility and detachment retire the animations.
-The foreground emoji and the card body keep their positions. Active Overview
-folders and tags use the same sweep in the Overview accent behind their icon
-or emoji. [Tag activity](../app/macos/Sources/Host/Overview/README.md#tag-activity).
+Running Agent Thread cards animate the Noto artwork inside the 44pt glass
+badge. Their edge and title stay steady. Visible cards with official animations
+retain the source timing. Other running emoji move according to their Unicode
+subgroup. Pausing decorations, stopping the task and Reduce Motion present the
+resting image. Active folders and tags sweep the Overview accent behind their
+icon or emoji. [Tag activity](../app/macos/Sources/Host/Overview/README.md#tag-activity)
 
-Source: [running badge](../app/macos/Sources/Shared/PluginUI/Cards/RunningThreadBadge.swift),
+Source: [Agent badge](../app/macos/Sources/Shared/PluginUI/Cards/NotoThreadBadge.swift),
 [panel transition](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReadingPanelTransition.swift),
 [reading return](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReadingPanelReturn.swift).
 

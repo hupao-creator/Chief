@@ -156,10 +156,15 @@ class NativeReplay:
             raise SystemExit("Native replay launcher terminated; cleaning up its owned app")
         signal.signal(signal.SIGTERM, terminate)
 
-    def run(self, arguments, timeout=180, launch_services=True, env=None, launch_environment=None):
+    def run(self, arguments, timeout=180, launch_services=True, env=None, launch_environment=None, offline=False):
         for name in ("timeout-sample.txt", "timeout-sample.log"):
             (self.root / name).unlink(missing_ok=True)
         self.manifest["arguments"] = list(map(str, arguments))
+        if offline:
+            launch_services = False
+            self.manifest["networkPolicy"] = "deny IP inbound and outbound"
+        else:
+            self.manifest.pop("networkPolicy", None)
         (self.root / "launch.json").write_text(json.dumps(self.manifest, indent=2))
         # LaunchServices grants foreground activation, but does not inherit the
         # launcher's environment. Forward only the explicitly named replay
@@ -169,6 +174,9 @@ class NativeReplay:
         command = (["/usr/bin/open", "-W", "-n", "--stdout", str(self.root / "stdout.log"),
                     "--stderr", str(self.root / "stderr.log"), *overrides, str(self.application), "--args"]
                    if launch_services else [str(self.executable)])
+        if offline:
+            policy = "(version 1)(allow default)(deny network-outbound (remote ip))(deny network-inbound (local ip))"
+            command = ["/usr/bin/sandbox-exec", "-p", policy, *command]
         output = (self.root / "stdout.log").open("w") if not launch_services else None
         try:
             self.process = subprocess.Popen([*command, *map(str, arguments)], cwd=self.workspace, env=env,

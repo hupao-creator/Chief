@@ -1,4 +1,5 @@
 import AppKit
+@testable import ChiefPluginUI
 import QuartzCore
 import SwiftUI
 
@@ -14,7 +15,7 @@ struct RunningBadgeAnchorKey: PreferenceKey {
     }
 }
 
-public extension View {
+extension View {
     /// Mount on the finished card shell so the bloom can straddle its border.
     func threadCardRunningEdge(reach: CGFloat = 88, cornerRadius: CGFloat = NativeGeometry.overviewCardRadius) -> some View {
         overlayPreferenceValue(RunningBadgeAnchorKey.self) { badge in
@@ -209,4 +210,20 @@ private final class RunningEdgeSurface: RunningSweepSurface {
     }
 
     override func layout() { super.layout(); synchronize() }
+}
+
+// The range comparison explicitly supplies its experimental foreground and edge.
+struct PerforationPreviewBadge: View {
+    let emoji: String
+    @Environment(\.threadCardProviderColor) private var tint
+
+    var body: some View {
+        RunningThreadBadge(transparentFace: true)
+            .overlay { Text(emoji).font(.system(size: 21)) }
+            .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
+            .glassEffect(.clear, in: Circle())
+            .anchorPreference(key: RunningBadgeAnchorKey.self, value: .center) {
+                RunningBadgeAnchor(center: $0, tint: tint)
+            }
+    }
 }

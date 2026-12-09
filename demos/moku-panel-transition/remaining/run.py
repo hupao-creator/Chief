@@ -129,7 +129,8 @@ def main():
             for case in args.cases:
                 started = int(time.time())
                 try:
-                    status = replay.run(["--" + case], launch_services=False, timeout=130)
+                    status = replay.run(["--" + case], launch_services=False, timeout=130,
+                                        offline=case in {"tag-activity", "tag-activity-reduced"})
                 finally:
                     replay.export(args.output / case)
                 if (replay.workspace / "evidence").is_dir():

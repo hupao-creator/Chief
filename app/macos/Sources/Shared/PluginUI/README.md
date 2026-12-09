@@ -874,9 +874,7 @@ is unavailable. The Overview Agent card surface supplies
 `agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
 badge draws the emoji over a separate clear glass circle with the same
 emoji-derived tint strength as a selected left tag. Its native glass edge
-highlight remains visible without a separate stroke or edge mask. A running
-status layers the [perforation sweep](Cards/RunningThreadBadge.swift) over this circle.
-Only dots crossed by the moving crest are visible; the unlit dot layer is absent.
+highlight remains visible without a separate stroke or edge mask. Agent Threads draw their bundled [Noto foreground](Cards/NotoThreadBadge.swift) inside this circle.
 Completion adds an adaptive green glass tint and a green check mark. Status
 precedence comes from the execution and background-work projection. Reduce
 Transparency uses opaque fills for both the outer card and the emoji circle,
@@ -1168,20 +1166,25 @@ Window visibility, detachment, cancellation and explicit pause are separate life
 
 ### Native Overview decorations
 
-The running Agent badge uses a 9 × 9 grid with 2pt perforations on a 5.25pt
-pitch. Four axial holes touch the 44pt circular rim. Core Animation varies the
-opacity of the harness accent over neutral holes grouped by diagonal. The sweep
-travels for 2.25s in a 2.8s cycle. The [edge reflection](Cards/RunningThreadEdge.swift)
-continues the same crest across the upper-right rim and the 3–12pt inset lip.
-The card shell resolves the mounted badge center to align both grids. The
-reflection fades over an 88pt radius. A badge separated from the outer corner
-by extension cells lights the top edge above it. The emoji and unread mark stay still. The view removes its animations when the workspace pauses decorations,
-the card leaves the viewport, the window hides or is occluded, or the view
-detaches. Visible badges and edges share a phase
-and require no per-frame SwiftUI updates. See the [mounted badge comparison](../../../../../demos/running-emoji-badge/README.md).
+The 44pt Agent Thread badge displays a 22pt resting Noto image. The running
+foreground plays the official loop at its per-sequence calibrated size. A
+sequence without a Google animation moves the static image on a 2.1s cycle,
+including 0.76s at rest. Map and time emoji turn, plants and flags sway from
+their base, writing emoji trace a small diagonal and the other subgroups lift.
+The glass, rim, title and status overlays retain their own geometry.
 
-Overview reuses the perforation renderer behind active folder icons and
-semantic-tag emoji. The chips use a transparent face and the Overview accent.
+The [catalog and decoder](Cards/NotoBadgeCatalog.swift) look up the whole
+Unicode sequence. The embedded index addresses individual PNG and WebP slices
+in two memory-mapped packs. Stills have a 4 MiB reuse cache. A serial actor
+decodes admitted loops off the main actor and uses a 16 MiB reuse budget for decoded
+frames. Visible playing layers also retain their own loop. Core Animation
+presents the original frame delays without a per-frame SwiftUI update.
+Stopping, Reduce Motion, a workspace pause, leaving the viewport, hiding or
+occluding the window, and detachment cancel playback and leave the still.
+[Resource inventory, sources and calibration](../../../../../scripts/noto-badges/README.md)
+
+Overview renders its perforations behind active folder icons and semantic-tag
+emoji. The chips use a transparent face and the Overview accent.
 Only the dots animate. The chip owns its glyph, glass selection tint and red unread count.
 [Tag activity](../../Host/Overview/README.md#tag-activity).
 

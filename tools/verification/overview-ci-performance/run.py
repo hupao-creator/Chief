@@ -1182,7 +1182,9 @@ def main():
             flags = list(SWIFT_FLAGS)
             if (checkout / "app/macos/Sources/Host/Shell/DesktopLocale.swift").is_file():
                 flags.extend(["-D", "CHIEF_SYSTEM_PRESENTATION"])
-            if (checkout / "app/macos/Sources/Shared/PluginUI/Cards/RunningThreadBadge.swift").is_file():
+            if (checkout / "app/macos/Sources/Shared/PluginUI/Cards/NotoThreadBadge.swift").is_file():
+                flags.extend(["-D", "CHIEF_NOTO_BADGE"])
+            elif (checkout / "app/macos/Sources/Shared/PluginUI/Cards/RunningThreadBadge.swift").is_file():
                 flags.extend(["-D", "CHIEF_RUNNING_BADGE"])
             probe_build = {"sources": list(map(str, sources)), "swiftFlags": flags,
                            "configuration": "release", "startedAt": utc(), "succeeded": False}
