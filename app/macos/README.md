@@ -148,10 +148,13 @@ tools/activities, approvals/questions, review, context compaction, background wo
 execution status, author and usage. Errors are exempt from the content allowlist:
 explicit error records, error-level notices, failed assistant messages and
 execution failures remain readable, including after completion and with work
-collapsed. An intermediate step error covered by a later settled assistant reply
-with displayable text in the same completed execution is a recovered diagnostic:
-it joins execution work and remains available when work is expanded. A later
-execution or user turn does not cover an earlier error.
+collapsed. When a Harness explicitly attributes an error to a recoverable
+execution step, and that step sits before a later settled assistant reply with
+displayable text in the same completed execution and user turn, the error is a
+recovered diagnostic: it joins execution work and remains available when work is
+expanded. Independent error notices, terminal failures and errors after the last
+successful reply remain readable. Inherited read-only history has no reliable source
+execution terminal state, so it keeps its diagnostics visible.
 A manual follow-up appears immediately in the running execution’s reader. Its command ID joins the submitted message to its native chronological position.
 They use a compact two-line surface with literal
 text and the recorded message time, without an author/sequence heading or delivery

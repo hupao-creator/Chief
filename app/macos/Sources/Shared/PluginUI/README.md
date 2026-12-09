@@ -520,11 +520,15 @@ user, each settled message renders its complete Markdown; a later streaming repl
 last settled reply. Once the execution terminates, intermediate ordinary replies
 join execution work: hiding work removes them, and showing work includes them
 only in the shared summary. The last non-error reply, pending interactions and
-errors without a later successful same-turn reply stay readable. A completed
-execution's step errors before its last settled reply with displayable text are
-recovered diagnostics and join execution work; expanding work keeps the original
-rows. Errors after that reply, terminal failures and errors from a running,
-failed or interrupted execution remain readable. A message visit carries its resolved anchor
+errors without a later successful same-turn reply stay readable. When a Harness
+explicitly attributes an error to a recoverable execution step, and it sits
+before that turn's last settled reply with displayable text in a completed
+execution, the error becomes execution work; expanding work keeps the original
+rows. Independent error notices, errors after that successful reply, terminal failures and
+errors from a running, failed or interrupted execution remain readable. Main-
+session user messages start a new turn, so a follow-up never covers an earlier
+turn's error. Inherited read-only history keeps its diagnostics because it lacks
+a reliable source execution terminal state. A message visit carries its resolved anchor
 through current and historical readers and admits that target reply without
 revealing sibling work. Native lifecycle, rather than reader focus or footer
 timestamps, determines this transition. Failed/cancelled messages retain their
@@ -796,9 +800,10 @@ and execution-card visits. Harness readers explicitly admit assistant replies an
 execution records, plus errors (including error-level notices); general warnings
 and input messages do not become work rows. Failed assistant messages and error
 diagnostics without a later successful same-turn reply stay visible when work is
-collapsed. A completed execution's step errors before its last settled reply with
-displayable text are recovered diagnostics and join execution work, keeping the
-original rows available when work is expanded. Failed tools and reasoning
+collapsed. Only an error explicitly attributed to a recoverable execution step,
+before that turn's last settled reply with displayable text in a completed
+execution, joins execution work; expanding work keeps the original row.
+Independent error notices remain visible. Failed tools and reasoning
 remain work, sharing visibility with successful execution records. Deferred reading
 projections may retain failure payloads, but their presence does not authorize mounting
 tool rows in Agent detail, even while work summaries are visible. Settled ordinary

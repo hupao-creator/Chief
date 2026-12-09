@@ -22,20 +22,28 @@ package struct ThreadTranscriptItem {
     package let id: JSONText
     package let body: Body
     package let delegated: Bool
+    /// True only when the Harness attributes the error to one recoverable
+    /// execution step. Turn-level failures and independent diagnostics stay
+    /// false so they cannot be mistaken for recovered steps.
+    package let stepError: Bool
 
-    package init(_ id: JSONText, _ body: Body, delegated: Bool = false) {
+    package init(_ id: JSONText, _ body: Body, delegated: Bool = false, stepError: Bool = false) {
         self.id = id
         self.body = body
         self.delegated = delegated
+        self.stepError = stepError
     }
 }
 
 package enum ThreadTranscriptPhase {
-    case streaming, settled, failed
+    case streaming, settled, failed, cancelled
 
+    /// Cancelled replies retain their text but never count as a successful
+    /// reply when classifying recovered step errors.
     package init(status: String?, failed: Bool = false) {
         if failed || status == "failed" { self = .failed }
         else if status == "streaming" { self = .streaming }
+        else if status == "cancelled" { self = .cancelled }
         else { self = .settled }
     }
 }
@@ -134,21 +142,21 @@ package struct ThreadTranscriptLayout {
                 body += part
                 index += 1
             }
-            result.append(.init(identity, .reply(body, phase: phase, anchor: anchor), delegated: first.delegated))
+            result.append(.init(identity, .reply(body, phase: phase, anchor: anchor), delegated: first.delegated, stepError: first.stepError))
         }
         return result
     }
 
     /// A completed execution can report a provider or transport failure for one
-    /// step and then succeed on an automatic retry. Errors before the last
-    /// settled reply with displayable text are recovered diagnostics: the
+    /// step and then succeed on an automatic retry. Only errors explicitly
+    /// attributed to such a step, and before the last settled reply with
+    /// displayable text in the same user turn, are recovered diagnostics: the
     /// default reading surface hides them as work, while expanding the
     /// execution still exposes the original items. Errors without such a
-    /// successor, child-session errors and errors after the last reply remain
-    /// independent attention rows. Each execution or inherited user turn is
-    /// evaluated separately, so a later reply can never cover an earlier one.
-    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool,
-                                        inheritedTurns: Bool) -> Set<JSONText> {
+    /// successor, independent diagnostics, child-session errors and errors after
+    /// the last reply remain attention rows. Main-session user messages start a
+    /// new turn, so a follow-up can never cover an earlier turn's error.
+    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool) -> Set<JSONText> {
         guard completed else { return [] }
         var recovered = Set<JSONText>()
         func recover(_ range: Range<Int>) {
@@ -162,17 +170,15 @@ package struct ThreadTranscriptLayout {
             guard let lastSuccess else { return }
             for index in range where index < lastSuccess {
                 let item = items[index]
-                guard !item.delegated, case .error = item.body else { continue }
+                guard item.stepError, !item.delegated, case .error = item.body else { continue }
                 recovered.insert(item.id)
             }
         }
         var start = 0
-        if inheritedTurns {
-            for (index, item) in items.enumerated() where !item.delegated {
-                guard case .user = item.body else { continue }
-                recover(start..<index)
-                start = index + 1
-            }
+        for (index, item) in items.enumerated() {
+            guard !item.delegated, case .user = item.body else { continue }
+            recover(start..<index)
+            start = index + 1
         }
         recover(start..<items.count)
         return recovered
@@ -182,7 +188,7 @@ package struct ThreadTranscriptLayout {
                  waiting: Bool = false, completed: Bool = false, target: JSONText? = nil, inheritedTurns: Bool = false) {
         self.agentDetail = agentDetail
         let items = Self.contiguousReplies(source)
-        let recovered = Self.recoveredErrors(items, completed: completed, inheritedTurns: inheritedTurns)
+        let recovered = Self.recoveredErrors(items, completed: completed)
         var finals = Set<JSONText>()
         var last: JSONText?
         for item in items where !item.delegated {

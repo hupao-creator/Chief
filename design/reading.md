@@ -17,9 +17,11 @@ notices do not appear. Pending permissions/questions and errors without a later
 successful same-turn reply remain readable. Unfinished assistant bodies stay hidden until the message settles.
 Running/waiting executions retain settled replies; terminal executions retain the
 last non-error reply and an explicitly targeted reply outside work summaries.
-Intermediate replies, failed tools and step errors recovered by a later settled
-reply with displayable text in the same completed execution remain execution work;
-unrecovered errors stay readable. The Agent reader shows reasoning and tool counts when work is visible.
+Intermediate replies, failed tools and only step-sourced errors recovered by a
+later settled reply with displayable text in the same completed execution and
+user turn remain execution work; independent notifications and unrecovered errors
+stay readable. Inherited history keeps its diagnostics because source execution
+terminal state is unavailable. The Agent reader shows reasoning and tool counts when work is visible.
 The window shows a manual steer in the running execution as soon as the composer
 captures it. Each local steer reserves its final row height and enters from
 18pt below with the 420ms reading replacement curve. The capture time belongs

@@ -2,7 +2,7 @@
 
 ## Read a result
 
-Click a task card in Overview to read its conversation. If the reader takes a moment to open, Chief’s skillet appears in the reading panel until the conversation is ready. Each reply appears when the agent finishes that message, even if the run continues. When the run ends, the latest finished answer stays on the page. If the run also reports an error, you can read the error alongside the answer. Errors that the agent recovered from earlier in the same completed run stay under **Show work**; expand it when you need the diagnostics. Reopening the conversation brings back the same result. [Overview](overview.md)
+Click a task card in Overview to read its conversation. If the reader takes a moment to open, Chief’s skillet appears in the reading panel until the conversation is ready. Each reply appears when the agent finishes that message, even if the run continues. When the run ends, the latest finished answer stays on the page. If the run also reports an error, you can read the error alongside the answer. A step error that the agent recovered from earlier in the same user turn and completed run stays under **Show work**; independent error notices and later failures remain on the page. Reopening the conversation brings back the same result. [Overview](overview.md)
 
 If Pi or Antigravity stops before it finishes, open the failed run to read the error. When the agent reports an exit status, you can include that number when reporting the problem.
 

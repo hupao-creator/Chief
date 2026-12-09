@@ -277,11 +277,14 @@ message and part positions. A child message can be visited explicitly. The
 directory and terminal result select eligible primary-session replies. The
 assistant's optional `replyError` carries the protocol diagnostic across SSE,
 history reconciliation and reopening. A step error before a later settled reply
-with displayable text in the same completed execution is a recovered diagnostic:
-the default reader keeps it in execution work while the expanded view retains
-the original row. Terminal failures, errors after the last reply and running,
-failed or interrupted executions keep their errors readable. Child reply errors
-remain delegated. Failed tool results can carry both output
+with displayable text in the same completed execution and user turn is a
+recovered diagnostic: the default reader keeps it in execution work while the
+expanded view retains the original row. Only the assistant `replyError` is a
+step source; execution-level failures, independent diagnostics, errors after the
+last successful reply and running, failed or interrupted executions keep their errors
+readable. Child reply errors remain delegated. Inherited read-only history keeps
+its diagnostics because copied messages do not retain a reliable source
+execution terminal state. Failed tool results can carry both output
 and a native diagnostic. A permission with an empty resource list keeps its native actions in the reading view. [Thread Markdown](../README.md#thread-markdown)
 
 A root `session.execution.failed` for the active execution supplies a private

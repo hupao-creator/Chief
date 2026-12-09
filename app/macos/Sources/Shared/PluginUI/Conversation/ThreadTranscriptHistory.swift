@@ -23,7 +23,10 @@ package struct ThreadTranscriptHistory: View {
     }
 
     package var body: some View {
-        let layout = ThreadTranscriptLayout(items, agentDetail: agentDetail, completed: true, target: visibility.messageAnchorID, inheritedTurns: true)
+        // Inherited history carries no reliable source execution boundaries or
+        // terminal status. Keep copied diagnostics visible instead of treating
+        // inherited messages as a completed execution.
+        let layout = ThreadTranscriptLayout(items, agentDetail: agentDetail, target: visibility.messageAnchorID, inheritedTurns: true)
         ThreadDetailTurn(id: id, rows: layout.detailRows(executionID: id, workVisible: visibility.work,
             actions: actions, context: context), createdAt: createdAt, updatedAt: createdAt,
             status: NativePluginLocalization.localize("只读历史", locale: locale), active: false,
