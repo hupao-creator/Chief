@@ -102,7 +102,7 @@ private struct Perforations: Shape {
     func path(in rect: CGRect) -> Path {
         let radius = rect.width / 2
         let pitch: CGFloat = surface == .badge ? (radius - 1) / 4 : 4.5
-        let diameter: CGFloat = surface == .badge ? 2.4 : 1.3
+        let diameter: CGFloat = 2.4
         let columns = Int(floor(rect.width / (2 * pitch)))
         let rows = Int(floor(rect.height / (2 * pitch)))
         var dots = Path()
