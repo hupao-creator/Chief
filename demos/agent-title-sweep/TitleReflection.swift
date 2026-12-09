@@ -107,7 +107,7 @@ private struct Perforations: View {
         Canvas { context, size in
             let radius = badge.width / 2
             let pitch = (radius - 1) / 4
-            let diameter: CGFloat = 2.4
+            let diameter: CGFloat = 1.2
             let rightReach = badge.maxY
             let firstColumn = Int(ceil(-badge.midX / pitch))
             let lastColumn = Int(floor((size.width - badge.midX) / pitch))
