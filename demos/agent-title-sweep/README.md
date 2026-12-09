@@ -8,7 +8,7 @@ python3 demos/agent-title-sweep/build.py --open
 
 生成的 `.build/agent-title-sweep/AgentTitleSweepDemo.app` 可在 Finder 中双击打开。左侧展示常规标题，右侧展示在徽章前省略的长标题。悬停标题可查看全文。切换「深色」可对照两种外观。关闭「运行中」可查看原始字色和玻璃表面，重新打开后两张卡一同开始下一轮。
 
-每轮 8 秒。斜向光带用 6.4 秒从左侧移入、穿过字形并从右上圆角退去，然后停驻 1.6 秒。一道银灰反光在字形上渐入渐退。深色外观的亮字略微变暗，浅色外观的深字略微提亮。光带随后掠过徽章外沿，在右上圆角留下一小段细线。
+每轮 8 秒。斜向光带用 6.4 秒从左侧移入、穿过字形并从右上圆角退去，然后停驻 1.6 秒。一道银灰反光在字形上渐入渐退。深色外观的亮字略微变暗，浅色外观的深字略微提亮。光带随后扫亮徽章外圈的点阵与细边，再沿卡片右上圆角淡出。点阵在光带离开后隐去，中央的 emoji 始终清晰。
 
 两张卡使用 320 × 196 pt 的[生产卡片与标题布局](../../app/macos/Sources/Shared/PluginUI/Cards/HarnessThreadCard.swift)、[Overview 玻璃表面](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)与[原生徽章](../../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardBrand.swift)。每张卡以同一枚 Core Animation 渐变图层照亮标题、徽章与卡边。字形蒙版按生产标题的字体、单行宽度和尾部省略方式生成。动效仅挂载于此独立 demo，数据来自内存 fixture。
 

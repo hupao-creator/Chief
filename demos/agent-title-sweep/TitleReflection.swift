@@ -57,9 +57,22 @@ private struct ReflectionMask: View {
 
             Color.clear.threadCardBadge {
                 let diameter = ThreadCardProviderStatus.diameter
-                Circle()
-                    .strokeBorder(.white.opacity(0.48), lineWidth: 1)
-                    .frame(width: diameter, height: diameter)
+                Canvas { context, size in
+                    let radius = size.width / 2
+                    let pitch = (radius - 1) / 4
+                    var dots = Path()
+                    // Leave the stationary emoji clear in the middle of the glass.
+                    for row in -4...4 {
+                        for col in -4...4 {
+                            let dx = CGFloat(col) * pitch, dy = CGFloat(row) * pitch
+                            guard (radius * 0.66...radius - 1).contains(hypot(dx, dy)) else { continue }
+                            dots.addEllipse(in: CGRect(x: radius + dx - 1, y: radius + dy - 1, width: 2, height: 2))
+                        }
+                    }
+                    context.fill(dots, with: .color(.white))
+                }
+                .frame(width: diameter, height: diameter)
+                .overlay { Circle().strokeBorder(.white.opacity(0.48), lineWidth: 1) }
             }
         }
         .frame(width: size.width, height: size.height)
