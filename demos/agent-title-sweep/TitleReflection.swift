@@ -93,47 +93,61 @@ private struct PerforationMask: View {
         .overlayPreferenceValue(BadgeBounds.self) { anchor in
             GeometryReader { geometry in
                 if let anchor {
-                    Perforations(badge: geometry[anchor]).fill(.white)
+                    Perforations(badge: geometry[anchor])
                 }
             }
         }
     }
 }
 
-private struct Perforations: Shape {
+private struct Perforations: View {
     let badge: CGRect
 
-    func path(in rect: CGRect) -> Path {
-        let radius = badge.width / 2
-        let pitch = (radius - 1) / 4
-        let diameter: CGFloat = 2.4
-        var dots = Path()
-        func dot(column: Int, row: Int) {
-            let x = badge.midX + CGFloat(column) * pitch
-            let y = badge.midY + CGFloat(row) * pitch
-            dots.addEllipse(in: CGRect(x: x - diameter / 2, y: y - diameter / 2,
-                                       width: diameter, height: diameter))
-        }
+    var body: some View {
+        Canvas { context, size in
+            let radius = badge.width / 2
+            let pitch = (radius - 1) / 4
+            let diameter: CGFloat = 2.4
+            let rightReach = badge.maxY
+            let firstColumn = Int(ceil(-badge.midX / pitch))
+            let lastColumn = Int(floor((size.width - badge.midX) / pitch))
+            let firstRow = Int(ceil(-badge.midY / pitch))
+            let lastRow = Int(floor((rightReach - badge.midY) / pitch))
 
-        // The lowest header row meets the topmost badge dot on this same grid.
-        let leadingInset: CGFloat = 18
-        let columnsToLeft = Int(floor((badge.midX - rect.minX - leadingInset - diameter / 2) / pitch))
-        if columnsToLeft > 0 {
-            for row in -6 ... -4 {
-                for column in -columnsToLeft ... (row == -4 ? -1 : 0) {
-                    dot(column: column, row: row)
+            for row in firstRow...lastRow {
+                for column in firstColumn...lastColumn {
+                    let dx = CGFloat(column) * pitch, dy = CGFloat(row) * pitch
+                    let x = badge.midX + dx, y = badge.midY + dy
+                    let onBadge = (radius * 0.66...radius - 1).contains(hypot(dx, dy))
+                    let opacity = onBadge ? 1 : rimOpacity(x: x, y: y, width: size.width, rightReach: rightReach)
+                    guard opacity > 0 else { continue }
+                    let dot = CGRect(x: x - diameter / 2, y: y - diameter / 2,
+                                     width: diameter, height: diameter)
+                    context.fill(Path(ellipseIn: dot), with: .color(.white.opacity(opacity)))
                 }
             }
         }
-        for row in -4...4 {
-            for column in -4...4 {
-                let distance = hypot(CGFloat(column) * pitch, CGFloat(row) * pitch)
-                if (radius * 0.66...radius - 1).contains(distance) {
-                    dot(column: column, row: row)
-                }
-            }
-        }
-        return dots
+    }
+
+    // Sample one ribbon on the fixed badge grid. Around a corner the distance
+    // to the rim changes continuously while each individual hole stays round.
+    private func rimOpacity(x: CGFloat, y: CGFloat, width: CGFloat, rightReach: CGFloat) -> CGFloat {
+        let corner = NativeGeometry.overviewCardRadius
+        let sideInset = min(x, width - x)
+        let dx = corner - sideInset, dy = corner - y
+        let inset = corner - hypot(max(0, dx), max(0, dy)) - min(0, max(dx, dy))
+        let across = smoothstep(1.2, 3.5, inset) * (1 - smoothstep(10, 16, inset))
+        let alongTurn = corner * atan2(max(0, dx), max(0, dy)) + max(0, y - corner)
+        let fullTurn = corner * .pi / 2
+        let fade = x < width / 2
+            ? smoothstep(0, fullTurn, alongTurn)
+            : smoothstep(fullTurn * 0.65, fullTurn + rightReach - corner, alongTurn)
+        return across * (1 - fade)
+    }
+
+    private func smoothstep(_ start: CGFloat, _ end: CGFloat, _ value: CGFloat) -> CGFloat {
+        let t = min(1, max(0, (value - start) / (end - start)))
+        return t * t * (3 - 2 * t)
     }
 }
 
@@ -227,13 +241,17 @@ private final class ReflectionSurface: NSView {
         // The title reads across the card while the rim light rounds the badge.
         let r = NativeGeometry.overviewCardRadius
         let path = CGMutablePath()
-        let entry = CGPoint(x: start, y: r * 0.7)
+        // Approach along the left tangent so the glint is already turning
+        // smoothly when it becomes visible in the short entry arc.
+        let inset: CGFloat = 1
+        let entry = CGPoint(x: inset, y: r + 60)
         path.move(to: entry)
-        path.addLine(to: CGPoint(x: 1.5, y: entry.y))
-        path.addQuadCurve(to: CGPoint(x: r, y: 1), control: CGPoint(x: 3, y: 1))
-        path.addLine(to: CGPoint(x: size.width - r, y: 1))
-        path.addQuadCurve(to: CGPoint(x: size.width - 1, y: r), control: CGPoint(x: size.width - 1, y: 1))
-        path.addLine(to: CGPoint(x: size.width - 1, y: end - size.width + r / 2))
+        path.addArc(center: CGPoint(x: r, y: r), radius: r - inset,
+                    startAngle: .pi, endAngle: .pi * 1.5, clockwise: false)
+        path.addLine(to: CGPoint(x: size.width - r, y: inset))
+        path.addArc(center: CGPoint(x: size.width - r, y: r), radius: r - inset,
+                    startAngle: -.pi / 2, endAngle: 0, clockwise: false)
+        path.addLine(to: CGPoint(x: size.width - inset, y: end - size.width + r / 2))
         edge.position = entry
         perforations.position = entry
         let alongRim = CAKeyframeAnimation(keyPath: "position")
