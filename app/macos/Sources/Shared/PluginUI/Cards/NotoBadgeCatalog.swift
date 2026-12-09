@@ -13,6 +13,15 @@ struct NotoBadgeEntry: Decodable, Equatable, Sendable {
     let subgroup: String
 }
 
+/// Exact resource spellings plus FE0F-free aliases. The catalog accepts more
+/// presentation-selector spellings than the packaged artwork names. A missing
+/// exact spelling may use its selector-free alias, but callers keep the
+/// original sequence for display, accessibility, identity and cache keys.
+struct NotoBadgeIndex: Sendable {
+    let entries: [String: NotoBadgeEntry]
+    let aliases: [String: NotoBadgeEntry]
+}
+
 /// One decoded still and the index metadata needed by animated badges. Shared
 /// by every standalone emoji surface so browsing a tag or a heading can reuse
 /// artwork already decoded for a card.
@@ -64,9 +73,30 @@ enum NotoBadgeCatalog {
         artworks.insert(artwork)
     }
 
-    fileprivate static func loadIndex() -> [String: NotoBadgeEntry]? {
-        guard let url = resource("index", "json"), let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode([String: NotoBadgeEntry].self, from: data)
+    fileprivate static func loadIndex() -> NotoBadgeIndex? {
+        guard let url = resource("index", "json"), let data = try? Data(contentsOf: url),
+              let entries = try? JSONDecoder().decode([String: NotoBadgeEntry].self, from: data) else { return nil }
+        var aliases: [String: NotoBadgeEntry] = [:]
+        var ambiguous = Set<String>()
+        for (sequence, entry) in entries {
+            let key = aliasKey(sequence)
+            if let existing = aliases[key] {
+                if existing != entry { ambiguous.insert(key) }
+            } else {
+                aliases[key] = entry
+            }
+        }
+        for key in ambiguous { aliases.removeValue(forKey: key) }
+        return NotoBadgeIndex(entries: entries, aliases: aliases)
+    }
+
+    /// Only the lookup key drops presentation selectors. The requested emoji
+    /// string is never rewritten, so ordinary text and accessibility values
+    /// retain their original spelling.
+    fileprivate static func aliasKey(_ sequence: String) -> String {
+        // Scalar removal also handles keycap clusters, where replacing the
+        // variation-selector character directly would not split the grapheme.
+        sequence.unicodeScalars.filter { $0.value != 0xFE0F }.map { String($0) }.joined()
     }
 
     fileprivate static func pack(_ name: String) -> Data? {
@@ -83,7 +113,8 @@ enum NotoBadgeCatalog {
 /// The index, stills pack and animations pack are read on first demand, off the
 /// main actor. A still-only surface never opens the animation pack.
 actor NotoBadgeLoader {
-    private var index: [String: NotoBadgeEntry]?
+    private var index: NotoBadgeIndex?
+    private var openedIndex = false
     private var stillsPack: Data?
     private var animationsPack: Data?
     private var openedStills = false
@@ -121,8 +152,13 @@ actor NotoBadgeLoader {
     }
 
     private func entry(for emoji: String) -> NotoBadgeEntry? {
-        if index == nil { index = NotoBadgeCatalog.loadIndex() ?? [:] }
-        return index?[emoji]
+        if !openedIndex {
+            index = NotoBadgeCatalog.loadIndex()
+            openedIndex = true
+        }
+        guard let index else { return nil }
+        if let exact = index.entries[emoji] { return exact }
+        return index.aliases[NotoBadgeCatalog.aliasKey(emoji)]
     }
 
     private func decodeStill(_ image: NotoBadgeImage) -> CGImage? {

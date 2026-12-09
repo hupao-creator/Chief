@@ -10,7 +10,10 @@ Super Thread reports, stopped Agent Threads and every standalone UI emoji
 coverless Super Thread covers) share the same resting artwork.
 A shared async loader reads the index, stills and animations on first demand;
 packs are opened independently, so still-only surfaces never read the animation
-pack. Missing, unsupported or not-yet-decoded sequences keep the system emoji.
+pack. The packaged index contains the exact fully-qualified sequences. Additional
+accepted tag/report spellings resolve through a unique FE0F-free alias in the
+same index; the original text is preserved and no alias assets are packaged.
+Missing, unsupported or not-yet-decoded sequences keep the system emoji.
 
 ## Inputs
 

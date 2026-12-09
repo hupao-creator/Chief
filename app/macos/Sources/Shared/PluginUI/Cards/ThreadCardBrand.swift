@@ -17,9 +17,11 @@ public struct ThreadCardProviderStatus: View {
     public let running: Bool
     public let emojiUsesLiquidGlass: Bool
     private let showsArchive: Bool
+    @State private var emojiArtwork: NotoBadgeArtwork?
     @Environment(\.locale) private var locale
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
+    @Environment(\.threadCardAnimationVisibility) private var animationVisibility
     public init(label: String, emoji: String? = nil,
                 terminal: ThreadCardTerminalStatus? = nil,
                 emojiUsesLiquidGlass: Bool = false, running: Bool = false, showsArchive: Bool = false) {
@@ -37,8 +39,9 @@ public struct ThreadCardProviderStatus: View {
                     Text(verbatim: number).font(.system(size: 21).monospacedDigit())
                         .foregroundStyle(NativePalette.overview.inkStrong.swiftUI)
                 } else if let emoji, !emoji.isEmpty {
-                    NotoEmojiBadge(emoji: emoji, running: running)
-                        .threadIdentityElement("emoji", detail: false, text: emoji)
+                    NotoEmojiBadge(emoji: emoji, artwork: displayedEmojiArtwork, running: running)
+                        .threadIdentityElement("emoji", detail: false, text: emoji,
+                                               image: displayedEmojiArtwork?.still)
                 }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)
@@ -63,6 +66,22 @@ public struct ThreadCardProviderStatus: View {
         .accessibilityLabel(label)
         .accessibilityValue(unread ? (locale.language.languageCode?.identifier == "zh" ? "未读" : "Unread") : "")
         .help(label)
+        .task(id: emojiLoadKey) {
+            guard emojiLoadKey.visible, !emojiLoadKey.showsArchive, !emojiLoadKey.hasNumber,
+                  !emojiLoadKey.emoji.isEmpty else { return }
+            guard let artwork = await NotoBadgeCatalog.shared.artwork(for: emojiLoadKey.emoji),
+                  !Task.isCancelled, artwork.emoji == emojiLoadKey.emoji else { return }
+            emojiArtwork = artwork
+        }
+    }
+    private var displayedEmojiArtwork: NotoBadgeArtwork? {
+        guard let emoji, !emoji.isEmpty else { return nil }
+        if let emojiArtwork, emojiArtwork.emoji == emoji { return emojiArtwork }
+        return NotoBadgeCatalog.cachedArtwork(for: emoji)
+    }
+    private var emojiLoadKey: ThreadCardEmojiLoadKey {
+        .init(emoji: emoji ?? "", visible: animationVisibility?.isVisible ?? true,
+              showsArchive: showsArchive, hasNumber: number != nil)
     }
     private var tone: Color {
         switch terminal {
@@ -73,6 +92,14 @@ public struct ThreadCardProviderStatus: View {
         }
     }
 }
+
+private struct ThreadCardEmojiLoadKey: Equatable {
+    let emoji: String
+    let visible: Bool
+    let showsArchive: Bool
+    let hasNumber: Bool
+}
+
 private struct ThreadCardBadgeMaterial: ViewModifier {
     let hasEmoji: Bool
     let emoji: String?

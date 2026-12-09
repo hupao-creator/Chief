@@ -491,12 +491,14 @@ return. A change in status-filtered results alone keeps the selection.
 
 The left Liquid Glass column is vertically centered at the window edge.
 Compact controls are 46.2pt circles. Semantic tags show their bundled Noto
-emoji or 🏷️ when none is set. Status choices show ⏳, 🔖, 🗂️ and 🏁 with
-localized titles. Inbox tag chips in the top row use the same still artwork.
-A button expands toward the center, keeping its glyph still. Its width includes
-the glyph, the measured single-line title and 13.2pt of inner padding, capped at
-189.2pt. Folder controls also cap at 16.5% of window width. Inbox controls
-can expand to the window midpoint so localized status names fit.
+emoji or 🏷️ when none is set, and carry the activity ring when their
+membership has active tasks. Status choices show ⏳, 🔖, 🗂️ and 🏁 as static
+Noto images without an activity ring. Inbox tag chips in the top row use the
+same still artwork. A button expands toward the center, keeping its glyph still.
+Its width includes the glyph, the measured single-line title and 13.2pt of
+inner padding, capped at 189.2pt. Folder controls also cap at 16.5% of window
+width. Inbox controls can expand to the window midpoint so localized status
+names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
 the capsule reveals or clips it, including when a hover reverses mid-animation.
 The pointer can enter a rail button up to 12pt beyond its current horizontal edges. Its hover region has the same height as the capsule, so the gap between rows remains available to the canvas. Clicking the visible glyph or revealed title selects that filter. The selected rail button stays expanded from initial display through pointer exit.
@@ -564,10 +566,12 @@ alone does not qualify. The selection tint and red unread count remain visible
 independently of activity.
 
 A transparent 28.6pt disk sits behind the folder icon or Inbox tag emoji in
-the top bar. A 39.6pt disk sits behind the semantic or status emoji on the left.
+the top bar. A 39.6pt disk sits behind the semantic tag emoji on the left.
+Status choices keep the same Noto still without an activity ring.
 Core Animation sweeps the Overview accent across fixed perforations in the same
 pattern as the running Agent badge. The icon and bundled Noto emoji stay still,
-including while a tag title is expanded.
+including while a tag title is expanded. The Noto still lookup follows the same
+viewport visibility; a cached image can render before a chip scrolls back in.
 Hiding the workspace, scrolling the chip out of view, hiding or occluding the
 window, or detaching the view stops the sweep.
 

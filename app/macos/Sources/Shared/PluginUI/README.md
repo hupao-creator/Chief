@@ -1193,13 +1193,18 @@ including 0.76s at rest. Map and time emoji turn, plants and flags sway from
 their base, writing emoji trace a small diagonal and the other subgroups lift.
 The glass, rim, title and status overlays retain their own geometry.
 
-The [catalog and loader](Cards/NotoBadgeCatalog.swift) resolve the whole
-Unicode sequence when a surface first displays it. A shared actor reads the JSON
-index, stills pack and animations pack only when each is requested, off the main
-actor; a still-only surface never opens the animation pack. Decoded stills share
-a bounded 4 MiB artwork cache. Admitted loops use a 16 MiB actor cache for decoded
-frames. Visible playing layers also retain their own loop. Core Animation
-presents the original frame delays without a per-frame SwiftUI update.
+The [catalog and loader](Cards/NotoBadgeCatalog.swift) resolve the exact
+resource spelling first, then a unique FE0F-free alias for the additional
+accepted tag/report spellings. The requested sequence is never rewritten:
+display, accessibility, identity and cache keys keep its original text. A shared
+actor reads the JSON index, stills pack and animations pack only when each is
+requested, off the main actor; a still-only surface never opens the animation
+pack. Decoded stills share a bounded 4 MiB artwork cache. Admitted loops use a
+16 MiB actor cache for decoded frames. Visible playing layers also retain their
+own loop. Core Animation presents the original frame delays without a per-frame
+SwiftUI update. Scrolling tag surfaces and retained Overview cards start the
+still lookup only while their existing viewport visibility admits them; a hot
+cache still renders immediately, and leaving the viewport cancels pending work.
 Stopping, Reduce Motion, a workspace pause, leaving the viewport, hiding or
 occluding the window, and detachment cancel playback and leave the still.
 Opening Overview, refreshing a catalog or updating a card body performs no pack
@@ -1215,11 +1220,11 @@ the seat. Missing, unsupported or not-yet-decoded sequences therefore remain
 system emoji and never reflow the surrounding control. These static surfaces do
 not request animation, so they never open or decode the loop pack.
 
-Overview renders its perforations behind active folder icons and emoji tag
-chips. Tag and rail emoji use the bundled Noto still; folder icons remain
-native. The glyph stays still while only the dots animate. The chips use a
-transparent face and the Overview accent.
-The chip owns its glass selection tint and red unread count.
+Overview renders its perforations behind active folder icons and Inbox or
+semantic tag emoji. Tag and rail emoji use the bundled Noto still; folder icons
+remain native, and status filters keep a static glyph without a ring. The glyph
+stays still while only the dots animate. The chips use a transparent face and
+the Overview accent. The chip owns its glass selection tint and red unread count.
 [Tag activity](../../Host/Overview/README.md#tag-activity).
 
 [NativeStatusSpinner](Design/NativeStatusSpinner.swift) supplies the production
@@ -1544,8 +1549,10 @@ for paired observations, variability and manual coverage limits.
 ### Agent Thread admission and motion
 
 Agent Overview cards register window-local title/emoji anchors through
-`NativeThreadIdentityRegistry`. An ordinary card-open copies their text and
-geometry into one route visit. Before travel, the workspace prepares its sidecard
+`NativeThreadIdentityRegistry`. An ordinary card-open copies their text,
+displayed emoji still and geometry into one route visit. Capturing the still
+keeps the compositor ink on the source card's Noto artwork even if the shared
+cache evicts it during travel. Before travel, the workspace prepares its sidecard
 geometry and a row-free `ThreadConversation` using the same heading layout.
 The main Agent reader centers the bounded reading column in the full viewport
 throughout loading and history navigation. A real sidecard open/close resizes that viewport and

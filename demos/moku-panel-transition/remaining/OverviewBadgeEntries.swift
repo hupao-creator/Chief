@@ -56,7 +56,7 @@ import ScreenCaptureKit
                       surface.window === panel, !surface.isHiddenOrHasHiddenAncestor, surface.bounds.size == CGSize(width: 44, height: 44),
                       let ink = surface.layer?.sublayers?.first, ink.animationKeys()?.isEmpty != false,
                       let contents = ink.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID else { return false }
-                drawn = contents as! CGImage
+                drawn = (contents as! CGImage)
                 return true
             }
         } catch {

@@ -46,6 +46,7 @@ public final class NativeThreadIdentityVisit {
         let frame: CGRect
         let localSize: CGSize
         let reservesSidecardColumn: Bool
+        let image: CGImage?
         weak var window: NSWindow?
     }
     private final class WeakTarget {
@@ -77,7 +78,8 @@ public final class NativeThreadIdentityVisit {
         else { targetAnchors[element] = WeakTarget(anchor) }
         let previousTarget = anchor.preparing ? openingTarget : target
         if let previous = previousTarget[element], previous.frame == value.frame, previous.text == value.text,
-           previous.window === value.window, previous.reservesSidecardColumn == value.reservesSidecardColumn { return }
+           previous.window === value.window, previous.image === value.image,
+           previous.reservesSidecardColumn == value.reservesSidecardColumn { return }
         if anchor.preparing { openingTarget[element] = value; onOpeningTargetsChange?() }
         else { target[element] = value; onTargetsChange?() }
     }
@@ -90,6 +92,7 @@ struct ThreadIdentityBridgeModifier: ViewModifier {
     let element: String
     let detail: Bool
     let text: String
+    let image: CGImage?
     @Environment(\.nativeThreadIdentityRegistry) private var registry
     @Environment(\.nativeThreadIdentityKey) private var key
     @Environment(\.nativeThreadIdentityVisit) private var visit
@@ -98,9 +101,11 @@ struct ThreadIdentityBridgeModifier: ViewModifier {
         content
             .background {
                 if detail, let visit {
-                    ThreadIdentityAnchor(registry: nil, key: nil, visit: visit, element: element, text: text, preparing: preparing)
+                    ThreadIdentityAnchor(registry: nil, key: nil, visit: visit, element: element, text: text,
+                                         image: image, preparing: preparing)
                 } else if !detail, let registry, let key {
-                    ThreadIdentityAnchor(registry: registry, key: key, visit: nil, element: element, text: text)
+                    ThreadIdentityAnchor(registry: registry, key: key, visit: nil, element: element, text: text,
+                                         image: image)
                 }
             }
             .opacity(detail && visit?.pending == true ? 0 : 1)
@@ -113,12 +118,13 @@ private struct ThreadIdentityAnchor: NSViewRepresentable {
     let visit: NativeThreadIdentityVisit?
     let element: String
     let text: String
+    let image: CGImage?
     var preparing = false
     func makeNSView(context: Context) -> ThreadIdentityAnchorView { ThreadIdentityAnchorView() }
     func updateNSView(_ view: ThreadIdentityAnchorView, context: Context) {
         view.detach()
         view.registry = registry; view.key = key; view.visit = visit
-        view.element = element; view.text = text; view.preparing = preparing
+        view.element = element; view.text = text; view.image = image; view.preparing = preparing
         view.reservesSidecardColumn = context.environment.nativeThreadReservesSidecardColumn
         if let registry, let key { registry.register(view, key: key, element: element) }
         view.publish()
@@ -132,6 +138,7 @@ private final class ThreadIdentityAnchorView: NSView {
     weak var visit: NativeThreadIdentityVisit?
     var element = ""
     var text = ""
+    var image: CGImage?
     var preparing = false
     var reservesSidecardColumn = false
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -140,7 +147,8 @@ private final class ThreadIdentityAnchorView: NSView {
     override func setFrameOrigin(_ newOrigin: NSPoint) { super.setFrameOrigin(newOrigin); publish() }
     func snapshot() -> NativeThreadIdentityVisit.Leaf? {
         guard let window, bounds.width > 0, bounds.height > 0 else { return nil }
-        return .init(text: text, frame: convert(bounds, to: nil), localSize: bounds.size, reservesSidecardColumn: reservesSidecardColumn, window: window)
+        return .init(text: text, frame: convert(bounds, to: nil), localSize: bounds.size,
+                     reservesSidecardColumn: reservesSidecardColumn, image: image, window: window)
     }
     func publish() {
         guard visit != nil else { return }
@@ -188,12 +196,12 @@ final class NativeThreadIdentityFlight {
             let layer = CALayer()
             layer.contentsScale = surface.window?.backingScaleFactor ?? 2
             // Equal anchor frames do not imply equal glyph baselines: the
-            // compositor copy uses the shared still when it is already decoded
-            // and otherwise keeps the system fallback. Freeze the production
-            // heading's ink once, then let the compositor move it without
-            // another text layout at the reader handoff.
+            // compositor copy uses the source card's displayed still when it
+            // has one and otherwise keeps the system fallback. Freeze the
+            // production heading's ink once, then let the compositor move it
+            // without another text layout at the reader handoff.
             let renderer = ImageRenderer(content: NativeThreadHeadingInk(text: leaf.text, element: element,
-                    loadsWhenDisplayed: false)
+                    still: leaf.image, loadsWhenDisplayed: false)
                 .frame(width: target.localSize.width, height: target.localSize.height, alignment: .topLeading)
                 .environment(\.self, environment))
             renderer.scale = layer.contentsScale
@@ -326,8 +334,8 @@ struct NativeThreadHeading: View {
     let title: String
     let emoji: String
 
-    static func emojiText(_ emoji: String, loadsWhenDisplayed: Bool = true) -> some View {
-        NotoEmojiGlyph(emoji: emoji, size: 44, loadsWhenDisplayed: loadsWhenDisplayed)
+    static func emojiText(_ emoji: String, still: CGImage? = nil, loadsWhenDisplayed: Bool = true) -> some View {
+        NotoEmojiGlyph(emoji: emoji, size: 44, still: still, loadsWhenDisplayed: loadsWhenDisplayed)
     }
 
     static func titleText(_ title: String) -> some View {
@@ -351,10 +359,11 @@ struct NativeThreadHeading: View {
 private struct NativeThreadHeadingInk: View {
     let text: String
     let element: String
+    var still: CGImage? = nil
     var loadsWhenDisplayed = true
     var body: some View {
         if element == "emoji" {
-            NativeThreadHeading.emojiText(text, loadsWhenDisplayed: loadsWhenDisplayed)
+            NativeThreadHeading.emojiText(text, still: still, loadsWhenDisplayed: loadsWhenDisplayed)
         } else {
             NativeThreadHeading.titleText(text)
                 .frame(maxWidth: .infinity, alignment: .leading)

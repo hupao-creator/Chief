@@ -331,7 +331,7 @@ struct OverviewTagPrefix: View {
     var body: some View {
         Group {
             if let emoji, !emoji.isEmpty {
-                NotoEmojiGlyph(emoji: emoji, size: OverviewTagMetrics.folderIcon)
+                OverviewTagGlyph(emoji: emoji, size: OverviewTagMetrics.folderIcon)
             } else {
                 NativeIcon(name: "Folder", size: OverviewTagMetrics.folderIcon).opacity(0.72)
             }

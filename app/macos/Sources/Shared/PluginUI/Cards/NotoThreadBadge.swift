@@ -2,17 +2,16 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Resolves the badge artwork when the card actually displays it. The system
-/// emoji keeps the seat until the shared loader finishes, so a cold catalog
-/// never blocks a card, tag or heading update on the main actor.
+/// Presentation only. `ThreadCardProviderStatus` owns the on-demand lookup and
+/// its viewport gate; this view keeps the system fallback until artwork exists.
 struct NotoEmojiBadge: View {
     let emoji: String
+    let artwork: NotoBadgeArtwork?
     let running: Bool
-    @State private var loaded: NotoBadgeArtwork?
 
     var body: some View {
         Group {
-            if let artwork = displayedArtwork {
+            if let artwork, artwork.emoji == emoji {
                 NotoThreadBadge(artwork: artwork, running: running)
                     .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
                     .frame(width: 22, height: 22)
@@ -20,17 +19,6 @@ struct NotoEmojiBadge: View {
                 Text(verbatim: emoji).font(.system(size: 21))
             }
         }
-        .task(id: emoji) {
-            guard !emoji.isEmpty,
-                  let artwork = await NotoBadgeCatalog.shared.artwork(for: emoji),
-                  !Task.isCancelled, artwork.emoji == emoji else { return }
-            loaded = artwork
-        }
-    }
-
-    private var displayedArtwork: NotoBadgeArtwork? {
-        if let loaded, loaded.emoji == emoji { return loaded }
-        return NotoBadgeCatalog.cachedArtwork(for: emoji)
     }
 }
 

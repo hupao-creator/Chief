@@ -107,7 +107,8 @@ private struct OverviewRailButton: View {
             // The native surface below owns pointer input at the moving capsule boundary.
             Button(action: action) {
                 // The bundled still stays still; only the activity ring behind it moves.
-                NotoEmojiGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale).fixedSize()
+                OverviewTagGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale)
+                    .fixedSize()
                     .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
                     .frame(width: diameter, height: diameter)
                     .frame(width: expanded ? width : diameter, alignment: .leading)
