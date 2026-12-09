@@ -2,8 +2,40 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
+/// Resolves the badge artwork when the card actually displays it. The system
+/// emoji keeps the seat until the shared loader finishes, so a cold catalog
+/// never blocks a card, tag or heading update on the main actor.
+struct NotoEmojiBadge: View {
+    let emoji: String
+    let running: Bool
+    @State private var loaded: NotoBadgeArtwork?
+
+    var body: some View {
+        Group {
+            if let artwork = displayedArtwork {
+                NotoThreadBadge(artwork: artwork, running: running)
+                    .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
+                    .frame(width: 22, height: 22)
+            } else {
+                Text(verbatim: emoji).font(.system(size: 21))
+            }
+        }
+        .task(id: emoji) {
+            guard !emoji.isEmpty,
+                  let artwork = await NotoBadgeCatalog.shared.artwork(for: emoji),
+                  !Task.isCancelled, artwork.emoji == emoji else { return }
+            loaded = artwork
+        }
+    }
+
+    private var displayedArtwork: NotoBadgeArtwork? {
+        if let loaded, loaded.emoji == emoji { return loaded }
+        return NotoBadgeCatalog.cachedArtwork(for: emoji)
+    }
+}
+
 struct NotoThreadBadge: NSViewRepresentable {
-    let entry: NotoBadgeEntry
+    let artwork: NotoBadgeArtwork
     let running: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.threadCardAnimationVisibility) private var visibility
@@ -13,7 +45,7 @@ struct NotoThreadBadge: NSViewRepresentable {
     func makeNSView(context: Context) -> NotoThreadBadgeSurface { NotoThreadBadgeSurface() }
 
     func updateNSView(_ view: NotoThreadBadgeSurface, context: Context) {
-        view.update(entry, running: running, motion: running && enabled && !reduceMotion
+        view.update(artwork, running: running, motion: running && enabled && !reduceMotion
                     && scenePhase != .background && (visibility?.isVisible ?? true))
     }
 
@@ -44,7 +76,7 @@ private enum BadgeMovement {
 
 final class NotoThreadBadgeSurface: NSView {
     private let ink = CALayer()
-    private var entry: NotoBadgeEntry?
+    private var artwork: NotoBadgeArtwork?
     private var wantsMotion = false
     private var admitted = false
     private var side: CGFloat = 22
@@ -65,11 +97,11 @@ final class NotoThreadBadgeSurface: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
 
-    func update(_ entry: NotoBadgeEntry, running: Bool, motion: Bool) {
-        if self.entry != entry {
+    func update(_ artwork: NotoBadgeArtwork, running: Bool, motion: Bool) {
+        if self.artwork !== artwork {
             stopPlayback()
-            self.entry = entry
-            ink.contents = NotoBadgeCatalog.still(entry.still)
+            self.artwork = artwork
+            ink.contents = artwork.still
         }
         identifier = NSUserInterfaceItemIdentifier(running ? "NotoRunningBadge" : "NotoRestingBadge")
         wantsMotion = motion
@@ -115,12 +147,12 @@ final class NotoThreadBadgeSurface: NSView {
     @objc private func synchronize() {
         let visible = wantsMotion && !bounds.isEmpty && !isHiddenOrHasHiddenAncestor
             && window?.occlusionState.contains(.visible) == true
-        guard visible != admitted, let entry else { return }
+        guard visible != admitted, let artwork else { return }
         guard visible else { stopPlayback(); return }
         admitted = true
-        if let image = entry.animation {
+        if let image = artwork.entry.animation {
             load = Task { [weak self] in
-                guard let loop = await NotoBadgeLoops.shared.load(image), !Task.isCancelled,
+                guard let loop = await NotoBadgeCatalog.shared.loop(for: artwork), !Task.isCancelled,
                       let self else { return }
                 self.side = image.side ?? 22
                 self.placeInk()
@@ -133,7 +165,7 @@ final class NotoThreadBadgeSurface: NSView {
                 self.ink.add(animation, forKey: "noto.frames")
             }
         } else {
-            let movement = BadgeMovement(subgroup: entry.subgroup)
+            let movement = BadgeMovement(subgroup: artwork.entry.subgroup)
             ink.anchorPoint = CGPoint(x: 0.5, y: movement == .sway ? 0 : 0.5)
             placeInk()
             let motion = CAKeyframeAnimation(keyPath: "transform")

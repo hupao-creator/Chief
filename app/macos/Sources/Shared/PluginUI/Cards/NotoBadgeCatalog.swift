@@ -13,45 +13,147 @@ struct NotoBadgeEntry: Decodable, Equatable, Sendable {
     let subgroup: String
 }
 
+/// One decoded still and the index metadata needed by animated badges. Shared
+/// by every standalone emoji surface so browsing a tag or a heading can reuse
+/// artwork already decoded for a card.
+final class NotoBadgeArtwork: Sendable {
+    let emoji: String
+    let entry: NotoBadgeEntry
+    let still: CGImage
+
+    init(emoji: String, entry: NotoBadgeEntry, still: CGImage) {
+        self.emoji = emoji
+        self.entry = entry
+        self.still = still
+    }
+}
+
+/// NSCache is thread-safe. The wrapper only gives the shared instance a
+/// Sendable type so a view can consult the hot cache without awaiting.
+private final class NotoArtworkCache: @unchecked Sendable {
+    private let cache = NSCache<NSString, NotoBadgeArtwork>()
+
+    init(countLimit: Int, totalCostLimit: Int) {
+        cache.countLimit = countLimit
+        cache.totalCostLimit = totalCostLimit
+    }
+
+    func artwork(for emoji: String) -> NotoBadgeArtwork? {
+        cache.object(forKey: emoji as NSString)
+    }
+
+    func insert(_ artwork: NotoBadgeArtwork) {
+        cache.setObject(artwork, forKey: artwork.emoji as NSString,
+                        cost: artwork.still.bytesPerRow * artwork.still.height)
+    }
+}
+
 enum NotoBadgeCatalog {
+    static let shared = NotoBadgeLoader()
+
+    /// Opening Overview or refreshing a catalog must not read either pack.
+    /// Each surface consults this hot cache before starting an asynchronous
+    /// lookup; the loader fills it only after a requested decode succeeds.
+    private static let artworks = NotoArtworkCache(countLimit: 128, totalCostLimit: 4 * 1024 * 1024)
+
+    static func cachedArtwork(for emoji: String) -> NotoBadgeArtwork? {
+        artworks.artwork(for: emoji)
+    }
+
+    fileprivate static func store(_ artwork: NotoBadgeArtwork) {
+        artworks.insert(artwork)
+    }
+
+    fileprivate static func loadIndex() -> [String: NotoBadgeEntry]? {
+        guard let url = resource("index", "json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([String: NotoBadgeEntry].self, from: data)
+    }
+
+    fileprivate static func pack(_ name: String) -> Data? {
+        guard let url = resource(name, "pack") else { return nil }
+        return try? Data(contentsOf: url, options: .alwaysMapped)
+    }
+
     private static func resource(_ name: String, _ ext: String) -> URL? {
         NativeResources.bundle.url(forResource: name, withExtension: ext, subdirectory: "NotoBadges")
     }
+}
 
-    static let entries: [String: NotoBadgeEntry] = {
-        guard let url = resource("index", "json"), let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([String: NotoBadgeEntry].self, from: data)
-        else { return [:] }
-        return entries
-    }()
+/// Serial admission coalesces simultaneous misses for the same visible emoji.
+/// The index, stills pack and animations pack are read on first demand, off the
+/// main actor. A still-only surface never opens the animation pack.
+actor NotoBadgeLoader {
+    private var index: [String: NotoBadgeEntry]?
+    private var stillsPack: Data?
+    private var animationsPack: Data?
+    private var openedStills = false
+    private var openedAnimations = false
+    private let loops = NSCache<NSString, NotoBadgeLoop>()
 
-    // A selected slice faults in its own pages. Merely opening Overview never reads every image.
-    private static let stills = resource("stills", "pack").flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
-    private static let animations = resource("animations", "pack").flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
-    private static func source(_ image: NotoBadgeImage, in pack: Data?) -> CGImageSource? {
-        guard let pack, image.offset >= 0, image.length > 0, image.offset <= pack.count - image.length else { return nil }
-        let bytes = pack.subdata(in: image.offset..<(image.offset + image.length))
-        return CGImageSourceCreateWithData(bytes as CFData, nil)
+    init() {
+        loops.countLimit = 32
+        loops.totalCostLimit = 16 * 1024 * 1024
     }
 
-    @MainActor private static let stillCache: NSCache<NSNumber, CGImage> = {
-        let cache = NSCache<NSNumber, CGImage>()
-        cache.countLimit = 128
-        cache.totalCostLimit = 4 * 1024 * 1024
-        return cache
-    }()
+    func artwork(for emoji: String) -> NotoBadgeArtwork? {
+        guard !Task.isCancelled else { return nil }
+        if let cached = NotoBadgeCatalog.cachedArtwork(for: emoji) { return cached }
+        guard let entry = entry(for: emoji), let still = decodeStill(entry.still) else { return nil }
+        let artwork = NotoBadgeArtwork(emoji: emoji, entry: entry, still: still)
+        NotoBadgeCatalog.store(artwork)
+        return artwork
+    }
 
-    @MainActor static func still(_ image: NotoBadgeImage) -> CGImage? {
-        let key = NSNumber(value: image.offset)
-        if let cached = stillCache.object(forKey: key) { return cached }
-        guard let source = source(image, in: stills),
-              let bitmap = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        stillCache.setObject(bitmap, forKey: key, cost: bitmap.bytesPerRow * bitmap.height)
+    func still(for emoji: String) -> CGImage? {
+        artwork(for: emoji)?.still
+    }
+
+    /// Called only when a badge actually admits motion. Reduce Motion, hidden
+    /// cards and still-only glyphs therefore leave the animations pack closed.
+    func loop(for artwork: NotoBadgeArtwork) -> NotoBadgeLoop? {
+        guard !Task.isCancelled, let animation = artwork.entry.animation else { return nil }
+        let key = artwork.emoji as NSString
+        if let loop = loops.object(forKey: key) { return loop }
+        guard let source = source(animation, in: animationsData()),
+              let loop = NotoBadgeLoop(source: source) else { return nil }
+        loops.setObject(loop, forKey: key, cost: loop.cost)
+        return loop
+    }
+
+    private func entry(for emoji: String) -> NotoBadgeEntry? {
+        if index == nil { index = NotoBadgeCatalog.loadIndex() ?? [:] }
+        return index?[emoji]
+    }
+
+    private func decodeStill(_ image: NotoBadgeImage) -> CGImage? {
+        guard let source = source(image, in: stillsData()),
+              let bitmap = CGImageSourceCreateImageAtIndex(source, 0,
+                  [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+              bitmap.width > 0, bitmap.height > 0 else { return nil }
         return bitmap
     }
 
-    static func animationSource(_ image: NotoBadgeImage) -> CGImageSource? {
-        source(image, in: animations)
+    private func stillsData() -> Data? {
+        if !openedStills {
+            stillsPack = NotoBadgeCatalog.pack("stills")
+            openedStills = true
+        }
+        return stillsPack
+    }
+
+    private func animationsData() -> Data? {
+        if !openedAnimations {
+            animationsPack = NotoBadgeCatalog.pack("animations")
+            openedAnimations = true
+        }
+        return animationsPack
+    }
+
+    private func source(_ image: NotoBadgeImage, in pack: Data?) -> CGImageSource? {
+        guard let pack, image.offset >= 0, image.length > 0,
+              image.offset <= pack.count - image.length else { return nil }
+        let bytes = pack.subdata(in: image.offset..<(image.offset + image.length))
+        return CGImageSourceCreateWithData(bytes as CFData, nil)
     }
 }
 
@@ -81,26 +183,5 @@ final class NotoBadgeLoop: Sendable {
         self.times = starts.map { $0 / duration }
         self.duration = duration
         self.cost = cost
-    }
-}
-
-// Serial admission coalesces simultaneous misses for the same visible emoji.
-// Playing layers own their frames independently of this bounded reuse cache.
-actor NotoBadgeLoops {
-    static let shared = NotoBadgeLoops()
-    private let cache = NSCache<NSNumber, NotoBadgeLoop>()
-    private init() {
-        cache.countLimit = 32
-        cache.totalCostLimit = 16 * 1024 * 1024
-    }
-
-    func load(_ image: NotoBadgeImage) -> NotoBadgeLoop? {
-        guard !Task.isCancelled else { return nil }
-        let key = NSNumber(value: image.offset)
-        if let loop = cache.object(forKey: key) { return loop }
-        guard let source = NotoBadgeCatalog.animationSource(image),
-              let loop = NotoBadgeLoop(source: source) else { return nil }
-        cache.setObject(loop, forKey: key, cost: loop.cost)
-        return loop
     }
 }

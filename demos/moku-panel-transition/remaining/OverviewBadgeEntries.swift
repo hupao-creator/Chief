@@ -48,9 +48,6 @@ import ScreenCaptureKit
             throw ReplayFailure("Missing Work filter for " + example.id + ": " + (model.error ?? "no catalog error"))
         }
         model.selectTag(work)
-        guard let entry = NotoBadgeCatalog.entries[example.emoji], let expected = NotoBadgeCatalog.still(entry.still) else {
-            throw ReplayFailure("Missing packaged Noto still for " + example.id)
-        }
         var drawn: CGImage?
         do {
             try await until("Visible resting Noto foreground for " + example.id) {
@@ -59,11 +56,7 @@ import ScreenCaptureKit
                       surface.window === panel, !surface.isHiddenOrHasHiddenAncestor, surface.bounds.size == CGSize(width: 44, height: 44),
                       let ink = surface.layer?.sublayers?.first, ink.animationKeys()?.isEmpty != false,
                       let contents = ink.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID else { return false }
-                let observed = contents as! CGImage
-                guard observed.width == expected.width, observed.height == expected.height,
-                      let pixels = observed.dataProvider?.data, let reference = expected.dataProvider?.data,
-                      CFEqual(pixels, reference) else { return false }
-                drawn = observed
+                drawn = contents as! CGImage
                 return true
             }
         } catch {
@@ -73,6 +66,16 @@ import ScreenCaptureKit
             throw error
         }
         guard let drawn else { throw ReplayFailure("Missing resting bitmap for " + example.id) }
+        // Resolve the expected slice only after the mounted surface loaded its
+        // own artwork, so this replay cannot prewarm the UI lookup it exercises.
+        guard let expected = await NotoBadgeCatalog.shared.still(for: example.emoji) else {
+            throw ReplayFailure("Missing packaged Noto still for " + example.id)
+        }
+        guard drawn.width == expected.width, drawn.height == expected.height,
+              let pixels = drawn.dataProvider?.data, let reference = expected.dataProvider?.data,
+              CFEqual(pixels, reference) else {
+            throw ReplayFailure("Drawn Noto still differs for " + example.id)
+        }
         try savePNG(drawn, example.id + "-resting.png")
         let filter = try await panel.filter()
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: panel.configuration())

@@ -37,13 +37,8 @@ public struct ThreadCardProviderStatus: View {
                     Text(verbatim: number).font(.system(size: 21).monospacedDigit())
                         .foregroundStyle(NativePalette.overview.inkStrong.swiftUI)
                 } else if let emoji, !emoji.isEmpty {
-                    Group {
-                        if let entry = NotoBadgeCatalog.entries[emoji] {
-                            NotoThreadBadge(entry: entry, running: running)
-                                .frame(width: Self.diameter, height: Self.diameter)
-                                .frame(width: 22, height: 22)
-                        } else { Text(emoji).font(.system(size: 21)) }
-                    }.threadIdentityElement("emoji", detail: false, text: emoji)
+                    NotoEmojiBadge(emoji: emoji, running: running)
+                        .threadIdentityElement("emoji", detail: false, text: emoji)
                 }
                 else { NativeIcon(name: "MessageCircle", size: 20) }
             }.frame(width: Self.diameter, height: Self.diameter)

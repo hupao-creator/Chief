@@ -481,8 +481,9 @@ the playing card. Folder and tag activity continue to use their own dot sweep.
 
 The `overview-badge-entries` visit mounts a covered 🎨 Super Thread, a completed
 📦 Codex task and an interrupted ⏱️ Codex task through the production Overview.
-It requires each resting layer to show the matching packaged Noto bitmap with
-no animation, and saves the bitmap and window image for each visit.
+It requires each resting layer to decode on demand and show the matching
+packaged Noto bitmap with no animation, and saves the bitmap and window image
+for each visit.
 
 ## Harness Thread Markdown
 

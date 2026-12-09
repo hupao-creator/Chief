@@ -187,11 +187,13 @@ final class NativeThreadIdentityFlight {
             let size = CGSize(width: absolute.width / max(0.01, scale), height: absolute.height / max(0.01, scale))
             let layer = CALayer()
             layer.contentsScale = surface.window?.backingScaleFactor ?? 2
-            // Equal anchor frames do not imply equal glyph baselines: CATextLayer
-            // lays out fallback fonts and emoji differently from SwiftUI Text.
-            // Freeze the production heading's ink once, then let the compositor
-            // move it without another text layout at the reader handoff.
-            let renderer = ImageRenderer(content: NativeThreadHeadingInk(text: leaf.text, element: element)
+            // Equal anchor frames do not imply equal glyph baselines: the
+            // compositor copy uses the shared still when it is already decoded
+            // and otherwise keeps the system fallback. Freeze the production
+            // heading's ink once, then let the compositor move it without
+            // another text layout at the reader handoff.
+            let renderer = ImageRenderer(content: NativeThreadHeadingInk(text: leaf.text, element: element,
+                    loadsWhenDisplayed: false)
                 .frame(width: target.localSize.width, height: target.localSize.height, alignment: .topLeading)
                 .environment(\.self, environment))
             renderer.scale = layer.contentsScale
@@ -324,8 +326,8 @@ struct NativeThreadHeading: View {
     let title: String
     let emoji: String
 
-    static func emojiText(_ emoji: String) -> some View {
-        Text(emoji).font(.system(size: 44))
+    static func emojiText(_ emoji: String, loadsWhenDisplayed: Bool = true) -> some View {
+        NotoEmojiGlyph(emoji: emoji, size: 44, loadsWhenDisplayed: loadsWhenDisplayed)
     }
 
     static func titleText(_ title: String) -> some View {
@@ -349,9 +351,10 @@ struct NativeThreadHeading: View {
 private struct NativeThreadHeadingInk: View {
     let text: String
     let element: String
+    var loadsWhenDisplayed = true
     var body: some View {
         if element == "emoji" {
-            NativeThreadHeading.emojiText(text)
+            NativeThreadHeading.emojiText(text, loadsWhenDisplayed: loadsWhenDisplayed)
         } else {
             NativeThreadHeading.titleText(text)
                 .frame(maxWidth: .infinity, alignment: .leading)

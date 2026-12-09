@@ -106,7 +106,8 @@ private struct OverviewRailButton: View {
             // The SwiftUI button keeps keyboard focus, VoiceOver and the viewport-aware activity glyph.
             // The native surface below owns pointer input at the moving capsule boundary.
             Button(action: action) {
-                Text(verbatim: emoji).font(.system(size: 19 * OverviewTagMetrics.tagScale)).fixedSize()
+                // The bundled still stays still; only the activity ring behind it moves.
+                NotoEmojiGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale).fixedSize()
                     .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
                     .frame(width: diameter, height: diameter)
                     .frame(width: expanded ? width : diameter, alignment: .leading)

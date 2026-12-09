@@ -147,8 +147,9 @@ and upper card lip stay still. Selecting Reading retires card playback.
 They locate the perforation surfaces inside Project's folder button and Work's emoji button using the controls’ production layout anchors. Once the glyph positions have settled, the replay captures fourteen frames. Every visit requires sweeping Core Animation layers and changes in the captured pixels behind both glyphs. Completing the active task removes both decorations. The nonactivating panel leaves an edge on screen for WindowServer composition. The evidence contains window images, the glyph crops, `tag-activity.json` and the button, AX and native-surface frames in `tag-activity-geometry.json`.
 
 The `overview-badge-entries` visit selects a covered Super Thread, a completed
-Codex card and an interrupted Codex card through their Overview tags. It saves
-the resting bitmap from each card layer and its composited window image.
+Codex card and an interrupted Codex card through their Overview tags. It waits
+for each card to decode its own still on demand, then saves the resting bitmap
+and its composited window image.
 
 ```sh
 python3 demos/moku-panel-transition/remaining/run.py .build/overview-tag-activity tag-unread tag-activity tag-activity-reduced overview-badge-entries

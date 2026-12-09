@@ -490,10 +490,11 @@ the published filter selection updates immediately and the canvas refreshes on
 return. A change in status-filtered results alone keeps the selection.
 
 The left Liquid Glass column is vertically centered at the window edge.
-Compact controls are 46.2pt circles. Semantic tags show their emoji or 🏷️.
-Status choices show ⏳, 🔖, 🗂️ and 🏁 with localized titles. A button expands
-toward the center, keeping its glyph still. Its width includes the glyph,
-the measured single-line title and 13.2pt of inner padding, capped at
+Compact controls are 46.2pt circles. Semantic tags show their bundled Noto
+emoji or 🏷️ when none is set. Status choices show ⏳, 🔖, 🗂️ and 🏁 with
+localized titles. Inbox tag chips in the top row use the same still artwork.
+A button expands toward the center, keeping its glyph still. Its width includes
+the glyph, the measured single-line title and 13.2pt of inner padding, capped at
 189.2pt. Folder controls also cap at 16.5% of window width. Inbox controls
 can expand to the window midpoint so localized status names fit.
 A long title truncates at the trailing edge. The same title stays mounted as
@@ -523,8 +524,8 @@ The left filter buttons use native clear interactive Liquid Glass. Each
 selected button tints its glass. The unselected buttons keep the base material.
 
 Semantic tags and status choices take their tint from the dominant color of
-the displayed emoji, including the 🏷️ fallback for a tag without its own
-emoji. The renderer samples the system glyph in sRGB and averages pixels in
+the corresponding emoji, including the 🏷️ fallback for a tag without its own
+emoji. The renderer samples that system glyph in sRGB and averages pixels in
 its most common hue cluster. When colored detail covers less than one sixth
 of the visible glyph, the tint uses its average luminance as a neutral gray,
 limited to the range 0.30–0.72.
@@ -563,10 +564,10 @@ alone does not qualify. The selection tint and red unread count remain visible
 independently of activity.
 
 A transparent 28.6pt disk sits behind the folder icon or Inbox tag emoji in
-the top bar. A 39.6pt disk sits behind the semantic tag’s emoji on the left. Core
-Animation sweeps the Overview accent across fixed perforations in the same
-pattern as the running Agent badge. The icon and emoji stay still, including
-while a tag title is expanded.
+the top bar. A 39.6pt disk sits behind the semantic or status emoji on the left.
+Core Animation sweeps the Overview accent across fixed perforations in the same
+pattern as the running Agent badge. The icon and bundled Noto emoji stay still,
+including while a tag title is expanded.
 Hiding the workspace, scrolling the chip out of view, hiding or occluding the
 window, or detaching the view stops the sweep.
 

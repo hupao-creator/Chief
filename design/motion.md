@@ -43,7 +43,8 @@ badge. Their edge and title stay steady. Visible cards with official animations
 retain the source timing. Other running emoji move according to their Unicode
 subgroup. Pausing decorations, stopping the task and Reduce Motion present the
 resting image. Active folders and tags sweep the Overview accent behind their
-icon or emoji. [Tag activity](../app/macos/Sources/Host/Overview/README.md#tag-activity)
+icon or static Noto emoji; the glyph stays still.
+[Tag activity](../app/macos/Sources/Host/Overview/README.md#tag-activity)
 
 Source: [Agent badge](../app/macos/Sources/Shared/PluginUI/Cards/NotoThreadBadge.swift),
 [panel transition](../app/macos/Sources/Shared/PluginUI/Conversation/NativeReadingPanelTransition.swift),

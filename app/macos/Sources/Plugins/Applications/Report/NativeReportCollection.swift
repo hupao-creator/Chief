@@ -344,7 +344,7 @@ struct NativeReportCollection: View {
                     if playing && outgoingID == nil && identity(props[page]) == key { playbackStarted = key }
                 })
         } else {
-            Text(member.entry.view.emoji.string).font(.system(size: 72))
+            NotoEmojiGlyph(emoji: member.entry.view.emoji.string, size: 72)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

@@ -229,6 +229,7 @@ public struct NativeOverviewChrome: View {
                 let select = { onTagChange(filter) }
                 Button(action: select) {
                     HStack(spacing: OverviewTagMetrics.chipContentSpacing) {
+                        // The bundled still does not move with the activity ring.
                         OverviewTagPrefix(emoji: emoji)
                             .background {
                                 if filter.hasActiveTasks { OverviewTagActivityIndicator(diameter: 26 * OverviewTagMetrics.tagScale) }
@@ -330,7 +331,7 @@ struct OverviewTagPrefix: View {
     var body: some View {
         Group {
             if let emoji, !emoji.isEmpty {
-                Text(emoji).font(.system(size: OverviewTagMetrics.folderIcon))
+                NotoEmojiGlyph(emoji: emoji, size: OverviewTagMetrics.folderIcon)
             } else {
                 NativeIcon(name: "Folder", size: OverviewTagMetrics.folderIcon).opacity(0.72)
             }

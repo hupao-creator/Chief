@@ -890,7 +890,10 @@ is unavailable. The Overview Agent card surface supplies
 `agentThreadEmojiUsesLiquidGlass` to its Harness renderer. The default provider
 badge draws the emoji over a separate clear glass circle with the same
 emoji-derived tint strength as a selected left tag. Its native glass edge
-highlight remains visible without a separate stroke or edge mask. Agent and Super Thread cards draw the same bundled [Noto foreground](Cards/NotoThreadBadge.swift) for a supported emoji.
+highlight remains visible without a separate stroke or edge mask. Agent and
+Super Thread cards draw the same bundled [Noto foreground](Cards/NotoThreadBadge.swift)
+for a supported emoji. Until that still is decoded, the badge keeps the system
+emoji in the same 44pt seat; a missing or corrupt sequence retains it.
 Completion adds an adaptive green glass tint and a green check mark. Status
 precedence comes from the execution and background-work projection. Reduce
 Transparency uses opaque fills for both the outer card and the emoji circle,
@@ -1190,19 +1193,33 @@ including 0.76s at rest. Map and time emoji turn, plants and flags sway from
 their base, writing emoji trace a small diagonal and the other subgroups lift.
 The glass, rim, title and status overlays retain their own geometry.
 
-The [catalog and decoder](Cards/NotoBadgeCatalog.swift) look up the whole
-Unicode sequence. The embedded index addresses individual PNG and WebP slices
-in two memory-mapped packs. Stills have a 4 MiB reuse cache. A serial actor
-decodes admitted loops off the main actor and uses a 16 MiB reuse budget for decoded
+The [catalog and loader](Cards/NotoBadgeCatalog.swift) resolve the whole
+Unicode sequence when a surface first displays it. A shared actor reads the JSON
+index, stills pack and animations pack only when each is requested, off the main
+actor; a still-only surface never opens the animation pack. Decoded stills share
+a bounded 4 MiB artwork cache. Admitted loops use a 16 MiB actor cache for decoded
 frames. Visible playing layers also retain their own loop. Core Animation
 presents the original frame delays without a per-frame SwiftUI update.
 Stopping, Reduce Motion, a workspace pause, leaving the viewport, hiding or
 occluding the window, and detachment cancel playback and leave the still.
+Opening Overview, refreshing a catalog or updating a card body performs no pack
+I/O, index decode or bitmap decode on the main actor.
 [Resource inventory, sources and calibration](../../../../../scripts/noto-badges/README.md)
 
-Overview renders its perforations behind active folder icons and semantic-tag
-emoji. The chips use a transparent face and the Overview accent.
-Only the dots animate. The chip owns its glyph, glass selection tint and red unread count.
+[NotoEmojiGlyph](Cards/NotoEmojiGlyph.swift) renders every other standalone UI
+emoji: top tag chips, the left semantic and status rail, Agent conversation
+headings and history pages, the execution-edge pull, cited execution rows and
+coverless Super Thread covers. Its system text keeps the original font metrics
+as layout and fallback; a decoded still replaces only its ink, without changing
+the seat. Missing, unsupported or not-yet-decoded sequences therefore remain
+system emoji and never reflow the surrounding control. These static surfaces do
+not request animation, so they never open or decode the loop pack.
+
+Overview renders its perforations behind active folder icons and emoji tag
+chips. Tag and rail emoji use the bundled Noto still; folder icons remain
+native. The glyph stays still while only the dots animate. The chips use a
+transparent face and the Overview accent.
+The chip owns its glass selection tint and red unread count.
 [Tag activity](../../Host/Overview/README.md#tag-activity).
 
 [NativeStatusSpinner](Design/NativeStatusSpinner.swift) supplies the production

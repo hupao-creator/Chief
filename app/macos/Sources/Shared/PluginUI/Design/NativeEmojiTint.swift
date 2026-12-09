@@ -2,7 +2,8 @@ import AppKit
 import CoreText
 import SwiftUI
 
-/// Sample the displayed system glyph, including joined emoji and skin tones.
+/// Sample an emoji's system glyph, including joined sequences and skin tones.
+/// The drawn UI may use bundled Noto artwork; the tint stays stable across both.
 @MainActor public enum NativeEmojiTint {
     private final class Swatch {
         let color: Color
