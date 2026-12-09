@@ -2,13 +2,9 @@
 
 The shared [NativePlugins](../../Composition/NativePlugins.swift) composition registers Conversation and Browser (`iab`). The host in [Host/Sidecards](../../Host/Sidecards/) selects one expanded card, owns widths/responsive layout, outer transitions, focus and suppression, and injects [thread-bound capabilities](../../Shared/PluginAPI/SidecardPlugin.swift). Sidecards apply to ordinary Agent Threads.
 
-Agent reading and the selected Sidecard occupy independent panels with a 16pt
-workspace gap. A reader opened from a visible Overview Agent card has a tinted
-Regular Liquid Glass backing clipped to its main column. That backing covers
-both widths while an adjacent Sidecard opens or folds. The selected Sidecard
-uses an opaque reading-palette surface with a fine border. Reduce Transparency
-uses the opaque reading surface in the main column. The resident Moku Dock stays
-outside the panels. Separate 42pt round Liquid Glass launchers, spaced 14pt vertically,
+Agent reading and the selected Sidecard occupy independent opaque reading-palette
+panels with fine borders and a 16pt workspace gap. The resident Moku Dock stays
+outside them. Separate 42pt round Liquid Glass launchers, spaced 14pt vertically,
 remain centered in the right background margin and indicate the active card.
 Opening a different launcher switches the retained plugin session; selecting it
 again folds it. Per-plugin preferred widths and retained drag widths still belong

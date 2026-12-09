@@ -384,9 +384,9 @@ Agent panels carry source title/emoji ink separately during deferred opening,
 show a scoped skeleton while loading, and draw the full parsed Markdown body
 once the reader is admitted. Completed turns keep their footer in the normal layout; running turns keep
 their existing latest-message positioning.
-In the workspace, opening an Overview Agent card carries its glass into the
-reading panel and adds a soft violet tint. The card and reader share a 22 pt
-continuous corner. See the [material and accessibility contract](../../design/reading.md#opening-and-return).
+In the workspace, a solid reading surface travels between the Overview Agent
+card and the reader through a 22 pt continuous aperture.
+See the [opening and return contract](../../design/reading.md#opening-and-return).
 Closing to a visible card takes 420ms. Reader content fades over the first
 80%, travel reaches the source card at 86%, and the shell crossfades to the
 refreshed card over the final 14%. See the shared PluginUI and WindowNavigation

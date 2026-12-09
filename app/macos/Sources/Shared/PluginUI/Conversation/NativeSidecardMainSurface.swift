@@ -21,15 +21,10 @@ extension NativeGeometry {
     private var owner: ObjectIdentifier?
     private var fill: CGColor?
     private var border: CGColor?
-    private var glassRim: CGColor?
 
     func updateAppearance(in environment: EnvironmentValues) {
-        fill = environment.nativeAgentReadingUsesGlass
-            ? nil : NativePalette.thread.canvas.swiftUI.resolve(in: environment).cgColor
-        border = environment.nativeAgentReadingUsesGlass
-            ? nil : NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: environment).cgColor
-        glassRim = environment.nativeAgentReadingUsesGlass && !environment.nativeAgentReadingCarrierOwnsGlass
-            ? NativeAgentReadingGlass.rim(in: environment.colorScheme) : nil
+        fill = NativePalette.thread.canvas.swiftUI.resolve(in: environment).cgColor
+        border = NativePalette.thread.line.swiftUI.opacity(0.6).resolve(in: environment).cgColor
         if let shell { paint(shell, visible: owner == nil) }
     }
 
@@ -42,11 +37,10 @@ extension NativeGeometry {
 
     func paint(_ layer: CALayer, visible: Bool) {
         layer.backgroundColor = visible ? fill : nil
-        // The moving pages may own the opaque fill. The clipped glass and its
-        // edge stay on the shell while a Sidecard changes the column width.
-        let paperBorder = visible ? border : nil
-        layer.borderColor = layer === shell ? glassRim ?? paperBorder : paperBorder
-        layer.borderWidth = layer.borderColor == nil ? 0 : 1
+        layer.borderColor = visible ? border : nil
+        // A retained page already has its destination width during the fold.
+        // Only the layer carrying the paper should draw that edge.
+        layer.borderWidth = visible ? 1 : 0
     }
 
     static func shape(_ layer: CALayer) {
@@ -179,7 +173,6 @@ private struct MainColumnSurface<Document: View>: NSViewRepresentable {
 private final class MainColumnView: NSView {
     let readingPaper = NativeAgentReadingPaper()
     private let shell = MainColumnShell()
-    private var glass: NSHostingView<AnyView>?
     private let host = NSHostingView(rootView: AnyView(EmptyView()))
     private var selection: AnyHashable?
     private var workspaceSize = CGSize.zero
@@ -230,27 +223,6 @@ private final class MainColumnView: NSView {
         if dividerEdge !== environment.nativeSidecardDividerEdge {
             disconnectDivider()
             dividerEdge = environment.nativeSidecardDividerEdge
-        }
-        if environment.nativeAgentReadingUsesGlass {
-            let surface = AnyView(NativeAgentReadingGlass()
-                .environment(\.self, environment))
-            if let glass { glass.rootView = surface }
-            else {
-                let view = NSHostingView(rootView: surface)
-                view.sizingOptions = []
-                view.safeAreaRegions = []
-                view.identifier = .init("agent-reading-glass")
-                view.setAccessibilityHidden(true)
-                shell.addSubview(view, positioned: .below, relativeTo: host)
-                glass = view
-            }
-            // AppKit lays the document out at its final column width before
-            // Core Animation moves the shell. The glass covers both widths.
-            glass?.frame = NativeAgentReadingGlass.backingFrame(for: workspaceSize)
-            glass?.isHidden = environment.nativeAgentReadingCarrierOwnsGlass
-        } else {
-            glass?.removeFromSuperview()
-            glass = nil
         }
         readingPaper.updateAppearance(in: environment)
         if fitsImmediately || size != shell.frame.size || documentSize != host.frame.size {

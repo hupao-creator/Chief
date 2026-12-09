@@ -88,9 +88,9 @@ public final class NativeWorkspacePresentation {
     public private(set) var readingTarget: HarnessReadingTarget?
     public private(set) var readingPanelSource: CGRect?
     private var readingPanelSourceCardID: String?
-    private var overviewAgentGlassThread: ApplicationThreadRef?
-    fileprivate var usesOverviewAgentGlass: Bool {
-        selected != nil && selected == overviewAgentGlassThread
+    private var overviewAgentPanelThread: ApplicationThreadRef?
+    fileprivate var isOverviewAgentPanel: Bool {
+        selected != nil && selected == overviewAgentPanelThread
     }
     public var usesReadingPanel: Bool {
         guard let type = selected?.typeID else { return false }
@@ -289,7 +289,7 @@ public final class NativeWorkspacePresentation {
             readingPanelSourceCardID = selected == nil ? sourceCardID ?? overview.sourceCardID(for: ref) ?? ref.threadID.string : nil
             readingPanelSource = readingCollectionMember ? collectionPanel.memberFrame : readingPanelSourceCardID.flatMap { canvas.visibleFrame(for: $0) }
             if ref.typeID == "agent" {
-                overviewAgentGlassThread = fromOverviewCard && readingPanelSource != nil ? ref : nil
+                overviewAgentPanelThread = fromOverviewCard && readingPanelSource != nil ? ref : nil
             }
             threadIdentityVisit = ref.typeID == "agent" && (target == nil || sourceCardID != nil)
                 ? readingPanelSourceCardID.flatMap { threadIdentityRegistry.capture($0) } : nil
@@ -464,7 +464,7 @@ public final class NativeWorkspacePresentation {
     public func finishBack() {
         overview.recordApplicationClose()
         collectionPanel.returnToMembers()
-        overviewAgentGlassThread = nil
+        overviewAgentPanelThread = nil
         selected = nil; readingTarget = nil; threadIdentityVisit = nil; resetNavigation(); followUpVisible = false
         nativeApplicationNavigation = false
         applicationReturn = nil
@@ -1268,7 +1268,7 @@ public struct NativeWorkspaceView: View {
                 panelFrontIdentity: "workspace-reading-front",
                 threadPanelMotion: presentation.selected?.typeID == "agent",
                 reportPanelMotion: presentation.selected?.typeID == "report.document",
-                panelAgentReading: presentation.usesOverviewAgentGlass,
+                panelAgentReading: presentation.isOverviewAgentPanel,
                 requiresPanelSource: presentation.scene.talkReadingOrigin != nil,
                 onParentPresentationChange: { active in
                     guard presentation.navigationRouteID == routeID, active || presentation.selected != nil else { return }

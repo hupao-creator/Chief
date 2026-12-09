@@ -102,7 +102,6 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeReadingEntranceReady) private var parentEntranceReady
     @State private var progress = 0.0
@@ -224,9 +223,6 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
         }
         .onChange(of: reduceMotion) { _, value in
             if value && panelAgentReading && motion.active { settle(finishingClose: true) }
-        }
-        .onChange(of: reduceTransparency) { _, _ in
-            if panelAgentReading && motion.active { settle(finishingClose: true) }
         }
         .onChange(of: scenePhase) { _, value in if value != .active { settle(finishingClose: true) } }
         .onChange(of: direction, initial: true) { _, _ in bindActions() }
