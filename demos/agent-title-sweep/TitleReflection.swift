@@ -19,17 +19,10 @@ struct TitleReflection: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ZStack {
-            // Dim perforations distinguish a running card even between passes.
-            Color.clear.threadCardBadge {
-                BadgePerforations().fill(scheme == .dark ? .white.opacity(0.23) : .black.opacity(0.20))
-                    .frame(width: ThreadCardProviderStatus.diameter, height: ThreadCardProviderStatus.diameter)
-            }
-            ReflectionLayer(title: title, size: size, scale: scale, origin: origin, dark: scheme == .dark)
-                .id(MaskID(title: title, size: size, scale: scale))
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        ReflectionLayer(title: title, size: size, scale: scale, origin: origin, dark: scheme == .dark)
+            .id(MaskID(title: title, size: size, scale: scale))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private struct MaskID: Hashable {
@@ -79,11 +72,12 @@ private struct ReflectionMask: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(.white)
                 .frame(width: size.width - 2 * inset - ThreadCardProviderStatus.cornerClearance, alignment: .leading)
+                .mask { Perforations(surface: .title).fill(.white) }
                 .padding(inset)
 
             Color.clear.threadCardBadge {
                 let diameter = ThreadCardProviderStatus.diameter
-                BadgePerforations().fill(.white)
+                Perforations(surface: .badge).fill(.white)
                     .frame(width: diameter, height: diameter)
                     .overlay { Circle().strokeBorder(.white.opacity(0.72), lineWidth: 1) }
             }
@@ -92,17 +86,24 @@ private struct ReflectionMask: View {
     }
 }
 
-private struct BadgePerforations: Shape {
+private struct Perforations: Shape {
+    enum Surface { case title, badge }
+    let surface: Surface
+
     func path(in rect: CGRect) -> Path {
         let radius = rect.width / 2
-        let pitch = (radius - 1) / 4
+        let pitch: CGFloat = surface == .badge ? (radius - 1) / 4 : 2.5
+        let diameter: CGFloat = surface == .badge ? 2 : 1.4
+        let columns = Int(floor(rect.width / (2 * pitch)))
+        let rows = Int(floor(rect.height / (2 * pitch)))
         var dots = Path()
-        // Leave the stationary emoji clear in the middle of the glass.
-        for row in -4...4 {
-            for col in -4...4 {
-                let dx = CGFloat(col) * pitch, dy = CGFloat(row) * pitch
-                guard (radius * 0.66...radius - 1).contains(hypot(dx, dy)) else { continue }
-                dots.addEllipse(in: CGRect(x: rect.midX + dx - 1, y: rect.midY + dy - 1, width: 2, height: 2))
+        for row in -rows...rows {
+            for column in -columns...columns {
+                let dx = CGFloat(column) * pitch, dy = CGFloat(row) * pitch
+                // The badge reserves its centre for the stationary emoji.
+                if surface == .badge && !(radius * 0.66...radius - 1).contains(hypot(dx, dy)) { continue }
+                dots.addEllipse(in: CGRect(x: rect.midX + dx - diameter / 2, y: rect.midY + dy - diameter / 2,
+                                           width: diameter, height: diameter))
             }
         }
         return dots
@@ -153,10 +154,11 @@ private final class ReflectionSurface: NSView {
             layer?.addSublayer(plane)
         }
         edge.type = .radial
-        edge.bounds.size = CGSize(width: 116, height: 116)
+        edge.bounds.size = CGSize(width: 176, height: 176)
+        edge.opacity = 0
         edge.startPoint = CGPoint(x: 0.5, y: 0.5)
         edge.endPoint = CGPoint(x: 1, y: 1)
-        edge.locations = [0, 0.20, 0.50, 0.78, 1]
+        edge.locations = [0, 0.14, 0.34, 0.54, 0.72, 1]
         response.bounds.size = CGSize(width: 112, height: size.height)
         response.startPoint = CGPoint(x: 0, y: 0.5)
         response.endPoint = CGPoint(x: 1, y: 0.5)
@@ -178,7 +180,7 @@ private final class ReflectionSurface: NSView {
         let colors = [(steel, 0.0), (steel, 0.18), (steel, 0.85), (steel, 0.95),
                        (glint, 1), (glint, 0.60), (glint, 0)]
             .map { $0.0.withAlphaComponent($0.1).cgColor }
-        edge.colors = [1.0, 0.96, 0.82, 0.27, 0].map { edgeTint.copy(alpha: edgeTint.alpha * $0) ?? edgeTint }
+        edge.colors = [1.0, 0.96, 0.68, 0.24, 0.035, 0].map { edgeTint.copy(alpha: edgeTint.alpha * $0) ?? edgeTint }
         response.colors = colors
 
         guard self.origin != origin else { return }
@@ -217,6 +219,16 @@ private final class ReflectionSurface: NSView {
             pass.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.08, 0.75, 0.97)
             let cycle = CAAnimationGroup()
             cycle.animations = [pass]
+            if strip === edge {
+                // Fade in wall-clock time, independently of the eased contour travel.
+                let fade = CAKeyframeAnimation(keyPath: "opacity")
+                fade.values = [0, 1, 1, 0]
+                fade.keyTimes = [0, 0.32, 0.48, 1]
+                let ease = CAMediaTimingFunction(name: .easeInEaseOut)
+                fade.timingFunctions = [ease, CAMediaTimingFunction(name: .linear), ease]
+                fade.duration = SweepTiming.travel
+                cycle.animations = [pass, fade]
+            }
             cycle.duration = SweepTiming.cycle
             cycle.repeatCount = .infinity
             cycle.beginTime = strip.convertTime(origin, from: nil)

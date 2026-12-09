@@ -74,9 +74,13 @@ private struct Demo: View {
                     RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius)
                         .strokeBorder(palette.line.swiftUI.opacity(0.68), lineWidth: 0.6)
                         .allowsHitTesting(false)
-                    if state.running {
-                        TitleReflection(title: title, size: size, origin: state.origin)
+                    ZStack {
+                        if state.running {
+                            TitleReflection(title: title, size: size, origin: state.origin)
+                                .transition(.opacity)
+                        }
                     }
+                    .animation(.easeInOut(duration: 0.35), value: state.running)
                 }
                 .environment(\.threadCardProviderColor, plugin.themeColor ?? palette.provider.swiftUI)
             Text(caption).font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 4)
