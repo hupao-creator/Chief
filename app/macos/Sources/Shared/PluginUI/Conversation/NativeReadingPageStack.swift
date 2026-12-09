@@ -82,6 +82,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
     public var reportPanelMotion: Bool
     private let requiresPanelSource: Bool
     public var threadPanelMotion: Bool
+    private let panelAgentReading: Bool
     public var emphasizedOpening: Bool
     public var duration: TimeInterval
     public var axis: Axis
@@ -97,9 +98,11 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
     private var usesLayerBackdrop: Bool { panel && isolatesParent && stationaryParent && axis == .horizontal }
 
     private var animatesTravel: Bool {
-        enabled && (!requiresPanelSource || panelSource?() != nil)
+        enabled && !(panelAgentReading && reduceMotion) && (!requiresPanelSource || panelSource?() != nil)
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nativeReadingEntranceReady) private var parentEntranceReady
     @State private var progress = 0.0
@@ -121,6 +124,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
                 panelUsesGlass: Bool = false,
                 isolatesParent: Bool = false, panelSource: (() -> CGRect?)? = nil,
                 panelIdentity: NativeThreadIdentityVisit? = nil, panelFrontIdentity: JSONText? = nil, threadPanelMotion: Bool = false, reportPanelMotion: Bool = false,
+                panelAgentReading: Bool = false,
                 requiresPanelSource: Bool = false,
                 duration: TimeInterval = NativeReadingPageTiming.duration,
                 axis: Axis = .horizontal,
@@ -140,6 +144,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
         self.requiresPanelSource = requiresPanelSource
         self.reportPanelMotion = reportPanelMotion
         self.threadPanelMotion = threadPanelMotion
+        self.panelAgentReading = panelAgentReading
         self.axis = axis
         self.direction = direction
         self.historyPageID = historyPageID
@@ -217,6 +222,12 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             }
             mountedIdentity = identity
         }
+        .onChange(of: reduceMotion) { _, value in
+            if value && panelAgentReading && motion.active { settle(finishingClose: true) }
+        }
+        .onChange(of: reduceTransparency) { _, _ in
+            if panelAgentReading && motion.active { settle(finishingClose: true) }
+        }
         .onChange(of: scenePhase) { _, value in if value != .active { settle(finishingClose: true) } }
         .onChange(of: direction, initial: true) { _, _ in bindActions() }
         .onChange(of: enabled) { _, value in
@@ -264,7 +275,7 @@ public struct NativeReadingPageStack<Parent: View, Front: View>: View {
             }
             if open && panel {
                 NativeReadingPanelViewport(target: panelBounds, source: panelSource?(),
-                    usesGlass: panelUsesGlass,
+                    usesGlass: panelUsesGlass, agentReading: panelAgentReading,
                     open: panelContentReady || panelTransition != nil,
                     transition: panelTransition, contentReady: panelContentReady,
                     readerPreloading: panelReaderPreloading,

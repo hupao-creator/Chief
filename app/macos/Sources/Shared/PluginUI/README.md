@@ -26,6 +26,11 @@ history content retains its normal loading state without borrowing another
 execution's author. See the [reading contract](../../../../../design/reading.md).
 
 `overviewCardSurface` supplies untinted native Regular glass for Agent and Super Thread bodies in both appearances, with a full-height reading shade in Dark appearance and an opaque palette fill under Reduce Transparency.
+Opening an Overview Agent card in the workspace reveals a pre-sized live glass
+backing through the compositor aperture. The rim and tint follow the same
+animation as the aperture. The settled main column draws tinted glass behind
+the current and historical documents. See the [material and
+accessibility contract](../../../../../design/reading.md#opening-and-return).
 `nativeRegularCardGlass` supplies native regular glass with an opaque palette fill under Reduce Transparency.
 The [Agent card material demo](../../../../../demos/agent-card-glass/README.md) varies the
 whole-card glass, tint and corner radius on the production Harness renderer. Super Thread

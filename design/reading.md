@@ -87,6 +87,24 @@ redirect the flying title and emoji once from their presented positions to
 the measured main-column anchors. Live window resizing admits the handoff
 when panel travel finishes.
 
+Opening a mounted Agent card in Overview carries its Regular Liquid Glass into
+the reader. A live glass backing covers the entire source and destination
+extent. One Core Animation aperture defines the visible edge throughout travel,
+including during main-thread stalls. The compositor drives the rim and tint
+on the aperture's clock. The card, aperture and settled main column share a
+22 pt continuous corner. The reader's soft violet `accentSoft` tint fades in
+between 42% and 92% of the geometric expansion, reaching 22% color opacity
+in Light and 26% in Dark. Return and interrupted opening use the same
+geometry-based tint and reach untinted glass before crossfading into the card.
+The settled main column clips its backing and tint at the column's continuous
+edge. The backing covers both widths when an Execution Sidecard opens or
+folds. The Execution Sidecard has its own opaque 21 pt shell and glass launcher.
+If Overview
+has no return card, the reader fades in place. Reduce Transparency uses the
+opaque reading surface. Reduce Motion skips card travel in both directions.
+[Material handoff](../app/macos/Sources/Shared/PluginUI/Conversation/NativeAgentReadingGlass.swift) ·
+[Card material](../app/macos/Sources/Shared/PluginUI/Cards/ThreadCardMaterials.swift)
+
 The history index uses row metadata. A scoped reader constructs the selected
 body through its Harness renderer. For inline content, copies of a row share
 its first materialized view within that projection. A new projection owns a

@@ -17,6 +17,7 @@ struct NativeReadingPanelViewport<Content: View>: NSViewRepresentable {
     let target: CGRect
     let source: CGRect?
     let usesGlass: Bool
+    var agentReading = false
     let open: Bool
     let transition: NativeReadingPanelTransition?
     let contentReady: Bool
@@ -42,11 +43,15 @@ struct NativeReadingPanelViewport<Content: View>: NSViewRepresentable {
 
     func updateNSView(_ view: ReadingPanelView, context: Context) {
         var environment = context.environment
+        environment.nativeAgentReadingUsesGlass = agentReading && !environment.accessibilityReduceTransparency
+        let carriesAgentGlass = environment.nativeAgentReadingUsesGlass && transition?.fadeInPlace == false
+            && source.map { $0.width > 0 && $0.height > 0 } == true
+        environment.nativeAgentReadingCarrierOwnsGlass = carriesAgentGlass
         environment.nativeThreadPreparing = !contentReady && identity != nil
         environment.nativeThreadReaderPreloading = readerPreloading
         environment.nativeReadingInteractionActive = environment.nativeReadingInteractionActive && contentReady
         view.configure(target: target, source: source, open: open, transition: transition,
-            contentReady: contentReady, identity: identity,
+            contentReady: contentReady, identity: identity, agentReading: agentReading,
             environment: environment,
             paperColor: NativePalette.thread.canvas.swiftUI.resolve(in: context.environment).cgColor,
             content: AnyView(content.environment(\.self, environment)),
@@ -62,6 +67,8 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
     private let surface = ReadingPanelSurfaceView()
     private let aperture = CAShapeLayer()
     private let paper = CALayer()
+    private var handoff: NativeAgentMaterialHandoff?
+    private var agentReading = false
     private let glass: NSGlassEffectView?
     private let windowContentSpace: NSView?
     private var hosting: NSHostingView<AnyView>?
@@ -111,10 +118,11 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
 
     func configure(target: CGRect, source: CGRect?, open: Bool,
                    transition: NativeReadingPanelTransition?, contentReady: Bool, identity: NativeThreadIdentityVisit? = nil,
-                   environment: EnvironmentValues,
+                   agentReading: Bool, environment: EnvironmentValues,
                    paperColor: CGColor, content: AnyView,
                    onOpeningStarted: ((Int) -> Void)? = nil, onCompletion: @escaping (Int, Bool) -> Void) {
         self.environment = environment
+        self.agentReading = agentReading
         if self.identity !== identity {
             preparation?.cancel(); preparation = nil; prepared = false
             flight?.retire(); flight = nil; self.identity = identity
@@ -159,6 +167,16 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
             }
             hosting?.frame = windowContentSpace?.bounds ?? surface.bounds
         }
+        if environment.nativeAgentReadingCarrierOwnsGlass {
+            if handoff == nil {
+                handoff = NativeAgentMaterialHandoff(in: surface, below: hosting, environment: environment)
+            }
+            handoff?.cover(cardSize: self.source.size, readerSize: target.size)
+        } else if let handoff {
+            handoff.removeFromSuperview()
+            self.handoff = nil
+        }
+        paper.opacity = handoff == nil ? 1 : 0
         if transition?.closing != true {
             hosting?.layer?.opacity = contentReady ? 1 : 0
             hosting?.layer?.transform = CATransform3DIdentity
@@ -255,10 +273,18 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
         let timing = command.emphasized ? NativeReadingPageTiming.emphasizedOpening
             : command.thread ? CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)
                 : CAMediaTimingFunction(controlPoints: 0.42, 0, 0.58, 1)
+        let materialStart = handoff.map { _ in CACurrentMediaTime() }
+        defer {
+            if let fromPath, let toPath = aperture.path {
+                handoff?.follow(aperture: aperture, from: fromPath, to: toPath,
+                    cardSize: source.size, readerSize: target.size)
+            }
+        }
         if command.closing && command.thread, let content = hosting?.layer {
             NativeReadingPanelReturn.animate(surface: layer, content: content, aperture: aperture, paper: paper,
                 fromPosition: fromPosition, fromPath: fromPath, source: source,
-                readerWidth: target.width, duration: command.duration,
+                readerWidth: target.width, duration: command.duration, startedAt: materialStart,
+                destinationPath: agentReading ? path(source.size) : nil,
                 generation: command.generation, delegate: self)
             return
         }
@@ -297,6 +323,10 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
             CATransaction.commit()
             contentLayer.add(fade, forKey: "reading.fade")
         }
+        if let materialStart {
+            travel.beginTime = layer.convertTime(materialStart, from: nil)
+            clip.beginTime = aperture.convertTime(materialStart, from: nil)
+        }
         layer.add(travel, forKey: "reading.travel")
         aperture.add(clip, forKey: "reading.aperture")
     }
@@ -328,7 +358,12 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
     }
 
     private func path(_ size: CGSize) -> CGPath {
-        CGPath(roundedRect: CGRect(origin: .zero, size: size), cornerWidth: 22, cornerHeight: 22, transform: nil)
+        let rect = CGRect(origin: .zero, size: size)
+        if agentReading {
+            return RoundedRectangle(cornerRadius: NativeGeometry.overviewCardRadius, style: .continuous)
+                .path(in: rect).cgPath
+        }
+        return CGPath(roundedRect: rect, cornerWidth: 22, cornerHeight: 22, transform: nil)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -344,6 +379,7 @@ final class ReadingPanelView: NSView, CAAnimationDelegate {
     }
 
     func retire() {
+        handoff?.removeFromSuperview(); handoff = nil
         preparation?.cancel(); preparation = nil
         command = nil
         flight?.retire(); flight = nil; identity = nil

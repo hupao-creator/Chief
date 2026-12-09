@@ -138,7 +138,8 @@ The explicit `--benchmark-scenario overview` launch requires an isolated
 and disables scene restoration. `--benchmark-agent-emoji-badge flat|liquid-glass`
 is accepted only in that scenario. It selects the 44pt Agent emoji backdrop.
 Workspace and Demo use untinted Regular Liquid Glass for Agent and
-Super Thread cards. The Agent emoji uses a separate Clear glass backdrop. The benchmark uses the same card surface for both badge modes. Its public
+Super Thread cards. The Agent emoji uses a separate Clear glass backdrop. The
+benchmark uses the same card surface for both badge modes. Its public
 `benchmark-scenario.json` receipt records PID, material and accessibility settings.
 The [external comparison runner](../../tools/benchmarks/README.md#agent-emoji-badge-material-comparison)
 uses only the built artifact and that protocol, without linking product modules.
@@ -383,6 +384,9 @@ Agent panels carry source title/emoji ink separately during deferred opening,
 show a scoped skeleton while loading, and draw the full parsed Markdown body
 once the reader is admitted. Completed turns keep their footer in the normal layout; running turns keep
 their existing latest-message positioning.
+In the workspace, opening an Overview Agent card carries its glass into the
+reading panel and adds a soft violet tint. The card and reader share a 22 pt
+continuous corner. See the [material and accessibility contract](../../design/reading.md#opening-and-return).
 Closing to a visible card takes 420ms. Reader content fades over the first
 80%, travel reaches the source card at 86%, and the shell crossfades to the
 refreshed card over the final 14%. See the shared PluginUI and WindowNavigation

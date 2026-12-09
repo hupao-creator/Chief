@@ -142,6 +142,7 @@ public struct ThreadConversation: View {
     @State private var sidebarFocusRevision = 0
     @State private var userMessages = false
     @Environment(\.threadAgentDetail) private var agentDetail
+    @Environment(\.nativeAgentReadingUsesGlass) private var usesGlassReader
     @Environment(\.nativeAgentReadingPaper) private var agentReadingPaper
     @Environment(\.threadRelatedExecution) private var relatedExecution
     @Environment(\.nativeReportSidecards) private var reportSidecards
@@ -353,7 +354,7 @@ public struct ThreadConversation: View {
         .font(NativeTypography.inter(size: 16))
         .environment(\.nativeInteractionQuestionInDocument, true)
         .foregroundStyle(NativePalette.thread.ink.swiftUI)
-        .background(agentReadingPaper == nil ? NativePalette.thread.canvas.swiftUI : Color.clear)
+        .background(agentReadingPaper == nil && !usesGlassReader ? NativePalette.thread.canvas.swiftUI : Color.clear)
         .preference(key: ThreadConversationInputTargetKey.self, value: inputTarget(in: index))
         .onChange(of: threadId, initial: true) { _, _ in
             edgeHeadingVisit = nil
@@ -520,7 +521,7 @@ public struct ThreadConversation: View {
             } front: {
                 if readingPage {
                     historyPage()
-                        .background(NativePalette.thread.canvas.swiftUI)
+                        .background(usesGlassReader ? Color.clear : NativePalette.thread.canvas.swiftUI)
                         .environment(\.nativeInteractionQuestionInDocument, true)
                 }
             }

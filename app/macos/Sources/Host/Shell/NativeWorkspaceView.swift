@@ -88,6 +88,10 @@ public final class NativeWorkspacePresentation {
     public private(set) var readingTarget: HarnessReadingTarget?
     public private(set) var readingPanelSource: CGRect?
     private var readingPanelSourceCardID: String?
+    private var overviewAgentGlassThread: ApplicationThreadRef?
+    fileprivate var usesOverviewAgentGlass: Bool {
+        selected != nil && selected == overviewAgentGlassThread
+    }
     public var usesReadingPanel: Bool {
         guard let type = selected?.typeID else { return false }
         return type == "agent" || type == "report.document"
@@ -262,7 +266,8 @@ public final class NativeWorkspacePresentation {
         }
     }
 
-    public func open(_ ref: ApplicationThreadRef, target: HarnessReadingTarget? = nil, sourceCardID: String? = nil) {
+    public func open(_ ref: ApplicationThreadRef, target: HarnessReadingTarget? = nil, sourceCardID: String? = nil,
+                     fromOverviewCard: Bool = false) {
         guard !onboarding.blocksWorkspace, !scene.settingsOpen else { return }
         if ref.typeID == "agent" {
             guard workspace.catalog.thread(ref.threadID)?.canOpenReader(at: target) == true else { return }
@@ -283,6 +288,9 @@ public final class NativeWorkspacePresentation {
             if readingCollectionMember { overview.holdCollectionRank(for: ref) }
             readingPanelSourceCardID = selected == nil ? sourceCardID ?? overview.sourceCardID(for: ref) ?? ref.threadID.string : nil
             readingPanelSource = readingCollectionMember ? collectionPanel.memberFrame : readingPanelSourceCardID.flatMap { canvas.visibleFrame(for: $0) }
+            if ref.typeID == "agent" {
+                overviewAgentGlassThread = fromOverviewCard && readingPanelSource != nil ? ref : nil
+            }
             threadIdentityVisit = ref.typeID == "agent" && (target == nil || sourceCardID != nil)
                 ? readingPanelSourceCardID.flatMap { threadIdentityRegistry.capture($0) } : nil
         }
@@ -456,6 +464,7 @@ public final class NativeWorkspacePresentation {
     public func finishBack() {
         overview.recordApplicationClose()
         collectionPanel.returnToMembers()
+        overviewAgentGlassThread = nil
         selected = nil; readingTarget = nil; threadIdentityVisit = nil; resetNavigation(); followUpVisible = false
         nativeApplicationNavigation = false
         applicationReturn = nil
@@ -1259,6 +1268,7 @@ public struct NativeWorkspaceView: View {
                 panelFrontIdentity: "workspace-reading-front",
                 threadPanelMotion: presentation.selected?.typeID == "agent",
                 reportPanelMotion: presentation.selected?.typeID == "report.document",
+                panelAgentReading: presentation.usesOverviewAgentGlass,
                 requiresPanelSource: presentation.scene.talkReadingOrigin != nil,
                 onParentPresentationChange: { active in
                     guard presentation.navigationRouteID == routeID, active || presentation.selected != nil else { return }
@@ -1278,7 +1288,10 @@ public struct NativeWorkspaceView: View {
                 onClose: { if presentation.navigationRouteID == routeID { presentation.finishBack() } }) {
                 NativeOverviewWorkspaceView(model: presentation.overview,
                     callbacks: NativeOverviewWorkspaceCallbacks(
-                        openThread: { id, target in presentation.open(ApplicationThreadRef(threadID: id, typeID: "agent"), target: target) },
+                        openThread: { id, target in
+                            presentation.open(ApplicationThreadRef(threadID: id, typeID: "agent"),
+                                target: target, fromOverviewCard: true)
+                        },
                         openApplication: { presentation.open($0, target: $1) },
                         onSettings: { presentation.openSettings() }),
                     interactionPaused: presentation.scene.interactionPaused || presentation.messageMotion.active,
