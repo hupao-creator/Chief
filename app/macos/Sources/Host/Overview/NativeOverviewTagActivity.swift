@@ -22,7 +22,7 @@ enum OverviewTagActivityVisibility {
 /// visible. A hot artwork cache still renders immediately; the gate only stops
 /// new work and cancels the task when the seat leaves the viewport.
 struct OverviewTagGlyph: View {
-    private struct UsageKey: Equatable {
+    private struct UsageState: Equatable {
         let emoji: String
         let visible: Bool
         let active: Bool
@@ -31,23 +31,48 @@ struct OverviewTagGlyph: View {
     let emoji: String
     let size: CGFloat
     let surface: StaticString
+    let usageID: String
     let active: Bool
     @State private var inViewport = false
+    @State private var registeredKey: NativeTagUsageCycles.Key?
     @Environment(\.overviewTagActivityVisible) private var activityVisible
+    @Environment(\.nativeEmojiDisplayVisible) private var displayVisible
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NotoEmojiGlyph(emoji: emoji, size: size)
-            .environment(\.notoEmojiLoadingVisible, activityVisible && inViewport)
+            .environment(\.notoEmojiLoadingVisible, actualVisible)
             .background {
                 Color.clear
                     .onGeometryChange(for: Bool.self) { geometry in
                         OverviewTagActivityVisibility.isInViewport(geometry)
                     } action: { inViewport = $0 }
             }
-            .task(id: UsageKey(emoji: emoji, visible: activityVisible && inViewport, active: active)) {
-                guard activityVisible, inViewport else { return }
-                DevDiagnostics.emojiUsage(surface: surface, branch: "displayed", emoji: emoji, active: active)
+            .onChange(of: UsageState(emoji: emoji, visible: actualVisible, active: active), initial: true) { _, _ in
+                synchronizeUsage()
             }
+            .onDisappear { releaseUsage() }
+    }
+
+    private var actualVisible: Bool {
+        activityVisible && displayVisible && inViewport && scenePhase != .background
+    }
+
+    private func synchronizeUsage() {
+        let next = actualVisible
+            ? NativeTagUsageCycles.Key(surface: String(describing: surface), id: usageID,
+                                       emoji: emoji, active: active)
+            : nil
+        guard next != registeredKey else { return }
+        if let registeredKey { NativeTagUsageCycles.shared.end(registeredKey) }
+        registeredKey = next
+        guard let next, NativeTagUsageCycles.shared.begin(next) else { return }
+        DevDiagnostics.emojiUsage(surface: surface, branch: "displayed", emoji: emoji, active: active)
+    }
+
+    private func releaseUsage() {
+        if let registeredKey { NativeTagUsageCycles.shared.end(registeredKey) }
+        registeredKey = nil
     }
 }
 

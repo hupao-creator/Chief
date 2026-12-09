@@ -30,12 +30,15 @@ struct NotoThreadBadge: NSViewRepresentable {
     @Environment(\.threadCardAnimationVisibility) private var visibility
     @Environment(\.threadCardCloudAnimationsEnabled) private var enabled
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.nativeEmojiDisplayVisible) private var displayVisible
 
     func makeNSView(context: Context) -> NotoThreadBadgeSurface { NotoThreadBadgeSurface() }
 
     func updateNSView(_ view: NotoThreadBadgeSurface, context: Context) {
         view.update(artwork, running: running, motion: running && enabled && !reduceMotion
-                    && scenePhase != .background && (visibility?.isVisible ?? true))
+                    && scenePhase != .background && (visibility?.isVisible ?? true),
+                    displayVisible: displayVisible && scenePhase != .background
+                        && (visibility?.isVisible ?? true))
     }
 
     static func dismantleNSView(_ view: NotoThreadBadgeSurface, coordinator: ()) { view.retire() }
@@ -64,9 +67,17 @@ private enum BadgeMovement {
 }
 
 final class NotoThreadBadgeSurface: NSView {
+    private struct DisplayState: Equatable {
+        let emoji: String
+        let running: Bool
+    }
+
     private let ink = CALayer()
     private var artwork: NotoBadgeArtwork?
     private var wantsMotion = false
+    private var wantsDisplay = false
+    private var running = false
+    private var displayedState: DisplayState?
     private var admitted = false
     private var side: CGFloat = 22
     private var load: Task<Void, Never>?
@@ -86,12 +97,15 @@ final class NotoThreadBadgeSurface: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
 
-    func update(_ artwork: NotoBadgeArtwork, running: Bool, motion: Bool) {
+    func update(_ artwork: NotoBadgeArtwork, running: Bool, motion: Bool, displayVisible: Bool) {
         if self.artwork !== artwork {
             stopPlayback()
             self.artwork = artwork
+            self.displayedState = nil
             ink.contents = artwork.still
         }
+        self.running = running
+        wantsDisplay = displayVisible
         identifier = NSUserInterfaceItemIdentifier(running ? "NotoRunningBadge" : "NotoRestingBadge")
         wantsMotion = motion
         synchronize()
@@ -99,6 +113,7 @@ final class NotoThreadBadgeSurface: NSView {
 
     func retire() {
         wantsMotion = false
+        wantsDisplay = false
         stopPlayback()
     }
 
@@ -133,7 +148,21 @@ final class NotoThreadBadgeSurface: NSView {
         placeInk()
     }
 
+    private func synchronizeDisplay() {
+        let visible = wantsDisplay && !bounds.isEmpty && !isHiddenOrHasHiddenAncestor
+            && window?.occlusionState.contains(.visible) == true
+        let next = visible
+            ? artwork.map { DisplayState(emoji: $0.emoji, running: running) }
+            : nil
+        guard next != displayedState else { return }
+        displayedState = next
+        guard let next else { return }
+        DevDiagnostics.emojiUsage(surface: "badge", branch: "displayed",
+                                  emoji: next.emoji, active: next.running)
+    }
+
     @objc private func synchronize() {
+        synchronizeDisplay()
         let visible = wantsMotion && !bounds.isEmpty && !isHiddenOrHasHiddenAncestor
             && window?.occlusionState.contains(.visible) == true
         guard visible != admitted, let artwork else { return }

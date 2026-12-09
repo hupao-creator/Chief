@@ -1221,23 +1221,37 @@ system emoji and never reflow the surrounding control. These static surfaces do
 not request animation, so they never open or decode the loop pack.
 
 Development builds write one OSLog `emoji_usage` notice per actual surface
-admission: tag displays only after viewport admission, and badge events only
-after an animation is admitted. Tag branches are `displayed`; badge branches are
-`official_playing` after an official loop is attached, `official_failed` when
-an indexed loop cannot decode, and `micro_playing` when the subgroup motion is
-attached. Resting, hidden, occluded or Reduce Motion badges log no playback.
+state. Tag `displayed` events fire only after workspace, window and scroll
+viewport admission; duplicate SwiftUI presentations share one visibility cycle,
+so the first visible instance logs once, a hidden window logs none, and
+re-presentation or an active-state change opens a new cycle. Badge `displayed`
+events cover visible static and animated badges, including stopped, completed,
+Super Thread and Reduce Motion states; `active` records whether the badge is
+running. Badge playback and failure stay separate branches: `official_playing`
+after an official loop is attached, `official_failed` when an indexed loop
+cannot decode, and `micro_playing` when subgroup motion is attached. Heading,
+Report related-execution and coverless-cover displays use `heading`,
+`report_execution` and `report_cover`; they follow the reading page, row
+viewport, carousel page and window exposure. Resting, hidden, occluded or
+Reduce Motion badges log no playback.
+
 Fields are `surface`, `branch`, `emoji`, scalar `points`, `subgroup` and
 `active`; no titles, message text or identifiers. Subgroup spaces become `_`
-so the fields stay tokenized. Unchanged emoji, viewport and active state do not
-repeat a tag event. Non-development channels emit nothing. Inspect or tally
-actual usage with:
+so the fields stay tokenized. Non-development channels emit nothing. Inspect
+or tally with:
 
 ```sh
 /usr/bin/log show --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND category == "emoji"' --style compact --last 24h
+
 /usr/bin/log show --predicate 'subsystem == "com.mokusei.native.dev.diagnostics" AND category == "emoji"' --style compact --last 24h \
-  | sed -nE 's/.*emoji_usage surface=([^ ]+) branch=([^ ]+) emoji=([^ ]+) points=([^ ]+) subgroup=([^ ]+) active=([^ ]+).*/\1 \2 \3 subgroup=\5 active=\6/p' \
+  | sed -nE 's/.*emoji_usage surface=([^ ]+) branch=([^ ]+) emoji=([^ ]+) points=([^ ]+) subgroup=([^ ]+) active=([^ ]+).*/\1 \2 \4/p' \
+  | awk '{ n=split($3,a,","); key=""; for(i=1;i<=n;i++) if(a[i]!="U+FE0F") key=key (key==""?"":",") a[i]; if(key=="") key="-"; print $1, $2, key }' \
   | sort | uniq -c | sort -nr
 ```
+
+The key column removes `U+FE0F`, matching the catalog's alias identity, so
+equivalent spellings aggregate. `branch` keeps display and playback separate;
+add `awk '$2 == "displayed"'` before the tally to count display only.
 
 Overview renders its perforations behind active folder icons and Inbox or
 semantic tag emoji. Tag and rail emoji use the bundled Noto still; folder icons

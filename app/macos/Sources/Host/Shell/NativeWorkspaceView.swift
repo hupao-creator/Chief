@@ -1044,6 +1044,7 @@ public struct NativeWorkspaceView: View {
     @Environment(\.controlActiveState) private var controlActiveState
     @State private var presentation: NativeWorkspacePresentation
     @State private var canvasInputRegions = NativeCanvasInputRegions()
+    @State private var windowVisible = false
     public init(model: NativeWorkspaceModel, presentation: NativeWorkspacePresentation? = nil) {
         self.model = model; _presentation = State(initialValue: presentation ?? NativeWorkspacePresentation(workspace: model))
     }
@@ -1117,6 +1118,8 @@ public struct NativeWorkspaceView: View {
         .environment(\.nativeOfflineDraftEditing, model.hasInitialContent && !model.runtimeAvailable && !model.stopping)
         .environment(\.nativeCanvasInputRegions, canvasInputRegions)
         .coordinateSpace(name: "workspace")
+        .background(NativeSettingsWindowVisibility { windowVisible = $0 })
+        .environment(\.nativeEmojiDisplayVisible, windowVisible)
         .onChange(of: scenePhase, initial: true) { _, phase in presentation.setScenePhase(phase) }
         .onChange(of: controlActiveState, initial: true) { _, state in presentation.setReadingWindowActive(state == .key) }
         .onChange(of: presentation.voice.state) { _, state in

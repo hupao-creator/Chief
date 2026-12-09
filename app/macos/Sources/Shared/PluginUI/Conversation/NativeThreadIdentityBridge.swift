@@ -335,7 +335,8 @@ struct NativeThreadHeading: View {
     let emoji: String
 
     static func emojiText(_ emoji: String, still: CGImage? = nil, loadsWhenDisplayed: Bool = true) -> some View {
-        NotoEmojiGlyph(emoji: emoji, size: 44, still: still, loadsWhenDisplayed: loadsWhenDisplayed)
+        NotoEmojiGlyph(emoji: emoji, size: 44, still: still, loadsWhenDisplayed: loadsWhenDisplayed,
+                       usageSurface: "heading")
     }
 
     static func titleText(_ title: String) -> some View {

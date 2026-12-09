@@ -22,6 +22,7 @@ public struct ThreadCardProviderStatus: View {
     @Environment(\.threadCardUnread) private var unread
     @Environment(\.threadCardProviderColor) private var providerColor
     @Environment(\.threadCardAnimationVisibility) private var animationVisibility
+    @Environment(\.nativeEmojiDisplayVisible) private var displayVisible
     public init(label: String, emoji: String? = nil,
                 terminal: ThreadCardTerminalStatus? = nil,
                 emojiUsesLiquidGlass: Bool = false, running: Bool = false, showsArchive: Bool = false) {
@@ -80,7 +81,7 @@ public struct ThreadCardProviderStatus: View {
         return NotoBadgeCatalog.cachedArtwork(for: emoji)
     }
     private var emojiLoadKey: ThreadCardEmojiLoadKey {
-        .init(emoji: emoji ?? "", visible: animationVisibility?.isVisible ?? true,
+        .init(emoji: emoji ?? "", visible: displayVisible && (animationVisibility?.isVisible ?? true),
               showsArchive: showsArchive, hasNumber: number != nil)
     }
     private var tone: Color {

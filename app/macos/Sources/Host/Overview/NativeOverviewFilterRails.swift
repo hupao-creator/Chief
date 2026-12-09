@@ -109,7 +109,8 @@ private struct OverviewRailButton: View {
             Button(action: action) {
                 // The bundled still stays still; only the activity ring behind it moves.
                 OverviewTagGlyph(emoji: emoji, size: 19 * OverviewTagMetrics.tagScale,
-                                 surface: isStatusFilter ? "filter_left" : "tag_left", active: hasActiveTasks)
+                                 surface: isStatusFilter ? "filter_left" : "tag_left",
+                                 usageID: id, active: hasActiveTasks)
                     .fixedSize()
                     .background { if hasActiveTasks { OverviewTagActivityIndicator(diameter: 36 * OverviewTagMetrics.tagScale) } }
                     .frame(width: diameter, height: diameter)

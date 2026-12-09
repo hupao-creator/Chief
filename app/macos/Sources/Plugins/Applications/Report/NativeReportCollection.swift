@@ -107,7 +107,7 @@ struct NativeReportCollection: View {
                             let visible = incoming || member.entry.ref == outgoingID
                             NativeReportCarouselPlane(part: .cover, turn: visible ? turn : nil, outgoing: !incoming,
                                 finished: { id in if incoming && turn?.id == id { turn = nil } }) {
-                                    cover(member)
+                                    cover(member, visible: visible)
                                 }
                                 .opacity(visible ? 1 : 0)
                         }
@@ -334,7 +334,7 @@ struct NativeReportCollection: View {
             interacting = false
         }
     }
-    @ViewBuilder private func cover(_ member: ApplicationThreadProps<NativeReportView>) -> some View {
+    @ViewBuilder private func cover(_ member: ApplicationThreadProps<NativeReportView>, visible: Bool) -> some View {
         if member.entry.view.hasCover {
             let key = identity(member)
             NativeReportCover(props: member, playback: coverPlayback(member.entry.ref),
@@ -344,7 +344,9 @@ struct NativeReportCollection: View {
                     if playing && outgoingID == nil && identity(props[page]) == key { playbackStarted = key }
                 })
         } else {
-            NotoEmojiGlyph(emoji: member.entry.view.emoji.string, size: 72)
+            NotoEmojiGlyph(emoji: member.entry.view.emoji.string, size: 72,
+                           usageSurface: "report_cover")
+                .environment(\.notoEmojiLoadingVisible, visible && (visibility?.isVisible ?? true))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

@@ -129,7 +129,8 @@ actor NotoBadgeLoader {
     func artwork(for emoji: String) -> NotoBadgeArtwork? {
         guard !Task.isCancelled else { return nil }
         if let cached = NotoBadgeCatalog.cachedArtwork(for: emoji) { return cached }
-        guard let entry = entry(for: emoji), let still = decodeStill(entry.still) else { return nil }
+        guard let entry = entry(for: emoji) else { return nil }
+        guard !Task.isCancelled, let still = decodeStill(entry.still) else { return nil }
         let artwork = NotoBadgeArtwork(emoji: emoji, entry: entry, still: still)
         NotoBadgeCatalog.store(artwork)
         return artwork
@@ -146,6 +147,7 @@ actor NotoBadgeLoader {
         let key = artwork.emoji as NSString
         if let loop = loops.object(forKey: key) { return loop }
         guard let source = source(animation, in: animationsData()),
+              !Task.isCancelled,
               let loop = NotoBadgeLoop(source: source) else { return nil }
         loops.setObject(loop, forKey: key, cost: loop.cost)
         return loop
@@ -162,7 +164,7 @@ actor NotoBadgeLoader {
     }
 
     private func decodeStill(_ image: NotoBadgeImage) -> CGImage? {
-        guard let source = source(image, in: stillsData()),
+        guard let source = source(image, in: stillsData()), !Task.isCancelled,
               let bitmap = CGImageSourceCreateImageAtIndex(source, 0,
                   [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
               bitmap.width > 0, bitmap.height > 0 else { return nil }
