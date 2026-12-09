@@ -66,9 +66,9 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
         sent.append($0.input(knownDirectoryReferencesAsText: true))
     }
     var stops = 0
-    func dock(running: Bool) -> some View {
+    func dock(running: Bool, landing: Bool = false) -> some View {
         NativeMokuScene(state: scene) { Color.clear } dock: {
-            NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", running: running,
+            NativeMokuDock(state: scene, draft: draft, cwd: "/fixture", landing: landing, running: running,
                            onSend: send, onCancel: { stops += 1 })
         } settings: { EmptyView() }
             .environment(\.scenePhase, .active).environment(\.locale, Locale(identifier: "en"))
@@ -279,7 +279,7 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     func checkWarning(_ error: String?, snapshot: String) async throws {
         let deadline = ContinuousClock.now + .seconds(4)
         let bounds = content.bounds
-        let height = min(180, bounds.height)
+        let height = min(240, bounds.height)
         let footer = NSRect(x: bounds.minX, y: content.isFlipped ? bounds.maxY - height : bounds.minY,
                             width: bounds.width, height: height)
         guard let bitmap = content.bitmapImageRepForCachingDisplay(in: footer) else {
@@ -348,17 +348,52 @@ private struct ChiefInputReplayFailure: Error, CustomStringConvertible {
     try require(scene.inputOpen && !scene.inputLeaving && afterEscape.string == draftText &&
         draft.attachments == attachments, "Rapid reopening after Escape lost the draft")
 
-    // A second writer advances the saved revision, so this mounted editor's
-    // next edit hits the real device-persistence conflict path.
+    host.rootView = dock(running: false, landing: true)
+    try await Task.sleep(for: .milliseconds(550))
+    let landingEditor = try await focusEditor()
+    try await oversizedPaste(landingEditor, snapshot: "landing-paste-warning")
+    host.rootView = dock(running: false)
+    try await Task.sleep(for: .milliseconds(550))
+    try require(!scene.inputOpen && !scene.inputLeaving, "Leaving Landing did not fold the editor")
+    try require(draft.error == pasteError, "Automatic Landing fold cleared the paste warning")
+    scene.toggleInput()
+    let afterLanding = try await focusEditor()
+    try await checkWarning(pasteError, snapshot: "overview-after-landing")
+    try require(afterLanding.string == draftText && draft.attachments == attachments,
+        "Reopening after leaving Landing lost the draft")
+    print("Passed automatic Landing fold: the paste warning and draft survived the move to Overview.")
+
+    // The losing window presses Return without editing after the other writer
+    // has saved. The conflict occurs when Send tries to prepare its handoff.
     let otherWriter = NativeComposerDraft(services: services, persistence: dockPersistence)
-    otherWriter.inputText = "Newer saved revision"
+    let winningText = "Newer saved revision"
+    otherWriter.inputText = winningText
     try require(otherWriter.error == nil, "Could not advance the saved draft revision")
-    afterEscape.setSelectedRange(NSRange(location: draftText.utf16.count, length: 0))
-    afterEscape.insertText("!", replacementRange: afterEscape.selectedRange())
+    let sendsBeforeConflict = sent.count
+    afterLanding.keyDown(with: key("\r", code: 36, panel: panel))
+    let afterRejectedSend = try await focusEditor()
+    let sendSaveError = "草稿未能保存到设备：Another owner changed this draft. Reopen it to review the saved input."
+    try require(draft.error == sendSaveError, "Return did not report the pre-dispatch save conflict: \(draft.error ?? "nil")")
+    try await checkWarning(sendSaveError, snapshot: "overview-send-save-warning")
+    afterRejectedSend.keyDown(with: key("\u{1B}", code: 53, panel: panel))
+    try require(!scene.inputOpen && draft.error == sendSaveError, "Escape cleared the send save error")
+    try await Task.sleep(for: .milliseconds(500))
+    scene.toggleInput()
+    let afterSendConflict = try await focusEditor()
+    try await checkWarning(sendSaveError, snapshot: "overview-reopened-send-save-warning")
+    let saved = try dockPersistence.load()
+    try require(afterSendConflict.string == draftText && draft.text == draftText && draft.attachments == attachments &&
+        saved?.text == winningText && saved?.attachments == attachments && saved?.pending == nil &&
+        !draft.hasInterruptedSend && sent.count == sendsBeforeConflict,
+        "A failed handoff changed the losing draft, overwrote the winning revision or dispatched")
+    print("Passed Return save conflict: zero dispatches, both revisions preserved and warning visible after reopening.")
+
+    afterSendConflict.setSelectedRange(NSRange(location: draftText.utf16.count, length: 0))
+    afterSendConflict.insertText("!", replacementRange: afterSendConflict.selectedRange())
     guard let saveError = draft.error, saveError.hasPrefix("草稿未能保存到设备：") else {
         throw ChiefInputReplayFailure(description: "Conflicting editor did not report a save error")
     }
-    afterEscape.keyDown(with: key("\u{1B}", code: 53, panel: panel))
+    afterSendConflict.keyDown(with: key("\u{1B}", code: 53, panel: panel))
     try require(!scene.inputOpen && draft.error == saveError, "Escape cleared the save error")
     try await Task.sleep(for: .milliseconds(500))
     try require(!scene.inputLeaving, "Save-error fold did not finish")

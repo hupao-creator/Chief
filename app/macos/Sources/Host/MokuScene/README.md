@@ -257,8 +257,10 @@ Focus loss, native menus, attachment sheets, modal panels and visible child
 windows also retain landing input. Cross-app observers belong only to presented
 Talk notifications and retire when the notification hides or the Dock unmounts.
 
-Outside clicks fold the unpinned Overview bottom Dock. Folding clears the
-current draft's operation error as the fold begins. Reopening retains the text,
+An outside click, Escape, or an input toggle can fold the unpinned Overview
+bottom Dock. These user dismissals clear the current draft's operation error as
+the fold begins. Automatic folds, including the move from Landing when the first
+card appears, preserve an existing operation error. Reopening retains the text,
 attachments and any device save error. Later operations can report their own errors.
 
 The same persistent capsule and character host own running, thinking, Talk and

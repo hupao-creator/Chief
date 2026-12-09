@@ -961,6 +961,9 @@ check the original receipt when the send lock is free. A prior command blocking
 a different draft cannot claim that draft, even when both messages have the
 same text. Local recovery is available when there is no retained receipt.
 Storage errors belong to the failed write and clear when persistence succeeds.
+If saving the handoff fails before dispatch, Send leaves the editor's input
+and the saved revision intact and shows the device save warning. A send already
+in progress reports its own operation warning.
 Resolving a tracked handoff saves a cleanup ID atomically with the successor.
 Cleanup can finish after reopening, even if the journal already released the
 receipt. Querying a historical phase never submits input. An existing fork with

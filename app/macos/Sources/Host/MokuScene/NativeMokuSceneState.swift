@@ -197,7 +197,7 @@ import ChiefPluginUI
         guard dockRouteVisible, inputInteractionReady else { return }
         let opening = !inputOpen
         let refocusingPinnedInput = inputPinnedOpen && inputOpen && !dockCovered
-        if !refocusingPinnedInput { setInputOpen(!inputOpen) }
+        if !refocusingPinnedInput { setInputOpen(!inputOpen, userInitiated: true) }
 
         // Compose accepts typing during the ink animation. In a pinned Agent
         // editor it can refocus even when TOC navigation suppressed autofocus.
@@ -309,10 +309,15 @@ import ChiefPluginUI
         if conversation?.presented == false { conversation = nil }
     }
     func closeConversation() {
-        if !landingActive { setInputOpen(false) }
+        if !landingActive { setInputOpen(false, userInitiated: true) }
         conversation = nil
     }
+
     public func setInputOpen(_ open: Bool) {
+        setInputOpen(open, userInitiated: false)
+    }
+
+    private func setInputOpen(_ open: Bool, userInitiated: Bool) {
         guard !open || inputInteractionReady else { return }
         guard !settingsOpen else { return }
         guard !disabled || !open else { return }
@@ -328,7 +333,7 @@ import ChiefPluginUI
             retiringInput = nil; capsuleSealed = false; inputOpen = true
         }
         else {
-            if overviewVisible, !readingPanelVisible, !landingActive, !inputPinnedOpen {
+            if userInitiated, overviewVisible, !readingPanelVisible, !landingActive, !inputPinnedOpen {
                 composerDraft?.clearError()
             }
             retiringInput = conversation.map(RetiringInput.conversation) ?? .composer

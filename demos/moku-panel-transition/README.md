@@ -611,9 +611,14 @@ and red warning ink in footer PNGs saved in the replay workspace. It folds throu
 a window-local click on the blank backdrop and reopens with the text and staged
 attachment. A second paste must show the warning again. A local
 Escape key and immediate scene toggle check that the warning clears before the
-fold finishes and stays cleared during reversal. A second draft writer advances
-the on-device revision to induce a save conflict. Folding and reopening must
-keep the save warning visible on return, along with the unsaved edit and attachment.
+fold finishes and stays cleared during reversal. The fixture then switches the
+mounted Dock from centered Landing to the bottom Overview placement, as when
+the first card appears. The automatic fold preserves the warning and staged
+draft. A second writer advances the same on-device revision before the original
+editor presses Return. The failed handoff must dispatch zero sends, preserve the
+winning revision and the losing editor's draft, and keep the save warning visible
+after Escape and reopening. The replay checks the same warning on a subsequent
+edit that still cannot save.
 The app prints the covered cases and exits nonzero on a failed assertion.
 The isolated callback captures the payload without starting a Runtime.
 The [Chief file picker procedure](../../tools/e2e/README.md#chief-file-picker)
