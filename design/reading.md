@@ -13,11 +13,13 @@ scenarios. Actual runs and their fixed revisions are separate evidence.
 
 Agent detail displays settled assistant replies and compact live follow-up
 text/time rows. Initial/internal user input, plans and ordinary info/warning
-notices do not appear. Pending permissions/questions and independent errors remain
-readable. Unfinished assistant bodies stay hidden until the message settles.
+notices do not appear. Pending permissions/questions and errors without a later
+successful same-turn reply remain readable. Unfinished assistant bodies stay hidden until the message settles.
 Running/waiting executions retain settled replies; terminal executions retain the
 last non-error reply and an explicitly targeted reply outside work summaries.
-Intermediate replies and failed tools remain execution work. The Agent reader shows reasoning and tool counts when work is visible.
+Intermediate replies, failed tools and step errors recovered by a later settled
+reply with displayable text in the same completed execution remain execution work;
+unrecovered errors stay readable. The Agent reader shows reasoning and tool counts when work is visible.
 The window shows a manual steer in the running execution as soon as the composer
 captures it. Each local steer reserves its final row height and enters from
 18pt below with the 420ms reading replacement curve. The capture time belongs

@@ -147,7 +147,11 @@ Agent Thread detail displays assistant replies and execution records including r
 tools/activities, approvals/questions, review, context compaction, background work,
 execution status, author and usage. Errors are exempt from the content allowlist:
 explicit error records, error-level notices, failed assistant messages and
-execution failures remain readable, including after completion and with work collapsed.
+execution failures remain readable, including after completion and with work
+collapsed. An intermediate step error covered by a later settled assistant reply
+with displayable text in the same completed execution is a recovered diagnostic:
+it joins execution work and remains available when work is expanded. A later
+execution or user turn does not cover an earlier error.
 A manual follow-up appears immediately in the running execution’s reader. Its command ID joins the submitted message to its native chronological position.
 They use a compact two-line surface with literal
 text and the recorded message time, without an author/sequence heading or delivery

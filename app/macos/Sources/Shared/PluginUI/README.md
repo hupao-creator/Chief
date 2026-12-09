@@ -520,7 +520,11 @@ user, each settled message renders its complete Markdown; a later streaming repl
 last settled reply. Once the execution terminates, intermediate ordinary replies
 join execution work: hiding work removes them, and showing work includes them
 only in the shared summary. The last non-error reply, pending interactions and
-independent errors stay readable. A message visit carries its resolved anchor
+errors without a later successful same-turn reply stay readable. A completed
+execution's step errors before its last settled reply with displayable text are
+recovered diagnostics and join execution work; expanding work keeps the original
+rows. Errors after that reply, terminal failures and errors from a running,
+failed or interrupted execution remain readable. A message visit carries its resolved anchor
 through current and historical readers and admits that target reply without
 revealing sibling work. Native lifecycle, rather than reader focus or footer
 timestamps, determines this transition. Failed/cancelled messages retain their
@@ -790,8 +794,11 @@ mounted turn's resolved author under the title, beside the execution visibility
 control. Agent detail has no user-message visibility toggle, including historical
 and execution-card visits. Harness readers explicitly admit assistant replies and
 execution records, plus errors (including error-level notices); general warnings
-and input messages do not become work rows. Failed assistant messages and independent
-error diagnostics stay visible when work is collapsed. Failed tools and reasoning
+and input messages do not become work rows. Failed assistant messages and error
+diagnostics without a later successful same-turn reply stay visible when work is
+collapsed. A completed execution's step errors before its last settled reply with
+displayable text are recovered diagnostics and join execution work, keeping the
+original rows available when work is expanded. Failed tools and reasoning
 remain work, sharing visibility with successful execution records. Deferred reading
 projections may retain failure payloads, but their presence does not authorize mounting
 tool rows in Agent detail, even while work summaries are visible. Settled ordinary

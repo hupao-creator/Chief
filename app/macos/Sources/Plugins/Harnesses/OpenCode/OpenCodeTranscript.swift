@@ -60,7 +60,9 @@ func ocTranscript(_ messages: [OpenCodeMessage], sessionID: JSONText?, execution
                 }
             }
             if phase == .failed, message.raw["replyError"] != nil || !hasText && (child || execution?.error == nil) {
-                result.append(.init(ocJoinedID([message.id, ":assistant-error"]), .error(message.raw["replyError"]?.stringValue ?? "")))
+                // Child-session failures stay independent of the parent reply,
+                // including recovered step errors in a completed execution.
+                result.append(.init(ocJoinedID([message.id, ":assistant-error"]), .error(message.raw["replyError"]?.stringValue ?? ""), delegated: child))
             }
         default: continue
         }

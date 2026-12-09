@@ -139,10 +139,50 @@ package struct ThreadTranscriptLayout {
         return result
     }
 
+    /// A completed execution can report a provider or transport failure for one
+    /// step and then succeed on an automatic retry. Errors before the last
+    /// settled reply with displayable text are recovered diagnostics: the
+    /// default reading surface hides them as work, while expanding the
+    /// execution still exposes the original items. Errors without such a
+    /// successor, child-session errors and errors after the last reply remain
+    /// independent attention rows. Each execution or inherited user turn is
+    /// evaluated separately, so a later reply can never cover an earlier one.
+    private static func recoveredErrors(_ items: [ThreadTranscriptItem], completed: Bool,
+                                        inheritedTurns: Bool) -> Set<JSONText> {
+        guard completed else { return [] }
+        var recovered = Set<JSONText>()
+        func recover(_ range: Range<Int>) {
+            var lastSuccess: Int?
+            for index in range {
+                let item = items[index]
+                guard !item.delegated, case let .reply(text, phase, _) = item.body,
+                      phase == .settled, threadHasText(text) else { continue }
+                lastSuccess = index
+            }
+            guard let lastSuccess else { return }
+            for index in range where index < lastSuccess {
+                let item = items[index]
+                guard !item.delegated, case .error = item.body else { continue }
+                recovered.insert(item.id)
+            }
+        }
+        var start = 0
+        if inheritedTurns {
+            for (index, item) in items.enumerated() where !item.delegated {
+                guard case .user = item.body else { continue }
+                recover(start..<index)
+                start = index + 1
+            }
+        }
+        recover(start..<items.count)
+        return recovered
+    }
+
     package init(_ source: [ThreadTranscriptItem], agentDetail: Bool, active: Bool = false,
                  waiting: Bool = false, completed: Bool = false, target: JSONText? = nil, inheritedTurns: Bool = false) {
         self.agentDetail = agentDetail
         let items = Self.contiguousReplies(source)
+        let recovered = Self.recoveredErrors(items, completed: completed, inheritedTurns: inheritedTurns)
         var finals = Set<JSONText>()
         var last: JSONText?
         for item in items where !item.delegated {
@@ -194,7 +234,7 @@ package struct ThreadTranscriptLayout {
                 kind = .work
             case .compaction, .resolution: kind = .work
             case .request: kind = .attention
-            case .error: kind = agentDetail || !completed ? .attention : .work
+            case .error: kind = recovered.contains(item.id) ? .work : .attention
             case .review: kind = .content
             }
             switch item.body {
