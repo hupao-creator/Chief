@@ -20,6 +20,18 @@ import WebKit
         "if (location.protocol === 'chief-html:') {\n" + source + "\n}"
     }
 
+    /// The Projections host and its sandboxed renderer frame are app-owned
+    /// custom-scheme documents too, so they share the same thin scrolling
+    /// contract without changing external pages or frames.
+    public static var projectionsScript: WKUserScript {
+        WKUserScript(source: projectionsSource, injectionTime: .atDocumentEnd,
+                     forMainFrameOnly: false, in: .world(name: "Chief.Scrollbars"))
+    }
+
+    public static var projectionsSource: String {
+        "if (location.protocol === 'chief-projections:') {\n" + source + "\n}"
+    }
+
     public static let source = #"""
     (() => {
       if (globalThis.__chiefScrollbarSheet) return;
