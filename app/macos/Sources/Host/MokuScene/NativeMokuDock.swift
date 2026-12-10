@@ -336,7 +336,11 @@ public struct NativeMokuDock: View {
         state.inputInteractionReady && state.dockRouteVisible && state.inputOpen && !state.dockCovered
     }
     private var composerAcceptsVoiceHold: Bool {
-        ordinaryOverviewDock && composerVisible && composerCanFocus && state.windowVisible
+        // Landing centers this same standalone Overview editor; only its seat
+        // differs from the bottom Dock, so its empty editor can start voice too.
+        (ordinaryOverviewDock || (landing && state.overviewVisible && !state.readingPanelVisible
+            && threadID == nil && sidecardComposer == nil && state.talkReadingOrigin == nil))
+            && composerVisible && composerCanFocus && state.windowVisible
             && !state.conversationOpen && !state.inputLeaving && !disabled
     }
     private var composerVoiceStart: (() -> Void)? {
