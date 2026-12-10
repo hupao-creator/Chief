@@ -98,8 +98,19 @@ guard let bar: CGRect = wait(seconds: 45, {
     if rect != previous { previous = rect; stableSince = ProcessInfo.processInfo.systemUptime }
     return ProcessInfo.processInfo.systemUptime - stableSince > 0.8 ? rect : nil
 }) else { fail("The production Chief Bar did not settle.") }
-// A fresh workspace can open directly to the large landing composer.
-let point = CGPoint(x: bar.width > 260 ? bar.minX + 30 : bar.midX, y: bar.width > 260 ? bar.maxY - 23 : bar.midY)
+// A fresh profile opens on the large landing composer. Hold its native text
+// view so this exercises the editor hold, not the Bar's separate identity target.
+func editorFrame() -> CGRect? {
+    if let value = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() {
+        let focused = value as! AXUIElement
+        if attr(focused, kAXRoleAttribute) as? String == kAXTextAreaRole { return frame(focused) }
+    }
+    return find(in: window) { attr($0, kAXRoleAttribute) as? String == kAXTextAreaRole }.flatMap(frame)
+}
+guard bar.width > 260, let editor = wait(seconds: 10, editorFrame) else {
+    fail("The landing composer editor did not mount.")
+}
+let point = CGPoint(x: editor.midX, y: editor.midY)
 guard find("voice-orb", in: window) == nil else { fail("Voice was already active before the hold.") }
 mouse(.mouseMoved, point)
 mouse(.leftMouseDown, point)
@@ -111,7 +122,8 @@ if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerTar
     // received the down event. The driver never clicks the consent dialog.
     CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)?.postToPid(pid)
 }
-record(["step": "heldBar", "pid": pid, "bar": NSStringFromRect(bar), "point": NSStringFromPoint(point)])
+record(["step": "heldBar", "pid": pid, "bar": NSStringFromRect(bar),
+        "editor": NSStringFromRect(editor), "point": NSStringFromPoint(point)])
 guard let orb = wait(seconds: 75, {
     if let reason = notice(window) { fail("Chief reported: " + reason) }
     return find("voice-orb", in: window)
