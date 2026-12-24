@@ -17,6 +17,15 @@
 
 [![Chief Overview showing project filters and API Platform tasks with reports, progress checklists, and file changes](design/overview-readme-preview.webp)](design/overview-readme.png)
 
+## Try the demo workspace
+
+Before connecting an agent, choose **Help → Open Demo Workspace** in Chief. Use the local sample data to trace a report back to the conversation behind it.
+
+1. In **Checkout**, open **Checkout release brief**.
+2. Under **Related executions**, select **Trace the discounted receipt**. The conversation opens beside the report so you can check how the discount and tax affect the order total.
+
+Close the demo window to exit. To send your first request in your own workspace, follow the [setup guide](docs/getting-started.md).
+
 ## Attention Is All We Need
 
 Three agents need your attention. You’re still halfway through the first reply. When you switch away from unfinished work, some of your attention can stay with it. This is called **attention residue**. [Leroy, 2009](https://doi.org/10.1016/j.obhdp.2009.04.002)

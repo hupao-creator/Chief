@@ -17,6 +17,15 @@
 
 [![Chief 概览展示项目筛选项，以及 API Platform 中的任务报告、进度清单和文件变更](design/overview-readme-preview.webp)](design/overview-readme.png)
 
+## 先用演示工作区试一试
+
+还没连接 Agent？在 Chief 中选择 **帮助 → 打开演示工作区**，用本地示例从一份报告追溯到原始对话。
+
+1. 在 **Checkout** 中打开 **Checkout release brief**。
+2. 在**关联执行**中点选 **Trace the discounted receipt**。在报告旁的对话里，你可以核对这笔订单的计算过程，看清折扣和税款如何影响最终金额。
+
+关闭演示窗口即可退出。要在自己的项目里发出第一条指令，请参阅[Chief Bar 与标签操作指南](GUIDE.zh-CN.md)。
+
 ## 我们需要的只是注意力
 
 三个 Agent 都在等你，你却还没读完第一条回复。从一项尚未完成的工作切到另一项时，你的一部分注意力可能还留在前一项工作上。这种现象叫作**注意力残留**。 [Leroy, 2009](https://doi.org/10.1016/j.obhdp.2009.04.002)
