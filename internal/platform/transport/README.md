@@ -2,6 +2,11 @@
 
 [protocol.go](protocol.go) defines protocol version **11**, public result envelopes and content scopes. Both peers require the exact version. The host owns business state; transport owns authentication, client leases, bounded delivery, command receipts and content streams.
 
+For valid UTF-8 input, command failures keep the longest complete UTF-8 prefix
+within 128 bytes for the code and 8192 bytes for the message. Thread-content
+error messages use the same rule with a 4000-byte limit. These limits apply
+to field values before JSON escaping.
+
 Local clients discover the selected profile's private connection metadata and authenticate requests against its token and service epoch. The server listens only on loopback.
 
 Protocol 11 shares its header names, attachment byte marker and presentation

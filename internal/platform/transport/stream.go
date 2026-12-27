@@ -198,9 +198,7 @@ func (c *eventStream) encodeContent(event any) ([]byte, error) {
 	return encodeEvent(map[string]any{"type": "thread-content", "epoch": c.epoch, "event": event})
 }
 func (c *eventStream) deliverContentError(subscription, message string) {
-	if len(message) > 4000 {
-		message = message[:4000]
-	}
+	message = errorPrefix(message, 4000)
 	body, err := c.encodeContent(map[string]any{"type": "error", "subscriptionId": subscription, "message": message})
 	if err != nil || c.enqueueWithLimit(body, subscription, MaxEventBytes) != nil {
 		c.abort()

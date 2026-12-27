@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hupao-creator/Chief/internal/core/model"
 )
@@ -73,14 +74,24 @@ func resultFailure(err error) Result {
 	if err != nil {
 		message = err.Error()
 	}
-	if len(code) > 128 {
-		code = code[:128]
-	}
-	if len(message) > 8192 {
-		message = message[:8192]
-	}
-	return Result{Error: &Failure{Code: code, Message: message}}
+	return Result{Error: &Failure{
+		Code:    errorPrefix(code, 128),
+		Message: errorPrefix(message, 8192),
+	}}
 }
+
+// Keep the byte cap without splitting a UTF-8 sequence that JSON would
+// otherwise replace with one or more replacement characters.
+func errorPrefix(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	for limit > 0 && !utf8.RuneStart(s[limit]) {
+		limit--
+	}
+	return s[:limit]
+}
+
 func randomToken() (string, error) {
 	data := make([]byte, 32)
 	if _, err := rand.Read(data); err != nil {
